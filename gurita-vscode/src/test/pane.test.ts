@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
+import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -426,6 +427,7 @@ const SETTINGS_MESSAGES = new Set([
   'renameVariant',
   'deleteVariant',
   'pickDefault',
+  'pickDefaultAssignment',
   'resetVariant',
   'resetVariantLines',
   'replaceLineValue',
@@ -3009,6 +3011,234 @@ test("a click on a completed task's commit link opens that commit, as the extens
     );
     assert.match(content, /^-## A task$/m, 'the brief among its removed lines');
     assert.match(content, /^    - The criterion$/m, 'the verified bar as its body');
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+/** The mission whose remaining tasks' assignments the assignment tests read. */
+const ASSIGN_MISSION = 'pkg/mission_assigned/';
+
+/** One remaining task's assignment as a page is posted it. */
+interface PostedAssignment {
+  title: string;
+  state: string;
+  assignment?: { harness: string; model: string; effort: string; source: string };
+  earlierBrief?: boolean;
+}
+
+/** The assignments the page `page` is posted, one row per remaining task: its title with its harness, model, effort, and source, a pick on an earlier brief so marked, or its state. */
+function assignmentRows(page: Record<string, unknown>): string[] {
+  const part = page.assignments as { state: string; tasks: PostedAssignment[] } | undefined;
+  assert.strictEqual(part?.state, 'read', JSON.stringify(part));
+  return part.tasks.map((each) =>
+    each.state === 'assigned' && each.assignment !== undefined
+      ? `${each.title}: ${each.assignment.harness} ${each.assignment.model} ${each.assignment.effort} by ${each.assignment.source}${each.earlierBrief ? ', earlier brief' : ''}`
+      : `${each.title}: ${each.state}`,
+  );
+}
+
+/** Writes `briefs`, by title, as the task list of the mission at `mission` in the project at `root`, and commits it. */
+function writeTasks(root: string, mission: string, briefs: Record<string, string>): void {
+  fs.writeFileSync(
+    path.join(root, mission, 'TASKS_TODO.md'),
+    `# TASKS TODO\n\n${Object.entries(briefs)
+      .map(([title, brief]) => `## ${title}\n\n${brief}\n\n---\n`)
+      .join('\n')}`,
+  );
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', `Task-derivation: ${mission}`);
+}
+
+test("a mission's page is posted each remaining task's assignment as it reads now, its pick, else its kept auto-assign result, else the default, and again whenever a pick, a kept result, the default, a harness switch, or a list changes", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(ASSIGN_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    const briefs = {
+      'Picked Task': 'Picked on its live brief.',
+      'Earlier Brief Task': 'The brief as it now reads.',
+      'Auto Task': 'Auto-assigned on its live brief.',
+      'Changed Brief Task': 'The brief changed since its result.',
+      'Followed Task': 'Completed once since its pick.',
+      'Default Task': 'Neither picked nor auto-assigned.',
+    };
+    writeTasks(root, ASSIGN_MISSION, briefs);
+    // A completion of Followed Task committed after the moment its pick was made, so that pick no longer applies.
+    fs.appendFileSync(path.join(root, ASSIGN_MISSION, 'requirements.md'), '\nA later line.\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Task-completion: Followed Task\n\n- A criterion');
+
+    const storage = context.workspaceState;
+    const replaced = { harness: 'claude', model: 'opus', effort: 'high', source: 'default' } as const;
+    await savePick(storage, ASSIGN_MISSION, makeSavedPick({ title: 'Picked Task', brief: briefs['Picked Task'] }, { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, replaced, new Date()));
+    await savePick(
+      storage,
+      ASSIGN_MISSION,
+      makeSavedPick({ title: 'Earlier Brief Task', brief: 'The brief as it stood when picked.' }, { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' }, replaced, new Date()),
+    );
+    await savePick(
+      storage,
+      ASSIGN_MISSION,
+      makeSavedPick({ title: 'Followed Task', brief: briefs['Followed Task'] }, { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, replaced, new Date('2020-01-01T00:00:00Z')),
+    );
+    await savePick(storage, 'pkg/mission_other/', makeSavedPick({ title: 'Default Task', brief: briefs['Default Task'] }, { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, replaced, new Date()));
+    await keepResult(storage, ASSIGN_MISSION, 'Auto Task', makeKeptResult({ harness: 'claude', model: 'fable', effort: 'medium' }, briefs['Auto Task']));
+    await keepResult(storage, ASSIGN_MISSION, 'Changed Brief Task', makeKeptResult({ harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, 'The brief it was named for.'));
+
+    const first = await pageAfter({ type: 'refresh' }, ASSIGN_MISSION);
+    assert.deepStrictEqual(
+      assignmentRows(first),
+      [
+        'Picked Task: codex gpt-6-luna high by pick',
+        'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief',
+        'Auto Task: claude fable medium by auto-assign',
+        'Changed Brief Task: claude opus high by default',
+        'Followed Task: claude opus high by default',
+        'Default Task: claude opus high by default',
+      ],
+      "each task takes its pick, else its kept result on its live brief, else the shipped default; a pick a completion commit follows, a result named for another brief, and another mission's pick give nothing",
+    );
+    assert.deepStrictEqual(
+      (first.tasks as { remaining: { title: string }[] }).remaining.map((task) => task.title),
+      Object.keys(briefs),
+      'the assignments stand in the order of the remaining tasks',
+    );
+    assert.ok(
+      (workspaceState.get(SAVED_PICKS_KEY) as Record<string, Record<string, unknown>>)[ASSIGN_MISSION]['Followed Task'] !== undefined,
+      'the pick a commit follows stays stored',
+    );
+
+    showSettings();
+    /** Waits until the window is posted its page again after `act`, and returns its assignment rows. */
+    const rowsAfter = async (act: () => unknown): Promise<string[]> => {
+      const from = openWindow(ASSIGN_MISSION).posts.length;
+      await act();
+      return assignmentRows((await windowPosted(ASSIGN_MISSION, 'page', from)).mission as Record<string, unknown>);
+    };
+
+    // A pick saved: the writer tells the windows, and the task takes it at once.
+    let rows = await rowsAfter(async () => {
+      await savePick(storage, ASSIGN_MISSION, makeSavedPick({ title: 'Default Task', brief: briefs['Default Task'] }, { harness: 'claude', model: 'sonnet', effort: 'xhigh' }, replaced, new Date()));
+      await pane.assignmentsChanged(context);
+    });
+    assert.strictEqual(rows[5], 'Default Task: claude sonnet xhigh by pick', 'a pick saved shows at once');
+
+    // A result kept on the live brief.
+    rows = await rowsAfter(async () => {
+      await keepResult(storage, ASSIGN_MISSION, 'Changed Brief Task', makeKeptResult({ harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, briefs['Changed Brief Task']));
+      await pane.assignmentsChanged(context);
+    });
+    assert.strictEqual(rows[3], 'Changed Brief Task: codex gpt-6-luna high by auto-assign', 'a result kept shows at once, with no mark');
+
+    // The pick removed: the task falls back to the default.
+    rows = await rowsAfter(async () => {
+      await removeSavedPick(storage, ASSIGN_MISSION, 'Default Task');
+      await pane.assignmentsChanged(context);
+    });
+    assert.strictEqual(rows[5], 'Default Task: claude opus high by default', 'a pick removed leaves the task to the default');
+
+    // The default picked in the Settings window.
+    rows = await rowsAfter(() => send({ type: 'pickDefaultAssignment', kind: 'effort', value: 'xhigh' }));
+    assert.deepStrictEqual(
+      rows,
+      [
+        'Picked Task: codex gpt-6-luna high by pick',
+        'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief',
+        'Auto Task: claude fable medium by auto-assign',
+        'Changed Brief Task: codex gpt-6-luna high by auto-assign',
+        'Followed Task: claude opus xhigh by default',
+        'Default Task: claude opus xhigh by default',
+      ],
+      'every task on the default takes the one picked',
+    );
+
+    // Codex disabled: its pick and its result are passed over for the default, and stay stored.
+    const storedPicks = JSON.stringify(workspaceState.get(SAVED_PICKS_KEY));
+    const storedResults = JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY));
+    rows = await rowsAfter(() => send({ type: 'setHarnessEnabled', harness: 'codex', enabled: false }));
+    assert.deepStrictEqual(rows.slice(0, 4), [
+      'Picked Task: claude opus xhigh by default',
+      'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief',
+      'Auto Task: claude fable medium by auto-assign',
+      'Changed Brief Task: claude opus xhigh by default',
+    ]);
+    assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), storedPicks, 'the pick passed over is not deleted');
+    assert.strictEqual(JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY)), storedResults, 'nor the result');
+    rows = await rowsAfter(() => send({ type: 'setHarnessEnabled', harness: 'codex', enabled: true }));
+    assert.deepStrictEqual(rows.slice(0, 4), [
+      'Picked Task: codex gpt-6-luna high by pick',
+      'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief',
+      'Auto Task: claude fable medium by auto-assign',
+      'Changed Brief Task: codex gpt-6-luna high by auto-assign',
+    ], 'enabled again, the stored pick and result apply again');
+
+    // A model removed from its list: the result naming it falls to the default, and comes back with it.
+    rows = await rowsAfter(() => send({ type: 'removeHarnessValue', harness: 'claude', kind: 'model', value: 'fable' }));
+    assert.strictEqual(rows[2], 'Auto Task: claude opus xhigh by default', 'a result naming a model its list no longer holds is passed over');
+    typedValues.push('fable');
+    rows = await rowsAfter(() => send({ type: 'addHarnessValue', harness: 'claude', kind: 'model' }));
+    assert.strictEqual(rows[2], 'Auto Task: claude fable medium by auto-assign', 'the model back in the list, the result applies again');
+    rows = await rowsAfter(() => send({ type: 'removeHarnessValue', harness: 'antigravity', kind: 'effort', value: 'high' }));
+    assert.strictEqual(rows[1], 'Earlier Brief Task: claude opus xhigh by default', 'a pick naming an effort its list no longer holds is passed over');
+    typedValues.push('high');
+    rows = await rowsAfter(() => send({ type: 'addHarnessValue', harness: 'antigravity', kind: 'effort' }));
+    assert.strictEqual(rows[1], 'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief');
+
+    // The default's harness disabled: a task with no pick or result left to apply has nothing to fall to.
+    rows = await rowsAfter(() => send({ type: 'setHarnessEnabled', harness: 'claude', enabled: false }));
+    assert.deepStrictEqual(rows, [
+      'Picked Task: codex gpt-6-luna high by pick',
+      'Earlier Brief Task: antigravity claude-opus-5-5 high by pick, earlier brief',
+      'Auto Task: unassigned',
+      'Changed Brief Task: codex gpt-6-luna high by auto-assign',
+      'Followed Task: unassigned',
+      'Default Task: unassigned',
+    ]);
+    rows = await rowsAfter(() => send({ type: 'setHarnessEnabled', harness: 'claude', enabled: true }));
+    assert.strictEqual(rows[4], 'Followed Task: claude opus xhigh by default');
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    workspaceState.delete(SAVED_PICKS_KEY);
+    workspaceState.delete(KEPT_RESULTS_KEY);
+    process.env.HOME = home;
+  }
+});
+
+test("a mission's page is posted the cause its assignments could not be read, and none while its task list does not read", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(ASSIGN_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    writeTasks(root, ASSIGN_MISSION, { 'One Task': 'Its brief.' });
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({ defaultAssignment: { harness: 'claude-desktop', model: 'opus', effort: 'high' } }));
+    const failed = (await pageAfter({ type: 'refresh' }, ASSIGN_MISSION)).assignments as { state: string; cause: string };
+    assert.strictEqual(failed.state, 'failed', 'a default not in its form is not read');
+    assert.match(failed.cause, /"harness" is not claude, antigravity, or codex/);
+
+    fs.rmSync(store);
+    assert.deepStrictEqual(assignmentRows(await pageAfter({ type: 'refresh' }, ASSIGN_MISSION)), ['One Task: claude opus high by default'], 'the store read again, the assignments read');
+    fs.writeFileSync(path.join(root, ASSIGN_MISSION, 'TASKS_TODO.md'), '# TASKS TODO\n\n<<<<<<< ours\n## One Task\n=======\n## Two Task\n>>>>>>> theirs\n');
+    const unread = await pageAfter({ type: 'refresh' }, ASSIGN_MISSION);
+    assert.strictEqual((unread.tasks as { state: string }).state, 'failed');
+    assert.ok(!('assignments' in unread), 'a task list that does not read is posted no assignments');
   } finally {
     process.env.HOME = home;
   }

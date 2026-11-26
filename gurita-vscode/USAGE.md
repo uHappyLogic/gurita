@@ -257,7 +257,9 @@ parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in 
 under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
 tasks of `TASKS_TODO.md` in the list's order, each task's `##` heading with its brief, the
 section's text down to its `---` separator, beneath it, drawn by the text renderer the goal uses,
-described below (a task whose brief is empty shows its heading alone). Beneath it, **Completed
+described below, and between the two one line naming the harness, the model, and the effort the
+task runs under with the source that gave them (see The remaining tasks' assignments below; a
+task whose brief is empty shows its heading and that line alone). Beneath it, **Completed
 tasks** holds the mission's completed tasks behind one **Show completed tasks** button beside its
 heading, hidden by default, which shows them and turns into **Hide completed tasks**, which hides
 them again. They are read with the bundled missions tool's `tasks <path> --with-body`, one per
@@ -432,6 +434,45 @@ completed tasks are then under the Finished missions row in the side-bar view); 
 again, after a reverted finish or a branch switched back, the window draws that mission's page
 again. When a single mission document is missing or does not parse, only the part of the page
 drawn from it is replaced by a notice naming the file.
+
+### The remaining tasks' assignments
+
+Each task in **Remaining tasks** shows, before anything runs, the harness, the model, and the
+effort it runs under now, on one line between its heading and its brief, such as
+`Claude Code · opus · high`, followed by the source that gave them:
+
+- `by pick`: a pick saved for the task by hand.
+- `by auto-assign`: the result the last auto-assign run kept for the task.
+- `by default`: your default task assignment from the Settings window (see Default task
+  assignment below), or the shipped Claude Code, `opus`, `high` while you have set none.
+
+Each task is read in that order, its pick, then its kept auto-assign result, then the default,
+and the first that applies gives the line. Picks and kept results are kept in the workspace's own
+storage, for you on this machine alone, and nothing is written into the project's tree for them.
+
+- **A pick** applies to its task by the mission's path and the task's title, until a
+  `Task-completion:` commit for that title is committed after the moment the pick was made. A
+  pick made while the task's brief read otherwise still applies, and its line adds
+  `picked for an earlier brief`.
+- **A kept auto-assign result** applies only while the task's brief is the one it was named for.
+  Once the brief changes, the task falls to the default until you pick for it or auto-assign runs
+  again. A result is shown as any other, with no mark, however the assignment guideline has
+  changed since it was kept.
+- **A pick or a result passed over.** A pick or a result naming a harness you have disabled, or a
+  model or an effort that harness's lists no longer hold, is passed over, and the line shows the
+  assignment that applies now, the next source's. The pick or result is not deleted: it applies
+  again once the harness is enabled or the value is back in its list.
+- **Unassigned.** The default is passed over on the same terms, and a task left with nothing to
+  fall to shows `Unassigned` with `nothing left to fall to` beside it.
+
+Nothing checks a model against an effort: any combination the lists hold is shown as it is. The
+list is drawn afresh at once whenever a pick or a kept result is saved or removed, whenever you
+pick the default, enable or disable a harness, or add or remove a model or an effort in the
+Settings window, and with the mission's other facts on every re-read, a commit included. When the
+default, the harness switches, or the model and effort lists cannot be read, as when
+`~/.gurita/variants.json` holds a part not in its form, the part shows
+`The assignments could not be read.` with the cause beneath it, above the tasks, which then show
+no line.
 
 ## The Settings window
 
@@ -717,7 +758,9 @@ Your default is kept in your per-user variant store, `~/.gurita/variants.json`, 
 
 `harness` is `claude`, `antigravity`, or `codex`. The default holds for every window and every
 project of yours, and the extension reads it from that file alone, with no model run. Nothing is
-written into a project's tree. When the part is not in that form, for example naming
+written into a project's tree. Every remaining task that no pick or auto-assign result assigns
+shows the default in its mission window, and a pick here shows there at once (see The remaining
+tasks' assignments above). When the part is not in that form, for example naming
 `claude-desktop` or an empty model, the window says so with the cause beneath it and draws no
 dropdown.
 

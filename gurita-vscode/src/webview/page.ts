@@ -34,7 +34,15 @@
 // equal width and together filling the window's whole width, with only the selected pane's content
 // beneath them: the question view in Open questions, and in Tasks two parts, each under a heading of
 // its own, first the remaining tasks, each remaining task's heading with its brief beneath it, the
-// brief drawn by the text renderer, all drawn from the parse the extension posts, and beneath them
+// brief drawn by the text renderer, all drawn from the parse the extension posts, and between the
+// heading and the brief the task's assignment line, as the extension posts it before anything runs:
+// the harness, the model, and the effort that apply now, such as `Claude Code · opus · high`, then
+// the source that gave them, `by pick`, `by auto-assign`, or `by default`, and for a pick made for
+// an earlier brief than the live one the mark `picked for an earlier brief`, an auto-assign result
+// carrying no mark of its own, or for a task with nothing left to fall to `Unassigned` with its
+// note, a task the extension posts no assignment for drawing no line, and the line saying the
+// assignments could not be read, the cause beneath it, above the tasks when their read failed, the
+// list drawn afresh from every page the extension posts; and beneath them
 // the completed tasks behind one Show completed tasks control beside their heading, hidden by
 // default, which shows them, newest first as the missions tool's `tasks <path> --with-body` prints
 // them and the extension posts them, each its title, beneath it a link to its commit, naming the
@@ -170,6 +178,24 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   type TaskPart = { state: 'read'; remaining: RemainingTask[] } | { state: 'failed'; notice: Notice };
 
+  /** A harness a task runs under, by the key the extension posts. */
+  type CliHarness = 'claude' | 'antigravity' | 'codex';
+
+  /** The source that gave a task its assignment: its saved pick, its kept auto-assign result, or the default. */
+  type AssignmentSource = 'pick' | 'auto-assign' | 'default';
+
+  /**
+   * One remaining task's assignment as the extension posts it: the harness, the model, and the
+   * effort that apply now with the source that gave them, and whether it is a pick made for an
+   * earlier brief than the task's live one; or unassigned, nothing being left to fall to.
+   */
+  type TaskAssignment =
+    | { title: string; state: 'assigned'; assignment: { harness: CliHarness; model: string; effort: string; source: AssignmentSource }; earlierBrief: boolean }
+    | { title: string; state: 'unassigned' };
+
+  /** The remaining tasks' assignments, in the task list's order, or the cause they could not be read. */
+  type AssignmentPart = { state: 'read'; tasks: TaskAssignment[] } | { state: 'failed'; cause: string };
+
   /** One completed task as the missions tool's `tasks <path> --with-body` prints it: its commit's hash and date, its title, and its verified bar. */
   interface CompletedTask {
     hash: string;
@@ -195,6 +221,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     introduction?: IntroductionPart;
     questions: QuestionPart;
     tasks: TaskPart;
+    /** Each remaining task's assignment, drawn between its heading and its brief; no task draws one when absent. */
+    assignments?: AssignmentPart;
     /** Its completed tasks, which the Tasks pane lists beneath the remaining ones; drawn as none when absent. */
     completed?: CompletedRead;
     /** The step to run next, which the diagram fills; absent when none could be chosen. */
@@ -332,6 +360,24 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SHOW_COMPLETED = 'Show completed tasks';
   const HIDE_COMPLETED = 'Hide completed tasks';
   const NO_COMPLETED_LINE = 'No task is completed.';
+  /** The name each harness a task runs under is shown by on its assignment line. */
+  const HARNESS_NAMES: Record<CliHarness, string> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
+  /** What stands between the harness, the model, and the effort on an assignment line, as the side-bar view's rows join them. */
+  const VALUE_SEPARATOR = ' · ';
+  /** The source each assignment line names after its values, and the hover text that tells what it means. */
+  const ASSIGNMENT_SOURCES: Record<AssignmentSource, [string, string]> = {
+    pick: ['by pick', 'Picked by hand for this task, and saved'],
+    'auto-assign': ['by auto-assign', 'Named for this task by the last auto-assign run, and kept'],
+    default: ['by default', 'Your default task assignment, which a task takes when no pick or auto-assign result applies'],
+  };
+  /** The mark a pick made for an earlier brief than the task's live one carries on its assignment line. */
+  const EARLIER_BRIEF_MARK = 'picked for an earlier brief';
+  /** An unassigned task's line: its word, and the note after it. */
+  const UNASSIGNED_WORD = 'Unassigned';
+  const UNASSIGNED_NOTE = 'nothing left to fall to';
+  const UNASSIGNED_HOVER = "No pick or auto-assign result applies, and the default names a disabled harness or a model or effort its harness's lists no longer hold";
+  /** The line drawn above the remaining tasks when their assignments could not be read, the cause beneath it. */
+  const ASSIGNMENT_FAILURE_LINE = 'The assignments could not be read.';
   const COMPLETED_FAILURE_LINE = 'The completed tasks could not be read.';
   /** The words before a completed task's commit hash on its commit link, and the link's hover text. */
   const COMMIT_LINK_PREFIX = 'Open commit ';
@@ -923,8 +969,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The Tasks pane, in two parts, each under a heading of its own: first the remaining tasks, each
-   * in file order, its heading and beneath it its brief, drawn by the text renderer, a task with an
-   * empty brief its heading alone; then the completed tasks behind one control beside their
+   * in file order, its heading, beneath it its assignment line when one is posted for it, and
+   * beneath that its brief, drawn by the text renderer, a task with an empty brief its heading and
+   * assignment alone; then the completed tasks behind one control beside their
    * heading, hidden by default, which shows them, newest first as the missions tool prints them,
    * each its title, beneath it the link to its commit, and beneath that its verified bar, drawn by
    * the text renderer, and turns into the control that hides them again.
@@ -937,7 +984,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return view;
   }
 
-  /** The Tasks pane's first part: the remaining tasks under their heading, or the task list's notice. */
+  /**
+   * The Tasks pane's first part: the remaining tasks under their heading, each with its assignment
+   * line between its heading and its brief when the extension posts one for it, or the task list's
+   * notice; the line saying the assignments could not be read, with the cause beneath it, stands
+   * above the tasks when their read failed.
+   */
   function drawRemainingTasks(mission: Mission): HTMLElement {
     const section = element('section', undefined, 'task-part remaining-tasks');
     section.setAttribute('aria-label', REMAINING_HEADING);
@@ -948,13 +1000,47 @@ declare function acquireVsCodeApi(): VsCodeApi;
     } else if (part.remaining.length === 0) {
       section.append(element('p', 'No task remains.'));
     } else {
-      const list = element('ol', undefined, 'task-list');
-      for (const task of part.remaining) {
-        list.append(taskItem(task.title, task.brief, 'task', 'task-brief'));
+      const assignments = mission.assignments;
+      if (assignments?.state === 'failed') {
+        const failure = element('div', undefined, 'notice assignment-failure');
+        failure.append(element('p', ASSIGNMENT_FAILURE_LINE), element('pre', assignments.cause));
+        section.append(failure);
       }
+      const list = element('ol', undefined, 'task-list');
+      part.remaining.forEach((task, index) => {
+        const assigned = assignments?.state === 'read' ? assignments.tasks[index] : undefined;
+        const line = assigned !== undefined && assigned.title === task.title ? assignmentLine(assigned) : undefined;
+        list.append(taskItem(task.title, task.brief, 'task', 'task-brief', line));
+      });
       section.append(list);
     }
     return section;
+  }
+
+  /**
+   * A remaining task's assignment line: the harness, the model, and the effort that apply now, such
+   * as `Claude Code · opus · high`, then the source that gave them, and for a pick made for an
+   * earlier brief the mark saying so; or, for a task with nothing left to fall to, the word saying
+   * it is unassigned with its note. Every value is drawn as text.
+   */
+  function assignmentLine(assigned: TaskAssignment): HTMLElement {
+    const line = element('p', undefined, 'task-assignment');
+    if (assigned.state === 'unassigned') {
+      line.append(element('span', UNASSIGNED_WORD, 'assignment-unassigned'), element('span', UNASSIGNED_NOTE, 'assignment-source'));
+      line.title = UNASSIGNED_HOVER;
+      return line;
+    }
+    const { harness, model, effort, source } = assigned.assignment;
+    const [label, hover] = ASSIGNMENT_SOURCES[source] ?? [source, ''];
+    line.append(
+      element('span', [HARNESS_NAMES[harness] ?? harness, model, effort].join(VALUE_SEPARATOR), 'assignment-values'),
+      element('span', label, 'assignment-source'),
+    );
+    if (assigned.earlierBrief) {
+      line.append(element('span', EARLIER_BRIEF_MARK, 'assignment-earlier'));
+    }
+    line.title = hover;
+    return line;
   }
 
   /**

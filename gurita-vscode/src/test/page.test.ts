@@ -1523,6 +1523,179 @@ test("the Tasks pane draws each remaining task's heading with its brief beneath 
   assert.deepStrictEqual(third.map((each) => [each.tagName, renderedText(each)]), [['p', 'Plain *emphasis* and [a link](x) stay text.']]);
 });
 
+/** Five remaining tasks, each standing for one row of the Remaining tasks list's assignments, in `ASSIGNED`'s order. */
+const ASSIGNED_TASKS = [
+  { title: 'Picked Task', brief: 'Picked on its live brief.' },
+  { title: 'Earlier Brief Task', brief: 'Picked on another brief.' },
+  { title: 'Auto Task', brief: 'Named by the last auto-assign run.' },
+  { title: 'Default Task', brief: 'Neither picked nor auto-assigned.' },
+  { title: 'Bare Unassigned Task', brief: '' },
+];
+
+/** The assignments the extension posts for `ASSIGNED_TASKS`, in order: a pick, a pick on an earlier brief, an auto-assign result, the default, and nothing left. */
+const ASSIGNED = {
+  state: 'read',
+  tasks: [
+    { title: 'Picked Task', state: 'assigned', assignment: { harness: 'codex', model: 'gpt-6-luna', effort: 'high', source: 'pick' }, earlierBrief: false },
+    { title: 'Earlier Brief Task', state: 'assigned', assignment: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'xhigh', source: 'pick' }, earlierBrief: true },
+    { title: 'Auto Task', state: 'assigned', assignment: { harness: 'claude', model: 'fable', effort: 'medium', source: 'auto-assign' }, earlierBrief: false },
+    { title: 'Default Task', state: 'assigned', assignment: { harness: 'claude', model: 'opus', effort: 'high', source: 'default' }, earlierBrief: false },
+    { title: 'Bare Unassigned Task', state: 'unassigned' },
+  ],
+};
+
+/** Alpha's page holding the remaining tasks `remaining`, with the assignments `assignments` posted beside them, none when undefined. */
+function assignedPage(remaining: unknown[], assignments?: unknown, running: string[] = []): unknown {
+  return pageOf(
+    { ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), tasks: { state: 'read', remaining }, ...(assignments === undefined ? {} : { assignments }) },
+    running,
+  );
+}
+
+/** The items of the Remaining tasks list drawn on the page, the Tasks pane shown. */
+function remainingItems(page: Page): FakeElement[] {
+  const part = tasksPane(page).children[0] as FakeElement;
+  const list = part.children.find((each): each is FakeElement => each instanceof FakeElement && each.tagName === 'ol');
+  assert.ok(list !== undefined, 'the remaining tasks are listed');
+  return list.children as FakeElement[];
+}
+
+/** What a remaining task's assignment line draws, span by span, its class and its text; none when the task draws no line. */
+function assignmentParts(item: FakeElement): [string, string][] | undefined {
+  const line = (item.children as FakeElement[]).find((each) => each.has('task-assignment'));
+  return line === undefined ? undefined : (line.children as FakeElement[]).map((each) => [each.className, each.textContent]);
+}
+
+test("each remaining task draws its assignment line between its heading and its brief: its harness, model, and effort with the source that gave them, a pick on an earlier brief marked, an auto-assign result unmarked, and a task with nothing left unassigned", () => {
+  const page = loadPage();
+  page.send(assignedPage(ASSIGNED_TASKS, ASSIGNED));
+  named(page, 'Tasks').click();
+  const items = remainingItems(page);
+  assert.deepStrictEqual(
+    items.map((item) => (item.children as FakeElement[]).map((each) => [each.tagName, each.className])),
+    [
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment']],
+    ],
+    'each task keeps its heading with its brief beneath it, its assignment line between them',
+  );
+  assert.deepStrictEqual(items.map((item) => item.children[0].textContent), ASSIGNED_TASKS.map((task) => task.title));
+  assert.deepStrictEqual(
+    items.map(assignmentParts),
+    [
+      [
+        ['assignment-values', 'Codex · gpt-6-luna · high'],
+        ['assignment-source', 'by pick'],
+      ],
+      [
+        ['assignment-values', 'Antigravity · claude-opus-5-5 · xhigh'],
+        ['assignment-source', 'by pick'],
+        ['assignment-earlier', 'picked for an earlier brief'],
+      ],
+      [
+        ['assignment-values', 'Claude Code · fable · medium'],
+        ['assignment-source', 'by auto-assign'],
+      ],
+      [
+        ['assignment-values', 'Claude Code · opus · high'],
+        ['assignment-source', 'by default'],
+      ],
+      [
+        ['assignment-unassigned', 'Unassigned'],
+        ['assignment-source', 'nothing left to fall to'],
+      ],
+    ],
+  );
+  assert.ok(!texts(page).some((text) => /outdated/i.test(text)), 'no row carries an outdated mark');
+  assert.strictEqual(
+    page.root.all().filter((each) => each.has('assignment-earlier')).length,
+    1,
+    'only the pick made for an earlier brief is marked, the auto-assign result carrying no mark',
+  );
+  const lines = items.map((item) => (item.children as FakeElement[]).find((each) => each.has('task-assignment')) as FakeElement);
+  assert.match(lines[2].title, /auto-assign run/, "the auto-assign line's hover text says where it came from");
+  assert.match(lines[4].title, /default names a disabled harness/, "the unassigned line's hover text says why nothing is left");
+});
+
+test('an assignment fallen back to the next source is drawn as the source it now is, and every redraw follows the assignments posted', () => {
+  const page = loadPage();
+  const tasks = [{ title: 'Picked Task', brief: 'Picked on its live brief.' }];
+  const picked = { state: 'read', tasks: [ASSIGNED.tasks[0]] };
+  page.send(assignedPage(tasks, picked));
+  named(page, 'Tasks').click();
+  assert.deepStrictEqual(assignmentParts(remainingItems(page)[0]), [
+    ['assignment-values', 'Codex · gpt-6-luna · high'],
+    ['assignment-source', 'by pick'],
+  ]);
+  // Codex disabled: the extension posts the pick passed over and the default the task fell to.
+  const fallen = { state: 'read', tasks: [{ title: 'Picked Task', state: 'assigned', assignment: { harness: 'claude', model: 'opus', effort: 'high', source: 'default' }, earlierBrief: false }] };
+  page.send(assignedPage(tasks, fallen));
+  assert.strictEqual(shownPane(page), 'tasks', 'the redraw keeps the Tasks pane shown');
+  assert.deepStrictEqual(assignmentParts(remainingItems(page)[0]), [
+    ['assignment-values', 'Claude Code · opus · high'],
+    ['assignment-source', 'by default'],
+  ]);
+  page.send(assignedPage(tasks, { state: 'read', tasks: [{ title: 'Picked Task', state: 'unassigned' }] }));
+  assert.deepStrictEqual(assignmentParts(remainingItems(page)[0]), [
+    ['assignment-unassigned', 'Unassigned'],
+    ['assignment-source', 'nothing left to fall to'],
+  ]);
+  page.send(assignedPage(tasks, picked, [ALPHA]));
+  assert.deepStrictEqual(
+    assignmentParts(remainingItems(page)[0]),
+    [
+      ['assignment-values', 'Codex · gpt-6-luna · high'],
+      ['assignment-source', 'by pick'],
+    ],
+    'the line is drawn while a run is going too',
+  );
+});
+
+test('a task the extension posts no assignment for draws no line, and the failed read draws its line with the cause above the tasks', () => {
+  const page = loadPage();
+  page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2)));
+  named(page, 'Tasks').click();
+  assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined], 'no assignments posted, no line drawn');
+  page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2), { state: 'read', tasks: [ASSIGNED.tasks[1], ASSIGNED.tasks[0]] }));
+  assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined], "an assignment naming another task's title draws no line");
+  page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2), { state: 'failed', cause: 'The variant store ~/.gurita/variants.json holds a "defaultAssignment" part that is not an object.' }));
+  const part = tasksPane(page).children[0] as FakeElement;
+  const failure = part.children[1] as FakeElement;
+  assert.ok(failure.has('notice') && failure.has('assignment-failure'), 'the failure stands beneath the heading, above the list');
+  assert.deepStrictEqual(
+    failure.children.map((each) => [(each as FakeElement).tagName, each.textContent]),
+    [
+      ['p', 'The assignments could not be read.'],
+      ['pre', 'The variant store ~/.gurita/variants.json holds a "defaultAssignment" part that is not an object.'],
+    ],
+  );
+  assert.deepStrictEqual(remainingItems(page).map((item) => item.children[0].textContent), ['Picked Task', 'Earlier Brief Task'], 'the tasks still stand');
+  assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined]);
+  page.send(assignedPage([], { state: 'failed', cause: 'unread' }));
+  assert.ok(!texts(page).includes('The assignments could not be read.'), 'with no task remaining nothing tells of the assignments');
+  assert.ok(texts(page).includes('No task remains.'));
+});
+
+test('an assignment line draws every value as text, never as markup', () => {
+  const page = loadPage();
+  const tasks = [{ title: 'Marked Task', brief: '' }];
+  page.send(assignedPage(tasks, { state: 'read', tasks: [{ title: 'Marked Task', state: 'assigned', assignment: { harness: 'claude', model: '<b>bold</b>', effort: '`code`', source: 'pick' }, earlierBrief: false }] }));
+  named(page, 'Tasks').click();
+  const line = (remainingItems(page)[0].children as FakeElement[]).find((each) => each.has('task-assignment')) as FakeElement;
+  assert.strictEqual((line.children[0] as FakeElement).textContent, 'Claude Code · <b>bold</b> · `code`');
+  assert.deepStrictEqual((line.children[0] as FakeElement).children, [], 'the values are one text, with no element drawn from them');
+});
+
+test("a remaining task's assignment line carries its stylesheet rules", () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  for (const selector of ['.task-list .task-assignment', '.task-assignment .assignment-source', '.task-assignment .assignment-earlier', '.task-assignment .assignment-unassigned']) {
+    assert.ok(selectors.includes(selector), `the stylesheet holds ${selector}`);
+  }
+});
+
 /** Two completed tasks as the extension posts them, newest first, the second with no verified bar. */
 const COMPLETED = {
   state: 'read',

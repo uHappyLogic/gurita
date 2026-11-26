@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show Assignments In Remaining Tasks
-
-Show in the **Remaining tasks** part of a mission's **Tasks** pane, before anything runs, each task's harness, model, and effort beside its title and brief, with the source that gave them: the assignment that applies now, so the fallen-back one where a stored pick or result is passed over, a pick made for an earlier brief marked as such, an auto-assign result shown like any other with no outdated mark, and a task with nothing left to fall to shown as unassigned. The list redraws when a pick, a kept result, the default, a harness switch, or a model or effort list changes. Verified by pane and page tests under `gurita-vscode/src/test/` of each of those rows, with `USAGE.md` describing the list.
-
----
-
 ## Pick And Remove A Pick Per Task
 
 Give every row of the **Remaining tasks** list a pick control that sets the task's harness, model, and effort, the harness among the enabled Claude Code, Antigravity, and Codex and the model and effort any combination that harness's lists hold: a pick is saved at once as the task's saved pick with everything a saved pick holds, filled in from what the extension already holds so the person is asked nothing, and stands over an auto-assign result and the default. A task carrying a pick also gets a control that deletes the saved pick from the workspace's storage, one task at a time with no mission-wide clear, the task falling at once to its kept auto-assign result where one applies and otherwise the default. Verified by pane and page tests of a pick, a second pick replacing it with the assignment it replaced recorded, and a removal, with `USAGE.md` describing both controls.

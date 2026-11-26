@@ -99,7 +99,9 @@
 // posted again, and every shown mission window is posted its page again with the recipes re-read,
 // or the failure state again while it stands, and the side-bar view's two mission-starting rows are
 // redrawn, their recipes read afresh (`recipesChanged`), and an enabling or disabling redraws the
-// side-bar view's plugin notice row as well. The refresh command re-reads the window
+// side-bar view's plugin notice row as well. A pick of the default task assignment and an edit of a
+// model or effort list post every shown mission window its page again, its Remaining tasks list's
+// assignments read against the default and the lists as they now stand (`assignmentsChanged`). The refresh command re-reads the window
 // too, posting its lists afresh while it is shown, the harness check left as it stands.
 //
 // The Settings window open before a restart or a window reload comes back in the editor group and
@@ -151,7 +153,7 @@ import {
 import { HarnessOffer, LineForm, SwitchableHarness } from './lineValues';
 import { DefaultPick, defaultAssignment, isDefaultPick, pickedDefault, withDefaultAssignment } from './defaultAssignment';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
-import { desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
+import { assignmentsChanged, desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
 import {
   CLAUDE_SCOPES,
   PLUGIN_ACTIONS,
@@ -679,7 +681,11 @@ async function removeHarnessValue(context: vscode.ExtensionContext, target: vsco
   editList(context, target, harness, kind, 'remove', value);
 }
 
-/** Writes one edit of a harness's list to the variant store file and posts the lists again. */
+/**
+ * Writes one edit of a harness's list to the variant store file and posts the lists again, and
+ * every shown mission window its page again, its remaining tasks' assignments read against the
+ * lists as they now stand (`assignmentsChanged`).
+ */
 function editList(
   context: vscode.ExtensionContext,
   target: vscode.WebviewPanel,
@@ -697,6 +703,7 @@ function editList(
     );
   }
   void post(target, { type: 'harnessLists', lists: readListsOf(context) });
+  void assignmentsChanged(context);
 }
 
 /**
@@ -718,9 +725,11 @@ function readDefaultOf(): DefaultAssignmentRead {
  * model, and effort, made in the Settings window's dropdowns, through `pickedDefault`: the variant
  * store file, each harness's enabled state, and its lists are read afresh, the default standing is
  * changed in that one value, and the three are written together to the store's `defaultAssignment`
- * part, then posted again. A kind naming none of the three, a value that is not text, or a pick the
- * window does not offer or that changes nothing writes and posts nothing; a harness listing no model
- * or no effort, or a store or lists that cannot be read or written, is told in an error notification.
+ * part, then posted again, and every shown mission window is posted its page again, its remaining
+ * tasks' assignments read against the default as it now stands (`assignmentsChanged`). A kind
+ * naming none of the three, a value that is not text, or a pick the window does not offer or that
+ * changes nothing writes and posts nothing; a harness listing no model or no effort, or a store or
+ * lists that cannot be read or written, is told in an error notification.
  */
 async function pickDefaultAssignment(context: vscode.ExtensionContext, target: vscode.WebviewPanel, kind: unknown, value: unknown): Promise<void> {
   if (settingsPanel !== target || !isDefaultPick(kind) || typeof value !== 'string') {
@@ -742,6 +751,7 @@ async function pickDefaultAssignment(context: vscode.ExtensionContext, target: v
   if (settingsPanel === target) {
     await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
   }
+  await assignmentsChanged(context);
 }
 
 /**

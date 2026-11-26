@@ -21,7 +21,20 @@
 // the remaining tasks, each with a link to its commit, whose click opens that commit, as
 // `git show <hash>` prints it, as a read-only text document with the diff language in an editor tab
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
-// answer did not post for the window's mission opening nothing; what would stop a run of it before one is started, the
+// answer did not post for the window's mission opening nothing; each remaining task's assignment,
+// which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
+// `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
+// that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
+// else the default, a pick or result passed over for a disabled harness or a value its lists no
+// longer hold giving the next source's, a pick made for an earlier brief marked as such, and a task
+// with nothing left to fall to unassigned, read against the two stores in the project's
+// `workspaceState` (`assignmentStores.ts`), the default standing (`defaultAssignment.ts`), each
+// harness's state and lists (`harnessSettings.ts`), and the mission's `Task-completion:` commits
+// git holds, a failed git read counting none, and none posted while its task list does not read;
+// the settings it is read against are read again with the recipes, so a harness enabled or
+// disabled in the Settings window posts it afresh (`recipesChanged`), and a pick or result written
+// or removed, a default picked, or a model or effort list edited posts it afresh through
+// `assignmentsChanged`; what would stop a run of it before one is started, the
 // scope gate the bundled missions tool's `gate <path>` answers, which stops every run that derives,
 // adds, or completes tasks whenever it prints anything, and the `git status --porcelain` lines of
 // its `requirements.md` and `open_questions.xml`, which stop the answer sweep while any stands, each
@@ -158,7 +171,7 @@
 
 import * as os from 'node:os';
 import * as vscode from 'vscode';
-import { MissionDocuments, readMissionDocuments } from './documents';
+import { MissionDocuments, TaskPart, readMissionDocuments } from './documents';
 import { LiveMission, LiveRead, gitDirectories, projectRoot, readLive } from './live';
 import {
   BUTTON_RECIPES,
@@ -193,7 +206,7 @@ import {
   rememberSelection,
 } from './selections';
 import { variantStoreFile } from './variantStore';
-import { disabledCommands, readHarnessStates } from './harnessSettings';
+import { HarnessLists, HarnessStates, disabledCommands, readHarnessLists, readHarnessStates } from './harnessSettings';
 import { desktopOffered } from './harnessCheck';
 import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
@@ -205,6 +218,9 @@ import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
+import { storedKeptResults, storedSavedPicks } from './assignmentStores';
+import { Assignment, readDefaultAssignment } from './defaultAssignment';
+import { TaskAssignment, TaskCompletion, readTaskCompletions, taskAssignments } from './taskAssignments';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
@@ -248,6 +264,22 @@ type RecipeRead = { state: 'read'; recipes: Recipe[]; disabled: Harness[] } | { 
 
 /** The recipe list one mission's page shows, or the cause the recipes could not be read. */
 type RecipePart = { state: 'read'; recipes: PageRecipe[] } | { state: 'failed'; cause: string };
+
+/**
+ * What every remaining task's assignment is read against beside the two stores in `workspaceState`
+ * and the mission's task commits: the default task assignment standing, each harness's enabled
+ * state, and each CLI harness's model and effort lists, all read from the per-user variant store
+ * file and the recipe files, or the cause they could not be read.
+ */
+type AssignmentSettings =
+  | { state: 'read'; defaultAssignment: Assignment; states: HarnessStates; lists: HarnessLists }
+  | { state: 'failed'; cause: string };
+
+/**
+ * The assignment of each remaining task a mission page's Remaining tasks list shows, in the task
+ * list's order, as `taskAssignments` reads it now, or the cause it could not be read.
+ */
+export type AssignmentPart = { state: 'read'; tasks: TaskAssignment[] } | { state: 'failed'; cause: string };
 
 /** One of the nine buttons and rows outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
@@ -304,10 +336,18 @@ interface AlternativeButtonEntry {
 
 /**
  * A mission as a window's page draws it: its documents, its diagram, what would stop a run of it,
- * its completed tasks, its recipe list, and its fixed-name buttons.
+ * its completed tasks, its remaining tasks' assignments, left out while its task list does not
+ * read, its recipe list, and its fixed-name buttons.
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
-  MissionWorkflow & { stops: MissionStops; completed: CompletedRead; recipes: RecipePart; buttons: FixedButtons; alternativeButtons: AlternativeButtonEntry[] };
+  MissionWorkflow & {
+    stops: MissionStops;
+    completed: CompletedRead;
+    assignments?: AssignmentPart;
+    recipes: RecipePart;
+    buttons: FixedButtons;
+    alternativeButtons: AlternativeButtonEntry[];
+  };
 
 /** A message the extension posts to a mission window's page. */
 type WindowMessage =
@@ -377,7 +417,14 @@ interface Current {
   stops: Map<string, MissionStops>;
   /** Each live mission's completed tasks as the bundled missions tool's `tasks <path> --with-body` last printed them. */
   completed: Map<string, CompletedRead>;
+  /**
+   * Each live mission's `Task-completion:` commits, each title with its committer date, as `git
+   * log` last printed them, which a saved pick is read against; undefined where git could not be read.
+   */
+  completions: Map<string, TaskCompletion[] | undefined>;
   recipes: RecipeRead;
+  /** What the remaining tasks' assignments are read against beside the stores and the commits, read with the recipes. */
+  settings: AssignmentSettings;
 }
 
 /** Every open mission window, by its mission's path. */
@@ -831,10 +878,19 @@ function readCompleted(context: vscode.ExtensionContext, root: string, mission: 
 }
 
 /**
+ * The `Task-completion:` commits that changed the directory of the live mission `mission` in the
+ * project at `root`, each title with its committer date, as `readTaskCompletions` reads them from
+ * git, which its saved picks are read against; undefined when git could not be read.
+ */
+function readCompletions(root: string, mission: LiveMission): Promise<TaskCompletion[] | undefined> {
+  return readTaskCompletions(root, mission.path);
+}
+
+/**
  * Acts on one debounced burst of the watcher's events, whatever is visible: a burst that moves the
  * live list re-reads everything; any other re-reads in process the documents of each live mission
  * it touched, chooses what its diagram draws, and with it the recipes its page lists, and its
- * default pane afresh, reads what would stop a run of it and its completed tasks afresh, keeps it in the session's live
+ * default pane afresh, reads what would stop a run of it, its completed tasks, and its task commits afresh, keeps it in the session's live
  * read, and posts the fresh parse to the window of each mission it touched while that window is shown.
  */
 async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch): Promise<void> {
@@ -852,10 +908,11 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
     return;
   }
   const read = touched.map((mission) => ({ mission, documents: readMissionDocuments(shown.root, mission.path) }));
-  const [workflows, stops, completed] = await Promise.all([
+  const [workflows, stops, completed, completions] = await Promise.all([
     Promise.all(read.map(({ mission, documents }) => readWorkflow(shown.root, mission, documents))),
     Promise.all(read.map(({ mission }) => readStops(context, shown.root, mission))),
     Promise.all(read.map(({ mission }) => readCompleted(context, shown.root, mission))),
+    Promise.all(read.map(({ mission }) => readCompletions(shown.root, mission))),
   ]);
   if (sequence !== reads || current !== shown) {
     return;
@@ -865,6 +922,7 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
     shown.workflows.set(mission.path, workflows[index]);
     shown.stops.set(mission.path, stops[index]);
     shown.completed.set(mission.path, completed[index]);
+    shown.completions.set(mission.path, completions[index]);
   });
   readKept();
   const paths = new Set(touched.map((mission) => mission.path));
@@ -943,6 +1001,66 @@ function readRecipeList(context: vscode.ExtensionContext, root = sessionRoot()):
 }
 
 /**
+ * What the remaining tasks' assignments are read against beside the two stores and the task
+ * commits, read afresh: the default task assignment standing in the variant store file, the
+ * person's own or the shipped one, each harness's enabled state there, and each CLI harness's
+ * lists, the shipped lists merged with the values the recipe files carry, the project's in the
+ * project root `root` among them, the overlay laid over them; or the cause they could not be read.
+ */
+function readAssignmentSettings(context: vscode.ExtensionContext, root = sessionRoot()): AssignmentSettings {
+  try {
+    const files = recipeFiles(context, root);
+    return {
+      state: 'read',
+      defaultAssignment: readDefaultAssignment(files.store).assignment,
+      states: readHarnessStates(files.store),
+      lists: readHarnessLists(files.shipped, files.own, files.store, files.project),
+    };
+  } catch (error) {
+    return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * The assignment of each remaining task of the mission at `mission`, whose task part is `tasks`, as
+ * `taskAssignments` reads it now: against the saved picks and the kept auto-assign results the
+ * project's `workspaceState` holds as it stands, the default, the harnesses' states, and their
+ * lists `settings` holds, and the mission's task commits `completions`, none when git could not be
+ * read, so every pick stays applying. A task list that does not read gets none, its notice standing
+ * in its place, and settings that could not be read are posted as the cause.
+ */
+function missionAssignments(
+  context: vscode.ExtensionContext,
+  mission: string,
+  tasks: TaskPart,
+  settings: AssignmentSettings,
+  completions: readonly TaskCompletion[] | undefined,
+): AssignmentPart | undefined {
+  if (tasks.state !== 'read') {
+    return undefined;
+  }
+  if (settings.state === 'failed') {
+    return { state: 'failed', cause: settings.cause };
+  }
+  return {
+    state: 'read',
+    tasks: taskAssignments(mission, tasks.remaining, {
+      picks: storedSavedPicks(context.workspaceState),
+      results: storedKeptResults(context.workspaceState),
+      defaultAssignment: settings.defaultAssignment,
+      states: settings.states,
+      lists: settings.lists,
+      completions: completions ?? [],
+    }),
+  };
+}
+
+/** The page's assignments part `assignments`, as one field to spread into the page, none when there is none. */
+function withAssignments(assignments: AssignmentPart | undefined): { assignments?: AssignmentPart } {
+  return assignments === undefined ? {} : { assignments };
+}
+
+/**
  * The recipe list the page of a mission whose diagram fills `step` shows, out of the merged list
  * `read`: the recipes `stageRecipes` keeps for that step, `questionsOpen` whether any question of
  * the mission is open, every recipe when `step` is undefined, as `pageRecipes` lists them for a page holding its mission's path, each recipe's dropdown on the
@@ -992,7 +1110,8 @@ function liveSelections(context: vscode.ExtensionContext, live: readonly LiveMis
 
 /**
  * Re-reads everything the session's live read holds, the live missions, every mission's
- * documents, what would stop a run of it, and its completed tasks, and the recipes, keeps the fresh parse, or the failure state the live read gives, and
+ * documents, what would stop a run of it, its completed tasks, and its task commits, and the recipes
+ * and what the remaining tasks' assignments are read against, keeps the fresh parse, or the failure state the live read gives, and
  * posts it to every mission window while it is shown, each its own mission's page, the notice that
  * its mission is no longer live, or the failure state. Only the latest re-read started keeps and
  * posts its answer.
@@ -1008,10 +1127,11 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
     }
     if (read.state === 'read') {
       const documents = new Map(read.missions.map((mission) => [mission.path, readMissionDocuments(read.root, mission.path)]));
-      const [workflows, stops, completed] = await Promise.all([
+      const [workflows, stops, completed, completions] = await Promise.all([
         Promise.all(read.missions.map((mission) => readWorkflow(read.root, mission, documents.get(mission.path) as MissionDocuments))),
         Promise.all(read.missions.map((mission) => readStops(context, read.root, mission))),
         Promise.all(read.missions.map((mission) => readCompleted(context, read.root, mission))),
+        Promise.all(read.missions.map((mission) => readCompletions(read.root, mission))),
       ]);
       if (sequence !== reads || queue === undefined) {
         return;
@@ -1025,7 +1145,9 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
         workflows: new Map(read.missions.map((mission, index) => [mission.path, workflows[index]])),
         stops: new Map(read.missions.map((mission, index) => [mission.path, stops[index]])),
         completed: new Map(read.missions.map((mission, index) => [mission.path, completed[index]])),
+        completions: new Map(read.missions.map((mission, index) => [mission.path, completions[index]])),
         recipes: readRecipeList(context, read.root),
+        settings: readAssignmentSettings(context, read.root),
       };
       failure = undefined;
       retitleWindows(read.missions);
@@ -1097,31 +1219,54 @@ async function postAnswer(context: vscode.ExtensionContext, win: MissionWindow):
 }
 
 /**
- * Posts the mission window `win` its answer again from the session's live read, the recipes
- * re-read, in answer to a ready message and after a change to a remembered selection, so the recipe
- * list's dropdowns and the fixed-name buttons' labels show it at once.
+ * Re-reads, into the session's live read, the recipes and what the remaining tasks' assignments
+ * are read against, when a successful read stands.
+ */
+function rereadSettings(context: vscode.ExtensionContext): void {
+  if (current !== undefined) {
+    current.recipes = readRecipeList(context);
+    current.settings = readAssignmentSettings(context);
+  }
+}
+
+/**
+ * Posts the mission window `win` its answer again from the session's live read, the recipes and
+ * what the remaining tasks' assignments are read against re-read, in answer to a ready message and
+ * after a change to a remembered selection, so the recipe list's dropdowns and the fixed-name
+ * buttons' labels show it at once.
  */
 async function postWindow(context: vscode.ExtensionContext, win: MissionWindow): Promise<void> {
   if (windows.get(win.mission) !== win) {
     return;
   }
-  if (current !== undefined) {
-    current.recipes = readRecipeList(context);
-  }
+  rereadSettings(context);
   await postAnswer(context, win);
 }
 
 /**
  * Tells every surface drawn from the recipes that an edit in the Settings window changed them: the
  * side-bar view's two mission-starting rows are redrawn, their recipes read afresh, and every
- * mission window is posted its answer again while it is shown, the recipes re-read once for them
- * all. A hidden window draws it from its next ready message.
+ * mission window is posted its answer again while it is shown, the recipes, the harnesses' states
+ * and lists, and the default re-read once for them all, so its Remaining tasks list's assignments
+ * follow a harness enabled or disabled at once. A hidden window draws it from its next ready message.
  */
 export async function recipesChanged(context: vscode.ExtensionContext): Promise<void> {
   startingChanged();
-  if (current !== undefined) {
-    current.recipes = readRecipeList(context);
-  }
+  rereadSettings(context);
+  await Promise.all(shownWindows().map((each) => postAnswer(context, each)));
+}
+
+/**
+ * Tells every mission window that what its Remaining tasks list's assignments are read against may
+ * have changed: a saved pick or a kept auto-assign result written to or removed from the project's
+ * `workspaceState`, or the default task assignment or a model or effort list changed in the
+ * Settings window. The recipes, the default, the harnesses' states, and their lists are read
+ * afresh, and every mission window is posted its answer again while it is shown, its picks and
+ * results read from `workspaceState` as it stands; a hidden window draws it from its next ready
+ * message. Every writer of a pick or a kept result calls it once its write has settled.
+ */
+export async function assignmentsChanged(context: vscode.ExtensionContext): Promise<void> {
+  rereadSettings(context);
   await Promise.all(shownWindows().map((each) => postAnswer(context, each)));
 }
 
@@ -1260,6 +1405,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     ...workflow,
     stops: shown.stops.get(mission.path) as MissionStops,
     completed: shown.completed.get(mission.path) as CompletedRead,
+    ...withAssignments(missionAssignments(context, mission.path, documents.tasks, shown.settings, shown.completions.get(mission.path))),
     recipes: missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, remembered),
     buttons: fixed.entries,
     alternativeButtons: perAlternative.entries,
@@ -1853,7 +1999,10 @@ function nonce(): string {
  * and the workflow diagram's heading stands above its blocks. The Tasks pane sets its two parts'
  * headings, the completed tasks' control beside the second on one line, with a gap between the
  * parts, and each task's heading in the body's size with a completed task's commit link and its
- * brief's or verified bar's paragraphs and lists beneath it. A finished mission's window sets its
+ * brief's or verified bar's paragraphs and lists beneath it, a remaining task's assignment line
+ * between its heading and its brief, its values, source, and marks on one wrapping row, the source
+ * muted, the earlier-brief mark in the warning colour, and an unassigned task's word in the error
+ * colour. A finished mission's window sets its
  * title as a heading with its path and finish date beneath it, and its Summary and Completed tasks
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
  * draws one. On a question card, in the goal, in a task's brief or bar, and on a finished mission's
@@ -1973,6 +2122,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-list .task { margin: 0 0 0.8em; }
   .task-list .task-title { margin: 0; font-size: 1em; }
   .task-list .task-commit { margin: 0.2em 0; }
+  .task-list .task-assignment { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; margin: 0.2em 0; }
+  .task-assignment .assignment-source { opacity: 0.8; }
+  .task-assignment .assignment-earlier { font-style: italic; color: var(--vscode-editorWarning-foreground); }
+  .task-assignment .assignment-unassigned { font-weight: 600; color: var(--vscode-errorForeground); }
   .task-list .task-brief p, .task-list .task-brief ul, .task-list .task-bar p, .task-list .task-bar ul { margin: 0.3em 0; }
   .task-part + .task-part { margin-top: 1em; }
   .finished-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
