@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Store Saved Picks And Kept Results
-
-Add the two stores of per-task assignment to the workspace's storage (`workspaceState`), read and written through a module importing nothing from `vscode`, as `src/selections.ts` is: saved picks under a key of their own, each tied to its mission's path and task title and holding the title and brief as they stood, the harness, model, and effort picked, the assignment that stood on the task's row when the pick was made with the source that gave it, auto-assign or the default, and the moment it was made as an ISO 8601 UTC timestamp; and kept auto-assign results as a fourth map beside the three of remembered variant selections, keyed by mission path and task and holding the harness, model, and effort named and a hash of the task's brief. Neither holds a guideline version or a reason, a removed pick leaves no trace, and nothing is written into the project's tree or `~/.gurita/variants.json`. Verified by `npm test` unit tests that write, read back, replace, and remove entries of both stores and pass over a stored value not in form.
-
----
-
 ## Resolve Each Remaining Task Assignment
 
 Add the read that gives every remaining task its assignment in one order, saved pick, then kept auto-assign result, then the default, each a harness, a model, and an effort with the source that gave them named. A pick applies by mission path and title until a `Task-completion:` commit for that title follows it, its committer date later than the pick's timestamp, and still applies on a changed brief, marked as made for an earlier brief; a kept result applies by title and the hash of the brief and no longer applies on a mismatch; and a pick or result naming a disabled harness, or a model or effort no longer in that harness's list, is passed over without being deleted, the task falling to the next source and the stored one applying again once the harness is enabled or the value is back, a task with nothing left to fall to reading as unassigned. Nothing checks a model and an effort against each other and nothing compares a kept result with the guideline; verified by `npm test` unit tests over fixture stores, lists, harness states, and commit dates.
