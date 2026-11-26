@@ -92,5 +92,9 @@ What the project has learned is held as a standing guideline: a text written ahe
 
 The prompt of the model run that assigns a mission's tasks and the prompt of the run that writes the assignment guideline are both text the extension owns: files under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines. The extension fills each at run time with what its run is handed (the guideline, the remaining tasks, the enabled harnesses with their model and effort lists, the saved picks) and passes it to the harness CLI. No skill is added to the plugin, and neither run can be started by hand outside the extension.
 
+### Invalid auto-assign output
+
+Every entry of auto-assign's print is checked on its own, for its form and for its values: its title is one of the remaining tasks, its harness is one the person has enabled, and its model and effort are in that harness's lists. Every entry that passes is taken. An entry that fails, an entry naming a title not on the list or naming one twice, and a task the print leaves out each leave that task as it was, with whatever assignment it had before the run, a pick, an earlier kept result, or the default. A print with no readable entry at all takes nothing. The mission window and the run's end say which tasks were left and why.
+
 ## Out of Scope
 
