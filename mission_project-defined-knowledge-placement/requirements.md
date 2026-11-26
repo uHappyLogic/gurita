@@ -80,5 +80,9 @@ In the completion procedure's past-work read a directed document counts no more 
 
 The principle store stays the plugin's own fixed-path file `answer_decision_principles.md` at the workspace root, written only by `capture-mission-principle-updates` and read in place by the recommendation procedure, exactly as today. Making the plugin agnostic about where a project keeps its lasting knowledge does not reach it: the store is the plugin's own answering artifact, not project knowledge whose home the project decides, and it stands outside this mission's scope. Moving it would be a separate later mission.
 
+### Informing project authors
+
+A project's author learns of the feature from the user documentation alone. The `## Mission Workflow` section stated in `core/shared/workflow-guidance.md` stays as it is, so every bootstrapped context file stays as it is too. `docs/workflow.md`, `docs/skill-reference.md`, `docs/ways-of-using.md`, the root `README.md`, and the three host README templates are corrected in this mission anyway, because each says that finish updates the context file or that the skills read the environment from it alone. In the same edit they explain that a project's context file may state where lasting knowledge is recorded and what to read before working in an area, and that a context file stating neither behaves as today.
+
 ## Out of Scope
 
