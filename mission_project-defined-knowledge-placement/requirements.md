@@ -44,5 +44,9 @@ No runner's text states what happens when the context file directs it to a docum
 
 `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` also follow what the context file directs, beside the three runners the goal names. Each reads the context file and then, as a fixed step of its context gathering rather than at its own discretion, whatever the file directs for the area it works in: for `discuss-mission-goal` the part of the project the proposed goal and its placement reach, for `discuss-new-task` the system the issue touches, and for `ask-in-mission-context` the area the question concerns. All six readers of the context file therefore follow its directions the same way, and the mission edits these three skill texts and the `core/skills/README.md` rule that names the readers. Like the other readers, none of the three gives a missing or unreadable directed document any wording of its own.
 
+### Shared directed-read procedure
+
+A new shared procedure under `core/shared/` states the new step once, and only that step: taking the directions the context file gives and reading the documents they direct for an area the calling runner names. It does not restate the context-file read itself. Each reader of the context file keeps its existing context-file read word for word and adds, right after it, a reference to the procedure, together with the area it passes and when it reads. This holds for the three runners the goal names (the starting-state procedure, `derive-tasks`, and the completion procedure) and for `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context`, which follow the directions the same way. A project whose context file states no directions meets the same runner text as today apart from that one reference, which finds nothing to follow.
+
 ## Out of Scope
 
