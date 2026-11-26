@@ -76,5 +76,9 @@ The completion procedure reads the directed documents in step 2 for the areas of
 
 In the completion procedure's past-work read a directed document counts no more than the context file does. Only this mission's goal, relevant starting state, and recorded decisions explain a file's shape, and what any document the context file directs the procedure to says about the file, however fully it gives the reason, never spares the read. The trigger sentence's clause in `core/shared/complete-procedure.md` is widened to name the documents the context file directs it to beside `{{CONTEXT_FILE}}`, and the `core/shared/README.md` task-altitude rule's "never the context file" is widened the same way.
 
+### Principle store location
+
+The principle store stays the plugin's own fixed-path file `answer_decision_principles.md` at the workspace root, written only by `capture-mission-principle-updates` and read in place by the recommendation procedure, exactly as today. Making the plugin agnostic about where a project keeps its lasting knowledge does not reach it: the store is the plugin's own answering artifact, not project knowledge whose home the project decides, and it stands outside this mission's scope. Moving it would be a separate later mission.
+
 ## Out of Scope
 
