@@ -152,9 +152,11 @@ class Host:
     scripts/hosts/<name>/settings.toml with tomllib and never restated: `name`, the definition
     directory's name, which names the host as the build does; `plugin_name`; `plugin_dir`;
     `built_tree`, the committed hosts/<name>/ tree the build renders; `plugin_tree`, the
-    directory plugin_dir names inside it, the one an installed copy holds; and the wording
-    slots, of which the suite reads the two opening the agents' dispatch prompts through
-    `prompt_instructions`."""
+    directory plugin_dir names inside it, the one an installed copy holds; `context_file`, the
+    CONTEXT_FILE slot's value, the file at the workspace root the host's skills read a
+    project's context from, which a test seeds where it states the project's own rules; and
+    the wording slots, each read through `slot`, of which the suite also reads the two opening
+    the agents' dispatch prompts through `prompt_instructions`."""
 
     def __init__(self, name, *, cli, locate_copy, remedy, headless=None, records=None, dispatch=None):
         with open(DEFINITIONS_DIR / name / "settings.toml", "rb") as settings_file:
@@ -165,6 +167,7 @@ class Host:
         self.built_tree = HOSTS_DIR / name
         self.plugin_tree = self.built_tree / self.plugin_dir
         self._slots = settings["slots"]
+        self.context_file = self.slot("CONTEXT_FILE")
         self.cli = cli
         self.locate_copy = locate_copy
         self.remedy = remedy(self)
@@ -190,21 +193,24 @@ class Host:
         """The Dispatch of the named agent, labelled, handed the prompt."""
         return self._given(self._dispatch, "dispatch wording")(self, agent, label, prompt)
 
+    def slot(self, name):
+        """The named wording slot's value, read as the build reads a slot: the inline string,
+        or the value file less one trailing newline."""
+        entry = self._slots[name]
+        if isinstance(entry, str):
+            return entry
+        text = (DEFINITIONS_DIR / self.name / entry["file"]).read_text(encoding="utf-8")
+        for ending in ("\r\n", "\n"):
+            if text.endswith(ending):
+                return text[: -len(ending)]
+        return text
+
     def prompt_instructions(self, agent):
         """The text the host's definition opens the named agent's dispatch prompt with, its
-        PROMPT_INSTRUCTIONS_SLOTS slot's value read as the build reads a slot (the inline
-        string, or the value file less one trailing newline), with the plugin root it names
+        PROMPT_INSTRUCTIONS_SLOTS slot's value (`slot`), with the plugin root it names
         rendered as the installed copy's root expanded, the absolute path a session meets the
         rendered root as."""
-        entry = self._slots[PROMPT_INSTRUCTIONS_SLOTS[agent]]
-        if isinstance(entry, str):
-            text = entry
-        else:
-            text = (DEFINITIONS_DIR / self.name / entry["file"]).read_text(encoding="utf-8")
-            for ending in ("\r\n", "\n"):
-                if text.endswith(ending):
-                    text = text[: -len(ending)]
-                    break
+        text = self.slot(PROMPT_INSTRUCTIONS_SLOTS[agent])
         return text.replace("{{PLUGIN_ROOT}}", os.path.expanduser(self.installed_root))
 
 
