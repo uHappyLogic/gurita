@@ -72,5 +72,9 @@ Every file `finish-mission` edits for lasting changes, wherever the project's di
 
 The completion procedure reads the directed documents in step 2 for the areas of the files the task names, and what it reads there can fix criteria of the acceptance bar. In step 3 it also reads them the first time its edits reach a file in an area whose directed documents it has not yet read, before it makes that change. Reaching a file means creating, editing, deleting, renaming, or moving it, as the running list counts paths. The late read shapes only how that edit is made, as the past-work read's late form does today, and the acceptance bar stays exactly as step 2 derived it.
 
+### Past-work read and directed documents
+
+In the completion procedure's past-work read a directed document counts no more than the context file does. Only this mission's goal, relevant starting state, and recorded decisions explain a file's shape, and what any document the context file directs the procedure to says about the file, however fully it gives the reason, never spares the read. The trigger sentence's clause in `core/shared/complete-procedure.md` is widened to name the documents the context file directs it to beside `{{CONTEXT_FILE}}`, and the `core/shared/README.md` task-altitude rule's "never the context file" is widened the same way.
+
 ## Out of Scope
 
