@@ -64,5 +64,9 @@ When the context file states where lasting knowledge is recorded and a lasting c
 
 Every file `finish-mission` edits for lasting changes, wherever the project's directions send it, goes into the one `Mission-finish: <MISSION_DIR>` commit as PATHS beside the mission directory's removal. Step 5 keeps a running list of the paths it edits, adding each as the edit is made and never finding them by diffing, and step 6 hands that whole list to the commit procedure, or no paths when step 5 edited nothing. The edits are never committed apart from the removal, and no second marker is introduced. A project stating no placement rules gets exactly today's commit: the context file alone when it was edited, otherwise the removal alone.
 
+### Area of planning runners
+
+`derive-tasks` and the starting-state procedure each read the directed documents once, up front, for every part of the project the mission's goal and requirements reach. Each then also reads them for every further area its own reading reaches: a folder the starting-state exploration opens a file in, or a file `derive-tasks` reads from the starting state's references. Each area's directed documents are read at most once in a run.
+
 ## Out of Scope
 
