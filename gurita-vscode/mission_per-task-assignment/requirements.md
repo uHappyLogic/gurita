@@ -152,5 +152,9 @@ Nothing reads the rule file: not the extension, not its runner, and not any run 
 
 `Prepare and Execute tasks` keeps its two headless lines as a chain, run by `runner.py chain` as today, and its interactive last line goes. When that chain ends on success, which the extension reads through `chain --finished-file`, the extension starts the shipped task run on the mission as a second runner process, the same way the task-run action would. The runner keeps running a chain or a task run, never both, and the recipe's two variants become one.
 
+### Guideline file location
+
+The assignment guideline is one file under a fixed name directly in the project root, `task_assignment_guideline.md`, at a path no setting moves, committed with the project and shared by everyone who works on it. The run that writes or updates it commits it, and the assigning run, the extension's button state, and any run started by hand find it by that name alone.
+
 ## Out of Scope
 
