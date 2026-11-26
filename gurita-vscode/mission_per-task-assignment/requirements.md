@@ -52,5 +52,9 @@ The scope's overview lists eleven finished missions, the oldest finished on 2026
 
 ## Decisions
 
+### Checking the resume
+
+The task run's behaviour at a stopped task, the person's resume, the reading of the task's end, and the going on are verified only by new tests under `gurita-vscode/runner_tests/`, driven through `runner.main` as the looped run's tests are today. In them the function that starts a task's session and the one that would open the interactive session are replaced by stubs returning the prints, exits, and task-list and log states a real session would leave. Within the mission no real CLI is run to verify this behaviour, on Claude Code, Antigravity, or Codex, and the task list holds no task that only a person can complete for it.
+
 ## Out of Scope
 
