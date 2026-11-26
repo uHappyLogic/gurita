@@ -144,5 +144,9 @@ The runner puts the task's harness, model, and effort into the task session's en
 
 This mission records neither the tokens a task spent nor the time its session took. The runner measures nothing and keeps nothing beyond what the task's `Task-completion:` commit says, and a record of them is left to a later mission if a need shows.
 
+### Fate of the rule file
+
+Nothing reads the rule file: not the extension, not its runner, and not any run that writes or uses the learned assignment knowledge, and nothing converts it. A pick, auto-assign, or the default gives every assignment. This repository's `task_line_rules.txt` leaves the tree, and so does everything that exists only for it: `RULE_FILE_NAME` and the rule file's path in `src/loop.ts`, the `--rules` option and its parser in `runner.py`, `test_runner_rules.py` and the rule-file fixtures in the other runner tests, the check in `recipes.test.ts` that the repository's rule file names shipped headings, the rule-file sections of `USAGE.md`, and the mention in the root `CLAUDE.md` description of `gurita-vscode/`. A project that still holds a rule file finds it unused.
+
 ## Out of Scope
 
