@@ -2,15 +2,24 @@
 effort, and source) and one `--default` group, it re-reads the top remaining heading before each
 task, a title in the handed set taking its assignment, any other title the default, and a task
 left with neither stopping the run before anything runs for it. Each task's headless line is
-composed from its harness, model, and effort alone, and runs in a fresh session whose environment
-holds the mission path, the task title, and the record the commit tool writes; the run goes on
-only on `Task completed.` and ends when no heading remains.
+composed from its harness, model, and effort alone, closed by what makes its session leave an id
+the runner can reopen it by, and runs in a fresh session whose environment holds the mission path,
+the task title, and the record the commit tool writes; the run reads the session's id and the line
+its check reads from what the session left, goes on only on `Task completed.`, and ends when no
+heading remains.
 
 No test starts a shell session: the driver is run through `runner.main` with the one function
-that would start a task's session, `run_task_session`, replaced by a stub, and `subprocess.Popen`
-refused outright; the session function itself is driven with `subprocess.Popen` replaced by a
-stand-in that records what it was started with and leaves the run's records a real session
-would."""
+that would start a task's session, `run_task_session`, replaced by a stub returning each harness's
+print in the form the hands-on checks recorded in the mission's `requirements.md` (Claude Code's
+plain print; Antigravity's stream-json events opening on `{"event":"init","conversation_id":...}`;
+Codex's JSONL events opening on `{"type":"thread.started","thread_id":...}`, its last message in
+the `-o` file), and `subprocess.Popen` refused outright; the session function itself is driven
+with `subprocess.Popen` replaced by a stand-in that records what it was started with and leaves the
+run-local files a real session would."""
+
+import json
+import os
+import uuid
 
 import pytest
 
@@ -28,7 +37,20 @@ CODEX_HIGH = (
     " --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high"
 )
 
+# A session's run directory as the stub records it in a line.
+RUN_DIR = "<run dir>"
+AGY_STREAM = f"{AGY_HIGH} --output-format stream-json"
+CODEX_JSON = f"{CODEX_HIGH} --json -o {RUN_DIR}/last-message.txt"
+
+COMPLETED = "Task completed."
+NO_MATCH = "No task matches the given name."
+NO_OP = "No task completed — no file changed."
+
 DEFAULT = ["--default", "claude", "opus", "high"]
+
+
+def claude(line, session_id):
+    return f"{line} --session-id {session_id}"
 
 
 def task_list(*titles):
@@ -38,6 +60,43 @@ def task_list(*titles):
 
 def handed(title, harness="claude", model="opus", effort="xhigh", source="pick"):
     return ["--task", title, harness, model, effort, source]
+
+
+def jsonl(*events):
+    return "".join(json.dumps(event) + "\n" for event in events)
+
+
+def agy_print(conversation_id, response):
+    """Antigravity's `--output-format stream-json` print: the `init` event naming the conversation,
+    a `step_update`, and the terminal `result` event holding the response."""
+    return jsonl(
+        {"event": "init", "conversation_id": conversation_id},
+        {"event": "step_update", "conversation_id": conversation_id, "step_type": "response"},
+        {
+            "event": "result",
+            "result": {"conversation_id": conversation_id, "status": "SUCCESS", "response": response},
+        },
+    )
+
+
+def codex_print(thread_id, message):
+    """Codex's `exec --json` print: the `thread.started` event naming the thread, then the turn."""
+    return jsonl(
+        {"type": "thread.started", "thread_id": thread_id},
+        {"type": "turn.started"},
+        {"type": "item.completed", "item": {"id": "item_0", "type": "agent_message", "text": message}},
+        {"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}},
+    )
+
+
+def harness_print(runner, harness, number, message):
+    """What a session on `harness` that ended on `message` leaves, its id numbered `number`."""
+    said = f"Working on the task.\n\n{message}"
+    if harness == "antigravity":
+        return runner.SessionPrint(0, True, agy_print(f"conversation-{number}", said), None)
+    if harness == "codex":
+        return runner.SessionPrint(0, True, codex_print(f"thread-{number}", said), said)
+    return runner.SessionPrint(0, True, said + "\n", None)
 
 
 @pytest.fixture
@@ -58,19 +117,39 @@ def no_shell(runner, monkeypatch, fixed_lines_file):
     monkeypatch.setattr(runner, "FIXED_LINES_FILE", str(fixed_lines_file))
 
 
-class Sessions:
-    """A stand-in for `run_task_session`: records each session's line and environment values and,
-    while its scripted results last, completes the task by taking its section out of the list when
-    told it completed, adding any task named to follow it."""
+@pytest.fixture
+def chosen_ids(runner, monkeypatch):
+    """The ids the runner chooses for Claude Code sessions, made `session-1`, `session-2`, ... in
+    the order it chooses them."""
+    chosen = []
 
-    def __init__(self, mission, results, add_after=None):
+    def choose():
+        chosen.append(f"session-{len(chosen) + 1}")
+        return chosen[-1]
+
+    monkeypatch.setattr(runner, "new_session_id", choose)
+    return chosen
+
+
+class Sessions:
+    """A stand-in for `run_task_session`: records each session's line (its run directory written as
+    `<run dir>`), environment values, and run directory, and returns the print a real session on
+    the task's harness leaves, `harness_print`'s, its id numbered by the call. While its scripted
+    results last it completes the task by taking its section out of the list when told it
+    completed, adding any task named to follow it; `prints` may name, by call number, a print to
+    return in place of the harness's own."""
+
+    def __init__(self, runner, mission, results, add_after=None, prints=None):
+        self.runner = runner
         self.mission = mission
         self.results = list(results)
         self.add_after = add_after or {}
+        self.prints = prints or {}
         self.calls = []
 
-    def __call__(self, line, values):
-        self.calls.append((line, values))
+    def __call__(self, line, values, run_dir):
+        assert os.path.isdir(run_dir)
+        self.calls.append((line.replace(run_dir, RUN_DIR), values, run_dir))
         completed = self.results.pop(0)
         if completed:
             path = self.mission / "TASKS_TODO.md"
@@ -83,16 +162,18 @@ class Sessions:
                 f"## {added}\n\nWork on {added.lower()}.\n\n---\n\n" for added in self.add_after.get(title, ())
             )
             path.write_text(text, encoding="utf-8")
-        ended = "Task completed." if completed else "No task matches the given name."
-        return [f"Task session ended on: {ended}"], completed
+        number = len(self.calls)
+        if number in self.prints:
+            return self.prints[number]
+        return harness_print(self.runner, values["GURITA_HARNESS"], number, COMPLETED if completed else NO_MATCH)
 
     @property
     def lines(self):
-        return [line for line, _ in self.calls]
+        return [line for line, _, _ in self.calls]
 
     @property
     def titles(self):
-        return [values["GURITA_TASK_TITLE"] for _, values in self.calls]
+        return [values["GURITA_TASK_TITLE"] for _, values, _ in self.calls]
 
 
 def run_loop(runner, capsys, mission, extra=()):
@@ -107,13 +188,15 @@ def run_loop(runner, capsys, mission, extra=()):
 @pytest.mark.parametrize(
     "harness, model, effort, line",
     [
-        ("claude", "opus", "xhigh", CLAUDE_XHIGH),
-        ("antigravity", "claude-opus-5-5", "high", AGY_HIGH),
-        ("codex", "gpt-6-luna", "high", CODEX_HIGH),
+        ("claude", "opus", "xhigh", claude(CLAUDE_XHIGH, "S-1")),
+        ("antigravity", "claude-opus-5-5", "high", AGY_STREAM),
+        ("codex", "gpt-6-luna", "high", f"{CODEX_HIGH} --json -o /tmp/run/last-message.txt"),
     ],
 )
-def test_each_harness_line_is_composed_from_the_three_values_alone(runner, harness, model, effort, line):
-    assert runner.task_line(runner.Assignment(harness, model, effort, "pick")) == line
+def test_each_harness_line_is_composed_from_the_three_values_and_closed_by_its_id_flags(
+    runner, harness, model, effort, line
+):
+    assert runner.task_line(runner.Assignment(harness, model, effort, "pick"), "S-1", "/tmp/run/last-message.txt") == line
     assert runner.line_kind(line) == runner.HEADLESS
 
 
@@ -125,35 +208,47 @@ def test_each_harness_line_is_composed_from_the_three_values_alone(runner, harne
             "opus",
             "xhigh",
             'claude -p "/gurita:complete-task --mission m/ Add the Parser" --dangerously-skip-permissions'
-            " --model opus --effort xhigh",
+            " --model opus --effort xhigh --session-id S-1",
         ),
         (
             "antigravity",
             "claude-opus-5-5",
             "high",
             'agy -p "/gurita:complete-task --mission m/ Add the Parser" --dangerously-skip-permissions'
-            " --model claude-opus-5-5 --effort high",
+            " --model claude-opus-5-5 --effort high --output-format stream-json",
         ),
         (
             "codex",
             "gpt-6-luna",
             "high",
             "codex exec '$gurita:complete-task --mission '\"m/\"' '\"Add the Parser\"'' "
-            "--dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high",
+            "--dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high"
+            " --json -o /tmp/run/last-message.txt",
         ),
     ],
 )
 def test_the_marker_of_a_composed_line_shows_the_mission_path_and_the_title(runner, harness, model, effort, shown):
-    line = runner.task_line(runner.Assignment(harness, model, effort, "default"))
+    line = runner.task_line(runner.Assignment(harness, model, effort, "default"), "S-1", "/tmp/run/last-message.txt")
     values = {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "Add the Parser"}
     assert runner.step_marker(1, 1, line, values) == f"Step 1 of 1: {shown}"
 
 
-def test_a_model_and_an_effort_are_shell_quoted(runner):
-    line = runner.task_line(runner.Assignment("claude", "a b", "it's", "pick"))
-    assert line.endswith(" --model 'a b' --effort 'it'\"'\"'s'")
-    codex = runner.task_line(runner.Assignment("codex", "gpt 6", "x y", "pick"))
-    assert codex.endswith(" -m 'gpt 6' -c 'model_reasoning_effort=x y'")
+def test_every_value_is_shell_quoted(runner):
+    line = runner.task_line(runner.Assignment("claude", "a b", "it's", "pick"), "an id", "unused")
+    assert line.endswith(" --model 'a b' --effort 'it'\"'\"'s' --session-id 'an id'")
+    codex = runner.task_line(runner.Assignment("codex", "gpt 6", "x y", "pick"), None, "/tmp/a dir/last-message.txt")
+    assert codex.endswith(" -m 'gpt 6' -c 'model_reasoning_effort=x y' --json -o '/tmp/a dir/last-message.txt'")
+
+
+def test_a_claude_code_line_is_composed_only_with_the_id_the_runner_chose(runner):
+    with pytest.raises(ValueError):
+        runner.task_line(runner.Assignment("claude", "opus", "high", "pick"), None, "unused")
+
+
+def test_the_runner_chooses_a_fresh_uuid_for_each_claude_code_session(runner):
+    first, second = runner.new_session_id(), runner.new_session_id()
+    assert first != second
+    assert all(uuid.UUID(chosen).version == 4 and str(uuid.UUID(chosen)) == chosen for chosen in (first, second))
 
 
 @pytest.mark.parametrize(
@@ -174,25 +269,72 @@ def test_placeholders_become_session_variable_references_suited_to_their_quoting
     assert runner.fill_placeholders(line) == filled
 
 
+# Reading a structured print.
+
+
+@pytest.mark.parametrize(
+    "harness, output, named",
+    [
+        ("antigravity", agy_print("c-1", COMPLETED), "c-1"),
+        ("codex", codex_print("t-1", COMPLETED), "t-1"),
+        ("antigravity", jsonl({"event": "init", "conversation_id": "c-1"}), "c-1"),
+        ("codex", jsonl({"type": "thread.started", "thread_id": "t-1"}), "t-1"),
+        ("antigravity", jsonl({"event": "init", "conversation_id": "c-1"}) + '{"event":"step_upd', "c-1"),
+        ("codex", jsonl({"type": "thread.started", "thread_id": "t-1"}) + '{"type":"turn.sta', "t-1"),
+        ("codex", "Reading additional input from stdin...\n" + codex_print("t-1", COMPLETED), "t-1"),
+        ("antigravity", "", None),
+        ("antigravity", "Error: the model has no such effort\n", None),
+        ("antigravity", jsonl({"event": "init", "conversation_id": ""}), None),
+        ("codex", jsonl({"type": "turn.started"}, {"type": "thread.started", "thread_id": "t-1"}), None),
+        ("codex", '{"type":"thread.started","thr', None),
+    ],
+    ids=[
+        "agy whole",
+        "codex whole",
+        "agy first event alone",
+        "codex first event alone",
+        "agy cut off mid second event",
+        "codex cut off mid second event",
+        "a line before the events",
+        "empty",
+        "no event",
+        "blank id",
+        "not in the first event",
+        "first event cut off",
+    ],
+)
+def test_the_id_is_read_from_the_first_event_of_the_print(runner, harness, output, named):
+    assert runner.printed_session_id(harness, output) == named
+
+
+def test_the_response_text_is_gathered_from_the_result_events_alone(runner):
+    output = (
+        "Task completed.\n"
+        + jsonl({"event": "init", "conversation_id": "c-1"})
+        + jsonl({"event": "step_update", "conversation_id": "c-1", "text": "Task completed."})
+        + agy_print("c-1", f"Interim.\n\n{NO_MATCH}").split("\n", 2)[2]
+    )
+    assert runner.gathered_response(output) == f"Interim.\n\n{NO_MATCH}"
+    assert runner.gathered_response(jsonl({"event": "init", "conversation_id": "c-1"})) == ""
+
+
 # The task run's verdict.
 
 
 @pytest.mark.parametrize(
-    "progress, records, completed",
+    "ran_to_end, read, completed",
     [
-        ("end", [(1, "continue", "Task completed.")], True),
-        ("end", [(1, "continue", "No task completed — no file changed.")], False),
-        ("1", [(1, "stop", "No task matches the given name.")], False),
-        ("1", [(1, "stop", "Scope gate closed — the scope is held or could not be checked.")], False),
-        ("1", [(1, "stop", "")], False),
-        ("1", [(1, "continue", "Task completed.")], False),
-        ("end", [], False),
-        ("1", [], False),
-        (None, [], False),
+        (True, COMPLETED, True),
+        (True, NO_OP, False),
+        (True, NO_MATCH, False),
+        (True, "Scope gate closed — the scope is held or could not be checked.", False),
+        (True, None, False),
+        (False, COMPLETED, False),
+        (False, None, False),
     ],
 )
-def test_only_a_session_ending_on_task_completed_goes_on(runner, progress, records, completed):
-    assert runner.task_completed(progress, records) is completed
+def test_only_a_session_ending_on_task_completed_goes_on(runner, ran_to_end, read, completed):
+    assert runner.task_completed(ran_to_end, read) is completed
 
 
 # One task's session.
@@ -200,37 +342,30 @@ def test_only_a_session_ending_on_task_completed_goes_on(runner, progress, recor
 
 class Shell:
     """A stand-in for the session shell: records its argv, its environment, and how it was
-    waited on, and leaves the progress and verdict records the composed script would."""
+    waited on, and leaves in the run directory the progress record, the print, and the last
+    message a real session would."""
 
-    def __init__(self, runner, monkeypatch, progress, verdicts=(), status=0):
-        self.progress = progress
-        self.verdicts = verdicts
-        self.status = status
+    def __init__(self, runner, monkeypatch, run_dir, progress, output=None, last_message=None, status=0):
         self.started = []
         self.waits = []
-        made = []
-        mkdtemp = runner.tempfile.mkdtemp
-
-        def record_dir(*args, **kwargs):
-            made.append(mkdtemp(*args, **kwargs))
-            return made[-1]
-
         shell = self
 
         class Process:
             def __init__(self, argv, env=None):
                 shell.started.append((argv, env))
-                run_dir = made[-1]
-                with open(f"{run_dir}/{runner.PROGRESS_FILE}", "w", encoding="utf-8") as handle:
-                    handle.write(f"{shell.progress}\n")
-                with open(f"{run_dir}/{runner.VERDICTS_FILE}", "w", encoding="utf-8") as handle:
-                    handle.write("".join(f"{number}\t{kind}\t{line}\n" for number, kind, line in shell.verdicts))
+                with open(os.path.join(run_dir, runner.PROGRESS_FILE), "w", encoding="utf-8") as handle:
+                    handle.write(f"{progress}\n")
+                if output is not None:
+                    with open(runner.print_file(run_dir, 1), "w", encoding="utf-8") as handle:
+                        handle.write(output)
+                if last_message is not None:
+                    with open(os.path.join(run_dir, runner.LAST_MESSAGE_FILE), "w", encoding="utf-8") as handle:
+                        handle.write(last_message)
 
             def wait(self, *args, **kwargs):
                 shell.waits.append((args, kwargs))
-                return shell.status
+                return status
 
-        monkeypatch.setattr(runner.tempfile, "mkdtemp", record_dir)
         monkeypatch.setattr(runner.subprocess, "Popen", Process)
 
 
@@ -244,51 +379,50 @@ VALUES = {
 }
 
 
-def test_a_session_holds_the_values_runs_the_one_line_and_is_waited_on_with_no_limit(runner, monkeypatch):
+def test_a_session_holds_the_values_tees_the_one_line_unchanged_and_is_waited_on_with_no_limit(
+    runner, monkeypatch, tmp_path
+):
     monkeypatch.setenv("GURITA_RESUME", "person")
     monkeypatch.setenv("GURITA_SOURCE", "auto-assign")
-    shell = Shell(runner, monkeypatch, runner.END_MARK, [(1, runner.CONTINUE, "Task completed.")])
-    printed, completed = runner.run_task_session(CLAUDE_XHIGH, VALUES)
-    assert (printed, completed) == (["Task session ended on: Task completed."], True)
+    shell = Shell(runner, monkeypatch, str(tmp_path), runner.END_MARK, f"Done.\n\n{COMPLETED}\n")
+    line = claude(CLAUDE_XHIGH, "S-1")
+    left = runner.run_task_session(line, VALUES, str(tmp_path))
+    assert left == runner.SessionPrint(0, True, f"Done.\n\n{COMPLETED}\n", None)
     ((argv, env),) = shell.started
     assert {name: value for name, value in env.items() if name.startswith("GURITA_")} == VALUES
     rows = argv[-1].splitlines()
-    assert rows[rows.index("{") + 1] == CLAUDE_XHIGH
-    assert any(row.startswith("} | command tee ") for row in rows)
-    assert sum(" check --fixed-lines " in row for row in rows) == 1
+    opening = rows.index("{")
+    assert rows[opening + 1] == line
+    assert rows[opening + 2] == f"}} | command tee {runner.print_file(str(tmp_path), 1)}"
+    assert rows[opening - 1].startswith("printf '%s\\n' 'Step 1 of 1: ")
+    assert not any(" check " in row for row in rows)
     assert shell.waits == [((), {})]
 
 
-@pytest.mark.parametrize(
-    "progress, verdicts, status, printed",
-    [
-        ("1", [(1, "stop", "No task matches the given name.")], 1, "Task session ended on: No task matches the given name."),
-        (
-            "end",
-            [(1, "continue", "No task completed — no file changed.")],
-            0,
-            "Task session ended on: No task completed — no file changed.",
-        ),
-        ("1", [(1, "stop", "")], 1, "Task session ended on: (the line printed nothing)"),
-        ("1", [], 130, "Task session ended early, its shell exiting with status 130, before its print was read"),
-    ],
-    ids=["stop line", "no-op line", "empty print", "ended early"],
-)
-def test_a_session_not_ending_on_task_completed_does_not_complete_its_task(
-    runner, monkeypatch, progress, verdicts, status, printed
-):
-    Shell(runner, monkeypatch, progress, verdicts, status)
-    assert runner.run_task_session(CLAUDE_XHIGH, VALUES) == ([printed], False)
+def test_a_session_returns_its_structured_print_and_its_last_message_as_written(runner, monkeypatch, tmp_path):
+    output = codex_print("t-1", COMPLETED)
+    Shell(runner, monkeypatch, str(tmp_path), runner.END_MARK, output, f"Done.\n\n{COMPLETED}\n")
+    left = runner.run_task_session(f"{CODEX_HIGH} --json -o x", VALUES, str(tmp_path))
+    assert left == runner.SessionPrint(0, True, output, f"Done.\n\n{COMPLETED}\n")
+
+
+def test_a_session_cut_off_returns_what_it_left(runner, monkeypatch, tmp_path):
+    first = jsonl({"event": "init", "conversation_id": "c-1"})
+    Shell(runner, monkeypatch, str(tmp_path), "1", first, status=130)
+    assert runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path)) == runner.SessionPrint(130, False, first, None)
+    Shell(runner, monkeypatch, str(tmp_path / "none"), "1", status=1)
+    (tmp_path / "none").mkdir()
+    assert runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path / "none")) == runner.SessionPrint(1, False, "", None)
 
 
 # The run.
 
 
-def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, capsys, monkeypatch, mission):
+def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, capsys, monkeypatch, mission, chosen_ids):
     (mission / "TASKS_TODO.md").write_text(
         task_list("Add the Parser", "Write the README", "Port the Runner"), encoding="utf-8"
     )
-    sessions = Sessions(mission, [True, True, True])
+    sessions = Sessions(runner, mission, [True, True, True])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     extra = [
         *handed("Add the Parser", "claude", "opus", "xhigh", "pick"),
@@ -300,9 +434,9 @@ def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, ca
     ]
     status, out, _ = run_loop(runner, capsys, mission, extra)
     assert status == 0
-    assert sessions.lines == [CLAUDE_XHIGH, AGY_HIGH, CODEX_HIGH]
+    assert sessions.lines == [claude(CLAUDE_XHIGH, "session-1"), AGY_STREAM, CODEX_JSON]
     path = f"{mission}/"
-    assert [values for _, values in sessions.calls] == [
+    assert [values for _, values, _ in sessions.calls] == [
         {
             "GURITA_PATH": path,
             "GURITA_TASK_TITLE": "Add the Parser",
@@ -337,7 +471,7 @@ def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, ca
 
 def test_a_handed_assignment_whose_source_is_the_default_keeps_that_source(runner, capsys, monkeypatch, mission):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
-    sessions = Sessions(mission, [True])
+    sessions = Sessions(runner, mission, [True])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, handed("Add the Parser", source="default"))
     assert status == 0
@@ -345,24 +479,30 @@ def test_a_handed_assignment_whose_source_is_the_default_keeps_that_source(runne
     assert "Assignment: claude, opus, xhigh (by default)\n" in out
 
 
-def test_a_task_entering_the_list_during_the_run_takes_the_default(runner, capsys, monkeypatch, mission):
+def test_a_task_entering_the_list_during_the_run_takes_the_default(runner, capsys, monkeypatch, mission, chosen_ids):
     (mission / "TASKS_TODO.md").write_text(task_list("Split the Parser"), encoding="utf-8")
-    sessions = Sessions(mission, [True, True, True], add_after={"Split the Parser": ["Lex Input", "Parse Tokens"]})
+    sessions = Sessions(
+        runner, mission, [True, True, True], add_after={"Split the Parser": ["Lex Input", "Parse Tokens"]}
+    )
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, [*handed("Split the Parser"), *DEFAULT])
     assert status == 0
     assert sessions.titles == ["Split the Parser", "Lex Input", "Parse Tokens"]
-    assert sessions.lines == [CLAUDE_XHIGH, CLAUDE_HIGH, CLAUDE_HIGH]
-    assert [values["GURITA_SOURCE"] for _, values in sessions.calls] == ["pick", "default", "default"]
+    assert sessions.lines == [
+        claude(CLAUDE_XHIGH, "session-1"),
+        claude(CLAUDE_HIGH, "session-2"),
+        claude(CLAUDE_HIGH, "session-3"),
+    ]
+    assert [values["GURITA_SOURCE"] for _, values, _ in sessions.calls] == ["pick", "default", "default"]
     assert out.endswith("Loop finished: no task remains\nTasks completed: 3\n")
 
 
-def test_the_top_heading_is_re_read_before_each_task(runner, capsys, monkeypatch, mission):
+def test_the_top_heading_is_re_read_before_each_task(runner, capsys, monkeypatch, mission, chosen_ids):
     (mission / "TASKS_TODO.md").write_text(task_list("Write the README", "Add the Parser"), encoding="utf-8")
-    sessions = Sessions(mission, [True, False])
+    sessions = Sessions(runner, mission, [True, False])
 
-    def reorder_then_complete(line, values):
-        result = sessions(line, values)
+    def reorder_then_complete(line, values, run_dir):
+        result = sessions(line, values, run_dir)
         if len(sessions.calls) == 1:
             path = mission / "TASKS_TODO.md"
             path.write_text(task_list("Port the Runner", "Add the Parser"), encoding="utf-8")
@@ -374,7 +514,7 @@ def test_the_top_heading_is_re_read_before_each_task(runner, capsys, monkeypatch
     )
     assert status == 1
     assert sessions.titles == ["Write the README", "Port the Runner"]
-    assert sessions.lines == [CLAUDE_HIGH, CODEX_HIGH]
+    assert sessions.lines == [claude(CLAUDE_HIGH, "session-1"), CODEX_JSON]
     assert "Task: Port the Runner\nAssignment: codex, gpt-6-luna, high (by pick)\n" in out
 
 
@@ -384,7 +524,7 @@ def test_a_task_with_neither_an_assignment_nor_a_default_stops_the_run_before_it
     (mission / "TASKS_TODO.md").write_text(
         task_list("Add the Parser", "Write the README", "Port the Runner"), encoding="utf-8"
     )
-    sessions = Sessions(mission, [True])
+    sessions = Sessions(runner, mission, [True])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, [*handed("Add the Parser"), *handed("Port the Runner")])
     assert status == 1
@@ -398,32 +538,32 @@ def test_a_task_with_neither_an_assignment_nor_a_default_stops_the_run_before_it
     )
 
 
-def test_a_run_handed_only_the_default_runs_every_task_under_it(runner, capsys, monkeypatch, mission):
+def test_a_run_handed_only_the_default_runs_every_task_under_it(runner, capsys, monkeypatch, mission, chosen_ids):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
-    sessions = Sessions(mission, [True, True])
+    sessions = Sessions(runner, mission, [True, True])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 0
-    assert sessions.lines == [CLAUDE_HIGH, CLAUDE_HIGH]
+    assert sessions.lines == [claude(CLAUDE_HIGH, "session-1"), claude(CLAUDE_HIGH, "session-2")]
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
 
 
-def test_the_run_stops_on_any_line_read_but_task_completed(runner, capsys, monkeypatch, mission):
+def test_the_run_stops_on_any_line_read_but_task_completed(runner, capsys, monkeypatch, mission, chosen_ids):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
-    sessions = Sessions(mission, [False])
+    sessions = Sessions(runner, mission, [False])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 1
     assert len(sessions.calls) == 1
     assert out.endswith(
-        "Task session ended on: No task matches the given name.\n"
+        f"Task session ended on: {NO_MATCH}\nTask session id: session-1\n"
         "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
     )
 
 
 def test_an_empty_task_list_ends_the_run_at_once(runner, capsys, monkeypatch, mission):
     (mission / "TASKS_TODO.md").write_text("# TASKS TODO\n\n", encoding="utf-8")
-    sessions = Sessions(mission, [])
+    sessions = Sessions(runner, mission, [])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 0
@@ -432,12 +572,199 @@ def test_an_empty_task_list_ends_the_run_at_once(runner, capsys, monkeypatch, mi
 
 
 def test_an_unreadable_task_list_stops_the_run(runner, capsys, monkeypatch, mission):
-    sessions = Sessions(mission, [])
+    sessions = Sessions(runner, mission, [])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 1
     assert sessions.calls == []
     assert "Loop stopped: cannot read the task list " in out
+
+
+# The id each session leaves and the line its check reads.
+
+
+def test_a_claude_code_session_takes_a_fresh_uuid_the_runner_chose_and_reports_it(runner, capsys, monkeypatch, mission):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [True, True])
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
+    assert status == 0
+    ids = []
+    for line in sessions.lines:
+        head, flag, chosen = line.rpartition(" --session-id ")
+        assert (head, flag) == (CLAUDE_HIGH, " --session-id ")
+        assert str(uuid.UUID(chosen)) == chosen and uuid.UUID(chosen).version == 4
+        ids.append(chosen)
+    assert ids[0] != ids[1]
+    for chosen in ids:
+        assert f"Task session ended on: Task completed.\nTask session id: {chosen}\n" in out
+
+
+@pytest.mark.parametrize(
+    "assignment, line, session_id",
+    [
+        (["claude", "opus", "high"], claude(CLAUDE_HIGH, "session-1"), "session-1"),
+        (["antigravity", "claude-opus-5-5", "high"], AGY_STREAM, "conversation-1"),
+        (["codex", "gpt-6-luna", "high"], CODEX_JSON, "thread-1"),
+    ],
+    ids=["claude", "antigravity", "codex"],
+)
+def test_each_harness_session_leaves_its_id_and_goes_on_on_task_completed(
+    runner, capsys, monkeypatch, mission, chosen_ids, assignment, line, session_id
+):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [True])
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
+    assert status == 0
+    assert sessions.lines == [line]
+    assert f"Task session ended on: Task completed.\nTask session id: {session_id}\n" in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 1\n")
+
+
+@pytest.mark.parametrize(
+    "assignment, left, ended, session_id",
+    [
+        (
+            ["antigravity", "claude-opus-5-5", "high"],
+            (0, True, agy_print("c-1", f"Looked.\n\n{NO_MATCH}"), None),
+            NO_MATCH,
+            "c-1",
+        ),
+        (
+            ["antigravity", "claude-opus-5-5", "high"],
+            (0, True, f"{COMPLETED}\n" + agy_print("c-1", f"Looked.\n\n{NO_OP}"), None),
+            NO_OP,
+            "c-1",
+        ),
+        (
+            ["antigravity", "claude-opus-5-5", "high"],
+            (0, True, agy_print("c-1", ""), None),
+            "(the line printed nothing)",
+            "c-1",
+        ),
+        (
+            ["codex", "gpt-6-luna", "high"],
+            (0, True, codex_print("t-1", COMPLETED), f"Looked.\n\n{NO_MATCH}\n"),
+            NO_MATCH,
+            "t-1",
+        ),
+        (
+            ["codex", "gpt-6-luna", "high"],
+            (0, True, codex_print("t-1", COMPLETED), None),
+            "(the line printed nothing)",
+            "t-1",
+        ),
+        (
+            ["claude", "opus", "high"],
+            (0, True, jsonl({"event": "result", "result": {"response": COMPLETED}}), None),
+            '{"event": "result", "result": {"response": "Task completed."}}',
+            "session-1",
+        ),
+    ],
+    ids=[
+        "agy response ends on a stop line",
+        "agy line outside the events",
+        "agy empty response",
+        "codex last message holds a stop line",
+        "codex wrote no last message",
+        "claude print read as it stands",
+    ],
+)
+def test_the_check_reads_each_harness_message_and_the_run_stops_short_of_task_completed(
+    runner, capsys, monkeypatch, mission, chosen_ids, assignment, left, ended, session_id
+):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(*left)})
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
+    assert status == 1
+    assert len(sessions.calls) == 1
+    assert out.endswith(
+        f"Task session ended on: {ended}\nTask session id: {session_id}\n"
+        "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "assignment, output, session_id",
+    [
+        (["antigravity", "claude-opus-5-5", "high"], jsonl({"event": "init", "conversation_id": "c-9"}), "c-9"),
+        (
+            ["antigravity", "claude-opus-5-5", "high"],
+            jsonl({"event": "init", "conversation_id": "c-9"}) + '{"event":"step_update","conv',
+            "c-9",
+        ),
+        (["codex", "gpt-6-luna", "high"], jsonl({"type": "thread.started", "thread_id": "t-9"}), "t-9"),
+        (
+            ["codex", "gpt-6-luna", "high"],
+            jsonl({"type": "thread.started", "thread_id": "t-9"}) + '{"type":"turn.st',
+            "t-9",
+        ),
+    ],
+    ids=["agy first event", "agy cut mid event", "codex first event", "codex cut mid event"],
+)
+def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
+    runner, capsys, monkeypatch, mission, assignment, output, session_id
+):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(130, False, output, None)})
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
+    assert status == 1
+    assert out.endswith(
+        "Task session ended early, its shell exiting with status 130\n"
+        f"Task session id: {session_id}\n"
+        "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "assignment, output",
+    [
+        (["antigravity", "claude-opus-5-5", "high"], ""),
+        (["antigravity", "claude-opus-5-5", "high"], 'Error: the model has no "xhigh" effort\n'),
+        (["codex", "gpt-6-luna", "high"], ""),
+        (["codex", "gpt-6-luna", "high"], '{"type":"thread.sta'),
+    ],
+    ids=["agy empty", "agy no event", "codex empty", "codex first event cut"],
+)
+def test_a_print_naming_no_id_leaves_none(runner, capsys, monkeypatch, mission, assignment, output):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(0, True, output, None)})
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
+    assert status == 1
+    assert "Task session id: none left\n" in out
+
+
+def test_the_runner_renders_nothing_of_a_structured_print(runner, capsys, monkeypatch, mission):
+    (mission / "TASKS_TODO.md").write_text(task_list("Write the README", "Port the Runner"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [True, True])
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    extra = [*handed("Port the Runner", "codex", "gpt-6-luna", "high"), "--default", "antigravity", "claude-opus-5-5", "high"]
+    status, out, _ = run_loop(runner, capsys, mission, extra)
+    assert status == 0
+    for printed in ("{", '"event"', "conversation_id", "thread.started", "Working on the task."):
+        assert printed not in out
+
+
+def test_each_session_runs_in_a_run_directory_of_its_own_removed_once_it_ended(runner, capsys, monkeypatch, mission):
+    (mission / "TASKS_TODO.md").write_text(task_list("Port the Runner", "Write the README"), encoding="utf-8")
+    seen = []
+    sessions = Sessions(runner, mission, [True, True])
+
+    def session(line, values, run_dir):
+        seen.append((line, run_dir))
+        return sessions(line, values, run_dir)
+
+    monkeypatch.setattr(runner, "run_task_session", session)
+    status, _, _ = run_loop(runner, capsys, mission, ["--default", "codex", "gpt-6-luna", "high"])
+    assert status == 0
+    (first_line, first_dir), (_, second_dir) = seen
+    assert first_dir != second_dir
+    assert first_line.endswith(f" --json -o {os.path.join(first_dir, runner.LAST_MESSAGE_FILE)}")
+    assert not os.path.exists(first_dir) and not os.path.exists(second_dir)
 
 
 # What is refused before anything runs.
@@ -459,7 +786,7 @@ def test_an_unreadable_task_list_stops_the_run(runner, capsys, monkeypatch, miss
 )
 def test_an_assignment_not_in_form_is_refused_before_anything_runs(runner, capsys, monkeypatch, mission, extra, error):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
-    sessions = Sessions(mission, [])
+    sessions = Sessions(runner, mission, [])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, err = run_loop(runner, capsys, mission, extra)
     assert status == 1

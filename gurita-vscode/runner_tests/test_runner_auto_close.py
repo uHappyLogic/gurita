@@ -101,14 +101,15 @@ def sessions(runner, monkeypatch, mission, results):
     """Stub the task sessions: each completes its task, taking its section out, while told so."""
     results = list(results)
 
-    def session(line, values):
+    def session(line, values, run_dir):
         completed = results.pop(0)
         if completed:
             path = mission / "TASKS_TODO.md"
             title = values["GURITA_TASK_TITLE"]
             section = f"## {title}\n\nWork on {title.lower()}.\n\n---\n\n"
             path.write_text(path.read_text(encoding="utf-8").replace(section, "", 1), encoding="utf-8")
-        return ["Task session ended on: ..."], completed
+        ended = "Task completed." if completed else "No task matches the given name."
+        return runner.SessionPrint(0, True, f"{ended}\n", None)
 
     monkeypatch.setattr(runner, "run_task_session", session)
 

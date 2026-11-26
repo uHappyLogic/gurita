@@ -1420,22 +1420,39 @@ run re-reads the top `##` heading of the mission's `TASKS_TODO.md` and prints th
 assignment it takes, such as `Assignment: claude, opus, xhigh (by pick)`: a title among the handed
 ones takes its own, any other title, such as a task submitted or split while the run is on, takes
 the default, and a task left with neither stops the run before anything runs for it. Each task's
-line is composed by the runner from its three values alone, one fixed line per harness:
+line is composed by the runner from its three values alone, one fixed line per harness, closed by
+what makes the session leave an id it can be reopened by:
 
 ```
-claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort>
-agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort>
-codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort>
+claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort> --session-id <uuid>
+agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort> --output-format stream-json
+codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort> --json -o <file>
 ```
 
-It runs as the one headless line of a chain does, its step marker shown and its print read the
-same way, in a session whose environment holds `GURITA_PATH` and `GURITA_TASK_TITLE` and, for the
-plugin's commit tool to record in every commit the session makes, `GURITA_HARNESS`,
-`GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`. No limit is set on how long a session may
-run. The run goes on to the next task only when the session ended on `Task completed.`, stops on
-any other line, and ends on `Loop finished: no task remains` once no heading is left; with
-`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped
-one waits.
+It runs in a fresh session of its own, its step marker shown as a chain's is and its print going
+unchanged to the terminal, so an Antigravity or Codex task shows its JSON events as they come: the
+runner renders nothing of them. The session's environment holds `GURITA_PATH` and
+`GURITA_TASK_TITLE` and, for the plugin's commit tool to record in every commit the session makes,
+`GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`. No limit is set on how long
+a session may run.
+
+Once the session has ended, the runner prints the line it ended on and the id the session can be
+reopened by, as `Task session id: <id>`, or `none left`:
+
+- On Claude Code the runner chooses the id itself, a fresh UUID for each session, and passes it
+  as `--session-id`.
+- On Antigravity the id is the `conversation_id` of the print's first event,
+  `{"event":"init","conversation_id":…}`, and the line read is the last fixed line of the
+  response text gathered from the print's `result` events.
+- On Codex the id is the `thread_id` of the print's first event,
+  `{"type":"thread.started","thread_id":…}`, and the line read is the last fixed line of the last
+  message Codex wrote to the run-local `<file>` its line names with `-o`.
+
+Since the id is read from the first event, a print cut off after it, by an interrupt or a session
+that died, still yields it. The run goes on to the next task only when the session ended on
+`Task completed.`, stops on any other line, and ends on `Loop finished: no task remains` once no
+heading is left; with `--close-when-finished` that finished run exits without waiting for a
+keypress, while a stopped one waits.
 
 ### Closing a finished run's terminal
 

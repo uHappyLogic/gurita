@@ -83,8 +83,8 @@ def test_the_marker_is_printed_after_the_progress_record(runner, tmp_path):
         assert rows[index - 1].startswith(f"printf '%s\\n' {number} >| ")
 
 
-def test_a_task_session_of_the_task_run_prints_the_marker_of_its_composed_line(runner, monkeypatch):
-    line = runner.task_line(runner.Assignment("claude", "opus", "high", "pick"))
+def test_a_task_session_of_the_task_run_prints_the_marker_of_its_composed_line(runner, monkeypatch, tmp_path):
+    line = runner.task_line(runner.Assignment("claude", "opus", "high", "pick"), "S-1", "unused")
     scripts = []
 
     class Recorder:
@@ -95,18 +95,41 @@ def test_a_task_session_of_the_task_run_prints_the_marker_of_its_composed_line(r
             return 0
 
     monkeypatch.setattr(runner.subprocess, "Popen", Recorder)
-    runner.run_task_session(line, {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "T"})
+    runner.run_task_session(line, {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "T"}, str(tmp_path))
     (script,) = scripts
     printed = [text for _, text in marker_rows(script)]
     assert printed == [
         'Step 1 of 1: claude -p "/gurita:complete-task --mission m/ T" --dangerously-skip-permissions'
-        " --model opus --effort high",
+        " --model opus --effort high --session-id S-1",
     ]
     assert line == (
         'claude -p "/gurita:complete-task --mission ${GURITA_PATH} ${GURITA_TASK_TITLE}"'
-        " --dangerously-skip-permissions --model opus --effort high"
+        " --dangerously-skip-permissions --model opus --effort high --session-id S-1"
     )
     assert line in script.splitlines()
+
+
+def test_a_task_session_marker_stands_outside_the_tee_group_and_no_check_step_follows(runner, monkeypatch, tmp_path):
+    line = runner.task_line(runner.Assignment("antigravity", "claude-opus-5-5", "high", "pick"), None, "unused")
+    scripts = []
+
+    class Recorder:
+        def __init__(self, argv, env=None):
+            scripts.append(argv[-1])
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(runner.subprocess, "Popen", Recorder)
+    runner.run_task_session(line, {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "T"}, str(tmp_path))
+    (script,) = scripts
+    rows = script.splitlines()
+    opening = rows.index("{")
+    closing = next(index for index, row in enumerate(rows) if row.startswith("} | command tee "))
+    ((marker_index, _),) = marker_rows(script)
+    assert marker_index < opening < closing
+    assert rows[opening + 1 : closing] == [line]
+    assert not any(" check " in row for row in rows)
 
 
 MISSION = "gurita-vscode/mission_vs-code-extension-first-version/"

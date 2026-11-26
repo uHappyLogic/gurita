@@ -54,30 +54,47 @@ re-reads the top remaining `##` heading of the mission's `TASKS_TODO.md`: a titl
 the handed set takes its assignment, any other title, such as a task submitted or split during the
 run, takes the handed default, and a task left with neither stops the run before anything runs for
 it. The run shows the assignment it used and composes the task's headless line itself from the
-three values alone, in its harness's fixed form:
+three values alone, in its harness's fixed form, closed by what makes the session leave an id
+the runner can reopen it by:
 
-    claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT
-    agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT
-    codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT
+    claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT --session-id UUID
+    agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT --output-format stream-json
+    codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT --json -o FILE
 
 `<path>` and `<Task Title>` are written as references to `GURITA_PATH` and `GURITA_TASK_TITLE` in
 the form their quoting needs, so those values never enter the line's text, only its step marker,
-and the model and effort are written shell-quoted. The line runs as the one line of a chain does,
-teed and checked, in a fresh shell session started as a chain's is, whose environment holds from
-its start `GURITA_PATH` and `GURITA_TASK_TITLE`, filled from `--mission` and the re-read heading,
-and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`, the record the plugin's
-commit tool writes into every commit the session makes; a `GURITA_RESUME` the runner was started
-with is left out, since the session is no resume. The runner sets no limit on how long a session
-may run and waits on its shell for as long as it stands. The run goes on to the next task only
-when the session ran to its end and the line its check read was `Task completed.`, stops on any
-other line read, the no-op line included, and ends when no heading remains; it closes as a chain
-does, on its report and a keypress. With `--close-when-finished` a run that ends on
+and every other value is written shell-quoted. The line runs in a fresh shell session started as
+a chain's is, after its step marker, its print going through `tee` unchanged to the terminal and
+to a run-local file: the runner renders nothing of a structured print, and once the session's
+shell has exited it reads that file itself, with no check step in the session. The session's
+environment holds from its start `GURITA_PATH` and `GURITA_TASK_TITLE`, filled from `--mission`
+and the re-read heading, and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and
+`GURITA_SOURCE`, the record the plugin's commit tool writes into every commit the session makes;
+a `GURITA_RESUME` the runner was started with is left out, since the session is no resume. The
+runner sets no limit on how long a session may run and waits on its shell for as long as it
+stands, watching nothing of its print meanwhile.
+
+Each task session leaves an id it can be reopened by, which the run reports beneath the line its
+session ended on as `Task session id: ID`, or `none left`. On Claude Code the runner chooses the
+id itself, a fresh UUID for each session, and puts it on the line as `--session-id`. On
+Antigravity the id is the `conversation_id` of the print's first event,
+`{"event":"init","conversation_id":...}`, and on Codex the `thread_id` of its first JSONL event,
+`{"type":"thread.started","thread_id":...}`, a line of the print that is not one whole JSON
+object being passed over, so a print cut off after its first event still yields the id. The
+fixed-line check reads, as a chain's check reads a print, the session's message: on Claude Code
+its print, on Antigravity the response text gathered from its events (the `response` of each
+`{"event":"result","result":{...}}` event), and on Codex the last message Codex wrote to the
+run-local FILE its line names with `-o`. The run goes on to the next task only when the session
+ran to its end and the line that check read was `Task completed.`, stops on any other line read,
+the no-op line included, and ends when no heading remains; it closes as a chain does, on its
+report and a keypress. With `--close-when-finished` a run that ends on
 `Loop finished: no task remains` exits after its report without waiting, while a run that stopped
 (a task with no assignment, a task that did not end on `Task completed.`, or an unreadable task
 list) still waits.
 """
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -85,7 +102,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Dict, List, Optional, Tuple
+import uuid
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 INTERACTIVE = "interactive"
 HEADLESS = "headless"
@@ -135,6 +153,11 @@ TASK_LINE_HEADS = {
 # The one variable of the record the plugin's commit tool writes that only a resumed session holds,
 # left out of a task's first session whatever the runner was started with.
 RESUME_VARIABLE = "GURITA_RESUME"
+# The run-local file a Codex task line names with `-o`, where Codex writes the session's last message.
+LAST_MESSAGE_FILE = "last-message.txt"
+# The field of a structured print's first event that names the session: Antigravity's stream-json
+# `init` event and Codex's `thread.started` event.
+SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
 
 
 class RunnerError(Exception):
@@ -248,12 +271,23 @@ def step_marker(number: int, total: int, line: str, values: Optional[Dict[str, s
     return f"Step {number} of {total}: {show_session_values(line, values or {})}"
 
 
+def print_file(run_dir: str, number: int) -> str:
+    """The run-local file a headless line's print is teed to."""
+    return os.path.join(run_dir, f"out-{number}.txt")
+
+
 def compose_script(
-    lines: List[str], run_dir: str, fixed_lines: str, values: Optional[Dict[str, str]] = None
+    lines: List[str],
+    run_dir: str,
+    fixed_lines: str,
+    values: Optional[Dict[str, str]] = None,
+    checked: bool = True,
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
-    values in `values`, outside a headless line's `tee` group."""
+    values in `values`, outside a headless line's `tee` group. With `checked` off no check step
+    follows a headless line, as for a task's session, whose print the runner reads itself once
+    the session has ended."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
     check = " ".join(
@@ -265,14 +299,15 @@ def compose_script(
         parts.append(f"printf '%s\\n' {number} >| {progress}")
         parts.append(f"printf '%s\\n' {shlex.quote(step_marker(number, total, line, values))}")
         if line_kind(line) == HEADLESS:
-            output = shlex.quote(os.path.join(run_dir, f"out-{number}.txt"))
+            output = shlex.quote(print_file(run_dir, number))
             parts.append("{")
             parts.append(line)
             parts.append(f"}} | command tee {output}")
-            parts.append(
-                f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
-                f" --verdicts {verdicts} --line {number} || exit 1"
-            )
+            if checked:
+                parts.append(
+                    f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
+                    f" --verdicts {verdicts} --line {number} || exit 1"
+                )
         else:
             parts.append(line)
     parts.append(f"printf '%s\\n' {END_MARK} >| {progress}")
@@ -594,15 +629,30 @@ def fill_placeholders(line: str, placeholders: Tuple[str, ...] = LOOP_PLACEHOLDE
     return "".join(filled)
 
 
-def task_line(chosen: Assignment) -> str:
+def task_line(chosen: Assignment, session_id: Optional[str], last_message: str) -> str:
     """The headless line a task's session runs, composed from its harness, model, and effort
-    alone in that harness's fixed form: `<path>` and `<Task Title>` written as references to their
-    session variables, the model and effort shell-quoted."""
+    alone in that harness's fixed form, `<path>` and `<Task Title>` written as references to their
+    session variables and every value shell-quoted, and closed by what makes the session leave an
+    id the runner can reopen it by: on Claude Code `--session-id` with `session_id`, the id the
+    runner chose; on Antigravity `--output-format stream-json`, whose first event names the
+    conversation; on Codex `--json`, whose first event names the thread, with `-o` naming
+    `last_message`, the run-local file Codex writes the session's last message to."""
     head = fill_placeholders(TASK_LINE_HEADS[chosen.harness])
     model = shlex.quote(chosen.model)
     if chosen.harness == CODEX:
-        return f"{head} -m {model} -c {shlex.quote('model_reasoning_effort=' + chosen.effort)}"
-    return f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
+        effort = shlex.quote("model_reasoning_effort=" + chosen.effort)
+        return f"{head} -m {model} -c {effort} --json -o {shlex.quote(last_message)}"
+    line = f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
+    if chosen.harness == ANTIGRAVITY:
+        return f"{line} --output-format stream-json"
+    if session_id is None:
+        raise ValueError("a Claude Code task line needs the session id the runner chose")
+    return f"{line} --session-id {shlex.quote(session_id)}"
+
+
+def new_session_id() -> str:
+    """A fresh id the runner chooses for a Claude Code task session: a random UUID."""
+    return str(uuid.uuid4())
 
 
 def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, str]:
@@ -618,39 +668,141 @@ def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, st
     }
 
 
-def task_completed(progress: Optional[str], records: List[Tuple[int, str, str]]) -> bool:
+class SessionPrint(NamedTuple):
+    """What a task's headless session left once its shell exited: the shell's exit status,
+    whether its script ran to its end, its print as the run-local file holds it, the same bytes
+    the terminal was shown, and the content of the file a Codex line names with `-o`, None when
+    no such file was written."""
+
+    status: int
+    ran_to_end: bool
+    output: str
+    last_message: Optional[str]
+
+
+class TaskEnd(NamedTuple):
+    """What the run reads from a task's session: the lines it reports, whether the task
+    completed, and the id the session can be reopened by, None when it left none."""
+
+    printed: List[str]
+    completed: bool
+    session_id: Optional[str]
+
+
+def read_text(path: str) -> Optional[str]:
+    """A run-local file's text, None when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def json_events(output: str) -> List[Dict[str, object]]:
+    """Each event of a structured print, one JSON object per line, in print order; a line that is
+    not one whole JSON object, such as a last line cut off part-way, is passed over."""
+    events = []
+    for line in output.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            events.append(event)
+    return events
+
+
+def printed_session_id(harness: str, output: str) -> Optional[str]:
+    """The id a structured print names in its first event, Antigravity's `conversation_id` or
+    Codex's `thread_id`, so a print cut off after that event still yields it; None when the print
+    holds no event or its first names no id."""
+    events = json_events(output)
+    if not events:
+        return None
+    named = events[0].get(SESSION_ID_FIELDS[harness])
+    if isinstance(named, str) and named.strip():
+        return named.strip()
+    return None
+
+
+def gathered_response(output: str) -> str:
+    """The response text gathered from Antigravity's stream-json events: the `response` each
+    terminal `result` event holds, in print order, each starting on a line of its own."""
+    responses = []
+    for event in json_events(output):
+        result = event.get("result")
+        if event.get("event") == "result" and isinstance(result, dict):
+            response = result.get("response")
+            if isinstance(response, str):
+                responses.append(response)
+    return "\n".join(responses)
+
+
+def session_message(harness: str, left: SessionPrint) -> str:
+    """The message a task session's fixed-line check reads: on Claude Code its print, on
+    Antigravity the response text gathered from its stream-json events, and on Codex the last
+    message its `-o` file holds, empty when Codex wrote none."""
+    if harness == ANTIGRAVITY:
+        return gathered_response(left.output)
+    if harness == CODEX:
+        return left.last_message or ""
+    return left.output
+
+
+def task_completed(ran_to_end: bool, read: Optional[str]) -> bool:
     """The task run's verdict: a task's session takes the run to the next task only when it ran
-    to its end and the line its check read from the line's print is `Task completed.`; any other
-    line read, the no-op line included, stops the run."""
-    return progress == END_MARK and bool(records) and records[-1][2] == TASK_COMPLETED
+    to its end and the line its check read from its message is `Task completed.`; any other line
+    read, the no-op line included, stops the run."""
+    return ran_to_end and read == TASK_COMPLETED
 
 
-def task_report(records: List[Tuple[int, str, str]], status: int) -> List[str]:
-    """What a task's session is reported as having ended on."""
-    if records:
-        read = records[-1][2]
-        return [f"Task session ended on: {read if read else '(the line printed nothing)'}"]
-    return [f"Task session ended early, its shell exiting with status {status}, before its print was read"]
+def task_report(left: SessionPrint, read: Optional[str], session_id: Optional[str]) -> List[str]:
+    """What a task's session is reported as having ended on, and the id it left."""
+    if left.ran_to_end:
+        ended = f"Task session ended on: {read if read else '(the line printed nothing)'}"
+    else:
+        ended = f"Task session ended early, its shell exiting with status {left.status}"
+    return [ended, f"Task session id: {session_id if session_id else 'none left'}"]
 
 
-def run_task_session(line: str, values: Dict[str, str]) -> Tuple[List[str], bool]:
+def read_task_end(harness: str, left: SessionPrint, chosen_id: Optional[str], fixed: Dict[str, str]) -> TaskEnd:
+    """What the run reads from what a task's session left: the line its fixed-line check reads
+    from the harness's message, and the session's id, on Claude Code the one the runner chose
+    and on Antigravity and Codex the one the print's first event names."""
+    _, read = verdict(session_message(harness, left), fixed)
+    session_id = chosen_id if harness == CLAUDE else printed_session_id(harness, left.output)
+    return TaskEnd(task_report(left, read, session_id), task_completed(left.ran_to_end, read), session_id)
+
+
+def run_task_session(line: str, values: Dict[str, str], run_dir: str) -> SessionPrint:
     """Run one task's headless line in a fresh shell session holding `values` in its environment
-    from its start, waiting on it with no limit for as long as it stands; its report, and whether
-    the task completed."""
+    from its start, its print teed unchanged to the terminal and to a file in `run_dir`, waiting
+    on it with no limit for as long as it stands; what the session left there."""
+    environ = dict(os.environ)
+    environ.pop(RESUME_VARIABLE, None)
+    environ.update(values)
+    script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False)
+    process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
+    status = wait_for_shell(process)
+    return SessionPrint(
+        status,
+        read_progress(run_dir) == END_MARK,
+        read_text(print_file(run_dir, 1)) or "",
+        read_text(os.path.join(run_dir, LAST_MESSAGE_FILE)),
+    )
+
+
+def run_task(mission: str, title: str, chosen: Assignment, fixed: Dict[str, str]) -> TaskEnd:
+    """Run one task's headless session under its assignment, in a run directory of its own that is
+    removed once the session has ended, and read what the session left."""
+    chosen_id = new_session_id() if chosen.harness == CLAUDE else None
     run_dir = tempfile.mkdtemp(prefix="gurita-task-")
     try:
-        environ = dict(os.environ)
-        environ.pop(RESUME_VARIABLE, None)
-        environ.update(values)
-        script = compose_script([line], run_dir, FIXED_LINES_FILE, environ)
-        process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
-        status = wait_for_shell(process)
-        records = read_verdicts(run_dir)
-        printed = task_report(records, status)
-        completed = task_completed(read_progress(run_dir), records)
+        line = task_line(chosen, chosen_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
+        left = run_task_session(line, session_values(mission, title, chosen), run_dir)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
-    return printed, completed
+    return read_task_end(chosen.harness, left, chosen_id, fixed)
 
 
 def say(lines: List[str]) -> None:
@@ -666,7 +818,7 @@ def run_loop(
 ) -> int:
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
-    read_fixed_lines(FIXED_LINES_FILE)
+    fixed = read_fixed_lines(FIXED_LINES_FILE)
     completed = 0
     finished = False
     while True:
@@ -685,9 +837,9 @@ def run_loop(
         if chosen is None:
             ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
-        printed, done = run_task_session(task_line(chosen), session_values(mission, title, chosen))
-        say(printed)
-        if not done:
+        end = run_task(mission, title, chosen, fixed)
+        say(end.printed)
+        if not end.completed:
             ending = [f"Loop stopped after task: {title}", f"It did not end on {TASK_COMPLETED}"]
             break
         completed += 1
@@ -746,8 +898,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--default, and run the task's complete-task line, composed from that harness, model, "
         "and effort alone, in a fresh shell session holding GURITA_PATH, GURITA_TASK_TITLE, "
         "GURITA_HARNESS, GURITA_MODEL, GURITA_EFFORT, and GURITA_SOURCE, with no limit on how "
-        f"long it runs. Go on only when a task's session ends on the line '{TASK_COMPLETED}', "
-        "stop before running a task with no assignment, and end when no heading remains.",
+        "long it runs. Each session leaves an id it can be reopened by: on Claude Code the one "
+        "the runner chooses and passes as --session-id, on Antigravity the conversation_id of "
+        "its stream-json print's first event, and on Codex the thread_id of its --json print's "
+        "first event. Go on only when a task's session ends on the line "
+        f"'{TASK_COMPLETED}', stop before running a task with no assignment, and end when no "
+        "heading remains.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(
