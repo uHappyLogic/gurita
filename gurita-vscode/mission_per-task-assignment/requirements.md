@@ -262,5 +262,9 @@ The person can remove a saved pick, one task at a time. Each remaining task carr
 
 Each of the two runs, the one that assigns a mission's tasks and the one that writes the assignment guideline, while its three values in the Settings window are unset, runs under the person's default task assignment as it stands when the run starts: the harness, model, and effort set as the default in `~/.gurita/variants.json`, or, while that too is unset, the shipped Claude Code, `opus`, `high`. The three values are taken together, never field by field. Once the person sets a run's three values, they replace the default for that run alone. Both actions work from first use, Auto-assign still waiting for a guideline to exist.
 
+### Antigravity turn end hook
+
+A resumed Antigravity session is given its end-of-turn hook through a directory the runner writes and adds to that one session. For each resumed Antigravity session the runner writes a directory of its own outside the project, for instance inside the temporary run directory `run_task_session` already makes with `tempfile.mkdtemp`, holding `.agents/hooks.json` with one `Stop` hook whose command appends a line to the marker file named in the session's environment and prints `{}`. The runner adds the directory to the `agy --conversation <id>` line with `--add-dir <dir>` and removes it once the session has ended, so nothing is written into the person's configuration or the project's tree. The runner then reads a turn's end on Antigravity as it does on Claude Code and Codex, closing the session itself at the turn that completed its task, and still falls back to the session's exit when no marker comes, as it would should a later `agy` stop reading hooks from an added directory.
+
 ## Out of Scope
 
