@@ -112,5 +112,9 @@ A saved pick or a kept auto-assign result that names a disabled harness, or a mo
 
 Nothing checks a task's model and effort against each other. Each harness keeps one model list and one effort list, with no record of which model takes which effort, and a pick, the assigning run, or the default may name any combination the lists hold. When the harness refuses one, as `agy` stops with `has no "xhigh" effort`, the task's headless session ends on no fixed line and is handled like any other task that stops, as a recipe line is today.
 
+### Assignments reaching the runner
+
+When a task run starts, the extension resolves every remaining task's assignment in the goal's order, saved pick, then kept auto-assign result, then the default, and hands the whole set to one long-lived runner on its command line, generalising today's `--override TITLE NAME`: one argument group per task carrying its title, harness, model, and effort, and one group carrying the default. The runner still re-reads the top heading of `TASKS_TODO.md` before each task. A title found in the handed set takes its assignment, and any other title, such as a task submitted or split during the run, takes the handed default. Nothing the extension holds is read after the start, so a pick changed while a run is on does not count for that run. A run started by hand is given exactly what the extension gives, through the same flags.
+
 ## Out of Scope
 
