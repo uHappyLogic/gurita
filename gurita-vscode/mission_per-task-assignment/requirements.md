@@ -172,5 +172,9 @@ Neither the run that assigns a mission's tasks nor the run that writes the guide
 
 Auto-assign is a button in a mission page's row of mission-wide actions and acts on that page's mission. The action that writes or updates the guideline is a new part of the Settings window, which belongs to no mission and already starts the install and update runs, at most one at a time, under a note it keeps.
 
+### Headless retry before the person
+
+A task session that ends on a fixed line other than `Task completed.` goes straight to the person. A session that ends on no fixed line, an empty print included, is first resumed once headless: the same session is reopened by its id with a prompt to carry on, right away, under the same harness, model, and effort. The interactive session opens only if that resume also ends on no fixed line; a resume that ends on a fixed stop line goes to the person, and one that ends on `Task completed.` lets the run go on.
+
 ## Out of Scope
 
