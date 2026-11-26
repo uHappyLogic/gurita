@@ -73,6 +73,16 @@ project is and how its material is organized, which anchors all exploration), it
 conventions, the tools available for deeper inspection (MCP tools included), and how work is
 verified as done.
 
+Right after that read, follow `{{PLUGIN_ROOT}}/shared/directed-read-procedure.md` for the
+directions `{{CONTEXT_FILE}}` gives, holding what the directed documents say beside what you hold
+from `{{CONTEXT_FILE}}`. Follow it once here, up front, with every part of the project the
+mission's goal and requirements reach as its AREA. Then follow it again for every further area
+step 3's exploration reaches, with AREA a folder the exploration opens a file in whose directed
+documents this run has not yet read, the first time the exploration opens a file there. Each
+area's directed documents are read at most once in a run. When `{{CONTEXT_FILE}}` states no such
+direction, each of these reads finds nothing to follow and the run goes on exactly as the steps
+below state.
+
 ### 3. Explore the scope, then the adjacent material
 
 Explore the scope first, then the material outside it that the goal reaches. On a refresh,

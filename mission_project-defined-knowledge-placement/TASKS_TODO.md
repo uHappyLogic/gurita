@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Starting-State Procedure Follows Directed Reads
-
-In `core/shared/starting-state-procedure.md`, keep step 2's read of the context file word for word and add, right after it, a reference to the shared directed-read procedure with the area passed and when the read is made: once, up front, for every part of the project the mission's goal and requirements reach, and then for every further area the exploration reaches, a folder it opens a file in, each area's directed documents read at most once in a run. A context file stating no directions leaves a run exactly as today, the reference finding nothing to follow. Verified by the diff leaving the existing read's wording unchanged, by reading the addition against the `Area of planning runners` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Derive-Tasks Follows Directed Reads
 
 In `core/skills/derive-tasks/SKILL.md`, keep step 3's read of the context file word for word and add, right after it, a reference to the shared directed-read procedure with the area passed and when the read is made: once, up front, for every part of the project the mission's goal and requirements reach, and then for every further area the skill's own reading reaches, a file it reads from the starting state's references, each area's directed documents read at most once in a run. A context file stating no directions leaves a run exactly as today, the reference finding nothing to follow. Verified by the diff leaving the existing read's wording unchanged, by reading the addition against the `Area of planning runners` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
