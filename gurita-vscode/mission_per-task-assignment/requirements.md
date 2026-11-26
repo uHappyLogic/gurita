@@ -148,5 +148,9 @@ This mission records neither the tokens a task spent nor the time its session to
 
 Nothing reads the rule file: not the extension, not its runner, and not any run that writes or uses the learned assignment knowledge, and nothing converts it. A pick, auto-assign, or the default gives every assignment. This repository's `task_line_rules.txt` leaves the tree, and so does everything that exists only for it: `RULE_FILE_NAME` and the rule file's path in `src/loop.ts`, the `--rules` option and its parser in `runner.py`, `test_runner_rules.py` and the rule-file fixtures in the other runner tests, the check in `recipes.test.ts` that the repository's rule file names shipped headings, the rule-file sections of `USAGE.md`, and the mention in the root `CLAUDE.md` description of `gurita-vscode/`. A project that still holds a rule file finds it unused.
 
+### Prepare and Execute ending
+
+`Prepare and Execute tasks` keeps its two headless lines as a chain, run by `runner.py chain` as today, and its interactive last line goes. When that chain ends on success, which the extension reads through `chain --finished-file`, the extension starts the shipped task run on the mission as a second runner process, the same way the task-run action would. The runner keeps running a chain or a task run, never both, and the recipe's two variants become one.
+
 ## Out of Scope
 
