@@ -135,7 +135,8 @@ tools = "tools"
 # the same slot names, and every name declared must appear in core/.
 [slots]
 # CONTEXT_FILE: the project's environment-context file, which the skills read for the
-# project's context, the bootstrap creates or extends, and finish-mission updates.
+# project's context, the bootstrap creates or extends, and finish-mission records lasting
+# changes in, or in the documents the file directs such knowledge to.
 # This host loads the workspace root AGENTS.md as workspace rules, so the workflow reads and
 # writes its environment context there.
 CONTEXT_FILE = { file = "slots/CONTEXT_FILE.md" }

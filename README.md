@@ -137,13 +137,15 @@ Then, in your project root, add the mission workflow guidance to `CLAUDE.md` (`A
 
 Run `/init` to document your project — its domain context, working conventions, available tools, and how work is verified as done — in `CLAUDE.md`, so the skills can read that environment context.
 
+`CLAUDE.md` (`AGENTS.md` on Antigravity and Codex) may also state where your project's lasting knowledge is recorded and what to read before working in an area of the project, in its own words and under any heading; a passage that only lists or describes documents directs nothing. The skills that read your project's environment then also read the documents it directs for the part of the project they work in, and lasting knowledge is written where it says: by a completed task, for the knowledge its own change makes true, when the file says such knowledge is written with the change, and otherwise by `/finish-mission`. A file stating neither gives the skills nothing further to read, and `/finish-mission` records lasting changes in the file itself.
+
 ## Why Gurita?
 
 Handing long-running execution to an agent breaks down in a predictable way. An agent left to run for a long time hits questions nobody decided, and it either guesses quietly and builds on the guess or stops and waits for a person. Either way, you cannot walk away.
 
 Gurita works mission by mission, and the mission is what makes the handoff possible. Each mission first brings its open questions up, has them answered with recorded decisions, and only then derives tasks an agent can complete unattended. Bringing up all the important questions is the principle Gurita is built toward, not yet a measured result, and later missions of Gurita's own development work toward it.
 
-This holds for any kind of work. Skills read your project's environment — its domain context, working conventions, available tools, and how work is verified as done — from `CLAUDE.md`, so the same sequence fits whatever you're producing.
+This holds for any kind of work. Skills read your project's environment — its domain context, working conventions, available tools, and how work is verified as done — from `CLAUDE.md` and from whatever documents it directs them to for the part of the project they work in, so the same sequence fits whatever you're producing.
 
 ## Design principles
 

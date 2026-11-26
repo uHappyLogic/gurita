@@ -50,6 +50,8 @@ Then, in your project root, add the mission workflow guidance to `AGENTS.md` onc
 
 Document your project — its domain context, working conventions, available tools, and how work is verified as done — in `AGENTS.md` at your project root, which Antigravity loads as workspace rules, so the skills can read that environment context.
 
+`AGENTS.md` may also state where your project's lasting knowledge is recorded and what to read before working in an area of the project, in its own words and under any heading; a passage that only lists or describes documents directs nothing. The skills that read your project's environment then also read the documents it directs for the part of the project they work in, and lasting knowledge is written where it says: by a completed task, for the knowledge its own change makes true, when the file says such knowledge is written with the change, and otherwise by `/finish-mission`. An `AGENTS.md` stating neither gives the skills nothing further to read, and `/finish-mission` records lasting changes in it.
+
 ## Source
 
 Built from [uHappyLogic/gurita](https://github.com/uHappyLogic/gurita) at release tag [`2.1.0`](https://github.com/uHappyLogic/gurita/releases/tag/2.1.0), whose release page carries the notes for this version. The exact source commit this tree was built from is recorded in the body of this repository's `Release: 2.1.0` commit.
