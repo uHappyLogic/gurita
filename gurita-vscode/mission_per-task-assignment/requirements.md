@@ -186,7 +186,7 @@ When the runner's close, and then its kill of the session's process, leave the r
 
 ### Session left without completion
 
-When the person leaves the resumed interactive session and no `Task-completion:` commit for the stopped task's title has been made since the run began, the task run stops, whatever the session did to `TASKS_TODO.md`. A run started again reads the top `##` heading of the list as the person left it, so a task dropped or split there needs no handling of its own.
+When the person leaves the resumed interactive session and no commit whose subject is exactly `Task-completion: <Task Title>` for the stopped task has been made after the `HEAD` the runner recorded when that task's first headless session started, the task run stops, whatever the session did to `TASKS_TODO.md`. The runner records `HEAD` again each time it reaches a task, so the task's own sessions all fall inside the window, the first headless one, its one headless retry, and the person's interactive one, and a commit made under the same title earlier in the run does not count. A run started again reads the top `##` heading of the list as the person left it, so a task dropped or split there needs no handling of its own.
 
 ### Interrupting a running task
 
