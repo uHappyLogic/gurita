@@ -124,5 +124,9 @@ When a task run starts, the extension resolves every remaining task's assignment
 
 On Claude Code the runner chooses the session's id itself, putting `--session-id <uuid>` on the task's `claude -p` line and reopening the session with `claude --resume <uuid>`. On Antigravity and Codex it switches the headless line to the harness's structured print and reads the id from it: `agy -p … --output-format json` (or `stream-json`), reopened with `agy --conversation <id>`, and `codex exec … --json` with `-o <file>` holding the last message, the id read from the JSONL events and the session reopened with `codex resume <id>`. Whether each of the three CLIs in fact reopens a headless session as an interactive one is checked hands-on by the maintainer, one headless run on each reopened interactively by hand, which also settles the field holding the id. A harness whose headless session does not reopen interactively by its id is treated as one that cannot resume, so the run stops at a stopped task on it.
 
+### End of a resumed task
+
+When a resumed session ends, the task run judges the task completed by one thing: a commit whose subject is exactly `Task-completion: <Task Title>`, made since the task's first session started. The run records `HEAD` when that headless session starts and reads the commits made after it, from git directly or from the bundled missions tool's `tasks <MISSION_DIR>` join. Such a commit means completed and its absence means not completed, and nothing else is read.
+
 ## Out of Scope
 
