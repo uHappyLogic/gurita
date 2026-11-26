@@ -128,5 +128,9 @@ On Claude Code the runner chooses the session's id itself, putting `--session-id
 
 When a resumed session ends, the task run judges the task completed by one thing: a commit whose subject is exactly `Task-completion: <Task Title>`, made since the task's first session started. The run records `HEAD` when that headless session starts and reads the commits made after it, from git directly or from the bundled missions tool's `tasks <MISSION_DIR>` join. Such a commit means completed and its absence means not completed, and nothing else is read.
 
+### Run after a resumed task
+
+The task run waits on a resumed interactive session to the end of each of its turns. At the end of the turn after which the task reads as completed, it closes that session itself and goes on headless with the next task. The person closes nothing, and the session takes no word after the turn that completed its task.
+
 ## Out of Scope
 
