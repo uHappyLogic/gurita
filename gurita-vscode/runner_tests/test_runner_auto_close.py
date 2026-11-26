@@ -4,8 +4,9 @@ waiting for a keypress, while a stopped chain or task run still waits; without t
 waits.
 
 No test starts a shell session: a chain's session shell is a stand-in that writes the run's
-progress and verdict records as the composed script would, a task run's sessions are a stub, and
-`wait_for_key` is replaced by a recorder of each wait."""
+progress and verdict records as the composed script would, a task run's sessions, the stopped
+sessions it reopens, and its git reads are stubs, and `wait_for_key` is replaced by a recorder of
+each wait."""
 
 import pytest
 
@@ -98,7 +99,9 @@ def mission(tmp_path):
 
 
 def sessions(runner, monkeypatch, mission, results):
-    """Stub the task sessions: each completes its task, taking its section out, while told so."""
+    """Stub the task sessions: each completes its task, taking its section out, while told so, its
+    plain print leaving an id on Claude Code alone; a stopped session reopened for the person is
+    left at once with no commit made, and the runner's git reads read nothing."""
     results = list(results)
 
     def session(line, values, run_dir):
@@ -112,6 +115,8 @@ def sessions(runner, monkeypatch, mission, results):
         return runner.SessionPrint(0, True, f"{ended}\n", None)
 
     monkeypatch.setattr(runner, "run_task_session", session)
+    monkeypatch.setattr(runner, "run_resumed_session", lambda line, values, run_dir: 0)
+    monkeypatch.setattr(runner, "git_output", lambda arguments: None)
 
     def refuse(*args, **kwargs):
         raise AssertionError("a test started a process")
@@ -141,21 +146,33 @@ def test_a_task_run_ending_with_no_task_remaining_closes_only_under_the_flag(
 
 @pytest.mark.parametrize("extra", [CLOSE, ()])
 @pytest.mark.parametrize(
-    "titles, results, ending",
+    "titles, results, default, ending",
     [
-        (("Write the README",), [], "It has no assignment.\nTasks completed: 0\n"),
-        (("Add the Parser",), [False], "It did not end on Task completed.\nTasks completed: 0\n"),
-        (None, [], "Tasks completed: 0\n"),
+        (("Write the README",), [], [], "It has no assignment.\nTasks completed: 0\n"),
+        (
+            ("Add the Parser",),
+            [False],
+            [],
+            "No commit Task-completion: Add the Parser was made after the run reached it.\nTasks completed: 0\n",
+        ),
+        (
+            ("Write the README",),
+            [False],
+            ["--default", "codex", "gpt-6-luna", "high"],
+            "No session id was left by its session on codex, gpt-6-luna, high, so it is not reopened.\n"
+            "Tasks completed: 0\n",
+        ),
+        (None, [], [], "Tasks completed: 0\n"),
     ],
-    ids=["no assignment", "task not completed", "unreadable task list"],
+    ids=["no assignment", "reopened session left no completion commit", "no session id left", "unreadable task list"],
 )
 def test_a_task_run_that_stopped_waits_under_either_value(
-    runner, capsys, monkeypatch, waits, mission, extra, titles, results, ending
+    runner, capsys, monkeypatch, waits, mission, extra, titles, results, default, ending
 ):
     if titles is not None:
         (mission / "TASKS_TODO.md").write_text(task_list(*titles), encoding="utf-8")
     sessions(runner, monkeypatch, mission, results)
-    status, out = run_loop(runner, capsys, mission, extra)
+    status, out = run_loop(runner, capsys, mission, [*default, *extra])
     assert status == 1
     assert "Loop stopped" in out
     assert out.endswith(ending)

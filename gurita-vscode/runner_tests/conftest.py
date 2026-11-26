@@ -5,7 +5,9 @@ no test starts a shell session or a host command: the tests drive line-kind infe
 step marker the composed script prints before each line, the fixed-line verdict, the check step
 through `runner.main`, and the task run's composed lines, handed assignments, and verdict, its
 driver run through `runner.main` with the function that would start each task's session replaced
-by a stub.
+by a stub, and the interactive resume of a stopped task with the one that would reopen its
+session stubbed too, the only process any of them starts being git, in a repository under
+`tmp_path`, for the commits the resume is judged by.
 """
 
 import sys

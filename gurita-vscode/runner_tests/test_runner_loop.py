@@ -5,17 +5,20 @@ left with neither stopping the run before anything runs for it. Each task's head
 composed from its harness, model, and effort alone, closed by what makes its session leave an id
 the runner can reopen it by, and runs in a fresh session whose environment holds the mission path,
 the task title, and the record the commit tool writes; the run reads the session's id and the line
-its check reads from what the session left, goes on only on `Task completed.`, and ends when no
-heading remains.
+its check reads from what the session left, goes on on `Task completed.`, reopens a stopped
+session that left an id for the person, and ends when no heading remains.
 
 No test starts a shell session: the driver is run through `runner.main` with the one function
 that would start a task's session, `run_task_session`, replaced by a stub returning each harness's
 print in the form the hands-on checks recorded in the mission's `requirements.md` (Claude Code's
 plain print; Antigravity's stream-json events opening on `{"event":"init","conversation_id":...}`;
 Codex's JSONL events opening on `{"type":"thread.started","thread_id":...}`, its last message in
-the `-o` file), and `subprocess.Popen` refused outright; the session function itself is driven
-with `subprocess.Popen` replaced by a stand-in that records what it was started with and leaves the
-run-local files a real session would."""
+the `-o` file), the one that would reopen a stopped session, `run_resumed_session`, by a recorder
+that leaves no commit, the runner's git reads by a stub that reads nothing, and `subprocess.Popen`
+refused outright; the session function itself is driven with `subprocess.Popen` replaced by a
+stand-in that records what it was started with and leaves the run-local files a real session
+would. What the reopened session leaves and how the run reads it is tested in
+`test_runner_resume.py`."""
 
 import json
 import os
@@ -115,6 +118,34 @@ def no_shell(runner, monkeypatch, fixed_lines_file):
 
     monkeypatch.setattr(runner.subprocess, "Popen", refuse)
     monkeypatch.setattr(runner, "FIXED_LINES_FILE", str(fixed_lines_file))
+    monkeypatch.setattr(runner, "git_output", lambda arguments: None)
+
+
+@pytest.fixture(autouse=True)
+def reopened(runner, monkeypatch):
+    """The lines of the stopped sessions the run reopened for the person, each left at once with
+    no commit made."""
+    lines = []
+
+    def reopen(line, values, run_dir):
+        lines.append(line)
+        return 0
+
+    monkeypatch.setattr(runner, "run_resumed_session", reopen)
+    return lines
+
+
+def reopened_and_left(title, session_id):
+    """What the run prints after a stopped session's report when it reopens the session by its id
+    and the person leaves it with no completion commit made, through to the run's last line."""
+    return (
+        f"Task session reopened for you by its id: {session_id}\n"
+        f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
+        "Reopened session ended, its shell exiting with status 0\n"
+        f"\nLoop stopped after task: {title}\n"
+        f"No commit Task-completion: {title} was made after the run reached it.\n"
+        "Tasks completed: 0\n"
+    )
 
 
 @pytest.fixture
@@ -548,16 +579,19 @@ def test_a_run_handed_only_the_default_runs_every_task_under_it(runner, capsys, 
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
 
 
-def test_the_run_stops_on_any_line_read_but_task_completed(runner, capsys, monkeypatch, mission, chosen_ids):
+def test_any_line_read_but_task_completed_reopens_the_session(
+    runner, capsys, monkeypatch, mission, chosen_ids, reopened
+):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
     sessions = Sessions(runner, mission, [False])
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 1
     assert len(sessions.calls) == 1
+    assert reopened == ["claude --resume session-1 --model opus --effort high"]
     assert out.endswith(
         f"Task session ended on: {NO_MATCH}\nTask session id: session-1\n"
-        "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
+        + reopened_and_left("Add the Parser", "session-1")
     )
 
 
@@ -671,8 +705,8 @@ def test_each_harness_session_leaves_its_id_and_goes_on_on_task_completed(
         "claude print read as it stands",
     ],
 )
-def test_the_check_reads_each_harness_message_and_the_run_stops_short_of_task_completed(
-    runner, capsys, monkeypatch, mission, chosen_ids, assignment, left, ended, session_id
+def test_the_check_reads_each_harness_message_and_a_session_short_of_task_completed_is_reopened(
+    runner, capsys, monkeypatch, mission, chosen_ids, reopened, assignment, left, ended, session_id
 ):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
     sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(*left)})
@@ -680,9 +714,10 @@ def test_the_check_reads_each_harness_message_and_the_run_stops_short_of_task_co
     status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
     assert status == 1
     assert len(sessions.calls) == 1
+    assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         f"Task session ended on: {ended}\nTask session id: {session_id}\n"
-        "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
+        + reopened_and_left("Add the Parser", session_id)
     )
 
 
@@ -705,17 +740,17 @@ def test_the_check_reads_each_harness_message_and_the_run_stops_short_of_task_co
     ids=["agy first event", "agy cut mid event", "codex first event", "codex cut mid event"],
 )
 def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
-    runner, capsys, monkeypatch, mission, assignment, output, session_id
+    runner, capsys, monkeypatch, mission, reopened, assignment, output, session_id
 ):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
     sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(130, False, output, None)})
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
     assert status == 1
+    assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         "Task session ended early, its shell exiting with status 130\n"
-        f"Task session id: {session_id}\n"
-        "\nLoop stopped after task: Add the Parser\nIt did not end on Task completed.\nTasks completed: 0\n"
+        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id)
     )
 
 
@@ -729,13 +764,14 @@ def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
     ],
     ids=["agy empty", "agy no event", "codex empty", "codex first event cut"],
 )
-def test_a_print_naming_no_id_leaves_none(runner, capsys, monkeypatch, mission, assignment, output):
+def test_a_print_naming_no_id_leaves_none(runner, capsys, monkeypatch, mission, reopened, assignment, output):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
     sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(0, True, output, None)})
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
     assert status == 1
     assert "Task session id: none left\n" in out
+    assert reopened == []
 
 
 def test_the_runner_renders_nothing_of_a_structured_print(runner, capsys, monkeypatch, mission):

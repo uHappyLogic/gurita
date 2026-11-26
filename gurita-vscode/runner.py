@@ -84,13 +84,30 @@ object being passed over, so a print cut off after its first event still yields 
 fixed-line check reads, as a chain's check reads a print, the session's message: on Claude Code
 its print, on Antigravity the response text gathered from its events (the `response` of each
 `{"event":"result","result":{...}}` event), and on Codex the last message Codex wrote to the
-run-local FILE its line names with `-o`. The run goes on to the next task only when the session
-ran to its end and the line that check read was `Task completed.`, stops on any other line read,
-the no-op line included, and ends when no heading remains; it closes as a chain does, on its
-report and a keypress. With `--close-when-finished` a run that ends on
+run-local FILE its line names with `-o`. A session that ran to its end on `Task completed.` takes
+the run to the next task.
+
+A session ending on any other line read, the no-op line included, on none, or early is reopened
+for the person as an interactive one by the id it left, as a foreground child of the run's own
+terminal the way a chain runs an interactive line, under the task's model and effort:
+
+    claude --resume ID --model MODEL --effort EFFORT
+    agy --conversation ID --model MODEL --effort EFFORT
+    codex resume ID -m MODEL -c model_reasoning_effort=EFFORT
+
+Its environment holds the task's record with `GURITA_RESUME` set to `person`, and the extension
+learns nothing of it. The runner records `HEAD` each time it reaches a task, before its headless
+session, and once the reopened session's process has exited it judges the task by one thing: a
+commit whose subject is exactly `Task-completion: <Task Title>` made after that `HEAD`, read from
+git where the runner was started. With one the run goes on headless with the next task; without
+one it stops, whatever the session did to the task list, a commit made under the same title
+earlier in the run not counting. A stopped session that left no id is not reopened, retried, or
+started afresh: the run stops on a notice naming the task, its harness, model, and effort, and
+that no session id was left. The run ends when no heading remains; it closes as a chain does, on
+its report and a keypress. With `--close-when-finished` a run that ends on
 `Loop finished: no task remains` exits after its report without waiting, while a run that stopped
-(a task with no assignment, a task that did not end on `Task completed.`, or an unreadable task
-list) still waits.
+(a task with no assignment, a stopped task whose session left no id or whose reopened session
+left no completion commit, or an unreadable task list) still waits.
 """
 
 import argparse
@@ -151,8 +168,16 @@ TASK_LINE_HEADS = {
     CODEX: f"codex exec '${TASK_PROMPT}' --dangerously-bypass-approvals-and-sandbox",
 }
 # The one variable of the record the plugin's commit tool writes that only a resumed session holds,
-# left out of a task's first session whatever the runner was started with.
+# left out of a task's first session whatever the runner was started with, and the value it takes in
+# the session the runner reopens for the person.
 RESUME_VARIABLE = "GURITA_RESUME"
+BY_PERSON = "person"
+# Each harness's interactive line reopening a task's session, before the session's id.
+RESUME_LINE_HEADS = {CLAUDE: "claude --resume", ANTIGRAVITY: "agy --conversation", CODEX: "codex resume"}
+# The subject of the commit that marks a task completed, before the task's title.
+COMPLETION_SUBJECT = "Task-completion: "
+# The settings every git read of the runner's runs under, whatever the person's configuration says.
+GIT_SETTINGS = ("-c", "log.showSignature=false")
 # The run-local file a Codex task line names with `-o`, where Codex writes the session's last message.
 LAST_MESSAGE_FILE = "last-message.txt"
 # The field of a structured print's first event that names the session: Antigravity's stream-json
@@ -750,9 +775,10 @@ def session_message(harness: str, left: SessionPrint) -> str:
 
 
 def task_completed(ran_to_end: bool, read: Optional[str]) -> bool:
-    """The task run's verdict: a task's session takes the run to the next task only when it ran
-    to its end and the line its check read from its message is `Task completed.`; any other line
-    read, the no-op line included, stops the run."""
+    """The task run's verdict on a headless session: it takes the run to the next task only when it
+    ran to its end and the line its check read from its message is `Task completed.`; on any other
+    line read, the no-op line included, the task has stopped and its session is reopened for the
+    person."""
     return ran_to_end and read == TASK_COMPLETED
 
 
@@ -805,6 +831,92 @@ def run_task(mission: str, title: str, chosen: Assignment, fixed: Dict[str, str]
     return read_task_end(chosen.harness, left, chosen_id, fixed)
 
 
+def resume_line(chosen: Assignment, session_id: str) -> str:
+    """The interactive line that reopens a task's session by its id, under the task's model and
+    effort so the record its commits carry stays true, every value shell-quoted:
+    `claude --resume ID --model MODEL --effort EFFORT`, `agy --conversation ID --model MODEL
+    --effort EFFORT`, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
+    head = f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
+    model = shlex.quote(chosen.model)
+    if chosen.harness == CODEX:
+        return f"{head} -m {model} -c {shlex.quote('model_reasoning_effort=' + chosen.effort)}"
+    return f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
+
+
+def run_resumed_session(line: str, values: Dict[str, str], run_dir: str) -> int:
+    """Open a task's session interactively: run its resume line as a foreground child of the run's
+    own terminal, in a fresh shell session started as a chain's is and holding `values` in its
+    environment from its start, the line standing in the script as written after its step marker,
+    nothing teed, as a chain runs an interactive line; wait on it with no limit until its process
+    has exited, and return its shell's exit status."""
+    environ = dict(os.environ)
+    environ.update(values)
+    script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False)
+    process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
+    return wait_for_shell(process)
+
+
+def resume_task(mission: str, title: str, chosen: Assignment, session_id: str) -> int:
+    """Reopen a stopped task's session for the person, in a run directory of its own that is removed
+    once the session has ended, its environment holding the task's record with the resume marked
+    as the person's; the exit status of its shell."""
+    values = session_values(mission, title, chosen)
+    values[RESUME_VARIABLE] = BY_PERSON
+    run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
+    try:
+        return run_resumed_session(resume_line(chosen, session_id), values, run_dir)
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def git_output(arguments: List[str]) -> Optional[str]:
+    """The stdout of one read-only git command run where the runner was started, with no standard
+    input; None when git cannot be run or exits non-zero."""
+    try:
+        result = subprocess.run(
+            ["git", *GIT_SETTINGS, *arguments],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    except OSError:
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", "replace")
+
+
+def current_head() -> Optional[str]:
+    """The commit HEAD names now, recorded each time the run reaches a task; None when git names
+    none."""
+    named = git_output(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+    if named is None:
+        return None
+    return named.strip() or None
+
+
+def completion_committed(reached: Optional[str], title: str) -> bool:
+    """Whether a commit whose subject is exactly `Task-completion: <title>` was made after
+    `reached`, the HEAD recorded when the run reached the task: one HEAD reaches now and `reached`
+    does not, so a commit under the same title made earlier in the run never counts. With no HEAD
+    recorded no commit can be shown to follow it, and none counts."""
+    if reached is None:
+        return False
+    subjects = git_output(["log", "-z", "--format=%s", "HEAD", "^" + reached, "--"])
+    if subjects is None:
+        return False
+    return COMPLETION_SUBJECT + title in subjects.split("\0")
+
+
+def no_id_notice(chosen: Assignment) -> str:
+    """The notice a stopped task whose session left no id ends the run on."""
+    return (
+        f"No session id was left by its session on {chosen.harness}, {chosen.model}, {chosen.effort},"
+        " so it is not reopened."
+    )
+
+
 def say(lines: List[str]) -> None:
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.flush()
@@ -837,11 +949,32 @@ def run_loop(
         if chosen is None:
             ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
+        reached = current_head()
         end = run_task(mission, title, chosen, fixed)
         say(end.printed)
         if not end.completed:
-            ending = [f"Loop stopped after task: {title}", f"It did not end on {TASK_COMPLETED}"]
-            break
+            if end.session_id is None:
+                ending = [
+                    f"Loop stopped after task: {title}",
+                    f"It did not end on {TASK_COMPLETED}",
+                    no_id_notice(chosen),
+                ]
+                break
+            say(
+                [
+                    f"Task session reopened for you by its id: {end.session_id}",
+                    f"The run goes on once you leave it only if the commit {COMPLETION_SUBJECT}{title} was made.",
+                ]
+            )
+            status = resume_task(mission, title, chosen, end.session_id)
+            say([f"Reopened session ended, its shell exiting with status {status}"])
+            if not completion_committed(reached, title):
+                ending = [
+                    f"Loop stopped after task: {title}",
+                    f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
+                ]
+                break
+            say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
         completed += 1
     say(["", *ending, f"Tasks completed: {completed}"])
     close_or_wait(finished, close_when_finished)
@@ -901,9 +1034,12 @@ def build_parser() -> argparse.ArgumentParser:
         "long it runs. Each session leaves an id it can be reopened by: on Claude Code the one "
         "the runner chooses and passes as --session-id, on Antigravity the conversation_id of "
         "its stream-json print's first event, and on Codex the thread_id of its --json print's "
-        "first event. Go on only when a task's session ends on the line "
-        f"'{TASK_COMPLETED}', stop before running a task with no assignment, and end when no "
-        "heading remains.",
+        "first event. Go on when a task's session ends on the line "
+        f"'{TASK_COMPLETED}'. Otherwise reopen the session interactively by its id for the "
+        "person, with GURITA_RESUME=person, and once it has exited go on only if a commit whose "
+        "subject is exactly 'Task-completion: <Task Title>' was made after the HEAD recorded when "
+        "the run reached the task; a session that left no id is not reopened and stops the run. "
+        "Stop before running a task with no assignment, and end when no heading remains.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(

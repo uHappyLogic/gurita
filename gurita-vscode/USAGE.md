@@ -1449,10 +1449,28 @@ reopened by, as `Task session id: <id>`, or `none left`:
   message Codex wrote to the run-local `<file>` its line names with `-o`.
 
 Since the id is read from the first event, a print cut off after it, by an interrupt or a session
-that died, still yields it. The run goes on to the next task only when the session ended on
-`Task completed.`, stops on any other line, and ends on `Loop finished: no task remains` once no
-heading is left; with `--close-when-finished` that finished run exits without waiting for a
-keypress, while a stopped one waits.
+that died, still yields it. A session that ended on `Task completed.` takes the run to the next
+task. One that ended on any other line, on none, or early has stopped, and the runner reopens it
+for you as an interactive session in the same terminal, by the id it left and under the task's
+model and effort:
+
+```
+claude --resume <uuid> --model <model> --effort <effort>
+agy --conversation <id> --model <model> --effort <effort>
+codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort>
+```
+
+Its environment holds the task's record with `GURITA_RESUME` set to `person`, so every commit you
+make there records the resume as yours, and the extension learns nothing of it. The runner records
+`HEAD` each time it reaches a task, and once you leave the reopened session it looks for one thing:
+a commit whose subject is exactly `Task-completion: <Task Title>`, as `complete-task` makes it,
+made after that `HEAD`. With it the run goes on headless with the next task; without it the run
+stops, whatever you did to `TASKS_TODO.md`, and a commit made under the same title earlier in the
+run does not count. A stopped session that left no id is not reopened, retried, or started afresh:
+the run stops on a notice naming the task, its harness, model, and effort, and that no session id
+was left. The run ends on `Loop finished: no task remains` once no heading is left; with
+`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped one
+waits.
 
 ### Closing a finished run's terminal
 
