@@ -156,5 +156,9 @@ Nothing reads the rule file: not the extension, not its runner, and not any run 
 
 The assignment guideline is one file under a fixed name directly in the project root, `task_assignment_guideline.md`, at a path no setting moves, committed with the project and shared by everyone who works on it. The run that writes or updates it commits it, and the assigning run, the extension's button state, and any run started by hand find it by that name alone.
 
+### Demands or fixed values
+
+For each kind of work the guideline states what that kind demands and also names a preferred harness, model, and effort that currently meet the demand. The assigning run uses the preferred values whenever the person has all three enabled and listed, and only when one of them is missing picks the nearest values that person has to the stated demand, so one task may run under different models for two people.
+
 ## Out of Scope
 
