@@ -80,5 +80,9 @@ The shipped task run is what the `Execute tasks` button starts: it keeps the nam
 
 A pick made by hand is saved in the workspace's storage (`workspaceState`), under a key of its own beside the three maps of remembered variant selections. It belongs to one person on one machine and is untracked: nothing is written for it into the project's tree or into `~/.gurita/variants.json`.
 
+### Where the default stands
+
+The default is a harness, a model, and an effort each person sets in the Settings window, kept per-user in `~/.gurita/variants.json` beside the harness switches and the model lists, so it holds for all of that person's projects and is read with no model run. Until the person sets one, a value the extension ships stands: the values of today's `*` line, Claude Code, `opus`, `high`.
+
 ## Out of Scope
 
