@@ -56,5 +56,9 @@ The scope's overview lists eleven finished missions, the oldest finished on 2026
 
 The task run's behaviour at a stopped task, the person's resume, the reading of the task's end, and the going on are verified only by new tests under `gurita-vscode/runner_tests/`, driven through `runner.main` as the looped run's tests are today. In them the function that starts a task's session and the one that would open the interactive session are replaced by stubs returning the prints, exits, and task-list and log states a real session would leave. Within the mission no real CLI is run to verify this behaviour, on Claude Code, Antigravity, or Codex, and the task list holds no task that only a person can complete for it.
 
+### Auto-assign results after a guideline change
+
+A kept auto-assign result stays its task's assignment whatever happens to the assignment guideline afterwards. Nothing compares the guideline version a result was made from with the guideline as it now stands, the Remaining tasks list shows such a result as it shows any other auto-assign result, with no outdated mark, and the Auto-assign action carries no count of results predating a change. A kept result is replaced only when the person runs auto-assign again or picks by hand.
+
 ## Out of Scope
 
