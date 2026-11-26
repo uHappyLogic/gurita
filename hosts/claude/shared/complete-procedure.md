@@ -181,6 +181,19 @@ and both the old and the new path of a renamed or moved file — recorded as eac
 made, never reconstructed afterwards by diffing the working tree. This recorded set is the
 task's real change set.
 
+**Record lasting knowledge with the change when the project directs it.** When
+`CLAUDE.md` directs that lasting knowledge is written in the same change that makes it
+true, write the knowledge your own change makes true, as part of this task, into the documents
+where the project's directions say such knowledge is recorded. Each document you create or
+edit for it is a touched path like any other: it goes on the running list above, and so into
+the change set your runner's own file records for this task, with no step of its own. Tell
+whether `CLAUDE.md` gives such a direction from your own reading of its prose: it counts
+wherever the file directs it, in any wording and under any heading, while a passage that only
+describes documents and directs nothing — a directory list, a link to a documentation folder, a
+note of what a README holds — is not a direction, and neither is a passage you cannot read as
+one: in doubt, it counts as none. When `CLAUDE.md` gives no such direction, write no
+knowledge here: recording what the mission made lasting is left to its finish.
+
 **Revise a later queued task after a finding.** When carrying out the task surfaces a finding
 that changes what a later task still queued in `TASKS_TODO.md` should say — a name, path, or
 premise its brief states that the live deliverable now contradicts, or work its brief asks for

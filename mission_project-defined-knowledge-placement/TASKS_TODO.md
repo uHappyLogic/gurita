@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tasks Record Lasting Knowledge Where Directed
-
-Give `core/shared/complete-procedure.md` an explicit step for a project whose context file directs that lasting knowledge is written in the same change that makes it true: the task writes the knowledge its own change makes true into the documents the project directs, and those paths go into its running list and so into its `Task-completion:` commit like any other touched file. A project whose context file states no such timing direction, recognised as the `Recognising project directions` decision states, keeps today's finish-only recording. Verified by reading the step against the `Recording by tasks or finish` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Finish Records Lasting Changes Where Directed
 
 Rework the lasting-changes and commit steps of `core/skills/finish-mission/SKILL.md` so that the skill reads the context file and writes each lasting change where the project's directions say such knowledge is recorded, picking the best-fitting stated place by its own judgment when the destination is unclear and recording only the changes the directed documents do not already hold as they stand at the finish, the plugin's criterion of a lasting change and the ban on a mission history section and accomplishment bullets staying as they are. The step keeps a running list of every path it edits, added as each edit is made and never found by diffing, and the commit step hands that whole list as PATHS beside the mission directory's removal in the one `Mission-finish: <path>` commit, a context file stating no placement rule giving exactly today's edit and commit; the skill's frontmatter description, opening paragraph, and confirm step, the `core/skills/README.md` finish rule, and the `core/shared/README.md` starting-state rule's reason are brought in line, each node within its 12,000 bytes. Verified by reading the skill against the `Recognising project directions`, `Change without a stated home`, `Definition of lasting knowledge`, `Finish commit change set`, and `Recording by tasks or finish` decisions, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
