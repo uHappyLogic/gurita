@@ -196,5 +196,9 @@ An interrupt of the run's terminal ends the running headless session as it does 
 
 Every commit `core/tools/commit.py` makes while the values the task run handed over are present in its session carries the record, whatever its subject: the `Task-completion:` commit, a `Task-submission:` commit made while splitting the task, and any answer, goal-revision, or other skill commit the person makes after taking the task up. The tool never looks at the subject to decide.
 
+### Reading the record back
+
+The missions tool's `tasks` query gains an option, such as `--with-trailers`, that prints each body under `--with-body` with its trailing trailer paragraph kept, not dropped, the tool parsing nothing of the record. The run writing the guideline reads the trailers beneath each bar and picks out the harness, model, and effort itself. Without the option every print stays as `tests/test_missions_trailers.py` pins it.
+
 ## Out of Scope
 
