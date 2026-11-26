@@ -60,5 +60,9 @@ When the context file states where lasting knowledge is recorded and a lasting c
 
 `finish-mission` follows the rules the project states for its knowledge documents as it writes, then runs the check the project states for those documents on the edited tree before committing. When the check fails, it revises its own edits (for example by compressing the text it added) and re-runs the check. If the check still fails after that, it stops before the commit, committing nothing, and reports the failing check's output. The plugin prescribes no form or size rule of its own, so the project's stated check is the only authority on whether an edit to its documents holds.
 
+### Finish commit change set
+
+Every file `finish-mission` edits for lasting changes, wherever the project's directions send it, goes into the one `Mission-finish: <MISSION_DIR>` commit as PATHS beside the mission directory's removal. Step 5 keeps a running list of the paths it edits, adding each as the edit is made and never finding them by diffing, and step 6 hands that whole list to the commit procedure, or no paths when step 5 edited nothing. The edits are never committed apart from the removal, and no second marker is introduced. A project stating no placement rules gets exactly today's commit: the context file alone when it was edited, otherwise the removal alone.
+
 ## Out of Scope
 
