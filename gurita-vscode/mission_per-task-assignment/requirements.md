@@ -266,5 +266,9 @@ Each of the two runs, the one that assigns a mission's tasks and the one that wr
 
 A resumed Antigravity session is given its end-of-turn hook through a directory the runner writes and adds to that one session. For each resumed Antigravity session the runner writes a directory of its own outside the project, for instance inside the temporary run directory `run_task_session` already makes with `tempfile.mkdtemp`, holding `.agents/hooks.json` with one `Stop` hook whose command appends a line to the marker file named in the session's environment and prints `{}`. The runner adds the directory to the `agy --conversation <id>` line with `--add-dir <dir>` and removes it once the session has ended, so nothing is written into the person's configuration or the project's tree. The runner then reads a turn's end on Antigravity as it does on Claude Code and Codex, closing the session itself at the turn that completed its task, and still falls back to the session's exit when no marker comes, as it would should a later `agy` stop reading hooks from an added directory.
 
+### Codex turn end program
+
+On Codex the end-of-turn program of a resumed session is the `notify` setting, not a `Stop` hook. The session's starting line carries `-c 'notify=[...]'` with a command that only appends its last argument, the JSON payload, as one line of the marker file. The runner reads each new line, parses its `thread-id` in Python, and counts a turn's end only for a line whose id equals the `thread_id` it resumed; a line from the thread of Codex's own that names the session is read and ignored. No `--dangerously-bypass-hook-trust` stands on the starting line and no `Hooks need review` dialog is raised, so Codex's hook review stays as the person has it. If no line ever matches the resumed id, the session is read at its exit, as one giving no sign.
+
 ## Out of Scope
 
