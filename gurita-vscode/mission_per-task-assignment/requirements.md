@@ -68,5 +68,9 @@ Nothing names a version of the assignment guideline. A kept auto-assign result, 
 
 The task run sets no limit on how long a task's headless session may run, and nothing measures its progress: no timer, no watch of its print, its transcript, or the project's tree, and no headless line changes form for one. The runner waits on the session's shell for as long as it stands, as `run_task_session` does today, so no limit can cut off a long healthy task, and a hung session is ended only by the person, through an interrupt of the run's terminal.
 
+### Fate of looped recipes
+
+The looped recipe kind leaves the extension and its runner whole in this mission. The slot line `<single-task line>` goes, and with it the `looped` flag of `src/recipes.ts`, the preview a click shows with its **Start run** and its one-run override, the preview handling in `src/pane.ts` and `src/webview/page.ts`, `src/loop.ts`, the runner's `preview` subcommand, and `loop`'s `--override` and its slot-line form. Their tests and every mention of them go too: in `USAGE.md`, the listing `README.md`, the description of the `gurita.autoCloseFinishedRuns` setting, the root `CLAUDE.md` description of `gurita-vscode/`, and the `Execute tasks one at a time` recipe of `snippets/GURITA_USAGE.md`. The shipped task run is the only way to run tasks one session each, its preview is the **Remaining tasks** list, and its one override is the saved pick. Lines of a person's own run in every task's session are given up.
+
 ## Out of Scope
 
