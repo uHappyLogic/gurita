@@ -160,5 +160,9 @@ The assignment guideline is one file under a fixed name directly in the project 
 
 For each kind of work the guideline states what that kind demands and also names a preferred harness, model, and effort that currently meet the demand. The assigning run uses the preferred values whenever the person has all three enabled and listed, and only when one of them is missing picks the nearest values that person has to the stated demand, so one task may run under different models for two people.
 
+### Writing the learned text
+
+The guideline is written, and every later update made, by an interactive session the person starts. On the first write the session reads the saved picks and the completed tasks' `Task-completion:` commits, groups the work into kinds, asks the person what each kind should run under, writes the file, and commits it once the person agrees. On an update it reads the existing text and only the picks and completed tasks since the file last changed, and asks only about kinds that are new or whose picks disagree with what the text says.
+
 ## Out of Scope
 
