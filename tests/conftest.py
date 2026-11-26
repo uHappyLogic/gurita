@@ -185,7 +185,9 @@ def environment(tmp_path):
     """The environment a fixed call runs under: the Claude Code tree's plugin-root variable
     exported to the tree root, `python3` resolving to the interpreter running the suite (so each
     pytest run drives the rendered tools under its own interpreter), no bytecode written into the
-    tree, and git isolated from every global or system configuration with a fixed identity."""
+    tree, git isolated from every global or system configuration with a fixed identity, and no
+    GURITA_* variable inherited, so a suite run inside a task run's session commits as a run
+    without the commit tool's record does."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrapper = bin_dir / "python3"
@@ -193,7 +195,7 @@ def environment(tmp_path):
     wrapper.chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()
-    env = dict(os.environ)
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GURITA_")}
     env.update(
         {
             CLAUDE_PLUGIN_ROOT_VARIABLE: str(CLAUDE_TREE),
