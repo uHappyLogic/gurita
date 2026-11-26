@@ -64,5 +64,9 @@ A kept auto-assign result stays its task's assignment whatever happens to the as
 
 Nothing names a version of the assignment guideline. A kept auto-assign result, a saved pick's record of the assignment it replaced, and a task's commit each hold no guideline version, neither the commit that last changed the guideline file nor a hash of its content, and nothing computes one when the assigning run reads the file.
 
+### Stall time limit
+
+The task run sets no limit on how long a task's headless session may run, and nothing measures its progress: no timer, no watch of its print, its transcript, or the project's tree, and no headless line changes form for one. The runner waits on the session's shell for as long as it stands, as `run_task_session` does today, so no limit can cut off a long healthy task, and a hung session is ended only by the person, through an interrupt of the run's terminal.
+
 ## Out of Scope
 
