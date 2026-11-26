@@ -220,5 +220,9 @@ The extension ships a model list and an effort list for each CLI harness, and th
 
 Beside the task's title and brief as they stood and the harness, model, and effort picked, a saved pick holds the assignment that stood on the task's row when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default. The extension fills this in from what it already holds, so the person is asked nothing for it. The record holds no guideline version, and no reason for the pick is asked for or kept.
 
+### Facts a task commit records
+
+Beyond the harness, the model, and the effort, a `Task-completion:` commit made in the shipped task run records the source that gave the task's assignment, a pick, the model run, or the default, and, where the task's session was resumed, the furthest the resume went, headless or by the person. The extension names the source where it resolves each assignment and the runner knows of the resume, and both reach the commit on the path the three values already travel. The commit records no guideline version.
+
 ## Out of Scope
 
