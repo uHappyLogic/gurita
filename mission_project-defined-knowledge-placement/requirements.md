@@ -36,5 +36,9 @@ The scope's overview lists twelve finished missions, the oldest finished on 2026
 
 ## Decisions
 
+### Unreadable directed document
+
+No runner's text states what happens when the context file directs it to a document that does not exist or cannot be read. The starting-state procedure, `derive-tasks`, and the completion procedure each fall back on their general handling. For the completion procedure, followed inline or by a dispatched agent, that is its opening rule: diagnose the root cause, fix it, retry, and never skip a step. The planning runners have no rule for the case, and its outcome is left to the session's judgement. The case therefore gets no wording, no fixed console line, and no stop of its own.
+
 ## Out of Scope
 
