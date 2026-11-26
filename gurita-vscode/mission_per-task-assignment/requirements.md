@@ -176,5 +176,9 @@ Auto-assign is a button in a mission page's row of mission-wide actions and acts
 
 A task session that ends on a fixed line other than `Task completed.` goes straight to the person. A session that ends on no fixed line, an empty print included, is first resumed once headless: the same session is reopened by its id with a prompt to carry on, right away, under the same harness, model, and effort. The interactive session opens only if that resume also ends on no fixed line; a resume that ends on a fixed stop line goes to the person, and one that ends on `Task completed.` lets the run go on.
 
+### Interactive turn end sign
+
+The sign of an interactive turn's end is the harness's own end-of-turn hook, injected for the one resumed session on its starting line so that nothing in the person's configuration changes. On Claude Code it is a `Stop` hook passed in a `--settings` JSON; on Antigravity a `Stop` hook, which its changelog names, given through its session-only `--settings` if that flag carries hooks; on Codex a turn-complete program set through `-c`, either its `notify` setting or a hook of the `hooks` feature, which `codex features list` shows as stable and on. The hook command only writes a marker into a file the runner names in the session's environment, and the runner watches that file. Each harness is run hands-on to confirm that its hook fires once per finished turn of an interactive session and never mid-turn, the hook trust Codex asks for included. On a harness where no such hook fires the run treats the session as giving no sign and acts only once the session's process has exited, after the person leaves it.
+
 ## Out of Scope
 
