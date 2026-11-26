@@ -164,5 +164,9 @@ For each kind of work the guideline states what that kind demands and also names
 
 The guideline is written, and every later update made, by an interactive session the person starts. On the first write the session reads the saved picks and the completed tasks' `Task-completion:` commits, groups the work into kinds, asks the person what each kind should run under, writes the file, and commits it once the person agrees. On an update it reads the existing text and only the picks and completed tasks since the file last changed, and asks only about kinds that are new or whose picks disagree with what the text says.
 
+### Lines of the two runs
+
+Neither the run that assigns a mission's tasks nor the run that writes the guideline is a line the person edits. For each of the two the Settings window holds a harness, a model, and an effort, picked from the enabled harnesses and the **Models and efforts** lists and kept per user. When the run starts, the extension composes its line from those three values in the form the run needs, headless for the run whose print is read, the same way the task run composes each task's line. The prompt and the remaining flags are fixed by the extension.
+
 ## Out of Scope
 
