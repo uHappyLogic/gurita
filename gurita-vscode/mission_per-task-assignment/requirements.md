@@ -208,5 +208,9 @@ Each harness's headless task line is fixed in the extension. The task run compos
 
 Auto-assign runs on a click, and also as an explicit step of any chain that derives tasks and then runs them, such as `Prepare and Execute tasks`, standing between the chain's derive line and its task run. A task run started on its own, `Execute tasks` from the page, and changes to the task list start no auto-assign by themselves.
 
+### Record of an uncompleted task
+
+No new store records an uncompleted task. A task dropped or split in its resumed session carries its record of harness, model, and effort on the commits that session made through the plugin's commit tool, such as the removal of its section or the submission of the tasks that replace it. A task whose run stopped for good, with no commit of any kind, stays unrecorded.
+
 ## Out of Scope
 
