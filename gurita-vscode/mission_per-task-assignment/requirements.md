@@ -60,5 +60,9 @@ The task run's behaviour at a stopped task, the person's resume, the reading of 
 
 A kept auto-assign result stays its task's assignment whatever happens to the assignment guideline afterwards. Nothing compares the guideline version a result was made from with the guideline as it now stands, the Remaining tasks list shows such a result as it shows any other auto-assign result, with no outdated mark, and the Auto-assign action carries no count of results predating a change. A kept result is replaced only when the person runs auto-assign again or picks by hand.
 
+### Naming the guideline version
+
+Nothing names a version of the assignment guideline. A kept auto-assign result, a saved pick's record of the assignment it replaced, and a task's commit each hold no guideline version, neither the commit that last changed the guideline file nor a hash of its content, and nothing computes one when the assigning run reads the file.
+
 ## Out of Scope
 

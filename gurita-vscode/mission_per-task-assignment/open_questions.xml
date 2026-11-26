@@ -710,9 +710,6 @@
   </open-question>
   <open-question id="Contents of a saved pick">
     <question>Saved picks are one of the two histories the project&apos;s assignment knowledge is learned from, so a pick has to say what kind of work its task was after the task has left the task list. Beyond the task&apos;s title and brief as they stood and the harness, model, and effort picked, what else does a saved pick hold: the model run&apos;s assignment it replaced, the person&apos;s reason for the pick, both, or nothing more?</question>
-    <depends-on question="Standing guideline or histories" option="Guideline alone"/>
-    <depends-on question="Keeping auto-assign results" option="Workspace storage"/>
-    <recommendation option="Replaced assignment recorded">Every pick becomes a measured correction of auto-assign or the default at no cost to the person, which is the one measure of auto-assign itself and shows where the guideline led wrong; a reason field would turn a one-choice pick into a form and stay empty on most picks, while the reasons that matter are asked for when the guideline is written.</recommendation>
     <alternative id="Replaced assignment recorded">
       Beside the title, the brief, and the three values picked, a saved pick holds the assignment that stood when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default, and, where auto-assign gave it, the version of the guideline that result was made from. No reason is asked for or kept.
       <advantage>Every pick becomes a measured correction with no extra effort from the person: the writing run sees exactly where auto-assign or the default was overturned and, through the version, under which guideline, which is the measure of auto-assign itself the draft names; a pick over the default also shows where the default is wrong for a kind of work.</advantage>
@@ -929,34 +926,6 @@
       Auto-assign is a button in the mission page&apos;s row of mission-wide actions. The extension offers no action that writes or updates the guideline: the person writes it alone, or runs the plugin skill that writes it by hand in a harness session.
       <advantage>Only one new control is placed, at the scope it acts on. The project-wide run, its guard, and the surface it would need are left out entirely.</advantage>
       <drawback>It is viable only if the guideline is written by the person alone or by a skill run by hand, which are the axes of the Writing the learned text and Home of the two prompts questions, and only if a standing guideline exists at all, which is the axis of the Standing guideline or histories question. Otherwise it leaves a needed run with no way to start it from the extension.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Naming the guideline version">
-    <question>Where a kept auto-assign result, or a task&apos;s commit, names the version of the assignment guideline it was made from, what names that version: the commit that last changed the guideline file, or a hash of the file&apos;s content as it was read? The file may hold uncommitted changes when the assigning run reads it, and its last commit then names a text the result was not made from.</question>
-    <alternative id="Content blob hash">
-      The version is a hash of the guideline&apos;s bytes exactly as the assigning run was given them, computed in git&apos;s blob form (the id `git hash-object` prints, which the extension can also compute itself). No commit is named, and the file&apos;s working-tree state does not matter.
-      <advantage>It always names exactly the text the result was made from, committed or not, so an outdated check is an exact comparison of two hashes and two different uncommitted texts never look alike. Because it is git&apos;s blob id, once that text is committed a later read can still find the commit holding it (`git log --find-object=&lt;hash&gt;`).</advantage>
-      <drawback>The value is not a commit: reading the guideline as it stood takes a search through history rather than one `git show`, and a text that was edited again before it was ever committed is named by a hash nothing stores, so a later read cannot recover it. In a task&apos;s commit it reads as an opaque id beside the commit references people are used to.</drawback>
-    </alternative>
-    <alternative id="Last commit as read">
-      The version is the commit that last changed the guideline file (`git log -1 --format=%H -- task_assignment_guideline.md`), taken at the moment the assigning run reads the file. The run reads the working file whatever its state, and nothing checks whether the file differs from that commit. This is the form the draft&apos;s `Task-guideline: &lt;the commit that last changed the guideline&gt;` line sets out.
-      <advantage>It is a commit id, so a later read, such as the run that rewrites the guideline judging how auto-assign did, can `git show` the guideline as it stood directly, and the value looks like every other commit reference in the log. Reading it takes one git call and needs no rule about the file&apos;s working-tree state.</advantage>
-      <drawback>Whenever the file holds uncommitted or staged edits, the version names a text the result was not made from. Two results made from two different uncommitted texts get the same version, so an outdated check cannot tell them apart. A guideline that was written but never committed has no commit to name at all. Whether this matters depends on whether the guideline is written and committed in one step, which the sibling on how the learned text is written decides.</drawback>
-    </alternative>
-    <alternative id="Commit, dirty file refused">
-      The version is the commit that last changed the guideline file, and auto-assign does not run while the file differs from that commit (uncommitted or staged changes, or a file never committed). The mission page then says the guideline has to be committed first. So the commit always names the exact text the run read.
-      <advantage>Every recorded version is a real commit whose text is the text the result was made from. This keeps the commit&apos;s readability and resolvability without the mismatch the question raises, and every reader, from a kept result or from a task&apos;s commit, can trust it.</advantage>
-      <drawback>A person who edits the guideline by hand, or who wants to try an edit before keeping it, has to commit before any assignment can follow it, and the extension, which commits nothing today, would have to explain why the button is refused. It also adds a git working-tree check to the auto-assign path, and a chain that derives and assigns in one go stops on an uncommitted guideline.</drawback>
-    </alternative>
-    <alternative id="Commit, committed text read">
-      The version is the commit that last changed the guideline file, and the assigning run is given the guideline&apos;s text as of that commit (`git show &lt;commit&gt;:task_assignment_guideline.md`) rather than the working file. Uncommitted edits are ignored until they are committed, and a file never committed counts as no guideline.
-      <advantage>The recorded commit always names exactly the text the result was made from, and auto-assign never refuses to run over a dirty file. The version stays a readable, showable commit.</advantage>
-      <drawback>An edit the person has made and saved has no effect until it is committed, and nothing in the result shows that, which is the surprise of a file read from somewhere other than where the person edits it. The extension, or the run&apos;s prompt, has to hand over the text from git rather than let the run read the file, which ties the prompt&apos;s input to how the sibling on the home of the two prompts places it.</drawback>
-    </alternative>
-    <alternative id="Commit and content hash">
-      The version is two values recorded together: the commit that last changed the guideline file, and the git blob hash of the bytes the run was given. The hash is the identity an outdated check compares. The commit is the readable anchor, and it names the text exactly when the hash equals the file&apos;s blob at that commit.
-      <advantage>It keeps both strengths: an exact, dirty-proof identity for comparing a kept result with the current guideline, and a commit a later read can show directly. A reader can also tell from the pair alone whether the result was made from the committed text or from an uncommitted edit.</advantage>
-      <drawback>Every kept result and every task commit that names the version carries two values instead of one, adding a line or a wider field to a commit record whose form a sibling question settles, and to the root and node budgets that document it. The commit still misleads any reader who does not compare it with the hash.</drawback>
     </alternative>
   </open-question>
   <open-question id="Headless retry before the person">
