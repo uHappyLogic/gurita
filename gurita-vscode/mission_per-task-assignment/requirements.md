@@ -120,5 +120,9 @@ When a task run starts, the extension resolves every remaining task's assignment
 
 `runner.py` owns the whole resume, inside the run's own terminal. When a task's headless session stops, the runner starts that task's interactive resume line as a foreground child of the same terminal, the way a chain runs an interactive line there today, watches for the task's end itself, and then goes on or stops in the same process. The extension stays as it is: it starts the runner as a terminal's process, learns nothing of the resume, and learns that the run ended only when its terminal closes.
 
+### Session id per harness
+
+On Claude Code the runner chooses the session's id itself, putting `--session-id <uuid>` on the task's `claude -p` line and reopening the session with `claude --resume <uuid>`. On Antigravity and Codex it switches the headless line to the harness's structured print and reads the id from it: `agy -p … --output-format json` (or `stream-json`), reopened with `agy --conversation <id>`, and `codex exec … --json` with `-o <file>` holding the last message, the id read from the JSONL events and the session reopened with `codex resume <id>`. Whether each of the three CLIs in fact reopens a headless session as an interactive one is checked hands-on by the maintainer, one headless run on each reopened interactively by hand, which also settles the field holding the id. A harness whose headless session does not reopen interactively by its id is treated as one that cannot resume, so the run stops at a stopped task on it.
+
 ## Out of Scope
 
