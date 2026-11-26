@@ -204,5 +204,9 @@ The missions tool's `tasks` query gains an option, such as `--with-trailers`, th
 
 Each harness's headless task line is fixed in the extension. The task run composes it from the task's harness, model, and effort alone, with nothing the person edits: `claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model … --effort …`, its `agy` twin, and `codex exec '$gurita:complete-task …' --dangerously-bypass-approvals-and-sandbox -m … -c model_reasoning_effort=…`. The four shipped single-task recipes leave `shipped_recipes.md`, the Settings window's **Single-task lines** part is removed, and the `singleTask` flag of `src/recipes.ts`, `singleTaskLineEdits.test.ts`, and their `USAGE.md` section go with them.
 
+### When auto-assign runs
+
+Auto-assign runs on a click, and also as an explicit step of any chain that derives tasks and then runs them, such as `Prepare and Execute tasks`, standing between the chain's derive line and its task run. A task run started on its own, `Execute tasks` from the page, and changes to the task list start no auto-assign by themselves.
+
 ## Out of Scope
 
