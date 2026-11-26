@@ -88,5 +88,9 @@ The default is a harness, a model, and an effort each person sets in the Setting
 
 What the project has learned is held as a standing guideline: a text written ahead of time from the saved picks and the completed tasks, and rewritten only when it is updated. The assigning run is given that guideline, the remaining tasks, and the person's enabled harnesses with their model and effort lists, and reads no pick and no completed task itself. While no guideline stands the assigning run has nothing to follow: Auto-assign is disabled until one exists, and the tasks take the default.
 
+### Home of the two prompts
+
+The prompt of the model run that assigns a mission's tasks and the prompt of the run that writes the assignment guideline are both text the extension owns: files under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines. The extension fills each at run time with what its run is handed (the guideline, the remaining tasks, the enabled harnesses with their model and effort lists, the saved picks) and passes it to the harness CLI. No skill is added to the plugin, and neither run can be started by hand outside the extension.
+
 ## Out of Scope
 
