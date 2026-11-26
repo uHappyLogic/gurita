@@ -248,5 +248,9 @@ A chain's auto-assign step that took nothing and one that took only some entries
 
 The person can remove a saved pick, one task at a time. Each remaining task carrying a pick gets a control in the Remaining tasks list, a remove action or a "no pick" entry in its pick control, that deletes the saved pick from the workspace's storage. The task falls at once to the next source in order: its kept auto-assign result if one applies, otherwise the default. A removed pick leaves no trace and is not one of the saved picks the session writing the guideline reads. No mission-wide clear of picks is offered.
 
+### Initial values of two runs
+
+Each of the two runs, the one that assigns a mission's tasks and the one that writes the assignment guideline, while its three values in the Settings window are unset, runs under the person's default task assignment as it stands when the run starts: the harness, model, and effort set as the default in `~/.gurita/variants.json`, or, while that too is unset, the shipped Claude Code, `opus`, `high`. The three values are taken together, never field by field. Once the person sets a run's three values, they replace the default for that run alone. Both actions work from first use, Auto-assign still waiting for a guideline to exist.
+
 ## Out of Scope
 
