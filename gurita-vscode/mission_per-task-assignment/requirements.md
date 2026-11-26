@@ -200,5 +200,9 @@ Every commit `core/tools/commit.py` makes while the values the task run handed o
 
 The missions tool's `tasks` query gains an option, such as `--with-trailers`, that prints each body under `--with-body` with its trailing trailer paragraph kept, not dropped, the tool parsing nothing of the record. The run writing the guideline reads the trailers beneath each bar and picks out the harness, model, and effort itself. Without the option every print stays as `tests/test_missions_trailers.py` pins it.
 
+### Named single-task lines
+
+Each harness's headless task line is fixed in the extension. The task run composes it from the task's harness, model, and effort alone, with nothing the person edits: `claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model … --effort …`, its `agy` twin, and `codex exec '$gurita:complete-task …' --dangerously-bypass-approvals-and-sandbox -m … -c model_reasoning_effort=…`. The four shipped single-task recipes leave `shipped_recipes.md`, the Settings window's **Single-task lines** part is removed, and the `singleTask` flag of `src/recipes.ts`, `singleTaskLineEdits.test.ts`, and their `USAGE.md` section go with them.
+
 ## Out of Scope
 
