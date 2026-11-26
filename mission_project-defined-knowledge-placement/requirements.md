@@ -68,5 +68,9 @@ Every file `finish-mission` edits for lasting changes, wherever the project's di
 
 `derive-tasks` and the starting-state procedure each read the directed documents once, up front, for every part of the project the mission's goal and requirements reach. Each then also reads them for every further area its own reading reaches: a folder the starting-state exploration opens a file in, or a file `derive-tasks` reads from the starting state's references. Each area's directed documents are read at most once in a run.
 
+### Completion read timing
+
+The completion procedure reads the directed documents in step 2 for the areas of the files the task names, and what it reads there can fix criteria of the acceptance bar. In step 3 it also reads them the first time its edits reach a file in an area whose directed documents it has not yet read, before it makes that change. Reaching a file means creating, editing, deleting, renaming, or moving it, as the running list counts paths. The late read shapes only how that edit is made, as the past-work read's late form does today, and the acceptance bar stays exactly as step 2 derived it.
+
 ## Out of Scope
 
