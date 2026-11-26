@@ -212,5 +212,9 @@ Auto-assign runs on a click, and also as an explicit step of any chain that deri
 
 No new store records an uncompleted task. A task dropped or split in its resumed session carries its record of harness, model, and effort on the commits that session made through the plugin's commit tool, such as the removal of its section or the submission of the tasks that replace it. A task whose run stopped for good, with no commit of any kind, stays unrecorded.
 
+### Source of model lists
+
+The extension ships a model list and an effort list for each CLI harness, and the values recipe lines carry are still derived and merged into them, shipped values first and derived ones after, in order of first appearance. The per-user overlay is laid over the merged list.
+
 ## Out of Scope
 
