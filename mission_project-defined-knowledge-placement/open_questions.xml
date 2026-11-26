@@ -10,6 +10,41 @@
   </open-question>
   <open-question id="Destination rules at finish">
     <question>When a project states rules for the documents that hold its lasting knowledge, such as a required form, a size limit, or a check that must pass, does `finish-mission` only read and follow those rules as it writes, or also apply the project&apos;s stated check to its edits before committing, and if it applies the check, what does it do when an edit fails it?</question>
+    <alternative id="Destination only">
+      `finish-mission` takes from the project&apos;s directions only where a lasting change goes, and writes it there as it writes into the context file today: it does not read or follow any rule the project states about the form, size, or checks of those documents, and runs no check.
+      <advantage>The smallest change to step 5 and the closest to the goal&apos;s &quot;prescribes no structure of its own&quot;: the skill learns one thing from the project, a destination, and nothing it writes depends on how a project phrases its form rules.</advantage>
+      <drawback>Edits can break the destination&apos;s own rules as soon as they land: in this repository a finish edit could add a free-prose pointer, a heading outside the part set, or push `core/skills/README.md` (11,997 of 12,000 bytes) over its budget, so `tests/test_knowledge_tree.py` and CI fail on the commit after the mission is already gone.</drawback>
+    </alternative>
+    <alternative id="Follow rules, no check">
+      `finish-mission` reads the rules the project states for the destination documents (required form, size limits, part sets) and follows them as it writes each edit, but takes no verification step: it neither runs the project&apos;s stated check nor re-reads its edits against the rules before handing them to the commit.
+      <advantage>Respects the project&apos;s rules while keeping finish exactly as it is in kind, reading and writing prose with plugin tools only, never running a project command, so it adds no cost, no tooling dependency, and no new failure path or fixed console line.</advantage>
+      <drawback>Nothing catches a slip: byte budgets and exact forms are the rules a model is least reliable at keeping by intention alone, so a breach is found only by the project&apos;s own check or CI after the `Mission-finish:` commit has removed the mission.</drawback>
+    </alternative>
+    <alternative id="Self-verify by reading">
+      `finish-mission` follows the stated rules as it writes, then, before committing, verifies its edits against those rules by its own reading and measuring (for example counting a node&apos;s bytes or checking a pointer line&apos;s form), revising an edit until it holds; if it cannot make an edit hold, it stops before the commit and reports which rule failed. It runs no project command, even when the project names one as its check.
+      <advantage>Catches the mechanical breaches a project spells out (sizes, forms) without finish ever running a project command, so it needs no knowledge of the project&apos;s toolchain and works the same where the project states rules but no runnable check.</advantage>
+      <drawback>Its verification is only as good as its reading of the rules: a project&apos;s check may test more than its prose states (resolving every pointer, every folder covered), so an edit can pass the self-check and still fail the real one, and a stop leaves edited files in the working tree with the mission still live.</drawback>
+    </alternative>
+    <alternative id="Run check, repair or stop">
+      `finish-mission` follows the stated rules as it writes, then runs the check the project states for those documents on the edited tree before committing; when the check fails, it revises its own edits (for example compressing the text it added) and re-runs the check, and if the check still fails after that it stops before the commit, committing nothing, and reports the failing check&apos;s output.
+      <advantage>The project&apos;s own authority decides whether the edits are acceptable, and most failures a finish edit causes (a budget overrun, a malformed pointer) are fixed in the same run, so a finish normally completes unattended with a tree that passes.</advantage>
+      <drawback>Finish would for the first time run a project command, possibly slow or needing tooling the session lacks; a repair may tempt it to change text it did not add (the repository forbids a rule changed in passing); a failure that predates the edit cannot be repaired by it; and a stop leaves the edited files uncommitted with the mission still live, which a re-run&apos;s dirty-own-path guard may refuse.</drawback>
+    </alternative>
+    <alternative id="Run check, stop on failure">
+      `finish-mission` follows the stated rules as it writes, then runs the project&apos;s stated check before committing; on any failure it stops at once, committing nothing and attempting no repair, and reports the check&apos;s output so the user fixes the edits and re-runs the finish.
+      <advantage>The strictest and most predictable behaviour: nothing failing the project&apos;s check is ever committed, and finish never rewrites its own edits on its own judgement, so every repair is the user&apos;s.</advantage>
+      <drawback>A one-byte budget overrun blocks the whole finish until a person intervenes, which halts a headless chain; a pre-existing failure unrelated to the mission blocks it equally; and the stop leaves edited files in the working tree with the mission still live, which a re-run must cope with.</drawback>
+    </alternative>
+    <alternative id="Run check, commit and report">
+      `finish-mission` follows the stated rules as it writes, runs the project&apos;s stated check before committing, and commits the finish whatever the outcome; when the check fails, it reports the failure and its output after the commit instead of the bare success line.
+      <advantage>The finish is never blocked: the mission is closed and its record written in every run, while the user still learns at once, with the output in hand, that the knowledge edits need repair.</advantage>
+      <drawback>It knowingly commits a tree that fails the project&apos;s own check, so CI breaks on that commit and the repair becomes a separate follow-up commit outside any mission; it also costs a project command and a new reported outcome beside the fixed success line.</drawback>
+    </alternative>
+    <alternative id="Run check, drop failing edits">
+      `finish-mission` follows the stated rules as it writes and runs the project&apos;s stated check before committing; when the check fails, it reverts its knowledge edits and commits the mission&apos;s removal alone, then reports which lasting changes were not recorded and the check&apos;s output.
+      <advantage>Both the finish and the project&apos;s check are kept: the mission is always closed and the committed tree never fails the check because of finish&apos;s edits.</advantage>
+      <drawback>The lasting knowledge the edits carried leaves the tree silently in effect, surviving only in the report and the task commits, so the user must re-add it by hand outside any mission; and a failure that predates the edits makes finish drop correct edits for nothing.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Finish commit change set">
     <question>`finish-mission` today commits at most one edited file, the context file, beside the mission directory&apos;s removal in its `Mission-finish:` commit, the path decided as the edit is made. When the project&apos;s directions send a mission&apos;s lasting changes to other files, possibly several, do those edits all ride in the `Mission-finish:` commit, or are they committed apart from the removal?</question>
