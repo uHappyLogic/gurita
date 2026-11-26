@@ -84,5 +84,9 @@ The principle store stays the plugin's own fixed-path file `answer_decision_prin
 
 A project's author learns of the feature from the user documentation alone. The `## Mission Workflow` section stated in `core/shared/workflow-guidance.md` stays as it is, so every bootstrapped context file stays as it is too. `docs/workflow.md`, `docs/skill-reference.md`, `docs/ways-of-using.md`, the root `README.md`, and the three host README templates are corrected in this mission anyway, because each says that finish updates the context file or that the skills read the environment from it alone. In the same edit they explain that a project's context file may state where lasting knowledge is recorded and what to read before working in an area, and that a context file stating neither behaves as today.
 
+### Definition of lasting knowledge
+
+The plugin's criterion stays the only test of what `finish-mission` records: changes that affect how future missions are worked (new tools, working conventions, documentation locations, structural changes). The ban on a mission history section and accomplishment bullets stays fixed as well. What the project's context file says its knowledge documents hold is used only to choose where each such change is written, never to widen or narrow what counts as lasting.
+
 ## Out of Scope
 
