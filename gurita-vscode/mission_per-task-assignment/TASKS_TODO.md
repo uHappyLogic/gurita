@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Resolve Each Remaining Task Assignment
-
-Add the read that gives every remaining task its assignment in one order, saved pick, then kept auto-assign result, then the default, each a harness, a model, and an effort with the source that gave them named. A pick applies by mission path and title until a `Task-completion:` commit for that title follows it, its committer date later than the pick's timestamp, and still applies on a changed brief, marked as made for an earlier brief; a kept result applies by title and the hash of the brief and no longer applies on a mismatch; and a pick or result naming a disabled harness, or a model or effort no longer in that harness's list, is passed over without being deleted, the task falling to the next source and the stored one applying again once the harness is enabled or the value is back, a task with nothing left to fall to reading as unassigned. Nothing checks a model and an effort against each other and nothing compares a kept result with the guideline; verified by `npm test` unit tests over fixture stores, lists, harness states, and commit dates.
-
----
-
 ## Show Assignments In Remaining Tasks
 
 Show in the **Remaining tasks** part of a mission's **Tasks** pane, before anything runs, each task's harness, model, and effort beside its title and brief, with the source that gave them: the assignment that applies now, so the fallen-back one where a stored pick or result is passed over, a pick made for an earlier brief marked as such, an auto-assign result shown like any other with no outdated mark, and a task with nothing left to fall to shown as unassigned. The list redraws when a pick, a kept result, the default, a harness switch, or a model or effort list changes. Verified by pane and page tests under `gurita-vscode/src/test/` of each of those rows, with `USAGE.md` describing the list.
