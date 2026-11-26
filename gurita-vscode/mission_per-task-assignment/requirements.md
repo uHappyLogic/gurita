@@ -270,5 +270,9 @@ A resumed Antigravity session is given its end-of-turn hook through a directory 
 
 On Codex the end-of-turn program of a resumed session is the `notify` setting, not a `Stop` hook. The session's starting line carries `-c 'notify=[...]'` with a command that only appends its last argument, the JSON payload, as one line of the marker file. The runner reads each new line, parses its `thread-id` in Python, and counts a turn's end only for a line whose id equals the `thread_id` it resumed; a line from the thread of Codex's own that names the session is read and ignored. No `--dangerously-bypass-hook-trust` stands on the starting line and no `Hooks need review` dialog is raised, so Codex's hook review stays as the person has it. If no line ever matches the resumed id, the session is read at its exit, as one giving no sign.
 
+### Antigravity headless print format
+
+The task's headless `agy -p` line, and its one headless retry by `--conversation <id>`, print in `--output-format stream-json`. The print goes through the runner's `tee` unchanged, to the terminal, where the JSON events show as they come, and to the run-local file, and the runner renders nothing of it. The runner takes `conversation_id` from the first event, `{"event":"init","conversation_id":…}`, as soon as it is written, so a session interrupted or cut off before its turn ends still leaves the id that reopens it, and its fixed-line check reads the response text gathered from the events in that file.
+
 ## Out of Scope
 
