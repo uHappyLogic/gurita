@@ -188,5 +188,9 @@ When the runner's close, and then its kill of the session's process, leave the r
 
 When the person leaves the resumed interactive session and no `Task-completion:` commit for the stopped task's title has been made since the run began, the task run stops, whatever the session did to `TASKS_TODO.md`. A run started again reads the top `##` heading of the list as the person left it, so a task dropped or split there needs no handling of its own.
 
+### Interrupting a running task
+
+An interrupt of the run's terminal ends the running headless session as it does today. Once that session's process is gone, the runner asks in the run's terminal whether to open the same session interactively or to stop the run, a second interrupt at the question meaning stop. Opening it takes the task into the same interactive resume a stopped task gets, its end read and the run going on as for any resumed task.
+
 ## Out of Scope
 
