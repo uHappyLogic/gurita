@@ -104,5 +104,9 @@ The result of auto-assign is kept in the workspace's storage (`workspaceState`),
 
 A saved pick and a kept auto-assign result are tied to their task differently. A pick is tied by the mission's path and the task's title, and it stops applying once a `Task-completion:` commit for that title follows it. Its stored brief is compared with the live one, and on a mismatch the pick still applies, the mission window showing that it was made for an earlier brief. A kept result is tied by the title and a hash of the brief, and on a mismatch it no longer applies, so the task falls to the default until a pick or the next auto-assign.
 
+### Assignment with values gone
+
+A saved pick or a kept auto-assign result that names a disabled harness, or a model or an effort no longer in that harness's list, is passed over when its task's assignment is read, and the task falls to the next source in order: pick, then kept result, then default. The stored assignment is not deleted and applies again once the harness is enabled or the value is back in the list. The mission window shows the assignment that applies now, the fallen-back one, and a run stops only before a task with nothing left to fall to.
+
 ## Out of Scope
 
