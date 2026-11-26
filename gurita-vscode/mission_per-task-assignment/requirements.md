@@ -224,5 +224,9 @@ Beside the task's title and brief as they stood and the harness, model, and effo
 
 Beyond the harness, the model, and the effort, a `Task-completion:` commit made in the shipped task run records the source that gave the task's assignment, a pick, the model run, or the default, and, where the task's session was resumed, the furthest the resume went, headless or by the person. The extension names the source where it resolves each assignment and the runner knows of the resume, and both reach the commit on the path the three values already travel. The commit records no guideline version.
 
+### When hands-on checks happen
+
+The maintainer runs all three hands-on checks on `claude`, `agy`, and `codex` before `derive-tasks` runs: one headless run on each reopened interactively by its id, reading the field that holds the id; one interactive session on each with the injected end-of-turn hook, watching that it writes its marker once per finished turn and never mid-turn, Codex's hook trust included; and one run on each whose tool shell prints the `GURITA_*` variables it was started with. The findings, with the CLI versions they were read on, are written into `requirements.md` before tasks are derived: into Relevant starting state, and, where a finding differs from what a decision assumed, as a revision of that decision. The task list holds no check.
+
 ## Out of Scope
 
