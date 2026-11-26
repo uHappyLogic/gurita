@@ -56,5 +56,9 @@ A runner tells whether the context file states a rule on where lasting knowledge
 
 When the context file states where lasting knowledge is recorded and a lasting change's destination is unclear among the stated places, `finish-mission` picks the best-fitting one by its own judgment. When no stated place fits the change, it leaves the change unrecorded, finishes the mission all the same, and reports the unplaced change on a new fixed console line, beside or in place of `Mission finished.`, for the user to place by hand. An unplaced change never blocks the finish and is never written into a file the project's directions give no room for.
 
+### Destination rules at finish
+
+`finish-mission` follows the rules the project states for its knowledge documents as it writes, then runs the check the project states for those documents on the edited tree before committing. When the check fails, it revises its own edits (for example by compressing the text it added) and re-runs the check. If the check still fails after that, it stops before the commit, committing nothing, and reports the failing check's output. The plugin prescribes no form or size rule of its own, so the project's stated check is the only authority on whether an edit to its documents holds.
+
 ## Out of Scope
 
