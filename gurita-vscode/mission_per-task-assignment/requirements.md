@@ -286,5 +286,9 @@ At a stopped task whose headless session left no id to reopen, the task run stop
 
 A saved pick records the wall-clock moment it was made: an ISO 8601 UTC timestamp the extension takes when it writes the pick into `workspaceState`, and no commit. A `Task-completion:` commit for the pick's title follows the pick when its committer date is later than that timestamp, and the picks made since the guideline file last changed are those whose timestamp is later than the committer date of the last commit touching `task_assignment_guideline.md`.
 
+### Claude Desktop guideline run
+
+The harness of the run that writes the assignment guideline is picked only from the enabled Claude Code, Antigravity, and Codex, exactly as for the assigning run, a task's assignment, and the default. Claude Desktop is never offered in that part of the Settings window, in any window, and the run is always one interactive CLI line the extension composes from the three values and starts in a terminal, as the Settings window starts its install and update runs today.
+
 ## Out of Scope
 
