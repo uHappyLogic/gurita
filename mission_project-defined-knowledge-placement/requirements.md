@@ -48,5 +48,9 @@ No runner's text states what happens when the context file directs it to a docum
 
 A new shared procedure under `core/shared/` states the new step once, and only that step: taking the directions the context file gives and reading the documents they direct for an area the calling runner names. It does not restate the context-file read itself. Each reader of the context file keeps its existing context-file read word for word and adds, right after it, a reference to the procedure, together with the area it passes and when it reads. This holds for the three runners the goal names (the starting-state procedure, `derive-tasks`, and the completion procedure) and for `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context`, which follow the directions the same way. A project whose context file states no directions meets the same runner text as today apart from that one reference, which finds nothing to follow.
 
+### Recognising project directions
+
+A runner tells whether the context file states a rule on where lasting knowledge is recorded, or on what to read before working in an area, from its own reading of the file's prose. A rule counts wherever the file directs either thing, in any wording and under any heading. A passage that only describes documents (a directory list, a link to a docs folder, a note of what a README holds) and directs nothing does not count, and a passage the runner cannot read as such a direction counts as none, so doubt falls on today's behaviour. The plugin defines no marker and no fixed heading, and a project counts as stating no such rules, and so behaves exactly as today, when its context file holds no such direction.
+
 ## Out of Scope
 
