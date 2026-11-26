@@ -244,5 +244,9 @@ A recipe whose chain holds the auto-assign step starts whether or not `task_assi
 
 A chain's auto-assign step that took nothing and one that took only some entries are handled differently. When the step took nothing, because its headless line failed or its print held no readable entry, it is a failed step: the chain stops before the task run, and the person looks first and goes on by hand. When the step took some entries and left others, the chain goes on to the task run: the left tasks run on their pick, an earlier kept result, or the default, and the report names them.
 
+### Removing a saved pick
+
+The person can remove a saved pick, one task at a time. Each remaining task carrying a pick gets a control in the Remaining tasks list, a remove action or a "no pick" entry in its pick control, that deletes the saved pick from the workspace's storage. The task falls at once to the next source in order: its kept auto-assign result if one applies, otherwise the default. A removed pick leaves no trace and is not one of the saved picks the session writing the guideline reads. No mission-wide clear of picks is offered.
+
 ## Out of Scope
 
