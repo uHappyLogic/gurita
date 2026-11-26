@@ -40,5 +40,9 @@ The scope's overview lists twelve finished missions, the oldest finished on 2026
 
 No runner's text states what happens when the context file directs it to a document that does not exist or cannot be read. The starting-state procedure, `derive-tasks`, and the completion procedure each fall back on their general handling. For the completion procedure, followed inline or by a dispatched agent, that is its opening rule: diagnose the root cause, fix it, retry, and never skip a step. The planning runners have no rule for the case, and its outcome is left to the session's judgement. The case therefore gets no wording, no fixed console line, and no stop of its own.
 
+### Other context-reading skills
+
+`discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` also follow what the context file directs, beside the three runners the goal names. Each reads the context file and then, as a fixed step of its context gathering rather than at its own discretion, whatever the file directs for the area it works in: for `discuss-mission-goal` the part of the project the proposed goal and its placement reach, for `discuss-new-task` the system the issue touches, and for `ask-in-mission-context` the area the question concerns. All six readers of the context file therefore follow its directions the same way, and the mission edits these three skill texts and the `core/skills/README.md` rule that names the readers. Like the other readers, none of the three gives a missing or unreadable directed document any wording of its own.
+
 ## Out of Scope
 
