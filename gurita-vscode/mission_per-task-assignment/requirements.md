@@ -168,5 +168,9 @@ The guideline is written, and every later update made, by an interactive session
 
 Neither the run that assigns a mission's tasks nor the run that writes the guideline is a line the person edits. For each of the two the Settings window holds a harness, a model, and an effort, picked from the enabled harnesses and the **Models and efforts** lists and kept per user. When the run starts, the extension composes its line from those three values in the form the run needs, headless for the run whose print is read, the same way the task run composes each task's line. The prompt and the remaining flags are fixed by the extension.
 
+### Placement of the new actions
+
+Auto-assign is a button in a mission page's row of mission-wide actions and acts on that page's mission. The action that writes or updates the guideline is a new part of the Settings window, which belongs to no mission and already starts the install and update runs, at most one at a time, under a note it keeps.
+
 ## Out of Scope
 
