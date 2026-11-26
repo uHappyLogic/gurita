@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Turn Ends Close The Resumed Session
-
-Make the runner wait on a resumed interactive session to the end of each of its turns, not only to its exit: it names a marker file in the session's environment and, on Claude Code, injects for that one session a `Stop` hook, passed on the `claude --resume <uuid>` line in a `--settings` JSON, whose command only appends a line to that file, so nothing in the person's configuration changes. At the end of the turn after which the task reads as completed by its `Task-completion:` commit, the runner closes the session itself and goes on headless with the next task, the person closing nothing, while a session from which no marker comes is still read at its exit. When the runner's close, and then its kill of the session's process, leave the instance standing, it prints a notice naming it and starts the next task headless at once in the same terminal; verified by `gurita-vscode/runner_tests/` tests with the interactive session stubbed, covering a turn that completes the task, a turn that does not, no marker at all, and an instance that survives the kill, passing in both pytest runs.
-
----
-
 ## Turn End Hook For Resumed Antigravity Sessions
 
 Give a resumed Antigravity session its end-of-turn sign through a directory the runner writes for that one session outside the project, inside the temporary run directory, holding `.agents/hooks.json` with one `Stop` hook whose command appends a line to the marker file named in the session's environment and prints `{}`; the runner adds the directory to the `agy --conversation <id>` line with `--add-dir <dir>` and removes it once the session has ended, so nothing is written into the person's configuration or the project's tree. The runner then reads a turn's end on Antigravity as it does on Claude Code, closing the session itself at the turn that completed its task, and still falls back to the session's exit when no marker comes. Verified by `gurita-vscode/runner_tests/` tests of the directory's content, the composed line, the removal, and the fallback, with the session stubbed, passing in both pytest runs.

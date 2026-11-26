@@ -13,8 +13,9 @@ that would start a task's session, `run_task_session`, replaced by a stub return
 print in the form the hands-on checks recorded in the mission's `requirements.md` (Claude Code's
 plain print; Antigravity's stream-json events opening on `{"event":"init","conversation_id":...}`;
 Codex's JSONL events opening on `{"type":"thread.started","thread_id":...}`, its last message in
-the `-o` file), the one that would reopen a stopped session, `run_resumed_session`, by a recorder
-that leaves no commit, the runner's git reads by a stub that reads nothing, and `subprocess.Popen`
+the `-o` file), the one that would start a stopped session reopened for the person,
+`start_resumed_session`, by a recorder returning a process the person has already left with no
+commit made, the runner's git reads by a stub that reads nothing, and `subprocess.Popen`
 refused outright; the session function itself is driven with `subprocess.Popen` replaced by a
 stand-in that records what it was started with and leaves the run-local files a real session
 would. What the reopened session leaves and how the run reads it is tested in
@@ -121,27 +122,46 @@ def no_shell(runner, monkeypatch, fixed_lines_file):
     monkeypatch.setattr(runner, "git_output", lambda arguments: None)
 
 
+class Left:
+    """The process of a reopened session the person has already left: it has exited with status 0."""
+
+    pid = 1
+
+    def wait(self, timeout=None):
+        return 0
+
+
 @pytest.fixture(autouse=True)
 def reopened(runner, monkeypatch):
     """The lines of the stopped sessions the run reopened for the person, each left at once with
     no commit made."""
     lines = []
 
-    def reopen(line, values, run_dir):
+    def reopen(line, values):
         lines.append(line)
-        return 0
+        return Left()
 
-    monkeypatch.setattr(runner, "run_resumed_session", reopen)
+    monkeypatch.setattr(runner, "start_resumed_session", reopen)
     return lines
 
 
-def reopened_and_left(title, session_id):
+def reopened_and_left(title, session_id, harness="claude"):
     """What the run prints after a stopped session's report when it reopens the session by its id
-    and the person leaves it with no completion commit made, through to the run's last line."""
+    and the person leaves it with no completion commit made, through to the run's last line: on
+    Claude Code, whose resume line injects the end-of-turn hook, that the run closes the session at
+    the end of the turn that completes the task, and on the other harnesses that it goes on once
+    the person leaves it."""
+    if harness == "claude":
+        how = (
+            f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
+            "If you leave it first, the run goes on only if that commit was made.\n"
+        )
+    else:
+        how = f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
     return (
         f"Task session reopened for you by its id: {session_id}\n"
-        f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
-        "Reopened session ended, its shell exiting with status 0\n"
+        + how
+        + "Reopened session ended, its process exiting with status 0\n"
         f"\nLoop stopped after task: {title}\n"
         f"No commit Task-completion: {title} was made after the run reached it.\n"
         "Tasks completed: 0\n"
@@ -588,7 +608,8 @@ def test_any_line_read_but_task_completed_reopens_the_session(
     status, out, _ = run_loop(runner, capsys, mission, DEFAULT)
     assert status == 1
     assert len(sessions.calls) == 1
-    assert reopened == ["claude --resume session-1 --model opus --effort high"]
+    assert reopened == [runner.resume_line(runner.Assignment("claude", "opus", "high", "default"), "session-1")]
+    assert reopened[0].startswith("claude --resume session-1 --model opus --effort high --settings ")
     assert out.endswith(
         f"Task session ended on: {NO_MATCH}\nTask session id: session-1\n"
         + reopened_and_left("Add the Parser", "session-1")
@@ -717,7 +738,7 @@ def test_the_check_reads_each_harness_message_and_a_session_short_of_task_comple
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         f"Task session ended on: {ended}\nTask session id: {session_id}\n"
-        + reopened_and_left("Add the Parser", session_id)
+        + reopened_and_left("Add the Parser", session_id, assignment[0])
     )
 
 
@@ -750,7 +771,7 @@ def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         "Task session ended early, its shell exiting with status 130\n"
-        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id)
+        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id, assignment[0])
     )
 
 

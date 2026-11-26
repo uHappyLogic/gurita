@@ -3,24 +3,36 @@ headless session ends on anything but `Task completed.`, the runner reopens that
 an interactive one by the id it left (`claude --resume <uuid>`, `agy --conversation <id>`, or
 `codex resume <thread_id>`, under the task's model and effort), as a foreground child of the run's
 own terminal the way a chain runs an interactive line, its environment holding the task's record
-with `GURITA_RESUME` set to `person`. It records `HEAD` each time it reaches a task and, once the
-reopened session's process has exited, judges the task by one thing, a commit whose subject is
-exactly `Task-completion: <Task Title>` made after that `HEAD`: with it the run goes on headless
-with the next task, and without it the run stops, whatever the session did to `TASKS_TODO.md`, a
-commit made under the same title earlier in the run not counting. A stopped session that left no
-id is not reopened, retried, or started afresh: the run stops on a notice naming the task, its
-harness, model, and effort, and that no session id was left.
+with `GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's
+own run directory. On Claude Code the resume line injects, in a `--settings` JSON for that one
+session alone, a `Stop` hook whose command only appends a line to that file. The runner records
+`HEAD` each time it reaches a task and judges the task by one thing, a commit whose subject is
+exactly `Task-completion: <Task Title>` made after that `HEAD`: it waits on the reopened session
+to the end of each of its turns, and at the end of the turn after which that commit stands it
+closes the session itself (SIGTERM, then SIGKILL) and goes on headless with the next task; when
+the close and the kill leave the instance standing, it prints a notice naming it and starts the
+next task headless at once. A session from which no marker comes, and one the person leaves
+first, are judged once the process has exited: with the commit the run goes on, and without it
+the run stops, whatever the session did to `TASKS_TODO.md`, a commit made under the same title
+earlier in the run not counting. A stopped session that left no id is not reopened, retried, or
+started afresh: the run stops on a notice naming the task, its harness, model, and effort, and that
+no session id was left.
 
 No real CLI is run. The driver is run through `runner.main` with the function that starts a
-task's headless session, `run_task_session`, and the one that opens the interactive session,
-`run_resumed_session`, replaced by stubs returning the prints and exits a real session would and
-leaving the task-list and log states it would; the log is a real git repository under `tmp_path`,
+task's headless session, `run_task_session`, replaced by a stub returning the prints and exits a
+real session would and leaving the task-list and log states it would, and the one that starts the
+interactive session, `start_resumed_session`, by a stub returning a stand-in for the session's
+process, the interactive instance: it takes the person's scripted turns while the run waits on it,
+leaving the task-list and log states each would and, when the session's line injects the hook,
+appending its line to the marker file as the hook would; it is left by the person, or stands until
+the run closes or kills it, or survives both. The log is a real git repository under `tmp_path`,
 the working directory the runner is started in and reads `HEAD` and the commits made after it
 from, and every process start but git's is refused. The resume's own functions are driven with
 `subprocess.Popen` replaced by a stand-in recording what it was started with."""
 
 import json
 import os
+import shlex
 import subprocess
 
 import pytest
@@ -38,12 +50,18 @@ ASSIGNMENTS = {
     "antigravity": ("antigravity", "claude-opus-5-5", "high"),
     "codex": ("codex", "gpt-6-luna", "high"),
 }
+# The command of the end-of-turn hook a Claude Code resume line injects, and the `--settings` JSON
+# carrying it for that one session.
+TURN_MARK_COMMAND = 'echo turn >> "$GURITA_TURN_MARKER"'
+TURN_END_SETTINGS = '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\""}]}]}}'
 # The interactive line reopening the first task session of a run on each harness.
 RESUME_LINES = {
-    "claude": "claude --resume session-1 --model opus --effort high",
+    "claude": f"claude --resume session-1 --model opus --effort high --settings '{TURN_END_SETTINGS}'",
     "antigravity": "agy --conversation conversation-1 --model claude-opus-5-5 --effort high",
     "codex": "codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=high",
 }
+# The process id of every stand-in instance.
+INSTANCE_ID = 4242
 HEADLESS_HEADS = {"claude": "claude -p ", "antigravity": "agy -p ", "codex": "codex exec "}
 
 GIT_ENVIRONMENT = {
@@ -227,32 +245,138 @@ def leave(title):
     """The person leaves the reopened session having done nothing."""
 
 
+def injected_hook(line):
+    """The command of the `Stop` hook a resume line injects in its `--settings` JSON, or None."""
+    words = shlex.split(line)
+    if "--settings" not in words:
+        return None
+    settings = json.loads(words[words.index("--settings") + 1])
+    ((stop,),) = [group["hooks"] for group in settings["hooks"]["Stop"]]
+    assert stop["type"] == "command"
+    return stop["command"]
+
+
+class Instance:
+    """A stand-in for the process of a reopened session, the interactive CLI instance
+    `start_resumed_session` starts. Each wait the run makes on it while it stands takes the
+    person's next scripted turn, doing to the task list and the log what the turn does and then,
+    as the hook would at the turn's end when the session's line injects it and `fires` holds,
+    appending one line to the marker file the session's environment names. Once its turns are
+    taken it stands for `lingers` more waits and is then left by the person, who does `leaving` as
+    they go, its process exiting with `status`; or, when `stays`, it stands until it is ended. A
+    close (SIGTERM) ends it unless it `ignores_close`, a kill (SIGKILL) unless it `survives_kill`,
+    each recorded with the number of turns taken by then; `interrupts` waits are cut short by an
+    interrupt before anything else happens."""
+
+    pid = INSTANCE_ID
+
+    def __init__(
+        self,
+        line,
+        values,
+        turns=(),
+        lingers=0,
+        leaving=leave,
+        status=0,
+        stays=False,
+        fires=True,
+        ignores_close=False,
+        survives_kill=False,
+        interrupts=0,
+    ):
+        self.marker = values["GURITA_TURN_MARKER"]
+        self.title = values["GURITA_TASK_TITLE"]
+        self.hooked = fires and injected_hook(line) == TURN_MARK_COMMAND
+        self.turns = list(turns)
+        self.lingers = lingers
+        self.leaving = leaving
+        self.status = status
+        self.stays = stays
+        self.ignores_close = ignores_close
+        self.survives_kill = survives_kill
+        self.interrupts = interrupts
+        self.taken = 0
+        self.idle = 0
+        self.waited = 0
+        self.waited_by_kill = None
+        self.exited = None
+        self.signals = []
+
+    def wait(self, timeout=None):
+        assert timeout is not None, "the run waited on the instance with no timeout"
+        self.waited += 1
+        if self.interrupts:
+            self.interrupts -= 1
+            raise KeyboardInterrupt
+        if self.exited is not None:
+            return self.exited
+        if self.turns:
+            self.turns.pop(0)(self.title)
+            self.taken += 1
+            if self.hooked:
+                with open(self.marker, "a", encoding="utf-8") as handle:
+                    handle.write("turn\n")
+            raise subprocess.TimeoutExpired("instance", timeout)
+        if not self.stays:
+            if self.lingers:
+                self.lingers -= 1
+                raise subprocess.TimeoutExpired("instance", timeout)
+            self.leaving(self.title)
+            self.exited = self.status
+            return self.exited
+        self.idle += 1
+        assert self.idle < 50, "the run kept waiting on an instance that stands and was never closed"
+        raise subprocess.TimeoutExpired("instance", timeout)
+
+    def terminate(self):
+        self.signals.append(("close", self.taken))
+        if self.exited is None and not self.ignores_close:
+            self.exited = -15
+
+    def kill(self):
+        self.signals.append(("kill", self.taken))
+        self.waited_by_kill = self.waited
+        if self.exited is None and not self.survives_kill:
+            self.exited = -9
+
+
 class Resumed:
-    """A stand-in for `run_resumed_session`: records each reopened session's line, values, and run
-    directory, does to the task list and the log what its scripted action does, and returns its
-    scripted exit status."""
+    """A stand-in for `start_resumed_session`: records each reopened session's line and values,
+    checks that the marker file its environment names lies in a run directory that stands and is
+    not yet written, and returns the `Instance` its scripted entry, the keyword arguments of one,
+    describes."""
 
-    def __init__(self, actions, statuses=None):
-        self.actions = list(actions)
-        self.statuses = list(statuses or [0] * len(self.actions))
+    def __init__(self, sessions):
+        self.sessions = list(sessions)
         self.calls = []
+        self.instances = []
 
-    def __call__(self, line, values, run_dir):
-        assert os.path.isdir(run_dir)
-        self.calls.append((line, values, run_dir))
-        self.actions.pop(0)(values["GURITA_TASK_TITLE"])
-        return self.statuses.pop(0)
+    def __call__(self, line, values):
+        marker = values["GURITA_TURN_MARKER"]
+        assert os.path.isdir(os.path.dirname(marker)) and not os.path.exists(marker)
+        self.calls.append((line, values))
+        self.instances.append(Instance(line, values, **self.sessions.pop(0)))
+        return self.instances[-1]
 
     @property
     def lines(self):
-        return [line for line, _, _ in self.calls]
+        return [line for line, _ in self.calls]
+
+    @property
+    def signals(self):
+        return [instance.signals for instance in self.instances]
 
 
-def stub(runner, monkeypatch, endings, actions=(), statuses=None):
+def stub(runner, monkeypatch, endings, actions=(), statuses=None, sessions=None):
+    """Stub the headless sessions with `endings` and the reopened ones with `sessions`, or, by
+    default, with one session per action in which the person does that action as they leave it,
+    no turn end marked, its process exiting with the status scripted for it."""
+    if sessions is None:
+        sessions = [{"leaving": action, "status": status} for action, status in zip(actions, statuses or [0] * len(actions))]
     headless = Headless(runner, endings)
-    resumed = Resumed(actions, statuses)
+    resumed = Resumed(sessions)
     monkeypatch.setattr(runner, "run_task_session", headless)
-    monkeypatch.setattr(runner, "run_resumed_session", resumed)
+    monkeypatch.setattr(runner, "start_resumed_session", resumed)
     return headless, resumed
 
 
@@ -270,6 +394,20 @@ def left_without_commit(title):
         f"\nLoop stopped after task: {title}\n"
         f"No commit Task-completion: {title} was made after the run reached it.\n"
     )
+
+
+def reopened_notice(harness, title, session_id):
+    """What the run prints as it reopens a session: on Claude Code, whose line injects the hook, that
+    it closes the session at the end of the turn after which the completion commit stands, and on
+    the other harnesses that it goes on once the person leaves it."""
+    if harness == "claude":
+        how = (
+            f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
+            "If you leave it first, the run goes on only if that commit was made.\n"
+        )
+    else:
+        how = f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
+    return f"Task session reopened for you by its id: {session_id}\n" + how
 
 
 # Reopening a stopped session and going on.
@@ -291,9 +429,8 @@ def test_each_harness_reopens_the_stopped_session_by_its_id_and_goes_on_headless
     assert (
         f"Task session ended on: {NO_MATCH}\n"
         f"Task session id: {session_id}\n"
-        f"Task session reopened for you by its id: {session_id}\n"
-        "The run goes on once you leave it only if the commit Task-completion: Add the Parser was made.\n"
-        "Reopened session ended, its shell exiting with status 0\n"
+        + reopened_notice(harness, "Add the Parser", session_id)
+        + "Reopened session ended, its process exiting with status 0\n"
         "Task completed by the commit: Task-completion: Add the Parser\n"
         "\nTask: Write the README\n"
     ) in out
@@ -320,9 +457,12 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
     }
     ((_, values),) = headless.calls
     assert values == record
-    ((line, values, _),) = resumed.calls
+    ((line, values),) = resumed.calls
     assert line == "codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=xhigh"
+    marker = values.pop("GURITA_TURN_MARKER")
     assert values == {**record, "GURITA_RESUME": "person"}
+    assert os.path.basename(marker) == "turn-ends.txt"
+    assert os.path.basename(os.path.dirname(marker)).startswith("gurita-resume-")
 
 
 @pytest.mark.parametrize(
@@ -357,7 +497,7 @@ def test_the_reopened_session_is_judged_by_the_commit_alone_never_by_its_exit(
     _, resumed = stub(runner, monkeypatch, [stopped(), completed()], [complete], [status])
     code, out = run_loop(runner, capsys, default("claude"))
     assert code == 0
-    assert f"Reopened session ended, its shell exiting with status {status}\n" in out
+    assert f"Reopened session ended, its process exiting with status {status}\n" in out
     assert out.endswith("Tasks completed: 2\n")
 
 
@@ -420,7 +560,7 @@ def test_a_completion_commit_made_earlier_in_the_run_or_before_it_does_not_count
     status, out = run_loop(runner, capsys, default("claude"))
     assert status == 1
     assert headless.titles == ["Add the Parser", "Add the Parser"]
-    assert resumed.lines == ["claude --resume session-2 --model opus --effort high"]
+    assert resumed.lines == [RESUME_LINES["claude"].replace("session-1", "session-2")]
     assert subjects().count("Task-completion: Add the Parser") == 2
     assert out.endswith(left_without_commit("Add the Parser") + "Tasks completed: 1\n")
 
@@ -458,6 +598,185 @@ def test_head_is_recorded_each_time_the_run_reaches_a_task(runner, capsys, monke
     log = git("log", "--format=%H").split()
     assert recorded == [log[2], log[1]]
     assert heads == [log[1]]
+
+
+# The end of each turn of a reopened session.
+
+
+def asks(title):
+    """A turn the person spends on a question about the task, changing nothing."""
+
+
+def commits_an_answer(title):
+    """A turn that records an answer, its commit's subject not the task's completion."""
+    commit(f"Answer: {title}")
+
+
+def commits_the_title_in_another_case(title):
+    """A turn whose commit names the task's completion with its title in another case."""
+    commit(f"Task-completion: {title.lower()}")
+
+
+def closed_by_the_run(status):
+    return (
+        "Reopened session closed by the run at the end of the turn that completed its task,"
+        f" its process exiting with status {status}\n"
+        "Task completed by the commit: Task-completion: Add the Parser\n"
+        "\nTask: Write the README\n"
+    )
+
+
+def test_at_the_end_of_the_turn_that_completes_the_task_the_run_closes_the_session_and_goes_on_headless(
+    runner, capsys, monkeypatch, started
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert resumed.signals == [[("close", 1)]]
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert reopened_notice("claude", "Add the Parser", "session-1") + closed_by_the_run(-15) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+    assert subjects()[:2] == ["Task-completion: Write the README", "Task-completion: Add the Parser"]
+    assert not os.path.exists(os.path.dirname(resumed.instances[0].marker))
+    assert git("status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [[asks], [asks, commits_an_answer], [commits_the_title_in_another_case, asks, asks]],
+    ids=["a question", "a question and an answer", "a near commit and two questions"],
+)
+def test_a_turn_that_does_not_complete_the_task_leaves_the_session_open_to_its_next_turn(
+    runner, capsys, monkeypatch, started, turns
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [*turns, complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert resumed.signals == [[("close", len(turns) + 1)]]
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert closed_by_the_run(-15) in out
+    assert out.endswith("Tasks completed: 2\n")
+
+
+def test_a_session_left_after_turns_that_did_not_complete_the_task_stops_the_run(runner, capsys, monkeypatch, started):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [stopped()], sessions=[{"turns": [asks, commits_an_answer]}])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 1
+    assert resumed.signals == [[]]
+    assert headless.titles == ["Add the Parser"]
+    assert out.endswith(
+        "Reopened session ended, its process exiting with status 0\n"
+        + left_without_commit("Add the Parser")
+        + "Tasks completed: 0\n"
+    )
+
+
+def test_the_turn_after_which_a_completion_commit_of_the_headless_session_stands_closes_the_session(
+    runner, capsys, monkeypatch, started
+):
+    started("Add the Parser", "Write the README")
+    cut_off = stopped("", ran_to_end=False, status=130, commits="Task-completion: Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [cut_off, completed()], sessions=[{"turns": [asks], "stays": True}])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert resumed.signals == [[("close", 1)]]
+    assert closed_by_the_run(-15) in out
+
+
+@pytest.mark.parametrize(
+    "harness, fires",
+    [("claude", False), ("antigravity", True), ("codex", True)],
+    ids=["claude hook never fires", "antigravity line carries no hook", "codex line carries no hook"],
+)
+def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys, monkeypatch, started, harness, fires):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete, asks], "lingers": 3, "fires": fires}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    (instance,) = resumed.instances
+    assert instance.signals == []
+    assert instance.waited == 6
+    assert not os.path.exists(instance.marker)
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert (
+        "Reopened session ended, its process exiting with status 0\n"
+        "Task completed by the commit: Task-completion: Add the Parser\n"
+        "\nTask: Write the README\n"
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+def test_a_session_giving_no_marker_left_without_the_completion_commit_stops_the_run(
+    runner, capsys, monkeypatch, started
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [asks], "lingers": 2, "fires": False}
+    headless, resumed = stub(runner, monkeypatch, [stopped()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 1
+    assert resumed.signals == [[]]
+    assert out.endswith(left_without_commit("Add the Parser") + "Tasks completed: 0\n")
+
+
+def test_a_session_that_does_not_close_is_killed_and_the_run_goes_on(runner, capsys, monkeypatch, started):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True, "ignores_close": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert resumed.signals == [[("close", 1), ("kill", 1)]]
+    assert closed_by_the_run(-9) in out
+    assert "left standing" not in out
+    assert out.endswith("Tasks completed: 2\n")
+
+
+def test_an_instance_left_standing_by_the_close_and_the_kill_is_named_and_the_next_task_starts_headless_at_once(
+    runner, capsys, monkeypatch, started
+):
+    started("Add the Parser", "Write the README", "Port the Runner")
+    session = {"turns": [complete], "stays": True, "ignores_close": True, "survives_kill": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    (instance,) = resumed.instances
+    assert instance.signals == [("close", 1), ("kill", 1)]
+    assert instance.exited is None
+    assert instance.waited == instance.waited_by_kill + 1
+    assert headless.titles == ["Add the Parser", "Write the README", "Port the Runner"]
+    assert (
+        reopened_notice("claude", "Add the Parser", "session-1")
+        + f"Reopened session left standing: the claude session session-1, process {INSTANCE_ID},"
+        " still runs after the run closed it and then killed it.\n"
+        "Close it by hand; the run goes on headless with the next task in this terminal meanwhile.\n"
+        "Task completed by the commit: Task-completion: Add the Parser\n"
+        "\nTask: Write the README\n"
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 3\n")
+
+
+def test_an_interrupt_meant_for_the_session_never_ends_the_run_s_wait_on_it(runner, capsys, monkeypatch, started):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [asks, complete], "stays": True, "interrupts": 3}
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert resumed.signals == [[("close", 2)]]
+    assert out.endswith("Tasks completed: 2\n")
+
+
+def test_the_marker_file_is_read_by_its_whole_lines(runner, tmp_path):
+    marker = tmp_path / "turn-ends.txt"
+    assert runner.turn_ends(str(marker)) == 0
+    marker.write_text("turn\nturn\ntur", encoding="utf-8")
+    assert runner.turn_ends(str(marker)) == 2
+    marker.write_text("turn\nturn\nturn\n", encoding="utf-8")
+    assert runner.turn_ends(str(marker)) == 3
 
 
 # A stopped session that left no id.
@@ -498,10 +817,14 @@ def test_a_stopped_session_that_left_no_id_is_not_reopened_retried_or_started_af
 @pytest.mark.parametrize(
     "assignment, session_id, line",
     [
-        (("claude", "opus", "xhigh"), "S-1", "claude --resume S-1 --model opus --effort xhigh"),
+        (("claude", "opus", "xhigh"), "S-1", f"claude --resume S-1 --model opus --effort xhigh --settings '{TURN_END_SETTINGS}'"),
         (("antigravity", "claude-opus-5-5", "high"), "c-1", "agy --conversation c-1 --model claude-opus-5-5 --effort high"),
         (("codex", "gpt-6-luna", "high"), "t-1", "codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high"),
-        (("claude", "a b", "it's"), "an id", "claude --resume 'an id' --model 'a b' --effort 'it'\"'\"'s'"),
+        (
+            ("claude", "a b", "it's"),
+            "an id",
+            f"claude --resume 'an id' --model 'a b' --effort 'it'\"'\"'s' --settings '{TURN_END_SETTINGS}'",
+        ),
         (("codex", "gpt 6", "x y"), "t 1", "codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y'"),
     ],
 )
@@ -511,52 +834,79 @@ def test_the_resume_line_reopens_the_session_by_its_id_under_the_task_s_values_s
     assert runner.resume_line(runner.Assignment(*assignment, "pick"), session_id) == line
 
 
-def test_the_reopened_session_runs_its_line_as_written_in_the_run_s_terminal_and_is_waited_on_until_it_exits(
-    runner, monkeypatch, tmp_path
+def test_a_claude_code_resume_line_injects_for_that_session_a_stop_hook_that_only_appends_a_line_to_the_marker_file(
+    runner,
+):
+    line = runner.resume_line(runner.Assignment("claude", "opus", "high", "pick"), "S-1")
+    words = shlex.split(line)
+    assert words[:2] == ["claude", "--resume"] and words.count("--settings") == 1
+    assert json.loads(words[words.index("--settings") + 1]) == {
+        "hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'echo turn >> "$GURITA_TURN_MARKER"'}]}]}
+    }
+    assert injected_hook(line) == TURN_MARK_COMMAND == runner.TURN_MARK_COMMAND
+    assert runner.TURN_MARKER_VARIABLE == "GURITA_TURN_MARKER"
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    [("antigravity", "claude-opus-5-5", "high"), ("codex", "gpt-6-luna", "high")],
+    ids=["antigravity", "codex"],
+)
+def test_no_other_harness_s_resume_line_carries_a_hook(runner, assignment):
+    line = runner.resume_line(runner.Assignment(*assignment, "pick"), "id-1")
+    assert "--settings" not in shlex.split(line) and "GURITA_TURN_MARKER" not in line
+
+
+def test_the_reopened_session_runs_its_line_in_the_run_s_terminal_the_shell_replacing_itself_with_it(
+    runner, monkeypatch
 ):
     monkeypatch.setenv("GURITA_RESUME", "headless")
     started = []
-    waits = []
 
     class Process:
         def __init__(self, argv, **kwargs):
             started.append((argv, kwargs))
 
-        def wait(self, *args, **kwargs):
-            waits.append(args)
-            if len(waits) == 1:
-                raise KeyboardInterrupt
-            return 3
-
     monkeypatch.setattr(runner.subprocess, "Popen", Process)
-    line = "claude --resume S-1 --model opus --effort high"
-    values = {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "Add the Parser", "GURITA_RESUME": "person"}
-    assert runner.run_resumed_session(line, values, str(tmp_path)) == 3
+    line = runner.resume_line(runner.Assignment("claude", "opus", "high", "pick"), "S-1")
+    values = {
+        "GURITA_PATH": "m/",
+        "GURITA_TASK_TITLE": "Add the Parser",
+        "GURITA_RESUME": "person",
+        "GURITA_TURN_MARKER": "/run/turn-ends.txt",
+    }
+    process = runner.start_resumed_session(line, values)
     ((argv, kwargs),) = started
+    assert isinstance(process, Process)
     assert set(kwargs) == {"env"}
     assert {name: value for name, value in kwargs["env"].items() if name in values} == values
     assert argv[:-2] == runner.session_shell(kwargs["env"]) and argv[-2] == "-c"
-    rows = argv[-1].splitlines()
-    assert line in rows
-    assert rows[rows.index(line) - 1] == "printf '%s\\n' " + "'Step 1 of 1: claude --resume S-1 --model opus --effort high'"
-    assert not any("| command tee" in row or " check " in row for row in rows)
-    assert len(waits) == 2
+    assert argv[-1].splitlines() == [
+        "printf '%s\\n' " + shlex.quote(f"Step 1 of 1: {line}"),
+        f"exec {line}",
+    ]
 
 
-def test_the_reopened_session_runs_in_a_run_directory_of_its_own_removed_once_it_ended(runner, monkeypatch):
+def test_the_reopened_session_runs_in_a_run_directory_of_its_own_naming_its_marker_file_removed_once_it_ended(
+    runner, monkeypatch
+):
     seen = []
 
-    def reopen(line, values, run_dir):
-        assert os.path.isdir(run_dir)
-        seen.append((line, values, run_dir))
-        return 0
+    def reopen(line, values):
+        marker = values["GURITA_TURN_MARKER"]
+        assert os.path.isdir(os.path.dirname(marker))
+        seen.append((line, values))
+        return Instance(line, values)
 
-    monkeypatch.setattr(runner, "run_resumed_session", reopen)
+    monkeypatch.setattr(runner, "start_resumed_session", reopen)
     chosen = runner.Assignment("antigravity", "claude-opus-5-5", "high", "default")
-    assert runner.resume_task("m/", "Add the Parser", chosen, "c-1") == 0
-    ((line, values, run_dir),) = seen
+    resumed = runner.resume_task("m/", "Add the Parser", chosen, "c-1", lambda: False)
+    assert resumed == runner.ResumeEnd(False, 0, INSTANCE_ID)
+    ((line, values),) = seen
     assert line == "agy --conversation c-1 --model claude-opus-5-5 --effort high"
     assert values["GURITA_RESUME"] == "person" and values["GURITA_SOURCE"] == "default"
+    run_dir, name = os.path.split(values["GURITA_TURN_MARKER"])
+    assert name == "turn-ends.txt" and os.path.basename(run_dir).startswith("gurita-resume-")
     assert not os.path.exists(run_dir)
 
 

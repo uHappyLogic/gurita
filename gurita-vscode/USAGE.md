@@ -1455,22 +1455,38 @@ for you as an interactive session in the same terminal, by the id it left and un
 model and effort:
 
 ```
-claude --resume <uuid> --model <model> --effort <effort>
+claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
 agy --conversation <id> --model <model> --effort <effort>
 codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort>
 ```
 
 Its environment holds the task's record with `GURITA_RESUME` set to `person`, so every commit you
-make there records the resume as yours, and the extension learns nothing of it. The runner records
-`HEAD` each time it reaches a task, and once you leave the reopened session it looks for one thing:
-a commit whose subject is exactly `Task-completion: <Task Title>`, as `complete-task` makes it,
-made after that `HEAD`. With it the run goes on headless with the next task; without it the run
-stops, whatever you did to `TASKS_TODO.md`, and a commit made under the same title earlier in the
-run does not count. A stopped session that left no id is not reopened, retried, or started afresh:
-the run stops on a notice naming the task, its harness, model, and effort, and that no session id
-was left. The run ends on `Loop finished: no task remains` once no heading is left; with
-`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped one
-waits.
+make there records the resume as yours, and `GURITA_TURN_MARKER`, naming a marker file in a
+temporary directory of the session's own; the extension learns nothing of it. On Claude Code the
+line's `--settings` JSON gives that one session a `Stop` hook whose command only appends a line to
+the marker file at the end of each turn, so nothing in your own configuration changes:
+
+```
+{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \"$GURITA_TURN_MARKER\""}]}]}}
+```
+
+The runner records `HEAD` each time it reaches a task and looks for one thing: a commit whose
+subject is exactly `Task-completion: <Task Title>`, as `complete-task` makes it, made after that
+`HEAD`. It waits on the reopened session to the end of each of its turns: at the end of the turn
+after which that commit stands, it closes the session itself and goes on headless with the next
+task, so you close nothing, while a turn that leaves no such commit leaves the session open to
+your next one. Should the session not close, the runner kills its process five seconds later, and
+should it still stand after that, the runner prints a notice naming it, its harness, session id,
+and process id, and starts the next task headless at once in the same terminal, leaving that
+session for you to close by hand. A session from which no marker comes, on Antigravity or Codex,
+whose lines carry no hook, or on Claude Code with its hooks turned off, is read once you leave it,
+as is one you leave before the completing turn ends: with the commit the run goes on headless with
+the next task; without it the run stops, whatever you did to `TASKS_TODO.md`, and a commit made
+under the same title earlier in the run does not count. A stopped session that left no id is not
+reopened, retried, or started afresh: the run stops on a notice naming the task, its harness,
+model, and effort, and that no session id was left. The run ends on
+`Loop finished: no task remains` once no heading is left; with `--close-when-finished` that
+finished run exits without waiting for a keypress, while a stopped one waits.
 
 ### Closing a finished run's terminal
 

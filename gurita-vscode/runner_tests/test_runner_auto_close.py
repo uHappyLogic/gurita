@@ -98,6 +98,15 @@ def mission(tmp_path):
     return path
 
 
+class Left:
+    """The process of a reopened session the person has already left: it has exited with status 0."""
+
+    pid = 1
+
+    def wait(self, timeout=None):
+        return 0
+
+
 def sessions(runner, monkeypatch, mission, results):
     """Stub the task sessions: each completes its task, taking its section out, while told so, its
     plain print leaving an id on Claude Code alone; a stopped session reopened for the person is
@@ -115,7 +124,7 @@ def sessions(runner, monkeypatch, mission, results):
         return runner.SessionPrint(0, True, f"{ended}\n", None)
 
     monkeypatch.setattr(runner, "run_task_session", session)
-    monkeypatch.setattr(runner, "run_resumed_session", lambda line, values, run_dir: 0)
+    monkeypatch.setattr(runner, "start_resumed_session", lambda line, values: Left())
     monkeypatch.setattr(runner, "git_output", lambda arguments: None)
 
     def refuse(*args, **kwargs):

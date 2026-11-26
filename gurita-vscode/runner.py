@@ -91,23 +91,38 @@ A session ending on any other line read, the no-op line included, on none, or ea
 for the person as an interactive one by the id it left, as a foreground child of the run's own
 terminal the way a chain runs an interactive line, under the task's model and effort:
 
-    claude --resume ID --model MODEL --effort EFFORT
+    claude --resume ID --model MODEL --effort EFFORT --settings JSON
     agy --conversation ID --model MODEL --effort EFFORT
     codex resume ID -m MODEL -c model_reasoning_effort=EFFORT
 
-Its environment holds the task's record with `GURITA_RESUME` set to `person`, and the extension
-learns nothing of it. The runner records `HEAD` each time it reaches a task, before its headless
-session, and once the reopened session's process has exited it judges the task by one thing: a
-commit whose subject is exactly `Task-completion: <Task Title>` made after that `HEAD`, read from
-git where the runner was started. With one the run goes on headless with the next task; without
-one it stops, whatever the session did to the task list, a commit made under the same title
-earlier in the run not counting. A stopped session that left no id is not reopened, retried, or
-started afresh: the run stops on a notice naming the task, its harness, model, and effort, and
-that no session id was left. The run ends when no heading remains; it closes as a chain does, on
-its report and a keypress. With `--close-when-finished` a run that ends on
-`Loop finished: no task remains` exits after its report without waiting, while a run that stopped
-(a task with no assignment, a stopped task whose session left no id or whose reopened session
-left no completion commit, or an unreadable task list) still waits.
+After the line's step marker the session's shell replaces itself with the line (`exec`), so the
+process the runner started is the CLI instance itself. Its environment holds the task's record with
+`GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's own
+run directory, and the extension learns nothing of it. On Claude Code the line's `--settings` JSON
+injects, for that one session alone, a `Stop` hook whose command only appends a line to that file,
+so nothing in the person's configuration changes:
+
+    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\""}]}]}}
+
+The runner records `HEAD` each time it reaches a task, before its headless session, and judges the
+task by one thing: a commit whose subject is exactly `Task-completion: <Task Title>` made after
+that `HEAD`, read from git where the runner was started. It waits on the reopened session to the end
+of each of its turns, not only to its exit, looking at the marker file twice a second: at each new
+line it judges the task, and at the end of the turn after which the task reads as completed it
+closes the session itself, the person closing nothing, by SIGTERM and, when the process still stands
+five seconds later, SIGKILL, then goes on headless with the next task. When the close and the kill
+leave the instance standing, the run prints a notice naming it, its harness, session id, and process
+id, and starts the next task headless at once in the same terminal. A session from which no marker
+comes, on a harness whose line carries no hook (Antigravity and Codex) or one whose hook never
+fires, and one the person leaves first, are judged once the process has exited: with the commit the
+run goes on headless with the next task; without one it stops, whatever the session did to the task
+list, a commit made under the same title earlier in the run not counting. A stopped session that
+left no id is not reopened, retried, or started afresh: the run stops on a notice naming the task,
+its harness, model, and effort, and that no session id was left. The run ends when no heading
+remains; it closes as a chain does, on its report and a keypress. With `--close-when-finished` a
+run that ends on `Loop finished: no task remains` exits after its report without waiting, while a
+run that stopped (a task with no assignment, a stopped task whose session left no id or whose
+reopened session left no completion commit, or an unreadable task list) still waits.
 """
 
 import argparse
@@ -119,8 +134,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from functools import partial
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 INTERACTIVE = "interactive"
 HEADLESS = "headless"
@@ -174,6 +191,23 @@ RESUME_VARIABLE = "GURITA_RESUME"
 BY_PERSON = "person"
 # Each harness's interactive line reopening a task's session, before the session's id.
 RESUME_LINE_HEADS = {CLAUDE: "claude --resume", ANTIGRAVITY: "agy --conversation", CODEX: "codex resume"}
+# The variable naming, in a reopened session's environment, the marker file its end-of-turn hook
+# appends one line to, and that file's name in the session's own run directory. The plugin's commit
+# tool reads no such variable, so it never reaches a commit.
+TURN_MARKER_VARIABLE = "GURITA_TURN_MARKER"
+TURN_MARKER_FILE = "turn-ends.txt"
+# The one command an end-of-turn hook runs: it only appends a line to the marker file the session's
+# environment names, the hook inheriting that environment from its CLI.
+TURN_MARK_COMMAND = f'echo turn >> "${TURN_MARKER_VARIABLE}"'
+# The harnesses whose resume line carries an end-of-turn hook for that one session: Claude Code's
+# `Stop` hook, passed in a `--settings` JSON. A session on any other harness gives no sign and is
+# read at its exit.
+TURN_SIGN_HARNESSES = (CLAUDE,)
+# How often the runner looks at a reopened session's marker file while the session stands, and how
+# long it gives the session's process to exit after it asks it to close and after it kills it.
+TURN_POLL_SECONDS = 0.5
+CLOSE_GRACE_SECONDS = 5.0
+KILL_GRACE_SECONDS = 2.0
 # The subject of the commit that marks a task completed, before the task's title.
 COMPLETION_SUBJECT = "Task-completion: "
 # The settings every git read of the runner's runs under, whatever the person's configuration says.
@@ -831,40 +865,126 @@ def run_task(mission: str, title: str, chosen: Assignment, fixed: Dict[str, str]
     return read_task_end(chosen.harness, left, chosen_id, fixed)
 
 
+def turn_end_settings() -> str:
+    """The `--settings` JSON a Claude Code resume line carries, for that one session alone, so
+    nothing in the person's configuration changes: one `Stop` hook, run at the end of each turn,
+    whose command only appends a line to the marker file."""
+    hook = {"type": "command", "command": TURN_MARK_COMMAND}
+    return json.dumps({"hooks": {"Stop": [{"hooks": [hook]}]}}, separators=(",", ":"))
+
+
 def resume_line(chosen: Assignment, session_id: str) -> str:
     """The interactive line that reopens a task's session by its id, under the task's model and
     effort so the record its commits carry stays true, every value shell-quoted:
-    `claude --resume ID --model MODEL --effort EFFORT`, `agy --conversation ID --model MODEL
-    --effort EFFORT`, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
+    `claude --resume ID --model MODEL --effort EFFORT --settings JSON`, its `--settings` carrying
+    the session's end-of-turn hook, `agy --conversation ID --model MODEL --effort EFFORT`, or
+    `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
     head = f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
     model = shlex.quote(chosen.model)
     if chosen.harness == CODEX:
         return f"{head} -m {model} -c {shlex.quote('model_reasoning_effort=' + chosen.effort)}"
-    return f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
+    line = f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
+    if chosen.harness == CLAUDE:
+        return f"{line} --settings {shlex.quote(turn_end_settings())}"
+    return line
 
 
-def run_resumed_session(line: str, values: Dict[str, str], run_dir: str) -> int:
-    """Open a task's session interactively: run its resume line as a foreground child of the run's
-    own terminal, in a fresh shell session started as a chain's is and holding `values` in its
-    environment from its start, the line standing in the script as written after its step marker,
-    nothing teed, as a chain runs an interactive line; wait on it with no limit until its process
-    has exited, and return its shell's exit status."""
+def start_resumed_session(line: str, values: Dict[str, str]) -> "subprocess.Popen[bytes]":
+    """Start a task's session reopened interactively: its resume line run as a foreground child of
+    the run's own terminal, in a fresh shell session started as a chain's is and holding `values` in
+    its environment from its start, nothing teed, as a chain runs an interactive line. After the
+    line's step marker the shell replaces itself with the line (`exec`), so the process started is
+    the CLI instance itself, the one the runner closes; the process, left running."""
     environ = dict(os.environ)
     environ.update(values)
-    script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False)
-    process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
-    return wait_for_shell(process)
+    script = f"printf '%s\\n' {shlex.quote(step_marker(1, 1, line, environ))}\nexec {line}\n"
+    return subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
 
 
-def resume_task(mission: str, title: str, chosen: Assignment, session_id: str) -> int:
+def wait_up_to(process: "subprocess.Popen[bytes]", seconds: float) -> Optional[int]:
+    """The process's exit status once it has exited within `seconds`, None while it still stands; an
+    interrupt meant for the session never ends the wait early."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return process.wait(timeout=max(0.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            return None
+        except KeyboardInterrupt:
+            continue
+
+
+def turn_ends(marker: str) -> int:
+    """How many turn ends a reopened session's hook has marked: the whole lines its marker file
+    holds, none while no hook has written the file."""
+    text = read_text(marker)
+    return text.count("\n") if text else 0
+
+
+def close_session(process: "subprocess.Popen[bytes]") -> Optional[int]:
+    """Close a reopened session's process: ask it to end (SIGTERM) and, when it still stands after
+    CLOSE_GRACE_SECONDS, kill it (SIGKILL); its exit status, None when it still stands
+    KILL_GRACE_SECONDS after the kill."""
+    for send, grace in ((process.terminate, CLOSE_GRACE_SECONDS), (process.kill, KILL_GRACE_SECONDS)):
+        try:
+            send()
+        except OSError:
+            pass
+        status = wait_up_to(process, grace)
+        if status is not None:
+            return status
+    return None
+
+
+class ResumeEnd(NamedTuple):
+    """How a reopened session ended: whether the run closed it itself, at the end of the turn after
+    which its task read as completed, its process's exit status, None when that process still
+    stood after the run closed it and then killed it, and the process's id."""
+
+    closed: bool
+    status: Optional[int]
+    process_id: int
+
+
+def watch_resumed_session(
+    process: "subprocess.Popen[bytes]", marker: str, completed: Callable[[], bool]
+) -> ResumeEnd:
+    """Wait on a reopened session to the end of each of its turns, not only to its exit: each time
+    its hook has marked another turn end in `marker`, ask `completed` whether the task now reads as
+    completed and, when it does, close the session at once. A session that exits first, by the
+    person leaving it or with no marker ever written, is waited on with no limit until its process
+    has exited, an interrupt meant for the session never ending the wait."""
+    seen = 0
+    while True:
+        status = wait_up_to(process, TURN_POLL_SECONDS)
+        if status is not None:
+            return ResumeEnd(False, status, process.pid)
+        try:
+            ended = turn_ends(marker)
+            if ended > seen and completed():
+                break
+            seen = max(seen, ended)
+        except KeyboardInterrupt:
+            continue
+    return ResumeEnd(True, close_session(process), process.pid)
+
+
+def resume_task(
+    mission: str, title: str, chosen: Assignment, session_id: str, completed: Callable[[], bool]
+) -> ResumeEnd:
     """Reopen a stopped task's session for the person, in a run directory of its own that is removed
     once the session has ended, its environment holding the task's record with the resume marked
-    as the person's; the exit status of its shell."""
+    as the person's and naming the marker file, in that directory, the session's end-of-turn hook
+    appends to; wait on it to the end of each turn, closing it at the end of the turn after which
+    `completed` reads the task as completed, and otherwise until its process has exited."""
     values = session_values(mission, title, chosen)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
+    marker = os.path.join(run_dir, TURN_MARKER_FILE)
+    values[TURN_MARKER_VARIABLE] = marker
     try:
-        return run_resumed_session(resume_line(chosen, session_id), values, run_dir)
+        process = start_resumed_session(resume_line(chosen, session_id), values)
+        return watch_resumed_session(process, marker, completed)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
 
@@ -917,6 +1037,39 @@ def no_id_notice(chosen: Assignment) -> str:
     )
 
 
+def reopened_notice(chosen: Assignment, title: str, session_id: str) -> List[str]:
+    """What the run prints before it reopens a stopped task's session for the person: the id, and
+    how the run goes on, at the end of the turn that completes the task on a harness whose session
+    gives a sign and otherwise once the person leaves it."""
+    commit = f"{COMPLETION_SUBJECT}{title}"
+    if chosen.harness in TURN_SIGN_HARNESSES:
+        how = [
+            f"The run closes it itself at the end of the turn after which the commit {commit} stands.",
+            "If you leave it first, the run goes on only if that commit was made.",
+        ]
+    else:
+        how = [f"The run goes on once you leave it only if the commit {commit} was made."]
+    return [f"Task session reopened for you by its id: {session_id}", *how]
+
+
+def resumed_report(chosen: Assignment, session_id: str, resumed: ResumeEnd) -> List[str]:
+    """What the run prints once a reopened session has ended: the person left it, the run closed it
+    at the end of the turn that completed its task, or the run's close and then its kill left the
+    instance standing, a notice naming it."""
+    if not resumed.closed:
+        return [f"Reopened session ended, its process exiting with status {resumed.status}"]
+    if resumed.status is not None:
+        return [
+            "Reopened session closed by the run at the end of the turn that completed its task,"
+            f" its process exiting with status {resumed.status}"
+        ]
+    return [
+        f"Reopened session left standing: the {chosen.harness} session {session_id}, process"
+        f" {resumed.process_id}, still runs after the run closed it and then killed it.",
+        "Close it by hand; the run goes on headless with the next task in this terminal meanwhile.",
+    ]
+
+
 def say(lines: List[str]) -> None:
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.flush()
@@ -960,15 +1113,11 @@ def run_loop(
                     no_id_notice(chosen),
                 ]
                 break
-            say(
-                [
-                    f"Task session reopened for you by its id: {end.session_id}",
-                    f"The run goes on once you leave it only if the commit {COMPLETION_SUBJECT}{title} was made.",
-                ]
-            )
-            status = resume_task(mission, title, chosen, end.session_id)
-            say([f"Reopened session ended, its shell exiting with status {status}"])
-            if not completion_committed(reached, title):
+            say(reopened_notice(chosen, title, end.session_id))
+            completed_now = partial(completion_committed, reached, title)
+            resumed = resume_task(mission, title, chosen, end.session_id, completed_now)
+            say(resumed_report(chosen, end.session_id, resumed))
+            if not resumed.closed and not completed_now():
                 ending = [
                     f"Loop stopped after task: {title}",
                     f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
@@ -1036,10 +1185,16 @@ def build_parser() -> argparse.ArgumentParser:
         "its stream-json print's first event, and on Codex the thread_id of its --json print's "
         "first event. Go on when a task's session ends on the line "
         f"'{TASK_COMPLETED}'. Otherwise reopen the session interactively by its id for the "
-        "person, with GURITA_RESUME=person, and once it has exited go on only if a commit whose "
-        "subject is exactly 'Task-completion: <Task Title>' was made after the HEAD recorded when "
-        "the run reached the task; a session that left no id is not reopened and stops the run. "
-        "Stop before running a task with no assignment, and end when no heading remains.",
+        "person, with GURITA_RESUME=person and GURITA_TURN_MARKER naming the marker file the "
+        "session's end-of-turn hook appends a line to (on Claude Code a Stop hook passed in a "
+        "--settings JSON for that session alone). The task is completed by a commit whose subject "
+        "is exactly 'Task-completion: <Task Title>' made after the HEAD recorded when the run "
+        "reached the task: at the end of the turn after which it stands, close the session, "
+        "killing it if it does not close, and go on headless, a session left standing after the "
+        "kill named in a notice; a session that gives no marker, or that the person leaves first, "
+        "is judged once it has exited, the run going on only with that commit. A session that "
+        "left no id is not reopened and stops the run. Stop before running a task with no "
+        "assignment, and end when no heading remains.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(
