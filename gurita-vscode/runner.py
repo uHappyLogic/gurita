@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""The Gurita for VS Code runner: runs a recipe's lines as one chain in one shell session, and a
-mission's tasks one session each as the task run.
+"""The Gurita for VS Code runner: runs a recipe's lines as one chain in one shell session, a
+mission's tasks one session each as the task run, and auto-assign's line, every entry of whose
+print it checks.
 
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
     runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--close-when-finished]
+    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
 interactive when it ends in a `# interactive` comment, headless when it otherwise holds a
@@ -161,6 +163,58 @@ its report and a keypress. With `--close-when-finished` a run that ends on
 (a task with no assignment, a stopped task whose session left no id or whose reopened session left
 no completion commit, an interrupted task stopped at the question, or an unreadable task list)
 still waits.
+
+`assign` is auto-assign's check, started once for one run of the line that assigns a mission's
+tasks; a run started by hand is given exactly what the extension gives it, through the same flags.
+`--line` hands the composed headless line, each `--title` one remaining task's `##` title, each
+`--harness` one enabled harness (`claude`, `antigravity`, or `codex`), and each `--model HARNESS
+MODEL` and `--effort HARNESS EFFORT` one value of that harness's model or effort list. A blank line
+or title, a title or harness handed twice, a harness outside the three, and a blank model or effort
+or one handed for a harness no `--harness` hands are refused with one `Error:` line before anything
+runs. The line runs in a fresh session shell started as a chain's is, after its step marker, its
+print going through `tee` unchanged to the terminal and to a run-local file, and its own exit status
+recorded beside it inside the `tee` group. A line that exits with a status other than 0, or that an
+interrupt or its shell's end cuts off before its status is recorded, has failed and takes nothing,
+whatever its print holds.
+
+An entry is one line of the print, read as the terminal is shown it, so a structured print's events
+are never unpacked: a line that, stripped of outer whitespace, opens with the mark
+`Task assignment:`, the rest of the line being one JSON object that holds exactly the four fields
+`title`, `harness`, `model`, and `effort`, each once and each a string that is not blank, every value
+compared with its outer whitespace stripped:
+
+    Task assignment: {"title": "Add The Parser", "harness": "claude", "model": "opus", "effort": "xhigh"}
+
+Every other line is passed over. Each entry is checked on its own, for its form and for its values,
+in Python: its title is one of the handed titles, its harness one of the handed harnesses, and its
+model and effort in that harness's handed lists, nothing checking a model and an effort against
+each other. A task whose one entry passes is taken. A task is left as it was, with its reason, when
+its one entry fails its form or a value, when more than one entry names it, or when no entry names
+it, so a print holding no readable entry takes nothing. An entry whose title cannot be read, or
+names no handed title, is refused with its reason and leaves no task.
+
+Once the line's shell has exited the runner writes the result FILE, every time, whole at once: a
+file written beside it and renamed over it, so a reader that finds FILE standing reads all of it.
+It holds one JSON object, UTF-8 and indented, of four fields:
+
+    {
+      "taken": [{"title": TITLE, "harness": HARNESS, "model": MODEL, "effort": EFFORT}, ...],
+      "left": [{"title": TITLE, "reason": REASON}, ...],
+      "refused": [{"entry": ENTRY, "reason": REASON}, ...],
+      "line_failure": REASON or null
+    }
+
+`taken` holds each task taken with the values its entry named and `left` each task left with its
+reason, both in the handed titles' order, so every handed title stands in exactly one of them;
+`refused` holds each refused entry's stripped text with its reason, in print order; and
+`line_failure` says why the line failed, or is null when it exited with status 0, every task then
+being left with that reason. The runner then prints its end: `Auto-assign took N of M remaining
+tasks`, or `Auto-assign took nothing: REASON` when the line failed, then one line per task taken
+(`Task taken: TITLE — HARNESS, MODEL, EFFORT`), per task left (`Task left: TITLE — REASON`), and per
+entry refused (`Entry refused: ENTRY — REASON`), and a result file that cannot be written is
+reported in one line beneath, and it waits for a keypress. With `--close-when-finished` a run that
+took every task and wrote its file exits after its end without waiting, while any other still
+waits.
 """
 
 import argparse
@@ -286,6 +340,12 @@ ANSWERS = (OPEN_ANSWER, STOP_ANSWER)
 # The field of a structured print's first event that names the session: Antigravity's stream-json
 # `init` event and Codex's `thread.started` event.
 SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
+# The mark an entry of the assigning line's print opens with, the four fields its JSON object holds,
+# in the order the result file writes them, and the run-local file the line's own exit status is
+# recorded in.
+ENTRY_MARK = "Task assignment:"
+ENTRY_FIELDS = ("title", "harness", "model", "effort")
+ASSIGN_STATUS_FILE = "assign-status"
 
 
 class RunnerError(Exception):
@@ -1365,6 +1425,296 @@ def run_loop(
     return 0 if finished else 1
 
 
+def handed_titles(titles: List[str]) -> List[str]:
+    """The remaining tasks' titles the `--title` options hand, outer whitespace stripped, in the
+    order handed; a blank title or one handed twice is refused."""
+    handed: List[str] = []
+    for title in titles:
+        stripped = title.strip()
+        if not stripped:
+            raise RunnerError("a handed task title is blank")
+        if stripped in handed:
+            raise RunnerError(f'the task "{stripped}" is handed twice')
+        handed.append(stripped)
+    return handed
+
+
+def handed_lists(
+    harnesses: List[str], models: List[List[str]], efforts: List[List[str]]
+) -> Dict[str, Tuple[List[str], List[str]]]:
+    """Each enabled harness the `--harness` options hand, mapped to its model list and its effort
+    list, filled from the `--model` and `--effort` groups in the order handed; a harness outside
+    the three or handed twice, and a blank value or one handed for a harness no `--harness`
+    hands, is refused."""
+    lists: Dict[str, Tuple[List[str], List[str]]] = {}
+    for harness in harnesses:
+        if harness not in TASK_HARNESSES:
+            raise RunnerError(f'the harness "{harness}" is not one of {", ".join(TASK_HARNESSES)}')
+        if harness in lists:
+            raise RunnerError(f'the harness "{harness}" is handed twice')
+        lists[harness] = ([], [])
+    for kind, index, groups in (("model", 0, models), ("effort", 1, efforts)):
+        for harness, value in groups:
+            if harness not in lists:
+                raise RunnerError(f'the {kind} "{value}" is handed for "{harness}", a harness no --harness hands')
+            if not value.strip():
+                raise RunnerError(f'a blank {kind} is handed for "{harness}"')
+            if value not in lists[harness][index]:
+                lists[harness][index].append(value)
+    return lists
+
+
+class AssignPrint(NamedTuple):
+    """What the assigning line's session left once its shell exited: the shell's exit status, the
+    line's own exit status as its script recorded it, None when it recorded none, and the line's
+    print as the run-local file holds it, the same bytes the terminal was shown."""
+
+    status: int
+    line_status: Optional[str]
+    output: str
+
+
+def assign_script(line: str, run_dir: str, values: Optional[Dict[str, str]] = None) -> str:
+    """The script the assigning line runs as: its step marker, its session-variable references
+    shown as their values in `values`, then the line in a group whose output goes through `tee` to
+    the terminal and to the run-local print file, the line's own exit status recorded inside the
+    group, so a line that failed is told from one that ran to its end whatever `tee` exits with."""
+    output = shlex.quote(print_file(run_dir, 1))
+    status = shlex.quote(os.path.join(run_dir, ASSIGN_STATUS_FILE))
+    rows = (
+        f"printf '%s\\n' {shlex.quote(step_marker(1, 1, line, values))}",
+        "{",
+        line,
+        f"printf '%s\\n' \"$?\" >| {status}",
+        f"}} | command tee {output}",
+    )
+    return "\n".join(rows) + "\n"
+
+
+def run_assign_session(line: str, run_dir: str) -> AssignPrint:
+    """Run the assigning line in a fresh shell session started as a chain's is, its print teed
+    unchanged to the terminal and to a file in `run_dir`, waiting on it with no limit for as long
+    as it stands; what the session left there."""
+    environ = dict(os.environ)
+    process = subprocess.Popen(session_shell(environ) + ["-c", assign_script(line, run_dir, environ)])
+    status = wait_for_shell(process)
+    return AssignPrint(
+        status,
+        read_text(os.path.join(run_dir, ASSIGN_STATUS_FILE)),
+        read_text(print_file(run_dir, 1)) or "",
+    )
+
+
+def assign_line_failure(left: AssignPrint) -> Optional[str]:
+    """Why the assigning line failed, which takes nothing whatever its print holds: it exited with a
+    status other than 0, or it did not run to its end, an interrupt or its shell's end cutting it
+    off before its status was recorded; None when it exited with status 0."""
+    status = (left.line_status or "").strip()
+    if not status.isdigit():
+        return f"the assigning line did not run to its end, its shell exiting with status {left.status}"
+    if status != "0":
+        return f"the assigning line exited with status {status}"
+    return None
+
+
+class EntryFields(list):
+    """The fields of one JSON object as parsed, in order, each name kept however often it stands."""
+
+
+class Entry(NamedTuple):
+    """One entry of the assigning line's print: its text, stripped; the title it names, stripped,
+    None when none can be read; its four values, stripped, when it is in form; and why it is not,
+    None when it is."""
+
+    text: str
+    title: Optional[str]
+    values: Optional[Dict[str, str]]
+    failure: Optional[str]
+
+
+def read_entry(text: str) -> Entry:
+    """One entry read from its stripped text, the mark and then one JSON object: in form when the
+    object holds exactly the four fields, each once and each a string not blank. Its title is read
+    from a `title` that is a string not blank in an object holding no field twice, whatever else
+    the object holds."""
+    try:
+        parsed = json.loads(text[len(ENTRY_MARK):], object_pairs_hook=EntryFields)
+    except (ValueError, RecursionError):
+        parsed = None
+    if not isinstance(parsed, EntryFields):
+        return Entry(text, None, None, "what follows its mark is not one JSON object")
+    names = [name for name, _ in parsed]
+    fields = dict(parsed)
+    twice = next((name for name in names if names.count(name) > 1), None)
+    if twice is not None:
+        return Entry(text, None, None, f'it holds the field "{twice}" more than once')
+    title = fields.get("title")
+    named = title.strip() if isinstance(title, str) and title.strip() else None
+    other = next((name for name in names if name not in ENTRY_FIELDS), None)
+    if other is not None:
+        return Entry(text, named, None, f'it holds the field "{other}", not one of {", ".join(ENTRY_FIELDS)}')
+    for name in ENTRY_FIELDS:
+        value = fields.get(name)
+        if name not in fields:
+            return Entry(text, named, None, f"it holds no {name}")
+        if not isinstance(value, str) or not value.strip():
+            return Entry(text, named, None, f"its {name} is blank or not a string")
+    return Entry(text, named, {name: fields[name].strip() for name in ENTRY_FIELDS}, None)
+
+
+def print_entries(output: str) -> List[Entry]:
+    """Every entry of the print, in print order: each line that, stripped of outer whitespace,
+    opens with the entry mark, every other line passed over."""
+    return [read_entry(line.strip()) for line in output.splitlines() if line.strip().startswith(ENTRY_MARK)]
+
+
+def entry_value_failure(values: Dict[str, str], lists: Dict[str, Tuple[List[str], List[str]]]) -> Optional[str]:
+    """Why an entry in form names values the person does not have, None when it names none: its
+    harness is not one of those handed, or its model or effort is not in that harness's list."""
+    harness = values["harness"]
+    if harness not in lists:
+        enabled = ", ".join(lists) or "none"
+        return f'its entry names the harness "{harness}", not one of the enabled harnesses ({enabled})'
+    models, efforts = lists[harness]
+    if values["model"] not in models:
+        return f'its entry names the model "{values["model"]}", not in the model list of {harness}'
+    if values["effort"] not in efforts:
+        return f'its entry names the effort "{values["effort"]}", not in the effort list of {harness}'
+    return None
+
+
+class Checked(NamedTuple):
+    """What the check of the assigning line's print gives: each entry taken, as its four values in
+    the handed titles' order; each task left as it was, with its reason, in that order too; each
+    entry refused that leaves no task, with its reason, in print order; and why the line failed,
+    None when it did not."""
+
+    taken: List[Dict[str, str]]
+    left: List[Tuple[str, str]]
+    refused: List[Tuple[str, str]]
+    line_failure: Optional[str]
+
+
+def check_entries(
+    output: str,
+    titles: List[str],
+    lists: Dict[str, Tuple[List[str], List[str]]],
+    line_failure: Optional[str] = None,
+) -> Checked:
+    """Check every entry of the print on its own, for its form and its values, against the
+    remaining `titles` and the enabled harnesses' `lists`. A task is taken from its one entry when
+    that entry is in form and names one of the harnesses with a model and an effort in its lists;
+    it is left, with its reason, when its one entry fails, when more than one entry names it, or
+    when no entry names it. An entry whose title cannot be read or is not one of `titles` is
+    refused, leaving no task. A line that failed takes nothing, every task left with its failure."""
+    if line_failure is not None:
+        return Checked([], [(title, line_failure) for title in titles], [], line_failure)
+    entries = print_entries(output)
+    named: Dict[str, List[Entry]] = {title: [] for title in titles}
+    refused: List[Tuple[str, str]] = []
+    for entry in entries:
+        if entry.title is None:
+            refused.append((entry.text, f"it is not in form: {entry.failure}"))
+        elif entry.title not in named:
+            refused.append((entry.text, f'it names "{entry.title}", not one of the remaining tasks'))
+        else:
+            named[entry.title].append(entry)
+    readable = any(entry.title is not None for entry in entries)
+    taken: List[Dict[str, str]] = []
+    left: List[Tuple[str, str]] = []
+    for title in titles:
+        found = named[title]
+        if not found:
+            left.append((title, "the print holds no entry for it" if readable else "the print holds no readable entry"))
+        elif len(found) > 1:
+            left.append((title, f"the print names it in {len(found)} entries"))
+        elif found[0].values is None:
+            left.append((title, f"its entry is not in form: {found[0].failure}"))
+        else:
+            failure = entry_value_failure(found[0].values, lists)
+            if failure is not None:
+                left.append((title, failure))
+            else:
+                taken.append(dict(found[0].values))
+    return Checked(taken, left, refused, None)
+
+
+def result_document(checked: Checked) -> Dict[str, object]:
+    """The JSON object the result file holds."""
+    return {
+        "taken": checked.taken,
+        "left": [{"title": title, "reason": reason} for title, reason in checked.left],
+        "refused": [{"entry": text, "reason": reason} for text, reason in checked.refused],
+        "line_failure": checked.line_failure,
+    }
+
+
+def write_result_file(path: str, checked: Checked) -> Optional[str]:
+    """Write the result file at `path` whole at once, a file written beside it and renamed over it,
+    so a reader that finds it standing reads all of it; the line reporting a failure, or None."""
+    text = json.dumps(result_document(checked), indent=2, ensure_ascii=False) + "\n"
+    try:
+        handle, written = tempfile.mkstemp(prefix=".gurita-assign-", dir=os.path.dirname(os.path.abspath(path)))
+    except OSError as error:
+        return f"The result file {path} could not be written: {error.strerror}"
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(written, path)
+    except OSError as error:
+        try:
+            os.unlink(written)
+        except OSError:
+            pass
+        return f"The result file {path} could not be written: {error.strerror}"
+    return None
+
+
+def assign_report(checked: Checked, total: int) -> List[str]:
+    """The end the assign run prints: what it took, then each task taken, each task left and why,
+    and each entry refused and why."""
+    if checked.line_failure is not None:
+        printed = [f"Auto-assign took nothing: {checked.line_failure}"]
+    else:
+        printed = [f"Auto-assign took {len(checked.taken)} of {total} remaining task{'' if total == 1 else 's'}"]
+    printed += [
+        f"Task taken: {taken['title']} — {taken['harness']}, {taken['model']}, {taken['effort']}"
+        for taken in checked.taken
+    ]
+    printed += [f"Task left: {title} — {reason}" for title, reason in checked.left]
+    printed += [f"Entry refused: {text} — {reason}" for text, reason in checked.refused]
+    return printed
+
+
+def run_assign(
+    line: str,
+    titles: List[str],
+    harnesses: List[str],
+    models: List[List[str]],
+    efforts: List[List[str]],
+    result_file: str,
+    close_when_finished: bool = False,
+) -> int:
+    if not line.strip():
+        raise RunnerError("the assigning line is blank")
+    remaining = handed_titles(titles)
+    lists = handed_lists(harnesses, models, efforts)
+    run_dir = tempfile.mkdtemp(prefix="gurita-assign-")
+    try:
+        left = run_assign_session(line, run_dir)
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+    checked = check_entries(left.output, remaining, lists, assign_line_failure(left))
+    failure = write_result_file(result_file, checked)
+    printed = assign_report(checked, len(remaining))
+    if failure is not None:
+        printed.append(failure)
+    say(["", *printed])
+    finished = failure is None and checked.line_failure is None and not checked.left
+    close_or_wait(finished, close_when_finished)
+    return 0 if finished else 1
+
+
 def add_close_when_finished(parser: argparse.ArgumentParser, ended: str) -> None:
     parser.add_argument(
         "--close-when-finished",
@@ -1376,8 +1726,9 @@ def add_close_when_finished(parser: argparse.ArgumentParser, ended: str) -> None
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="runner.py",
-        description="Run a Gurita recipe's lines as one chain in one shell session, or a "
-        "mission's tasks one shell session each as the task run.",
+        description="Run a Gurita recipe's lines as one chain in one shell session, a "
+        "mission's tasks one shell session each as the task run, or the line that assigns a "
+        "mission's tasks, checking every entry of its print.",
     )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
     commands.required = True
@@ -1463,6 +1814,61 @@ def build_parser() -> argparse.ArgumentParser:
         "default; at most once",
     )
     add_close_when_finished(loop, "the run ends with no task remaining")
+    assign = commands.add_parser(
+        "assign",
+        help="auto-assign's check: run the assigning line and check every entry of its print",
+        description="Run the composed headless line that assigns a mission's tasks in a fresh "
+        "shell session, its print teed to the terminal, and check every entry of the print on its "
+        f"own, each a line opening with '{ENTRY_MARK}' and then one JSON object holding exactly "
+        "title, harness, model, and effort: its title one of the --title values, its harness one "
+        "of the --harness values, and its model and effort in that harness's --model and --effort "
+        "lists. Take every entry that passes, leave each other task as it was with its reason (its "
+        "one entry failed, more than one entry names it, or none does), refuse an entry naming no "
+        "remaining task, and take nothing when the line failed. Write what was taken and left to "
+        "the result file, whole at once, then report it.",
+    )
+    add_close_when_finished(assign, "every remaining task was taken")
+    assign.add_argument("--line", required=True, metavar="LINE", help="the composed headless line that assigns the tasks")
+    assign.add_argument(
+        "--title",
+        action="append",
+        default=[],
+        metavar="TITLE",
+        dest="titles",
+        help="one remaining task's ## title; repeatable, once per task",
+    )
+    assign.add_argument(
+        "--harness",
+        action="append",
+        default=[],
+        metavar="HARNESS",
+        dest="harnesses",
+        help="one enabled harness (" + ", ".join(TASK_HARNESSES) + "); repeatable, once per harness",
+    )
+    assign.add_argument(
+        "--model",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("HARNESS", "MODEL"),
+        dest="models",
+        help="one model of a handed harness's model list; repeatable",
+    )
+    assign.add_argument(
+        "--effort",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("HARNESS", "EFFORT"),
+        dest="efforts",
+        help="one effort of a handed harness's effort list; repeatable",
+    )
+    assign.add_argument(
+        "--result-file",
+        required=True,
+        metavar="FILE",
+        help="the file the entries taken and the tasks left are written to, once the line has ended",
+    )
     return parser
 
 
@@ -1473,6 +1879,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             return run_chain(args.lines, args.close_when_finished, args.finished_file)
         if args.command == "loop":
             return run_loop(args.mission, args.tasks, args.defaults, args.close_when_finished)
+        if args.command == "assign":
+            return run_assign(
+                args.line,
+                args.titles,
+                args.harnesses,
+                args.models,
+                args.efforts,
+                args.result_file,
+                args.close_when_finished,
+            )
         return run_check(args.fixed_lines, args.output, args.verdicts, args.line)
     except RunnerError as error:
         sys.stderr.write(f"Error: {error}\n")

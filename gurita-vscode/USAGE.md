@@ -1398,8 +1398,8 @@ live missions are re-read, once the runner exits.
 
 The runner can also be run by hand outside the editor, from the installed extension's own
 directory, which holds it beside `bundled/` (for VS Code,
-`~/.vscode/extensions/busyminds.gurita-vscode-<version>/`); `python3 runner.py --help` lists its `chain` command and its `loop`
-command, the task run, and their arguments.
+`~/.vscode/extensions/busyminds.gurita-vscode-<version>/`); `python3 runner.py --help` lists its `chain` command, its `loop`
+command, the task run, and its `assign` command, auto-assign's check, and their arguments.
 
 ### The task run
 
