@@ -1,1 +1,131 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Fate of looped recipes">
+    <question>A recipe a person writes around the slot line `&lt;single-task line&gt;` is a looped recipe today: a click on it shows a preview of each remaining task&apos;s line, where an override lasting that one run can be picked, and `runner.py loop` then runs the recipe&apos;s lines once per task. No shipped recipe is looped. Once the extension ships a task run that completes each remaining task in a session of its own under the task&apos;s harness, model, and effort, is the looped recipe kind removed whole, with its slot line, its preview, its one-run override, and the runner&apos;s `preview` subcommand, or does it stay for a person&apos;s own recipes, which alone can hold lines of their own run in every task&apos;s session?</question>
+  </open-question>
+  <open-question id="Fate of the rule file">
+    <question>`task_line_rules.txt` at the project root assigns each remaining task a named single-task line by pattern over its title and brief, at no cost in tokens, with the same result on every read and for everyone who runs the project&apos;s tasks, and its `*` line is the only default assignment today. Once a task&apos;s assignment is a harness, a model, and an effort given by a saved pick, a model run, or the default, is the rule file still read as a source of assignments, read once as an input when the project&apos;s learned assignment knowledge is written, or read by nothing, this repository&apos;s own file leaving the tree?</question>
+  </open-question>
+  <open-question id="Execute tasks recipe">
+    <question>The shipped `Execute tasks` recipe holds two variants, each one interactive `complete-all-tasks` line, in which an orchestrator completes every task in one session the person can watch and talk to. Does the task run this mission ships, one headless session per task under that task&apos;s harness, model, and effort, take the `Execute tasks` name and its place at the execute-tasks step, the two interactive variants leaving the shipped recipes, or does it stand as an action of its own beside them?</question>
+  </open-question>
+  <open-question id="Prepare and Execute ending">
+    <question>Both variants of the shipped `Prepare and Execute tasks` recipe end in the interactive `complete-all-tasks` line after two headless lines, and the runner composes a chain or a loop today, never one after the other. Once the extension ships a task run that completes each task in a session of its own under the task&apos;s harness, model, and effort, does this recipe end in that task run, started after its chain, keep its interactive line, or leave the shipped recipes?</question>
+  </open-question>
+  <open-question id="Named single-task lines">
+    <question>A named single-task line, a recipe of one headless `complete-task` line holding `&lt;Task Title&gt;`, is what the rule file and the looped run&apos;s preview assign today, and the Settings window&apos;s **Single-task lines** part edits them. Once an assignment is a harness, a model, and an effort, nothing assigns a line by name, yet the task run still needs each harness&apos;s form of the headless line a task&apos;s session starts with. Is that form fixed in the extension or one line per harness the person may edit, and do the four shipped single-task recipes and the **Single-task lines** part accordingly go, stay, or become those per-harness lines?</question>
+  </open-question>
+  <open-question id="Source of model lists">
+    <question>Each harness&apos;s model list and effort list are derived from the values the lines of the shipped recipes, the person&apos;s own recipes, and stored variants carry, under a per-user overlay of additions and removals; the extension ships no list and queries no harness. In the shipped recipes Antigravity&apos;s and Codex&apos;s values stand only in their single-task lines. Once a task&apos;s model and effort are picked and assigned from these lists, do the lists stay derived from recipe lines, or does the extension hold each harness&apos;s lists some other way, such as lists it ships?</question>
+  </open-question>
+  <open-question id="Where picks are saved">
+    <question>The goal has a pick made by hand saved. Where is it saved: in the workspace&apos;s storage, which is one person&apos;s on one machine and untracked, in the per-user store `~/.gurita/variants.json`, which all of that person&apos;s projects share, or in a file in the project&apos;s tree, which collaborators would share and which would be the first thing the extension writes into a project?</question>
+  </open-question>
+  <open-question id="Contents of a saved pick">
+    <question>Saved picks are one of the two histories the project&apos;s assignment knowledge is learned from, so a pick has to say what kind of work its task was after the task has left the task list. Beyond the task&apos;s title and brief as they stood and the harness, model, and effort picked, what else does a saved pick hold: the model run&apos;s assignment it replaced, the person&apos;s reason for the pick, both, or nothing more?</question>
+  </open-question>
+  <open-question id="Where the default stands">
+    <question>A task with neither a saved pick nor an assignment from the model run takes the default harness, model, and effort. The only default today is the rule file&apos;s `*` line, tracked with the project. Where does the default stand: a value each person sets in the Settings window, a value the project tracks, a value the extension ships, or what the project&apos;s learned assignment text names for work of no stated kind, and what stands where none has been set?</question>
+  </open-question>
+  <open-question id="Standing guideline or histories">
+    <question>The goal has the model run that assigns tasks follow what the project has learned from earlier picks and completed tasks. Is that learning held as a standing guideline, a text written from the two histories ahead of time which the assigning run then follows alone, or does the assigning run read the saved picks and the completed tasks itself each time it assigns?</question>
+  </open-question>
+  <open-question id="Guideline file location">
+    <question>If what the project has learned about assigning tasks is held as a standing guideline text, where does it stand and who shares it: one tracked file under a fixed name in the project root, such as `task_assignment_guideline.md`, shared by everyone working on the project, a file at a path the project or a setting chooses, or a text kept per person outside the project&apos;s tree?</question>
+  </open-question>
+  <open-question id="Demands or fixed values">
+    <question>People working on one project may have different harnesses enabled and different models in their lists. Does the project&apos;s assignment guideline, the standing text the assigning model run follows, speak of kinds of work and what each demands, each person&apos;s assigning run mapping a demand to the nearest harness, model, and effort that person has, so that one task may run under different models for two people, or does it fix a harness, a model, and an effort per kind of work for everyone, as the tracked rule file fixes a line today?</question>
+  </open-question>
+  <open-question id="Writing the learned text">
+    <question>How is the project&apos;s assignment guideline, the text holding what the project has learned from saved picks and completed tasks, written and later updated: by an interactive session that groups the work into kinds and asks the person what each kind should run under, by a headless run that writes it without asking, or by the person alone?</question>
+  </open-question>
+  <open-question id="Home of the two prompts">
+    <question>Every run the extension starts today is a plugin skill or a line the person wrote, so the extension owns no prompt. The model run that assigns a mission&apos;s tasks and the run that writes the project&apos;s assignment guideline each need a prompt of their own. Does their text stand in the extension, as the first prompts it owns, or in the plugin as new skills rendered into every host tree, which a person could also run by hand?</question>
+  </open-question>
+  <open-question id="Lines of the two runs">
+    <question>The model run that assigns a mission&apos;s tasks and the run that writes the project&apos;s assignment guideline each run under some harness, model, and effort. Is each of the two a line the person can edit in the Settings window like any recipe&apos;s line, variants included, or is it fixed by the extension?</question>
+  </open-question>
+  <open-question id="Placement of the new actions">
+    <question>Where in the extension do the two new actions stand, the one that starts the model run assigning a mission&apos;s remaining tasks and the one that writes or updates the project&apos;s assignment guideline: among a mission page&apos;s actions, in the Settings window, or elsewhere? The first acts on one mission&apos;s task list, the second on the whole project.</question>
+  </open-question>
+  <open-question id="When auto-assign runs">
+    <question>When does auto-assign, the model run that gives a mission&apos;s remaining tasks their harness, model, and effort, run: only when the person clicks for it, or also by itself, for instance once the task list is derived or changes, or when a task run starts on tasks it has not assigned? Tasks derived inside a chain such as `Prepare and Execute tasks` are run at once, with no moment for a click between.</question>
+  </open-question>
+  <open-question id="Invalid auto-assign output">
+    <question>Auto-assign, the model run that names a harness, a model, and an effort for each remaining task, prints a result the extension has to read. When that print names for some task a value outside the harnesses the person has enabled or outside their model and effort lists, or does not hold to the expected form, is that task alone left as it was and the rest of the result taken, or is the whole result refused?</question>
+  </open-question>
+  <open-question id="Keeping auto-assign results">
+    <question>Where is the result of auto-assign, the model run that names a harness, a model, and an effort for each remaining task, kept until the tasks run: in the workspace&apos;s storage, surviving a reload so the mission window shows it before anything runs, in memory only, the run made again when the result is missing, or committed in the project&apos;s tree?</question>
+  </open-question>
+  <open-question id="Assignment after a changed brief">
+    <question>A saved pick or a kept auto-assign result belongs to one task, and a task has no id: its title leaves `TASKS_TODO.md` when the task completes and may be used again, and its brief may be edited. What ties a pick or a kept result to its task, the title alone or the title together with the brief, and when a task&apos;s brief changes after the task was assigned, does the pick still apply, and does the kept result?</question>
+  </open-question>
+  <open-question id="Results after guideline change">
+    <question>If auto-assign, the model run that assigns a mission&apos;s remaining tasks, follows a standing guideline and its results are kept, what happens to the kept results when the guideline changes: they stay the tasks&apos; assignments and the mission window shows them as outdated, they are dropped and the tasks fall back to the default, or they stay with nothing shown?</question>
+  </open-question>
+  <open-question id="Naming the guideline version">
+    <question>Where a kept auto-assign result, or a task&apos;s commit, names the version of the assignment guideline it was made from, what names that version: the commit that last changed the guideline file, or a hash of the file&apos;s content as it was read? The file may hold uncommitted changes when the assigning run reads it, and its last commit then names a text the result was not made from.</question>
+  </open-question>
+  <open-question id="Assignment with values gone">
+    <question>A saved pick or a kept auto-assign result may name a harness the person has since disabled, or a model or an effort since removed from that harness&apos;s list. Is such an assignment dropped, its task falling to the next source in order, or kept, the task run stopping before that task as it stops today before a task whose assignment is unresolved?</question>
+  </open-question>
+  <open-question id="Refused model and effort">
+    <question>A harness&apos;s model list and its one effort list are kept apart, with no record of which model takes which effort, so a pick by hand or the assigning model run can name a combination the harness refuses, as Antigravity&apos;s models refuse `xhigh`. Does anything check a task&apos;s model and effort against each other before the task runs, or is the task&apos;s stop the check, as it is for a recipe line today?</question>
+  </open-question>
+  <open-question id="Assignments reaching the runner">
+    <question>The task run is `runner.py`, started as a terminal&apos;s own process, while saved picks and kept auto-assign results are held by the extension. How does the runner get each task&apos;s harness, model, and effort: all handed on its command line when the run starts, as `--override` pairs are today, or read before each task from something the extension keeps current, so that a pick changed while the run is on still counts? The answer also fixes what a run started by hand, outside the extension, can be given.</question>
+  </open-question>
+  <open-question id="Owner of the resume">
+    <question>When a task&apos;s headless session stops and the person takes the task up in that same session, what opens the interactive session and watches for the task&apos;s end: `runner.py`, in the run&apos;s own terminal, so that a run started by hand behaves the same and `gurita-vscode/runner_tests/` can cover it, or the extension, which today only starts the runner as a terminal&apos;s process and learns that a run ended when its terminal closes?</question>
+  </open-question>
+  <open-question id="Session id per harness">
+    <question>For the person to take a stopped task up in the session that did its work, the task run has to know that session&apos;s id. Claude Code&apos;s help lists `--session-id &lt;uuid&gt;`, so the runner can choose the id on the line that starts the session; for Antigravity (`agy`) and Codex (`codex exec`) the help lists a resume by id, and nothing was read of how a headless run&apos;s id is learned. How does the runner learn the id of a headless session it started on Antigravity and on Codex, and does each of the three CLIs in fact reopen a headless session as an interactive one, as checked hands-on?</question>
+  </open-question>
+  <open-question id="Headless retry before the person">
+    <question>A task&apos;s headless session can end on a fixed line other than `Task completed.`, which a person has to read, or on no fixed line at all, as after an API error, a usage limit, or a dropped connection. Is a session that ended on no fixed line first resumed once headless, the interactive session for the person opening only after a second such end, or does every end other than `Task completed.` hand the task to the person at once?</question>
+  </open-question>
+  <open-question id="End of a resumed task">
+    <question>A headless task session&apos;s success is read from its print, the fixed line `Task completed.`, and an interactive session prints no final message a check can read. When the person takes a stopped task up in its interactive session, by what does the task run judge that the task was completed there: a `Task-completion:` commit carrying the task&apos;s title made since the run began, the task&apos;s heading having left `TASKS_TODO.md`, or something else?</question>
+  </open-question>
+  <open-question id="Run after a resumed task">
+    <question>Once a task the person took up in its interactive session has been completed there, does the task run go on to the next task by itself, closing that session at the end of the turn that completed the task so that the person need not stay at the machine, or only after the person leaves the session?</question>
+  </open-question>
+  <open-question id="Interactive turn end sign">
+    <question>An interactive session&apos;s turn ends with its process still standing, so a runner that acts at the end of a turn, for instance to read whether the task was completed and to close the session, needs a sign of the turn&apos;s end from the harness itself. On each of Claude Code (`claude`), Antigravity (`agy`), and Codex (`codex`), what sign of an interactive turn&apos;s end can the runner read, as found by running each CLI hands-on, and what does the task run do on a harness that gives none?</question>
+  </open-question>
+  <open-question id="Resumed session that stays open">
+    <question>If the task run itself closes a resumed interactive session once its task is completed, and that session&apos;s process cannot be closed or killed, does the run go on with the next task while the instance still stands, two CLI instances then running on one mission and printing into one terminal, or wait until the instance is gone?</question>
+  </open-question>
+  <open-question id="Session left without completion">
+    <question>When the person leaves a stopped task&apos;s interactive session without the task having been completed there, does the task run always stop, or does it go on with the task now at the top of the list where the person dropped or split the task in that session, so that its title has left `TASKS_TODO.md` and no `Task-completion:` commit for it will come?</question>
+  </open-question>
+  <open-question id="Interrupting a running task">
+    <question>A headless task session cannot be spoken to, and one that hangs ends on no line, so nothing hands its task to the person. When the person interrupts the run&apos;s terminal while a task&apos;s session is running, does the task run offer to open that session interactively beside stopping the run, or does an interrupt only stop the run?</question>
+  </open-question>
+  <open-question id="Stall time limit">
+    <question>Does the task run limit how long a task&apos;s headless session may run without progress, so that a stall nobody is watching does not hold the run for good? If it does, what counts as progress for a line that may print nothing until its end, and what happens at the limit: the session is resumed headless, it is handed to the person interactively, or the run stops?</question>
+  </open-question>
+  <open-question id="Facts a task commit records">
+    <question>The goal has each task&apos;s commit record what completed it. Beyond the harness, the model, and the effort, which of these does a `Task-completion:` commit made in the shipped task run also record: the source that gave the assignment (a pick, the model run, or the default), the version of the assignment guideline the model run followed, and whether the task&apos;s session was resumed, headless or by the person?</question>
+  </open-question>
+  <open-question id="Form of the commit record">
+    <question>A `Task-completion:` commit&apos;s body is the verified bar alone, one bullet per criterion, which the completion-call tests assert as the commit&apos;s whole body, and `core/tools/missions.py` drops a trailing paragraph of `Token: value` trailers from every body it prints. In what form does the commit carry the record of the harness, model, and effort that completed its task: git trailers closing the body, lines within the body, a git note attached to the commit, or another form?</question>
+  </open-question>
+  <open-question id="Values reaching the commit">
+    <question>The task run knows a task&apos;s harness, model, and effort, while the `Task-completion:` commit is made inside the task&apos;s session by `core/tools/commit.py`, from the `complete-task` skill&apos;s one fixed shell call, and the commit tool reads no value of its own from the environment today. How do the values travel from the run to the commit: the runner sets them in the session&apos;s environment and the commit tool reads them, the skill passes them to the tool in its fixed call, or the runner writes the record itself after the session ends?</question>
+  </open-question>
+  <open-question id="Commits taking the record">
+    <question>A task&apos;s session, above all one the person has taken up, may make further commits through the plugin&apos;s commit tool, such as a task submitted while splitting the work. If the commit tool writes what completed a task from values the task run hands to the session, does it write them into every commit made in such a session, or into the `Task-completion:` commit alone?</question>
+  </open-question>
+  <open-question id="Reading the record back">
+    <question>`core/tools/missions.py`, the one tool the extension bundles, is what reads completed tasks back, and it drops a trailing paragraph of trailers from every commit body it prints. Once a task&apos;s commit records the harness, model, and effort that completed it, how does a later read that judges how they did, such as the run writing the project&apos;s assignment guideline, get that record: through a new query or option of the missions tool, or from git directly?</question>
+  </open-question>
+  <open-question id="Tokens and time record">
+    <question>The tokens a task spent and the time its session took are known only once the session ends, after its `Task-completion:` commit is made. Does this mission record them at all, and if so where, given that the commit cannot hold them: in a git note, in the extension&apos;s storage, or elsewhere?</question>
+  </open-question>
+  <open-question id="Record of an uncompleted task">
+    <question>A task dropped or split in the session the person took it up in, or one whose run stopped for good, makes no `Task-completion:` commit, so the runs that went worst leave no record of the harness, model, and effort they ran under. Does this mission record anything for such a task, and if so where, or is a record kept only for tasks that were completed?</question>
+  </open-question>
+  <open-question id="Checking the resume">
+    <question>The looped run&apos;s tests under `gurita-vscode/runner_tests/` start no shell session, the function that would start one replaced by a stub, and an agent completing a task headless cannot sit in an interactive session. How is the task run&apos;s behaviour at a stopped task, the person&apos;s resume, the reading of the task&apos;s end, and the going on, verified on Claude Code, Antigravity, and Codex within this mission: by runner tests against stand-ins alone, or also by runs against the real CLIs, and if so made by whom?</question>
+  </open-question>
+</open-questions>
