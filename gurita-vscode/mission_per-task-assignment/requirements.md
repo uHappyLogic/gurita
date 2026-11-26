@@ -100,5 +100,9 @@ Every entry of auto-assign's print is checked on its own, for its form and for i
 
 The result of auto-assign is kept in the workspace's storage (`workspaceState`), as a fourth map beside the three of remembered variant selections. It is keyed by mission path and task and holds the harness, model, and effort named for each task. It survives a reload and a window restart, so the mission window shows it before anything runs, and it belongs to one person's workspace on one machine, untracked.
 
+### Assignment after a changed brief
+
+A saved pick and a kept auto-assign result are tied to their task differently. A pick is tied by the mission's path and the task's title, and it stops applying once a `Task-completion:` commit for that title follows it. Its stored brief is compared with the live one, and on a mismatch the pick still applies, the mission window showing that it was made for an earlier brief. A kept result is tied by the title and a hash of the brief, and on a mismatch it no longer applies, so the task falls to the default until a pick or the next auto-assign.
+
 ## Out of Scope
 
