@@ -8,33 +8,41 @@ own run directory, a temporary directory outside the project removed once the se
 On Claude Code the resume line injects, in a `--settings` JSON for that one session alone, a `Stop`
 hook whose command only appends a line to that file. On Antigravity the runner writes in that run
 directory a directory of the session's own holding `.agents/hooks.json` with one `Stop` hook whose
-command appends the same line and prints `{}`, and the resume line adds it with `--add-dir`, so
-nothing is written into the person's configuration or the project's tree. The runner records
-`HEAD` each time it reaches a task and judges the task by one thing, a commit whose subject is
-exactly `Task-completion: <Task Title>` made after that `HEAD`: it waits on the reopened session
-to the end of each of its turns, and at the end of the turn after which that commit stands it
-closes the session itself (SIGTERM, then SIGKILL) and goes on headless with the next task; when
-the close and the kill leave the instance standing, it prints a notice naming it and starts the
-next task headless at once. A session from which no marker comes, and one the person leaves
-first, are judged once the process has exited: with the commit the run goes on, and without it
-the run stops, whatever the session did to `TASKS_TODO.md`, a commit made under the same title
-earlier in the run not counting. A stopped session that left no id is not reopened, retried, or
-started afresh: the run stops on a notice naming the task, its harness, model, and effort, and that
-no session id was left.
+command appends the same line and prints `{}`, and the resume line adds it with `--add-dir`. On
+Codex the resume line sets with `-c 'notify=[...]'`, for that one session, Codex's end-of-turn
+program, not a `Stop` hook, so it carries no `--dangerously-bypass-hook-trust`: a command that only
+appends its last argument, the JSON payload Codex adds, as one line of the marker file. So nothing
+is written into the person's configuration or the project's tree. The runner records `HEAD` each
+time it reaches a task and judges the task by one thing, a commit whose subject is exactly
+`Task-completion: <Task Title>` made after that `HEAD`: it waits on the reopened session to the end
+of each of its turns, on Codex counting a turn's end only for a marker line whose payload's
+`thread-id` equals the `thread_id` it resumed, a line naming another thread, as Codex's own thread
+naming the session writes, or none being read and ignored, and at the end of the turn after which
+that commit stands it closes the session itself (SIGTERM, then SIGKILL) and goes on headless with
+the next task; when the close and the kill leave the instance standing, it prints a notice naming it
+and starts the next task headless at once. A session from which no marker comes, or no Codex line
+names the resumed thread, and one the person leaves first, are judged once the process has exited:
+with the commit the run goes on, and without it the run stops, whatever the session did to
+`TASKS_TODO.md`, a commit made under the same title earlier in the run not counting. A stopped
+session that left no id is not reopened, retried, or started afresh: the run stops on a notice
+naming the task, its harness, model, and effort, and that no session id was left.
 
 No real CLI is run. The driver is run through `runner.main` with the function that starts a
 task's headless session, `run_task_session`, replaced by a stub returning the prints and exits a
 real session would and leaving the task-list and log states it would, and the one that starts the
 interactive session, `start_resumed_session`, by a stub returning a stand-in for the session's
 process, the interactive instance: it takes the person's scripted turns while the run waits on it,
-leaving the task-list and log states each would and, when the session's line gives it the hook as
-the CLI would read it at its start (from the `--settings` JSON, or from the hooks file of the
-directory `--add-dir` adds), appending its line to the marker file as the hook would; it is left by
-the person, or stands until
+leaving the task-list and log states each would and, when the session's line gives it the hook or
+the notify program as the CLI would read it at its start (from the `--settings` JSON, from the hooks
+file of the directory `--add-dir` adds, or from the `notify` value a `-c` sets), appending its line
+to the marker file as the hook would, on Codex the payload of the turn's end naming the thread the
+line resumed, or, as scripted, another thread or none; it is left by the person, or stands until
 the run closes or kills it, or survives both. The log is a real git repository under `tmp_path`,
 the working directory the runner is started in and reads `HEAD` and the commits made after it
 from, and every process start but git's is refused. The resume's own functions are driven with
-`subprocess.Popen` replaced by a stand-in recording what it was started with."""
+`subprocess.Popen` replaced by a stand-in recording what it was started with, and the Codex notify
+program alone is run, by `/bin/sh` as Codex would run it, with a sample payload as its last
+argument."""
 
 import json
 import os
@@ -67,7 +75,15 @@ AGY_TURN_MARK_COMMAND = 'echo turn >> "$GURITA_TURN_MARKER"; echo \'{}\''
 AGY_TURN_END_HOOKS = (
     '{"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\"; echo \'{}\'"}]}}\n'
 )
-HOOK_COMMANDS = (TURN_MARK_COMMAND, AGY_TURN_MARK_COMMAND)
+# The command of the notify program a resumed Codex session is given: it only appends its last
+# argument, the JSON payload Codex adds, as one line of the marker file; and the `-c` value setting
+# it for that one session, `/bin/sh -c COMMAND gurita-turn-end` as a TOML array in its JSON form.
+CODEX_TURN_MARK_COMMAND = 'for payload; do :; done; printf "%s\\n" "$payload" >> "$GURITA_TURN_MARKER"'
+CODEX_NOTIFY = (
+    'notify=["/bin/sh","-c","for payload; do :; done; printf \\"%s\\\\n\\" \\"$payload\\"'
+    ' >> \\"$GURITA_TURN_MARKER\\"","gurita-turn-end"]'
+)
+HOOK_COMMANDS = (TURN_MARK_COMMAND, AGY_TURN_MARK_COMMAND, CODEX_TURN_MARK_COMMAND)
 # A resumed Antigravity session's hook directory as the stub records it in a line: the directory
 # `turn-hook` in the session's own run directory, the one holding its marker file.
 HOOK_DIR = "<hook dir>"
@@ -75,10 +91,13 @@ HOOK_DIR = "<hook dir>"
 RESUME_LINES = {
     "claude": f"claude --resume session-1 --model opus --effort high --settings '{TURN_END_SETTINGS}'",
     "antigravity": f"agy --conversation conversation-1 --model claude-opus-5-5 --effort high --add-dir {HOOK_DIR}",
-    "codex": "codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=high",
+    "codex": f"codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
 }
-# The harnesses whose resume line gives the session an end-of-turn hook.
-HOOKED = ("claude", "antigravity")
+# The harnesses whose resume line gives the session an end-of-turn sign: every one of the three.
+HOOKED = ("claude", "antigravity", "codex")
+# The thread of Codex's own that names a session, under an id of its own, for which Codex's notify
+# program also runs.
+NAMING_THREAD = "thread-naming-the-session"
 # The process id of every stand-in instance.
 INSTANCE_ID = 4242
 HEADLESS_HEADS = {"claude": "claude -p ", "antigravity": "agy -p ", "codex": "codex exec "}
@@ -264,12 +283,28 @@ def leave(title):
     """The person leaves the reopened session having done nothing."""
 
 
-def injected_hook(line):
-    """The command of the `Stop` hook a resume line gives its session, read as the session's CLI
-    would read it at its start: from the `--settings` JSON on Claude Code, and on Antigravity from
-    the `.agents/hooks.json` of the directory `--add-dir` adds; None when the line gives none or the
-    directory holds no hooks file."""
+def notify_program(line):
+    """The notify program a resume line sets with `-c notify=...`, read as Codex would read the
+    value at its start, a TOML array of strings here in its JSON form, which reads the same; None
+    when the line sets none."""
     words = shlex.split(line)
+    values = [words[index + 1] for index, word in enumerate(words[:-1]) if word == "-c"]
+    (notify,) = [value for value in values if value.startswith("notify=")] or [None]
+    return None if notify is None else json.loads(notify[len("notify="):])
+
+
+def injected_hook(line):
+    """The command of the end-of-turn hook or program a resume line gives its session, read as the
+    session's CLI would read it at its start: from the `--settings` JSON on Claude Code, on
+    Antigravity from the `.agents/hooks.json` of the directory `--add-dir` adds, and on Codex from
+    the `notify` program a `-c` sets, run as `/bin/sh -c COMMAND gurita-turn-end`; None when the line
+    gives none or the directory holds no hooks file."""
+    words = shlex.split(line)
+    program = notify_program(line)
+    if program is not None:
+        shell, flag, command, name = program
+        assert (shell, flag, name) == ("/bin/sh", "-c", "gurita-turn-end")
+        return command
     if "--settings" in words:
         settings = json.loads(words[words.index("--settings") + 1])
         ((stop,),) = [group["hooks"] for group in settings["hooks"]["Stop"]]
@@ -304,18 +339,46 @@ def files_under(path):
     return found
 
 
+def notify_payload(thread_id, turn):
+    """The JSON payload Codex adds as its notify program's last argument at the end of a turn, in
+    the form the hands-on checks read (`type` `agent-turn-complete`, `thread-id`, `turn-id`, and
+    `last-assistant-message`), naming `thread_id`; its message holds what a shell could mangle."""
+    return json.dumps(
+        {
+            "type": "agent-turn-complete",
+            "thread-id": thread_id,
+            "turn-id": f"turn-{turn}",
+            "input-messages": ["Carry on with the task."],
+            "last-assistant-message": "Done.\nNothing under `$HOME` or \\c changed, -n 'quoted' \"too\".",
+        }
+    )
+
+
+class Written:
+    """A wait of a reopened session at which its marker file is given one line that is not the
+    sign of one of the session's own turns' ends, after `action`, if any, is done to the task list
+    and the log, no turn being taken: the payload Codex's notify program writes for a thread of
+    Codex's own that names the session, under another id, or a line naming no thread at all."""
+
+    def __init__(self, line, action=None):
+        self.line = line
+        self.action = action
+
+
 class Instance:
     """A stand-in for the process of a reopened session, the interactive CLI instance
     `start_resumed_session` starts. Each wait the run makes on it while it stands takes the
     person's next scripted turn, doing to the task list and the log what the turn does and then,
     as the hook would at the turn's end when the session's line gives it one as the CLI reads it at
     its start and `fires` holds, appending one line to the marker file the session's environment
-    names. Once its turns are
+    names: `turn` on Claude Code and Antigravity, and on Codex the payload of the turn's end, naming
+    the thread the line resumed or, when given, `thread`. A scripted `Written` entry in place of a
+    turn appends its own line at its wait instead. Once its turns are
     taken it stands for `lingers` more waits and is then left by the person, who does `leaving` as
     they go, its process exiting with `status`; or, when `stays`, it stands until it is ended. A
     close (SIGTERM) ends it unless it `ignores_close`, a kill (SIGKILL) unless it `survives_kill`,
     each recorded with the number of turns taken by then; `interrupts` waits are cut short by an
-    interrupt before anything else happens."""
+    interrupt before anything else happens. Every line it appends is kept in `marked`."""
 
     pid = INSTANCE_ID
 
@@ -329,6 +392,7 @@ class Instance:
         status=0,
         stays=False,
         fires=True,
+        thread=None,
         ignores_close=False,
         survives_kill=False,
         interrupts=0,
@@ -336,6 +400,9 @@ class Instance:
         self.marker = values["GURITA_TURN_MARKER"]
         self.title = values["GURITA_TASK_TITLE"]
         self.hooked = fires and injected_hook(line) in HOOK_COMMANDS
+        self.notifies = notify_program(line) is not None
+        self.thread = thread or shlex.split(line)[2]
+        self.marked = []
         self.turns = list(turns)
         self.lingers = lingers
         self.leaving = leaving
@@ -360,11 +427,16 @@ class Instance:
         if self.exited is not None:
             return self.exited
         if self.turns:
-            self.turns.pop(0)(self.title)
-            self.taken += 1
-            if self.hooked:
-                with open(self.marker, "a", encoding="utf-8") as handle:
-                    handle.write("turn\n")
+            turn = self.turns.pop(0)
+            if isinstance(turn, Written):
+                if turn.action is not None:
+                    turn.action(self.title)
+                self.mark(turn.line)
+            else:
+                turn(self.title)
+                self.taken += 1
+                if self.hooked:
+                    self.mark(notify_payload(self.thread, self.taken) if self.notifies else "turn")
             raise subprocess.TimeoutExpired("instance", timeout)
         if not self.stays:
             if self.lingers:
@@ -376,6 +448,12 @@ class Instance:
         self.idle += 1
         assert self.idle < 50, "the run kept waiting on an instance that stands and was never closed"
         raise subprocess.TimeoutExpired("instance", timeout)
+
+    def mark(self, line):
+        """Append one whole line to the marker file, as the session's hook or notify program does."""
+        self.marked.append(line)
+        with open(self.marker, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
 
     def terminate(self):
         self.signals.append(("close", self.taken))
@@ -456,18 +534,15 @@ def left_without_commit(title):
     )
 
 
-def reopened_notice(harness, title, session_id):
-    """What the run prints as it reopens a session: on Claude Code and Antigravity, whose lines give
-    the session the hook, that it closes the session at the end of the turn after which the
-    completion commit stands, and on Codex that it goes on once the person leaves it."""
-    if harness in HOOKED:
-        how = (
-            f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
-            "If you leave it first, the run goes on only if that commit was made.\n"
-        )
-    else:
-        how = f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
-    return f"Task session reopened for you by its id: {session_id}\n" + how
+def reopened_notice(title, session_id):
+    """What the run prints as it reopens a session, on every harness, each line giving the session
+    an end-of-turn sign: that it closes the session at the end of the turn after which the
+    completion commit stands, and goes on only with that commit should the person leave first."""
+    return (
+        f"Task session reopened for you by its id: {session_id}\n"
+        f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
+        "If you leave it first, the run goes on only if that commit was made.\n"
+    )
 
 
 # Reopening a stopped session and going on.
@@ -489,7 +564,7 @@ def test_each_harness_reopens_the_stopped_session_by_its_id_and_goes_on_headless
     assert (
         f"Task session ended on: {NO_MATCH}\n"
         f"Task session id: {session_id}\n"
-        + reopened_notice(harness, "Add the Parser", session_id)
+        + reopened_notice("Add the Parser", session_id)
         + "Reopened session ended, its process exiting with status 0\n"
         "Task completed by the commit: Task-completion: Add the Parser\n"
         "\nTask: Write the README\n"
@@ -518,7 +593,7 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
     ((_, values),) = headless.calls
     assert values == record
     ((line, values),) = resumed.calls
-    assert line == "codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=xhigh"
+    assert line == f"codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=xhigh -c '{CODEX_NOTIFY}'"
     marker = values.pop("GURITA_TURN_MARKER")
     assert values == {**record, "GURITA_RESUME": "person"}
     assert os.path.basename(marker) == "turn-ends.txt"
@@ -667,6 +742,10 @@ def asks(title):
     """A turn the person spends on a question about the task, changing nothing."""
 
 
+def ends_the_turn(title):
+    """The end of a turn whose work was done at its earlier waits, changing nothing more."""
+
+
 def commits_an_answer(title):
     """A turn that records an answer, its commit's subject not the task's completion."""
     commit(f"Answer: {title}")
@@ -686,9 +765,9 @@ def closed_by_the_run(status):
     )
 
 
-# The id the first task session of a run leaves on each harness whose resume line gives the
-# session an end-of-turn hook.
-FIRST_IDS = {"claude": "session-1", "antigravity": "conversation-1"}
+# The id the first task session of a run leaves on each harness, every resume line giving the
+# session an end-of-turn sign.
+FIRST_IDS = {"claude": "session-1", "antigravity": "conversation-1", "codex": "thread-1"}
 
 
 @pytest.mark.parametrize("harness", HOOKED)
@@ -704,7 +783,7 @@ def test_at_the_end_of_the_turn_that_completes_the_task_the_run_closes_the_sessi
     assert resumed.instances[0].hooked
     assert resumed.signals == [[("close", 1)]]
     assert headless.titles == ["Add the Parser", "Write the README"]
-    assert reopened_notice(harness, "Add the Parser", FIRST_IDS[harness]) + closed_by_the_run(-15) in out
+    assert reopened_notice("Add the Parser", FIRST_IDS[harness]) + closed_by_the_run(-15) in out
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
     assert subjects()[:2] == ["Task-completion: Write the README", "Task-completion: Add the Parser"]
     assert not os.path.exists(os.path.dirname(resumed.instances[0].marker))
@@ -760,19 +839,71 @@ def test_the_turn_after_which_a_completion_commit_of_the_headless_session_stands
     assert closed_by_the_run(-15) in out
 
 
-@pytest.mark.parametrize(
-    "harness, fires",
-    [("claude", False), ("antigravity", False), ("codex", True)],
-    ids=["claude hook never fires", "antigravity reads no hook from the added directory", "codex line carries no hook"],
-)
-def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys, monkeypatch, started, harness, fires):
+def test_a_codex_turn_end_is_counted_only_at_a_line_naming_the_thread_the_session_was_resumed_by(
+    runner, capsys, monkeypatch, started, tmp_path
+):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
     started("Add the Parser", "Write the README")
-    session = {"turns": [complete, asks], "lingers": 3, "fires": fires}
+    turns = [
+        Written(notify_payload(NAMING_THREAD, 1), action=complete),
+        Written(json.dumps({"type": "agent-turn-complete", "turn-id": "turn-1"})),
+        Written("turn"),
+        ends_the_turn,
+    ]
+    headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[{"turns": turns, "stays": True}])
+    status, out = run_loop(runner, capsys, default("codex"))
+    assert status == 0
+    assert resumed.lines == [RESUME_LINES["codex"]]
+    (instance,) = resumed.instances
+    assert instance.notifies and instance.hooked
+    assert instance.marked == [
+        notify_payload(NAMING_THREAD, 1),
+        '{"type": "agent-turn-complete", "turn-id": "turn-1"}',
+        "turn",
+        notify_payload("thread-1", 1),
+    ]
+    assert instance.signals == [("close", 1)]
+    assert instance.waited == 5
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert reopened_notice("Add the Parser", "thread-1") + closed_by_the_run(-15) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+    assert not os.path.exists(os.path.dirname(instance.marker))
+    assert git("status", "--porcelain") == ""
+    assert list(home.iterdir()) == []
+
+
+# The sessions from which no marker comes that the run can count: a hook that never fires, an
+# Antigravity that reads no hook from the added directory, a Codex whose notify program never runs,
+# and a Codex whose every line names a thread other than the one the run resumed, as a resumed
+# session reporting another id would, its lines read and ignored; each with the lines it marks.
+NO_SIGN = [
+    ("claude", {"fires": False}, []),
+    ("antigravity", {"fires": False}, []),
+    ("codex", {"fires": False}, []),
+    ("codex", {"thread": NAMING_THREAD}, [notify_payload(NAMING_THREAD, 1), notify_payload(NAMING_THREAD, 2)]),
+]
+NO_SIGN_IDS = [
+    "claude hook never fires",
+    "antigravity reads no hook from the added directory",
+    "codex notify never runs",
+    "no codex line names the resumed thread",
+]
+
+
+@pytest.mark.parametrize("harness, session, marked", NO_SIGN, ids=NO_SIGN_IDS)
+def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(
+    runner, capsys, monkeypatch, started, harness, session, marked
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete, asks], "lingers": 3, **session}
     headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
     status, out = run_loop(runner, capsys, default(harness))
     assert status == 0
     assert resumed.lines == [RESUME_LINES[harness]]
     (instance,) = resumed.instances
+    assert instance.marked == marked
     assert instance.signals == []
     assert instance.waited == 6
     assert not os.path.exists(instance.marker)
@@ -785,15 +916,16 @@ def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
 
 
-@pytest.mark.parametrize("harness", HOOKED)
+@pytest.mark.parametrize("harness, session, marked", NO_SIGN, ids=NO_SIGN_IDS)
 def test_a_session_giving_no_marker_left_without_the_completion_commit_stops_the_run(
-    runner, capsys, monkeypatch, started, harness
+    runner, capsys, monkeypatch, started, harness, session, marked
 ):
     started("Add the Parser", "Write the README")
-    session = {"turns": [asks], "lingers": 2, "fires": False}
+    session = {"turns": [asks, commits_an_answer], "lingers": 2, **session}
     headless, resumed = stub(runner, monkeypatch, [stopped()], sessions=[session])
     status, out = run_loop(runner, capsys, default(harness))
     assert status == 1
+    assert resumed.instances[0].marked == marked
     assert resumed.signals == [[]]
     assert out.endswith(left_without_commit("Add the Parser") + "Tasks completed: 0\n")
 
@@ -824,7 +956,7 @@ def test_an_instance_left_standing_by_the_close_and_the_kill_is_named_and_the_ne
     assert instance.waited == instance.waited_by_kill + 1
     assert headless.titles == ["Add the Parser", "Write the README", "Port the Runner"]
     assert (
-        reopened_notice("claude", "Add the Parser", "session-1")
+        reopened_notice("Add the Parser", "session-1")
         + f"Reopened session left standing: the claude session session-1, process {INSTANCE_ID},"
         " still runs after the run closed it and then killed it.\n"
         "Close it by hand; the run goes on headless with the next task in this terminal meanwhile.\n"
@@ -851,6 +983,34 @@ def test_the_marker_file_is_read_by_its_whole_lines(runner, tmp_path):
     assert runner.turn_ends(str(marker)) == 2
     marker.write_text("turn\nturn\nturn\n", encoding="utf-8")
     assert runner.turn_ends(str(marker)) == 3
+
+
+def test_a_codex_marker_file_counts_a_turn_end_only_for_each_whole_line_whose_payload_names_the_resumed_thread(
+    runner, tmp_path
+):
+    marker = tmp_path / "turn-ends.txt"
+    assert runner.turn_ends(str(marker), "thread-1") == 0
+    lines = {
+        notify_payload("thread-1", 1): "thread-1",
+        notify_payload(NAMING_THREAD, 1): NAMING_THREAD,
+        json.dumps({"type": "agent-turn-complete", "turn-id": "turn-2"}): None,
+        json.dumps({"type": "agent-turn-complete", "thread-id": None}): None,
+        json.dumps({"thread-id": ["thread-1"]}): None,
+        json.dumps(["thread-1"]): None,
+        "thread-1": None,
+        "turn": None,
+        "": None,
+        notify_payload("thread-1", 2): "thread-1",
+    }
+    assert {line: runner.notified_thread(line) for line in lines} == lines
+    marker.write_text("".join(line + "\n" for line in lines) + notify_payload("thread-1", 3), encoding="utf-8")
+    assert runner.turn_ends(str(marker), "thread-1") == 2
+    assert runner.turn_ends(str(marker), NAMING_THREAD) == 1
+    assert runner.turn_ends(str(marker), "thread-2") == 0
+    assert runner.turn_ends(str(marker)) == len(lines)
+    with open(marker, "a", encoding="utf-8") as handle:
+        handle.write("\n")
+    assert runner.turn_ends(str(marker), "thread-1") == 3
 
 
 # A stopped session that left no id.
@@ -903,7 +1063,12 @@ def test_a_stopped_session_that_left_no_id_is_not_reopened_retried_or_started_af
             "/tmp/gurita-resume-x/turn-hook",
             "agy --conversation c-1 --model claude-opus-5-5 --effort high --add-dir /tmp/gurita-resume-x/turn-hook",
         ),
-        (("codex", "gpt-6-luna", "high"), "t-1", None, "codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high"),
+        (
+            ("codex", "gpt-6-luna", "high"),
+            "t-1",
+            None,
+            f"codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
+        ),
         (
             ("claude", "a b", "it's"),
             "an id",
@@ -916,7 +1081,12 @@ def test_a_stopped_session_that_left_no_id_is_not_reopened_retried_or_started_af
             "/tmp/a run/turn-hook",
             "agy --conversation 'c 1' --model 'a b' --effort 'it'\"'\"'s' --add-dir '/tmp/a run/turn-hook'",
         ),
-        (("codex", "gpt 6", "x y"), "t 1", None, "codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y'"),
+        (
+            ("codex", "gpt 6", "x y"),
+            "t 1",
+            None,
+            f"codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y' -c '{CODEX_NOTIFY}'",
+        ),
     ],
 )
 def test_the_resume_line_reopens_the_session_by_its_id_under_the_task_s_values_shell_quoted(
@@ -951,10 +1121,42 @@ def test_an_antigravity_resume_line_is_never_composed_without_the_hook_directory
         runner.resume_line(runner.Assignment("antigravity", "claude-opus-5-5", "high", "pick"), "c-1")
 
 
-def test_the_codex_resume_line_carries_no_hook(runner):
-    line = runner.resume_line(runner.Assignment("codex", "gpt-6-luna", "high", "pick"), "id-1")
+def test_a_codex_resume_line_sets_for_that_session_a_notify_program_that_only_appends_its_last_argument_to_the_marker_file(
+    runner,
+):
+    line = runner.resume_line(runner.Assignment("codex", "gpt-6-luna", "high", "pick"), "t-1")
     words = shlex.split(line)
-    assert "--settings" not in words and "--add-dir" not in words and "GURITA_TURN_MARKER" not in line
+    assert words == ["codex", "resume", "t-1", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=high", "-c", CODEX_NOTIFY]
+    assert runner.turn_end_notify() == CODEX_NOTIFY
+    assert notify_program(line) == ["/bin/sh", "-c", CODEX_TURN_MARK_COMMAND, "gurita-turn-end"]
+    assert injected_hook(line) == CODEX_TURN_MARK_COMMAND == runner.CODEX_TURN_MARK_COMMAND
+    assert "--dangerously-bypass-hook-trust" not in words
+    assert not any(word.startswith("hooks") for word in words)
+    assert "--settings" not in words and "--add-dir" not in words
+
+
+def test_the_codex_notify_value_reads_as_toml_as_it_reads_in_its_json_form(runner):
+    tomllib = pytest.importorskip("tomllib")
+    assert tomllib.loads(runner.turn_end_notify()) == {
+        "notify": ["/bin/sh", "-c", CODEX_TURN_MARK_COMMAND, "gurita-turn-end"]
+    }
+
+
+def test_the_codex_notify_program_appends_the_payload_codex_adds_as_its_last_argument_as_one_whole_line(runner, tmp_path):
+    program = notify_program(runner.resume_line(runner.Assignment("codex", "gpt-6-luna", "high", "pick"), "t-1"))
+    marker = tmp_path / "a run" / "turn-ends.txt"
+    marker.parent.mkdir()
+    payloads = [notify_payload("t-1", 1), notify_payload(NAMING_THREAD, 1), notify_payload("t-1", 2)]
+    for payload in payloads:
+        result = subprocess.run(
+            [*program, payload],
+            env={"PATH": os.defpath, "GURITA_TURN_MARKER": str(marker)},
+            capture_output=True,
+            check=False,
+        )
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+    assert marker.read_text(encoding="utf-8") == "".join(payload + "\n" for payload in payloads)
+    assert runner.turn_ends(str(marker), "t-1") == 2
 
 
 def test_the_hook_directory_holds_one_hooks_file_with_one_stop_hook_that_appends_a_line_to_the_marker_file_and_prints_an_empty_object(

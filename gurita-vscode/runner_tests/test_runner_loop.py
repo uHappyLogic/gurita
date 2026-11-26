@@ -145,23 +145,18 @@ def reopened(runner, monkeypatch):
     return lines
 
 
-def reopened_and_left(title, session_id, harness="claude"):
+def reopened_and_left(title, session_id):
     """What the run prints after a stopped session's report when it reopens the session by its id
     and the person leaves it with no completion commit made, through to the run's last line: on
-    Claude Code and Antigravity, whose resume lines give the session an end-of-turn hook, that the
-    run closes the session at the end of the turn that completes the task, and on Codex that it
-    goes on once the person leaves it."""
-    if harness in ("claude", "antigravity"):
-        how = (
-            f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
-            "If you leave it first, the run goes on only if that commit was made.\n"
-        )
-    else:
-        how = f"The run goes on once you leave it only if the commit Task-completion: {title} was made.\n"
+    every harness, each resume line giving the session an end-of-turn sign (Claude Code's and
+    Antigravity's `Stop` hook, Codex's `notify` program), that the run closes the session at the
+    end of the turn that completes the task, and that it goes on only with that commit should the
+    person leave it first."""
     return (
         f"Task session reopened for you by its id: {session_id}\n"
-        + how
-        + "Reopened session ended, its process exiting with status 0\n"
+        f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
+        "If you leave it first, the run goes on only if that commit was made.\n"
+        "Reopened session ended, its process exiting with status 0\n"
         f"\nLoop stopped after task: {title}\n"
         f"No commit Task-completion: {title} was made after the run reached it.\n"
         "Tasks completed: 0\n"
@@ -738,7 +733,7 @@ def test_the_check_reads_each_harness_message_and_a_session_short_of_task_comple
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         f"Task session ended on: {ended}\nTask session id: {session_id}\n"
-        + reopened_and_left("Add the Parser", session_id, assignment[0])
+        + reopened_and_left("Add the Parser", session_id)
     )
 
 
@@ -771,7 +766,7 @@ def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         "Task session ended early, its shell exiting with status 130\n"
-        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id, assignment[0])
+        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id)
     )
 
 

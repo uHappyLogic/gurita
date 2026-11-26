@@ -93,7 +93,7 @@ terminal the way a chain runs an interactive line, under the task's model and ef
 
     claude --resume ID --model MODEL --effort EFFORT --settings JSON
     agy --conversation ID --model MODEL --effort EFFORT --add-dir DIR
-    codex resume ID -m MODEL -c model_reasoning_effort=EFFORT
+    codex resume ID -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY
 
 After the line's step marker the session's shell replaces itself with the line (`exec`), so the
 process the runner started is the CLI instance itself. Its environment holds the task's record with
@@ -111,22 +111,35 @@ hook answer with, and the line adds DIR to that one session with `--add-dir`:
 
     {"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\"; echo '{}'"}]}}
 
-So nothing is written into the person's configuration or the project's tree for either hook.
+On Codex the line's second `-c` sets NOTIFY, for that one session alone, Codex's `notify` program,
+which Codex runs at the end of each turn with a JSON payload added as its last argument; no `Stop`
+hook is given, so the line carries no `--dangerously-bypass-hook-trust`, no `Hooks need review`
+dialog is raised, and Codex's hook review stays as the person has it. The program, a TOML array
+written in its JSON form, only appends its last argument, the payload, as one line of the marker
+file, the loop leaving `payload` holding that argument:
+
+    notify=["/bin/sh","-c","for payload; do :; done; printf \\"%s\\\\n\\" \\"$payload\\" >> \\"$GURITA_TURN_MARKER\\"","gurita-turn-end"]
+
+So nothing is written into the person's configuration or the project's tree for any of the three.
 
 The runner records `HEAD` each time it reaches a task, before its headless session, and judges the
 task by one thing: a commit whose subject is exactly `Task-completion: <Task Title>` made after
 that `HEAD`, read from git where the runner was started. It waits on the reopened session to the end
-of each of its turns, not only to its exit, looking at the marker file twice a second: at each new
-line it judges the task, and at the end of the turn after which the task reads as completed it
-closes the session itself, the person closing nothing, by SIGTERM and, when the process still stands
-five seconds later, SIGKILL, then goes on headless with the next task. When the close and the kill
-leave the instance standing, the run prints a notice naming it, its harness, session id, and process
-id, and starts the next task headless at once in the same terminal. A session from which no marker
-comes, on a harness whose line carries no hook (Codex) or one whose hook never fires, such as an
-Antigravity that reads no hook from an added directory, and one the person leaves first, are judged
-once the process has exited: with the commit the run goes on headless with the next task; without
-one it stops, whatever the session did to the task list, a commit made under the same title earlier
-in the run not counting. A stopped session that
+of each of its turns, not only to its exit, looking at the marker file twice a second, reading only
+its whole lines: at each new line marking a turn's end it judges the task, and at the end of the
+turn after which the task reads as completed it closes the session itself, the person closing
+nothing, by SIGTERM and, when the process still stands five seconds later, SIGKILL, then goes on
+headless with the next task. On Claude Code and Antigravity every line marks a turn's end; on Codex
+the runner parses each line's payload and counts a turn's end only for a line whose `thread-id`
+equals the `thread_id` it resumed, a line naming another thread, as Codex's notify program writes
+for a thread of Codex's own that names the session, or naming none being read and ignored. When the
+close and the kill leave the instance standing, the run prints a notice naming it, its harness,
+session id, and process id, and starts the next task headless at once in the same terminal. A
+session from which no marker comes, one whose hook never fires, such as an Antigravity that reads no
+hook from an added directory, or a Codex session from which no line ever names the resumed thread,
+and one the person leaves first, are judged once the process has exited: with the commit the run
+goes on headless with the next task; without one it stops, whatever the session did to the task
+list, a commit made under the same title earlier in the run not counting. A stopped session that
 left no id is not reopened, retried, or started afresh: the run stops on a notice naming the task,
 its harness, model, and effort, and that no session id was left. The run ends when no heading
 remains; it closes as a chain does, on its report and a keypress. With `--close-when-finished` a
@@ -218,10 +231,20 @@ ANTIGRAVITY_TURN_MARK_COMMAND = f"{TURN_MARK_COMMAND}; echo '{{}}'"
 TURN_HOOK_DIR = "turn-hook"
 HOOKS_FILE = os.path.join(".agents", "hooks.json")
 TURN_HOOK_NAME = "gurita-turn-end"
-# The harnesses whose resume line gives that one session an end-of-turn hook: Claude Code's `Stop`
-# hook, passed in a `--settings` JSON, and Antigravity's, read from the hooks file of the directory
-# its line adds. A session on any other harness gives no sign and is read at its exit.
-TURN_SIGN_HARNESSES = (CLAUDE, ANTIGRAVITY)
+# Codex's end-of-turn program, the `notify` setting a resumed Codex session's line sets with `-c` for
+# that one session, in place of a `Stop` hook, whose review Codex keeps as the person has it: Codex
+# runs it at the end of each turn with a JSON payload added as its last argument, and its command,
+# run by `/bin/sh` with the hook's name as `$0`, only appends that last argument as one line of the
+# marker file, the loop leaving `payload` holding it.
+NOTIFY_SHELL = "/bin/sh"
+CODEX_TURN_MARK_COMMAND = (
+    f'for payload; do :; done; printf "%s\\n" "$payload" >> "${TURN_MARKER_VARIABLE}"'
+)
+# The field of a Codex notify payload naming the thread whose turn ended: a line of a resumed Codex
+# session's marker file marks a turn's end only when it names the `thread_id` the session was
+# resumed by, a line Codex's notify program writes for a thread of Codex's own that names the
+# session, under another id, being read and ignored.
+NOTIFY_THREAD_FIELD = "thread-id"
 # How often the runner looks at a reopened session's marker file while the session stands, and how
 # long it gives the session's process to exit after it asks it to close and after it kills it.
 TURN_POLL_SECONDS = 0.5
@@ -912,17 +935,30 @@ def write_turn_hook(run_dir: str) -> str:
     return hook_dir
 
 
+def turn_end_notify() -> str:
+    """The `-c` value a Codex resume line carries, for that one session alone, so nothing in the
+    person's configuration changes: `notify=` and the program Codex runs at the end of each turn, a
+    TOML array of strings written in its JSON form, which TOML reads the same, holding
+    `/bin/sh -c COMMAND gurita-turn-end`, to which Codex adds the payload, and whose command only
+    appends that last argument as one line of the marker file."""
+    program = [NOTIFY_SHELL, "-c", CODEX_TURN_MARK_COMMAND, TURN_HOOK_NAME]
+    return "notify=" + json.dumps(program, separators=(",", ":"))
+
+
 def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = None) -> str:
     """The interactive line that reopens a task's session by its id, under the task's model and
     effort so the record its commits carry stays true, every value shell-quoted:
     `claude --resume ID --model MODEL --effort EFFORT --settings JSON`, its `--settings` carrying
     the session's end-of-turn hook, `agy --conversation ID --model MODEL --effort EFFORT --add-dir
     DIR`, its `--add-dir` adding `hook_dir`, the directory whose hooks file carries the session's
-    end-of-turn hook, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
+    end-of-turn hook, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY`, its
+    second `-c` setting the session's end-of-turn `notify` program, with no
+    `--dangerously-bypass-hook-trust`."""
     head = f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
     model = shlex.quote(chosen.model)
     if chosen.harness == CODEX:
-        return f"{head} -m {model} -c {shlex.quote('model_reasoning_effort=' + chosen.effort)}"
+        effort = shlex.quote("model_reasoning_effort=" + chosen.effort)
+        return f"{head} -m {model} -c {effort} -c {shlex.quote(turn_end_notify())}"
     line = f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
     if chosen.harness == CLAUDE:
         return f"{line} --settings {shlex.quote(turn_end_settings())}"
@@ -956,11 +992,34 @@ def wait_up_to(process: "subprocess.Popen[bytes]", seconds: float) -> Optional[i
             continue
 
 
-def turn_ends(marker: str) -> int:
-    """How many turn ends a reopened session's hook has marked: the whole lines its marker file
-    holds, none while no hook has written the file."""
+def notified_thread(line: str) -> Optional[str]:
+    """The `thread-id` one line of a resumed Codex session's marker file names, the line being the
+    payload its notify program appended; None when the line is not one whole JSON object or names no
+    id."""
+    try:
+        payload = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    named = payload.get(NOTIFY_THREAD_FIELD)
+    return named if isinstance(named, str) else None
+
+
+def turn_ends(marker: str, thread_id: Optional[str] = None) -> int:
+    """How many turn ends a reopened session's end-of-turn sign has marked, read from the whole lines
+    its marker file holds, none while nothing has written the file: every whole line, one per turn
+    as the Claude Code and Antigravity hooks write them, or, given `thread_id`, the id a Codex
+    session was resumed by, only the lines whose payload's `thread-id` equals it, each line parsed
+    here, so a line naming another thread, as Codex's notify program writes for a thread of Codex's
+    own that names the session, or naming none is read and ignored."""
     text = read_text(marker)
-    return text.count("\n") if text else 0
+    if not text:
+        return 0
+    lines = text.split("\n")[:-1]
+    if thread_id is None:
+        return len(lines)
+    return sum(1 for line in lines if notified_thread(line) == thread_id)
 
 
 def close_session(process: "subprocess.Popen[bytes]") -> Optional[int]:
@@ -989,20 +1048,24 @@ class ResumeEnd(NamedTuple):
 
 
 def watch_resumed_session(
-    process: "subprocess.Popen[bytes]", marker: str, completed: Callable[[], bool]
+    process: "subprocess.Popen[bytes]",
+    marker: str,
+    completed: Callable[[], bool],
+    thread_id: Optional[str] = None,
 ) -> ResumeEnd:
     """Wait on a reopened session to the end of each of its turns, not only to its exit: each time
-    its hook has marked another turn end in `marker`, ask `completed` whether the task now reads as
-    completed and, when it does, close the session at once. A session that exits first, by the
-    person leaving it or with no marker ever written, is waited on with no limit until its process
-    has exited, an interrupt meant for the session never ending the wait."""
+    its end-of-turn sign has marked another turn end in `marker`, on Codex a line naming
+    `thread_id`, the thread the session was resumed by, ask `completed` whether the task now reads
+    as completed and, when it does, close the session at once. A session that exits first, by the
+    person leaving it or with no marker ever written or matching, is waited on with no limit until
+    its process has exited, an interrupt meant for the session never ending the wait."""
     seen = 0
     while True:
         status = wait_up_to(process, TURN_POLL_SECONDS)
         if status is not None:
             return ResumeEnd(False, status, process.pid)
         try:
-            ended = turn_ends(marker)
+            ended = turn_ends(marker, thread_id)
             if ended > seen and completed():
                 break
             seen = max(seen, ended)
@@ -1017,19 +1080,21 @@ def resume_task(
     """Reopen a stopped task's session for the person, in a run directory of its own outside the
     project that is removed once the session has ended, its environment holding the task's record
     with the resume marked as the person's and naming the marker file, in that directory, the
-    session's end-of-turn hook appends to, an Antigravity session's hook read from the directory
-    written for it there; wait on it to the end of each turn, closing it at the end of the turn
-    after which `completed` reads the task as completed, and otherwise until its process has
-    exited."""
+    session's end-of-turn hook or program appends to, an Antigravity session's hook read from the
+    directory written for it there; wait on it to the end of each turn, a Codex session's turn
+    ending only at a line naming `session_id`, the thread it was resumed by, closing it at the end
+    of the turn after which `completed` reads the task as completed, and otherwise until its
+    process has exited."""
     values = session_values(mission, title, chosen)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
     marker = os.path.join(run_dir, TURN_MARKER_FILE)
     values[TURN_MARKER_VARIABLE] = marker
+    thread_id = session_id if chosen.harness == CODEX else None
     try:
         hook_dir = write_turn_hook(run_dir) if chosen.harness == ANTIGRAVITY else None
         process = start_resumed_session(resume_line(chosen, session_id, hook_dir), values)
-        return watch_resumed_session(process, marker, completed)
+        return watch_resumed_session(process, marker, completed, thread_id)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
 
@@ -1082,20 +1147,17 @@ def no_id_notice(chosen: Assignment) -> str:
     )
 
 
-def reopened_notice(chosen: Assignment, title: str, session_id: str) -> List[str]:
+def reopened_notice(title: str, session_id: str) -> List[str]:
     """What the run prints before it reopens a stopped task's session for the person: the id, and
-    how the run goes on, at the end of the turn that completes the task on a harness whose session
-    is given an end-of-turn hook (Claude Code and Antigravity) and otherwise once the person leaves
-    it."""
+    how the run goes on, at the end of the turn that completes the task, every harness's session
+    being given an end-of-turn sign (Claude Code's and Antigravity's `Stop` hook, Codex's `notify`
+    program), or once the person leaves it first."""
     commit = f"{COMPLETION_SUBJECT}{title}"
-    if chosen.harness in TURN_SIGN_HARNESSES:
-        how = [
-            f"The run closes it itself at the end of the turn after which the commit {commit} stands.",
-            "If you leave it first, the run goes on only if that commit was made.",
-        ]
-    else:
-        how = [f"The run goes on once you leave it only if the commit {commit} was made."]
-    return [f"Task session reopened for you by its id: {session_id}", *how]
+    return [
+        f"Task session reopened for you by its id: {session_id}",
+        f"The run closes it itself at the end of the turn after which the commit {commit} stands.",
+        "If you leave it first, the run goes on only if that commit was made.",
+    ]
 
 
 def resumed_report(chosen: Assignment, session_id: str, resumed: ResumeEnd) -> List[str]:
@@ -1159,7 +1221,7 @@ def run_loop(
                     no_id_notice(chosen),
                 ]
                 break
-            say(reopened_notice(chosen, title, end.session_id))
+            say(reopened_notice(title, end.session_id))
             completed_now = partial(completion_committed, reached, title)
             resumed = resume_task(mission, title, chosen, end.session_id, completed_now)
             say(resumed_report(chosen, end.session_id, resumed))
@@ -1235,7 +1297,10 @@ def build_parser() -> argparse.ArgumentParser:
         "session's end-of-turn hook appends a line to (on Claude Code a Stop hook passed in a "
         "--settings JSON for that session alone, on Antigravity a Stop hook in the "
         ".agents/hooks.json of a directory the runner writes outside the project, adds with "
-        "--add-dir, and removes once the session has ended). The task is completed by a commit "
+        "--add-dir, and removes once the session has ended, on Codex a notify program set with "
+        "-c for that session alone, with no --dangerously-bypass-hook-trust, appending the JSON "
+        "payload Codex hands it as a line, counted as a turn's end only when its thread-id is "
+        "the thread_id the session was resumed by). The task is completed by a commit "
         "whose subject is exactly 'Task-completion: <Task Title>' made after the HEAD recorded "
         "when the run reached the task: at the end of the turn after which it stands, close the "
         "session, killing it if it does not close, and go on headless, a session left standing "

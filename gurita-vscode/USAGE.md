@@ -1457,7 +1457,7 @@ model and effort:
 ```
 claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
 agy --conversation <id> --model <model> --effort <effort> --add-dir <hook dir>
-codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort>
+codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort> -c '<notify program>'
 ```
 
 Its environment holds the task's record with `GURITA_RESUME` set to `person`, so every commit you
@@ -1480,7 +1480,21 @@ a hook answer with, and the line adds that directory to the one session with `--
 {"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \"$GURITA_TURN_MARKER\"; echo '{}'"}]}}
 ```
 
-Either way nothing is written into your own configuration or the project's tree.
+On Codex the line's second `-c` sets, for that one session, Codex's `notify` program rather than a
+`Stop` hook, so the line carries no `--dangerously-bypass-hook-trust`, no `Hooks need review`
+dialog is raised, and Codex's hook review stays as you have it. Codex runs the program at the end
+of each turn with a JSON payload added as its last argument, and the program only appends that
+argument as one line of the marker file:
+
+```
+notify=["/bin/sh","-c","for payload; do :; done; printf \"%s\\n\" \"$payload\" >> \"$GURITA_TURN_MARKER\"","gurita-turn-end"]
+```
+
+Since Codex also runs it for a thread of its own that names the session, under another id, the
+runner parses each line's `thread-id` and counts a turn's end only for a line naming the
+`thread_id` it resumed, reading and ignoring a line that names another thread or none.
+
+In every case nothing is written into your own configuration or the project's tree.
 
 The runner records `HEAD` each time it reaches a task and looks for one thing: a commit whose
 subject is exactly `Task-completion: <Task Title>`, as `complete-task` makes it, made after that
@@ -1490,10 +1504,10 @@ task, so you close nothing, while a turn that leaves no such commit leaves the s
 your next one. Should the session not close, the runner kills its process five seconds later, and
 should it still stand after that, the runner prints a notice naming it, its harness, session id,
 and process id, and starts the next task headless at once in the same terminal, leaving that
-session for you to close by hand. A session from which no marker comes, on Codex, whose line
-carries no hook, on Claude Code with its hooks turned off, or on an Antigravity that reads no hook
-from the added directory, is read once you leave it, as is one you leave before the completing
-turn ends: with the commit the run goes on headless with the next task; without it the run stops,
+session for you to close by hand. A session from which no marker comes, on Claude Code with its
+hooks turned off, on an Antigravity that reads no hook from the added directory, or on a Codex from
+which no line ever names the resumed thread, is read once you leave it, as is one you leave before
+the completing turn ends: with the commit the run goes on headless with the next task; without it the run stops,
 whatever you did to `TASKS_TODO.md`, and a commit made under the same title earlier in the run does
 not count. A stopped session that left no id is not
 reopened, retried, or started afresh: the run stops on a notice naming the task, its harness,

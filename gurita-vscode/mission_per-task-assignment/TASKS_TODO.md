@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Turn End Program For Resumed Codex Sessions
-
-Give a resumed Codex session its end-of-turn sign through the `notify` setting, not a `Stop` hook: the `codex resume <thread_id>` line carries `-c 'notify=[...]'` with a command that only appends its last argument, the JSON payload, as one line of the marker file, and no `--dangerously-bypass-hook-trust`, so no `Hooks need review` dialog is raised and Codex's hook review stays as the person has it. The runner parses each new line's `thread-id` in Python and counts a turn's end only for a line whose id equals the `thread_id` it resumed, a line from the thread of Codex's own that names the session being read and ignored, and a session from which no line ever matches is read at its exit. Verified by `gurita-vscode/runner_tests/` tests of the composed line and of marker lines carrying the resumed id, another id, and none, with the session stubbed, passing in both pytest runs.
-
----
-
 ## Interrupt Offers The Interactive Resume
 
 Make an interrupt of the run's terminal during a task lead to a choice: it ends the running headless session as it does today, and once that session's process is gone the runner asks in the run's terminal whether to open the same session interactively or to stop the run, a second interrupt at the question meaning stop. Opening takes the task into the same interactive resume a stopped task gets, its end read and the run going on as for any resumed task, and no timer or progress watch is added. Verified by `gurita-vscode/runner_tests/` tests through `runner.main` with the session functions and the answer to the question stubbed, covering open, stop, and the second interrupt, passing in both pytest runs.
