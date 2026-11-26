@@ -116,5 +116,9 @@ Nothing checks a task's model and effort against each other. Each harness keeps 
 
 When a task run starts, the extension resolves every remaining task's assignment in the goal's order, saved pick, then kept auto-assign result, then the default, and hands the whole set to one long-lived runner on its command line, generalising today's `--override TITLE NAME`: one argument group per task carrying its title, harness, model, and effort, and one group carrying the default. The runner still re-reads the top heading of `TASKS_TODO.md` before each task. A title found in the handed set takes its assignment, and any other title, such as a task submitted or split during the run, takes the handed default. Nothing the extension holds is read after the start, so a pick changed while a run is on does not count for that run. A run started by hand is given exactly what the extension gives, through the same flags.
 
+### Owner of the resume
+
+`runner.py` owns the whole resume, inside the run's own terminal. When a task's headless session stops, the runner starts that task's interactive resume line as a foreground child of the same terminal, the way a chain runs an interactive line there today, watches for the task's end itself, and then goes on or stops in the same process. The extension stays as it is: it starts the runner as a terminal's process, learns nothing of the resume, and learns that the run ended only when its terminal closes.
+
 ## Out of Scope
 
