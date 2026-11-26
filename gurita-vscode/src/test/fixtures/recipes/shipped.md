@@ -16,11 +16,11 @@ claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable"
 claude "/gurita:recommend-all-open-questions --mission <path>" --model "fable"; # interactive
 ```
 
-### Loop
+### Shell steps
 Stage: execute tasks
 ```
 source .env_fixture
-<single-task line>
+echo done
 ```
 
 ### Single task (Claude Code)

@@ -35,12 +35,12 @@
 // interactive, a Codex one opening `codex exec` or a bare `codex '$gurita:…'`, gets a harness
 // control picking between Claude Code, Antigravity, and Codex, Claude Desktop after them on the
 // last line of a variant, headless or interactive, the one line of a one-line variant included,
-// that is neither a single-task line nor a looped recipe's (`linePlace`), in a window Claude
+// that is not a single-task line (`linePlace`), in a window Claude
 // Desktop is offered in, a local macOS one, and any other Codex line keeps its harness. Under Variants the
 // control picks a harness together with its form (`LineEditor.form` and `forms`): a variant's last
 // line, the one line of a one-line variant included, is offered each of the three CLIs headless
 // and interactive, and every earlier line the three headless alone, while the named single-task
-// lines and the lines of a looped recipe pick a harness alone, their form kept. A harness pick
+// lines pick a harness alone, their form kept. A harness pick
 // (`replaceLineHarness`) rewrites the line onto the picked harness as `rewriteHarness` in
 // `lineValues.ts` does, with that harness's lists as the settings view offers them, then into the
 // picked form as `rewriteForm` does, an interactive form refused on a line that is not its
@@ -50,13 +50,12 @@
 // with its harness beside it, and every other line keeps its text. The named single-task lines
 // are listed apart, by `settingsLines`, each under its name with its single-task variants beneath
 // it, its `default` and its customs, listed and edited exactly as a recipe's variants are: a line
-// edit of a shipped or own variant adds a `custom N` under the same line name, and the default
-// picked decides which variant the looped run passes as the line's `--line`. The line itself, a
-// line being named by its recipe, is edited by the line edits on its default variant: a duplicate
-// is a stored line of a new name, a rename of a shipped or own line writes a stored copy of the new
-// name standing in for it in its place, a delete hides it, a reset shows it again, and a new name
-// may be no name a recipe or line carries, since the looped run, the rule file, and the override
-// list name a line by it alone. This module imports nothing from `vscode`.
+// edit of a shipped or own variant adds a `custom N` under the same line name, and a variant may be
+// picked as the line's default. The line itself, a line being named by its recipe, is edited by
+// the line edits on its default variant: a duplicate is a stored line of a new name, a rename of a
+// shipped or own line writes a stored copy of the new name standing in for it in its place, a
+// delete hides it, a reset shows it again, and a new name may be no name a recipe or line carries,
+// a line being named by it alone. This module imports nothing from `vscode`.
 
 import { CLI_HARNESSES, CliHarnessKey, DESKTOP_HARNESS, HARNESSES, Harness as CheckedHarness } from './harnessCheck';
 import {
@@ -230,13 +229,13 @@ export type LinePlace = 'last' | 'earlier';
  * line: Claude Code, Antigravity, and Codex for a headless or interactive line, and none for a
  * Codex line neither opening `codex exec` nor a bare `codex '$gurita:…'`. Claude Desktop is offered
  * after them only when `desktop` is set, the line being the last line of a variant, headless or
- * interactive, the one line of a one-line variant included, that is neither single-task nor looped
+ * interactive, the one line of a one-line variant included, that is not single-task
  * (`linePlace` giving `last`), and `rewriteHarness` rewrites the line onto it, so no earlier line
  * of a chain and no single-task line is offered it. When
  * `place` is given and the line is in one of its harness's two forms (`readForm`), the control
  * picks the form too: the editor carries the line's form and the forms offered, both on the `last`
- * line and `headless` alone on an `earlier` one; with no `place`, as on a named single-task line or
- * a line of a looped recipe, or for a line in neither form, it picks a harness alone.
+ * line and `headless` alone on an `earlier` one; with no `place`, as on a named single-task line,
+ * or for a line in neither form, it picks a harness alone.
  */
 export function lineEditor(line: string, desktop = false, place?: LinePlace): LineEditor | undefined {
   const read = readLine(line);
@@ -285,9 +284,8 @@ export interface LineRow {
 /**
  * The row `line` is drawn as: for a `claude`, `agy`, or `codex` line whose first command runs a
  * `gurita:` skill, the skill's name, whether the line is interactive, as a line carrying the
- * `# interactive` mark is, and its harness; undefined for every other line, a shell step, the slot
- * line `<single-task line>`, and a command the extension does not know included, which is drawn as
- * its text.
+ * `# interactive` mark is, and its harness; undefined for every other line, a shell step and a
+ * command the extension does not know included, which is drawn as its text.
  */
 export function lineRow(line: string): LineRow | undefined {
   const read = readLine(line);
@@ -333,7 +331,7 @@ export interface SettingsRecipe {
  * the store `store`, read from `file`, laid over it: every recipe in the merged order, the ones only
  * the store holds after them, each with its listed variants, its default marked, each stored one
  * with the variant it was made from while that variant's lines can still be read, and the variants
- * hidden by a record. Each line of a variant that is neither single-task nor looped gets a harness
+ * hidden by a record. Each line of a variant that is not single-task gets a harness
  * control picking a form too, given its place in the variant (`lineEditor`), the last line both
  * forms and every earlier line the headless one alone. A recipe every variant of which is hidden stays listed, so its variants can
  * be reset. The named single-task lines, whose default holds one headless `<Task Title>` line, are
@@ -372,7 +370,7 @@ export function settingsRecipes(
  * them: each with its lines, their editors and rows, whether it is the recipe's default, and, for a
  * stored one, the variant it was made from while that variant's lines can still be read, Claude
  * Desktop offered by no line editor unless `desktopOffered` is set, and a form offered beside each
- * harness only when `forms` is set and the variant is neither single-task nor looped (`linePlace`).
+ * harness only when `forms` is set and the variant is not single-task (`linePlace`).
  */
 function settingsVariants(
   base: readonly Recipe[],
@@ -404,10 +402,10 @@ function settingsVariants(
 /**
  * The place line `index` of `variant` stands in, for the forms its harness control offers: `last`
  * for the variant's last line and `earlier` for every line before it, and undefined for every line
- * of a single-task variant and of a looped one, whose harness control picks no form.
+ * of a single-task variant, whose harness control picks no form.
  */
 export function linePlace(variant: Variant, index: number): LinePlace | undefined {
-  if (variant.singleTask || variant.looped) {
+  if (variant.singleTask) {
     return undefined;
   }
   return index === variant.lines.length - 1 ? 'last' : 'earlier';
@@ -571,7 +569,7 @@ export function deleteVariant(storeFile: string, base: readonly Recipe[], recipe
  * left as it is and a stored variant named `custom N` (`customVariantName`), made from it and
  * holding the lines, is added after the recipe's others, neither picked nor selected. A named
  * single-task line is a recipe like any other here, so its `custom N` stands under the same line
- * name, and the looped run takes it only once it is picked as the line's default.
+ * name, and becomes the line's default only once it is picked as such.
  */
 function storeLines(store: VariantStore, base: readonly Recipe[], recipe: Recipe, variant: Variant, lines: string[]): void {
   if (variant.stored) {
@@ -633,13 +631,13 @@ export function replaceLineValue(
  * neither opening `codex exec` nor a bare `codex '$gurita:…'`, a line without both `--model` and
  * `--effort`, a shell step), a line the variant lacks, and an offer listing no model, or no effort
  * for Claude Code or Antigravity, are refused, nothing written; a line already on `harness` in the
- * asked form writes nothing. A `form` is refused on a line of a single-task or looped variant, whose
+ * asked form writes nothing. A `form` is refused on a line of a single-task variant, whose
  * form is kept (`linePlace`), on a line in neither form, and the interactive form on a line that is
  * not its variant's last, an earlier line of a chain made headless alone. Onto Claude Desktop, which
  * takes the interactive form alone, only a variant's last line, the one line of a one-line variant
  * included (`linePlace` giving `last`), is rewritten, headless or interactive, a headless one made
  * interactive with its `-p`, model, effort, and bypass flag dropped, while an earlier line of a
- * chain, a single-task line, and a line of a looped recipe are refused, so a pick on a shipped,
+ * chain and a single-task line are refused, so a pick on a shipped,
  * project, or own variant stores the rewritten line as a `custom N` beside it.
  */
 export function replaceLineHarness(
@@ -659,8 +657,8 @@ export function replaceLineHarness(
     throw new VariantEditError(`The ${describe(target)} of the action recipe ${recipe.name} has no line ${index + 1}.`);
   }
   const named = `Line ${index + 1} of the ${describe(target)} of the action recipe ${recipe.name}`;
-  if (harness === 'claude-desktop' && (variant.singleTask || variant.looped)) {
-    throw new VariantEditError(`${named} cannot be switched onto ${harness}: a single-task line and a line of a looped recipe cannot go to Claude Desktop.`);
+  if (harness === 'claude-desktop' && variant.singleTask) {
+    throw new VariantEditError(`${named} cannot be switched onto ${harness}: a single-task line cannot go to Claude Desktop.`);
   }
   if (harness === 'claude-desktop' && linePlace(variant, index) !== 'last') {
     throw new VariantEditError(`${named} cannot be switched onto ${harness}: only a variant's last line can.`);
@@ -671,7 +669,7 @@ export function replaceLineHarness(
   const place = linePlace(variant, index);
   if (harness !== 'claude-desktop' && form !== undefined) {
     if (place === undefined) {
-      throw new VariantEditError(`${named} keeps its form: a single-task line and a line of a looped recipe pick a harness alone.`);
+      throw new VariantEditError(`${named} keeps its form: a single-task line picks a harness alone.`);
     }
     if (form === 'interactive' && place !== 'last') {
       throw new VariantEditError(`${named} cannot be made interactive: only a variant's last line can.`);
@@ -759,8 +757,8 @@ export function resetVariant(storeFile: string, recipeName: string, original: Re
 }
 
 /**
- * One named single-task line as the settings view lists it: the line's name, the one the looped
- * run, the rule file, and the override list use, its single-task variants beneath it, each listed
+ * One named single-task line as the settings view lists it: the line's name, its recipe's, its
+ * single-task variants beneath it, each listed
  * as a recipe's variant is, its `default` and the `custom N` a line edit adds included, the default
  * marked, the variants a hiding record hides, and, where one of its variants is the stored copy a
  * line rename made of another line, that line, which the line's reset shows again.
@@ -769,7 +767,7 @@ export interface SettingsLine {
   /** The line's name, its recipe's `###` heading or the name the store gives it. */
   name: string;
   group: Recipe['group'];
-  /** Its single-task variants in the recipe's order, the default the one the looped run passes as the line's `--line`. */
+  /** Its single-task variants in the recipe's order, the line's default among them. */
   variants: SettingsVariant[];
   /** The shipped and own variants of the line a hiding record hides and no stored copy stands in for, each a reset shows again. */
   hidden: ReadVariantRef[];

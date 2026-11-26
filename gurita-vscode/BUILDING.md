@@ -45,7 +45,7 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   the harnesses it enables and disables, with their model and effort lists, and the variant
   edits it makes, the line editor's harness, model, and effort picks, with the `custom N` variants they
   add and the resets of stored variants, among them, and its single-task line
-  edits, with the looped run's names and the variant a line's **Make default** picks following them, and the side-bar view's
+  edits, with the variant a line's **Make default** picks, and the side-bar view's
   mission rows and their redraws and its two mission-starting rows with their runs and variant
   QuickPick, against a tree stand-in, the mission windows and the Settings window restored
   after a reload, and the check at activation that leaves everything inert on native Windows,

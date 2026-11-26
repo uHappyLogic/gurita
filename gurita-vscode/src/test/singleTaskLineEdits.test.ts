@@ -3,8 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { singleTaskLines } from '../loop';
-import { Recipe, mergeRecipes, overlayVariantStore, parseOwnRecipes, parseShippedRecipes } from '../recipes';
+import { Recipe, defaultVariant, mergeRecipes, overlayVariantStore, parseOwnRecipes, parseShippedRecipes } from '../recipes';
 import {
   VariantEditError,
   VariantTarget,
@@ -55,9 +54,16 @@ function withStore(body: (file: string) => void): void {
   }
 }
 
-/** The named single-task lines over the merged list with the store at `file` laid over it, as the looped run gathers them. */
+/** Each recipe of `recipes` whose default variant is a single-task line, by its name, with that variant's one line, in order. */
+function defaultLines(recipes: readonly Recipe[]): [string, string][] {
+  return recipes
+    .filter((recipe) => defaultVariant(recipe).singleTask)
+    .map((recipe): [string, string] => [recipe.name, defaultVariant(recipe).lines[0]]);
+}
+
+/** The named single-task lines over the merged list with the store at `file` laid over it, each with its default's line. */
 function namedLines(file: string): [string, string][] {
-  return singleTaskLines(overlayVariantStore(base(), readVariantStore(file), file)).map((each): [string, string] => [each.name, each.line]);
+  return defaultLines(overlayVariantStore(base(), readVariantStore(file), file));
 }
 
 test('the settings view lists every named single-task line, shipped and own alike, each with its line editor', () => {
@@ -83,7 +89,7 @@ test('the settings view lists every named single-task line, shipped and own alik
   assert.ok(![CC, AGY, 'My own line'].some((name) => recipes.includes(name)), 'the variant list still leaves the named single-task lines out');
 });
 
-test('a duplicated line shows in singleTaskLines over the merged list under its own name, holding the same line', () => {
+test('a duplicated line shows in the merged list under its own name, holding the same line', () => {
   withStore((file) => {
     duplicateLine(file, base(), CC, SHIPPED_CC, 'Single task (Sonnet)');
     assert.deepStrictEqual(readVariantStore(file).variants, [
@@ -113,7 +119,7 @@ test('a duplicate or a rename to an empty name or one a recipe or line already c
   });
 });
 
-test('a renamed shipped line shows in singleTaskLines under its new name in its place, a reset showing it again', () => {
+test('a renamed shipped line shows in the merged list under its new name in its place, a reset showing it again', () => {
   withStore((file) => {
     renameLine(file, base(), CC, SHIPPED_CC, 'Opus line');
     assert.deepStrictEqual(readVariantStore(file).variants, [
@@ -139,7 +145,7 @@ test('a renamed shipped line shows in singleTaskLines under its new name in its 
   });
 });
 
-test("a line's model or effort change adds custom 1 under the line's name, which the looped run passes once it is made the default", () => {
+test("a line's model or effort change adds custom 1 under the line's name, which is the line's default once it is made so", () => {
   withStore((file) => {
     replaceLineValue(file, base(), CC, SHIPPED_CC, 0, 'model', 'sonnet');
     const changed = CC_LINE.replace('"opus"', '"sonnet"');
@@ -153,10 +159,10 @@ test("a line's model or effort change adds custom 1 under the line's name, which
       'the shipped default stays listed and the default, custom 1 beneath it',
     );
     assert.deepStrictEqual(line.variants[1].from, { name: 'default', origin: 'shipped' }, 'custom 1 can be reset to the default');
-    assert.deepStrictEqual(namedLines(file)[0], [CC, CC_LINE], 'until it is made the default, the looped run passes the default');
+    assert.deepStrictEqual(namedLines(file)[0], [CC, CC_LINE], 'until it is made the default, the default stays the shipped line');
 
     pickDefault(file, base(), CC, line.variants[1]);
-    assert.deepStrictEqual(namedLines(file)[0], [CC, changed], 'made the default, custom 1 is the line the looped run passes under its name');
+    assert.deepStrictEqual(namedLines(file)[0], [CC, changed], "made the default, custom 1 is the line's default under its name");
     line = settingsLines(base(), readVariantStore(file), file).lines[0];
     assert.deepStrictEqual(line.variants.map((each) => each.isDefault), [false, true]);
 
@@ -178,7 +184,7 @@ test("a line's model or effort change adds custom 1 under the line's name, which
   });
 });
 
-test('a deleted line leaves singleTaskLines, a shipped or own one listed for its reset, a stored one leaving the store', () => {
+test('a deleted line leaves the merged list, a shipped or own one listed for its reset, a stored one leaving the store', () => {
   withStore((file) => {
     deleteLine(file, base(), CC, SHIPPED_CC);
     assert.deepStrictEqual(readVariantStore(file).hidden, [{ recipe: CC, name: 'default', origin: 'shipped' }]);
@@ -220,7 +226,7 @@ test("a renamed line's copy is kept in the store's form, and one under a name th
   const store = emptyVariantStore();
   store.variants.push({ recipe: AGY, name: AGY, lines: [CC_LINE], copies: { name: 'default', origin: 'shipped', recipe: CC } });
   assert.deepStrictEqual(
-    singleTaskLines(overlayVariantStore(base(), store, 'x.json')).map((each) => each.name),
+    defaultLines(overlayVariantStore(base(), store, 'x.json')).map((each) => each[0]),
     [CC, AGY, 'My own line'],
     'the shipped line stays, the copy under a held name standing in for nothing',
   );

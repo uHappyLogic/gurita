@@ -102,8 +102,7 @@
 // `<Short Title>. <note>`, an empty one leaves the line as if it held no note, and Escape starts
 // nothing. While a chain started for a mission is running, from its start until its terminal
 // closes, that mission's page draws every action button on it disabled, its recipe buttons, its
-// question card's buttons, its preview's start button, and its New task and Ask in mission context
-// buttons, pulses its
+// question card's buttons, and its New task and Ask in mission context buttons, pulses its
 // workflow diagram's filled block, and shows beneath the diagram the run indicator, saying that the
 // mission is waiting for its run's terminal to close, whose space is reserved while no run is
 // going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
@@ -115,7 +114,7 @@
 // the remembered variant or the default is left out the button stands on the default when it is
 // still listed and otherwise on the first listed variant, the remembered selection kept for when
 // the harness is enabled again. The fixed-name buttons' dropdowns leave such a variant out in the
-// same way, and the looped run's preview, overrides, and lines keep every named single-task line.
+// same way.
 // Outside a local macOS window (`desktopOfferedHere`), Claude Desktop is not offered: a variant
 // with a line opening with `claude-desktop` is left out of the page's lists and the fixed-name
 // buttons' and mission-starting rows' dropdowns as a disabled harness's is, whatever its state.
@@ -135,13 +134,6 @@
 // closes the live missions are re-read and the fresh parse posted to every shown window; when the
 // run was a Define mission run and that re-read lists a mission the live read did not list when the
 // run started, the window of that mission opens by itself, as a click on its row would open it.
-// A click on a looped recipe's button shows that recipe's preview on the
-// page before anything runs: the extension gathers the named single-task lines from the recipes,
-// read afresh, runs the runner's `preview` with them, the mission, and the rule file at the
-// project root as a short-lived child process, and posts what it printed. The person may override
-// any task's line by picking another named single-task line, and starting the run launches the
-// runner's `loop` in the run terminal with every named line and every override, whether or not a
-// task is still unresolved.
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
@@ -168,7 +160,6 @@ import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { MissionDocuments, readMissionDocuments } from './documents';
 import { LiveMission, LiveRead, gitDirectories, projectRoot, readLive } from './live';
-import { PreviewRead, SingleTaskLine, loopArguments, ruleFile, runOverrides, runPreview, singleTaskLines } from './loop';
 import {
   BUTTON_RECIPES,
   PageRecipe,
@@ -208,7 +199,7 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { refuseWhileRunning, runnerFile, runningMissions, showRunTerminal, startAction, startLoop } from './runs';
+import { refuseWhileRunning, runningMissions, showRunTerminal, startAction } from './runs';
 import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
@@ -247,9 +238,7 @@ type PageMessage =
   | { type: 'askButton'; mission: string; variant: string }
   | { type: 'openCommit'; mission: string; hash: string }
   | { type: 'selectButtonVariant'; button: FixedButton; mission: string; variant: string }
-  | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
-  | { type: 'previewLoop'; mission: string; recipe: string; variant: string }
-  | { type: 'startLoop'; mission: string; recipe: string; overrides: Record<string, string> };
+  | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -349,26 +338,7 @@ type WindowMessage =
       type: 'running';
       /** The paths of the missions with a running runner, whose pages are drawn as running. */
       missions: string[];
-    }
-  | {
-      type: 'preview';
-      mission: string;
-      recipe: string;
-      /** The looped recipe's lines as written, the slot line last. */
-      lines: string[];
-      /** The named single-task lines' names, the choices an override picks from. */
-      names: string[];
-      result: PreviewRead;
-    }
-  | { type: 'loopStarted'; mission: string };
-
-/** What a mission's latest preview ran with, which starting its run passes on unchanged. */
-interface HeldPreview {
-  root: string;
-  recipe: string;
-  recipeLines: string[];
-  lines: SingleTaskLine[];
-}
+    };
 
 /**
  * What the latest answer posted to one mission window, its mission's page: the project root, the
@@ -432,9 +402,6 @@ let reads = 0;
 
 /** The number of the latest full re-read that settled, so a ready message knows whether one is still under way. */
 let settled = 0;
-
-/** Each mission's latest preview, by the mission's path. */
-const previews = new Map<string, HeldPreview>();
 
 /** What is called after every re-read the session's live read keeps, a full one or a burst's. */
 const readListeners: (() => void)[] = [];
@@ -748,10 +715,6 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         void selectButtonVariant(context, win, message.button, message.mission, message.variant);
       } else if (message?.type === 'selectAlternativeVariant') {
         void selectAlternativeVariant(context, win, message.mission, message.question, message.alternative, message.variant);
-      } else if (message?.type === 'previewLoop') {
-        void previewLoop(context, win, message.mission, message.recipe, message.variant);
-      } else if (message?.type === 'startLoop') {
-        runLoop(context, win, message.mission, message.recipe, message.overrides);
       }
     },
     undefined,
@@ -770,7 +733,6 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
     () => {
       if (windows.get(mission) === win) {
         windows.delete(mission);
-        previews.delete(mission);
       }
     },
     undefined,
@@ -1277,13 +1239,12 @@ function alternativeButtons(
  * The mission window `win`'s message for what `shown` holds: its mission's page, carrying the recipe
  * list it shows for the step its diagram fills, noted as what the latest answer posted to that
  * window; or, when `shown` does not list the mission, the notice that it is no longer live, noting
- * that nothing is posted and dropping the mission's held preview.
+ * that nothing is posted.
  */
 function publish(context: vscode.ExtensionContext, shown: Current, win: MissionWindow): WindowMessage {
   const mission = shown.live.find((each) => each.path === win.mission);
   if (mission === undefined) {
     win.posted = undefined;
-    previews.delete(win.mission);
     return { type: 'notLive', path: win.mission };
   }
   const selections = liveSelections(context, shown.live, shown.recipes);
@@ -1457,101 +1418,6 @@ async function post(target: vscode.WebviewPanel, message: WindowMessage): Promis
     await target.webview.postMessage(message);
   } catch {
     // The panel was closed; there is no page left to answer.
-  }
-}
-
-/**
- * Shows the preview of the variant named `variant` of the looped recipe named `recipe`, as the
- * latest answer listed it, selected, on the page of the mission window `win`, for its mission: the
- * recipes read afresh, the named single-task lines gathered from them, and the runner's `preview`
- * run with those lines, the mission, and the rule file, its print posted to the window's page. A
- * mission the window does not show, a recipe or variant the latest answer did not list so on its
- * page, or a mission with a running chain, runs nothing.
- */
-async function previewLoop(
-  context: vscode.ExtensionContext,
-  win: MissionWindow,
-  mission: string,
-  recipe: string,
-  variant: unknown,
-): Promise<void> {
-  const posted = postedFor(win, mission);
-  const listed = postedEntry(win, mission, recipe, variant);
-  if (posted === undefined || listed === undefined || listed.kind !== 'looped') {
-    return;
-  }
-  if (refuseWhileRunning(mission)) {
-    return;
-  }
-  const target = win.panel;
-  const root = posted.root;
-  let recipes: Recipe[];
-  let disabled: Harness[];
-  try {
-    recipes = readAllRecipes(context, root);
-    disabled = readDisabled();
-  } catch (error) {
-    previews.delete(mission);
-    const cause = `The actions could not be read: ${error instanceof Error ? error.message : String(error)}`;
-    await post(target, { type: 'preview', mission, recipe, lines: listed.lines, names: [], result: { state: 'failed', cause } });
-    return;
-  }
-  const looped = pageRecipes(recipes, PAGE_PLACEHOLDERS, new Map([[recipe, selectedChoice(listed).name]]), disabled).find(
-    (entry) => entry.name === recipe && entry.kind === 'looped' && selectedChoice(entry).name === selectedChoice(listed).name,
-  );
-  if (looped === undefined) {
-    previews.delete(mission);
-    const cause = `No looped variant named ${selectedChoice(listed).name} of the action ${recipe} could be read.`;
-    await post(target, { type: 'preview', mission, recipe, lines: listed.lines, names: [], result: { state: 'failed', cause } });
-    return;
-  }
-  const lines = singleTaskLines(recipes);
-  const result = await runPreview(runnerFile(context), root, mission, lines);
-  if (result.state === 'read') {
-    previews.set(mission, { root, recipe, recipeLines: looped.lines, lines });
-  } else {
-    previews.delete(mission);
-  }
-  await post(target, { type: 'preview', mission, recipe, lines: looped.lines, names: lines.map((line) => line.name), result });
-}
-
-/**
- * Starts the looped run of the recipe named `recipe` for the mission of the mission window `win`,
- * with the named single-task lines and the looped recipe's lines its latest preview ran with and
- * every override the person picked, whether or not a task is still unresolved. A mission the window
- * does not show, or one with no preview of that recipe, starts nothing, and a mission with a running
- * chain is refused as any click is.
- */
-function runLoop(
-  context: vscode.ExtensionContext,
-  win: MissionWindow,
-  mission: string,
-  recipe: string,
-  overrides: unknown,
-): void {
-  const held = previews.get(mission);
-  if (postedFor(win, mission) === undefined || held === undefined || held.recipe !== recipe) {
-    return;
-  }
-  const picked: Record<string, string> = {};
-  if (typeof overrides === 'object' && overrides !== null) {
-    for (const [title, name] of Object.entries(overrides)) {
-      if (typeof name === 'string') {
-        picked[title] = name;
-      }
-    }
-  }
-  const args = loopArguments(
-    runnerFile(context),
-    mission,
-    ruleFile(held.root),
-    held.lines,
-    runOverrides(picked, held.lines),
-    held.recipeLines,
-  );
-  if (startLoop(held.root, mission, recipe, args)) {
-    previews.delete(mission);
-    void post(win.panel, { type: 'loopStarted', mission });
   }
 }
 
@@ -2129,11 +1995,6 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   button.recipe .recipe-variant-origin, button.action .recipe-variant-origin { display: block; font-size: 0.8em; font-style: italic; opacity: 0.7; }
   .alternative-actions button.action .recipe-variant-origin { display: inline; margin-left: 0.5em; }
   .recipe-unknown { border: 1px dashed var(--vscode-inputValidation-warningBorder); padding: 0.3em 0.9em; opacity: 0.85; }
-  .preview { border-top: 1px solid var(--vscode-panel-border); margin-top: 1em; }
-  .preview-tasks { border-collapse: collapse; margin: 0.5em 0; width: 100%; }
-  .preview-tasks th, .preview-tasks td { text-align: left; padding: 0.25em 0.8em 0.25em 0; vertical-align: top; }
-  .preview-tasks tr.unresolved td:nth-child(2) { color: var(--vscode-errorForeground); }
-  .preview-tasks select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border); font: inherit; }
   .input-panel { display: flex; flex-direction: column; gap: 0.5em; margin: 1em 0; }
   .input-panel .input-prompt { margin: 0; }
   .input-panel textarea.input-value { box-sizing: border-box; width: 100%; min-height: 12em; resize: vertical; padding: 0.4em; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); }

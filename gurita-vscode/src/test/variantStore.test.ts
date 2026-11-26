@@ -3,7 +3,6 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { singleTaskLines } from '../loop';
 import {
   Recipe,
   buttonRecipe,
@@ -180,7 +179,7 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
   const recipes = readRecipes(SHIPPED, OWN, STORE);
   assert.deepStrictEqual(outline(recipes), [
     ['shipped', 'Chain', [['default', 'shipped'], ['Chain on Sonnet', 'stored']]],
-    ['shipped', 'Loop', [['default', 'shipped'], ['Copy of a variant no file holds', 'stored']]],
+    ['shipped', 'Shell steps', [['default', 'shipped'], ['Copy of a variant no file holds', 'stored']]],
     ['shipped', 'Single task (Claude Code)', [['default', 'shipped']]],
     ['shipped', 'Interactive task line', [['default', 'shipped']]],
     ['shipped', 'answer-open-question', [['default', 'shipped'], ['Answer on Sonnet', 'stored']]],
@@ -217,8 +216,6 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
 
 test('a stored variant is classified by its lines as any variant is', () => {
   const recipes = readRecipes(SHIPPED, OWN, STORE);
-  const loopCopy = byName(recipes, 'Loop').variants[1];
-  assert.strictEqual(loopCopy.looped, true);
   const single = byName(recipes, 'Single task (Sonnet)').variants[0];
   assert.strictEqual(single.singleTask, true);
   assert.deepStrictEqual(single.knownPlaceholders, ['path', 'Task Title']);
@@ -235,9 +232,9 @@ test("a recipe's default is its picked variant, the copy standing in for a picke
   assert.deepStrictEqual(defaults('answer-open-question'), ['Answer on Sonnet', 'stored']);
   assert.deepStrictEqual(defaults('Fenced heading'), ['default', 'shipped'], 'a pick naming no listed variant falls back to the first');
   assert.deepStrictEqual(defaults('Block before variants'), ['Only variant', 'shipped']);
-  assert.deepStrictEqual(defaults('Loop'), ['default', 'shipped'], 'with no pick the first variant in order');
+  assert.deepStrictEqual(defaults('Shell steps'), ['default', 'shipped'], 'with no pick the first variant in order');
   assert.deepStrictEqual(byName(recipes, 'Chain').picked, { name: 'Chain on Sonnet', origin: 'stored' });
-  assert.strictEqual(byName(recipes, 'Loop').picked, undefined);
+  assert.strictEqual(byName(recipes, 'Shell steps').picked, undefined);
 });
 
 test('the default is worked out afresh at each read and never written', () => {
@@ -256,7 +253,7 @@ test('the default is worked out afresh at each read and never written', () => {
   }
 });
 
-test("the page's button, the fixed-name buttons, and the named single-task lines take the default", () => {
+test("the page's button and the fixed-name buttons take the default", () => {
   const recipes = readRecipes(SHIPPED, OWN, STORE);
   const chain = pageRecipes(recipes, ['path']).find((entry) => entry.name === 'Chain');
   assert.ok(chain && chain.kind === 'runnable');
@@ -265,10 +262,6 @@ test("the page's button, the fixed-name buttons, and the named single-task lines
   assert.ok(button.state === 'found');
   assert.strictEqual(button.variant.name, 'Answer on Sonnet');
   assert.deepStrictEqual(button.variant.lines, ['claude -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --model "sonnet";']);
-  assert.deepStrictEqual(
-    singleTaskLines(recipes).map((line) => line.name),
-    ['Single task (Claude Code)', 'Single task (Antigravity)', 'Single task (Sonnet)'],
-  );
 });
 
 test('readRecipes with a missing or empty store reads as without one', () => {

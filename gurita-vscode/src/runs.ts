@@ -10,16 +10,13 @@
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
 // forward without taking the focus. A run a mission-starting row
-// starts belongs to no mission and is refused for none. A looped run is started the same way, its
-// arguments the runner's `loop` command line, the runner filling the loop's values itself. The
-// extension learns that a run ended when its terminal closes, and then re-reads the live missions;
-// a Define mission run's starter is told of that close first, so the re-read can open the window of
-// the mission the run defined.
+// starts belongs to no mission and is refused for none. The extension learns that a run ended
+// when its terminal closes, and then re-reads the live missions; a Define mission run's starter is
+// told of that close first, so the re-read can open the window of the mission the run defined.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
-// runner's `--close-when-finished`, so a chain that ran all its lines and a loop that ends with no
-// task remaining exit after their report and their terminal closes by itself; a run that stopped
-// still waits for a keypress.
+// runner's `--close-when-finished`, so a chain that ran all its lines exits after its report and
+// its terminal closes by itself; a run that stopped still waits for a keypress.
 // An action whose variant ends in a line opening with `claude-desktop` does not run that line:
 // `startAction`, through which every action that starts a chain goes, sends it to Claude Desktop
 // instead (`desktop.ts`), its prompt built with the typed values written in and carried in the
@@ -301,20 +298,6 @@ export async function startAction(
 /** The bundled runner's path. */
 export function runnerFile(context: vscode.ExtensionContext): string {
   return context.asAbsolutePath(RUNNER_FILE);
-}
-
-/**
- * Starts the runner's `loop` for the mission at `mission`, unless a run for that mission is
- * running, `args` the runner's whole argument list, its file first. The loop fills `<path>` and
- * `<Task Title>` itself, so the terminal's environment carries no session variable of the
- * extension's. Returns whether the run started.
- */
-export function startLoop(root: string, mission: string, recipe: string, args: readonly string[]): boolean {
-  if (refuseWhileRunning(mission)) {
-    return false;
-  }
-  launch(root, mission, recipe, [...args], {});
-  return true;
 }
 
 function launch(

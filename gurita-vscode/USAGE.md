@@ -1,7 +1,7 @@
 # Using Gurita for VS Code
 
 This is the reference for the installed extension: its side-bar view, the mission windows, the
-Settings window, the recipes, the looped task run, the runner, and sending an action to Claude
+Settings window, the recipes, the runner, and sending an action to Claude
 Desktop. What the extension needs and
 how to install it are in [`README.md`](README.md), the page the listings show.
 
@@ -113,7 +113,7 @@ above the mission rows.
   per project as a map from recipe name to variant name, and starts no run; dismissing the
   QuickPick changes nothing. The row shows the pick at once.
 - The QuickPick offers only the variants the row can run, so a variant holding a placeholder the
-  row has no value for, a looped variant, one of no line, and one with a line on a disabled
+  row has no value for, one of no line, and one with a line on a disabled
   harness are left out. A row whose every variant is left out reads `no variant enabled`,
   and one whose recipe cannot be read or run reads `cannot run`, each with the cause in its hover
   text and told in an error notification on a click or on the action.
@@ -348,8 +348,8 @@ place in the list.
 Every push button a mission window draws has one look: the theme's primary button colour, the
 one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
 colour, or its foreground colour where the theme sets none, so each button stands out against the
-page and its own fill alike. That covers the recipe buttons, **Start run**, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, **First**, **Previous**, **Next**, and **Close preview**, and in the Settings
+page and its own fill alike. That covers the recipe buttons, the question card's
+**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
 **Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**) and **Check
 again**. A disabled button is drawn faded. The two pane headers, the links of a card's
@@ -372,7 +372,7 @@ empty. A click
 on a recipe button starts its run at once in a terminal; every recipe button shows its lines,
 placeholders included, before you click. While a run started for a mission is going, until its
 terminal closes, that mission's page shows it: every action button on the page (the recipe
-buttons, the buttons on the question card and its alternatives, a preview's **Start run**,
+buttons, the buttons on the question card and its alternatives,
 **New task**, and **Ask in mission context**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
 indicator says that the mission is waiting for its run's terminal to close. The indicator's space
 is kept on the page whether or not a run is going, so its showing and hiding moves none of the
@@ -556,8 +556,8 @@ it afresh, and so does the end of an install or update run.
 Neither **Refresh** nor any re-read runs it; a restart or a window reload ends the session, so the
 check runs again on the view's next first showing. A failed check is shown here and, for the
 harnesses that count, by the side-bar view's plugin notice row (see The plugin notice row above),
-and nowhere else. The mission pages still draw every variant,
-the buttons that run a recipe of a fixed name, and the looped run exactly as they would if every
+and nowhere else. The mission pages still draw every variant and
+the buttons that run a recipe of a fixed name exactly as they would if every
 check passed, and a click runs the lines as written. When the check cannot run at all, the window
 shows one line saying so, with the cause beneath it.
 
@@ -644,9 +644,7 @@ mission** rows leave such a variant out of their QuickPick the same way, and a r
 variant reads `no variant enabled`. In a window where Claude Desktop is not offered, any but a
 local macOS one, a variant with a line opening with `claude-desktop` is left out the same way
 whatever Claude Desktop's state, its remembered selection kept and coming back in a local macOS
-window. The looped run is untouched: its preview's override
-list offers every named single-task line, the rule file chooses among all of them, and every one
-is passed to the runner.
+window.
 
 ### Model and effort lists
 
@@ -755,7 +753,7 @@ recipe file:
   variant.
 - **Make default**, on every variant but the default, picks it as the recipe's default, the
   variant a mission page's dropdown, or the dropdown beside a fixed-name button, stands on while no
-  selection is remembered for the recipe, and the one the looped run's single-task lines run.
+  selection is remembered for the recipe.
 - **Reset**, on a stored variant, a duplicate, a `custom N`, or a stored copy alike, returns its
   lines to those of the variant it was made from, as that variant's file or the store holds them
   now, and keeps its name, its place, and its entry in the store; a stored variant whose source is
@@ -777,8 +775,8 @@ Beneath each variant stands its line editor, one row per line. A line of a known
 `claude -p "/gurita:specify-mission-starting-state --mission <path>" …` line), with an
 `interactive` mark beside it when the line is not headless (when it carries the `# interactive`
 mark), and the line as written in its hover text; on the right of the row stand its harness
-(Claude Code, Antigravity, Codex, or Claude Desktop) and then its dropdowns. Every other line, a shell step,
-the slot line `<single-task line>`, or a command the extension does not know, is drawn as its
+(Claude Code, Antigravity, Codex, or Claude Desktop) and then its dropdowns. Every other line, a shell step
+or a command the extension does not know, is drawn as its
 text. A `claude` or `agy` line carrying both `--model` and `--effort` gets a model dropdown and an
 effort dropdown, and its harness is a dropdown too, standing on the entry the line runs on (on a
 line drawn as its text, it stands before the model dropdown), headless and interactive lines
@@ -813,8 +811,8 @@ interactive form. The entries a line is offered follow where it stands in its va
   alone and its interactive last line all six and Claude Desktop, and `Finish mission`'s one
   headless line and both `Execute tasks` variants' one interactive line each all six and Claude
   Desktop.
-- On a line of a looped recipe, on a line in neither form (an unmarked `claude "…"` line, or a
-  `-p` line carrying the `# interactive` mark), and on every line under **Single-task lines** (see
+- On a line in neither form (an unmarked `claude "…"` line, or a
+  `-p` line carrying the `# interactive` mark) and on every line under **Single-task lines** (see
   below), the dropdown picks a harness alone: its entries are
   `Claude Code`, `Antigravity`, and `Codex`, by their bare names, a pick keeps the line's form,
   and Claude Desktop is never among them.
@@ -854,7 +852,7 @@ writes
 and `Claude Code` on that line writes the shipped line back, while `Antigravity` on the shipped
 `Execute tasks` line makes it a headless `agy -p` line. An interactive pick on a line that is not
 its variant's last is refused, `… cannot be made interactive: only a variant's last line can.`, and
-so is a form on a single-task line or a line of a looped recipe, each writing nothing.
+so is a form on a single-task line, each writing nothing.
 
 A headless line switched to `Codex` is written in the form Codex runs a skill in, `codex exec`
 with the skill named as `$gurita:` in a single-quoted prompt:
@@ -889,13 +887,13 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
-headless or interactive, of a variant that is neither a single-task line nor a looped recipe: the
+headless or interactive, of a variant that is not a single-task line: the
 one line of any one-line variant and the last line of any chain. Among the shipped recipes that is
 seventeen lines: the one line of `Finish mission`, of both `Execute tasks` variants, and of each of
 the nine button recipes, and the last line of `First run`,
 `Approve all standing recommendations and review again`, `Prepare tasks`, and both
-`Prepare and Execute tasks` variants. No earlier line of a chain, no single-task line, no line of a
-looped recipe, and no line in neither form is offered it, and a pick of it there is refused and
+`Prepare and Execute tasks` variants. No earlier line of a chain, no single-task line,
+and no line in neither form is offered it, and a pick of it there is refused and
 writes nothing, as is a pick of Claude Desktop headless: Claude Desktop takes the interactive form
 alone. A line set to go to Claude Desktop opens with the word `claude-desktop`, which names no CLI,
 and keeps its quoted prompt, its other words, and the trailing `# interactive` mark, a headless
@@ -938,16 +936,17 @@ and on the mission pages.
 
 ### Single-task lines
 
-Under **Single-task lines** the window lists the named single-task lines the looped run takes,
-read afresh every time the window opens: the shipped ones and those of the project's and your own
-recipe files alike,
-in the order the looped run's preview offers them, with the lines only your store holds last.
-Each line is headed by its name, the one `task_line_rules.txt` and the preview's override list use,
+Under **Single-task lines** the window lists the named single-task lines, every recipe whose
+default variant holds exactly one headless line with `<Task Title>`, read afresh every time the
+window opens: the shipped ones and those of the project's and your own recipe files alike, in the
+recipe list's order, with the lines only your store holds last. No mission page lists them, since
+a page holds no value for `<Task Title>`, and no run the extension starts runs them.
+Each line is headed by its name, its `###` heading or the name the window gave it,
 and beneath it stand its variants: its `default` (the one variant of a line of one block, as every
 shipped line is), any variant of your own recipe file joining a shipped line of the same name, and
 the `custom N` variants and duplicates you add, each shown as a recipe's variant is under
 **Variants**: its name, its line in the name's hover text, where it comes from, **Default** on the
-variant the looped run takes, and its line editor, so a line running a `gurita:` skill is drawn as
+line's default variant, and its line editor, so a line running a `gurita:` skill is drawn as
 that skill's name (`complete-task`) with its harness on the right, and a line carrying both
 `--model` and `--effort` gets its harness, model, and effort dropdowns. Every variant has the
 controls a recipe's variant has, carried out in `~/.gurita/variants.json` and never in the shipped
@@ -956,15 +955,14 @@ file or your own recipe file:
 - A pick in a variant's harness, model, or effort dropdown works as it does on any recipe's
   variant: on a shipped line or one of your own, `default` included, the variant is left untouched
   and a stored `custom N` holding the changed line is added beneath it under the same line name,
-  neither made the default nor run until you make it so; on a stored variant the line is changed in
+  not made the default until you make it so; on a stored variant the line is changed in
   place. A line rewritten onto the other harness stays a single-task variant of the same line.
   The harness dropdown here picks a harness alone, offering `Claude Code`, `Antigravity`, and
   `Codex` by their bare names and never an interactive entry or Claude Desktop, so a pick keeps
-  the line headless and the looped run runs it in its terminal as before.
-- **Make default**, on every variant but the default, decides which variant the looped run passes
-  as that line's `--line`, under the line's name, so a rule naming the line runs the variant you
-  made the default; deleting the picked default drops the pick, and the line falls back to its
-  first variant.
+  the line headless.
+- **Make default**, on every variant but the default, picks it as the line's default, under the
+  line's name; deleting the picked default drops the pick, and the line falls back to its first
+  variant.
 - **Duplicate**, **Rename**, **Delete**, and **Reset** on a variant work as under **Variants**: a
   duplicate is a further variant of the same line, a rename names the variant within the line and
   leaves the line's name alone, a deleted shipped or own variant is listed as **Deleted** with a
@@ -972,7 +970,7 @@ file or your own recipe file:
   it was made from.
 
 The line's own heading keeps its own **Duplicate**, **Rename**, and **Delete**, acting on the line
-as the looped run takes it, its default:
+as its default holds it:
 
 - **Duplicate** asks for the new line's name and adds a stored line of that name holding the same
   line, listed after the others.
@@ -987,11 +985,8 @@ as the looped run takes it, its default:
 
 A line's name is asked for in VS Code's own input box, which refuses an empty name and one any
 recipe or line already carries (a variant's name, as under **Variants**, only one another variant
-of the same line carries), since the looped run, the rule file, and the preview's override list name a
-line by it alone. A stored line reaches the recipe list under its name exactly as a written one
-does, so the looped run passes it as one `--line`, the rule file can name it, and the override
-list offers it; the runner and the rule file are unchanged. A rule naming a line you renamed or
-deleted leaves its task unresolved in the preview until you change the rule or reset the line.
+of the same line carries), since a line is named by it alone. A stored line reaches the recipe
+list under its name exactly as a written one does.
 
 ## Recipes
 
@@ -1031,9 +1026,8 @@ the first sub-heading included in none; a sub-heading with no fence beneath it i
 line, and of a variant name repeated within one recipe only the first is read. Headings inside a fence are lines, not headings. The
 extension reads recipes from three files, the shipped file, the project's file, and your own file
 (see The project's recipe file below), and reads all three in this same form. A recipe's default is the variant picked for it in the Settings window (see Variants
-above), and while none is picked its first variant: the looped run's named single-task lines run
-the default, and the recipe button on a mission's page and each button that runs a recipe by its
-fixed name run the variant selected in the dropdown beside it, the default until you select
+above), and while none is picked its first variant: the recipe button on a mission's page and each
+button that runs a recipe by its fixed name run the variant selected in the dropdown beside it, the default until you select
 another (see The recipes a page lists and The buttons that run a recipe by its fixed name).
 
 ### The stage line
@@ -1169,7 +1163,7 @@ recipe's variants, drawn as its arrow alone and listing, opened, the variants in
 order, each by its bare name with no mark for your own. Every **Answer with this alternative**
 button has such a dropdown of its own beside it, one per alternative on the card, so each
 alternative's button carries its own variant choice and no dropdown is shared between them. The
-dropdown offers only the variants the button can run: a variant holding a placeholder the button has no value for, a looped variant,
+dropdown offers only the variants the button can run: a variant holding a placeholder the button has no value for,
 one of no line, and one with at least one line on a disabled harness are left out of it.
 
 The dropdown stands on the variant selected, and the button's label, its hover text, and a click
@@ -1272,9 +1266,7 @@ questions lacking alternatives or a pick, and `First run` alone on a fresh missi
 question; one filling **additional review round** lists
 `Approve all standing recommendations and review again` alone; one
 filling **execute tasks** lists `Execute tasks`; and one filling **finish** lists
-`Finish mission`. No shipped recipe is looped, so the looped task run is reached through a recipe
-of your own whose last line is the slot line `<single-task line>` (see the looped task run
-below), and no shipped recipe declares **follow up tasks**. Besides the chains, the file carries the following,
+`Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file carries the following,
 none of which declares a step and each of which is one block:
 
 - The nine button recipes, each one `claude` line named by the skill it invokes:
@@ -1306,7 +1298,7 @@ above).
 
 A project can carry recipes of its own, shared by everyone who works on it, in one Markdown file
 under the fixed name `gurita_recipes.md`, directly in the project root, the top level of the git
-work tree the extension reads its missions from (beside `task_line_rules.txt`). No setting names
+work tree the extension reads its missions from. No setting names
 it, and when the file is absent the project simply has no recipes.
 
 The file is a flat list of `###` recipes in the form above, read exactly as your own recipe file
@@ -1375,7 +1367,7 @@ and `<note>`.
 built with it dropped, together with the `. ` written directly before it, so the line reads as if
 it held no note. A mission page fills `<path>`; a
 variant holding any other known placeholder is left off the page's list, a recipe every variant
-of which is left off is not listed, and the recipe stays reachable by name for the button or loop
+of which is left off is not listed, and the recipe stays reachable by name for the button
 that fills it. A variant
 holding a placeholder name the extension does not know is shown, while selected, as a non-runnable
 entry naming that placeholder and the file it came from.
@@ -1387,57 +1379,6 @@ with spaces turned into underscores: `GURITA_PATH`, `GURITA_TASK_TITLE`, `GURITA
 `GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, and `GURITA_NOTE`. A shell step
 in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 
-## The looped task run and the rule file
-
-The shipped file holds no looped recipe: you write one in your own recipe file, for instance
-
-````
-### Execute tasks one at a time
-Stage: execute tasks
-```
-<single-task line>
-```
-````
-
-A click on a looped recipe (one whose last line is the slot line `<single-task line>`) runs
-nothing yet: it shows a preview on the mission's page listing each remaining task with the
-single-task line the rule file gives it. Every recipe whose default variant holds exactly one
-headless line with `<Task Title>`, shipped, your own, or stored in the Settings window, counts as a
-named single-task line, named by its `###` heading or the name the Settings window gave it. In the
-preview you may
-override any task's line by picking another named line. **Start run** then starts the loop,
-which before each task re-reads the top remaining heading of `TASKS_TODO.md`, runs the recipe's
-lines with that task's line in the slot, goes on only when the line read from the single-task
-line's print, as any headless line's is read, is `Task completed.`, and stops, without running it, at the first task left unresolved, a task added
-after the run started included.
-
-The rule file is `task_line_rules.txt`, directly in the project root, at a fixed path no setting
-moves. It is plain UTF-8 text, one rule per line:
-
-```
-<pattern> -> <single-task line name>
-```
-
-- The line is split at its last ` -> `, so a pattern may hold the arrow; the name is the
-  single-task line's `###` heading exactly.
-- Each pattern is a Python regular expression, applied with `re.search`, case-insensitively, to
-  the task's title and brief joined by a newline. The first matching rule in file order wins.
-- The one line whose pattern is a bare `*` is the default, naming the line for every task no
-  rule matches; a second `*` line is refused.
-- Blank lines and lines opening with `#` are skipped.
-
-A missing rule file holds no rule and no default: the preview says so, naming the path it looked
-for, and lists every task as unresolved. A rule file that cannot be read as rules is refused
-whole: the preview shows each unreadable line's number and reason and lists every task as
-unresolved. Either way you can override tasks by hand and start the run, which stops at the first
-task carrying no override.
-
-The Gurita repository tracks its own rule file, `task_line_rules.txt` at its root, which shows
-the form at work: tasks whose title or
-brief names `core/tools/`, a `.py` file, a test, a parser, or the runner go to
-`Single task with Opus xHigh (Claude Code)`, and every other task to the default,
-`Single task with Opus High (Claude Code)`.
-
 ## The runner
 
 Every run is the bundled `runner.py`, started with `python3` as the run terminal's own process at
@@ -1447,7 +1388,7 @@ action to Claude Desktop below). It composes the chain into one script and runs 
 the shell `$SHELL` names as an interactive shell (so it reads `~/.zshrc` or `~/.bashrc`), or
 `/bin/sh` with no startup files when `$SHELL` is unset or names a shell outside the sh, bash, zsh
 family. Before each line it prints a marker naming the line's number, the total, and its text,
-such as `Step 3 of 4: claude -p ...`, in a chain and in each task's run of a looped run alike.
+such as `Step 3 of 4: claude -p ...`.
 The marker shows every session-variable reference in the line, such as `${GURITA_PATH}` or
 `${GURITA_TASK_TITLE}`, as its value, so it names the real mission path and task title; nothing
 else in the line is expanded, and the line that runs keeps its references as written. The marker
@@ -1463,15 +1404,13 @@ and their arguments.
 ### Closing a finished run's terminal
 
 The user setting `gurita.autoCloseFinishedRuns`, on unless you turn it off, closes a run's
-terminal by itself once the run finishes: a chain that ran all its lines, and a looped task run
-that ends on `Loop finished: no task remains`, print their report and exit without waiting, so
-the terminal closes and the mission's page is usable again at once. A run that stopped still
-prints `Press any key to close this terminal.` and waits for a keypress, so you can read why: a
-chain that stopped or ended early, and a looped run that stopped on an unresolved assignment, on a
-task that did not end on `Task completed.`, or on a task list it could not read. With the setting
-off, every run waits for a keypress, finished or stopped, and its terminal closes once you
+terminal by itself once the run finishes: a chain that ran all its lines prints its report and
+exits without waiting, so the terminal closes and the mission's page is usable again at once. A
+run that stopped, a chain that stopped or ended early, still prints
+`Press any key to close this terminal.` and waits for a keypress, so you can read why. With the
+setting off, every run waits for a keypress, finished or stopped, and its terminal closes once you
 dismiss it. The setting is read each time a run starts, and the extension passes it to the runner
-as the option `--close-when-finished` of its `chain` and `loop` commands.
+as the option `--close-when-finished` of its `chain` command.
 
 ### The finished file
 
@@ -1498,9 +1437,8 @@ mission page's action list, such as `First run`, `Execute tasks`, or `Finish mis
 **Answer**, and **Answer with this alternative** on the question card, **New task** and **Ask in
 mission context** on a mission's page, the side-bar view's **New mission** and **Define mission**
 rows and its bootstrap offer row, and **Capture principles** on a finished mission's window. Every
-other variant runs in a terminal as before. The single-task lines and the looped task run are
-unchanged: no single-task line and no line of a looped recipe is offered Claude Desktop, so the
-looped run runs every line in its terminal. Claude Desktop is offered only in a local macOS window:
+other variant runs in a terminal as before. No single-task line is offered Claude Desktop.
+Claude Desktop is offered only in a local macOS window:
 in any other window no such variant is listed or selectable, and a click naming one sends nothing
 and starts no run.
 

@@ -12,7 +12,6 @@ import {
   setHarnessEnabled,
   withHarnessEnabled,
 } from '../harnessSettings';
-import { singleTaskLines } from '../loop';
 import { BUTTON_RECIPES, Recipe, buttonRecipe, pageRecipes, parseShippedRecipes } from '../recipes';
 import { VariantStoreError, emptyVariantStore, parseVariantStore, readVariantStore } from '../variantStore';
 
@@ -224,7 +223,7 @@ test('a left-out remembered variant or default gives way to the default when sti
   assert.deepStrictEqual(listed([], [['Review', 'Mixed']], picked('Antigravity'))[0], ['Review', ['Claude Code', 'Antigravity', 'Mixed'], 'Mixed'], 'enabled again, the remembered selection comes back');
 });
 
-test("disabling leaves a fixed-name button's variants on that harness out of its dropdown, a button so left with none standing with no variant, and the named single-task lines as they are", () => {
+test("disabling leaves a fixed-name button's variants on that harness out of its dropdown, a button so left with none standing with no variant", () => {
   const button = buttonRecipe(recipes(), BUTTON_RECIPES.answerQuestion, ['path', 'Short Title', 'answer text']);
   assert.ok(button.state === 'found');
   assert.match(button.variant.lines[0], /^agy /, 'with every harness enabled the button offers its Antigravity line');
@@ -233,10 +232,6 @@ test("disabling leaves a fixed-name button's variants on that harness out of its
   assert.ok(left.state === 'disabled', 'its one variant on a disabled harness leaves the button with none');
   assert.strictEqual(left.recipe.name, BUTTON_RECIPES.answerQuestion);
   assert.match(left.cause, /disabled harness/);
-  assert.deepStrictEqual(
-    singleTaskLines(recipes()).map((line) => line.name),
-    ['Single task (Claude Code)', 'Single task (Antigravity)'],
-  );
 });
 
 test("a fixed-name button's dropdown stands on the remembered variant, else the default, else the first offered, and offers only the variants it can run", () => {

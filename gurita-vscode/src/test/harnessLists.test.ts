@@ -21,13 +21,12 @@ import { VariantStoreError, emptyVariantStore, parseVariantStore, readVariantSto
 const FILE = '/home/someone/.gurita/variants.json';
 const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
 
-/** Lines on each harness, a shell step, the slot line, and a command the extension does not know. */
+/** Lines on each harness, a shell step, and a command the extension does not know. */
 const LINES = [
   'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;',
   'echo between;',
   'agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;',
   'claude -p "/gurita:derive-tasks --mission <path>" --model "opus" --effort high;',
-  '<single-task line>',
   "codex exec '$gurita:complete-task --mission <path>' -m gpt-5.5 -c model_reasoning_effort=xhigh;",
   'codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5-mini --effort max;',
   "codex exec '$gurita:derive-tasks --mission <path>' --config model_reasoning_effort=medium;",

@@ -86,7 +86,7 @@ test("every shipped variant of one line, headless or interactive, set to go to C
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const sent: string[] = [];
   for (const variant of recipes.flatMap((recipe) => recipe.variants)) {
-    if (variant.lines.length !== 1 || variant.singleTask || variant.looped) {
+    if (variant.lines.length !== 1 || variant.singleTask) {
       continue;
     }
     const line = rewriteHarness(variant.lines[0], 'claude-desktop', { models: [], efforts: [] });
@@ -191,7 +191,7 @@ test("every shipped chain's last line, set to go to Claude Desktop, goes to it w
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const sent: string[] = [];
   for (const variant of recipes.flatMap((recipe) => recipe.variants)) {
-    if (variant.lines.length < 2 || variant.singleTask || variant.looped) {
+    if (variant.lines.length < 2 || variant.singleTask) {
       continue;
     }
     const last = rewriteHarness(variant.lines[variant.lines.length - 1], 'claude-desktop', { models: [], efforts: [] });

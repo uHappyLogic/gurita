@@ -85,11 +85,10 @@
 // shown as its text, read-only; one of these lines, headless or interactive, a Codex one opening
 // `codex exec` or a bare `codex '$gurita:…'`, gets a harness dropdown offering Claude Code,
 // Antigravity, and Codex, Claude Desktop after them on a variant's last line, headless or
-// interactive, the one line of a one-line variant included, that is neither a single-task line nor
-// a looped recipe's, and any other Codex line keeps its harness as text. Under Variants the
-// dropdown picks a harness together with its form, each CLI headless and interactive on a variant's
-// last line and headless alone on every earlier line, while a named single-task line and a line of
-// a looped recipe pick a harness alone. A model or effort pick replaces the value the line carries
+// interactive, the one line of a one-line variant included, that is not a single-task line, and
+// any other Codex line keeps its harness as text. Under Variants the dropdown picks a harness
+// together with its form, each CLI headless and interactive on a variant's last line and headless
+// alone on every earlier line, while a named single-task line picks a harness alone. A model or effort pick replaces the value the line carries
 // through the store's edit (`replaceLineValue`), a harness pick rewrites the line onto the picked
 // harness and into the picked form (`replaceLineHarness`), a shipped, project, or own variant left untouched and a `custom N` holding
 // the changed line added beside it, a stored variant changed in place. The window also edits the
@@ -1033,7 +1032,7 @@ function listedEditor(
 /**
  * The harnesses a line's harness dropdown picks between, by key, each with the word its lines open
  * with: the three CLIs, and Claude Desktop, offered only on a variant's last line, headless or
- * interactive, of a variant that is neither single-task nor looped (`lineEditor`).
+ * interactive, of a variant that is not single-task (`lineEditor`).
  */
 const SWITCHABLE: readonly { key: CliHarnessKey | 'claude-desktop'; cli: SwitchableHarness }[] = [
   { key: 'claude', cli: 'claude' },

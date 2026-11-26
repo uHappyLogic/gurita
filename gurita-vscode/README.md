@@ -1,9 +1,8 @@
 # Gurita for VS Code
 
 Gurita for VS Code (`gurita-vscode`) puts the Gurita plugin's live missions in a side-bar view
-behind its own activity-bar entry and in a window per mission in the editor area: each mission's page with its question view and remaining tasks, buttons that
-run the plugin's skills as recipes in a terminal, and a looped task run that completes a
-mission's tasks one at a time. It drives the `claude` and `agy` command-line tools with the
+behind its own activity-bar entry and in a window per mission in the editor area: each mission's page with its question view and remaining tasks, and buttons that
+run the plugin's skills as recipes in a terminal. It drives the `claude` and `agy` command-line tools with the
 Gurita plugin installed in them; it does not replace the plugin.
 
 ## The side-bar view

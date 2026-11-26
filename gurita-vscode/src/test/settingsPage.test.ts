@@ -1244,7 +1244,7 @@ const EDITED_VARIANTS = {
           {
             name: 'Claude Code',
             origin: 'shipped',
-            lines: [CLAUDE_LINE, MODEL_ONLY_LINE, 'echo <path>', '<single-task line>'],
+            lines: [CLAUDE_LINE, MODEL_ONLY_LINE, 'echo <path>', 'make check'],
             editors: [{ harness: 'claude', model: 'fable', effort: 'xhigh', harnesses: H3 }, null, null, null],
             rows: [
               { skill: 'review-mission-requirements', interactive: false, harness: 'claude' },
@@ -1320,11 +1320,11 @@ test("the line editor draws each line as its row, a line with both --model and -
     [['review-mission-requirements'], [CC_HARNESS, ['line-model', ['fable', 'opus'], 'fable'], ['line-effort', ['xhigh', 'high'], 'xhigh']]],
     [['provide-alternatives-to-all-open-questions', 'Claude Code'], []],
     [['echo <path>'], []],
-    [['<single-task line>'], []],
+    [['make check'], []],
     [['review-mission-requirements'], [AGY_HARNESS, ['line-model', ['gemini-4-argon'], 'gemini-4-argon'], ['line-effort', ['medium'], 'medium']]],
     [['finish-mission'], [CODEX_HARNESS, ['line-model', ['gpt-5.5'], 'gpt-5.5']]],
     [['derive-tasks'], [CODEX_HARNESS, ['line-model', ['gpt-5.5'], 'gpt-5.5'], ['line-effort', ['xhigh', 'high', 'medium'], 'xhigh']]],
-  ], 'a line without both flags, a shell step, and the slot line draw no control; a value the list lacks is offered as the line carries it; a Codex line gets no effort dropdown when written without the override');
+  ], 'a line without both flags and two shell steps draw no control; a value the list lacks is offered as the line carries it; a Codex line gets no effort dropdown when written without the override');
   page.send(harnessListsMessage({ ...LISTS, antigravity: { models: ['gemini-4-argon', 'claude-opus-5-5'], efforts: ['low', 'medium', 'high'] } }));
   assert.deepStrictEqual(lineRows(page)[4][1], [
     AGY_HARNESS,

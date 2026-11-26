@@ -85,11 +85,6 @@
 // line on a disabled harness, stays drawn but disabled, with no dropdown, and one posted with
 // nothing, its recipe not read or not one it can run, shows its name alone with a hover text
 // saying what it does.
-// A looped recipe's button asks the extension for its preview instead, drawn on the page beneath
-// the recipes: every remaining task with the line the rules give it or as unresolved, naming the
-// missing line, and above them what the runner said about a missing or unreadable rule file,
-// verbatim. Each task's line may be overridden by picking another named single-task line, and the
-// start button starts the run with every override picked, whether or not a task is unresolved.
 // The question view shows one fully opened card per question, one card at a time, under a
 // position counter such as "3 / 12", moved between by the previous and next buttons and by the
 // left and right arrow keys, the first button before them jumping straight back to the first
@@ -109,8 +104,7 @@
 // a file that did not read is replaced by that file's notice alone. While a chain started for the
 // mission is running, as the extension posts when a run starts, when its terminal closes, and with
 // every redraw, the page draws every action button on it disabled, its recipe buttons,
-// its question card's buttons, its preview's start button, and its New task and Ask in mission
-// context buttons, its
+// its question card's buttons, and its New task and Ask in mission context buttons, its
 // workflow diagram's filled block pulses, and the run indicator beneath the diagram shows its one
 // line, that the mission is waiting for its run's terminal to close. The indicator is drawn on
 // every page, kept out of sight while no run is going, so its space is reserved whether or not it
@@ -121,7 +115,7 @@
 // holders' paths or the gate's error line beneath it, which stops every run that derives, adds, or
 // completes tasks, and one while `requirements.md` or `open_questions.xml` holds an uncommitted
 // change, the `git status --porcelain` lines beneath it, which stops the answer sweep. The recipe dropdowns and the fixed-name buttons' dropdowns, the question view's
-// first, previous, and next buttons and dependency links, the preview's close button, the
+// first, previous, and next buttons and dependency links, the
 // introduction's goal control, the completed tasks' control and their commit links, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
 // pane is shown. The page draws no Settings control and nothing from the harness check: the
 // settings live in the Settings window of their own, drawn by its own script (`settings.ts`), and a
@@ -248,7 +242,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   type PageRecipe = PageChoices &
     (
       | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[] }
-      | { kind: 'looped'; name: string; group: RecipeGroup; description?: string; lines: string[] }
       | { kind: 'unknown'; name: string; group: RecipeGroup; description?: string; lines: string[]; placeholders: string[]; file: string }
     );
 
@@ -276,30 +269,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     entry: FixedButtonEntry;
   }
 
-  interface PreviewTask {
-    state: 'resolved' | 'missing';
-    name: string;
-    title: string;
-  }
-
-  type PreviewRead = { state: 'read'; tasks: PreviewTask[]; notice?: string } | { state: 'failed'; cause: string };
-
-  interface Preview {
-    recipe: string;
-    lines: string[];
-    names: string[];
-    result: PreviewRead;
-    /** The line name picked for each overridden task, by its title. */
-    overrides: Map<string, string>;
-  }
-
   type WindowMessage =
     | { type: 'page'; mission: Mission; running: string[] }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[] }
-    | { type: 'preview'; mission: string; recipe: string; lines: string[]; names: string[]; result: PreviewRead }
-    | { type: 'loopStarted'; mission: string };
+    | { type: 'running'; missions: string[] };
 
   /** Where a mission's question view stands: the Short Title shown and its place in the list. */
   interface Position {
@@ -317,7 +291,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const FAILURE_LINE = 'The live missions could not be read.';
   const NOT_LIVE_LINE = 'This mission is no longer live.';
   const RECIPE_FAILURE_LINE = 'The actions could not be read.';
-  const PREVIEW_FAILURE_LINE = 'The preview could not be run.';
   const NO_GOAL_LINE = 'requirements.md holds no goal.';
   /** The labels of the introduction's control while the goal is hidden and while it is shown. */
   const SHOW_GOAL = 'Show goal';
@@ -382,8 +355,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let running = new Set<string>();
   /** What the window last drew from the extension's answer: nothing yet, its mission's page, the failure state, or the no-longer-live notice. */
   let drawn: 'nothing' | 'page' | 'failure' | 'notLive' = 'nothing';
-  /** The mission's preview, by its path, while it stands on the page. */
-  const previews = new Map<string, Preview>();
   /** The card drawn on the page, so a dependency link can scroll to the card it jumped to. */
   let card: HTMLElement | undefined;
   /** The workflow diagram drawn on the page and its line of blocks, so it can be laid out again whenever the window's width changes. */
@@ -1089,7 +1060,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * A recipe's button: its name, then the selected variant's name, exactly as the variant is named,
    * with the variant's lines as written in its hover text.
    */
-  function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'looped' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
+  function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
     const node = action('', 'recipe', busy, onClick);
     node.append(element('span', recipe.name, 'recipe-name'));
     appendVariantName(node, recipe.variants[recipe.selected]);
@@ -1170,10 +1141,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
         item.append(
           recipeButton(recipe, busy, () => vscode.postMessage({ type: 'runRecipe', mission: mission.path, recipe: recipe.name, variant })),
         );
-      } else if (recipe.kind === 'looped') {
-        item.append(
-          recipeButton(recipe, busy, () => vscode.postMessage({ type: 'previewLoop', mission: mission.path, recipe: recipe.name, variant })),
-        );
       } else {
         const named = recipe.placeholders.map((placeholder) => `<${placeholder}>`).join(', ');
         const entry = element('span', `${recipe.name}: ${recipe.placeholders.length === 1 ? 'unknown placeholder' : 'unknown placeholders'} ${named} in ${recipe.file}`, 'recipe-unknown');
@@ -1188,105 +1155,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
       list.append(row);
     }
     return list;
-  }
-
-  /** What the rules give a task, as the preview printed it. */
-  function rulesResult(task: PreviewTask): string {
-    if (task.state === 'resolved') {
-      return task.name;
-    }
-    if (task.name !== '') {
-      return `Unresolved: the rules name "${task.name}", which no single-task line carries`;
-    }
-    return 'Unresolved: no rule gives this task a line';
-  }
-
-  function drawPreview(mission: Mission, preview: Preview, busy: boolean): HTMLElement {
-    const view = element('section', undefined, 'preview');
-    view.append(element('h3', `Preview: ${preview.recipe}`));
-    const close = button('Close preview', 'control', () => {
-      previews.delete(mission.path);
-      draw();
-    });
-    const result = preview.result;
-    if (result.state === 'failed') {
-      const box = element('div', undefined, 'notice');
-      box.setAttribute('role', 'alert');
-      box.append(element('p', PREVIEW_FAILURE_LINE), element('pre', result.cause));
-      const controls = element('div', undefined, 'controls');
-      controls.append(close);
-      view.append(box, controls);
-      return view;
-    }
-    if (result.notice !== undefined) {
-      const box = element('div', undefined, 'notice');
-      box.setAttribute('role', 'alert');
-      box.append(element('pre', result.notice));
-      view.append(box);
-    }
-    let unresolved = 0;
-    if (result.tasks.length === 0) {
-      view.append(element('p', 'No task remains.'));
-    } else {
-      const table = element('table', undefined, 'preview-tasks');
-      const head = element('tr');
-      head.append(element('th', 'Task'), element('th', 'The rules give'), element('th', 'Line to run'));
-      table.append(head);
-      for (const task of result.tasks) {
-        const picked = preview.overrides.get(task.title);
-        if (picked === undefined && task.state !== 'resolved') {
-          unresolved += 1;
-        }
-        const row = element('tr', undefined, picked === undefined && task.state !== 'resolved' ? 'unresolved' : undefined);
-        const choice = element('select');
-        choice.setAttribute('aria-label', `The line to run for ${task.title}`);
-        const ruled = element('option', task.state === 'resolved' ? `As the rules give: ${task.name}` : 'Unresolved: the run stops here');
-        ruled.value = '';
-        choice.append(ruled);
-        for (const name of preview.names) {
-          const option = element('option', name);
-          option.value = name;
-          option.selected = name === picked;
-          choice.append(option);
-        }
-        choice.addEventListener('change', () => {
-          if (choice.value === '') {
-            preview.overrides.delete(task.title);
-          } else {
-            preview.overrides.set(task.title, choice.value);
-          }
-          draw();
-        });
-        const cell = element('td');
-        cell.append(choice);
-        row.append(element('td', task.title), element('td', rulesResult(task)), cell);
-        table.append(row);
-      }
-      view.append(table);
-    }
-    if (unresolved > 0) {
-      view.append(
-        element(
-          'p',
-          unresolved === 1
-            ? '1 task is unresolved: the run stops before it, without running it.'
-            : `${unresolved} tasks are unresolved: the run stops before the first of them, without running it.`,
-        ),
-      );
-    }
-    const controls = element('div', undefined, 'controls');
-    const start = action('Start run', 'recipe', busy, () =>
-      vscode.postMessage({
-        type: 'startLoop',
-        mission: mission.path,
-        recipe: preview.recipe,
-        overrides: Object.fromEntries(preview.overrides),
-      }),
-    );
-    start.title = preview.lines.join('\n');
-    controls.append(start, close);
-    view.append(controls);
-    return view;
   }
 
   /**
@@ -1320,12 +1188,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (stops !== undefined) {
       page.append(stops);
     }
-    page.append(drawRecipes(mission, busy));
-    const preview = previews.get(mission.path);
-    if (preview !== undefined) {
-      page.append(drawPreview(mission, preview, busy));
-    }
-    page.append(drawPanes(mission, busy));
+    page.append(drawRecipes(mission, busy), drawPanes(mission, busy));
     return page;
   }
 
@@ -1385,9 +1248,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   window.addEventListener('message', (event: MessageEvent<WindowMessage>) => {
     const message = event.data;
     if (message.type === 'page') {
-      if (shownMission !== undefined && shownMission.path !== message.mission.path) {
-        previews.clear();
-      }
       if (drawn !== 'page') {
         picked = undefined;
         goalShown = undefined;
@@ -1408,25 +1268,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       picked = undefined;
       goalShown = undefined;
       completedShown = undefined;
-      previews.clear();
       drawNotLive();
     } else if (message.type === 'running') {
       running = new Set(message.missions);
-      draw();
-    } else if (message.type === 'preview') {
-      if (shownMission === undefined || shownMission.path !== message.mission) {
-        return;
-      }
-      previews.set(message.mission, {
-        recipe: message.recipe,
-        lines: message.lines,
-        names: message.names,
-        result: message.result,
-        overrides: new Map(),
-      });
-      draw();
-    } else if (message.type === 'loopStarted') {
-      previews.delete(message.mission);
       draw();
     }
   });

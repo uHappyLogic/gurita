@@ -53,10 +53,10 @@ const RECIPES = {
       selected: 0,
     },
     {
-      kind: 'looped',
+      kind: 'runnable',
       name: 'complete',
       group: 'shipped',
-      lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
+      lines: ['claude "/gurita:complete-all-tasks --mission <path>"'],
       variants: [{ name: 'complete', own: false }],
       selected: 0,
     },
@@ -200,40 +200,17 @@ test('the failure state replaces the whole page with the failure line and the ca
 test('a window whose mission is no longer live draws one fixed notice alone, and its page again once it is posted', () => {
   const page = loadPage();
   page.send(alphaPage([]));
-  page.send({
-    type: 'preview',
-    mission: ALPHA,
-    recipe: 'complete',
-    lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
-    names: ['complete-task'],
-    result: { state: 'read', tasks: [] },
-  });
   named(page, 'Tasks').click();
   page.send({ type: 'notLive', path: ALPHA });
   assert.deepStrictEqual(page.root.children.map((each) => (each as FakeElement).className), ['not-live']);
   assert.deepStrictEqual(texts(page).filter((text) => text !== ''), ['This mission is no longer live.'], 'the one fixed notice is all that is drawn');
   assert.deepStrictEqual(buttons(page), [], 'no action button is drawn');
-  assert.ok(!page.root.all().some((each) => each.has('workflow') || each.has('recipes') || each.has('panes') || each.has('preview')), 'no diagram, recipe, pane, or preview');
+  assert.ok(!page.root.all().some((each) => each.has('workflow') || each.has('recipes') || each.has('panes')), 'no diagram, recipe, or pane');
   page.send({ type: 'running', missions: [ALPHA] });
   assert.deepStrictEqual(buttons(page), [], 'a running message leaves the notice as drawn');
   page.send(alphaPage([]));
   assert.strictEqual(shownPane(page), 'questions', "the mission's page is drawn again, on its default pane");
-  assert.ok(!page.root.all().some((each) => each.has('preview')), 'the preview held before is gone');
   assertIdle(page);
-});
-
-test('a preview posted for another mission is not drawn on the page', () => {
-  const page = loadPage();
-  page.send(alphaPage([]));
-  page.send({
-    type: 'preview',
-    mission: BETA,
-    recipe: 'complete',
-    lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
-    names: ['complete-task'],
-    result: { state: 'read', tasks: [] },
-  });
-  assert.ok(!page.root.all().some((each) => each.has('preview')));
 });
 
 /** The names of the recipe entries drawn on the page shown, buttons and non-runnable entries alike, in the order drawn. */
@@ -513,7 +490,7 @@ test("each recipe button shows its name with the selected variant's name beneath
     'claude -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "opus" --effort high;',
     'claude -p "/gurita:recommend-all-open-questions --mission <path>" --model "fable" --effort xhigh;',
   ];
-  const loop = ['<single-task line>'];
+  const shell = ['echo done'];
   const page = loadPage();
   page.send(
     pageOf(
@@ -525,14 +502,7 @@ test("each recipe button shows its name with the selected variant's name beneath
             runnable('First run', 'shipped', firstRun, [{ name: 'Claude Code', own: false }]),
             runnable('Mixed', 'shipped', mixed),
             runnable('Partly read', 'own', ['agy -p "/gurita:finish-mission --mission <path>" --effort low;'], [{ name: 'Mine at low effort', own: true }]),
-            {
-              kind: 'looped',
-              name: 'Execute tasks one at a time',
-              group: 'shipped',
-              lines: loop,
-              variants: [{ name: 'default', own: false }],
-              selected: 0,
-            },
+            runnable('Shell steps', 'shipped', shell),
           ],
         },
       }),
@@ -541,8 +511,8 @@ test("each recipe button shows its name with the selected variant's name beneath
   assert.deepStrictEqual(recipeParts(named(page, 'First run')), ['First run', 'Claude Code']);
   assert.deepStrictEqual(recipeParts(named(page, 'Mixed')), ['Mixed', 'default']);
   assert.deepStrictEqual(recipeParts(named(page, 'Partly read')), ['Partly read', 'Mine at low effort'], 'the name exactly as the variant is named, with no own mark');
-  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks one at a time')), ['Execute tasks one at a time', 'default'], 'a variant of no readable line shows its name too');
-  for (const name of ['First run', 'Mixed', 'Partly read', 'Execute tasks one at a time']) {
+  assert.deepStrictEqual(recipeParts(named(page, 'Shell steps')), ['Shell steps', 'default'], 'a variant of no readable line shows its name too');
+  for (const name of ['First run', 'Mixed', 'Partly read', 'Shell steps']) {
     const shown = named(page, name);
     assert.ok(!shown.all().some((each) => each.has('recipe-values')), `${name} draws no values line`);
     assert.ok(!recipeParts(shown).some((part) => part.includes(' · ')), `${name} lists no harnesses, models, or efforts`);
@@ -550,9 +520,7 @@ test("each recipe button shows its name with the selected variant's name beneath
   }
   assert.strictEqual(named(page, 'First run').title, firstRun.join('\n'));
   assert.strictEqual(named(page, 'Mixed').title, mixed.join('\n'));
-  assert.strictEqual(named(page, 'Execute tasks one at a time').title, loop.join('\n'));
-  named(page, 'Execute tasks one at a time').click();
-  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'previewLoop', mission: ALPHA, recipe: 'Execute tasks one at a time', variant: 'default' });
+  assert.strictEqual(named(page, 'Shell steps').title, shell.join('\n'));
 });
 
 /** The recipe entries drawn on the page shown, each the entry's button or non-runnable entry with the dropdown beside it. */
@@ -600,14 +568,7 @@ test('every recipe entry has an arrow-only dropdown beside it offering its varia
           state: 'read',
           recipes: [
             executeTasks(1),
-            {
-              kind: 'looped',
-              name: 'Execute tasks one at a time',
-              group: 'shipped',
-              lines: ['<single-task line>'],
-              variants: [{ name: 'default', own: false }],
-              selected: 0,
-            },
+            runnable('Shell steps', 'shipped', ['echo done']),
             {
               kind: 'unknown',
               name: 'Odd',
@@ -629,7 +590,7 @@ test('every recipe entry has an arrow-only dropdown beside it offering its varia
   const entries = recipeEntries(page);
   assert.deepStrictEqual(entries.map((entry) => shownName(entry.shown)), [
     'Execute tasks',
-    'Execute tasks one at a time',
+    'Shell steps',
     'Odd: unknown placeholder <odd> in /home/someone/.gurita/recipes.md',
   ]);
   for (const entry of entries) {
@@ -1308,25 +1269,6 @@ test('the notices are drawn as text, never as markup, and stay while a run is go
   assert.ok(notice.all().every((each) => each.tagName !== 'b'));
 });
 
-test("a held preview's start button is disabled while its mission runs, its close button not", () => {
-  const page = loadPage();
-  page.send(alphaPage([]));
-  page.send({
-    type: 'preview',
-    mission: ALPHA,
-    recipe: 'complete',
-    lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
-    names: ['complete-task'],
-    result: { state: 'read', tasks: [{ state: 'resolved', name: 'complete-task', title: 'First Task' }] },
-  });
-  assert.strictEqual(named(page, 'Start run').disabled, false);
-  page.send({ type: 'running', missions: [ALPHA] });
-  assert.strictEqual(named(page, 'Start run').disabled, true);
-  assert.strictEqual(named(page, 'Close preview').disabled, false);
-  page.send({ type: 'running', missions: [] });
-  assert.strictEqual(named(page, 'Start run').disabled, false);
-});
-
 test('a page shown again draws a run that started while it was hidden', () => {
   const hidden = loadPage();
   hidden.send(alphaPage([]));
@@ -1894,16 +1836,6 @@ test('a clicked pane stays selected through redraws and file-event refreshes whi
   page.send({ type: 'running', missions: [ALPHA] });
   assert.strictEqual(shownPane(page), 'tasks');
   page.send({ type: 'running', missions: [] });
-  page.send({
-    type: 'preview',
-    mission: ALPHA,
-    recipe: 'complete',
-    lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
-    names: ['complete-task'],
-    result: { state: 'read', tasks: [] },
-  });
-  assert.strictEqual(shownPane(page), 'tasks');
-  page.send({ type: 'loopStarted', mission: ALPHA });
   assert.strictEqual(shownPane(page), 'tasks');
   named(page, 'Open questions').click();
   page.send(liveWith('tasks'));
@@ -2050,7 +1982,7 @@ test('a harness check or settings message posted to a mission window changes not
   for (const page of [plain, posted]) {
     named(page, 'Tasks').click();
   }
-  assert.deepStrictEqual(pageShape(posted), pageShape(plain), 'the mission page draws every recipe, button, and the looped run alike');
+  assert.deepStrictEqual(pageShape(posted), pageShape(plain), 'the mission page draws every recipe and button alike');
   assert.ok(!texts(posted).some((text) => text.includes('not found') || text.includes('Checking the harnesses')), 'nothing of the check is named on the page');
   for (const page of [plain, posted]) {
     named(page, 'Open questions').click();
@@ -2155,19 +2087,10 @@ test('every push button a mission window draws carries one class of the one shar
   named(page, 'Next').click();
   collect();
   named(page, 'Tasks').click();
-  page.send({
-    type: 'preview',
-    mission: ALPHA,
-    recipe: 'complete',
-    lines: ['claude "/gurita:complete-task --mission <path> <Task Title>"'],
-    names: ['complete-task'],
-    result: { state: 'read', tasks: [{ state: 'resolved', name: 'complete-task', title: 'First Task' }] },
-  });
   collect();
   for (const name of [
     'review',
     'complete',
-    'Start run',
     'Discuss',
     'Answer',
     'Answer with this alternative',
@@ -2177,7 +2100,6 @@ test('every push button a mission window draws carries one class of the one shar
     'First',
     'Previous',
     'Next',
-    'Close preview',
   ]) {
     assert.ok(seen.has(name), `${name} is drawn as a push button`);
   }

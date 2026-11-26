@@ -32,13 +32,11 @@
 // variant of which is left out is dropped. A recipe's default is its picked variant, the store's
 // pick standing for it when it names a listed variant, a pick of a copied variant meaning the copy
 // standing in for it, and, while no picked default stands, its first variant in order, worked out
-// afresh at each read and never written: the looped run's named single-task lines take the
-// default, and the mission page's recipe buttons and the buttons that run a recipe by its fixed
-// name take it while no dropdown selection is remembered for the recipe. Each variant is
-// classified by its content alone: whether it is a single-task line, whether it holds exactly one
-// line, headless or interactive, and is neither a single-task line nor the looped recipe, whether
-// it is the looped recipe, and which known and unknown
-// placeholders it holds. A recipe may also declare the one step
+// afresh at each read and never written: the mission page's recipe buttons and the buttons that
+// run a recipe by its fixed name take it while no dropdown selection is remembered for the recipe.
+// Each variant is classified by its content alone: whether it is a single-task line, whether it
+// holds exactly one line, headless or interactive, and is not a single-task line, and which known
+// and unknown placeholders it holds. A recipe may also declare the one step
 // of the workflow diagram it belongs to, by one `Stage: <step name>` line standing outside any fence
 // between its `###` heading and its first fence or first `####` sub-heading, once for the whole
 // recipe, in the shipped file and in a person's own file alike, the step named as the diagram
@@ -62,9 +60,8 @@
 // execution chain holding its `complete-all-tasks` line alone, while the button recipes and the
 // single-task lines declare nothing. A mission page also leaves out every variant with at least
 // one line on a harness the settings view disabled, a recipe so left with no variant losing its
-// button and a button that runs a recipe by its fixed name so left standing with none, while the
-// looped run's named single-task lines keep every variant. This module imports nothing from
-// `vscode`.
+// button and a button that runs a recipe by its fixed name so left standing with none. This module
+// imports nothing from `vscode`.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -106,9 +103,6 @@ export const KNOWN_PLACEHOLDERS: readonly string[] = [
 /** The name of the one variant a recipe of one block and no `####` sub-heading holds. */
 export const ONE_BLOCK_VARIANT = 'default';
 
-/** The looped recipe's slot line, standing alone as its last line. */
-export const SLOT_LINE = '<single-task line>';
-
 /** The marker opening a recipe's stage line, written at column 0 before the step's name. */
 export const STAGE_MARKER = 'Stage:';
 
@@ -142,8 +136,6 @@ export interface Variant {
   lines: string[];
   /** Exactly one line, headless, holding `<Task Title>`. */
   singleTask: boolean;
-  /** Its last line is the slot line `<single-task line>`. */
-  looped: boolean;
   /** The known placeholders its lines hold, by name, in order of first appearance. */
   knownPlaceholders: string[];
   /** The placeholder names its lines hold that the extension does not know, likewise. */
@@ -334,10 +326,9 @@ export function isHeadless(line: string): boolean {
 
 /** Classifies one variant's lines, read from a file of origin `origin`, by their content alone. */
 function variant(name: string, lines: readonly string[], origin: ReadOrigin, file: string): Variant {
-  const looped = lines.length > 0 && lines[lines.length - 1].trim() === SLOT_LINE;
   const known: string[] = [];
   const unknown: string[] = [];
-  for (const line of looped ? lines.slice(0, -1) : lines) {
+  for (const line of lines) {
     for (const match of line.matchAll(PLACEHOLDER)) {
       const placeholder = match[1];
       const into = KNOWN_PLACEHOLDERS.includes(placeholder) ? known : unknown;
@@ -354,7 +345,6 @@ function variant(name: string, lines: readonly string[], origin: ReadOrigin, fil
     file,
     lines: [...lines],
     singleTask,
-    looped,
     knownPlaceholders: known,
     unknownPlaceholders: unknown,
   };
@@ -715,14 +705,6 @@ export type PageEntry =
       lines: string[];
     }
   | {
-      kind: 'looped';
-      name: string;
-      group: RecipeGroup;
-      description?: string;
-      /** The variant's lines as written, the slot line last. */
-      lines: string[];
-    }
-  | {
       kind: 'unknown';
       name: string;
       group: RecipeGroup;
@@ -740,9 +722,6 @@ export type PageEntry =
  */
 export type PageRecipe = PageEntry & PageChoices;
 
-/** The placeholders a looped run fills itself, from its mission and each task's heading. */
-export const LOOPED_PLACEHOLDERS: readonly string[] = ['path', 'Task Title'];
-
 /**
  * The page entry the variant `runs` of `recipe` draws, for a page holding values for `fillable`,
  * or undefined when the page leaves the variant off.
@@ -759,12 +738,6 @@ function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly string[]
       placeholders: [...runs.unknownPlaceholders],
       file: runs.file,
     };
-  }
-  if (runs.looped) {
-    if (runs.knownPlaceholders.every((name) => LOOPED_PLACEHOLDERS.includes(name))) {
-      return { kind: 'looped', name: recipe.name, group: recipe.group, ...description, lines: [...runs.lines] };
-    }
-    return undefined;
   }
   if (runs.lines.length === 0 || runs.knownPlaceholders.some((name) => !fillable.includes(name))) {
     return undefined;
@@ -787,11 +760,9 @@ function onDisabledHarness(variant: Variant, disabled: readonly Harness[]): bool
  * mission, and the harnesses `disabled` names, those the settings view disabled. A variant with at
  * least one line on a disabled harness is left out, mixed variants included. Every other variant is
  * drawn by its content: one holding a placeholder the extension does not
- * know as a non-runnable entry naming it and its file, a looped one as its own kind, run through
- * its preview rather than as a chain, when every placeholder it holds is one a looped run fills
- * itself, and every other one as a button; a variant holding a known placeholder the page has no
- * value for, or no line, is left off silently, staying reachable by name for the button or loop
- * that fills it. A recipe every variant of which is left off is not listed, and neither is a
+ * know as a non-runnable entry naming it and its file, and every other one as a button; a variant
+ * holding a known placeholder the page has no value for, or no line, is left off silently, staying
+ * reachable by name for the button that fills it. A recipe every variant of which is left off is not listed, and neither is a
  * recipe one of the buttons outside the chains runs by its fixed name (`BUTTON_RECIPES`), whose
  * variants that button's own dropdown offers (`buttonRecipe`). Each entry offers the variants the page draws in its dropdown and
  * describes the one selected: the first carrying the remembered name, a remembered selection always
@@ -875,16 +846,13 @@ export type ButtonRecipe =
 
 /**
  * Why the button holding values for `fillable` cannot run `variant` of the recipe named `name`, or
- * undefined when it can: the variant holds a line, it is not the looped recipe, and every
- * placeholder it holds is one the button holds a value for.
+ * undefined when it can: the variant holds a line and every placeholder it holds is one the button
+ * holds a value for.
  */
 function buttonRefusal(name: string, variant: Variant, fillable: readonly string[]): string | undefined {
   const where = `The action ${name} in ${variant.file}`;
   if (variant.lines.length === 0) {
     return `${where} holds no line.`;
-  }
-  if (variant.looped) {
-    return `${where} is a looped action.`;
   }
   const unfilled = [
     ...variant.unknownPlaceholders,
@@ -900,7 +868,7 @@ function buttonRefusal(name: string, variant: Variant, fillable: readonly string
 /**
  * The recipe of the fixed name `name` in the merged list, its shipped variants and those an own
  * recipe of the same name adds, with the variants the button's dropdown offers: every variant the
- * button can run, one holding a line, not the looped recipe, and holding only placeholders the
+ * button can run, one holding a line and holding only placeholders the
  * button holds a value for, `fillable` naming them, in the recipe's order, a variant with at least
  * one line on a harness `disabled` names left out. The variant selected, the one the button runs,
  * is the first offered carrying the name `remembered` gives, the dropdown selection remembered for

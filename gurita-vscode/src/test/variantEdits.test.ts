@@ -457,14 +457,14 @@ test('an edit keeps the rest of the store as written, its harness part included,
   const ownBefore = fs.readFileSync(OWN, 'utf8');
   withStore((file) => {
     const before = readVariantStore(file);
-    duplicateVariant(file, base(), 'Loop', { name: 'default', origin: 'shipped' }, 'Loop again');
+    duplicateVariant(file, base(), 'Shell steps', { name: 'default', origin: 'shipped' }, 'Shell steps again');
     const after = readVariantStore(file);
     assert.deepStrictEqual(after.harnesses, { kept: ['as', 'read'] });
     assert.deepStrictEqual(after.hidden, before.hidden);
     assert.deepStrictEqual(after.defaults, before.defaults);
     assert.deepStrictEqual(after.variants, [
       ...before.variants,
-      { recipe: 'Loop', name: 'Loop again', lines: ['source .env_fixture', '<single-task line>'], from: { name: 'default', origin: 'shipped' } },
+      { recipe: 'Shell steps', name: 'Shell steps again', lines: ['source .env_fixture', 'echo done'], from: { name: 'default', origin: 'shipped' } },
     ]);
     renameVariant(file, base(), 'Chain', { name: 'Chain on Sonnet', origin: 'stored' }, 'Chain on Sonnet 2');
     assert.ok(
@@ -541,7 +541,6 @@ test('only a claude or agy line carrying both --model and --effort gets model an
     'claude "/gurita:discuss-mission-goal <goal>"; # interactive',
     'codex exec "x";',
     'codex exec "x" -c model_reasoning_effort=high;',
-    '<single-task line>',
     'echo <path>',
     'gemini -p "x" --model "pro" --effort high;',
   ]) {
@@ -561,7 +560,7 @@ test('only a claude or agy line carrying both --model and --effort gets model an
   }
 });
 
-test("under Variants the harness dropdown offers each CLI headless and interactive on a variant's last line and headless alone on every earlier line, a single-task line or a looped recipe's line picking a harness alone", () => {
+test("under Variants the harness dropdown offers each CLI headless and interactive on a variant's last line and headless alone on every earlier line, a single-task line picking a harness alone", () => {
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const both = ['headless', 'interactive'];
   const offered: string[] = [];
@@ -615,10 +614,6 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
       }
     }
   }
-  const loopFile = '/home/x/loop.md';
-  const loop = parseOwnRecipes('### Looped\n```\nclaude -p "/gurita:derive-tasks --mission <path>" --model "opus" --effort high;\n<single-task line>\n```\n', loopFile);
-  const looped = settingsRecipes(loop, emptyVariantStore(), '/home/x/.gurita/variants.json', []);
-  assert.deepStrictEqual(looped[0].variants[0].editors, [{ harness: 'claude', model: 'opus', effort: 'high', harnesses: ['claude', 'antigravity', 'codex'] }, null], "a looped recipe's line picks a harness alone");
   assert.deepStrictEqual(
     lineEditor('claude "/gurita:x --mission <path>" --model "opus" --effort high;', false, 'last'),
     { harness: 'claude', model: 'opus', effort: 'high', harnesses: ['claude', 'antigravity', 'codex'] },
@@ -676,7 +671,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     refused(() => replaceLineHarness(file, shipped, 'Prepare tasks', shippedDefault, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
     refused(
       () => replaceLineHarness(file, shipped, 'Single task with Opus High (Claude Code)', shippedDefault, 0, 'claude', claude, 'interactive'),
-      /keeps its form: a single-task line and a line of a looped recipe pick a harness alone/,
+      /keeps its form: a single-task line picks a harness alone/,
     );
     refused(
       () => replaceLineHarness(file, shipped, 'Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
@@ -833,7 +828,7 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
     for (const name of ['Single task with Opus High (Claude Code)', 'Single task with Opus High (Antigravity)', 'Single task with GPT-6-Luna High (Codex)']) {
       refused(
         () => replaceLineHarness(file, shipped, name, { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none),
-        /a single-task line and a line of a looped recipe cannot go to Claude Desktop/,
+        /a single-task line cannot go to Claude Desktop/,
       );
     }
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
@@ -905,13 +900,6 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
     const before = fs.readFileSync(file, 'utf8');
     replaceLineHarness(file, shipped, 'Finish mission', variantTarget(finish[1]), 0, 'claude-desktop', none);
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a Desktop line picked onto Claude Desktop again writes nothing');
-    const loopFile = '/home/x/loop.md';
-    const loop = parseOwnRecipes('### Looped\n```\nclaude -p "/gurita:derive-tasks --mission <path>" --model "opus" --effort high;\n<single-task line>\n```\n', loopFile);
-    refused(
-      () => replaceLineHarness(file, loop, 'Looped', { name: 'default', origin: 'own' }, 0, 'claude-desktop', none),
-      /a single-task line and a line of a looped recipe cannot go to Claude Desktop/,
-    );
-    assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
   });
 });
 
@@ -931,7 +919,6 @@ test("a line running a gurita: skill on a known harness is drawn as the skill's 
   });
   assert.deepStrictEqual(lineRow('claude -p "/gurita:finish-mission --mission <path>";'), { skill: 'finish-mission', interactive: false, harness: 'claude' }, 'a line without model or effort still gets its row');
   for (const line of [
-    '<single-task line>',
     'echo <path>',
     'echo "/gurita:finish-mission"',
     'gemini -p "/gurita:finish-mission --mission <path>" --model "pro" --effort high;',
@@ -958,5 +945,4 @@ test('every line of every shipped recipe gets the row its text gives', () => {
     { skill: 'provide-alternatives-to-all-open-questions', interactive: false, harness: 'claude' },
     { skill: 'recommend-all-open-questions', interactive: true, harness: 'claude' },
   ]);
-  assert.ok(!listed.some((recipe) => recipe.variants.some((variant) => variant.lines.includes('<single-task line>'))), 'no shipped variant holds the slot line');
 });

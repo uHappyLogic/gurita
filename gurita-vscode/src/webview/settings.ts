@@ -69,8 +69,8 @@
 // Beneath each listed variant its line editor draws each line as the row the extension posts for
 // it: a line of a known harness running a `gurita:` skill as the skill's bare name, an
 // `interactive` mark beside it when the line is not headless, and the line as written in its hover
-// text, followed on the right by its harness's name, and every other line, a shell step, the slot
-// line `<single-task line>`, and a command the extension does not know, as its text. Only a line
+// text, followed on the right by its harness's name, and every other line, a shell step and a
+// command the extension does not know, as its text. Only a line
 // the extension posts with an editor, a `claude` or `agy` line carrying both `--model` and
 // `--effort`, gets a model and an effort dropdown after its harness, a Codex line carrying `-m` its
 // model dropdown and, when it also carries `-c model_reasoning_effort=<level>`, its effort
@@ -240,10 +240,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** One named single-task line as the window lists it, its variants beneath it. */
   interface SettingsLine {
-    /** The line's name, the one the looped run, the rule file, and the override list use. */
+    /** The line's name, its recipe's. */
     name: string;
     group: RecipeGroup;
-    /** Its single-task variants, its `default` and its customs, the default the one the looped run passes. */
+    /** Its single-task variants, its `default` and its customs, the line's default among them. */
     variants: SettingsVariant[];
     /** The shipped and own variants of the line a hiding record hides. */
     hidden: ReadVariantRef[];
@@ -1091,12 +1091,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The window's part of single-task line edits: the cause the lines could not be read, or
-   * each named single-task line under its name, the one the looped run, the rule file, and the
-   * override list use, with the line's Duplicate, Rename, and Delete controls, acting on its default
-   * variant, and a renamed line's Reset control too, showing the line it stands in for again; beneath
-   * it its variants, its `default` and its customs, each drawn with the controls and line editor
-   * any recipe's variant gets, Make default choosing the variant the looped run passes as the line's
-   * `--line`, and after them each variant a hiding record hides, with its Reset control alone.
+   * each named single-task line under its name, its recipe's, with the line's Duplicate, Rename,
+   * and Delete controls, acting on its default variant, and a renamed line's Reset control too,
+   * showing the line it stands in for again; beneath it its variants, its `default` and its customs,
+   * each drawn with the controls and line editor any recipe's variant gets, Make default choosing
+   * the line's default variant, and after them each variant a hiding record hides, with its Reset
+   * control alone.
    * Every control posts its edit; the list is redrawn only from what the extension posts.
    */
   function drawSingleTaskLines(): HTMLElement {

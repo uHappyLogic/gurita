@@ -8,7 +8,7 @@
 // `enabled`, is enabled, and the harness check never writes the state. A disabled harness acts on
 // the mission page's recipe list alone: a variant with at least one line on it is left out of the
 // list a mission window is posted (`pageRecipes` in `recipes.ts`), while the buttons that run a recipe by its
-// fixed name and the looped run's named single-task lines are untouched. Outside a local macOS
+// fixed name are untouched. Outside a local macOS
 // window, where Claude Desktop is not offered, its lines are left out wherever a disabled
 // harness's are, whatever state the part holds for it (`disabledCommands`).
 //

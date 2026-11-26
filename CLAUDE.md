@@ -82,7 +82,7 @@ The VS Code extension: a TypeScript Node project compiled by `tsc` with no bundl
 #### Pointers
 
 - → `gurita-vscode/BUILDING.md` — The build from the checkout and the files it reads from outside the extension. Read it before changing the build or the bundle.
-- → `gurita-vscode/USAGE.md` — The installed extension's full reference: its views, recipes, the looped task run and rule file, and the runner. Read it before changing what the extension does.
+- → `gurita-vscode/USAGE.md` — The installed extension's full reference: its views, recipes, and the runner. Read it before changing what the extension does.
 - → `.claude/README.md#rules` — The extension is released apart from the plugin, only by `/release-vscode-extension` under `gurita-vscode-<VERSION>` tags. Read it before any extension release.
 - → `scripts/README.md#rules` — The extension's two icons as derived output of `render_icon.py`. Read it before changing an icon.
 

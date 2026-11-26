@@ -64,12 +64,6 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive
 ```
 
-### Execute tasks one at a time
-Stage: execute tasks
-```
-<single-task line>
-```
-
 ### Single task with Opus xHigh (Claude Code)
 
 ```

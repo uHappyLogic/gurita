@@ -545,9 +545,9 @@ claude -p "/gurita:recommend-all-open-questions --mission <path>" --model "fable
 agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;
 \`\`\`
 
-### Execute tasks one at a time
+### Shell steps
 \`\`\`
-<single-task line>
+echo done
 \`\`\`
 
 ### Mixed review
@@ -621,10 +621,10 @@ test("a mission window is posted its page's recipes in the shipped file's order,
         selected: 0,
       },
       {
-        kind: 'looped',
-        name: 'Execute tasks one at a time',
+        kind: 'runnable',
+        name: 'Shell steps',
         group: 'shipped',
-        lines: ['<single-task line>'],
+        lines: ['echo done'],
         variants: [{ name: 'default', own: false }],
         selected: 0,
       },
@@ -1185,7 +1185,7 @@ test("the Settings window's first opening runs the check once for the session, e
   assert.strictEqual(checkRuns(stubbed.log).length, 4);
 });
 
-/** The shipped file of the harness test: a recipe on both harnesses, one on Antigravity alone, the loop, a button recipe, and two single-task lines. */
+/** The shipped file of the harness test: a recipe on both harnesses, one on Antigravity alone, one of shell steps, a button recipe, and two single-task lines. */
 const HARNESS_SHIPPED_TEXT = `${SHIPPED_TEXT}
 ### discuss-mission-goal
 \`\`\`
@@ -1228,7 +1228,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     const initial = await page({ type: 'refresh' });
     assert.deepStrictEqual(shown(initial), [
       ['First run', ['Claude Code', 'Antigravity'], 'Claude Code'],
-      ['Execute tasks one at a time', ['default'], 'default'],
+      ['Shell steps', ['default'], 'default'],
       ['Mixed review', ['default'], 'default'],
     ]);
     await page({ type: 'selectVariant', mission: THETA, recipe: 'First run', variant: 'Antigravity' });
@@ -1257,7 +1257,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     );
     assert.deepStrictEqual(shown(narrowed), [
       ['First run', ['Claude Code'], 'Claude Code'],
-      ['Execute tasks one at a time', ['default'], 'default'],
+      ['Shell steps', ['default'], 'default'],
     ], 'the Antigravity variant leaves the dropdown, the recipe left with none its button, the remembered one giving way to the first listed');
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(store, 'utf8')).harnesses, { antigravity: { enabled: false } });
     assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [THETA]: { 'First run': 'Antigravity' } }, 'the remembered selection is kept');
@@ -1274,22 +1274,6 @@ test("disabling a harness is stored in the variant store's harness part and leav
     await pane.runStartingRow(context, 'discussGoal');
     assert.strictEqual(created.length, count, 'a click on a mission-starting row left with no variant starts nothing');
     assert.strictEqual(inputBoxes.length, boxes, 'nor asks for its values');
-
-    // The looped run's preview and run keep every named single-task line.
-    windowFrom = openWindow(THETA).posts.length;
-    send({ type: 'previewLoop', mission: THETA, recipe: 'Execute tasks one at a time', variant: 'default' });
-    const preview = await windowPosted(THETA, 'preview', windowFrom);
-    assert.deepStrictEqual(preview.names, ['Single task (Claude Code)', 'Single task (Antigravity)']);
-    assert.deepStrictEqual((preview.result as { state: string }).state, 'read');
-    count = created.length;
-    send({ type: 'startLoop', mission: THETA, recipe: 'Execute tasks one at a time', overrides: {} });
-    assert.strictEqual(created.length, count + 1);
-    const args = created[created.length - 1].args;
-    assert.deepStrictEqual(
-      args.flatMap((arg, index) => (arg === '--line' ? [args[index + 1]] : [])),
-      ['Single task (Claude Code)', 'Single task (Antigravity)'],
-      'every named single-task line is passed as one --line',
-    );
 
     windowFrom = openWindow(THETA).posts.length;
     send({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: true });
@@ -1535,7 +1519,7 @@ test('the settings view lists every recipe with its variants and carries out eac
     let recipes = await postedVariants(from);
     assert.deepStrictEqual(variantRows(recipes), [
       ['First run', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)'], []],
-      ['Execute tasks one at a time', false, ['default (shipped) *'], []],
+      ['Shell steps', false, ['default (shipped) *'], []],
       ['Mixed review', false, ['default (shipped) *'], []],
       ['discuss-mission-goal', true, ['default (shipped) *', 'default (own)'], []],
       ['Mine everywhere', false, ['default (own) *'], []],
@@ -1759,7 +1743,7 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
     send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 3, kind: 'model', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: '0', kind: 'model', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 0, kind: 'models', value: 'opus' });
-    send({ type: 'replaceLineValue', recipe: 'Execute tasks one at a time', variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
+    send({ type: 'replaceLineValue', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'custom 1', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
     send({ type: 'resetVariantLines', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1905,7 +1889,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     send({ type: 'replaceLineHarness', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
     send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 3, harness: 'antigravity' });
     send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: '0', harness: 'antigravity' });
-    send({ type: 'replaceLineHarness', recipe: 'Execute tasks one at a time', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'antigravity' });
+    send({ type: 'replaceLineHarness', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'antigravity' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepStrictEqual(posted.slice(quiet), []);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before);
@@ -1921,8 +1905,6 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
 
 /** A mission no earlier test holds a run for. */
 const LAMBDA = 'pkg/mission_lambda/';
-/** The missions the line-edit test starts its looped runs on, one per run, since a running mission refuses another. */
-const LAMBDA_LOOPS = [1, 2, 3, 4, 5].map((each) => `pkg/mission_lambda_${each}/`);
 
 /** The own file of the line-edit test: a named single-task line of its own beside the recipes of the recipe-list test. */
 const LINE_OWN_TEXT = `${OWN_TEXT}
@@ -1946,19 +1928,19 @@ async function postedLines(from: number): Promise<{ lines: ListedLine[] }> {
   return { lines: message.lines.lines as ListedLine[] };
 }
 
-/** The variant of a listed line the looped run passes as its `--line`, its default. */
+/** The default variant of a listed line. */
 function lineDefault(line: ListedLine): ListedLine['variants'][number] {
   const found = line.variants.find((each) => each.isDefault);
   assert.ok(found !== undefined, `the line ${line.name} has a default`);
   return found;
 }
 
-test("the settings view lists the named single-task lines and carries out each line edit through the store, the looped run's names following", async () => {
+test('the settings view lists the named single-task lines and carries out each line edit through the store', async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
   try {
-    const root = project(LAMBDA, ...LAMBDA_LOOPS);
+    const root = project(LAMBDA);
     const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
     fs.writeFileSync(path.join(files, 'shipped_recipes.md'), HARNESS_SHIPPED_TEXT);
     fs.writeFileSync(path.join(files, 'recipes.md'), LINE_OWN_TEXT);
@@ -1988,27 +1970,6 @@ test("the settings view lists the named single-task lines and carries out each l
       await postedVariants(from);
       await windowPosted(LAMBDA, 'page', windowFrom);
       return listed;
-    };
-    /** The looped run's preview on LAMBDA's page: the names its override list offers. */
-    const previewNames = async () => {
-      const from = openWindow(LAMBDA).posts.length;
-      send({ type: 'previewLoop', mission: LAMBDA, recipe: 'Execute tasks one at a time', variant: 'default' });
-      const preview = await windowPosted(LAMBDA, 'preview', from);
-      assert.strictEqual((preview.result as { state: string }).state, 'read');
-      return preview.names;
-    };
-    /** Previews and starts the looped run on the next mission no run holds yet, and returns its `--line` arguments, each as NAME=LINE. */
-    const loopLines = async () => {
-      const mission = LAMBDA_LOOPS.shift();
-      assert.ok(mission !== undefined, 'a mission is left for the run');
-      const from = openWindow(mission).posts.length;
-      send({ type: 'previewLoop', mission, recipe: 'Execute tasks one at a time', variant: 'default' });
-      assert.strictEqual(((await windowPosted(mission, 'preview', from)).result as { state: string }).state, 'read');
-      const count = created.length;
-      send({ type: 'startLoop', mission, recipe: 'Execute tasks one at a time', overrides: {} });
-      assert.strictEqual(created.length, count + 1);
-      const args = created[created.length - 1].args;
-      return args.flatMap((arg, index) => (arg === '--line' ? [`${args[index + 1]}=${args[index + 2]}`] : []));
     };
     /** The line of the name `name` in a posted list. */
     const lineOf = (listed: { lines: ListedLine[] }, name: string): ListedLine => {
@@ -2057,7 +2018,6 @@ test("the settings view lists the named single-task lines and carries out each l
       { recipe: 'Single task (Sonnet)', name: 'Single task (Sonnet)', lines: [ccLine], from: { name: 'default', origin: 'shipped', recipe: 'Single task (Claude Code)' } },
     ]);
     assert.deepStrictEqual(rows(listed).map((each) => each[0]), [CC, AGY, 'My own line', 'Single task (Sonnet)']);
-    assert.deepStrictEqual(await previewNames(), [CC, AGY, 'My own line', 'Single task (Sonnet)'], "the duplicate reaches the override list under its name");
 
     // Rename: the box opens on the current name; the shipped line gets a stored copy of the new name in its place.
     typedValues.push('Agy line');
@@ -2075,14 +2035,13 @@ test("the settings view lists the named single-task lines and carries out each l
     ]);
     const renamed = lineOf(listed, 'Agy line');
     assert.deepStrictEqual(renamed.reset, { recipe: AGY, original: { name: 'default', origin: 'shipped' } });
-    assert.deepStrictEqual(await previewNames(), [CC, 'Agy line', 'My own line', 'Single task (Sonnet)'], 'the renamed line keeps its place');
 
     // A model or effort pick on the renamed line changes the stored copy in place.
     listed = await edit({ type: 'replaceLineValue', recipe: 'Agy line', variant: renamed.variants[0], line: 0, kind: 'effort', value: 'medium' });
     assert.deepStrictEqual(lineOf(listed, 'Agy line').variants.map((each) => [each.name, each.lines[0]]), [['Agy line', agyLine.replace('--effort high', '--effort medium')]]);
     assert.strictEqual(stored().variants.length, 2);
 
-    // A pick on a shipped line's default adds custom 1 under the same line name, which the looped run passes only once it is the default.
+    // A pick on a shipped line's default adds custom 1 under the same line name, which becomes the line's default only once it is picked so.
     const fableLine = ccLine.replace('"opus"', '"fable"');
     listed = await edit({ type: 'replaceLineValue', recipe: CC, variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'fable' });
     assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.origin, each.isDefault, each.lines[0]]), [
@@ -2090,19 +2049,11 @@ test("the settings view lists the named single-task lines and carries out each l
       ['custom 1', 'stored', false, fableLine],
     ], 'the shipped default stays listed and the default, custom 1 beneath it');
     assert.deepStrictEqual(stored().variants[2], { recipe: CC, name: 'custom 1', lines: [fableLine], from: { name: 'default', origin: 'shipped' } });
-    assert.ok((await loopLines()).includes(`${CC}=${ccLine}`), 'until it is made the default, the looped run passes the shipped line');
 
-    // Make default: the looped run passes custom 1 as the line's --line, under the line's name.
+    // Make default: custom 1 becomes the line's default, under the line's name.
     listed = await edit({ type: 'pickDefault', recipe: CC, variant: { name: 'custom 1', origin: 'stored' } });
     assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => each.isDefault), [false, true]);
     assert.deepStrictEqual(stored().defaults, [{ recipe: CC, name: 'custom 1', origin: 'stored' }]);
-    assert.deepStrictEqual(await previewNames(), [CC, 'Agy line', 'My own line', 'Single task (Sonnet)'], 'the override list keeps the line name');
-    assert.deepStrictEqual(await loopLines(), [
-      `${CC}=${fableLine}`,
-      `Agy line=${agyLine.replace('--effort high', '--effort medium')}`,
-      `My own line=${rows(listed)[2][2]}`,
-      `Single task (Sonnet)=${ccLine}`,
-    ], "made the default, custom 1 is the line the looped run passes as the line's --line");
 
     // A variant of a line is renamed as any recipe's variant is, its box refusing a name the line's other variants carry, the pick following it.
     typedValues.push('Fable');
@@ -2111,19 +2062,16 @@ test("the settings view lists the named single-task lines and carries out each l
     assert.strictEqual(box.value, 'custom 1');
     assert.ok(box.validateInput !== undefined && box.validateInput('default') !== undefined);
     assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.isDefault]), [['default', false], ['Fable', true]]);
-    assert.ok((await loopLines()).includes(`${CC}=${fableLine}`));
 
     // Deleting the picked variant drops the pick, the line falling back to its first variant.
     listed = await edit({ type: 'deleteVariant', recipe: CC, variant: { name: 'Fable', origin: 'stored' } });
     assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.isDefault]), [['default', true]]);
     assert.deepStrictEqual(stored().defaults, []);
-    assert.ok((await loopLines()).includes(`${CC}=${ccLine}`));
 
     // Delete: the line-level delete hides a shipped line, which stays listed with its hidden variant for its reset.
     listed = await edit({ type: 'deleteLine', line: CC, variant: lineDefault(lineOf(listed, CC)) });
     assert.deepStrictEqual(rows(listed).map((each) => each[0]), ['Agy line', 'My own line', 'Single task (Sonnet)']);
     assert.deepStrictEqual([lineOf(listed, CC).variants, lineOf(listed, CC).hidden], [[], [{ name: 'default', origin: 'shipped' }]]);
-    assert.deepStrictEqual(await previewNames(), ['Agy line', 'My own line', 'Single task (Sonnet)']);
     listed = await edit({ type: 'deleteLine', line: 'My own line', variant: { name: 'default', origin: 'own' } });
     assert.deepStrictEqual(stored().hidden, [{ recipe: CC, name: 'default', origin: 'shipped' }, { recipe: 'My own line', name: 'default', origin: 'own' }]);
 
@@ -2138,10 +2086,6 @@ test("the settings view lists the named single-task lines and carries out each l
       ['Single task (Sonnet)', 'stored'],
     ]);
     assert.deepStrictEqual(listed.lines.map((each) => each.hidden), [[], [], [], []]);
-
-    // The looped run passes every named line, the stored one included, as one --line.
-    assert.deepStrictEqual(await previewNames(), [CC, AGY, 'My own line', 'Single task (Sonnet)']);
-    assert.deepStrictEqual(await loopLines(), [`${CC}=${ccLine}`, `${AGY}=${agyLine}`, `My own line=${rows(listed)[2][2]}`, `Single task (Sonnet)=${ccLine}`]);
 
     // A dismissed box, a line the list does not hold, a chain named as a line, or a message not in form writes and posts nothing.
     const before = fs.readFileSync(store, 'utf8');
@@ -2470,9 +2414,9 @@ claude "/gurita:discuss-mission-goal <goal>" --model "opus" --effort high; # int
 \`\`\`
 
 ### discuss-new-task
-#### Looped
+#### Unfillable
 \`\`\`
-<single-task line>
+echo <goal>
 \`\`\`
 `;
 
@@ -2544,7 +2488,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     assert.deepStrictEqual(alternativeDropdown(NU, 'Pane Layout', 'drop'), [['default', 'Sonnet'], 'default']);
     assert.strictEqual(postedButtons(latest(NU)).answerWithAlternative, undefined, 'no one entry is posted for every alternative of the page');
     assert.strictEqual(postedButtons(latest(NU)).discussGoal, undefined, 'no mission-starting button is posted with a page');
-    assert.deepStrictEqual(dropdown(NU, 'discussTask'), [['default'], 'default'], 'a looped variant the button cannot run is not offered');
+    assert.deepStrictEqual(dropdown(NU, 'discussTask'), [['default'], 'default'], 'a variant holding a placeholder the button cannot fill is not offered');
 
     // A selection on a mission's page is remembered per recipe on that mission, and posted to that mission's window alone.
     const others = missions.filter((mission) => mission !== NU).map((mission) => openWindow(mission).posts.length);
@@ -2600,7 +2544,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     sendFrom(NU, { type: 'selectAlternativeVariant', mission: 'other/mission_zeta/', question: 'Pane Layout', alternative: 'keep', variant: 'Sonnet' });
     sendFrom(NU, { type: 'selectAlternativeVariant', mission: XI, question: 'Pane Layout', alternative: 'keep', variant: 'Sonnet' });
     send({ type: 'selectButtonVariant', button: 'discussQuestion', mission: NU, variant: 'No such variant' });
-    send({ type: 'selectButtonVariant', button: 'discussTask', mission: NU, variant: 'Looped' });
+    send({ type: 'selectButtonVariant', button: 'discussTask', mission: NU, variant: 'Unfillable' });
     sendFrom(NU, { type: 'selectButtonVariant', button: 'discussQuestion', mission: 'other/mission_zeta/', variant: 'Gemini' });
     sendFrom(NU, { type: 'selectButtonVariant', button: 'discussQuestion', mission: XI, variant: 'Gemini' });
     send({ type: 'selectButtonVariant', button: 'noSuchButton', mission: NU, variant: 'Gemini' });
@@ -2621,7 +2565,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     // A click runs the variant selected, and only when the latest answer posted the button standing on it.
     assert.strictEqual(await click({ type: 'questionButton', button: 'discussQuestion', mission: NU, question: 'Pane Layout', variant: 'default' }, ['']), undefined, 'a variant the button was not posted standing on starts nothing');
     assert.strictEqual(await click({ type: 'questionButton', button: 'discussQuestion', mission: NU, question: 'Pane Layout' }, ['']), undefined, 'nor does a click naming none');
-    assert.strictEqual(await click({ type: 'taskButton', mission: NU, variant: 'Looped' }, ['An issue']), undefined, 'nor one naming a variant the button does not offer');
+    assert.strictEqual(await click({ type: 'taskButton', mission: NU, variant: 'Unfillable' }, ['An issue']), undefined, 'nor one naming a variant the button does not offer');
     assert.strictEqual(
       await click({ type: 'questionButton', button: 'answerWithRecommendation', mission: NU, question: 'Pane Layout', variant: 'default' }),
       undefined,

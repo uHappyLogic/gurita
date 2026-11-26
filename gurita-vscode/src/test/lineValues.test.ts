@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { claudeCodeLine, harnessChoices, readForm, readLine, readPrompt, readSkill, replaceEffort, replaceModel, rewriteForm, rewriteHarness } from '../lineValues';
-import { Recipe, SLOT_LINE, isHeadless, parseShippedRecipes } from '../recipes';
+import { Recipe, isHeadless, parseShippedRecipes } from '../recipes';
 
 const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
 
@@ -87,9 +87,8 @@ test('a line without --model or --effort yields its harness and whichever flag i
   assert.deepStrictEqual(readLine('claude "/gurita:discuss-mission-goal" --model opus; # interactive'), { harness: 'claude', model: 'opus' });
 });
 
-test('a shell step, the slot line, and an unknown command carry no value', () => {
+test('a shell step and an unknown command carry no value', () => {
   assert.strictEqual(readLine('git pull --rebase;'), undefined);
-  assert.strictEqual(readLine(SLOT_LINE), undefined);
   assert.strictEqual(readLine('gemini -p "/review" --model "gemini-4-argon" --effort high;'), undefined);
   assert.strictEqual(readLine('echo claude --model fable;'), undefined);
   assert.strictEqual(readLine(''), undefined);
@@ -137,7 +136,6 @@ test('a value the line does not carry is never inserted', () => {
   assert.strictEqual(replaceEffort('codex exec "/x" -m gpt-5.5 -c model_verbosity=high;', 'high'), undefined);
   assert.strictEqual(replaceEffort('codex exec "/x" --effort high;', 'low'), undefined);
   assert.strictEqual(replaceModel('claude -p "/x --model opus";', 'fable'), undefined);
-  assert.strictEqual(replaceModel(SLOT_LINE, 'opus'), undefined);
   assert.strictEqual(replaceModel('git pull --model x;', 'opus'), undefined);
 });
 
@@ -152,7 +150,6 @@ test("the skill a line runs is read from its first command's arguments, a line o
   assert.strictEqual(readSkill('agy -i "/gurita:complete-all-tasks --mission <path>" --model "claude-opus-5-5" --effort high; # interactive'), 'complete-all-tasks');
   assert.strictEqual(readSkill("codex exec '$gurita:complete-task --mission <path> <Task Title>';"), 'complete-task');
   assert.strictEqual(readSkill('echo "/gurita:finish-mission"'), undefined, 'a shell step runs no skill');
-  assert.strictEqual(readSkill('<single-task line>'), undefined);
   assert.strictEqual(readSkill('claude -p "Summarize" --model "opus";'), undefined);
   assert.strictEqual(readSkill('claude --version; echo "/gurita:finish-mission"'), undefined, 'a skill after the closing `;` is not read');
 });
@@ -235,7 +232,6 @@ test('a harness pick leaves a line on the picked harness as it is, rewrites no o
   assert.strictEqual(rewriteHarness("codex exec '$gurita:finish-mission' -c model_reasoning_effort=high;", 'claude', CLAUDE_OFFER), undefined, 'and so does one without -m');
   assert.strictEqual(rewriteHarness('claude -p "/gurita:finish-mission" --model opus;', 'agy', AGY_OFFER), undefined, 'a line without both flags');
   assert.strictEqual(rewriteHarness('git pull --model x --effort y;', 'agy', AGY_OFFER), undefined);
-  assert.strictEqual(rewriteHarness(SLOT_LINE, 'agy', AGY_OFFER), undefined);
   assert.strictEqual(
     rewriteHarness("claude -p '/x' --model=fable --effort high;", 'agy', AGY_OFFER),
     "agy -p '/x' --model=gemini-4-argon --effort high;",
@@ -264,7 +260,6 @@ test('a harness pick onto Codex is offered on headless and interactive lines, an
   assert.strictEqual(harnessChoices("codex '$gurita:finish-mission' -c model_reasoning_effort=high; # interactive"), undefined, 'a bare codex line without -m');
   assert.strictEqual(harnessChoices('claude -p "/gurita:finish-mission" --model opus;'), undefined, 'a line without both flags');
   assert.strictEqual(harnessChoices('git pull'), undefined);
-  assert.strictEqual(harnessChoices(SLOT_LINE), undefined);
 });
 
 test('an interactive claude or agy line switched to Codex becomes a bare codex line, its -i dropped and its # interactive mark kept', () => {
@@ -587,7 +582,6 @@ test('only a line whose harness can be picked, in one of its two forms, is rewri
   );
   assert.strictEqual(rewriteHarness('claude "/gurita:discuss-mission-goal" --model opus; # interactive', 'claude-desktop', CLAUDE_OFFER), undefined, 'a line without both flags');
   assert.strictEqual(rewriteHarness('git pull; # interactive', 'claude-desktop', CLAUDE_OFFER), undefined);
-  assert.strictEqual(rewriteHarness(SLOT_LINE, 'claude-desktop', CLAUDE_OFFER), undefined);
   assert.strictEqual(rewriteHarness(DESKTOP_LINE, 'claude-desktop', CLAUDE_OFFER), DESKTOP_LINE, 'a Desktop line is given back unchanged');
   for (const [harness, offer] of [['claude', CLAUDE_OFFER], ['agy', AGY_OFFER], ['codex', CODEX_OFFER]] as const) {
     assert.strictEqual(rewriteHarness(DESKTOP_LINE, harness, offer), undefined, harness);
@@ -724,7 +718,6 @@ test('a line whose harness cannot be picked, or in neither form, is refused a fo
   const refused = recipes.flatMap((recipe) => recipe.variants.flatMap((variant) => variant.lines)).filter((line) => harnessChoices(line) === undefined);
   for (const line of [
     ...refused,
-    SLOT_LINE,
     DESKTOP_LINE,
     'git pull --model x --effort y;',
     'claude -p "/gurita:finish-mission" --model opus;',

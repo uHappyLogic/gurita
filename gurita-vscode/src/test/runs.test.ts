@@ -123,8 +123,6 @@ test('a click that reaches the extension while its mission runs is refused, as t
   assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
   assert.strictEqual(alpha.shown, shown + 1);
   assert.deepStrictEqual(events, []);
-  assert.strictEqual(runs.startLoop('/project', 'lib/mission_alpha/', 'complete', ['/extension/runner.py', 'loop']), false);
-  assert.strictEqual(created.length, count);
   close(alpha);
   assert.deepStrictEqual(runs.runningMissions(), []);
 });
@@ -470,9 +468,7 @@ test('a chain ending in a claude-desktop line is refused while its mission runs,
   assert.deepStrictEqual(opened, []);
 });
 
-const LOOP_ARGS = ['/extension/runner.py', 'loop', '--mission', 'mission_gamma/', '--', '<single-task line>'];
-
-test('the runner is told to close a finished run by itself while the auto-close setting is unset or on, for a chain and a loop alike', () => {
+test('the runner is told to close a finished run by itself while the auto-close setting is unset or on', () => {
   for (const value of [undefined, true]) {
     if (value === undefined) {
       delete settings[runs.AUTO_CLOSE_SETTING];
@@ -483,18 +479,6 @@ test('the runner is told to close a finished run by itself while the auto-close 
     const chain = created[created.length - 1];
     assert.deepStrictEqual(chain.args, ['/extension/runner.py', 'chain', '--close-when-finished', '--', 'echo review']);
     close(chain);
-    assert.strictEqual(runs.startLoop('/project', 'mission_gamma/', 'complete', LOOP_ARGS), true);
-    const loop = created[created.length - 1];
-    assert.deepStrictEqual(loop.args, [
-      '/extension/runner.py',
-      'loop',
-      '--close-when-finished',
-      '--mission',
-      'mission_gamma/',
-      '--',
-      '<single-task line>',
-    ]);
-    close(loop);
   }
 });
 
@@ -505,10 +489,6 @@ test('with the auto-close setting off the runner is started without the option, 
     const chain = created[created.length - 1];
     assert.deepStrictEqual(chain.args, ['/extension/runner.py', 'chain', '--', 'echo define']);
     close(chain);
-    assert.strictEqual(runs.startLoop('/project', 'mission_gamma/', 'complete', LOOP_ARGS), true);
-    const loop = created[created.length - 1];
-    assert.deepStrictEqual(loop.args, LOOP_ARGS);
-    close(loop);
   } finally {
     delete settings[runs.AUTO_CLOSE_SETTING];
   }

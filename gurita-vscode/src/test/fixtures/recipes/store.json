@@ -33,9 +33,9 @@
       "lines": ["claude -p \"/gurita:complete-task --mission <path> <Task Title>\" --model \"sonnet\" --effort high;"]
     },
     {
-      "recipe": "Loop",
+      "recipe": "Shell steps",
       "name": "Copy of a variant no file holds",
-      "lines": ["<single-task line>"],
+      "lines": ["echo a copy of a variant no file holds"],
       "copies": { "name": "Gone", "origin": "shipped" }
     }
   ],

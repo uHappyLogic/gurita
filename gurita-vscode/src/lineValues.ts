@@ -30,8 +30,8 @@
 // session from names a model, an effort, or a permission mode; the stored line so shows exactly
 // what the session gets. A line's harness is its first word when that word is, by exact equality,
 // `claude`, `agy`, `codex`, or `claude-desktop`; a Claude Desktop line carries no model and no
-// effort, whatever flags it still holds, and any other line (a shell step, the slot line
-// `<single-task line>`, a command the extension does not know) has no harness and carries no value. On `claude` and
+// effort, whatever flags it still holds, and any other line (a shell step, a command the extension
+// does not know) has no harness and carries no value. On `claude` and
 // `agy` the model is the value of `--model` and the effort that of `--effort`; on `codex` the
 // model is the value of `-m` and the effort is the config override
 // `-c model_reasoning_effort=<level>`, the `--config` spelling read as well, its level the text
@@ -754,7 +754,7 @@ export function readForm(line: string): LineForm | undefined {
  * `-i`), a bare `codex` line gains `exec` after `codex`, and the line loses its `# interactive` mark
  * with the blanks before it. A line already in `form` is given back unchanged, and undefined is given
  * for a line `readForm` reads no form of: a line whose harness cannot be picked (a Claude Desktop
- * line, a shell step, the slot line, a line without the flags `harnessChoices` asks for) and one in
+ * line, a shell step, a line without the flags `harnessChoices` asks for) and one in
  * neither form.
  */
 export function rewriteForm(line: string, form: LineForm): string | undefined {
