@@ -132,5 +132,9 @@ When a resumed session ends, the task run judges the task completed by one thing
 
 The task run waits on a resumed interactive session to the end of each of its turns. At the end of the turn after which the task reads as completed, it closes that session itself and goes on headless with the next task. The person closes nothing, and the session takes no word after the turn that completed its task.
 
+### Form of the commit record
+
+A `Task-completion:` commit carries the record of what completed its task as git trailers in one paragraph closing the body, after the verified bar: one `Token: value` line per fact under a namespaced token, for instance `Gurita-Harness: claude`, `Gurita-Model: opus`, `Gurita-Effort: xhigh`. That last paragraph is shared with any `Co-Authored-By:` line, so it stays one of trailers alone. The bar above it and the subject are unchanged.
+
 ## Out of Scope
 
