@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Completion Procedure Follows Directed Reads
-
-In `core/shared/complete-procedure.md`, keep step 2's read of the context file word for word and add, right after it, a reference to the shared directed-read procedure: the directed documents are read in step 2 for the areas of the files the task names, where what they say can fix criteria of the acceptance bar, and in step 3 the first time an edit reaches a file (creating, editing, deleting, renaming, or moving it) in an area whose directed documents are not yet read, before that change is made, shaping only how the edit is made while the bar stays exactly as step 2 derived it. The past-work read's trigger sentence is widened to name the documents the context file directs the procedure to beside `{{CONTEXT_FILE}}` as never explaining a file's shape, and the `core/shared/README.md` task-altitude rule's "never the context file" is widened the same way within that node's 12,000 bytes. Verified by reading both passages against the `Completion read timing` and `Past-work read and directed documents` decisions, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Discussion Skills Follow Directed Reads
 
 In `core/skills/discuss-mission-goal/SKILL.md`, `core/skills/discuss-new-task/SKILL.md`, and `core/skills/ask-in-mission-context/SKILL.md`, keep each read of the context file word for word and add, right after it and as a fixed step of the skill's context gathering, a reference to the shared directed-read procedure with the area the skill passes: the part of the project the proposed goal and its placement reach, the system the issue touches, and the area the question concerns, none of the three giving a missing or unreadable directed document any wording of its own. The `core/skills/README.md` rule naming the context file's readers is brought to name all six and the directed read they follow, within that node's 12,000 bytes. Verified by the diff leaving each existing read's wording unchanged, by reading the additions against the `Other context-reading skills` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.

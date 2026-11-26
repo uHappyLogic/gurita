@@ -65,6 +65,14 @@ Read the workspace root `CLAUDE.md` and hold in context:
 - Available tools — what tools exist and what they are for.
 - How work is verified as done — the checks that confirm a deliverable meets its bar.
 
+Right after that read, follow `${CLAUDE_PLUGIN_ROOT}/shared/directed-read-procedure.md` for the
+directions `CLAUDE.md` gives, holding what the directed documents say beside what you hold
+from `CLAUDE.md`. Follow it here once for each file the task names up front, with that
+file as its AREA: what the directed documents say for those areas is input to the acceptance bar
+you derive below and may fix a criterion of it. Step 3 follows it for the rest. When
+`CLAUDE.md` states no such direction, each of these reads finds nothing to follow and the
+run goes on exactly as the steps below state.
+
 Read `<MISSION_DIR>/requirements.md` and hold in context the mission's goal, its
 relevant starting state, and its recorded decisions. This is what tells you what "done"
 means for this task beyond the brief's own sentences — a decision recorded there is binding
@@ -83,11 +91,11 @@ task's verified bar indented beneath it, and `show` takes the mission path exact
 line's third field prints it. Take the read for each file the task edits rather than creates
 whose shape you judge `requirements.md` does not explain, only this mission's goal, relevant
 starting state, and recorded decisions counting as an explanation and never what
-`CLAUDE.md` says about the file, however fully it gives the reason. Deleting, renaming,
-or moving a file that already exists counts as editing it, and the read on it is taken on the
-path the file has before the task, since the history follows no rename. Take it here for the
-files the task names up front: what it surfaces is input to the bar you derive next and may fix
-a criterion. Step 3 takes it for the rest.
+`CLAUDE.md`, or any document it directs this procedure to, says about the file, however
+fully it gives the reason. Deleting, renaming, or moving a file that already exists counts as
+editing it, and the read on it is taken on the path the file has before the task, since the
+history follows no rename. Take it here for the files the task names up front: what it surfaces
+is input to the bar you derive next and may fix a criterion. Step 3 takes it for the rest.
 
 A failed call of the read, the `tasks` call or a `show` follow-up, whatever the reason (a `-` in
 the mission-path field, which `show` refuses, included), is the read not taken rather than a
@@ -144,6 +152,13 @@ Resolve anything a sibling task was to provide the same way — by reading that 
 deliverable in the project and building against what is really there. Since tasks run in
 order, the deliverable is the contract; a name recalled from another task's description is
 not.
+
+**Take the directed read before an edit reaches a new area.** The first time your edits reach a
+file in an area whose directed documents this run has not yet read — reaching a file meaning
+creating, editing, deleting, renaming, or moving it, as the running list below counts paths —
+follow `${CLAUDE_PLUGIN_ROOT}/shared/directed-read-procedure.md` with that file as its AREA, as step 2
+states it, before you make that change. What the directed documents say shapes how you make the
+edit only: the acceptance bar stays exactly as step 2 derived it and is never re-derived on it.
 
 **Take the past-work read before an edit step 2 did not take it for.** When your edits reach an
 existing file beyond those the task names up front — to edit, delete, rename, or move it — and
