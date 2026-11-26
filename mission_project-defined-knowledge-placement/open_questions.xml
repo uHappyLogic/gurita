@@ -1,54 +1,4 @@
 <open-questions>
-  <open-question id="Change without a stated home">
-    <question>When the context file states where lasting knowledge is recorded, but a lasting change `finish-mission` finds fits none of the places it states, or the statement leaves that change&apos;s destination unclear, what does `finish-mission` do with the change?</question>
-    <applied-principle>Report only unrecoverable signals</applied-principle>
-    <recommendation option="Judge then report unplaced">Whether a change is lasting and whether a stated place fits it are both the runner&apos;s own reading, and a reading must neither block a mission whose work is done nor send knowledge into a file the project&apos;s scheme has no room for; choosing among stated candidates is the same reading the placement itself rests on, and a change left without a home is the one outcome no commit shows, so the console carries it.</recommendation>
-    <alternative id="Judge then report unplaced">
-      When the destination is unclear among stated places, `finish-mission` picks the best-fitting one by judgment. When no stated place fits, it leaves the change unrecorded, finishes the mission, and reports the unplaced change on a new fixed line beside or in place of `Mission finished.`, for the user to place by hand.
-      <advantage>A mission is never blocked over documentation, the plugin never writes outside the project&apos;s scheme, and the user still learns of every change that found no home.</advantage>
-      <drawback>The knowledge lives only in a console line and the mission&apos;s task commits until someone acts on it, which is easily missed in a headless chain&apos;s output. It changes the finish&apos;s one-line success contract and its row in `tests/fixed_console_lines.tsv`.</drawback>
-    </alternative>
-    <alternative id="Context file fallback">
-      Whenever the stated places settle no destination for a change, because none fits it or the statement leaves its destination unclear, `finish-mission` records it in the context file as step 5 does today, and rides that edit in the finish like today&apos;s one context-file path.
-      <advantage>A lasting change is never lost and never guessed into a wrong project document. The fallback is the behaviour every project already gets, so it adds no new console line and no new stop.</advantage>
-      <drawback>It writes into the file the project has directed knowledge away from, against the goal&apos;s &quot;stops writing lasting changes into the context file by rule&quot;. In this repository that means a root whose rules keep only what binds everywhere, standing at 19,865 of its 20,000-byte budget, so the fallback can break the project&apos;s own rule and its knowledge-tree test.</drawback>
-    </alternative>
-    <alternative id="Judge then context file">
-      When the statement leaves the destination unclear among several stated places, `finish-mission` picks the one that best fits by its own reading of the directions. When no stated place fits, it falls back to the context file as today.
-      <advantage>Most unclear cases are resolved where the project wants its knowledge, unattended and with no new stop. Only a change with no candidate home at all reaches the context file, so no change is lost.</advantage>
-      <drawback>A judgment pick can put knowledge in the wrong document with nothing in the run showing it. The fits-none case still writes into a context file the project directed knowledge away from, with the budget and rule risk that brings.</drawback>
-    </alternative>
-    <alternative id="Nearest stated place">
-      `finish-mission` always records the change in one of the places the project states, chosen by its own judgment. When the destination is unclear it takes the best-fitting candidate, and when none fits it stretches the closest one. It never falls back to the context file unless that file is itself a stated place.
-      <advantage>The plugin never writes outside the project&apos;s own scheme and never stops or asks, so headless finishes such as the shipped `claude -p` recipe run to the end with the change recorded.</advantage>
-      <drawback>A change that truly fits nowhere is forced into a document it does not belong in, and that misplacement goes unseen and lasts. It also bends the project&apos;s statement of what each document holds.</drawback>
-    </alternative>
-    <alternative id="Extend the stated scheme">
-      When the destination is unclear, `finish-mission` picks the best-fitting stated place by judgment. When no existing place fits, it applies the logic of the project&apos;s stated rule to derive where the change belongs, creating that document if the rule implies one that does not exist yet, such as a new folder&apos;s node under a rule placing knowledge in the node of the folder holding it.
-      <advantage>It follows the project&apos;s own scheme even when the mission grew the project past the documents that scheme had so far. This is the case where a new folder or area most often leaves a change without a home.</advantage>
-      <drawback>The plugin creates project documents from its reading of prose rules. A new document can also need wiring the rule implies but does not state, such as a pointer to it from a parent node, and can fall foul of form or size rules. Whether that fits depends on how the sibling questions on the finish commit&apos;s change set and on following destination rules settle.</drawback>
-    </alternative>
-    <alternative id="Stop the finish">
-      Whenever the stated places settle no destination, whether none fits or the destination is unclear, `finish-mission` stops before committing anything, with a new fixed stop line naming each unplaced change. The user states a home in the project&apos;s directions and re-runs the finish.
-      <advantage>Nothing is guessed and nothing is lost. The stop is clean and leaves the mission live, so it is safe in headless runs as well as in conversation, and it surfaces a gap in the project&apos;s own directions to the one person who can close it.</advantage>
-      <drawback>A documentation gap blocks finishing a mission whose work is all done, and the user must edit the context file outside the plugin before the finish can proceed. It also adds a stop row to `tests/fixed_console_lines.tsv`, and every unclear wording produces a stop.</drawback>
-    </alternative>
-    <alternative id="Judge then stop">
-      When the destination is unclear among stated places, `finish-mission` picks the best-fitting one by judgment. When no stated place fits, it stops before committing anything, with a new fixed stop line naming the change, for the user to state a home and re-run.
-      <advantage>The common case, where candidate homes exist but the wording is loose, finishes unattended. The plugin never invents a place or falls back to the context file for a change the project&apos;s scheme has no room for.</advantage>
-      <drawback>A judgment pick among candidates can still misplace knowledge unseen. The fits-none case blocks a finished mission over documentation and needs the user to edit the context file outside the plugin, plus a new fixed stop line.</drawback>
-    </alternative>
-    <alternative id="Ask the user">
-      Whenever the stated places settle no destination, `finish-mission` asks the user in the conversation where the change goes, offering the stated candidates and the context file, and records it where the user answers before committing.
-      <advantage>The person who owns the project&apos;s directions decides each case precisely, in the same run, with no re-run and no guess.</advantage>
-      <drawback>The finish runs headless in the shipped recipes and snippets (`claude -p ... --dangerously-skip-permissions`), where no one is there to answer, so the run stalls or must guess anyway. No other finish step waits on the user, and the plugin&apos;s fixed-line contract has no form for such a prompt.</drawback>
-    </alternative>
-    <alternative id="Judge then drop silently">
-      When the destination is unclear among stated places, `finish-mission` picks the best-fitting one by judgment. When no stated place fits, it records nothing for that change and finishes with the unchanged `Mission finished.` line, treating the project&apos;s stated places as the whole of what it wants recorded.
-      <advantage>It is the simplest option and the most literal reading of the project&apos;s directions: no new stop, no new console line, no fallback write, and nothing created that the project did not ask for.</advantage>
-      <drawback>Lasting knowledge can be lost with no trace beyond the task commits, exactly when a mission has grown the project past what its directions foresaw. Whether such loss is acceptable depends on how the sibling question on recording by tasks or finish settles, since task-time recording would leave fewer changes for the finish to place.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Destination rules at finish">
     <question>When a project states rules for the documents that hold its lasting knowledge, such as a required form, a size limit, or a check that must pass, does `finish-mission` only read and follow those rules as it writes, or also apply the project&apos;s stated check to its edits before committing, and if it applies the check, what does it do when an edit fails it?</question>
     <recommendation option="Run check, repair or stop">The plugin prescribes no form or size rule of its own, so the project&apos;s own check is the only authority on whether an edit to its documents holds, as the completion procedure already applies the project&apos;s way of verifying each change and fixes what it finds; a stop here rests on a command&apos;s exit status rather than a reading, commits nothing that fails, and falls at the last step of the pipeline, where it costs one re-run.</recommendation>
@@ -234,7 +184,6 @@
   </open-question>
   <open-question id="Definition of lasting knowledge">
     <question>`finish-mission` today records changes that affect how future missions are worked (new tools, working conventions, documentation locations, structural changes) and never a mission history or accomplishment bullets. When a project&apos;s context file says what its knowledge documents hold, does that statement replace the plugin&apos;s own criterion for what `finish-mission` records, or do the plugin&apos;s criterion and its ban on mission history stay fixed, with only the destination taken from the project?</question>
-    <depends-on question="Change without a stated home" option="Judge then report unplaced"/>
     <recommendation option="Plugin criterion, project destination">The goal moves where a lasting change is written and nothing else, so one test of what is lasting holds in every project and the no-history ban keeps the `Mission-finish:` commit body the only record of what a mission accomplished; taking the criterion from a project&apos;s account of its documents would turn the finish into the writer of whatever those documents hold.</recommendation>
     <alternative id="Plugin criterion, project destination">
       The plugin&apos;s criterion stays the only test of what `finish-mission` records: changes that affect how future missions are worked (new tools, working conventions, documentation locations, structural changes). The ban on a mission history section and accomplishment bullets also stays fixed. What the project&apos;s context file says its knowledge documents hold is used only to choose where each such change is written, never to widen or narrow what counts as lasting.

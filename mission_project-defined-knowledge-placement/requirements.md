@@ -52,5 +52,9 @@ A new shared procedure under `core/shared/` states the new step once, and only t
 
 A runner tells whether the context file states a rule on where lasting knowledge is recorded, or on what to read before working in an area, from its own reading of the file's prose. A rule counts wherever the file directs either thing, in any wording and under any heading. A passage that only describes documents (a directory list, a link to a docs folder, a note of what a README holds) and directs nothing does not count, and a passage the runner cannot read as such a direction counts as none, so doubt falls on today's behaviour. The plugin defines no marker and no fixed heading, and a project counts as stating no such rules, and so behaves exactly as today, when its context file holds no such direction.
 
+### Change without a stated home
+
+When the context file states where lasting knowledge is recorded and a lasting change's destination is unclear among the stated places, `finish-mission` picks the best-fitting one by its own judgment. When no stated place fits the change, it leaves the change unrecorded, finishes the mission all the same, and reports the unplaced change on a new fixed console line, beside or in place of `Mission finished.`, for the user to place by hand. An unplaced change never blocks the finish and is never written into a file the project's directions give no room for.
+
 ## Out of Scope
 
