@@ -1696,6 +1696,171 @@ test("a remaining task's assignment line carries its stylesheet rules", () => {
   }
 });
 
+/** What each task's pick control offers as the extension posts it: the enabled harnesses with their whole lists. */
+const OFFER = [
+  { harness: 'claude', models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+  { harness: 'antigravity', models: ['claude-opus-5-5'], efforts: ['high'] },
+  { harness: 'codex', models: ['gpt-6-luna'], efforts: ['high'] },
+];
+
+/** `OFFER` with Antigravity disabled. */
+const OFFER_WITHOUT_ANTIGRAVITY = OFFER.filter((each) => each.harness !== 'antigravity');
+
+/** `ASSIGNED` as the extension posts it with what a pick offers: the first two tasks carrying a pick, the default standing on Claude Code. */
+const PICKABLE = {
+  ...ASSIGNED,
+  tasks: ASSIGNED.tasks.map((each, index) => ({ ...each, carriesPick: index < 2 })),
+  offer: OFFER,
+  defaultAssignment: { harness: 'claude', model: 'opus', effort: 'high' },
+};
+
+/** A remaining task's pick control, none when it draws none. */
+function pickControlOf(item: FakeElement): FakeElement | undefined {
+  return (item.children as FakeElement[]).find((each) => each.has('task-pick'));
+}
+
+/** The harness, model, and effort dropdowns of a pick control, in order. */
+function pickDropdowns(control: FakeElement): FakeElement[] {
+  return control.children.filter((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'select');
+}
+
+test("each remaining task draws its pick control beneath its assignment line: harness, model, and effort dropdowns standing on the values that apply, the enabled harnesses and the standing harness's whole lists offered, and Remove pick only on a task carrying a pick", () => {
+  const page = loadPage();
+  page.send(assignedPage(ASSIGNED_TASKS, PICKABLE));
+  named(page, 'Tasks').click();
+  const items = remainingItems(page);
+  assert.deepStrictEqual(
+    items.map((item) => (item.children as FakeElement[]).map((each) => [each.tagName, each.className])),
+    [
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-pick'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-pick'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-pick'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-pick'], ['div', 'task-brief']],
+      [['h4', 'task-title'], ['p', 'task-assignment'], ['div', 'task-pick']],
+    ],
+    "every row draws its pick control between its assignment line and its brief",
+  );
+  const controls = items.map((item) => pickControlOf(item) as FakeElement);
+  assert.deepStrictEqual(
+    controls.map((control) => (control.children[0] as FakeElement).textContent),
+    ['Pick', 'Pick', 'Pick', 'Pick', 'Pick'],
+  );
+  const [harness, model, effort] = pickDropdowns(controls[0]);
+  assert.deepStrictEqual(options(harness), [
+    ['Claude Code', 'claude', false],
+    ['Antigravity', 'antigravity', false],
+    ['Codex', 'codex', true],
+  ], "the harness offers the enabled harnesses, in order, standing on the pick's");
+  assert.deepStrictEqual(options(model), [['gpt-6-luna', 'gpt-6-luna', true]]);
+  assert.deepStrictEqual(options(effort), [['high', 'high', true]]);
+  assert.deepStrictEqual(
+    pickDropdowns(controls[2]).map(options),
+    [
+      [
+        ['Claude Code', 'claude', true],
+        ['Antigravity', 'antigravity', false],
+        ['Codex', 'codex', false],
+      ],
+      [
+        ['fable', 'fable', true],
+        ['opus', 'opus', false],
+        ['sonnet', 'sonnet', false],
+      ],
+      [
+        ['xhigh', 'xhigh', false],
+        ['high', 'high', false],
+        ['medium', 'medium', true],
+      ],
+    ],
+    "an auto-assigned row stands on its kept result, offering the harness's whole model and effort lists",
+  );
+  assert.deepStrictEqual(
+    pickDropdowns(controls[4]).map((each) => options(each).filter(([, , selected]) => selected).map(([, value]) => value)),
+    [['claude'], ['opus'], ['high']],
+    'an unassigned row stands on the default standing',
+  );
+  assert.ok(
+    controls.every((control) => pickDropdowns(control).every((each) => !each.disabled)),
+    'every dropdown is enabled while its harness is',
+  );
+  assert.deepStrictEqual(
+    pickDropdowns(controls[0]).map((each) => each.getAttribute('aria-label')),
+    ['The harness picked for Picked Task', 'The model picked for Picked Task', 'The effort picked for Picked Task'],
+  );
+  assert.match(harness.title, /saved at once as its pick/);
+  const removes = controls.map((control) => control.children.filter((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'button').map(shownName));
+  assert.deepStrictEqual(removes, [['Remove pick'], ['Remove pick'], [], [], []], 'only a task carrying a pick has Remove pick');
+  assert.ok(named(page, 'Remove pick').has('control'), 'Remove pick takes the push button look');
+  assert.match(named(page, 'Remove pick').title, /falls to its kept auto-assign result/);
+  assert.ok(
+    !texts(page).some((text) => /remove all|clear (all )?picks/i.test(text)),
+    "nothing removes a whole mission's picks",
+  );
+});
+
+test("a pick control standing on a disabled harness offers it first and draws its model and effort disabled, and one on a value a list lacks offers that value first", () => {
+  const page = loadPage();
+  const tasks = [{ title: 'Unassigned Task', brief: '' }, { title: 'Earlier Brief Task', brief: '' }];
+  page.send(
+    assignedPage(tasks, {
+      state: 'read',
+      tasks: [{ title: 'Unassigned Task', state: 'unassigned', carriesPick: false }, { ...ASSIGNED.tasks[1], assignment: { harness: 'claude', model: 'opus', effort: 'low', source: 'pick' }, carriesPick: true }],
+      offer: OFFER_WITHOUT_ANTIGRAVITY,
+      defaultAssignment: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' },
+    }),
+  );
+  named(page, 'Tasks').click();
+  const [unassigned, earlier] = remainingItems(page).map((item) => pickDropdowns(pickControlOf(item) as FakeElement));
+  assert.deepStrictEqual(options(unassigned[0]), [
+    ['Antigravity', 'antigravity', true],
+    ['Claude Code', 'claude', false],
+    ['Codex', 'codex', false],
+  ], 'the disabled harness standing is offered first');
+  assert.deepStrictEqual(unassigned.map((each) => each.disabled), [false, true, true], 'its model and effort cannot be picked');
+  assert.match(unassigned[1].title, /enabled harness first/);
+  assert.deepStrictEqual(options(earlier[2]), [
+    ['low', 'low', true],
+    ['xhigh', 'xhigh', false],
+    ['high', 'high', false],
+    ['medium', 'medium', false],
+  ], 'a value its list lacks is offered first, standing');
+});
+
+test('a pick posts the mission, the title, the kind, and the value, a pick of the value standing posting nothing, and Remove pick posts the mission and the title, both enabled while a run is going', () => {
+  const page = loadPage();
+  page.send(assignedPage(ASSIGNED_TASKS, PICKABLE, [ALPHA]));
+  named(page, 'Tasks').click();
+  const items = remainingItems(page);
+  const [harness, model, effort] = pickDropdowns(pickControlOf(items[3]) as FakeElement);
+  assert.ok([harness, model, effort].every((each) => !each.disabled), 'the dropdowns stay enabled while a run is going');
+  assert.ok(!named(page, 'Remove pick').disabled, 'and Remove pick');
+  assert.ok(named(page, 'New task').disabled, 'while the action buttons are disabled');
+  page.posted.length = 0;
+  harness.change('codex');
+  model.change('sonnet');
+  effort.change('xhigh');
+  effort.change('high');
+  effort.change('none');
+  assert.deepStrictEqual(page.posted, [
+    { type: 'pickTask', mission: ALPHA, title: 'Default Task', kind: 'harness', value: 'codex' },
+    { type: 'pickTask', mission: ALPHA, title: 'Default Task', kind: 'model', value: 'sonnet' },
+    { type: 'pickTask', mission: ALPHA, title: 'Default Task', kind: 'effort', value: 'xhigh' },
+  ], 'each pick of another offered value posts once; the value standing and one not offered post nothing');
+  page.posted.length = 0;
+  const removes = page.root.all().filter((each) => each.tagName === 'button' && shownName(each) === 'Remove pick');
+  removes[1].click();
+  assert.deepStrictEqual(page.posted, [{ type: 'removePick', mission: ALPHA, title: 'Earlier Brief Task' }], "Remove pick posts its one task's title");
+  page.send(assignedPage(ASSIGNED_TASKS, { ...PICKABLE, tasks: PICKABLE.tasks.map((each) => ({ ...each, carriesPick: false })) }));
+  assert.ok(!texts(page).includes('Remove pick'), 'a page posting no task carrying a pick draws no Remove pick');
+});
+
+test("a remaining task's pick control carries its stylesheet rules", () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  for (const selector of ['.task-list .task-pick', '.task-pick .pick-label']) {
+    assert.ok(selectors.includes(selector), `the stylesheet holds ${selector}`);
+  }
+});
+
 /** Two completed tasks as the extension posts them, newest first, the second with no verified bar. */
 const COMPLETED = {
   state: 'read',

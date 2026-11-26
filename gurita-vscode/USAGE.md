@@ -258,8 +258,9 @@ under a heading of its own. The first, **Remaining tasks**, heads the pane and h
 tasks of `TASKS_TODO.md` in the list's order, each task's `##` heading with its brief, the
 section's text down to its `---` separator, beneath it, drawn by the text renderer the goal uses,
 described below, and between the two one line naming the harness, the model, and the effort the
-task runs under with the source that gave them (see The remaining tasks' assignments below; a
-task whose brief is empty shows its heading and that line alone). Beneath it, **Completed
+task runs under with the source that gave them, with the task's pick control beneath it (see The
+remaining tasks' assignments and Picking a task's assignment below; a task whose brief is empty
+shows its heading, that line, and its pick control alone). Beneath it, **Completed
 tasks** holds the mission's completed tasks behind one **Show completed tasks** button beside its
 heading, hidden by default, which shows them and turns into **Hide completed tasks**, which hides
 them again. They are read with the bundled missions tool's `tasks <path> --with-body`, one per
@@ -351,7 +352,7 @@ Every push button a mission window draws has one look: the theme's primary butto
 one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, and **First**, **Previous**, and **Next**, and in the Settings
+**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
 **Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**) and **Check
 again**. A disabled button is drawn faded. The two pane headers, the links of a card's
@@ -380,7 +381,7 @@ indicator says that the mission is waiting for its run's terminal to close. The 
 is kept on the page whether or not a run is going, so its showing and hiding moves none of the
 page's content. The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
@@ -441,7 +442,7 @@ Each task in **Remaining tasks** shows, before anything runs, the harness, the m
 effort it runs under now, on one line between its heading and its brief, such as
 `Claude Code · opus · high`, followed by the source that gave them:
 
-- `by pick`: a pick saved for the task by hand.
+- `by pick`: a pick saved for the task by hand (see Picking a task's assignment below).
 - `by auto-assign`: the result the last auto-assign run kept for the task.
 - `by default`: your default task assignment from the Settings window (see Default task
   assignment below), or the shipped Claude Code, `opus`, `high` while you have set none.
@@ -472,7 +473,55 @@ Settings window, and with the mission's other facts on every re-read, a commit i
 default, the harness switches, or the model and effort lists cannot be read, as when
 `~/.gurita/variants.json` holds a part not in its form, the part shows
 `The assignments could not be read.` with the cause beneath it, above the tasks, which then show
-no line.
+no line and no pick control.
+
+### Picking a task's assignment
+
+Beneath each task's assignment line in **Remaining tasks** stands its pick control: the word
+**Pick** and three dropdowns, the harness, the model, and the effort, standing on the values the
+line names, or, on an `Unassigned` task, on your default task assignment.
+
+- **Harness** offers Claude Code, Antigravity, and Codex, as many of them as are enabled in the
+  Settings window, in that order. Claude Desktop is never offered.
+- **Model** and **Effort** offer that harness's whole model list and effort list from **Models and
+  efforts**, so any combination the lists hold can be picked; nothing checks a model against an
+  effort. A value standing that a list lacks is offered too, first. While the harness standing is
+  disabled, as on an `Unassigned` task whose default names a disabled harness, **Model** and
+  **Effort** are drawn disabled until you pick an enabled harness.
+
+Each pick is saved at once as the task's pick, and its line shows `by pick` straight away. A pick
+stands over the task's kept auto-assign result and the default, as the order above reads.
+
+- **A harness pick** takes that harness's first listed model, and keeps the effort where that
+  harness's effort list offers it, otherwise taking the first listed. Picking Codex on a task
+  standing on Claude Code, `opus`, `medium` gives `gpt-6-luna` at `high`. A harness whose model or
+  effort list is empty cannot be picked, and an error notification says which list is empty.
+- **A model or effort pick** changes that one value. Where the harness's lists no longer hold the
+  other of the two, its first listed is taken, so a pick always names values the lists hold.
+
+Nothing is asked of you for a pick. Beside the harness, the model, and the effort picked, the
+saved pick holds what the extension already knows:
+
+- the task's title and its brief as they stood;
+- the assignment that stood on the task's row, its harness, model, and effort, and whether
+  auto-assign or the default gave it;
+- the moment the pick was made, as a UTC timestamp.
+
+A second pick on a task replaces the first, and it keeps as the assignment it replaced the one
+the first pick replaced, never the first pick itself, so the record still says what auto-assign
+or the default had given the task. A pick on an `Unassigned` task records your default as the
+assignment it replaced. No reason is asked for and no guideline version is kept.
+
+A task carrying a pick has a **Remove pick** control beside its dropdowns. A task carries one
+while a pick is saved for it that no later `Task-completion:` commit for its title follows,
+including a pick passed over for a disabled harness or a value gone from a list. **Remove pick**
+deletes that one task's pick from the workspace's storage, leaving no trace of it, and the task
+falls at once to its kept auto-assign result where one applies, otherwise to the default. Picks
+are removed one task at a time: nothing removes the picks of a whole mission.
+
+Neither a pick nor **Remove pick** starts a run, so both stay enabled while a run of the mission
+is going. Picks belong to the workspace's storage on this machine alone. Nothing is written into the project's tree or into
+`~/.gurita/variants.json` for them.
 
 ## The Settings window
 

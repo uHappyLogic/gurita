@@ -34,7 +34,16 @@
 // the settings it is read against are read again with the recipes, so a harness enabled or
 // disabled in the Settings window posts it afresh (`recipesChanged`), and a pick or result written
 // or removed, a default picked, or a model or effort list edited posts it afresh through
-// `assignmentsChanged`; what would stop a run of it before one is started, the
+// `assignmentsChanged`; beside the assignments, what each row's pick control offers, the enabled
+// Claude Code, Antigravity, and Codex with their model and effort lists, the default standing, on
+// which an unassigned row's control stands, and which tasks carry a pick, one saved for them on the
+// mission that no later completion commit follows: a pick on a row the latest answer posted is
+// saved at once in `workspaceState` as the task's saved pick, the task's title and live brief, the
+// harness, model, and effort picked (`pickedAssignment` in `taskPicks.ts`), the assignment the row
+// stood on with its source, a pick's own record of it when the row stood on a pick
+// (`replacedBy`), and the moment it was made, the person asked nothing, and a task carrying a pick
+// has its remove control, which deletes that one pick, each posting every shown window afresh,
+// whether or not a run is going; what would stop a run of it before one is started, the
 // scope gate the bundled missions tool's `gate <path>` answers, which stops every run that derives,
 // adds, or completes tasks whenever it prints anything, and the `git status --porcelain` lines of
 // its `requirements.md` and `open_questions.xml`, which stop the answer sweep while any stands, each
@@ -218,9 +227,10 @@ import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
-import { storedKeptResults, storedSavedPicks } from './assignmentStores';
+import { makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
 import { Assignment, readDefaultAssignment } from './defaultAssignment';
-import { TaskAssignment, TaskCompletion, readTaskCompletions, taskAssignments } from './taskAssignments';
+import { AssignmentFacts, TaskAssignment, TaskCompletion, readTaskCompletions, taskAssignment, taskAssignments } from './taskAssignments';
+import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
@@ -254,7 +264,9 @@ type PageMessage =
   | { type: 'askButton'; mission: string; variant: string }
   | { type: 'openCommit'; mission: string; hash: string }
   | { type: 'selectButtonVariant'; button: FixedButton; mission: string; variant: string }
-  | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string };
+  | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
+  | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
+  | { type: 'removePick'; mission: string; title: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -275,11 +287,18 @@ type AssignmentSettings =
   | { state: 'read'; defaultAssignment: Assignment; states: HarnessStates; lists: HarnessLists }
   | { state: 'failed'; cause: string };
 
+/** One remaining task's assignment as a mission page is posted it, with whether the task carries a pick its remove control deletes. */
+export type PostedAssignment = TaskAssignment & { carriesPick: boolean };
+
 /**
  * The assignment of each remaining task a mission page's Remaining tasks list shows, in the task
- * list's order, as `taskAssignments` reads it now, or the cause it could not be read.
+ * list's order, as `taskAssignments` reads it now, with what each row's pick control offers, the
+ * enabled CLI harnesses with their lists, and the default standing, which an unassigned row's
+ * control stands on; or the cause it could not be read.
  */
-export type AssignmentPart = { state: 'read'; tasks: TaskAssignment[] } | { state: 'failed'; cause: string };
+export type AssignmentPart =
+  | { state: 'read'; tasks: PostedAssignment[]; offer: PickOffer[]; defaultAssignment: Assignment }
+  | { state: 'failed'; cause: string };
 
 /** One of the nine buttons and rows outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
@@ -384,8 +403,9 @@ type WindowMessage =
  * What the latest answer posted to one mission window, its mission's page: the project root, the
  * mission's path, the recipes its page listed, the fixed-name buttons it drew, the Short Titles its
  * question view showed, each with its alternatives' ids, the answer-with-alternative button each
- * of those alternatives drew, by Short Title and Alternative Id, and the hashes of the completed
- * tasks' commits its Tasks pane listed.
+ * of those alternatives drew, by Short Title and Alternative Id, the hashes of the completed
+ * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
+ * control, and those of the tasks among them carrying a pick, whose rows drew its remove control.
  */
 interface Posted {
   root: string;
@@ -395,6 +415,8 @@ interface Posted {
   questions: Map<string, Set<string>>;
   alternatives: Map<string, Map<string, ButtonPost>>;
   commits: Set<string>;
+  pickable: Set<string>;
+  carrying: Set<string>;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -762,6 +784,10 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         void selectButtonVariant(context, win, message.button, message.mission, message.variant);
       } else if (message?.type === 'selectAlternativeVariant') {
         void selectAlternativeVariant(context, win, message.mission, message.question, message.alternative, message.variant);
+      } else if (message?.type === 'pickTask') {
+        void pickTask(context, win, message.mission, message.title, message.kind, message.value);
+      } else if (message?.type === 'removePick') {
+        void removePick(context, win, message.mission, message.title);
       }
     },
     undefined,
@@ -1022,12 +1048,32 @@ function readAssignmentSettings(context: vscode.ExtensionContext, root = session
 }
 
 /**
+ * What the remaining tasks' assignments are read against: the saved picks and the kept auto-assign
+ * results the project's `workspaceState` holds as it stands, the default, the harnesses' states,
+ * and their lists `settings` holds, and the mission's task commits `completions`, none when git
+ * could not be read, so every pick stays applying.
+ */
+function assignmentFacts(
+  context: vscode.ExtensionContext,
+  settings: Extract<AssignmentSettings, { state: 'read' }>,
+  completions: readonly TaskCompletion[] | undefined,
+): AssignmentFacts {
+  return {
+    picks: storedSavedPicks(context.workspaceState),
+    results: storedKeptResults(context.workspaceState),
+    defaultAssignment: settings.defaultAssignment,
+    states: settings.states,
+    lists: settings.lists,
+    completions: completions ?? [],
+  };
+}
+
+/**
  * The assignment of each remaining task of the mission at `mission`, whose task part is `tasks`, as
- * `taskAssignments` reads it now: against the saved picks and the kept auto-assign results the
- * project's `workspaceState` holds as it stands, the default, the harnesses' states, and their
- * lists `settings` holds, and the mission's task commits `completions`, none when git could not be
- * read, so every pick stays applying. A task list that does not read gets none, its notice standing
- * in its place, and settings that could not be read are posted as the cause.
+ * `taskAssignments` reads it now against `assignmentFacts`, each with whether the task carries a
+ * pick, beside what each row's pick control offers, the enabled CLI harnesses with their lists, and
+ * the default standing. A task list that does not read gets none, its notice standing in its
+ * place, and settings that could not be read are posted as the cause.
  */
 function missionAssignments(
   context: vscode.ExtensionContext,
@@ -1042,16 +1088,15 @@ function missionAssignments(
   if (settings.state === 'failed') {
     return { state: 'failed', cause: settings.cause };
   }
+  const facts = assignmentFacts(context, settings, completions);
   return {
     state: 'read',
-    tasks: taskAssignments(mission, tasks.remaining, {
-      picks: storedSavedPicks(context.workspaceState),
-      results: storedKeptResults(context.workspaceState),
-      defaultAssignment: settings.defaultAssignment,
-      states: settings.states,
-      lists: settings.lists,
-      completions: completions ?? [],
-    }),
+    tasks: taskAssignments(mission, tasks.remaining, facts).map((each) => ({
+      ...each,
+      carriesPick: carriesPick(facts.picks, mission, each.title, facts.completions),
+    })),
+    offer: pickOffer(settings.states, settings.lists),
+    defaultAssignment: { ...settings.defaultAssignment },
   };
 }
 
@@ -1424,6 +1469,8 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     questions,
     alternatives: perAlternative.posts,
     commits: new Set(page.completed?.state === 'read' ? page.completed.tasks.map((task) => task.hash) : []),
+    pickable: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.map((task) => task.title) : []),
+    carrying: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.filter((task) => task.carriesPick).map((task) => task.title) : []),
   };
   return { type: 'page', mission: page, running: runningMissions() };
 }
@@ -1440,6 +1487,62 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
     return;
   }
   void openCommit(posted.root, hash);
+}
+
+/**
+ * Saves at once, as the saved pick of the remaining task titled `title` on the mission window
+ * `win`'s mission, the pick of `value` for its `kind` made in that task's pick control, whether or
+ * not a chain is running, since it starts nothing: the task's title and its brief as the session's
+ * live read holds them, the harness, the model, and the effort `pickedAssignment` gives on the
+ * values the row stands on, the assignment that stood on the row with its source as `replacedBy`
+ * gives it, and the moment it is made, read against the stores in `workspaceState`, the settings
+ * read afresh, and the mission's task commits, so the person is asked nothing. Every shown mission
+ * window is then posted its page again, a refused pick's control standing back where it stood. A
+ * mission the window does not show, a title its latest answer drew no pick control for, or a kind
+ * or value that is not one is refused with nothing saved and nothing posted; settings that cannot
+ * be read, or a harness whose list offers nothing to stand on, are told in an error notification.
+ */
+async function pickTask(context: vscode.ExtensionContext, win: MissionWindow, mission: unknown, title: unknown, kind: unknown, value: unknown): Promise<void> {
+  const posted = postedFor(win, mission);
+  if (posted === undefined || typeof title !== 'string' || !posted.pickable.has(title) || !isPickKind(kind) || typeof value !== 'string') {
+    return;
+  }
+  const documents = current?.documents.get(posted.mission);
+  const task = documents?.tasks.state === 'read' ? documents.tasks.remaining.find((each) => each.title === title) : undefined;
+  if (current !== undefined && task !== undefined) {
+    try {
+      const settings = readAssignmentSettings(context, posted.root);
+      if (settings.state === 'failed') {
+        throw new Error(settings.cause);
+      }
+      const facts = assignmentFacts(context, settings, current.completions.get(posted.mission));
+      const row = taskAssignment(posted.mission, task, facts);
+      const picked = pickedAssignment(standingValues(row, settings.defaultAssignment), kind, value, settings.states, settings.lists);
+      if (picked !== undefined) {
+        const replaced = replacedBy(row, savedPick(facts.picks, posted.mission, title), settings.defaultAssignment);
+        await savePick(context.workspaceState, posted.mission, makeSavedPick(task, picked, replaced, new Date()));
+      }
+    } catch (error) {
+      void vscode.window.showErrorMessage(`The pick for ${title} could not be saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  await assignmentsChanged(context);
+}
+
+/**
+ * Deletes from `workspaceState` the saved pick of the remaining task titled `title` on the mission
+ * window `win`'s mission, that one task's alone, whether or not a chain is running, and posts every
+ * shown mission window its page again, the task falling at once to its kept auto-assign result where
+ * one applies, otherwise the default. A mission the window does not show, or a title its latest
+ * answer drew no remove control for, deletes nothing.
+ */
+async function removePick(context: vscode.ExtensionContext, win: MissionWindow, mission: unknown, title: unknown): Promise<void> {
+  const posted = postedFor(win, mission);
+  if (posted === undefined || typeof title !== 'string' || !posted.carrying.has(title)) {
+    return;
+  }
+  await removeSavedPick(context.workspaceState, posted.mission, title);
+  await assignmentsChanged(context);
 }
 
 /**
@@ -2002,7 +2105,8 @@ function nonce(): string {
  * brief's or verified bar's paragraphs and lists beneath it, a remaining task's assignment line
  * between its heading and its brief, its values, source, and marks on one wrapping row, the source
  * muted, the earlier-brief mark in the warning colour, and an unassigned task's word in the error
- * colour. A finished mission's window sets its
+ * colour, and beneath that line its pick control, its label muted and its dropdowns and remove
+ * control on one wrapping row. A finished mission's window sets its
  * title as a heading with its path and finish date beneath it, and its Summary and Completed tasks
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
  * draws one. On a question card, in the goal, in a task's brief or bar, and on a finished mission's
@@ -2126,6 +2230,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-assignment .assignment-source { opacity: 0.8; }
   .task-assignment .assignment-earlier { font-style: italic; color: var(--vscode-editorWarning-foreground); }
   .task-assignment .assignment-unassigned { font-weight: 600; color: var(--vscode-errorForeground); }
+  .task-list .task-pick { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; margin: 0.2em 0 0.3em; }
+  .task-pick .pick-label { opacity: 0.8; }
   .task-list .task-brief p, .task-list .task-brief ul, .task-list .task-bar p, .task-list .task-bar ul { margin: 0.3em 0; }
   .task-part + .task-part { margin-top: 1em; }
   .finished-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Pick And Remove A Pick Per Task
-
-Give every row of the **Remaining tasks** list a pick control that sets the task's harness, model, and effort, the harness among the enabled Claude Code, Antigravity, and Codex and the model and effort any combination that harness's lists hold: a pick is saved at once as the task's saved pick with everything a saved pick holds, filled in from what the extension already holds so the person is asked nothing, and stands over an auto-assign result and the default. A task carrying a pick also gets a control that deletes the saved pick from the workspace's storage, one task at a time with no mission-wide clear, the task falling at once to its kept auto-assign result where one applies and otherwise the default. Verified by pane and page tests of a pick, a second pick replacing it with the assignment it replaced recorded, and a removal, with `USAGE.md` describing both controls.
-
----
-
 ## Execute Tasks Starts The Task Run
 
 Make the `Execute tasks` button start the shipped task run: it keeps its name, its place at the execute-tasks step (`Stage: execute tasks`), and its description slot beside the button, while the two interactive variants, `Normal difficulty` and `Critical tasks`, leave `gurita-vscode/shipped_recipes.md`, so the recipe has no variants of its own in its dropdown, `complete-all-tasks` staying in the plugin for a person to run by hand or in a recipe of their own. On a click the extension resolves every remaining task's assignment and starts one runner for the mission as a terminal's own process at the project root, as every run is started, handing the whole set and the default through the runner's flags; nothing the extension holds is read after the start, no auto-assign starts with it, and a project or own variant joining the recipe by its heading is not run as a task run. Verified by pane and recipe tests of the arguments a click builds over a fixture of picks, kept results, and the default, and of the recipe as a page draws it, with `USAGE.md`, the listing `README.md`, and the description of the `gurita.autoCloseFinishedRuns` setting describing the task run.

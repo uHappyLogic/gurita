@@ -42,7 +42,18 @@
 // carrying no mark of its own, or for a task with nothing left to fall to `Unassigned` with its
 // note, a task the extension posts no assignment for drawing no line, and the line saying the
 // assignments could not be read, the cause beneath it, above the tasks when their read failed, the
-// list drawn afresh from every page the extension posts; and beneath them
+// list drawn afresh from every page the extension posts. Beneath each assignment line, when the
+// extension posts what a pick offers, stands the task's pick control: three dropdowns, its harness,
+// its model, and its effort, standing on the values the line names, or for an unassigned task on the
+// default standing, the harness offering the enabled Claude Code, Antigravity, and Codex as the
+// extension posts them and the model and the effort that harness's whole lists, a value standing
+// that a list lacks offered too, first, and the model and effort dropdowns drawn disabled while the
+// harness standing is not enabled; a pick of another value posts the mission, the task's title, the
+// kind, and the value, and the extension saves it as the task's pick and posts the page again. A
+// task the extension posts as carrying a pick has a Remove pick control beside its dropdowns, which
+// posts the mission and the task's title, and the extension deletes that task's pick and posts the
+// page again; nothing removes the picks of a whole mission. Neither control starts a run, so both
+// stay enabled while one is going; and beneath them
 // the completed tasks behind one Show completed tasks control beside their heading, hidden by
 // default, which shows them, newest first as the missions tool's `tasks <path> --with-body` prints
 // them and the extension posts them, each its title, beneath it a link to its commit, naming the
@@ -124,7 +135,7 @@
 // completes tasks, and one while `requirements.md` or `open_questions.xml` holds an uncommitted
 // change, the `git status --porcelain` lines beneath it, which stops the answer sweep. The recipe dropdowns and the fixed-name buttons' dropdowns, the question view's
 // first, previous, and next buttons and dependency links, the
-// introduction's goal control, the completed tasks' control and their commit links, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
+// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
 // pane is shown. The page draws no Settings control and nothing from the harness check: the
 // settings live in the Settings window of their own, drawn by its own script (`settings.ts`), and a
 // disabled harness reaches the page only as the recipe lists and fixed-name buttons the extension
@@ -184,17 +195,37 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The source that gave a task its assignment: its saved pick, its kept auto-assign result, or the default. */
   type AssignmentSource = 'pick' | 'auto-assign' | 'default';
 
+  /** A harness, a model, and an effort. */
+  interface Values {
+    harness: CliHarness;
+    model: string;
+    effort: string;
+  }
+
   /**
    * One remaining task's assignment as the extension posts it: the harness, the model, and the
    * effort that apply now with the source that gave them, and whether it is a pick made for an
-   * earlier brief than the task's live one; or unassigned, nothing being left to fall to.
+   * earlier brief than the task's live one; or unassigned, nothing being left to fall to. Either
+   * says whether the task carries a pick, which its Remove pick control deletes.
    */
-  type TaskAssignment =
-    | { title: string; state: 'assigned'; assignment: { harness: CliHarness; model: string; effort: string; source: AssignmentSource }; earlierBrief: boolean }
-    | { title: string; state: 'unassigned' };
+  type TaskAssignment = (
+    | { title: string; state: 'assigned'; assignment: Values & { source: AssignmentSource }; earlierBrief: boolean }
+    | { title: string; state: 'unassigned' }
+  ) & { carriesPick?: boolean };
 
-  /** The remaining tasks' assignments, in the task list's order, or the cause they could not be read. */
-  type AssignmentPart = { state: 'read'; tasks: TaskAssignment[] } | { state: 'failed'; cause: string };
+  /** One harness a task's pick control offers: an enabled CLI with its model list and its effort list. */
+  interface PickOffer {
+    harness: CliHarness;
+    models: string[];
+    efforts: string[];
+  }
+
+  /**
+   * The remaining tasks' assignments, in the task list's order, with what each task's pick control
+   * offers and the default standing, which an unassigned task's control stands on, no control drawn
+   * while they are absent; or the cause they could not be read.
+   */
+  type AssignmentPart = { state: 'read'; tasks: TaskAssignment[]; offer?: PickOffer[]; defaultAssignment?: Values } | { state: 'failed'; cause: string };
 
   /** One completed task as the missions tool's `tasks <path> --with-body` prints it: its commit's hash and date, its title, and its verified bar. */
   interface CompletedTask {
@@ -378,6 +409,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const UNASSIGNED_HOVER = "No pick or auto-assign result applies, and the default names a disabled harness or a model or effort its harness's lists no longer hold";
   /** The line drawn above the remaining tasks when their assignments could not be read, the cause beneath it. */
   const ASSIGNMENT_FAILURE_LINE = 'The assignments could not be read.';
+  /** The word before a task's pick control's dropdowns. */
+  const PICK_LABEL = 'Pick';
+  /** The three dropdowns of a task's pick control, in the order drawn, each with the hover text it shows. */
+  const PICK_KINDS: ['harness' | 'model' | 'effort', string][] = [
+    ['harness', 'Pick the harness this task runs on, saved at once as its pick'],
+    ['model', 'Pick the model this task runs with, saved at once as its pick'],
+    ['effort', 'Pick the effort this task runs with, saved at once as its pick'],
+  ];
+  /** The hover text of a pick control's model and effort dropdowns while the harness standing is not enabled. */
+  const PICK_DISABLED_HOVER = 'Pick an enabled harness first';
+  /** The label of the control that deletes a task's saved pick, and its hover text. */
+  const REMOVE_PICK = 'Remove pick';
+  const REMOVE_PICK_HOVER = "Delete this task's saved pick: it falls to its kept auto-assign result where one applies, otherwise to the default";
   const COMPLETED_FAILURE_LINE = 'The completed tasks could not be read.';
   /** The words before a completed task's commit hash on its commit link, and the link's hover text. */
   const COMMIT_LINK_PREFIX = 'Open commit ';
@@ -969,9 +1013,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The Tasks pane, in two parts, each under a heading of its own: first the remaining tasks, each
-   * in file order, its heading, beneath it its assignment line when one is posted for it, and
-   * beneath that its brief, drawn by the text renderer, a task with an empty brief its heading and
-   * assignment alone; then the completed tasks behind one control beside their
+   * in file order, its heading, beneath it its assignment line when one is posted for it and its
+   * pick control beneath the line, and beneath them its brief, drawn by the text renderer, a task
+   * with an empty brief its heading, assignment, and pick control alone; then the completed tasks behind one control beside their
    * heading, hidden by default, which shows them, newest first as the missions tool prints them,
    * each its title, beneath it the link to its commit, and beneath that its verified bar, drawn by
    * the text renderer, and turns into the control that hides them again.
@@ -986,9 +1030,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The Tasks pane's first part: the remaining tasks under their heading, each with its assignment
-   * line between its heading and its brief when the extension posts one for it, or the task list's
-   * notice; the line saying the assignments could not be read, with the cause beneath it, stands
-   * above the tasks when their read failed.
+   * line between its heading and its brief when the extension posts one for it, and beneath the line
+   * its pick control when the extension posts what a pick offers, or the task list's notice; the
+   * line saying the assignments could not be read, with the cause beneath it, stands above the tasks
+   * when their read failed.
    */
   function drawRemainingTasks(mission: Mission): HTMLElement {
     const section = element('section', undefined, 'task-part remaining-tasks');
@@ -1009,8 +1054,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const list = element('ol', undefined, 'task-list');
       part.remaining.forEach((task, index) => {
         const assigned = assignments?.state === 'read' ? assignments.tasks[index] : undefined;
-        const line = assigned !== undefined && assigned.title === task.title ? assignmentLine(assigned) : undefined;
-        list.append(taskItem(task.title, task.brief, 'task', 'task-brief', line));
+        const below: HTMLElement[] = [];
+        if (assignments?.state === 'read' && assigned !== undefined && assigned.title === task.title) {
+          below.push(assignmentLine(assigned));
+          const control = pickControl(mission.path, assigned, assignments, index);
+          if (control !== undefined) {
+            below.push(control);
+          }
+        }
+        list.append(taskItem(task.title, task.brief, 'task', 'task-brief', ...below));
       });
       section.append(list);
     }
@@ -1041,6 +1093,89 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     line.title = hover;
     return line;
+  }
+
+  /**
+   * A remaining task's pick control, for the task `assigned` names on the mission at `mission`, the
+   * `index`th of the list: the word Pick, then the harness, model, and effort dropdowns standing on
+   * the values its assignment applies, or the default standing when it is unassigned, and, when the
+   * task carries a pick, the Remove pick control, whose click posts the mission and the task's title.
+   * None when the extension posts no offer, or no default for an unassigned task. Drawn enabled
+   * whether or not a run is going, since neither starts one.
+   */
+  function pickControl(mission: string, assigned: TaskAssignment, part: Extract<AssignmentPart, { state: 'read' }>, index: number): HTMLElement | undefined {
+    const offer = part.offer;
+    const standing = assigned.state === 'assigned' ? assigned.assignment : part.defaultAssignment;
+    if (!Array.isArray(offer) || standing === undefined) {
+      return undefined;
+    }
+    const control = element('div', undefined, 'task-pick');
+    control.append(element('span', PICK_LABEL, 'pick-label'));
+    const lists = offer.find((each) => each.harness === standing.harness);
+    for (const [kind, hover] of PICK_KINDS) {
+      control.append(pickDropdown(mission, assigned.title, index, kind, hover, standing, offer, lists));
+    }
+    if (assigned.carriesPick === true) {
+      const remove = button(REMOVE_PICK, 'control remove-pick', () => vscode.postMessage({ type: 'removePick', mission, title: assigned.title }));
+      remove.title = REMOVE_PICK_HOVER;
+      remove.dataset.focus = `remove-pick-${index}`;
+      control.append(remove);
+    }
+    return control;
+  }
+
+  /**
+   * The entries one of a pick control's dropdowns offers, each its value and its label: for the
+   * harness, the enabled harnesses `offer` holds, in its order, by their names; for the model and the
+   * effort, the list of that kind `lists`, the standing harness's, holds. The value `standing` holds
+   * is offered too, first, when they lack it.
+   */
+  function pickEntries(kind: 'harness' | 'model' | 'effort', standing: Values, offer: PickOffer[], lists: PickOffer | undefined): [string, string][] {
+    if (kind === 'harness') {
+      const enabled = offer.map((each): [string, string] => [each.harness, HARNESS_NAMES[each.harness] ?? each.harness]);
+      return enabled.some(([key]) => key === standing.harness) ? enabled : [[standing.harness, HARNESS_NAMES[standing.harness] ?? standing.harness], ...enabled];
+    }
+    const listed = (kind === 'model' ? lists?.models : lists?.efforts) ?? [];
+    const current = standing[kind];
+    return (listed.includes(current) ? listed : [current, ...listed]).map((value): [string, string] => [value, value]);
+  }
+
+  /**
+   * One of a pick control's dropdowns, of `kind`, offering the entries `pickEntries` gives and
+   * standing on the value `standing` holds; a pick of another posts the mission, the title, the kind,
+   * and the value. The model and effort dropdowns are drawn disabled while `lists` is absent, the
+   * harness standing not being enabled.
+   */
+  function pickDropdown(
+    mission: string,
+    title: string,
+    index: number,
+    kind: 'harness' | 'model' | 'effort',
+    hover: string,
+    standing: Values,
+    offer: PickOffer[],
+    lists: PickOffer | undefined,
+  ): HTMLSelectElement {
+    const entries = pickEntries(kind, standing, offer, lists);
+    const current = standing[kind];
+    const choice = element('select', undefined, `pick-${kind}`);
+    choice.setAttribute('aria-label', `The ${kind} picked for ${title}`);
+    choice.dataset.focus = `pick-${index}-${kind}`;
+    choice.dataset.kind = kind;
+    choice.disabled = kind !== 'harness' && lists === undefined;
+    choice.title = choice.disabled ? PICK_DISABLED_HOVER : hover;
+    for (const [value, text] of entries) {
+      const option = element('option', text);
+      option.value = value;
+      option.selected = value === current;
+      choice.append(option);
+    }
+    choice.addEventListener('change', () => {
+      if (choice.value !== current && entries.some(([value]) => value === choice.value)) {
+        vscode.postMessage({ type: 'pickTask', mission, title, kind, value: choice.value });
+      }
+    });
+    return choice;
   }
 
   /**
@@ -1078,15 +1213,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * One task of the Tasks pane: its title as a heading, beneath it `below` when given, and beneath
-   * that `text` drawn by the text renderer, none of it when `text` draws nothing.
+   * One task of the Tasks pane: its title as a heading, beneath it each of `below` in order, and
+   * beneath them `text` drawn by the text renderer, none of it when `text` draws nothing.
    */
-  function taskItem(title: string, text: string, className: string, textClass: string, below?: HTMLElement): HTMLElement {
+  function taskItem(title: string, text: string, className: string, textClass: string, ...below: HTMLElement[]): HTMLElement {
     const item = element('li', undefined, className);
-    item.append(element('h4', title, 'task-title'));
-    if (below !== undefined) {
-      item.append(below);
-    }
+    item.append(element('h4', title, 'task-title'), ...below);
     const blocks = renderText(text);
     if (blocks.length > 0) {
       const body = element('div', undefined, textClass);

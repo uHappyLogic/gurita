@@ -3244,6 +3244,196 @@ test("a mission's page is posted the cause its assignments could not be read, an
   }
 });
 
+/** A saved pick as `workspaceState` holds it. */
+interface StoredPick {
+  title: string;
+  brief: string;
+  harness: string;
+  model: string;
+  effort: string;
+  replaced: { harness: string; model: string; effort: string; source: string };
+  pickedAt: string;
+}
+
+/** The picks `workspaceState` holds for the mission at `mission`, by title. */
+function storedPicksOf(mission: string): Record<string, StoredPick> {
+  return ((workspaceState.get(SAVED_PICKS_KEY) ?? {}) as Record<string, Record<string, StoredPick>>)[mission] ?? {};
+}
+
+/** The titles of the remaining tasks the page `page` is posted as carrying a pick. */
+function carrying(page: Record<string, unknown>): string[] {
+  const part = page.assignments as { tasks: { title: string; carriesPick: boolean }[] };
+  return part.tasks.filter((each) => each.carriesPick).map((each) => each.title);
+}
+
+test("a pick in a remaining task's pick control is saved at once as its pick, holding everything a saved pick holds, and stands over its kept result and the default; a second pick replaces it, keeping the assignment the first replaced; and a removal deletes that one pick, the task falling to its kept result or the default", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(ASSIGN_MISSION, 'pkg/mission_other/');
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    const briefs = {
+      'Auto Task': 'Auto-assigned on its live brief.',
+      'Default Task': 'Neither picked nor auto-assigned.',
+      'Kept Task': 'Auto-assigned too.',
+    };
+    writeTasks(root, ASSIGN_MISSION, briefs);
+    const storage = context.workspaceState;
+    await keepResult(storage, ASSIGN_MISSION, 'Auto Task', makeKeptResult({ harness: 'claude', model: 'fable', effort: 'medium' }, briefs['Auto Task']));
+    await keepResult(storage, ASSIGN_MISSION, 'Kept Task', makeKeptResult({ harness: 'antigravity', model: 'gemini-4-argon', effort: 'medium' }, briefs['Kept Task']));
+    const results = JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY));
+
+    const first = await pageAfter({ type: 'refresh' }, ASSIGN_MISSION);
+    assert.deepStrictEqual(assignmentRows(first), [
+      'Auto Task: claude fable medium by auto-assign',
+      'Default Task: claude opus high by default',
+      'Kept Task: antigravity gemini-4-argon medium by auto-assign',
+    ]);
+    const part = first.assignments as { offer: { harness: string; models: string[]; efforts: string[] }[]; defaultAssignment: unknown };
+    assert.deepStrictEqual(
+      part.offer,
+      [
+        { harness: 'claude', models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+        { harness: 'antigravity', models: ['claude-opus-5-5', 'gemini-4-argon'], efforts: ['high', 'medium'] },
+        { harness: 'codex', models: ['gpt-6-luna'], efforts: ['high'] },
+      ],
+      'each pick control offers the enabled Claude Code, Antigravity, and Codex, never Claude Desktop, with their whole lists',
+    );
+    assert.deepStrictEqual(part.defaultAssignment, { harness: 'claude', model: 'opus', effort: 'high' }, 'and the default standing, which an unassigned row stands on');
+    assert.deepStrictEqual(carrying(first), [], 'no task carries a pick yet');
+
+    // A harness picked on a row standing on its kept result: saved at once, asking nothing.
+    const boxes = inputBoxes.length;
+    const panelsAnswered = inputPanels.length;
+    notifications.length = 0;
+    const before = Date.now();
+    const picked = await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Auto Task', kind: 'harness', value: 'codex' }, ASSIGN_MISSION);
+    const after = Date.now();
+    assert.deepStrictEqual(
+      assignmentRows(picked),
+      ['Auto Task: codex gpt-6-luna high by pick', 'Default Task: claude opus high by default', 'Kept Task: antigravity gemini-4-argon medium by auto-assign'],
+      "the pick stands over the task's kept result at once, Codex's first model taken and its effort kept where listed, otherwise its first",
+    );
+    assert.deepStrictEqual(carrying(picked), ['Auto Task'], 'the task now carries a pick');
+    const saved = storedPicksOf(ASSIGN_MISSION)['Auto Task'];
+    assert.deepStrictEqual(
+      { ...saved, pickedAt: undefined },
+      {
+        title: 'Auto Task',
+        brief: briefs['Auto Task'],
+        harness: 'codex',
+        model: 'gpt-6-luna',
+        effort: 'high',
+        replaced: { harness: 'claude', model: 'fable', effort: 'medium', source: 'auto-assign' },
+        pickedAt: undefined,
+      },
+      'the saved pick holds the title and the live brief, the values picked, and the kept result it replaced with its source',
+    );
+    assert.match(saved.pickedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'and the moment it was made, as an ISO 8601 UTC timestamp');
+    assert.ok(Date.parse(saved.pickedAt) >= before && Date.parse(saved.pickedAt) <= after, 'taken when the pick was made');
+    assert.strictEqual(inputBoxes.length, boxes, 'no input box asks anything');
+    assert.strictEqual(inputPanels.length, panelsAnswered, 'nor any input panel');
+    assert.deepStrictEqual(notifications, [], 'nor any notification');
+    assert.strictEqual(JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY)), results, 'the kept result stays as it was');
+
+    // A second pick replaces the first, keeping the assignment the first replaced.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    let page = await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Auto Task', kind: 'harness', value: 'claude' }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[0], 'Auto Task: claude fable high by pick');
+    const second = storedPicksOf(ASSIGN_MISSION)['Auto Task'];
+    assert.deepStrictEqual(
+      second.replaced,
+      { harness: 'claude', model: 'fable', effort: 'medium', source: 'auto-assign' },
+      'the second pick records the assignment the first replaced, not the first pick',
+    );
+    assert.ok(Date.parse(second.pickedAt) > Date.parse(saved.pickedAt), 'with the moment of the second pick');
+    assert.deepStrictEqual(Object.keys(storedPicksOf(ASSIGN_MISSION)), ['Auto Task'], 'it replaces the first in its place');
+    page = await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Auto Task', kind: 'model', value: 'sonnet' }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[0], 'Auto Task: claude sonnet high by pick', 'a model pick changes the model alone');
+    page = await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Auto Task', kind: 'effort', value: 'medium' }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[0], 'Auto Task: claude sonnet medium by pick', 'an effort pick the effort alone, any combination the lists hold taken');
+    assert.deepStrictEqual(storedPicksOf(ASSIGN_MISSION)['Auto Task'].replaced, { harness: 'claude', model: 'fable', effort: 'medium', source: 'auto-assign' });
+
+    // A pick on a row standing on the default records the default it replaced.
+    page = await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Default Task', kind: 'effort', value: 'xhigh' }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[1], 'Default Task: claude opus xhigh by pick');
+    assert.deepStrictEqual(storedPicksOf(ASSIGN_MISSION)['Default Task'].replaced, { harness: 'claude', model: 'opus', effort: 'high', source: 'default' });
+    assert.deepStrictEqual(carrying(page), ['Auto Task', 'Default Task']);
+
+    // A pick the row does not offer, or one changing nothing, saves nothing.
+    const stored = JSON.stringify(workspaceState.get(SAVED_PICKS_KEY));
+    for (const [kind, value] of [
+      ['harness', 'claude-desktop'],
+      ['harness', 'claude'],
+      ['model', 'gpt-6-luna'],
+      ['effort', 'low'],
+      ['effort', 'xhigh'],
+    ]) {
+      await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Default Task', kind, value }, ASSIGN_MISSION);
+      assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), stored, `a ${kind} pick of ${value} saves nothing`);
+    }
+    for (const message of [
+      { type: 'pickTask', mission: ASSIGN_MISSION, title: 'Default Task', kind: 'brief', value: 'opus' },
+      { type: 'pickTask', mission: ASSIGN_MISSION, title: 'No Such Task', kind: 'model', value: 'opus' },
+      { type: 'pickTask', mission: 'pkg/mission_other/', title: 'Default Task', kind: 'model', value: 'opus' },
+      { type: 'removePick', mission: ASSIGN_MISSION, title: 'Kept Task' },
+      { type: 'removePick', mission: 'pkg/mission_other/', title: 'Auto Task' },
+    ]) {
+      sendFrom(ASSIGN_MISSION, message);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), stored, 'another kind, a title not posted, another mission, or a task carrying no pick changes nothing');
+    assert.deepStrictEqual(notifications, []);
+
+    // A disabled harness is not offered, and a pick of it saves nothing.
+    showSettings();
+    page = await pageAfter({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: false }, ASSIGN_MISSION);
+    assert.deepStrictEqual(
+      (page.assignments as { offer: { harness: string }[] }).offer.map((each) => each.harness),
+      ['claude', 'codex'],
+      'a disabled harness is left out of the offer',
+    );
+    await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Default Task', kind: 'harness', value: 'antigravity' }, ASSIGN_MISSION);
+    assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), stored, 'a pick of a disabled harness saves nothing');
+    await pageAfter({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: true }, ASSIGN_MISSION);
+
+    // A removal deletes that one pick: the task falls to its kept result, another keeps its pick.
+    page = await pageAfter({ type: 'removePick', mission: ASSIGN_MISSION, title: 'Auto Task' }, ASSIGN_MISSION);
+    assert.deepStrictEqual(assignmentRows(page), [
+      'Auto Task: claude fable medium by auto-assign',
+      'Default Task: claude opus xhigh by pick',
+      'Kept Task: antigravity gemini-4-argon medium by auto-assign',
+    ], 'the task falls at once to its kept result, every other task as it stood');
+    assert.deepStrictEqual(Object.keys(storedPicksOf(ASSIGN_MISSION)), ['Default Task'], 'that one pick is deleted, leaving no trace');
+    assert.deepStrictEqual(carrying(page), ['Default Task']);
+    page = await pageAfter({ type: 'removePick', mission: ASSIGN_MISSION, title: 'Default Task' }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[1], 'Default Task: claude opus high by default', 'with no kept result the task falls to the default');
+    assert.deepStrictEqual(workspaceState.get(SAVED_PICKS_KEY), {}, 'no pick is left stored');
+    assert.deepStrictEqual(carrying(page), []);
+    assert.strictEqual(JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY)), results, 'the kept results stay as they were');
+
+    // A pick passed over for a disabled harness is still carried, and can be removed.
+    await pageAfter({ type: 'pickTask', mission: ASSIGN_MISSION, title: 'Kept Task', kind: 'harness', value: 'codex' }, ASSIGN_MISSION);
+    page = await pageAfter({ type: 'setHarnessEnabled', harness: 'codex', enabled: false }, ASSIGN_MISSION);
+    assert.strictEqual(assignmentRows(page)[2], 'Kept Task: antigravity gemini-4-argon medium by auto-assign', 'the pick is passed over');
+    assert.deepStrictEqual(carrying(page), ['Kept Task'], 'but still carried');
+    page = await pageAfter({ type: 'removePick', mission: ASSIGN_MISSION, title: 'Kept Task' }, ASSIGN_MISSION);
+    assert.deepStrictEqual(workspaceState.get(SAVED_PICKS_KEY), {});
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    workspaceState.delete(SAVED_PICKS_KEY);
+    workspaceState.delete(KEPT_RESULTS_KEY);
+    process.env.HOME = home;
+  }
+});
+
 /** Missions no earlier test holds a run for, each starting at most one run in the input panel test. */
 const ANSWERED = 'pkg/mission_answered/';
 const ISSUED = 'mission_issued/';
