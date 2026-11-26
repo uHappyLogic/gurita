@@ -648,6 +648,26 @@
   </open-question>
   <open-question id="Run after a resumed task">
     <question>Once a task the person took up in its interactive session has been completed there, does the task run go on to the next task by itself, closing that session at the end of the turn that completed the task so that the person need not stay at the machine, or only after the person leaves the session?</question>
+    <alternative id="Close at completing turn">
+      The task run waits for the resumed interactive session to the end of each of its turns and, at the end of the turn after which the task reads as completed, closes that session itself and goes on headless with the next task, as the draft&apos;s section Execute tasks and a task that stops sets out. The person closes nothing, and the session takes no word after the turn that completed its task.
+      <advantage>Once the person has answered what stopped the task, the rest of the list runs unattended, so a stop costs the person one visit to the machine and not a wait at it until the list is done. Without this, a person who walks away after the fix leaves the run idle.</advantage>
+      <drawback>It needs a sign from the harness of an interactive turn&apos;s end and a way to close or kill the session, neither of which was observed on any of the three CLIs; how it can work turns on what the sibling Interactive turn end sign finds and on what the sibling Resumed session that stays open settles. The person also loses any word after the completing turn, such as a follow-up fix or a note about the tasks ahead, because the session is gone the moment the turn ends.</drawback>
+    </alternative>
+    <alternative id="Go on once person leaves">
+      The task run hands the resumed session wholly to the person and waits for its process to end, as it waits for a headless session today. Only once the person leaves it does the run read whether the task was completed and, if so, go on headless with the next task. The runner reads no turn end and closes no session.
+      <advantage>It rests on the one end every harness&apos;s CLI already gives, the process exiting, so it works the same on Claude Code, Antigravity, and Codex with no hands-on finding about turn-end signs, never cuts off a session still writing its report, and never leaves a second CLI instance printing into the run&apos;s terminal.</advantage>
+      <drawback>The person has to stay at the machine, or come back, to leave the session after the fix, and until then the remaining tasks wait. That is the watching the goal&apos;s headless task run otherwise removes, so a run stopping once overnight finishes no more than the task it stopped on.</drawback>
+    </alternative>
+    <alternative id="Person chooses by setting">
+      A user setting, beside `gurita.autoCloseFinishedRuns`, chooses between the two: on, the run closes the resumed session at the end of the turn after which its task reads as completed and goes on by itself; off, it goes on only once the person leaves the session. The setting ships with one of the two as its default.
+      <advantage>A person who wants an unattended run and one who wants to keep talking to a resumed session after its task is done each get their way, without the mission having to judge which matters more for everyone.</advantage>
+      <drawback>Both paths have to be built, documented in `USAGE.md`, and covered by `runner_tests/`, and the runner has to be handed the setting on its command line; the closing path carries all of Close at completing turn&apos;s dependence on a turn-end sign, which the sibling Interactive turn end sign owns, and a default still has to be chosen.</drawback>
+    </alternative>
+    <alternative id="Stop after a resumed task">
+      Once a task has been completed in its resumed interactive session, the task run does not go on at all: when the person leaves the session the run ends, and the person starts the execute-tasks run again for the tasks that remain, which follows the task list as the session left it.
+      <advantage>It is the least to build and the least to get wrong: no turn end is read, no session is closed, and nothing judges the task&apos;s end before the run goes on, while a restarted run already picks up the remaining tasks from `TASKS_TODO.md` as today&apos;s looped run does.</advantage>
+      <drawback>Every stop costs the person both a visit to fix the task and a second click to restart the run, and the restart can come only after they have left the session, so it is the least unattended of the options and gives up the goal&apos;s direction of a run that goes on after a task is taken up.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Interactive turn end sign">
     <question>An interactive session&apos;s turn ends with its process still standing, so a runner that acts at the end of a turn, for instance to read whether the task was completed and to close the session, needs a sign of the turn&apos;s end from the harness itself. On each of Claude Code (`claude`), Antigravity (`agy`), and Codex (`codex`), what sign of an interactive turn&apos;s end can the runner read, as found by running each CLI hands-on, and what does the task run do on a harness that gives none?</question>
