@@ -236,5 +236,9 @@ The shipped task run stays fixed in the extension for `Execute tasks` and `Prepa
 
 Auto-assign runs in `runner.py`, which gains a subcommand for it, for instance `assign`, started by the extension as a terminal's own process at the project root, as every recipe run is started. The subcommand is handed the composed headless line, the remaining titles, and the enabled harnesses with their lists on its command line. It runs the line in the runner's session shell with the print teed to the terminal, checks every entry in Python, and writes the passing entries, with each refused or missing task and its reason, into a file the extension names. The extension reads that file when it stands or when the terminal closes, as `chain --finished-file` is read today, and writes the entries into `workspaceState`. In a chain it is a third runner process, started between the chain's finished file and the task run.
 
+### Auto-assign step without guideline
+
+A recipe whose chain holds the auto-assign step starts whether or not `task_assignment_guideline.md` stands. When the chain reaches the step and the file is absent, the step is skipped and the task run starts at once, each task on its saved pick, its kept auto-assign result where one already stands, or the default. A notice in the run's end and on the mission page says the step was skipped because no guideline stands.
+
 ## Out of Scope
 
