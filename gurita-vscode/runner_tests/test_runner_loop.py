@@ -148,10 +148,10 @@ def reopened(runner, monkeypatch):
 def reopened_and_left(title, session_id, harness="claude"):
     """What the run prints after a stopped session's report when it reopens the session by its id
     and the person leaves it with no completion commit made, through to the run's last line: on
-    Claude Code, whose resume line injects the end-of-turn hook, that the run closes the session at
-    the end of the turn that completes the task, and on the other harnesses that it goes on once
-    the person leaves it."""
-    if harness == "claude":
+    Claude Code and Antigravity, whose resume lines give the session an end-of-turn hook, that the
+    run closes the session at the end of the turn that completes the task, and on Codex that it
+    goes on once the person leaves it."""
+    if harness in ("claude", "antigravity"):
         how = (
             f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
             "If you leave it first, the run goes on only if that commit was made.\n"

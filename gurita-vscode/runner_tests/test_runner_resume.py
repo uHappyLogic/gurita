@@ -4,8 +4,12 @@ an interactive one by the id it left (`claude --resume <uuid>`, `agy --conversat
 `codex resume <thread_id>`, under the task's model and effort), as a foreground child of the run's
 own terminal the way a chain runs an interactive line, its environment holding the task's record
 with `GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's
-own run directory. On Claude Code the resume line injects, in a `--settings` JSON for that one
-session alone, a `Stop` hook whose command only appends a line to that file. The runner records
+own run directory, a temporary directory outside the project removed once the session has ended.
+On Claude Code the resume line injects, in a `--settings` JSON for that one session alone, a `Stop`
+hook whose command only appends a line to that file. On Antigravity the runner writes in that run
+directory a directory of the session's own holding `.agents/hooks.json` with one `Stop` hook whose
+command appends the same line and prints `{}`, and the resume line adds it with `--add-dir`, so
+nothing is written into the person's configuration or the project's tree. The runner records
 `HEAD` each time it reaches a task and judges the task by one thing, a commit whose subject is
 exactly `Task-completion: <Task Title>` made after that `HEAD`: it waits on the reopened session
 to the end of each of its turns, and at the end of the turn after which that commit stands it
@@ -23,8 +27,10 @@ task's headless session, `run_task_session`, replaced by a stub returning the pr
 real session would and leaving the task-list and log states it would, and the one that starts the
 interactive session, `start_resumed_session`, by a stub returning a stand-in for the session's
 process, the interactive instance: it takes the person's scripted turns while the run waits on it,
-leaving the task-list and log states each would and, when the session's line injects the hook,
-appending its line to the marker file as the hook would; it is left by the person, or stands until
+leaving the task-list and log states each would and, when the session's line gives it the hook as
+the CLI would read it at its start (from the `--settings` JSON, or from the hooks file of the
+directory `--add-dir` adds), appending its line to the marker file as the hook would; it is left by
+the person, or stands until
 the run closes or kills it, or survives both. The log is a real git repository under `tmp_path`,
 the working directory the runner is started in and reads `HEAD` and the commits made after it
 from, and every process start but git's is refused. The resume's own functions are driven with
@@ -54,12 +60,25 @@ ASSIGNMENTS = {
 # carrying it for that one session.
 TURN_MARK_COMMAND = 'echo turn >> "$GURITA_TURN_MARKER"'
 TURN_END_SETTINGS = '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\""}]}]}}'
+# The command of the end-of-turn hook a resumed Antigravity session is given, the same append and
+# then the `{}` the CLI's hook contract has a hook answer with, and the `.agents/hooks.json` of the
+# directory the runner writes for that one session, holding it as its one `Stop` hook.
+AGY_TURN_MARK_COMMAND = 'echo turn >> "$GURITA_TURN_MARKER"; echo \'{}\''
+AGY_TURN_END_HOOKS = (
+    '{"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\"; echo \'{}\'"}]}}\n'
+)
+HOOK_COMMANDS = (TURN_MARK_COMMAND, AGY_TURN_MARK_COMMAND)
+# A resumed Antigravity session's hook directory as the stub records it in a line: the directory
+# `turn-hook` in the session's own run directory, the one holding its marker file.
+HOOK_DIR = "<hook dir>"
 # The interactive line reopening the first task session of a run on each harness.
 RESUME_LINES = {
     "claude": f"claude --resume session-1 --model opus --effort high --settings '{TURN_END_SETTINGS}'",
-    "antigravity": "agy --conversation conversation-1 --model claude-opus-5-5 --effort high",
+    "antigravity": f"agy --conversation conversation-1 --model claude-opus-5-5 --effort high --add-dir {HOOK_DIR}",
     "codex": "codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=high",
 }
+# The harnesses whose resume line gives the session an end-of-turn hook.
+HOOKED = ("claude", "antigravity")
 # The process id of every stand-in instance.
 INSTANCE_ID = 4242
 HEADLESS_HEADS = {"claude": "claude -p ", "antigravity": "agy -p ", "codex": "codex exec "}
@@ -246,22 +265,52 @@ def leave(title):
 
 
 def injected_hook(line):
-    """The command of the `Stop` hook a resume line injects in its `--settings` JSON, or None."""
+    """The command of the `Stop` hook a resume line gives its session, read as the session's CLI
+    would read it at its start: from the `--settings` JSON on Claude Code, and on Antigravity from
+    the `.agents/hooks.json` of the directory `--add-dir` adds; None when the line gives none or the
+    directory holds no hooks file."""
     words = shlex.split(line)
-    if "--settings" not in words:
+    if "--settings" in words:
+        settings = json.loads(words[words.index("--settings") + 1])
+        ((stop,),) = [group["hooks"] for group in settings["hooks"]["Stop"]]
+    elif "--add-dir" in words:
+        hooks_file = os.path.join(words[words.index("--add-dir") + 1], ".agents", "hooks.json")
+        if not os.path.isfile(hooks_file):
+            return None
+        with open(hooks_file, encoding="utf-8") as handle:
+            hooks = json.load(handle)
+        ((stop,),) = [named["Stop"] for named in hooks.values()]
+    else:
         return None
-    settings = json.loads(words[words.index("--settings") + 1])
-    ((stop,),) = [group["hooks"] for group in settings["hooks"]["Stop"]]
     assert stop["type"] == "command"
     return stop["command"]
+
+
+def hook_dir_of(values):
+    """The directory a resumed Antigravity session's hook is read from: `turn-hook` in the
+    session's own run directory, the one its environment names the marker file in."""
+    return os.path.join(os.path.dirname(values["GURITA_TURN_MARKER"]), "turn-hook")
+
+
+def files_under(path):
+    """Every file under `path`, by its path relative to it, mapped to its text; empty when `path`
+    does not stand."""
+    found = {}
+    for root, _, names in os.walk(path):
+        for name in names:
+            full = os.path.join(root, name)
+            with open(full, encoding="utf-8") as handle:
+                found[os.path.relpath(full, path)] = handle.read()
+    return found
 
 
 class Instance:
     """A stand-in for the process of a reopened session, the interactive CLI instance
     `start_resumed_session` starts. Each wait the run makes on it while it stands takes the
     person's next scripted turn, doing to the task list and the log what the turn does and then,
-    as the hook would at the turn's end when the session's line injects it and `fires` holds,
-    appending one line to the marker file the session's environment names. Once its turns are
+    as the hook would at the turn's end when the session's line gives it one as the CLI reads it at
+    its start and `fires` holds, appending one line to the marker file the session's environment
+    names. Once its turns are
     taken it stands for `lingers` more waits and is then left by the person, who does `leaving` as
     they go, its process exiting with `status`; or, when `stays`, it stands until it is ended. A
     close (SIGTERM) ends it unless it `ignores_close`, a kill (SIGKILL) unless it `survives_kill`,
@@ -286,7 +335,7 @@ class Instance:
     ):
         self.marker = values["GURITA_TURN_MARKER"]
         self.title = values["GURITA_TASK_TITLE"]
-        self.hooked = fires and injected_hook(line) == TURN_MARK_COMMAND
+        self.hooked = fires and injected_hook(line) in HOOK_COMMANDS
         self.turns = list(turns)
         self.lingers = lingers
         self.leaving = leaving
@@ -341,26 +390,37 @@ class Instance:
 
 
 class Resumed:
-    """A stand-in for `start_resumed_session`: records each reopened session's line and values,
-    checks that the marker file its environment names lies in a run directory that stands and is
-    not yet written, and returns the `Instance` its scripted entry, the keyword arguments of one,
-    describes."""
+    """A stand-in for `start_resumed_session`: records each reopened session's line and values and
+    every file its run directory holds as it starts, checks that the marker file its environment
+    names lies in a run directory that stands and is not yet written, and returns the `Instance`
+    its scripted entry, the keyword arguments of one, describes."""
 
     def __init__(self, sessions):
         self.sessions = list(sessions)
         self.calls = []
         self.instances = []
+        self.run_files = []
 
     def __call__(self, line, values):
         marker = values["GURITA_TURN_MARKER"]
         assert os.path.isdir(os.path.dirname(marker)) and not os.path.exists(marker)
         self.calls.append((line, values))
+        self.run_files.append(files_under(os.path.dirname(marker)))
         self.instances.append(Instance(line, values, **self.sessions.pop(0)))
         return self.instances[-1]
 
     @property
     def lines(self):
-        return [line for line, _ in self.calls]
+        """Each reopened session's line, an `--add-dir` naming the session's own hook directory
+        written as `<hook dir>`."""
+        return [
+            line.replace(f" --add-dir {shlex.quote(hook_dir_of(values))}", f" --add-dir {HOOK_DIR}")
+            for line, values in self.calls
+        ]
+
+    @property
+    def hook_dirs(self):
+        return [hook_dir_of(values) for _, values in self.calls]
 
     @property
     def signals(self):
@@ -397,10 +457,10 @@ def left_without_commit(title):
 
 
 def reopened_notice(harness, title, session_id):
-    """What the run prints as it reopens a session: on Claude Code, whose line injects the hook, that
-    it closes the session at the end of the turn after which the completion commit stands, and on
-    the other harnesses that it goes on once the person leaves it."""
-    if harness == "claude":
+    """What the run prints as it reopens a session: on Claude Code and Antigravity, whose lines give
+    the session the hook, that it closes the session at the end of the turn after which the
+    completion commit stands, and on Codex that it goes on once the person leaves it."""
+    if harness in HOOKED:
         how = (
             f"The run closes it itself at the end of the turn after which the commit Task-completion: {title} stands.\n"
             "If you leave it first, the run goes on only if that commit was made.\n"
@@ -626,17 +686,25 @@ def closed_by_the_run(status):
     )
 
 
+# The id the first task session of a run leaves on each harness whose resume line gives the
+# session an end-of-turn hook.
+FIRST_IDS = {"claude": "session-1", "antigravity": "conversation-1"}
+
+
+@pytest.mark.parametrize("harness", HOOKED)
 def test_at_the_end_of_the_turn_that_completes_the_task_the_run_closes_the_session_and_goes_on_headless(
-    runner, capsys, monkeypatch, started
+    runner, capsys, monkeypatch, started, harness
 ):
     started("Add the Parser", "Write the README")
     session = {"turns": [complete], "stays": True}
     headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
-    status, out = run_loop(runner, capsys, default("claude"))
+    status, out = run_loop(runner, capsys, default(harness))
     assert status == 0
+    assert resumed.lines == [RESUME_LINES[harness]]
+    assert resumed.instances[0].hooked
     assert resumed.signals == [[("close", 1)]]
     assert headless.titles == ["Add the Parser", "Write the README"]
-    assert reopened_notice("claude", "Add the Parser", "session-1") + closed_by_the_run(-15) in out
+    assert reopened_notice(harness, "Add the Parser", FIRST_IDS[harness]) + closed_by_the_run(-15) in out
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
     assert subjects()[:2] == ["Task-completion: Write the README", "Task-completion: Add the Parser"]
     assert not os.path.exists(os.path.dirname(resumed.instances[0].marker))
@@ -648,13 +716,14 @@ def test_at_the_end_of_the_turn_that_completes_the_task_the_run_closes_the_sessi
     [[asks], [asks, commits_an_answer], [commits_the_title_in_another_case, asks, asks]],
     ids=["a question", "a question and an answer", "a near commit and two questions"],
 )
+@pytest.mark.parametrize("harness", HOOKED)
 def test_a_turn_that_does_not_complete_the_task_leaves_the_session_open_to_its_next_turn(
-    runner, capsys, monkeypatch, started, turns
+    runner, capsys, monkeypatch, started, harness, turns
 ):
     started("Add the Parser", "Write the README")
     session = {"turns": [*turns, complete], "stays": True}
     headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
-    status, out = run_loop(runner, capsys, default("claude"))
+    status, out = run_loop(runner, capsys, default(harness))
     assert status == 0
     assert resumed.signals == [[("close", len(turns) + 1)]]
     assert headless.titles == ["Add the Parser", "Write the README"]
@@ -662,10 +731,13 @@ def test_a_turn_that_does_not_complete_the_task_leaves_the_session_open_to_its_n
     assert out.endswith("Tasks completed: 2\n")
 
 
-def test_a_session_left_after_turns_that_did_not_complete_the_task_stops_the_run(runner, capsys, monkeypatch, started):
+@pytest.mark.parametrize("harness", HOOKED)
+def test_a_session_left_after_turns_that_did_not_complete_the_task_stops_the_run(
+    runner, capsys, monkeypatch, started, harness
+):
     started("Add the Parser", "Write the README")
     headless, resumed = stub(runner, monkeypatch, [stopped()], sessions=[{"turns": [asks, commits_an_answer]}])
-    status, out = run_loop(runner, capsys, default("claude"))
+    status, out = run_loop(runner, capsys, default(harness))
     assert status == 1
     assert resumed.signals == [[]]
     assert headless.titles == ["Add the Parser"]
@@ -690,8 +762,8 @@ def test_the_turn_after_which_a_completion_commit_of_the_headless_session_stands
 
 @pytest.mark.parametrize(
     "harness, fires",
-    [("claude", False), ("antigravity", True), ("codex", True)],
-    ids=["claude hook never fires", "antigravity line carries no hook", "codex line carries no hook"],
+    [("claude", False), ("antigravity", False), ("codex", True)],
+    ids=["claude hook never fires", "antigravity reads no hook from the added directory", "codex line carries no hook"],
 )
 def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys, monkeypatch, started, harness, fires):
     started("Add the Parser", "Write the README")
@@ -699,6 +771,7 @@ def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys
     headless, resumed = stub(runner, monkeypatch, [stopped(), completed()], sessions=[session])
     status, out = run_loop(runner, capsys, default(harness))
     assert status == 0
+    assert resumed.lines == [RESUME_LINES[harness]]
     (instance,) = resumed.instances
     assert instance.signals == []
     assert instance.waited == 6
@@ -712,13 +785,14 @@ def test_a_session_from_which_no_marker_comes_is_read_at_its_exit(runner, capsys
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
 
 
+@pytest.mark.parametrize("harness", HOOKED)
 def test_a_session_giving_no_marker_left_without_the_completion_commit_stops_the_run(
-    runner, capsys, monkeypatch, started
+    runner, capsys, monkeypatch, started, harness
 ):
     started("Add the Parser", "Write the README")
     session = {"turns": [asks], "lingers": 2, "fires": False}
     headless, resumed = stub(runner, monkeypatch, [stopped()], sessions=[session])
-    status, out = run_loop(runner, capsys, default("claude"))
+    status, out = run_loop(runner, capsys, default(harness))
     assert status == 1
     assert resumed.signals == [[]]
     assert out.endswith(left_without_commit("Add the Parser") + "Tasks completed: 0\n")
@@ -815,23 +889,40 @@ def test_a_stopped_session_that_left_no_id_is_not_reopened_retried_or_started_af
 
 
 @pytest.mark.parametrize(
-    "assignment, session_id, line",
+    "assignment, session_id, hook_dir, line",
     [
-        (("claude", "opus", "xhigh"), "S-1", f"claude --resume S-1 --model opus --effort xhigh --settings '{TURN_END_SETTINGS}'"),
-        (("antigravity", "claude-opus-5-5", "high"), "c-1", "agy --conversation c-1 --model claude-opus-5-5 --effort high"),
-        (("codex", "gpt-6-luna", "high"), "t-1", "codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high"),
+        (
+            ("claude", "opus", "xhigh"),
+            "S-1",
+            None,
+            f"claude --resume S-1 --model opus --effort xhigh --settings '{TURN_END_SETTINGS}'",
+        ),
+        (
+            ("antigravity", "claude-opus-5-5", "high"),
+            "c-1",
+            "/tmp/gurita-resume-x/turn-hook",
+            "agy --conversation c-1 --model claude-opus-5-5 --effort high --add-dir /tmp/gurita-resume-x/turn-hook",
+        ),
+        (("codex", "gpt-6-luna", "high"), "t-1", None, "codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high"),
         (
             ("claude", "a b", "it's"),
             "an id",
+            None,
             f"claude --resume 'an id' --model 'a b' --effort 'it'\"'\"'s' --settings '{TURN_END_SETTINGS}'",
         ),
-        (("codex", "gpt 6", "x y"), "t 1", "codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y'"),
+        (
+            ("antigravity", "a b", "it's"),
+            "c 1",
+            "/tmp/a run/turn-hook",
+            "agy --conversation 'c 1' --model 'a b' --effort 'it'\"'\"'s' --add-dir '/tmp/a run/turn-hook'",
+        ),
+        (("codex", "gpt 6", "x y"), "t 1", None, "codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y'"),
     ],
 )
 def test_the_resume_line_reopens_the_session_by_its_id_under_the_task_s_values_shell_quoted(
-    runner, assignment, session_id, line
+    runner, assignment, session_id, hook_dir, line
 ):
-    assert runner.resume_line(runner.Assignment(*assignment, "pick"), session_id) == line
+    assert runner.resume_line(runner.Assignment(*assignment, "pick"), session_id, hook_dir) == line
 
 
 def test_a_claude_code_resume_line_injects_for_that_session_a_stop_hook_that_only_appends_a_line_to_the_marker_file(
@@ -847,14 +938,93 @@ def test_a_claude_code_resume_line_injects_for_that_session_a_stop_hook_that_onl
     assert runner.TURN_MARKER_VARIABLE == "GURITA_TURN_MARKER"
 
 
-@pytest.mark.parametrize(
-    "assignment",
-    [("antigravity", "claude-opus-5-5", "high"), ("codex", "gpt-6-luna", "high")],
-    ids=["antigravity", "codex"],
-)
-def test_no_other_harness_s_resume_line_carries_a_hook(runner, assignment):
-    line = runner.resume_line(runner.Assignment(*assignment, "pick"), "id-1")
-    assert "--settings" not in shlex.split(line) and "GURITA_TURN_MARKER" not in line
+def test_an_antigravity_resume_line_adds_the_hook_directory_to_that_session_and_carries_no_settings(runner):
+    line = runner.resume_line(runner.Assignment("antigravity", "claude-opus-5-5", "high", "pick"), "c-1", "/run/turn-hook")
+    words = shlex.split(line)
+    assert words[:3] == ["agy", "--conversation", "c-1"]
+    assert words.count("--add-dir") == 1 and words[words.index("--add-dir") + 1] == "/run/turn-hook"
+    assert "--settings" not in words and "GURITA_TURN_MARKER" not in line
+
+
+def test_an_antigravity_resume_line_is_never_composed_without_the_hook_directory(runner):
+    with pytest.raises(ValueError):
+        runner.resume_line(runner.Assignment("antigravity", "claude-opus-5-5", "high", "pick"), "c-1")
+
+
+def test_the_codex_resume_line_carries_no_hook(runner):
+    line = runner.resume_line(runner.Assignment("codex", "gpt-6-luna", "high", "pick"), "id-1")
+    words = shlex.split(line)
+    assert "--settings" not in words and "--add-dir" not in words and "GURITA_TURN_MARKER" not in line
+
+
+def test_the_hook_directory_holds_one_hooks_file_with_one_stop_hook_that_appends_a_line_to_the_marker_file_and_prints_an_empty_object(
+    runner, tmp_path
+):
+    hook_dir = runner.write_turn_hook(str(tmp_path))
+    assert hook_dir == str(tmp_path / "turn-hook")
+    assert files_under(str(tmp_path)) == {os.path.join("turn-hook", ".agents", "hooks.json"): AGY_TURN_END_HOOKS}
+    with open(os.path.join(hook_dir, ".agents", "hooks.json"), encoding="utf-8") as handle:
+        hooks = json.load(handle)
+    assert hooks == {"gurita-turn-end": {"Stop": [{"type": "command", "command": AGY_TURN_MARK_COMMAND}]}}
+    assert AGY_TURN_MARK_COMMAND == runner.ANTIGRAVITY_TURN_MARK_COMMAND
+    append, answer = AGY_TURN_MARK_COMMAND.split("; ")
+    assert append == TURN_MARK_COMMAND == runner.TURN_MARK_COMMAND
+    assert shlex.split(answer) == ["echo", "{}"] and json.loads(shlex.split(answer)[1]) == {}
+    assert injected_hook(f"agy --conversation c-1 --add-dir {shlex.quote(hook_dir)}") == AGY_TURN_MARK_COMMAND
+
+
+def test_each_reopened_antigravity_session_is_given_its_hook_through_a_directory_of_its_own_outside_the_project_removed_once_it_ended(
+    runner, capsys, monkeypatch, started, project, tmp_path
+):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    started("Add the Parser", "Write the README")
+    sessions = [{"turns": [complete], "stays": True}, {"turns": [asks, complete], "stays": True}]
+    headless, resumed = stub(runner, monkeypatch, [stopped(), stopped()], sessions=sessions)
+    status, out = run_loop(runner, capsys, default("antigravity"))
+    assert status == 0
+    assert resumed.lines == [RESUME_LINES["antigravity"], RESUME_LINES["antigravity"].replace("-1 ", "-2 ")]
+    hooks_file = os.path.join("turn-hook", ".agents", "hooks.json")
+    assert resumed.run_files == [{hooks_file: AGY_TURN_END_HOOKS}, {hooks_file: AGY_TURN_END_HOOKS}]
+    first, second = resumed.hook_dirs
+    assert first != second and os.path.dirname(first) != os.path.dirname(second)
+    for hook_dir in (first, second):
+        assert os.path.basename(os.path.dirname(hook_dir)).startswith("gurita-resume-")
+        assert os.path.commonpath([os.path.realpath(hook_dir), os.path.realpath(str(project))]) != os.path.realpath(
+            str(project)
+        )
+        assert not os.path.exists(hook_dir) and not os.path.exists(os.path.dirname(hook_dir))
+    assert resumed.signals == [[("close", 1)], [("close", 2)]]
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+    assert git("status", "--porcelain") == ""
+    assert list(home.iterdir()) == []
+
+
+@pytest.mark.parametrize("harness", ["claude", "codex"])
+def test_no_hook_directory_is_written_for_a_session_on_another_harness(runner, capsys, monkeypatch, started, harness):
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [stopped()], [complete])
+    status, _ = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert resumed.run_files == [{}]
+    assert "--add-dir" not in resumed.lines[0]
+
+
+def test_the_hook_directory_is_removed_when_the_session_cannot_be_started(runner, monkeypatch):
+    seen = []
+
+    def refuse(line, values):
+        seen.append(hook_dir_of(values))
+        assert injected_hook(line) == AGY_TURN_MARK_COMMAND
+        raise OSError("agy: not found")
+
+    monkeypatch.setattr(runner, "start_resumed_session", refuse)
+    chosen = runner.Assignment("antigravity", "claude-opus-5-5", "high", "default")
+    with pytest.raises(OSError):
+        runner.resume_task("m/", "Add the Parser", chosen, "c-1", lambda: False)
+    (hook_dir,) = seen
+    assert not os.path.exists(os.path.dirname(hook_dir))
 
 
 def test_the_reopened_session_runs_its_line_in_the_run_s_terminal_the_shell_replacing_itself_with_it(
@@ -895,6 +1065,7 @@ def test_the_reopened_session_runs_in_a_run_directory_of_its_own_naming_its_mark
     def reopen(line, values):
         marker = values["GURITA_TURN_MARKER"]
         assert os.path.isdir(os.path.dirname(marker))
+        assert injected_hook(line) == AGY_TURN_MARK_COMMAND
         seen.append((line, values))
         return Instance(line, values)
 
@@ -903,9 +1074,10 @@ def test_the_reopened_session_runs_in_a_run_directory_of_its_own_naming_its_mark
     resumed = runner.resume_task("m/", "Add the Parser", chosen, "c-1", lambda: False)
     assert resumed == runner.ResumeEnd(False, 0, INSTANCE_ID)
     ((line, values),) = seen
-    assert line == "agy --conversation c-1 --model claude-opus-5-5 --effort high"
-    assert values["GURITA_RESUME"] == "person" and values["GURITA_SOURCE"] == "default"
     run_dir, name = os.path.split(values["GURITA_TURN_MARKER"])
+    hook_dir = os.path.join(run_dir, "turn-hook")
+    assert line == f"agy --conversation c-1 --model claude-opus-5-5 --effort high --add-dir {shlex.quote(hook_dir)}"
+    assert values["GURITA_RESUME"] == "person" and values["GURITA_SOURCE"] == "default"
     assert name == "turn-ends.txt" and os.path.basename(run_dir).startswith("gurita-resume-")
     assert not os.path.exists(run_dir)
 

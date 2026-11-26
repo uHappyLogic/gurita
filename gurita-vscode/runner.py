@@ -92,17 +92,26 @@ for the person as an interactive one by the id it left, as a foreground child of
 terminal the way a chain runs an interactive line, under the task's model and effort:
 
     claude --resume ID --model MODEL --effort EFFORT --settings JSON
-    agy --conversation ID --model MODEL --effort EFFORT
+    agy --conversation ID --model MODEL --effort EFFORT --add-dir DIR
     codex resume ID -m MODEL -c model_reasoning_effort=EFFORT
 
 After the line's step marker the session's shell replaces itself with the line (`exec`), so the
 process the runner started is the CLI instance itself. Its environment holds the task's record with
 `GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's own
-run directory, and the extension learns nothing of it. On Claude Code the line's `--settings` JSON
-injects, for that one session alone, a `Stop` hook whose command only appends a line to that file,
-so nothing in the person's configuration changes:
+run directory, a temporary directory outside the project removed once the session has ended, and
+the extension learns nothing of it. On Claude Code the line's `--settings` JSON injects, for that
+one session alone, a `Stop` hook whose command only appends a line to that file:
 
     {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\""}]}]}}
+
+On Antigravity, whose `--settings` carries no hooks, the runner writes for each reopened session a
+directory of its own, DIR, in that run directory, holding `.agents/hooks.json` with one `Stop` hook
+whose command appends the same line and prints `{}`, the JSON object the CLI's hook contract has a
+hook answer with, and the line adds DIR to that one session with `--add-dir`:
+
+    {"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \\"$GURITA_TURN_MARKER\\"; echo '{}'"}]}}
+
+So nothing is written into the person's configuration or the project's tree for either hook.
 
 The runner records `HEAD` each time it reaches a task, before its headless session, and judges the
 task by one thing: a commit whose subject is exactly `Task-completion: <Task Title>` made after
@@ -113,10 +122,11 @@ closes the session itself, the person closing nothing, by SIGTERM and, when the 
 five seconds later, SIGKILL, then goes on headless with the next task. When the close and the kill
 leave the instance standing, the run prints a notice naming it, its harness, session id, and process
 id, and starts the next task headless at once in the same terminal. A session from which no marker
-comes, on a harness whose line carries no hook (Antigravity and Codex) or one whose hook never
-fires, and one the person leaves first, are judged once the process has exited: with the commit the
-run goes on headless with the next task; without one it stops, whatever the session did to the task
-list, a commit made under the same title earlier in the run not counting. A stopped session that
+comes, on a harness whose line carries no hook (Codex) or one whose hook never fires, such as an
+Antigravity that reads no hook from an added directory, and one the person leaves first, are judged
+once the process has exited: with the commit the run goes on headless with the next task; without
+one it stops, whatever the session did to the task list, a commit made under the same title earlier
+in the run not counting. A stopped session that
 left no id is not reopened, retried, or started afresh: the run stops on a notice naming the task,
 its harness, model, and effort, and that no session id was left. The run ends when no heading
 remains; it closes as a chain does, on its report and a keypress. With `--close-when-finished` a
@@ -199,10 +209,19 @@ TURN_MARKER_FILE = "turn-ends.txt"
 # The one command an end-of-turn hook runs: it only appends a line to the marker file the session's
 # environment names, the hook inheriting that environment from its CLI.
 TURN_MARK_COMMAND = f'echo turn >> "${TURN_MARKER_VARIABLE}"'
-# The harnesses whose resume line carries an end-of-turn hook for that one session: Claude Code's
-# `Stop` hook, passed in a `--settings` JSON. A session on any other harness gives no sign and is
-# read at its exit.
-TURN_SIGN_HARNESSES = (CLAUDE,)
+# Antigravity's end-of-turn hook command: the same append, then the `{}` it prints because the CLI's
+# hook contract has a hook answer with a JSON object.
+ANTIGRAVITY_TURN_MARK_COMMAND = f"{TURN_MARK_COMMAND}; echo '{{}}'"
+# The directory a resumed Antigravity session reads its end-of-turn hook from, written in the
+# session's own run directory outside the project and added to that one session with `--add-dir`,
+# the hooks file it holds, and the name the hook stands under there.
+TURN_HOOK_DIR = "turn-hook"
+HOOKS_FILE = os.path.join(".agents", "hooks.json")
+TURN_HOOK_NAME = "gurita-turn-end"
+# The harnesses whose resume line gives that one session an end-of-turn hook: Claude Code's `Stop`
+# hook, passed in a `--settings` JSON, and Antigravity's, read from the hooks file of the directory
+# its line adds. A session on any other harness gives no sign and is read at its exit.
+TURN_SIGN_HARNESSES = (CLAUDE, ANTIGRAVITY)
 # How often the runner looks at a reopened session's marker file while the session stands, and how
 # long it gives the session's process to exit after it asks it to close and after it kills it.
 TURN_POLL_SECONDS = 0.5
@@ -873,12 +892,33 @@ def turn_end_settings() -> str:
     return json.dumps({"hooks": {"Stop": [{"hooks": [hook]}]}}, separators=(",", ":"))
 
 
-def resume_line(chosen: Assignment, session_id: str) -> str:
+def turn_end_hooks() -> str:
+    """The hooks file a resumed Antigravity session's hook directory holds, in the form Antigravity
+    reads a customization root's `.agents/hooks.json`: one `Stop` hook, run at the end of each turn,
+    whose command only appends a line to the marker file and prints `{}`."""
+    hook = {"type": "command", "command": ANTIGRAVITY_TURN_MARK_COMMAND}
+    return json.dumps({TURN_HOOK_NAME: {"Stop": [hook]}}, separators=(",", ":")) + "\n"
+
+
+def write_turn_hook(run_dir: str) -> str:
+    """Write in `run_dir`, a resumed session's own run directory outside the project, the directory
+    an Antigravity session is given its end-of-turn hook through, holding the hooks file alone; its
+    path, for the session's line to add."""
+    hook_dir = os.path.join(run_dir, TURN_HOOK_DIR)
+    hooks_file = os.path.join(hook_dir, HOOKS_FILE)
+    os.makedirs(os.path.dirname(hooks_file))
+    with open(hooks_file, "w", encoding="utf-8") as handle:
+        handle.write(turn_end_hooks())
+    return hook_dir
+
+
+def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = None) -> str:
     """The interactive line that reopens a task's session by its id, under the task's model and
     effort so the record its commits carry stays true, every value shell-quoted:
     `claude --resume ID --model MODEL --effort EFFORT --settings JSON`, its `--settings` carrying
-    the session's end-of-turn hook, `agy --conversation ID --model MODEL --effort EFFORT`, or
-    `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
+    the session's end-of-turn hook, `agy --conversation ID --model MODEL --effort EFFORT --add-dir
+    DIR`, its `--add-dir` adding `hook_dir`, the directory whose hooks file carries the session's
+    end-of-turn hook, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT`."""
     head = f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
     model = shlex.quote(chosen.model)
     if chosen.harness == CODEX:
@@ -886,7 +926,9 @@ def resume_line(chosen: Assignment, session_id: str) -> str:
     line = f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
     if chosen.harness == CLAUDE:
         return f"{line} --settings {shlex.quote(turn_end_settings())}"
-    return line
+    if hook_dir is None:
+        raise ValueError("an Antigravity resume line needs the directory its hook is read from")
+    return f"{line} --add-dir {shlex.quote(hook_dir)}"
 
 
 def start_resumed_session(line: str, values: Dict[str, str]) -> "subprocess.Popen[bytes]":
@@ -972,18 +1014,21 @@ def watch_resumed_session(
 def resume_task(
     mission: str, title: str, chosen: Assignment, session_id: str, completed: Callable[[], bool]
 ) -> ResumeEnd:
-    """Reopen a stopped task's session for the person, in a run directory of its own that is removed
-    once the session has ended, its environment holding the task's record with the resume marked
-    as the person's and naming the marker file, in that directory, the session's end-of-turn hook
-    appends to; wait on it to the end of each turn, closing it at the end of the turn after which
-    `completed` reads the task as completed, and otherwise until its process has exited."""
+    """Reopen a stopped task's session for the person, in a run directory of its own outside the
+    project that is removed once the session has ended, its environment holding the task's record
+    with the resume marked as the person's and naming the marker file, in that directory, the
+    session's end-of-turn hook appends to, an Antigravity session's hook read from the directory
+    written for it there; wait on it to the end of each turn, closing it at the end of the turn
+    after which `completed` reads the task as completed, and otherwise until its process has
+    exited."""
     values = session_values(mission, title, chosen)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
     marker = os.path.join(run_dir, TURN_MARKER_FILE)
     values[TURN_MARKER_VARIABLE] = marker
     try:
-        process = start_resumed_session(resume_line(chosen, session_id), values)
+        hook_dir = write_turn_hook(run_dir) if chosen.harness == ANTIGRAVITY else None
+        process = start_resumed_session(resume_line(chosen, session_id, hook_dir), values)
         return watch_resumed_session(process, marker, completed)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
@@ -1040,7 +1085,8 @@ def no_id_notice(chosen: Assignment) -> str:
 def reopened_notice(chosen: Assignment, title: str, session_id: str) -> List[str]:
     """What the run prints before it reopens a stopped task's session for the person: the id, and
     how the run goes on, at the end of the turn that completes the task on a harness whose session
-    gives a sign and otherwise once the person leaves it."""
+    is given an end-of-turn hook (Claude Code and Antigravity) and otherwise once the person leaves
+    it."""
     commit = f"{COMPLETION_SUBJECT}{title}"
     if chosen.harness in TURN_SIGN_HARNESSES:
         how = [
@@ -1187,14 +1233,16 @@ def build_parser() -> argparse.ArgumentParser:
         f"'{TASK_COMPLETED}'. Otherwise reopen the session interactively by its id for the "
         "person, with GURITA_RESUME=person and GURITA_TURN_MARKER naming the marker file the "
         "session's end-of-turn hook appends a line to (on Claude Code a Stop hook passed in a "
-        "--settings JSON for that session alone). The task is completed by a commit whose subject "
-        "is exactly 'Task-completion: <Task Title>' made after the HEAD recorded when the run "
-        "reached the task: at the end of the turn after which it stands, close the session, "
-        "killing it if it does not close, and go on headless, a session left standing after the "
-        "kill named in a notice; a session that gives no marker, or that the person leaves first, "
-        "is judged once it has exited, the run going on only with that commit. A session that "
-        "left no id is not reopened and stops the run. Stop before running a task with no "
-        "assignment, and end when no heading remains.",
+        "--settings JSON for that session alone, on Antigravity a Stop hook in the "
+        ".agents/hooks.json of a directory the runner writes outside the project, adds with "
+        "--add-dir, and removes once the session has ended). The task is completed by a commit "
+        "whose subject is exactly 'Task-completion: <Task Title>' made after the HEAD recorded "
+        "when the run reached the task: at the end of the turn after which it stands, close the "
+        "session, killing it if it does not close, and go on headless, a session left standing "
+        "after the kill named in a notice; a session that gives no marker, or that the person "
+        "leaves first, is judged once it has exited, the run going on only with that commit. A "
+        "session that left no id is not reopened and stops the run. Stop before running a task "
+        "with no assignment, and end when no heading remains.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(

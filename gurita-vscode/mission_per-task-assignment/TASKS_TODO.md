@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Turn End Hook For Resumed Antigravity Sessions
-
-Give a resumed Antigravity session its end-of-turn sign through a directory the runner writes for that one session outside the project, inside the temporary run directory, holding `.agents/hooks.json` with one `Stop` hook whose command appends a line to the marker file named in the session's environment and prints `{}`; the runner adds the directory to the `agy --conversation <id>` line with `--add-dir <dir>` and removes it once the session has ended, so nothing is written into the person's configuration or the project's tree. The runner then reads a turn's end on Antigravity as it does on Claude Code, closing the session itself at the turn that completed its task, and still falls back to the session's exit when no marker comes. Verified by `gurita-vscode/runner_tests/` tests of the directory's content, the composed line, the removal, and the fallback, with the session stubbed, passing in both pytest runs.
-
----
-
 ## Turn End Program For Resumed Codex Sessions
 
 Give a resumed Codex session its end-of-turn sign through the `notify` setting, not a `Stop` hook: the `codex resume <thread_id>` line carries `-c 'notify=[...]'` with a command that only appends its last argument, the JSON payload, as one line of the marker file, and no `--dangerously-bypass-hook-trust`, so no `Hooks need review` dialog is raised and Codex's hook review stays as the person has it. The runner parses each new line's `thread-id` in Python and counts a turn's end only for a line whose id equals the `thread_id` it resumed, a line from the thread of Codex's own that names the session being read and ignored, and a session from which no line ever matches is read at its exit. Verified by `gurita-vscode/runner_tests/` tests of the composed line and of marker lines carrying the resumed id, another id, and none, with the session stubbed, passing in both pytest runs.

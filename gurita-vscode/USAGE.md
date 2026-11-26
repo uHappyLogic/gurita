@@ -1456,19 +1456,31 @@ model and effort:
 
 ```
 claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
-agy --conversation <id> --model <model> --effort <effort>
+agy --conversation <id> --model <model> --effort <effort> --add-dir <hook dir>
 codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort>
 ```
 
 Its environment holds the task's record with `GURITA_RESUME` set to `person`, so every commit you
 make there records the resume as yours, and `GURITA_TURN_MARKER`, naming a marker file in a
-temporary directory of the session's own; the extension learns nothing of it. On Claude Code the
-line's `--settings` JSON gives that one session a `Stop` hook whose command only appends a line to
-the marker file at the end of each turn, so nothing in your own configuration changes:
+temporary directory of the session's own, outside the project and removed once the session has
+ended; the extension learns nothing of it. On Claude Code the line's `--settings` JSON gives that
+one session a `Stop` hook whose command only appends a line to the marker file at the end of each
+turn:
 
 ```
 {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo turn >> \"$GURITA_TURN_MARKER\""}]}]}}
 ```
+
+On Antigravity, whose `--settings` carries no hooks, the runner writes for each reopened session a
+directory of its own, `<hook dir>`, in that temporary directory, holding `.agents/hooks.json` with
+one `Stop` hook whose command appends the same line and prints `{}`, the JSON object Antigravity has
+a hook answer with, and the line adds that directory to the one session with `--add-dir`:
+
+```
+{"gurita-turn-end":{"Stop":[{"type":"command","command":"echo turn >> \"$GURITA_TURN_MARKER\"; echo '{}'"}]}}
+```
+
+Either way nothing is written into your own configuration or the project's tree.
 
 The runner records `HEAD` each time it reaches a task and looks for one thing: a commit whose
 subject is exactly `Task-completion: <Task Title>`, as `complete-task` makes it, made after that
@@ -1478,11 +1490,12 @@ task, so you close nothing, while a turn that leaves no such commit leaves the s
 your next one. Should the session not close, the runner kills its process five seconds later, and
 should it still stand after that, the runner prints a notice naming it, its harness, session id,
 and process id, and starts the next task headless at once in the same terminal, leaving that
-session for you to close by hand. A session from which no marker comes, on Antigravity or Codex,
-whose lines carry no hook, or on Claude Code with its hooks turned off, is read once you leave it,
-as is one you leave before the completing turn ends: with the commit the run goes on headless with
-the next task; without it the run stops, whatever you did to `TASKS_TODO.md`, and a commit made
-under the same title earlier in the run does not count. A stopped session that left no id is not
+session for you to close by hand. A session from which no marker comes, on Codex, whose line
+carries no hook, on Claude Code with its hooks turned off, or on an Antigravity that reads no hook
+from the added directory, is read once you leave it, as is one you leave before the completing
+turn ends: with the commit the run goes on headless with the next task; without it the run stops,
+whatever you did to `TASKS_TODO.md`, and a commit made under the same title earlier in the run does
+not count. A stopped session that left no id is not
 reopened, retried, or started afresh: the run stops on a notice naming the task, its harness,
 model, and effort, and that no session id was left. The run ends on
 `Loop finished: no task remains` once no heading is left; with `--close-when-finished` that
