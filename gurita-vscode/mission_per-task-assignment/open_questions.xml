@@ -71,6 +71,46 @@
   </open-question>
   <open-question id="Placement of the new actions">
     <question>Where in the extension do the two new actions stand, the one that starts the model run assigning a mission&apos;s remaining tasks and the one that writes or updates the project&apos;s assignment guideline: among a mission page&apos;s actions, in the Settings window, or elsewhere? The first acts on one mission&apos;s task list, the second on the whole project.</question>
+    <alternative id="Both in mission row">
+      Both actions are buttons in the mission page&apos;s row of mission-wide actions, beside New task and Ask in mission context. That row is drawn on every mission page, whichever pane is shown and at every step. Auto-assign acts on that page&apos;s mission. The guideline action acts on the whole project but is reached from whichever mission page is open.
+      <advantage>Both actions stand where the person reviews the tasks and their assignments, in a row the page already has for actions that are not tied to a step. Updating the guideline right after correcting a mission&apos;s picks takes one click on the same page, and no other surface changes.</advantage>
+      <drawback>A project-wide action is repeated on every mission page. It is disabled while that mission&apos;s run stands, since the page disables its action buttons during a run, although it touches no mission. It cannot be reached at all while no mission is live.</drawback>
+    </alternative>
+    <alternative id="Mission row and Settings">
+      Auto-assign is a button in the mission page&apos;s row of mission-wide actions and acts on that page&apos;s mission. The guideline action is a new part of the Settings window. That window belongs to no mission and already starts the install and update runs, at most one at a time, under a note it keeps.
+      <advantage>Each action stands at its own scope: the mission action on the mission&apos;s page, the project action in the one window that belongs to the whole project. The guideline run gets a one-at-a-time guard of its own, modelled on the install runs&apos; note, and is not held up by any mission&apos;s run.</advantage>
+      <drawback>The Settings window, which today holds configuration and the plugin&apos;s install runs, also becomes where a model run over the project&apos;s history starts. A person who has just corrected picks on a mission page has to open another window to fold them into the guideline.</drawback>
+    </alternative>
+    <alternative id="Tasks pane and Settings">
+      Auto-assign is a control in the Tasks pane&apos;s Remaining tasks part, beside its heading, where each task&apos;s assignment would be shown. The guideline action is a new part of the Settings window.
+      <advantage>Auto-assign stands right next to the assignments it fills, so its effect shows exactly where it was clicked. The project-wide action stays at project scope.</advantage>
+      <drawback>Auto-assign is hidden while the Open questions pane is selected, and it breaks the page&apos;s convention that mission-wide actions stand in one row drawn whichever pane is shown. The Settings window also takes on starting a model run over the project&apos;s history.</drawback>
+    </alternative>
+    <alternative id="Execute step and Settings">
+      Auto-assign is a button among the recipe buttons of the execute-tasks step, so it is offered only while the diagram stands at that step. The guideline action is a new part of the Settings window.
+      <advantage>Auto-assign is offered exactly when a derived task list is waiting to run, beside the run that will use its result. It adds nothing to the page at steps where it has no tasks to act on.</advantage>
+      <drawback>It is out of reach at any other step, for instance after New task adds tasks while the diagram shows a different step. Its place among the step&apos;s buttons depends on how the Execute tasks recipe and the shipped task run are placed, which is the Execute tasks recipe question&apos;s axis.</drawback>
+    </alternative>
+    <alternative id="Mission row and side bar">
+      Auto-assign is a button in the mission page&apos;s row of mission-wide actions. The guideline action stands in the side-bar view: either a project-wide row like the Finished missions row and the bootstrap offer row, or a title-bar icon action beside Refresh and Settings.
+      <advantage>The project action can be reached from the view the person always has open, with no mission page and no Settings window open, and the side bar already carries rows and actions that belong to the project rather than to a mission.</advantage>
+      <drawback>The side-bar tree holds leaf rows that open things or start missions, and a run-starting row or a third title-bar icon is easy to miss and adds clutter. Like the Settings option, it needs a one-at-a-time guard of its own for the guideline run.</drawback>
+    </alternative>
+    <alternative id="Side bar for both">
+      Both actions stand in the side-bar view. Auto-assign is an inline or context-menu action on each mission&apos;s row, matched through the row&apos;s context value as Choose Variant is on the starting rows. The guideline action is a project-wide row or a title-bar action of the view. The mission page gains no button.
+      <advantage>Both actions can be reached without opening any window, from the one view that lists every live mission. The mission page keeps its current layout.</advantage>
+      <drawback>Auto-assign is set apart from the Tasks pane where its result is shown, so the person clicks in one place and reads the result in another. Mission rows carry no actions today, and a context-menu action is the hardest kind to discover.</drawback>
+    </alternative>
+    <alternative id="Command Palette only">
+      Both actions are contributed only as Gurita commands in the Command Palette, with no button anywhere. Auto-assign asks for its mission through a quick pick, as Open Mission… does, or takes the active mission window&apos;s mission.
+      <advantage>No page, window, or tree gains a control, and both actions can still be bound to keys.</advantage>
+      <drawback>The extension hides almost every Gurita command from the Command Palette and works through buttons, so these two would be the only actions found by typing. They are the least discoverable placement, for actions the person has to know exist.</drawback>
+    </alternative>
+    <alternative id="No guideline action">
+      Auto-assign is a button in the mission page&apos;s row of mission-wide actions. The extension offers no action that writes or updates the guideline: the person writes it alone, or runs the plugin skill that writes it by hand in a harness session.
+      <advantage>Only one new control is placed, at the scope it acts on. The project-wide run, its guard, and the surface it would need are left out entirely.</advantage>
+      <drawback>It is viable only if the guideline is written by the person alone or by a skill run by hand, which are the axes of the Writing the learned text and Home of the two prompts questions, and only if a standing guideline exists at all, which is the axis of the Standing guideline or histories question. Otherwise it leaves a needed run with no way to start it from the extension.</drawback>
+    </alternative>
   </open-question>
   <open-question id="When auto-assign runs">
     <question>When does auto-assign, the model run that gives a mission&apos;s remaining tasks their harness, model, and effort, run: only when the person clicks for it, or also by itself, for instance once the task list is derived or changes, or when a task run starts on tasks it has not assigned? Tasks derived inside a chain such as `Prepare and Execute tasks` are run at once, with no moment for a click between.</question>
