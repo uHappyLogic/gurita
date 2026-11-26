@@ -184,5 +184,9 @@ The sign of an interactive turn's end is the harness's own end-of-turn hook, inj
 
 When the runner's close, and then its kill of the session's process, leave the resumed interactive instance standing, the runner prints a notice naming it and starts the next task headless at once, in the same terminal. Two CLI instances then run on the one mission, the standing interactive one and the next task's, until the person closes the standing one by hand. This is the one exception to a run that otherwise holds a single instance on its mission at a time.
 
+### Session left without completion
+
+When the person leaves the resumed interactive session and no `Task-completion:` commit for the stopped task's title has been made since the run began, the task run stops, whatever the session did to `TASKS_TODO.md`. A run started again reads the top `##` heading of the list as the person left it, so a task dropped or split there needs no handling of its own.
+
 ## Out of Scope
 
