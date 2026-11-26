@@ -108,5 +108,9 @@ A saved pick and a kept auto-assign result are tied to their task differently. A
 
 A saved pick or a kept auto-assign result that names a disabled harness, or a model or an effort no longer in that harness's list, is passed over when its task's assignment is read, and the task falls to the next source in order: pick, then kept result, then default. The stored assignment is not deleted and applies again once the harness is enabled or the value is back in the list. The mission window shows the assignment that applies now, the fallen-back one, and a run stops only before a task with nothing left to fall to.
 
+### Refused model and effort
+
+Nothing checks a task's model and effort against each other. Each harness keeps one model list and one effort list, with no record of which model takes which effort, and a pick, the assigning run, or the default may name any combination the lists hold. When the harness refuses one, as `agy` stops with `has no "xhigh" effort`, the task's headless session ends on no fixed line and is handled like any other task that stops, as a recipe line is today.
+
 ## Out of Scope
 
