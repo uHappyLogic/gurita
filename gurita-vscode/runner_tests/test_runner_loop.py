@@ -4,9 +4,10 @@ task, a title in the handed set taking its assignment, any other title the defau
 left with neither stopping the run before anything runs for it. Each task's headless line is
 composed from its harness, model, and effort alone, closed by what makes its session leave an id
 the runner can reopen it by, and runs in a fresh session whose environment holds the mission path,
-the task title, and the record the commit tool writes; the run reads the session's id and the line
-its check reads from what the session left, goes on on `Task completed.`, reopens a stopped
-session that left an id for the person, and ends when no heading remains.
+the task title, and the record the commit tool writes; the run reads the session's id, the line
+its check reads, and whether an interrupt of the run's terminal ended it from what the session
+left, goes on on `Task completed.`, reopens a stopped session that left an id for the person, and
+ends when no heading remains.
 
 No test starts a shell session: the driver is run through `runner.main` with the one function
 that would start a task's session, `run_task_session`, replaced by a stub returning each harness's
@@ -17,12 +18,15 @@ the `-o` file), the one that would start a stopped session reopened for the pers
 `start_resumed_session`, by a recorder returning a process the person has already left with no
 commit made, the runner's git reads by a stub that reads nothing, and `subprocess.Popen`
 refused outright; the session function itself is driven with `subprocess.Popen` replaced by a
-stand-in that records what it was started with and leaves the run-local files a real session
-would. What the reopened session leaves and how the run reads it is tested in
+stand-in that records what it was started with, leaves the run-local files a real session would,
+its line's recorded status among them, and exits with the status a real shell would, an interrupt
+reaching the runner while it waits as scripted. What the reopened session leaves and how the run
+reads it, and the question an interrupted session leads to, are tested in
 `test_runner_resume.py`."""
 
 import json
 import os
+import shlex
 import uuid
 
 import pytest
@@ -388,13 +392,18 @@ def test_only_a_session_ending_on_task_completed_goes_on(runner, ran_to_end, rea
 
 class Shell:
     """A stand-in for the session shell: records its argv, its environment, and how it was
-    waited on, and leaves in the run directory the progress record, the print, and the last
-    message a real session would."""
+    waited on, and leaves in the run directory the progress record, the print, the last message,
+    and the line's status record a real session would; its first `interrupts` waits are cut short
+    by an interrupt reaching the runner, as one of the terminal does when the shell runs with no
+    job control."""
 
-    def __init__(self, runner, monkeypatch, run_dir, progress, output=None, last_message=None, status=0):
+    def __init__(
+        self, runner, monkeypatch, run_dir, progress, output=None, last_message=None, status=0, line_status=None, interrupts=0
+    ):
         self.started = []
         self.waits = []
         shell = self
+        left = {"interrupts": interrupts}
 
         class Process:
             def __init__(self, argv, env=None):
@@ -407,9 +416,15 @@ class Shell:
                 if last_message is not None:
                     with open(os.path.join(run_dir, runner.LAST_MESSAGE_FILE), "w", encoding="utf-8") as handle:
                         handle.write(last_message)
+                if line_status is not None:
+                    with open(os.path.join(run_dir, runner.LINE_STATUS_FILE), "w", encoding="utf-8") as handle:
+                        handle.write(f"{line_status}\n")
 
             def wait(self, *args, **kwargs):
                 shell.waits.append((args, kwargs))
+                if left["interrupts"]:
+                    left["interrupts"] -= 1
+                    raise KeyboardInterrupt
                 return status
 
         monkeypatch.setattr(runner.subprocess, "Popen", Process)
@@ -440,6 +455,7 @@ def test_a_session_holds_the_values_tees_the_one_line_unchanged_and_is_waited_on
     opening = rows.index("{")
     assert rows[opening + 1] == line
     assert rows[opening + 2] == f"}} | command tee {runner.print_file(str(tmp_path), 1)}"
+    assert rows[opening + 3] == f"printf '%s\\n' \"$?\" >| {shlex.quote(str(tmp_path / 'line-status'))}"
     assert rows[opening - 1].startswith("printf '%s\\n' 'Step 1 of 1: ")
     assert not any(" check " in row for row in rows)
     assert shell.waits == [((), {})]
@@ -454,11 +470,55 @@ def test_a_session_returns_its_structured_print_and_its_last_message_as_written(
 
 def test_a_session_cut_off_returns_what_it_left(runner, monkeypatch, tmp_path):
     first = jsonl({"event": "init", "conversation_id": "c-1"})
-    Shell(runner, monkeypatch, str(tmp_path), "1", first, status=130)
-    assert runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path)) == runner.SessionPrint(130, False, first, None)
+    Shell(runner, monkeypatch, str(tmp_path), "1", first, status=1)
+    assert runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path)) == runner.SessionPrint(1, False, first, None)
     Shell(runner, monkeypatch, str(tmp_path / "none"), "1", status=1)
     (tmp_path / "none").mkdir()
     assert runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path / "none")) == runner.SessionPrint(1, False, "", None)
+
+
+@pytest.mark.parametrize(
+    "progress, status, line_status, interrupts",
+    [("1", 130, None, 0), ("1", -2, None, 0), ("end", 0, "130", 0), ("1", 1, None, 1), ("end", 0, "0", 2)],
+    ids=[
+        "shell exits 130 on the job the interrupt ended",
+        "shell ended by the interrupt",
+        "shell goes on past the line whose tee the interrupt ended",
+        "interrupt reaches the runner as the shell ends early",
+        "interrupts reach the runner as the shell runs to its end",
+    ],
+)
+def test_a_session_an_interrupt_of_the_run_s_terminal_ended_is_read_as_interrupted(
+    runner, monkeypatch, tmp_path, progress, status, line_status, interrupts
+):
+    first = jsonl({"event": "init", "conversation_id": "c-1"})
+    shell = Shell(
+        runner, monkeypatch, str(tmp_path), progress, first, status=status, line_status=line_status, interrupts=interrupts
+    )
+    left = runner.run_task_session(AGY_STREAM, VALUES, str(tmp_path))
+    assert left == runner.SessionPrint(status, progress == runner.END_MARK, first, None, True)
+    assert len(shell.waits) == interrupts + 1
+
+
+@pytest.mark.parametrize(
+    "progress, status, line_status",
+    [("end", 0, "0"), ("end", 0, "1"), ("end", 0, "143"), ("1", 1, None), ("1", 143, None), ("1", -15, None), ("end", 0, None)],
+    ids=["line exits 0", "line exits 1", "line terminated", "shell exits 1", "shell exits 143", "shell terminated", "no status recorded"],
+)
+def test_a_session_no_interrupt_ended_is_not_read_as_interrupted(runner, monkeypatch, tmp_path, progress, status, line_status):
+    Shell(runner, monkeypatch, str(tmp_path), progress, f"{NO_MATCH}\n", status=status, line_status=line_status)
+    left = runner.run_task_session(claude(CLAUDE_XHIGH, "S-1"), VALUES, str(tmp_path))
+    assert left == runner.SessionPrint(status, progress == runner.END_MARK, f"{NO_MATCH}\n", None, False)
+
+
+def test_only_a_task_session_s_script_records_its_line_s_status(runner, tmp_path):
+    line = claude(CLAUDE_XHIGH, "S-1")
+    recorded = f"printf '%s\\n' \"$?\" >| {shlex.quote(str(tmp_path / 'line-status'))}"
+    task_rows = runner.compose_script([line], str(tmp_path), "fixed_lines.tsv", checked=False).splitlines()
+    assert task_rows[task_rows.index(recorded) - 1].startswith("} | command tee ")
+    assert task_rows.count(recorded) == 1
+    chain_rows = runner.compose_script([line, "echo done"], str(tmp_path), "fixed_lines.tsv").splitlines()
+    assert not any("line-status" in row for row in chain_rows)
 
 
 # The run.

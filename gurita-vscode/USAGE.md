@@ -1450,9 +1450,9 @@ reopened by, as `Task session id: <id>`, or `none left`:
 
 Since the id is read from the first event, a print cut off after it, by an interrupt or a session
 that died, still yields it. A session that ended on `Task completed.` takes the run to the next
-task. One that ended on any other line, on none, or early has stopped, and the runner reopens it
-for you as an interactive session in the same terminal, by the id it left and under the task's
-model and effort:
+task. One that ended on any other line, on none, or early, unless you interrupted it (see below),
+has stopped, and the runner reopens it for you as an interactive session in the same terminal, by
+the id it left and under the task's model and effort:
 
 ```
 claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
@@ -1511,9 +1511,29 @@ the completing turn ends: with the commit the run goes on headless with the next
 whatever you did to `TASKS_TODO.md`, and a commit made under the same title earlier in the run does
 not count. A stopped session that left no id is not
 reopened, retried, or started afresh: the run stops on a notice naming the task, its harness,
-model, and effort, and that no session id was left. The run ends on
-`Loop finished: no task remains` once no heading is left; with `--close-when-finished` that
-finished run exits without waiting for a keypress, while a stopped one waits.
+model, and effort, and that no session id was left.
+
+To end a task's headless session yourself, such as one that seems to hang, interrupt the run's
+terminal (Ctrl+C): the session ends as any command does on an interrupt. Once its process is gone,
+the runner asks in the terminal:
+
+```
+Task session interrupted: <Task Title>
+Open the same session interactively (o) or stop the run (s)?
+```
+
+Press `o` to open that same session interactively: the task goes into the resume a stopped
+session gets, by the id it left, its end read and the run going on exactly as above. Press `s`, or
+interrupt again at the question, to stop the run there with nothing reopened; keys typed before the
+question shows, and any other key, are passed over. An interrupted session that left no id stops
+the run on the notice above, with no question. The runner tells an interrupted session from one
+that stopped by the exit status its line or its shell ended with (130), or by the interrupt
+reaching the runner itself, so it asks under zsh, bash, and sh alike. Nothing else watches a
+session or limits its time: it runs for as long as it takes unless you interrupt it.
+
+The run ends on `Loop finished: no task remains` once no heading is left; with
+`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped
+one waits.
 
 ### Closing a finished run's terminal
 

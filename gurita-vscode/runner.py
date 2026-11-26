@@ -87,9 +87,22 @@ its print, on Antigravity the response text gathered from its events (the `respo
 run-local FILE its line names with `-o`. A session that ran to its end on `Task completed.` takes
 the run to the next task.
 
-A session ending on any other line read, the no-op line included, on none, or early is reopened
-for the person as an interactive one by the id it left, as a foreground child of the run's own
-terminal the way a chain runs an interactive line, under the task's model and effort:
+An interrupt of the run's terminal during a task ends the running headless session as it ends any
+foreground command, the runner telling such a session from one that stopped by the line's exit
+status the session's script records in a run-local file, 130 when the interrupt ended the line's
+`tee` and the shell went on to the script's end, by the session shell's own exit on it, status 130
+or the signal, or by the interrupt reaching the runner itself while it waits on a shell with no
+job control. Once the session's process is gone the runner takes the terminal back and asks in it
+whether to open the same session interactively (`o`) or to stop the run (`s`), the keys typed
+before the question discarded and every other key passed over: a second interrupt at the
+question, or a terminal that gives no answer, means stop, and the run stops there. Opening takes
+the task into the same interactive resume a stopped session gets, below, its end read and the run
+going on as for any reopened session; nothing else watches the session or limits its time.
+
+A session ending on any other line read, the no-op line included, on none, or early, and an
+interrupted one opened at the question, is reopened for the person as an interactive one by the
+id it left, as a foreground child of the run's own terminal the way a chain runs an interactive
+line, under the task's model and effort:
 
     claude --resume ID --model MODEL --effort EFFORT --settings JSON
     agy --conversation ID --model MODEL --effort EFFORT --add-dir DIR
@@ -140,12 +153,14 @@ hook from an added directory, or a Codex session from which no line ever names t
 and one the person leaves first, are judged once the process has exited: with the commit the run
 goes on headless with the next task; without one it stops, whatever the session did to the task
 list, a commit made under the same title earlier in the run not counting. A stopped session that
-left no id is not reopened, retried, or started afresh: the run stops on a notice naming the task,
-its harness, model, and effort, and that no session id was left. The run ends when no heading
-remains; it closes as a chain does, on its report and a keypress. With `--close-when-finished` a
-run that ends on `Loop finished: no task remains` exits after its report without waiting, while a
-run that stopped (a task with no assignment, a stopped task whose session left no id or whose
-reopened session left no completion commit, or an unreadable task list) still waits.
+left no id, an interrupted one included, is not reopened, retried, or started afresh, and no
+question is asked: the run stops on a notice naming the task, its harness, model, and effort, and
+that no session id was left. The run ends when no heading remains; it closes as a chain does, on
+its report and a keypress. With `--close-when-finished` a run that ends on
+`Loop finished: no task remains` exits after its report without waiting, while a run that stopped
+(a task with no assignment, a stopped task whose session left no id or whose reopened session left
+no completion commit, an interrupted task stopped at the question, or an unreadable task list)
+still waits.
 """
 
 import argparse
@@ -154,6 +169,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -256,6 +272,17 @@ COMPLETION_SUBJECT = "Task-completion: "
 GIT_SETTINGS = ("-c", "log.showSignature=false")
 # The run-local file a Codex task line names with `-o`, where Codex writes the session's last message.
 LAST_MESSAGE_FILE = "last-message.txt"
+# The run-local file a task session's script records its line's exit status in, and the status a
+# shell gives a command an interrupt of the terminal ended (128 + SIGINT): a session the person
+# interrupted is told from one that stopped by that status, its line's or its shell's, or by an
+# interrupt reaching the runner itself while it waits.
+LINE_STATUS_FILE = "line-status"
+INTERRUPTED_STATUS = 128 + signal.SIGINT
+# The two answers the question asked after an interrupt takes, one key each: open the same session
+# interactively, or stop the run.
+OPEN_ANSWER = "o"
+STOP_ANSWER = "s"
+ANSWERS = (OPEN_ANSWER, STOP_ANSWER)
 # The field of a structured print's first event that names the session: Antigravity's stream-json
 # `init` event and Codex's `thread.started` event.
 SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
@@ -388,9 +415,11 @@ def compose_script(
     each line it prints that line's marker, its session-variable references shown as their
     values in `values`, outside a headless line's `tee` group. With `checked` off no check step
     follows a headless line, as for a task's session, whose print the runner reads itself once
-    the session has ended."""
+    the session has ended: the line's exit status, that of its `tee`, is recorded in the run-local
+    status file instead, so the runner can tell a line an interrupt ended."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
+    line_status = shlex.quote(os.path.join(run_dir, LINE_STATUS_FILE))
     check = " ".join(
         shlex.quote(part) for part in (sys.executable, os.path.abspath(__file__), "check")
     )
@@ -409,6 +438,8 @@ def compose_script(
                     f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
                     f" --verdicts {verdicts} --line {number} || exit 1"
                 )
+            else:
+                parts.append(f"printf '%s\\n' \"$?\" >| {line_status}")
         else:
             parts.append(line)
     parts.append(f"printf '%s\\n' {END_MARK} >| {progress}")
@@ -471,23 +502,27 @@ def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool
     ], False
 
 
-def wait_for_key() -> None:
-    """Wait for one keypress on the terminal; return at once when there is no terminal."""
-    if not sys.stdin.isatty():
-        return
-    import signal
-    import termios
-    import tty
-
-    fd = sys.stdin.fileno()
+def take_terminal(fd: int) -> None:
+    """Take the terminal back from the session shell's process group, so the runner reads its keys
+    and an interrupt of it reaches the runner."""
     previous = signal.signal(signal.SIGTTOU, signal.SIG_IGN)
     try:
-        # Take the terminal back from the session shell's process group.
         os.tcsetpgrp(fd, os.getpgrp())
     except OSError:
         pass
     finally:
         signal.signal(signal.SIGTTOU, previous)
+
+
+def wait_for_key() -> None:
+    """Wait for one keypress on the terminal; return at once when there is no terminal."""
+    if not sys.stdin.isatty():
+        return
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    take_terminal(fd)
     sys.stdout.write("Press any key to close this terminal.\n")
     sys.stdout.flush()
     try:
@@ -504,6 +539,39 @@ def wait_for_key() -> None:
         termios.tcsetattr(fd, termios.TCSADRAIN, saved)
 
 
+def read_answer() -> Optional[str]:
+    """The answer the person gives in the run's terminal to the question asked after an interrupt:
+    the first of the keys `o` and `s`, in either case, pressed once the question is shown, read key
+    by key with the terminal taken back from the session shell's process group and the keys typed
+    before the question discarded, every other key passed over; None when there is no terminal or
+    it reads nothing more. An interrupt at the question raises KeyboardInterrupt."""
+    if not sys.stdin.isatty():
+        return None
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    take_terminal(fd)
+    try:
+        saved = termios.tcgetattr(fd)
+    except termios.error:
+        return None
+    try:
+        termios.tcflush(fd, termios.TCIFLUSH)
+        tty.setcbreak(fd)
+        while True:
+            key = os.read(fd, 1)
+            if not key:
+                return None
+            answer = key.decode("ascii", "replace").lower()
+            if answer in ANSWERS:
+                return answer
+    except OSError:
+        return None
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+
+
 def close_or_wait(finished: bool, close_when_finished: bool) -> None:
     """Wait for a keypress unless the run finished and the run was told to close when it does."""
     if finished and close_when_finished:
@@ -511,13 +579,21 @@ def close_or_wait(finished: bool, close_when_finished: bool) -> None:
     wait_for_key()
 
 
-def wait_for_shell(process: "subprocess.Popen[bytes]") -> int:
-    """The session shell's exit status, an interrupt meant for the shell never ending the wait."""
+def wait_noting_interrupts(process: "subprocess.Popen[bytes]") -> Tuple[int, bool]:
+    """The session shell's exit status, and whether an interrupt reached the runner meanwhile, as one
+    of the terminal does when no job control takes the session out of the runner's process group;
+    an interrupt meant for the shell never ends the wait."""
+    interrupted = False
     while True:
         try:
-            return process.wait()
+            return process.wait(), interrupted
         except KeyboardInterrupt:
-            continue
+            interrupted = True
+
+
+def wait_for_shell(process: "subprocess.Popen[bytes]") -> int:
+    """The session shell's exit status, an interrupt meant for the shell never ending the wait."""
+    return wait_noting_interrupts(process)[0]
 
 
 def write_finished_file(path: str) -> Optional[str]:
@@ -772,22 +848,25 @@ def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, st
 class SessionPrint(NamedTuple):
     """What a task's headless session left once its shell exited: the shell's exit status,
     whether its script ran to its end, its print as the run-local file holds it, the same bytes
-    the terminal was shown, and the content of the file a Codex line names with `-o`, None when
-    no such file was written."""
+    the terminal was shown, the content of the file a Codex line names with `-o`, None when
+    no such file was written, and whether an interrupt of the run's terminal ended it."""
 
     status: int
     ran_to_end: bool
     output: str
     last_message: Optional[str]
+    interrupted: bool = False
 
 
 class TaskEnd(NamedTuple):
     """What the run reads from a task's session: the lines it reports, whether the task
-    completed, and the id the session can be reopened by, None when it left none."""
+    completed, the id the session can be reopened by, None when it left none, and whether an
+    interrupt of the run's terminal ended it."""
 
     printed: List[str]
     completed: bool
     session_id: Optional[str]
+    interrupted: bool = False
 
 
 def read_text(path: str) -> Optional[str]:
@@ -873,24 +952,38 @@ def read_task_end(harness: str, left: SessionPrint, chosen_id: Optional[str], fi
     and on Antigravity and Codex the one the print's first event names."""
     _, read = verdict(session_message(harness, left), fixed)
     session_id = chosen_id if harness == CLAUDE else printed_session_id(harness, left.output)
-    return TaskEnd(task_report(left, read, session_id), task_completed(left.ran_to_end, read), session_id)
+    completed = task_completed(left.ran_to_end, read)
+    return TaskEnd(task_report(left, read, session_id), completed, session_id, left.interrupted)
+
+
+def ended_by_interrupt(status: int, line_status: Optional[str], caught: bool) -> bool:
+    """Whether an interrupt of the run's terminal ended a task's headless session: it reached the
+    runner while it waited (`caught`), as it does when the session shell runs with no job control;
+    the session's shell exited on it, its status 130 or the signal itself, as zsh ends its script
+    on a job the interrupt ended; or the line's status the script recorded is 130, its `tee` ended
+    by the interrupt, as bash and sh go on to the script's end after it."""
+    if caught or status in (INTERRUPTED_STATUS, -signal.SIGINT):
+        return True
+    return line_status is not None and line_status.strip() == str(INTERRUPTED_STATUS)
 
 
 def run_task_session(line: str, values: Dict[str, str], run_dir: str) -> SessionPrint:
     """Run one task's headless line in a fresh shell session holding `values` in its environment
     from its start, its print teed unchanged to the terminal and to a file in `run_dir`, waiting
-    on it with no limit for as long as it stands; what the session left there."""
+    on it with no limit for as long as it stands; what the session left there, and whether an
+    interrupt of the run's terminal ended it."""
     environ = dict(os.environ)
     environ.pop(RESUME_VARIABLE, None)
     environ.update(values)
     script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False)
     process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
-    status = wait_for_shell(process)
+    status, caught = wait_noting_interrupts(process)
     return SessionPrint(
         status,
         read_progress(run_dir) == END_MARK,
         read_text(print_file(run_dir, 1)) or "",
         read_text(os.path.join(run_dir, LAST_MESSAGE_FILE)),
+        ended_by_interrupt(status, read_text(os.path.join(run_dir, LINE_STATUS_FILE)), caught),
     )
 
 
@@ -1147,6 +1240,31 @@ def no_id_notice(chosen: Assignment) -> str:
     )
 
 
+def interrupt_question(title: str) -> List[str]:
+    """The question the run asks in its terminal once an interrupt has ended a task's headless
+    session and the session's process is gone."""
+    return [
+        f"Task session interrupted: {title}",
+        f"Open the same session interactively ({OPEN_ANSWER}) or stop the run ({STOP_ANSWER})?",
+    ]
+
+
+def ask_after_interrupt(title: str) -> Tuple[bool, str]:
+    """Ask in the run's terminal whether to open the interrupted task's session interactively or to
+    stop the run, and read the answer: whether to open it, and the line saying what was answered. A
+    second interrupt at the question means stop, as does a terminal that gives no answer."""
+    say(interrupt_question(title))
+    try:
+        answer = read_answer()
+    except KeyboardInterrupt:
+        return False, "Interrupted again at the question: the run stops."
+    if answer == OPEN_ANSWER:
+        return True, "Answered: open the session interactively."
+    if answer == STOP_ANSWER:
+        return False, "Answered: stop the run."
+    return False, "No answer could be read in the run's terminal: the run stops."
+
+
 def reopened_notice(title: str, session_id: str) -> List[str]:
     """What the run prints before it reopens a stopped task's session for the person: the id, and
     how the run goes on, at the end of the turn that completes the task, every harness's session
@@ -1221,6 +1339,15 @@ def run_loop(
                     no_id_notice(chosen),
                 ]
                 break
+            if end.interrupted:
+                opened, answered = ask_after_interrupt(title)
+                say([answered])
+                if not opened:
+                    ending = [
+                        f"Loop stopped after task: {title}",
+                        "Its session was interrupted, and the run was stopped at the question.",
+                    ]
+                    break
             say(reopened_notice(title, end.session_id))
             completed_now = partial(completion_committed, reached, title)
             resumed = resume_task(mission, title, chosen, end.session_id, completed_now)
@@ -1292,8 +1419,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the runner chooses and passes as --session-id, on Antigravity the conversation_id of "
         "its stream-json print's first event, and on Codex the thread_id of its --json print's "
         "first event. Go on when a task's session ends on the line "
-        f"'{TASK_COMPLETED}'. Otherwise reopen the session interactively by its id for the "
-        "person, with GURITA_RESUME=person and GURITA_TURN_MARKER naming the marker file the "
+        f"'{TASK_COMPLETED}'. When an interrupt of the run's terminal ended the session, ask in "
+        "the terminal, once its process is gone, whether to open it interactively "
+        f"({OPEN_ANSWER}) or to stop the run ({STOP_ANSWER}), a second interrupt at the question "
+        "meaning stop. Otherwise, or once opening is answered, reopen the session interactively "
+        "by its id for the person, with GURITA_RESUME=person and GURITA_TURN_MARKER naming the "
+        "marker file the "
         "session's end-of-turn hook appends a line to (on Claude Code a Stop hook passed in a "
         "--settings JSON for that session alone, on Antigravity a Stop hook in the "
         ".agents/hooks.json of a directory the runner writes outside the project, adds with "

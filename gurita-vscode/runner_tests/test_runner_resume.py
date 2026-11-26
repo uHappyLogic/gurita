@@ -25,13 +25,22 @@ names the resumed thread, and one the person leaves first, are judged once the p
 with the commit the run goes on, and without it the run stops, whatever the session did to
 `TASKS_TODO.md`, a commit made under the same title earlier in the run not counting. A stopped
 session that left no id is not reopened, retried, or started afresh: the run stops on a notice
-naming the task, its harness, model, and effort, and that no session id was left.
+naming the task, its harness, model, and effort, and that no session id was left. A headless
+session an interrupt of the run's terminal ended leads, once its process is gone, to a question in
+the run's terminal: open the same session interactively (`o`), which takes the task into that same
+resume, its end read and the run going on as for any reopened session, or stop the run (`s`), a
+second interrupt at the question, or a terminal giving no answer, meaning stop; an interrupted
+session that left no id stops the run on the notice with no question, and a session no interrupt
+ended is reopened with none.
 
 No real CLI is run. The driver is run through `runner.main` with the function that starts a
 task's headless session, `run_task_session`, replaced by a stub returning the prints and exits a
-real session would and leaving the task-list and log states it would, and the one that starts the
-interactive session, `start_resumed_session`, by a stub returning a stand-in for the session's
-process, the interactive instance: it takes the person's scripted turns while the run waits on it,
+real session would, and whether an interrupt ended it, and leaving the task-list and log states it
+would; the one reading the person's answer to the question, `read_answer`, by a stub giving the
+scripted keys or raising the second interrupt, and refusing to be asked when none is scripted; and
+the one that starts the interactive session, `start_resumed_session`, by a stub returning a
+stand-in for the session's process, the interactive instance: it takes the person's scripted turns
+while the run waits on it,
 leaving the task-list and log states each would and, when the session's line gives it the hook or
 the notify program as the CLI would read it at its start (from the `--settings` JSON, from the hooks
 file of the directory `--add-dir` adds, or from the `notify` value a `-c` sets), appending its line
@@ -40,10 +49,11 @@ line resumed, or, as scripted, another thread or none; it is left by the person,
 the run closes or kills it, or survives both. The log is a real git repository under `tmp_path`,
 the working directory the runner is started in and reads `HEAD` and the commits made after it
 from, and every process start but git's is refused. The resume's own functions are driven with
-`subprocess.Popen` replaced by a stand-in recording what it was started with, and the Codex notify
-program alone is run, by `/bin/sh` as Codex would run it, with a sample payload as its last
-argument."""
+`subprocess.Popen` replaced by a stand-in recording what it was started with, the answer's read
+with the terminal calls it makes replaced by recorders, and the Codex notify program alone is run,
+by `/bin/sh` as Codex would run it, with a sample payload as its last argument."""
 
+import io
 import json
 import os
 import shlex
@@ -203,12 +213,22 @@ def jsonl(*events):
 
 class Ending:
     """How one headless task session ends: the message it ends on, whether it ran to its end and
-    its shell's status, whether its print names an id, and what it leaves in the task list and
-    the log (completing the task as the complete-task skill does, its section out and its
-    `Task-completion:` commit made, the tasks named to follow it added; or one commit of the
-    subject given)."""
+    its shell's status, whether an interrupt of the run's terminal ended it, whether its print
+    names an id, and what it leaves in the task list and the log (completing the task as the
+    complete-task skill does, its section out and its `Task-completion:` commit made, the tasks
+    named to follow it added; or one commit of the subject given)."""
 
-    def __init__(self, message, ran_to_end=True, status=0, leaves_id=True, completes=False, added=(), commits=None):
+    def __init__(
+        self,
+        message,
+        ran_to_end=True,
+        status=0,
+        leaves_id=True,
+        completes=False,
+        added=(),
+        commits=None,
+        interrupted=False,
+    ):
         self.message = message
         self.ran_to_end = ran_to_end
         self.status = status
@@ -216,6 +236,7 @@ class Ending:
         self.completes = completes
         self.added = added
         self.commits = commits
+        self.interrupted = interrupted
 
 
 def completed(added=()):
@@ -226,23 +247,30 @@ def stopped(message=NO_MATCH, **kwargs):
     return Ending(message, **kwargs)
 
 
+def interrupted(message="", ran_to_end=False, status=130, **kwargs):
+    """A headless session an interrupt of the run's terminal ended: by default cut off part-way, its
+    shell exiting 130 on the job the interrupt ended, as zsh does."""
+    return Ending(message, ran_to_end=ran_to_end, status=status, interrupted=True, **kwargs)
+
+
 def left_print(runner, harness, number, ending):
     """What a session on `harness` that ended as `ending` leaves, its id numbered `number`: Claude
     Code's plain print, Antigravity's stream-json events, and Codex's JSONL events with its last
     message in the `-o` file, a session whose print names no id leaving its message alone."""
     said = f"Working on the task.\n\n{ending.message}" if ending.message else ""
+    status, ran_to_end, cut = ending.status, ending.ran_to_end, ending.interrupted
     if harness == "claude" or not ending.leaves_id:
-        return runner.SessionPrint(ending.status, ending.ran_to_end, said + "\n" if said else "", None)
+        return runner.SessionPrint(status, ran_to_end, said + "\n" if said else "", None, cut)
     if harness == "antigravity":
         conversation = f"conversation-{number}"
         events = [{"event": "init", "conversation_id": conversation}]
         if ending.ran_to_end:
             events.append({"event": "result", "result": {"conversation_id": conversation, "response": said}})
-        return runner.SessionPrint(ending.status, ending.ran_to_end, jsonl(*events), None)
+        return runner.SessionPrint(status, ran_to_end, jsonl(*events), None, cut)
     events = [{"type": "thread.started", "thread_id": f"thread-{number}"}]
     if ending.ran_to_end:
         events.append({"type": "item.completed", "item": {"type": "agent_message", "text": said}})
-    return runner.SessionPrint(ending.status, ending.ran_to_end, jsonl(*events), said if ending.ran_to_end else None)
+    return runner.SessionPrint(status, ran_to_end, jsonl(*events), said if ending.ran_to_end else None, cut)
 
 
 class Headless:
@@ -505,17 +533,52 @@ class Resumed:
         return [instance.signals for instance in self.instances]
 
 
+# A second interrupt, pressed at the question an interrupted session leads to.
+AGAIN = KeyboardInterrupt
+
+
+class Answers:
+    """A stand-in for `read_answer`, the person's answer to the question an interrupted session
+    leads to: by call, the next scripted reply, `o` or `s`, or `AGAIN`, a second interrupt at the
+    question, raised as it would reach the runner; each call recorded with how many headless
+    sessions had ended and how many reopened ones had started by then. With no reply left to give
+    it refuses the call, so a run that asks with no interrupt to ask after fails its test."""
+
+    def __init__(self, replies, headless, resumed):
+        self.replies = list(replies)
+        self.headless = headless
+        self.resumed = resumed
+        self.asked = []
+
+    def __call__(self):
+        assert self.replies, "the run asked the question with no reply scripted for it"
+        self.asked.append((len(self.headless.calls), len(self.resumed.calls)))
+        reply = self.replies.pop(0)
+        if reply is AGAIN:
+            raise KeyboardInterrupt
+        return reply
+
+
 def stub(runner, monkeypatch, endings, actions=(), statuses=None, sessions=None):
     """Stub the headless sessions with `endings` and the reopened ones with `sessions`, or, by
     default, with one session per action in which the person does that action as they leave it,
-    no turn end marked, its process exiting with the status scripted for it."""
+    no turn end marked, its process exiting with the status scripted for it; the answer to the
+    question an interrupt leads to is stubbed to give none, refusing to be asked."""
     if sessions is None:
         sessions = [{"leaving": action, "status": status} for action, status in zip(actions, statuses or [0] * len(actions))]
     headless = Headless(runner, endings)
     resumed = Resumed(sessions)
     monkeypatch.setattr(runner, "run_task_session", headless)
     monkeypatch.setattr(runner, "start_resumed_session", resumed)
+    monkeypatch.setattr(runner, "read_answer", Answers((), headless, resumed))
     return headless, resumed
+
+
+def answering(runner, monkeypatch, headless, resumed, *replies):
+    """Stub the person's answers to the question an interrupted session leads to with `replies`."""
+    answers = Answers(replies, headless, resumed)
+    monkeypatch.setattr(runner, "read_answer", answers)
+    return answers
 
 
 def run_loop(runner, capsys, extra):
@@ -608,10 +671,10 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
         stopped(SCOPE_CLOSED),
         stopped("I could not finish the task."),
         stopped(""),
-        stopped(COMPLETED, ran_to_end=False, status=130),
+        stopped(COMPLETED, ran_to_end=False, status=143),
         stopped(NO_MATCH, ran_to_end=False, status=1),
     ],
-    ids=["no-op line", "stop line", "scope gate line", "no fixed line", "empty print", "interrupted", "ended early"],
+    ids=["no-op line", "stop line", "scope gate line", "no fixed line", "empty print", "terminated", "ended early"],
 )
 @pytest.mark.parametrize("harness", ["claude", "antigravity", "codex"])
 def test_any_ending_but_task_completed_reopens_the_session(runner, capsys, monkeypatch, started, harness, ending):
@@ -1043,6 +1106,233 @@ def test_a_stopped_session_that_left_no_id_is_not_reopened_retried_or_started_af
         f"No session id was left by its session on {harness_name}, {model}, {effort}, so it is not reopened.\n"
         "Tasks completed: 0\n"
     )
+
+
+# An interrupt of the run's terminal during a task.
+
+
+def question(title):
+    """The question the run asks once an interrupt has ended the task's headless session."""
+    return f"Task session interrupted: {title}\nOpen the same session interactively (o) or stop the run (s)?\n"
+
+
+def stopped_at_the_question(title):
+    return f"\nLoop stopped after task: {title}\nIts session was interrupted, and the run was stopped at the question.\n"
+
+
+# The ways an interrupt ends a headless session: cut off part-way, its shell exiting 130 on the job
+# the interrupt ended, as zsh does; or its shell going on to its script's end past the line whose
+# `tee` the interrupt ended, as bash and sh do, with nothing printed or after a fixed line.
+INTERRUPTED = [interrupted(), interrupted(ran_to_end=True, status=0), interrupted(NO_OP, ran_to_end=True, status=0)]
+INTERRUPTED_IDS = ["cut off", "shell went on with nothing printed", "shell went on after a fixed line"]
+
+
+@pytest.mark.parametrize("harness", ["claude", "antigravity", "codex"])
+def test_an_interrupted_session_answered_open_takes_the_task_into_the_interactive_resume_and_the_run_goes_on(
+    runner, capsys, monkeypatch, started, harness
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [interrupted(), completed()], sessions=[session])
+    answers = answering(runner, monkeypatch, headless, resumed, "o")
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert answers.asked == [(1, 0)]
+    assert resumed.lines == [RESUME_LINES[harness]]
+    ((_, values),) = resumed.calls
+    assert values["GURITA_RESUME"] == "person"
+    assert resumed.signals == [[("close", 1)]]
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    session_id = FIRST_IDS[harness]
+    assert (
+        "Task session ended early, its shell exiting with status 130\n"
+        f"Task session id: {session_id}\n"
+        + question("Add the Parser")
+        + "Answered: open the session interactively.\n"
+        + reopened_notice("Add the Parser", session_id)
+        + closed_by_the_run(-15)
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+    assert subjects()[:2] == ["Task-completion: Write the README", "Task-completion: Add the Parser"]
+
+
+@pytest.mark.parametrize(
+    "session, code, ending",
+    [
+        (
+            {"turns": [asks], "leaving": complete},
+            0,
+            "Reopened session ended, its process exiting with status 0\n"
+            "Task completed by the commit: Task-completion: Add the Parser\n"
+            "\nTask: Write the README\n",
+        ),
+        (
+            {"turns": [asks, commits_an_answer], "leaving": drop_uncommitted},
+            1,
+            "Reopened session ended, its process exiting with status 0\n"
+            + left_without_commit("Add the Parser")
+            + "Tasks completed: 0\n",
+        ),
+        (
+            {"turns": [asks], "fires": False, "lingers": 2, "leaving": complete},
+            0,
+            "Reopened session ended, its process exiting with status 0\n"
+            "Task completed by the commit: Task-completion: Add the Parser\n",
+        ),
+    ],
+    ids=["left with the completion commit", "left without it", "giving no marker"],
+)
+@pytest.mark.parametrize("ending_of", INTERRUPTED, ids=INTERRUPTED_IDS)
+def test_an_interrupted_session_opened_at_the_question_is_read_as_any_reopened_session(
+    runner, capsys, monkeypatch, started, ending_of, session, code, ending
+):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [ending_of, completed()], sessions=[session])
+    answers = answering(runner, monkeypatch, headless, resumed, "o")
+    status, out = run_loop(runner, capsys, default("codex"))
+    assert status == code
+    assert answers.asked == [(1, 0)]
+    assert resumed.lines == [RESUME_LINES["codex"]]
+    assert resumed.signals == [[]]
+    assert question("Add the Parser") + "Answered: open the session interactively.\n" in out
+    assert ending in out
+    assert headless.titles == (["Add the Parser", "Write the README"] if code == 0 else ["Add the Parser"])
+
+
+@pytest.mark.parametrize("ending_of", INTERRUPTED, ids=INTERRUPTED_IDS)
+@pytest.mark.parametrize("harness", ["claude", "antigravity", "codex"])
+def test_an_interrupted_session_answered_stop_stops_the_run_with_nothing_reopened(
+    runner, capsys, monkeypatch, started, harness, ending_of
+):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [ending_of])
+    answers = answering(runner, monkeypatch, headless, resumed, "s")
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 1
+    assert answers.asked == [(1, 0)]
+    assert headless.titles == ["Add the Parser"]
+    assert resumed.calls == []
+    assert out.endswith(
+        f"Task session id: {FIRST_IDS[harness]}\n"
+        + question("Add the Parser")
+        + "Answered: stop the run.\n"
+        + stopped_at_the_question("Add the Parser")
+        + "Tasks completed: 0\n"
+    )
+    assert subjects() == [f"Task-derivation: {MISSION}"]
+
+
+@pytest.mark.parametrize("harness", ["claude", "antigravity", "codex"])
+def test_a_second_interrupt_at_the_question_means_stop(runner, capsys, monkeypatch, started, harness):
+    started("Add the Parser", "Write the README", "Port the Runner")
+    headless, resumed = stub(runner, monkeypatch, [completed(), interrupted()])
+    answers = answering(runner, monkeypatch, headless, resumed, AGAIN)
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 1
+    assert answers.asked == [(2, 0)]
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert resumed.calls == []
+    assert out.endswith(
+        question("Write the README")
+        + "Interrupted again at the question: the run stops.\n"
+        + stopped_at_the_question("Write the README")
+        + "Tasks completed: 1\n"
+    )
+
+
+def test_with_no_terminal_to_answer_in_the_run_stops_at_the_question(runner, capsys, monkeypatch, started):
+    read_answer = runner.read_answer
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [interrupted()])
+    monkeypatch.setattr(runner, "read_answer", read_answer)
+    monkeypatch.setattr("sys.stdin", io.StringIO("o\n"))
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 1
+    assert resumed.calls == []
+    assert out.endswith(
+        question("Add the Parser")
+        + "No answer could be read in the run's terminal: the run stops.\n"
+        + stopped_at_the_question("Add the Parser")
+        + "Tasks completed: 0\n"
+    )
+
+
+@pytest.mark.parametrize("harness", ["antigravity", "codex"])
+def test_an_interrupted_session_that_left_no_id_stops_the_run_with_no_question(
+    runner, capsys, monkeypatch, started, harness
+):
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [interrupted(leaves_id=False)])
+    status, out = run_loop(runner, capsys, default(harness))
+    harness_name, model, effort = ASSIGNMENTS[harness]
+    assert status == 1
+    assert resumed.calls == []
+    assert "Task session interrupted" not in out
+    assert out.endswith(
+        "Task session id: none left\n"
+        "\nLoop stopped after task: Add the Parser\n"
+        "It did not end on Task completed.\n"
+        f"No session id was left by its session on {harness_name}, {model}, {effort}, so it is not reopened.\n"
+        "Tasks completed: 0\n"
+    )
+
+
+@pytest.mark.parametrize("ending", [stopped(), stopped(""), stopped(COMPLETED, ran_to_end=False, status=143)])
+def test_a_session_no_interrupt_ended_is_reopened_with_no_question(runner, capsys, monkeypatch, started, ending):
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [ending], [complete])
+    answers = answering(runner, monkeypatch, headless, resumed)
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert answers.asked == []
+    assert resumed.lines == [RESUME_LINES["claude"]]
+    assert "Task session interrupted" not in out
+
+
+def test_the_question_takes_the_terminal_back_and_reads_the_first_of_its_two_keys_typed_after_it(runner, monkeypatch):
+    calls = []
+
+    class Terminal:
+        def isatty(self):
+            return True
+
+        def fileno(self):
+            return 7
+
+    keys = list(b"x\nOq")
+    monkeypatch.setattr("sys.stdin", Terminal())
+    monkeypatch.setattr(runner, "take_terminal", lambda fd: calls.append(("take", fd)))
+    monkeypatch.setattr(runner.os, "read", lambda fd, size: calls.append(("read", fd, size)) or bytes([keys.pop(0)]))
+    termios = pytest.importorskip("termios")
+    tty = pytest.importorskip("tty")
+    monkeypatch.setattr(termios, "tcgetattr", lambda fd: calls.append(("save", fd)) or "saved")
+    monkeypatch.setattr(termios, "tcflush", lambda fd, queue: calls.append(("flush", fd, queue)))
+    monkeypatch.setattr(termios, "tcsetattr", lambda fd, when, saved: calls.append(("restore", fd, saved)))
+    monkeypatch.setattr(tty, "setcbreak", lambda fd: calls.append(("cbreak", fd)))
+    assert runner.read_answer() == "o"
+    assert calls == [
+        ("take", 7),
+        ("save", 7),
+        ("flush", 7, termios.TCIFLUSH),
+        ("cbreak", 7),
+        ("read", 7, 1),
+        ("read", 7, 1),
+        ("read", 7, 1),
+        ("restore", 7, "saved"),
+    ]
+    keys[:] = list(b"S")
+    assert runner.read_answer() == "s"
+
+    def interrupt(fd, size):
+        raise KeyboardInterrupt
+
+    calls.clear()
+    monkeypatch.setattr(runner.os, "read", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        runner.read_answer()
+    assert calls[-1] == ("restore", 7, "saved")
+    monkeypatch.setattr(runner.os, "read", lambda fd, size: b"")
+    assert runner.read_answer() is None
 
 
 # The resume's own functions.
