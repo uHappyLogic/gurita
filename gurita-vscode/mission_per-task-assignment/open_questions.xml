@@ -47,6 +47,36 @@
   </open-question>
   <open-question id="Contents of a saved pick">
     <question>Saved picks are one of the two histories the project&apos;s assignment knowledge is learned from, so a pick has to say what kind of work its task was after the task has left the task list. Beyond the task&apos;s title and brief as they stood and the harness, model, and effort picked, what else does a saved pick hold: the model run&apos;s assignment it replaced, the person&apos;s reason for the pick, both, or nothing more?</question>
+    <alternative id="Task and values only">
+      A saved pick holds the task&apos;s title and brief as they stood and the harness, model, and effort picked, and nothing more: no record of the assignment it replaced and no reason from the person.
+      <advantage>The smallest record and the quickest pick: one choice in the Remaining tasks list saves it, nothing is asked of the person, and nothing in the pick depends on whether a guideline exists or how its version is named. Paired with the completed tasks&apos; commits, it still says what the person wanted for that kind of work.</advantage>
+      <drawback>The pick says what the person chose but not what they corrected, so the guideline&apos;s writing run cannot tell a pick that overturned auto-assign from one that confirmed it or replaced the default, and it has no measure of where the guideline or auto-assign led wrong. Why the person chose it must be guessed from the brief or asked again when the guideline is written.</drawback>
+    </alternative>
+    <alternative id="Replaced assignment recorded">
+      Beside the title, the brief, and the three values picked, a saved pick holds the assignment that stood when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default, and, where auto-assign gave it, the version of the guideline that result was made from. No reason is asked for or kept.
+      <advantage>Every pick becomes a measured correction with no extra effort from the person: the writing run sees exactly where auto-assign or the default was overturned and, through the version, under which guideline, which is the measure of auto-assign itself the draft names; a pick over the default also shows where the default is wrong for a kind of work.</advantage>
+      <drawback>The pick carries more fields that must be filled correctly at the moment of the pick, and the replaced values may name a harness, model, or effort later gone from the person&apos;s lists. Its guideline version is meaningful only if a standing guideline exists and has a version to name, axes the siblings Standing guideline or histories and Naming the guideline version own; the reason behind a correction is still left to be inferred or asked.</drawback>
+    </alternative>
+    <alternative id="Optional reason only">
+      Beside the title, the brief, and the three values picked, a saved pick may hold a short free-text reason the person types when making it, left empty if they type none. The assignment the pick replaced is not recorded.
+      <advantage>The person&apos;s own words say what about the task demanded the pick (a design choice, risky code, copy), which the guideline&apos;s writing run would otherwise have to infer from the brief or ask about again, while a pick made in haste still costs one choice.</advantage>
+      <drawback>The pick records no measure of what it overturned, so auto-assign&apos;s misses and the default&apos;s cannot be told apart from confirmations; and an optional field is likely to stay empty on most picks, so the reasons arrive unevenly and the writing run cannot count on them. The extension also needs a text field beside the pick in the task list.</drawback>
+    </alternative>
+    <alternative id="Required reason only">
+      Beside the title, the brief, and the three values picked, a saved pick holds a free-text reason the person must give before the pick is saved. The assignment the pick replaced is not recorded.
+      <advantage>Every pick explains itself, so the writing run can group work into kinds from stated reasons rather than inferred ones and need not ask the person about any pick again.</advantage>
+      <drawback>Every pick costs a typed sentence, which turns a quick correction in the task list into a form and may lead the person to pick less often or type filler; and with nothing recorded of what the pick replaced, auto-assign&apos;s and the default&apos;s misses still go unmeasured.</drawback>
+    </alternative>
+    <alternative id="Replaced and optional reason">
+      A saved pick holds the title, the brief, and the three values picked; the assignment that stood when the pick was made, with its source and, where auto-assign gave it, the guideline version it was made from; and a short free-text reason the person may type, left empty if they type none.
+      <advantage>The fullest record a pick can carry without slowing it: each pick is a measured correction of auto-assign or the default, and where the person cares to say why, the reason is kept for the writing run, which then asks again only about picks left unexplained.</advantage>
+      <drawback>The widest record to build, store, and hand to the writing run, with a text field beside the pick and the replaced values and version captured at the moment of the pick; the optional reason may still stay empty on most picks, and the version is meaningful only under the conditions the siblings Standing guideline or histories and Naming the guideline version own.</drawback>
+    </alternative>
+    <alternative id="Replaced and required reason">
+      A saved pick holds the title, the brief, and the three values picked; the assignment that stood when the pick was made, with its source and, where auto-assign gave it, the guideline version it was made from; and a free-text reason the person must give before the pick is saved.
+      <advantage>Every pick is both measured and explained, so the writing run has the complete correction for each one, what was overturned, under which guideline, and why, and never needs to ask the person about a past pick.</advantage>
+      <drawback>The heaviest pick of all: every correction costs a typed reason on top of the captured replaced assignment, which may discourage picks or yield filler text, and the guideline version depends on the conditions the siblings Standing guideline or histories and Naming the guideline version own.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Where the default stands">
     <question>A task with neither a saved pick nor an assignment from the model run takes the default harness, model, and effort. The only default today is the rule file&apos;s `*` line, tracked with the project. Where does the default stand: a value each person sets in the Settings window, a value the project tracks, a value the extension ships, or what the project&apos;s learned assignment text names for work of no stated kind, and what stands where none has been set?</question>
