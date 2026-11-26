@@ -84,5 +84,9 @@ A pick made by hand is saved in the workspace's storage (`workspaceState`), unde
 
 The default is a harness, a model, and an effort each person sets in the Settings window, kept per-user in `~/.gurita/variants.json` beside the harness switches and the model lists, so it holds for all of that person's projects and is read with no model run. Until the person sets one, a value the extension ships stands: the values of today's `*` line, Claude Code, `opus`, `high`.
 
+### Standing guideline or histories
+
+What the project has learned is held as a standing guideline: a text written ahead of time from the saved picks and the completed tasks, and rewritten only when it is updated. The assigning run is given that guideline, the remaining tasks, and the person's enabled harnesses with their model and effort lists, and reads no pick and no completed task itself. While no guideline stands the assigning run has nothing to follow: Auto-assign is disabled until one exists, and the tasks take the default.
+
 ## Out of Scope
 
