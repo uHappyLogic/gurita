@@ -232,5 +232,9 @@ The maintainer runs all three hands-on checks on `claude`, `agy`, and `codex` be
 
 The shipped task run stays fixed in the extension for `Execute tasks` and `Prepare and Execute tasks` alone, and a recipe file has no form or marker for it. A recipe of the person's own, in `gurita_recipes.md` or their own recipe file, runs only its lines as a chain, as today. To complete tasks after it, the person either ends it with an interactive `complete-all-tasks` line or clicks `Execute tasks` once the chain has ended. A project or own variant joining either shipped recipe by its heading is not run as a task run.
 
+### Where auto-assign executes
+
+Auto-assign runs in `runner.py`, which gains a subcommand for it, for instance `assign`, started by the extension as a terminal's own process at the project root, as every recipe run is started. The subcommand is handed the composed headless line, the remaining titles, and the enabled harnesses with their lists on its command line. It runs the line in the runner's session shell with the print teed to the terminal, checks every entry in Python, and writes the passing entries, with each refused or missing task and its reason, into a file the extension names. The extension reads that file when it stands or when the terminal closes, as `chain --finished-file` is read today, and writes the entries into `workspaceState`. In a chain it is a third runner process, started between the chain's finished file and the task run.
+
 ## Out of Scope
 
