@@ -96,5 +96,9 @@ The prompt of the model run that assigns a mission's tasks and the prompt of the
 
 Every entry of auto-assign's print is checked on its own, for its form and for its values: its title is one of the remaining tasks, its harness is one the person has enabled, and its model and effort are in that harness's lists. Every entry that passes is taken. An entry that fails, an entry naming a title not on the list or naming one twice, and a task the print leaves out each leave that task as it was, with whatever assignment it had before the run, a pick, an earlier kept result, or the default. A print with no readable entry at all takes nothing. The mission window and the run's end say which tasks were left and why.
 
+### Keeping auto-assign results
+
+The result of auto-assign is kept in the workspace's storage (`workspaceState`), as a fourth map beside the three of remembered variant selections. It is keyed by mission path and task and holds the harness, model, and effort named for each task. It survives a reload and a window restart, so the mission window shows it before anything runs, and it belongs to one person's workspace on one machine, untracked.
+
 ## Out of Scope
 
