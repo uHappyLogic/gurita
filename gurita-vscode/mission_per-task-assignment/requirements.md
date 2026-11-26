@@ -216,5 +216,9 @@ No new store records an uncompleted task. A task dropped or split in its resumed
 
 The extension ships a model list and an effort list for each CLI harness, and the values recipe lines carry are still derived and merged into them, shipped values first and derived ones after, in order of first appearance. The per-user overlay is laid over the merged list.
 
+### Contents of a saved pick
+
+Beside the task's title and brief as they stood and the harness, model, and effort picked, a saved pick holds the assignment that stood on the task's row when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default. The extension fills this in from what it already holds, so the person is asked nothing for it. The record holds no guideline version, and no reason for the pick is asked for or kept.
+
 ## Out of Scope
 
