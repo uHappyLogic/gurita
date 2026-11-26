@@ -1196,6 +1196,46 @@
   </open-question>
   <open-question id="Tokens and time record">
     <question>The tokens a task spent and the time its session took are known only once the session ends, after its `Task-completion:` commit is made. Does this mission record them at all, and if so where, given that the commit cannot hold them: in a git note, in the extension&apos;s storage, or elsewhere?</question>
+    <alternative id="Not recorded">
+      This mission records neither the tokens nor the time of a task&apos;s session; the runner measures nothing and keeps nothing beyond what the task&apos;s `Task-completion:` commit already says, and a record of them is left to a later mission if a need shows.
+      <advantage>Nothing new is built or stored: the runner keeps reading each session&apos;s plain print for its fixed line, no per-harness usage parsing is written for `claude`, `agy`, and `codex exec`, and no new store, sync, or keying problem enters a mission already wide in scope.</advantage>
+      <drawback>A later read judging how a harness, model, and effort did, such as the run writing the project&apos;s assignment guideline, sees only whether a task completed and whether it was resumed, never what it cost, so a cheaper model that does as well cannot be told from a dearer one.</drawback>
+    </alternative>
+    <alternative id="Git note by the runner">
+      After a task&apos;s session ends, the runner writes a git note on that task&apos;s `Task-completion:` commit holding the tokens, where the harness&apos;s headless print reports them, and the session&apos;s wall-clock time; the plugin is not changed.
+      <advantage>The record is attached to the very commit whose harness, model, and effort it measures, readable by any later read through `git notes` with no new store, and written by the one process that saw the session start and end, so a run started by hand records the same as one the extension starts.</advantage>
+      <drawback>Notes are neither pushed nor fetched unless configured, so collaborators and another clone never see them, and they are lost when the commit is rebased or amended; the runner must find the commit the session made, and tokens are reported only by a headless session&apos;s structured print (`--output-format json` on Claude Code and Antigravity, `--json` on `codex exec`), which changes how the runner reads `Task completed.` and leaves a resumed interactive session&apos;s tokens unknown.</drawback>
+    </alternative>
+    <alternative id="Extension&apos;s workspace storage">
+      The tokens and time of each task&apos;s session are kept in the extension&apos;s workspace storage (`workspaceState`), beside what it already keeps, keyed by the task&apos;s commit; the runner, a separate process, hands them over through a file the extension reads when the run ends.
+      <advantage>It writes nothing into git or the project&apos;s tree, extending a store the extension already owns, and the mission window can show each completed task&apos;s cost beside it with no git read.</advantage>
+      <drawback>It is one person&apos;s on one machine and one workspace, lost with that workspace and never shared; a run started by hand outside the extension records nothing unless the extension later ingests its file, and the record sits apart from the commit it measures, its key broken when that commit is rewritten.</drawback>
+    </alternative>
+    <alternative id="Per-user run log">
+      The runner appends a line per task, the repository, the commit, the harness, model, and effort, the tokens where reported, and the time, to a per-user file under `~/.gurita/` beside `variants.json`, which every project of that person shares.
+      <advantage>The runner writes it directly, so a run started by hand and one started by the extension record alike, it outlives any one workspace, and it gathers that person&apos;s experience of each model across all their projects.</advantage>
+      <drawback>It is one person&apos;s and never reaches collaborators or the project&apos;s own history, it grows without bound unless something prunes it, its lines name commits a rewrite orphans, and it would be the first file of its kind the runner writes outside a run&apos;s own terminal.</drawback>
+    </alternative>
+    <alternative id="Tracked file in the project">
+      The tokens and time of each task are appended to a file tracked in the project&apos;s tree outside any mission directory, committed after the task&apos;s session ends, so the record travels with the repository.
+      <advantage>It is the one form in which the record is shared with every collaborator and pushed with the work, so a guideline written by anyone on the project reads everyone&apos;s costs.</advantage>
+      <drawback>The runner or the extension would write and commit into the project for the first time, adding a commit or an uncommitted change after every task and a file every collaborator&apos;s runs append to and conflict on; a mission directory holds exactly three files, so it cannot stand there, and the numbers are one person&apos;s machine and plan in a history all share.</drawback>
+    </alternative>
+    <alternative id="Amend the task commit">
+      The runner, once the session ends and its `Task-completion:` commit is still `HEAD`, amends that commit to close its body with trailers holding the tokens and the time, so the commit itself holds them after all.
+      <advantage>Everything known about a task, what completed it and what it cost, stands in one commit that is pushed with the work and read back like any other trailer, with no notes ref and no separate store.</advantage>
+      <drawback>It rewrites a commit the session already made and may have printed or pushed, changing its hash, and it works only while that commit is `HEAD`, failing whenever the session made a further commit after it; the plugin&apos;s one writer of commits is bypassed by the runner, and a resumed interactive session&apos;s tokens stay unknown.</drawback>
+    </alternative>
+    <alternative id="Time up to the commit">
+      Only time is recorded, and inside the commit: the runner hands the session&apos;s start time to the session and the commit tool writes the elapsed time up to the moment of the `Task-completion:` commit with the task&apos;s other trailers; tokens are not recorded.
+      <advantage>It needs no store and no write after the session, rides in the commit with the harness, model, and effort, and needs no per-harness parsing of usage, since the time is measured the same way on all three harnesses.</advantage>
+      <drawback>Tokens, the cost that most separates one model from another, are left out, the time stops at the commit rather than the session&apos;s end, and it counts a person&apos;s minutes inside a resumed interactive session as the task&apos;s; it holds only if values reach the commit tool from the run, which the sibling question on how values reach the commit settles.</drawback>
+    </alternative>
+    <alternative id="Time alone in a git note">
+      The runner records only the session&apos;s wall-clock time, measured from its start to its end, in a git note on the task&apos;s `Task-completion:` commit; tokens are not recorded.
+      <advantage>It keeps the runner reading each session&apos;s plain print as today, with no structured output and no per-harness token parsing, while still leaving a later read the one cost every harness shows alike.</advantage>
+      <drawback>Time alone is a weak measure of cost, varying with load and limits as much as with the model, and the note carries the same frailty as any git note: not pushed or fetched unless configured, and lost when the commit is rewritten.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Record of an uncompleted task">
     <question>A task dropped or split in the session the person took it up in, or one whose run stopped for good, makes no `Task-completion:` commit, so the runs that went worst leave no record of the harness, model, and effort they ran under. Does this mission record anything for such a task, and if so where, or is a record kept only for tasks that were completed?</question>
