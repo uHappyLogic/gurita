@@ -76,5 +76,9 @@ The looped recipe kind leaves the extension and its runner whole in this mission
 
 The shipped task run is what the `Execute tasks` button starts: it keeps the name, the place at the execute-tasks step (`Stage: execute tasks`), and the description slot beside the button on a mission page. The two interactive variants, `Normal difficulty` and `Critical tasks`, leave `gurita-vscode/shipped_recipes.md`, so the recipe has no variants of its own to pick in its dropdown. The `complete-all-tasks` skill stays in the plugin, for a person to run by hand or to put in a recipe of their own, in `gurita_recipes.md` or their own recipe file.
 
+### Where picks are saved
+
+A pick made by hand is saved in the workspace's storage (`workspaceState`), under a key of its own beside the three maps of remembered variant selections. It belongs to one person on one machine and is untracked: nothing is written for it into the project's tree or into `~/.gurita/variants.json`.
+
 ## Out of Scope
 
