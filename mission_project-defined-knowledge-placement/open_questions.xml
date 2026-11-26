@@ -1,1 +1,47 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Recognising project directions">
+    <question>How does a runner tell whether the project&apos;s context file states a rule on where lasting knowledge is recorded, or on what to read before working in an area: from its own reading of the file&apos;s prose, whatever form the rule takes, or only from a marker the plugin defines, such as a fixed heading? The answer fixes when a project counts as stating no such rules and so behaves exactly as today.</question>
+  </open-question>
+  <open-question id="Definition of lasting knowledge">
+    <question>`finish-mission` today records changes that affect how future missions are worked (new tools, working conventions, documentation locations, structural changes) and never a mission history or accomplishment bullets. When a project&apos;s context file says what its knowledge documents hold, does that statement replace the plugin&apos;s own criterion for what `finish-mission` records, or do the plugin&apos;s criterion and its ban on mission history stay fixed, with only the destination taken from the project?</question>
+  </open-question>
+  <open-question id="Change without a stated home">
+    <question>When the context file states where lasting knowledge is recorded, but a lasting change `finish-mission` finds fits none of the places it states, or the statement leaves that change&apos;s destination unclear, what does `finish-mission` do with the change?</question>
+  </open-question>
+  <open-question id="Destination rules at finish">
+    <question>When a project states rules for the documents that hold its lasting knowledge, such as a required form, a size limit, or a check that must pass, does `finish-mission` only read and follow those rules as it writes, or also apply the project&apos;s stated check to its edits before committing, and if it applies the check, what does it do when an edit fails it?</question>
+  </open-question>
+  <open-question id="Finish commit change set">
+    <question>`finish-mission` today commits at most one edited file, the context file, beside the mission directory&apos;s removal in its `Mission-finish:` commit, the path decided as the edit is made. When the project&apos;s directions send a mission&apos;s lasting changes to other files, possibly several, do those edits all ride in the `Mission-finish:` commit, or are they committed apart from the removal?</question>
+  </open-question>
+  <open-question id="Recording by tasks or finish">
+    <question>A project&apos;s context file may direct that lasting knowledge is written in the same change that makes it true, which falls inside a task and not at the mission&apos;s finish. Does the completion procedure record such knowledge where the project directs as part of completing a task, leaving `finish-mission` to record only what no task has, or is recording lasting knowledge left to `finish-mission` alone?</question>
+  </open-question>
+  <open-question id="Other context-reading skills">
+    <question>The goal names three runners that read the context file and then whatever it directs for the area they work in: the starting-state procedure, `derive-tasks`, and the completion procedure. Three further skills read the context file and are not named: `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context`. Do these three also read what the context file directs, or keep reading the context file alone?</question>
+  </open-question>
+  <open-question id="Area of planning runners">
+    <question>`derive-tasks` and the starting-state procedure plan and describe a mission&apos;s work without editing the project&apos;s files, and write only inside the mission directory. For these two runners, what is the area whose directed documents they read after the context file: every part of the project the mission&apos;s goal and requirements reach, or something narrower?</question>
+  </open-question>
+  <open-question id="Completion read timing">
+    <question>A task&apos;s edits can reach files in areas its brief did not name. When does the completion procedure read the documents the context file directs for an area: once before the work starts, for the files the task names, or also each time its edits reach a file in an area whose directed documents it has not yet read?</question>
+  </open-question>
+  <open-question id="Unreadable directed document">
+    <question>When the context file directs a runner to a document that does not exist or cannot be read, does the runner carry on with what it has, or stop the run? The runners concerned are the starting-state procedure, `derive-tasks`, and the completion procedure, the last also followed by dispatched agents running unattended.</question>
+  </open-question>
+  <open-question id="Past-work read and directed documents">
+    <question>The completion procedure takes its past-work read on an existing file whose shape the mission&apos;s own goal, starting state, and decisions do not explain, and what the context file says about the file never counts as an explanation. Once the procedure also reads the documents the context file directs it to, does what such a document says about a file count as explaining its shape, sparing the read, or is it excluded as the context file is?</question>
+  </open-question>
+  <open-question id="Principle store location">
+    <question>The plugin keeps one knowledge file of its own in a project, the principle store `answer_decision_principles.md`, always at the workspace root. Does making the plugin agnostic about where a project keeps its lasting knowledge reach that file, so that its location follows the project&apos;s directions, or does it stay at the root, outside this mission?</question>
+  </open-question>
+  <open-question id="Shared directed-read procedure">
+    <question>Several runners will do the same unit of work: read the context file, then read what it directs for an area. Is that unit stated once, in a new shared procedure each runner references, or written into each runner&apos;s own text?</question>
+  </open-question>
+  <open-question id="Informing project authors">
+    <question>How does a project&apos;s author learn that the context file may state where lasting knowledge is recorded and what to read before working in an area: from the user documentation alone, or also from the `## Mission Workflow` section the bootstrap writes into the context file, which today says nothing about lasting knowledge?</question>
+  </open-question>
+  <open-question id="Checking the new behaviour">
+    <question>No test reads the wording of `finish-mission`&apos;s lasting-changes step or of a runner&apos;s context-file read, and the on-demand host suite drives neither a finish nor a context-file read. Does this mission add an automated check of the new behaviour, for example a host-suite test driving a finish or a task completion against a fixture project whose context file states placement and reading rules, or is the change verified by the existing checks alone?</question>
+  </open-question>
+</open-questions>
