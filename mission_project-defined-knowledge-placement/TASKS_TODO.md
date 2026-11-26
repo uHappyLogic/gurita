@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Derive-Tasks Follows Directed Reads
-
-In `core/skills/derive-tasks/SKILL.md`, keep step 3's read of the context file word for word and add, right after it, a reference to the shared directed-read procedure with the area passed and when the read is made: once, up front, for every part of the project the mission's goal and requirements reach, and then for every further area the skill's own reading reaches, a file it reads from the starting state's references, each area's directed documents read at most once in a run. A context file stating no directions leaves a run exactly as today, the reference finding nothing to follow. Verified by the diff leaving the existing read's wording unchanged, by reading the addition against the `Area of planning runners` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Completion Procedure Follows Directed Reads
 
 In `core/shared/complete-procedure.md`, keep step 2's read of the context file word for word and add, right after it, a reference to the shared directed-read procedure: the directed documents are read in step 2 for the areas of the files the task names, where what they say can fix criteria of the acceptance bar, and in step 3 the first time an edit reaches a file (creating, editing, deleting, renaming, or moving it) in an area whose directed documents are not yet read, before that change is made, shaping only how the edit is made while the bar stays exactly as step 2 derived it. The past-work read's trigger sentence is widened to name the documents the context file directs the procedure to beside `{{CONTEXT_FILE}}` as never explaining a file's shape, and the `core/shared/README.md` task-altitude rule's "never the context file" is widened the same way within that node's 12,000 bytes. Verified by reading both passages against the `Completion read timing` and `Past-work read and directed documents` decisions, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
