@@ -140,5 +140,9 @@ A `Task-completion:` commit carries the record of what completed its task as git
 
 The runner puts the task's harness, model, and effort into the task session's environment as new `GURITA_*` variables, beside the `GURITA_PATH` and `GURITA_TASK_TITLE` it sets today, and `core/tools/commit.py` reads them when they are present and writes them into the commit it makes. The `complete-task` skill's fixed call and its tests stay exactly as they are, and a session started without the variables, such as a person's own run, commits as it does today. That each harness passes the variables through to the shell its tools run in is confirmed by running each CLI.
 
+### Tokens and time record
+
+This mission records neither the tokens a task spent nor the time its session took. The runner measures nothing and keeps nothing beyond what the task's `Task-completion:` commit says, and a record of them is left to a later mission if a need shows.
+
 ## Out of Scope
 
