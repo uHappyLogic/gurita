@@ -4,9 +4,9 @@ The runner is imported in process as the module `runner` from the extension's di
 no test starts a shell session or a host command: the tests drive line-kind inference, the
 step marker the composed script prints before each line, the fixed-line verdict, the check step
 through `runner.main`, and the task run's composed lines, handed assignments, and verdict, its
-driver run through `runner.main` with the function that would start each task's session replaced
-by a stub, the interactive resume of a stopped task with the one that would reopen its
-session stubbed too, and auto-assign's check of every entry of a canned print, run through
+driver run through `runner.main` with the function that would start each task's session, its
+headless retry's included, replaced by a stub, the interactive resume of a stopped task with the
+one that would reopen its session stubbed too, and auto-assign's check of every entry of a canned print, run through
 `runner.main` with the function that would start the assigning line's session stubbed, the only
 processes any of them starts being git, in a repository under
 `tmp_path`, for the commits the resume is judged by, and `/bin/sh` running the notify program a

@@ -89,7 +89,27 @@ its print, on Antigravity the response text gathered from its events (the `respo
 run-local FILE its line names with `-o`. A session that ran to its end on `Task completed.` takes
 the run to the next task.
 
-An interrupt of the run's terminal during a task ends the running headless session as it ends any
+A stopped session that left an id and ended on no fixed line, an empty print included, early or
+not, is first resumed once headless, right away, unless an interrupt ended it: the run prints `No
+fixed line was read, so the session is resumed once headless by its id: ID` and reopens the same
+session by that id with a prompt to carry on, PROMPT, a fixed text naming no skill written
+shell-quoted, under the same harness, model, and effort and the same permission flag:
+
+    claude -p PROMPT --resume ID --dangerously-skip-permissions --model MODEL --effort EFFORT
+    agy -p PROMPT --conversation ID --dangerously-skip-permissions --model MODEL --effort EFFORT --output-format stream-json
+    codex exec resume ID PROMPT --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT --json -o FILE
+
+The retry runs as the task's first session does, in a fresh session shell and a run directory of its
+own, its print teed unchanged and read the same way, and its environment holds the task's record
+with `GURITA_RESUME` set to `headless`; the run reports it as `Headless retry ended on: LINE`, or as
+ended early. A retry ending on `Task completed.` takes the run to the next task, one an interrupt
+ended leads to the question below, and any other, on a fixed stop line, on none, or failed at run
+time, a CLI unable to resume the session included, goes to the person. A session whose message holds
+a fixed line and that did not end on `Task completed.`, the no-op line included, goes to the person
+with no retry, and no session is retried twice.
+
+An interrupt of the run's terminal during a task, its headless retry included, ends the running
+headless session as it ends any
 foreground command, the runner telling such a session from one that stopped by the line's exit
 status the session's script records in a run-local file, 130 when the interrupt ended the line's
 `tee` and the shell went on to the script's end, by the session shell's own exit on it, status 130
@@ -98,13 +118,15 @@ job control. Once the session's process is gone the runner takes the terminal ba
 whether to open the same session interactively (`o`) or to stop the run (`s`), the keys typed
 before the question discarded and every other key passed over: a second interrupt at the
 question, or a terminal that gives no answer, means stop, and the run stops there. Opening takes
-the task into the same interactive resume a stopped session gets, below, its end read and the run
-going on as for any reopened session; nothing else watches the session or limits its time.
+the task straight into the same interactive resume a stopped session gets, below, with no headless
+retry, its end read and the run going on as for any reopened session; nothing else watches the
+session or limits its time.
 
-A session ending on any other line read, the no-op line included, on none, or early, and an
-interrupted one opened at the question, is reopened for the person as an interactive one by the
-id it left, as a foreground child of the run's own terminal the way a chain runs an interactive
-line, under the task's model and effort:
+A session that goes to the person, one that ended on a fixed line other than `Task completed.`, a
+headless retry that did not end on it, or an interrupted session opened at the question, is reopened
+for the person as an interactive one by the id the task's first session left, as a foreground child
+of the run's own terminal the way a chain runs an interactive line, under the task's model and
+effort:
 
     claude --resume ID --model MODEL --effort EFFORT --settings JSON
     agy --conversation ID --model MODEL --effort EFFORT --add-dir DIR
@@ -112,7 +134,8 @@ line, under the task's model and effort:
 
 After the line's step marker the session's shell replaces itself with the line (`exec`), so the
 process the runner started is the CLI instance itself. Its environment holds the task's record with
-`GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's own
+`GURITA_RESUME` set to `person`, a headless retry before it included, so its commits record the
+resume as the person's, and `GURITA_TURN_MARKER` naming a marker file in the session's own
 run directory, a temporary directory outside the project removed once the session has ended, and
 the extension learns nothing of it. On Claude Code the line's `--settings` JSON injects, for that
 one session alone, a `Stop` hook whose command only appends a line to that file:
@@ -155,8 +178,8 @@ hook from an added directory, or a Codex session from which no line ever names t
 and one the person leaves first, are judged once the process has exited: with the commit the run
 goes on headless with the next task; without one it stops, whatever the session did to the task
 list, a commit made under the same title earlier in the run not counting. A stopped session that
-left no id, an interrupted one included, is not reopened, retried, or started afresh, and no
-question is asked: the run stops on a notice naming the task, its harness, model, and effort, and
+left no id, an interrupted one included, is not reopened, retried headless, or started afresh, and
+no question is asked: the run stops on a notice naming the task, its harness, model, and effort, and
 that no session id was left. The run ends when no heading remains; it closes as a chain does, on
 its report and a keypress. With `--close-when-finished` a run that ends on
 `Loop finished: no task remains` exits after its report without waiting, while a run that stopped
@@ -282,6 +305,15 @@ TASK_LINE_HEADS = {
 # the session the runner reopens for the person.
 RESUME_VARIABLE = "GURITA_RESUME"
 BY_PERSON = "person"
+# The value that variable takes in a stopped task's one headless retry, which reopens the same session
+# by its id ahead of the person, and the prompt the retry carries on with: plain text naming no skill,
+# so the reopened session goes on with the task it already holds instead of starting it afresh, and
+# holding nothing the shell or a quote could change.
+BY_HEADLESS = "headless"
+RETRY_PROMPT = (
+    "Your last turn ended on no fixed console line. Carry on with the task from where you left off"
+    " and finish it as the complete-task skill directs, ending on the fixed console line it ends on."
+)
 # Each harness's interactive line reopening a task's session, before the session's id.
 RESUME_LINE_HEADS = {CLAUDE: "claude --resume", ANTIGRAVITY: "agy --conversation", CODEX: "codex resume"}
 # The variable naming, in a reopened session's environment, the marker file its end-of-turn hook
@@ -473,9 +505,10 @@ def compose_script(
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
-    values in `values`, outside a headless line's `tee` group. With `checked` off no check step
-    follows a headless line, as for a task's session, whose print the runner reads itself once
-    the session has ended: the line's exit status, that of its `tee`, is recorded in the run-local
+    values in `values`, outside a headless line's `tee` group. With `checked` off the script is a
+    task's session, whose print the runner reads itself once the session has ended: its line is
+    teed as a headless line whatever its text, a headless retry's line naming no skill, no check
+    step follows it, and the line's exit status, that of its `tee`, is recorded in the run-local
     status file instead, so the runner can tell a line an interrupt ended."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
@@ -488,7 +521,7 @@ def compose_script(
     for number, line in enumerate(lines, start=1):
         parts.append(f"printf '%s\\n' {number} >| {progress}")
         parts.append(f"printf '%s\\n' {shlex.quote(step_marker(number, total, line, values))}")
-        if line_kind(line) == HEADLESS:
+        if not checked or line_kind(line) == HEADLESS:
             output = shlex.quote(print_file(run_dir, number))
             parts.append("{")
             parts.append(line)
@@ -887,6 +920,28 @@ def task_line(chosen: Assignment, session_id: Optional[str], last_message: str) 
     return f"{line} --session-id {shlex.quote(session_id)}"
 
 
+def retry_line(chosen: Assignment, session_id: str, last_message: str) -> str:
+    """The headless line of a stopped task's one retry: the same session reopened by its id with the
+    prompt to carry on, under the task's harness, model, and effort and the permission flag its
+    first line carries, every value shell-quoted, and printing as that first line prints, so the
+    run reads it the same way: `claude -p PROMPT --resume ID`, `agy -p PROMPT --conversation ID`
+    with `--output-format stream-json`, and `codex exec resume ID PROMPT` with `--json` and `-o`
+    naming `last_message`, the run-local file Codex writes the retry's last message to."""
+    prompt = shlex.quote(RETRY_PROMPT)
+    reopened = shlex.quote(session_id)
+    model = shlex.quote(chosen.model)
+    if chosen.harness == CODEX:
+        effort = shlex.quote("model_reasoning_effort=" + chosen.effort)
+        return (
+            f"codex exec resume {reopened} {prompt} --dangerously-bypass-approvals-and-sandbox"
+            f" -m {model} -c {effort} --json -o {shlex.quote(last_message)}"
+        )
+    flags = f"--dangerously-skip-permissions --model {model} --effort {shlex.quote(chosen.effort)}"
+    if chosen.harness == ANTIGRAVITY:
+        return f"agy -p {prompt} --conversation {reopened} {flags} --output-format stream-json"
+    return f"claude -p {prompt} --resume {reopened} {flags}"
+
+
 def new_session_id() -> str:
     """A fresh id the runner chooses for a Claude Code task session: a random UUID."""
     return str(uuid.uuid4())
@@ -920,13 +975,15 @@ class SessionPrint(NamedTuple):
 
 class TaskEnd(NamedTuple):
     """What the run reads from a task's session: the lines it reports, whether the task
-    completed, the id the session can be reopened by, None when it left none, and whether an
-    interrupt of the run's terminal ended it."""
+    completed, the id the session can be reopened by, None when it left none, whether an
+    interrupt of the run's terminal ended it, and whether its message holds a fixed line, which
+    a session that ends on none, an empty print included, does not."""
 
     printed: List[str]
     completed: bool
     session_id: Optional[str]
     interrupted: bool = False
+    on_fixed_line: bool = False
 
 
 def read_text(path: str) -> Optional[str]:
@@ -992,8 +1049,8 @@ def session_message(harness: str, left: SessionPrint) -> str:
 def task_completed(ran_to_end: bool, read: Optional[str]) -> bool:
     """The task run's verdict on a headless session: it takes the run to the next task only when it
     ran to its end and the line its check read from its message is `Task completed.`; on any other
-    line read, the no-op line included, the task has stopped and its session is reopened for the
-    person."""
+    line read, the no-op line included, the task has stopped, a session that ended on no fixed line
+    being first resumed once headless and any other reopened for the person."""
     return ran_to_end and read == TASK_COMPLETED
 
 
@@ -1010,10 +1067,12 @@ def read_task_end(harness: str, left: SessionPrint, chosen_id: Optional[str], fi
     """What the run reads from what a task's session left: the line its fixed-line check reads
     from the harness's message, and the session's id, on Claude Code the one the runner chose
     and on Antigravity and Codex the one the print's first event names."""
-    _, read = verdict(session_message(harness, left), fixed)
+    message = session_message(harness, left)
+    _, read = verdict(message, fixed)
     session_id = chosen_id if harness == CLAUDE else printed_session_id(harness, left.output)
     completed = task_completed(left.ran_to_end, read)
-    return TaskEnd(task_report(left, read, session_id), completed, session_id, left.interrupted)
+    on_fixed_line = fixed_line(message, fixed) is not None
+    return TaskEnd(task_report(left, read, session_id), completed, session_id, left.interrupted, on_fixed_line)
 
 
 def ended_by_interrupt(status: int, line_status: Optional[str], caught: bool) -> bool:
@@ -1028,10 +1087,12 @@ def ended_by_interrupt(status: int, line_status: Optional[str], caught: bool) ->
 
 
 def run_task_session(line: str, values: Dict[str, str], run_dir: str) -> SessionPrint:
-    """Run one task's headless line in a fresh shell session holding `values` in its environment
-    from its start, its print teed unchanged to the terminal and to a file in `run_dir`, waiting
-    on it with no limit for as long as it stands; what the session left there, and whether an
-    interrupt of the run's terminal ended it."""
+    """Run one task's headless line, its first session's or its headless retry's, in a fresh shell
+    session holding `values` in its environment from its start, a `GURITA_RESUME` the runner was
+    started with left out so the session holds one only when `values` gives it, as a retry's do,
+    its print teed unchanged to the terminal and to a file in `run_dir`, waiting on it with no
+    limit for as long as it stands; what the session left there, and whether an interrupt of the
+    run's terminal ended it."""
     environ = dict(os.environ)
     environ.pop(RESUME_VARIABLE, None)
     environ.update(values)
@@ -1058,6 +1119,41 @@ def run_task(mission: str, title: str, chosen: Assignment, fixed: Dict[str, str]
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     return read_task_end(chosen.harness, left, chosen_id, fixed)
+
+
+def retry_notice(session_id: str) -> List[str]:
+    """What the run prints before the one headless retry of a session that ended on no fixed line."""
+    return [f"No fixed line was read, so the session is resumed once headless by its id: {session_id}"]
+
+
+def retry_report(left: SessionPrint, read: Optional[str]) -> List[str]:
+    """What a task's headless retry is reported as having ended on."""
+    if left.ran_to_end:
+        return [f"Headless retry ended on: {read if read else '(the line printed nothing)'}"]
+    return [f"Headless retry ended early, its shell exiting with status {left.status}"]
+
+
+def retry_task(mission: str, title: str, chosen: Assignment, session_id: str, fixed: Dict[str, str]) -> TaskEnd:
+    """Resume once headless a stopped task's session that ended on no fixed line, right away, by the id
+    it left and under the same harness, model, and effort, in a fresh shell session started as the
+    task's first one is, in a run directory of its own removed once the session has ended, its
+    environment holding the task's record with the resume marked as headless; and read what it left
+    as the first session's print is read. The session it reopened keeps `session_id`, whatever id its
+    print names, so a retry that failed at run time and named none can still be reopened for the
+    person."""
+    values = session_values(mission, title, chosen)
+    values[RESUME_VARIABLE] = BY_HEADLESS
+    run_dir = tempfile.mkdtemp(prefix="gurita-retry-")
+    try:
+        line = retry_line(chosen, session_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
+        left = run_task_session(line, values, run_dir)
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+    message = session_message(chosen.harness, left)
+    _, read = verdict(message, fixed)
+    completed = task_completed(left.ran_to_end, read)
+    on_fixed_line = fixed_line(message, fixed) is not None
+    return TaskEnd(retry_report(left, read), completed, session_id, left.interrupted, on_fixed_line)
 
 
 def turn_end_settings() -> str:
@@ -1391,14 +1487,18 @@ def run_loop(
         reached = current_head()
         end = run_task(mission, title, chosen, fixed)
         say(end.printed)
+        if not end.completed and end.session_id is None:
+            ending = [
+                f"Loop stopped after task: {title}",
+                f"It did not end on {TASK_COMPLETED}",
+                no_id_notice(chosen),
+            ]
+            break
+        if not end.completed and not end.interrupted and not end.on_fixed_line:
+            say(retry_notice(end.session_id))
+            end = retry_task(mission, title, chosen, end.session_id, fixed)
+            say(end.printed)
         if not end.completed:
-            if end.session_id is None:
-                ending = [
-                    f"Loop stopped after task: {title}",
-                    f"It did not end on {TASK_COMPLETED}",
-                    no_id_notice(chosen),
-                ]
-                break
             if end.interrupted:
                 opened, answered = ask_after_interrupt(title)
                 say([answered])
@@ -1770,7 +1870,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the runner chooses and passes as --session-id, on Antigravity the conversation_id of "
         "its stream-json print's first event, and on Codex the thread_id of its --json print's "
         "first event. Go on when a task's session ends on the line "
-        f"'{TASK_COMPLETED}'. When an interrupt of the run's terminal ended the session, ask in "
+        f"'{TASK_COMPLETED}'. A session that ended on no fixed line, an empty print included, and "
+        "that no interrupt ended is first resumed once headless, right away, by its id with a "
+        "prompt to carry on (claude -p PROMPT --resume ID, agy -p PROMPT --conversation ID, codex "
+        "exec resume ID PROMPT), under the same harness, model, effort, and permission flag, with "
+        f"GURITA_RESUME={BY_HEADLESS}, going on when that retry ends on '{TASK_COMPLETED}'. When an "
+        "interrupt of the run's terminal ended the session or its retry, ask in "
         "the terminal, once its process is gone, whether to open it interactively "
         f"({OPEN_ANSWER}) or to stop the run ({STOP_ANSWER}), a second interrupt at the question "
         "meaning stop. Otherwise, or once opening is answered, reopen the session interactively "

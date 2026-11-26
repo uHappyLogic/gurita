@@ -1,5 +1,14 @@
-"""The interactive resume of a stopped task in the task run, `runner.py loop`: when a task's
-headless session ends on anything but `Task completed.`, the runner reopens that same session as
+"""The headless retry and the interactive resume of a stopped task in the task run, `runner.py
+loop`: when a task's headless session ends on no fixed line, an empty print included, and no
+interrupt ended it, the runner first resumes it once headless, right away, by the id it left, with
+a prompt to carry on under the same harness, model, effort, and permission flag (`claude -p PROMPT
+--resume <uuid>`, `agy -p PROMPT --conversation <id> --output-format stream-json`, or `codex exec
+resume <thread_id> PROMPT --json -o <file>`), its environment holding the task's record with
+`GURITA_RESUME` set to `headless`; a retry ending on `Task completed.` lets the run go on, one an
+interrupt ended leads to the question below, and one ending on a fixed stop line, on none, or
+failed at run time goes to the person, as a session ending on a fixed line other than
+`Task completed.` does at once, and no session is retried twice. Going to the person, the runner
+reopens that same session as
 an interactive one by the id it left (`claude --resume <uuid>`, `agy --conversation <id>`, or
 `codex resume <thread_id>`, under the task's model and effort), as a foreground child of the run's
 own terminal the way a chain runs an interactive line, its environment holding the task's record
@@ -34,8 +43,9 @@ session that left no id stops the run on the notice with no question, and a sess
 ended is reopened with none.
 
 No real CLI is run. The driver is run through `runner.main` with the function that starts a
-task's headless session, `run_task_session`, replaced by a stub returning the prints and exits a
-real session would, and whether an interrupt ended it, and leaving the task-list and log states it
+task's headless session, its first one and its headless retry alike, `run_task_session`, replaced
+by a stub returning the prints and exits a real session would, a retry's naming the id of the
+session it resumed, and whether an interrupt ended it, and leaving the task-list and log states it
 would; the one reading the person's answer to the question, `read_answer`, by a stub giving the
 scripted keys or raising the second interrupt, and refusing to be asked when none is scripted; and
 the one that starts the interactive session, `start_resumed_session`, by a stub returning a
@@ -111,6 +121,27 @@ NAMING_THREAD = "thread-naming-the-session"
 # The process id of every stand-in instance.
 INSTANCE_ID = 4242
 HEADLESS_HEADS = {"claude": "claude -p ", "antigravity": "agy -p ", "codex": "codex exec "}
+# The prompt a stopped session's one headless retry carries on with, as its line holds it, and the
+# line of that retry of the first task session of a run on each harness, a retry's run directory
+# written as `<run dir>`.
+RETRY_PROMPT = (
+    "Your last turn ended on no fixed console line. Carry on with the task from where you left off"
+    " and finish it as the complete-task skill directs, ending on the fixed console line it ends on."
+)
+QUOTED_PROMPT = f"'{RETRY_PROMPT}'"
+RUN_DIR = "<run dir>"
+RETRY_LINES = {
+    "claude": f"claude -p {QUOTED_PROMPT} --resume session-1 --dangerously-skip-permissions --model opus --effort high",
+    "antigravity": (
+        f"agy -p {QUOTED_PROMPT} --conversation conversation-1 --dangerously-skip-permissions"
+        " --model claude-opus-5-5 --effort high --output-format stream-json"
+    ),
+    "codex": (
+        f"codex exec resume thread-1 {QUOTED_PROMPT} --dangerously-bypass-approvals-and-sandbox"
+        f" -m gpt-6-luna -c model_reasoning_effort=high --json -o {RUN_DIR}/last-message.txt"
+    ),
+}
+HARNESSES = ("claude", "antigravity", "codex")
 
 GIT_ENVIRONMENT = {
     "GIT_CONFIG_NOSYSTEM": "1",
@@ -274,18 +305,27 @@ def left_print(runner, harness, number, ending):
 
 
 class Headless:
-    """A stand-in for `run_task_session`: records each headless session's line and values and, by
-    call, leaves what its scripted `Ending` says in the task list and the log and returns the print
-    a real session on the task's harness would."""
+    """A stand-in for `run_task_session`: records each headless session's line, values, and run
+    directory and, by call, leaves what its scripted `Ending` says in the task list and the log and
+    returns the print a real session on the task's harness would, a task's first session naming an
+    id numbered by the first sessions started so far and a headless retry, whose values mark the
+    resume as headless, naming the id of the session it resumed. A run that retries a session no
+    ending is scripted for fails its test."""
 
     def __init__(self, runner, endings):
         self.runner = runner
         self.endings = list(endings)
         self.calls = []
+        self.run_dirs = []
+        self.firsts = 0
 
     def __call__(self, line, values, run_dir):
         assert os.path.isdir(run_dir)
         self.calls.append((line, values))
+        self.run_dirs.append(run_dir)
+        if values.get("GURITA_RESUME") != "headless":
+            self.firsts += 1
+        assert self.endings, "the run started a headless session no ending was scripted for"
         ending = self.endings.pop(0)
         title = values["GURITA_TASK_TITLE"]
         if ending.completes:
@@ -294,11 +334,21 @@ class Headless:
         elif ending.commits is not None:
             remove_task(title)
             commit(ending.commits)
-        return left_print(self.runner, values["GURITA_HARNESS"], len(self.calls), ending)
+        return left_print(self.runner, values["GURITA_HARNESS"], self.firsts, ending)
 
     @property
     def titles(self):
         return [values["GURITA_TASK_TITLE"] for _, values in self.calls]
+
+    @property
+    def lines(self):
+        """Each headless session's line, its run directory written as `<run dir>`."""
+        return [line.replace(run_dir, RUN_DIR) for (line, _), run_dir in zip(self.calls, self.run_dirs)]
+
+    @property
+    def retried(self):
+        """Whether each headless session was a retry, its values marking the resume as headless."""
+        return [values.get("GURITA_RESUME") == "headless" for _, values in self.calls]
 
 
 def complete(title):
@@ -664,26 +714,41 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
 
 
 @pytest.mark.parametrize(
-    "ending",
-    [
-        stopped(NO_OP),
-        stopped(NO_MATCH),
-        stopped(SCOPE_CLOSED),
-        stopped("I could not finish the task."),
-        stopped(""),
-        stopped(COMPLETED, ran_to_end=False, status=143),
-        stopped(NO_MATCH, ran_to_end=False, status=1),
-    ],
-    ids=["no-op line", "stop line", "scope gate line", "no fixed line", "empty print", "terminated", "ended early"],
+    "ending", [stopped(NO_OP), stopped(NO_MATCH), stopped(SCOPE_CLOSED)], ids=["no-op line", "stop line", "scope gate line"]
 )
-@pytest.mark.parametrize("harness", ["claude", "antigravity", "codex"])
-def test_any_ending_but_task_completed_reopens_the_session(runner, capsys, monkeypatch, started, harness, ending):
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_session_ending_on_a_fixed_line_other_than_task_completed_goes_straight_to_the_person(
+    runner, capsys, monkeypatch, started, harness, ending
+):
     started("Add the Parser")
     headless, resumed = stub(runner, monkeypatch, [ending], [complete])
     status, out = run_loop(runner, capsys, default(harness))
     assert status == 0
-    assert len(headless.calls) == 1
+    assert headless.retried == [False]
     assert resumed.lines == [RESUME_LINES[harness]]
+    assert "resumed once headless" not in out and "Headless retry" not in out
+    assert (
+        f"Task session ended on: {ending.message}\nTask session id: {FIRST_IDS[harness]}\n"
+        + reopened_notice("Add the Parser", FIRST_IDS[harness])
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 1\n")
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [stopped(COMPLETED, ran_to_end=False, status=143), stopped(NO_MATCH, ran_to_end=False, status=1)],
+    ids=["terminated after task completed", "ended early after a stop line"],
+)
+def test_a_session_cut_off_after_its_message_held_a_fixed_line_goes_straight_to_the_person(
+    runner, capsys, monkeypatch, started, ending
+):
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [ending], [complete])
+    status, out = run_loop(runner, capsys, default("claude"))
+    assert status == 0
+    assert headless.retried == [False]
+    assert resumed.lines == [RESUME_LINES["claude"]]
+    assert "Headless retry" not in out
     assert out.endswith("Loop finished: no task remains\nTasks completed: 1\n")
 
 
@@ -766,11 +831,12 @@ def test_a_completion_commit_made_earlier_in_the_run_or_before_it_does_not_count
 def test_a_completion_commit_the_task_s_own_headless_session_made_counts(runner, capsys, monkeypatch, started):
     started("Add the Parser", "Write the README")
     cut_off = stopped("", ran_to_end=False, status=130, commits="Task-completion: Add the Parser")
-    headless, resumed = stub(runner, monkeypatch, [cut_off, completed()], [leave])
+    headless, resumed = stub(runner, monkeypatch, [cut_off, stopped(NO_MATCH), completed()], [leave])
     status, out = run_loop(runner, capsys, default("antigravity"))
     assert status == 0
     assert resumed.lines == [RESUME_LINES["antigravity"]]
-    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert headless.titles == ["Add the Parser", "Add the Parser", "Write the README"]
+    assert headless.retried == [False, True, False]
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
 
 
@@ -895,9 +961,11 @@ def test_the_turn_after_which_a_completion_commit_of_the_headless_session_stands
 ):
     started("Add the Parser", "Write the README")
     cut_off = stopped("", ran_to_end=False, status=130, commits="Task-completion: Add the Parser")
-    headless, resumed = stub(runner, monkeypatch, [cut_off, completed()], sessions=[{"turns": [asks], "stays": True}])
+    endings = [cut_off, stopped(NO_MATCH), completed()]
+    headless, resumed = stub(runner, monkeypatch, endings, sessions=[{"turns": [asks], "stays": True}])
     status, out = run_loop(runner, capsys, default("claude"))
     assert status == 0
+    assert headless.retried == [False, True, False]
     assert resumed.signals == [[("close", 1)]]
     assert closed_by_the_run(-15) in out
 
@@ -1277,10 +1345,14 @@ def test_an_interrupted_session_that_left_no_id_stops_the_run_with_no_question(
     )
 
 
-@pytest.mark.parametrize("ending", [stopped(), stopped(""), stopped(COMPLETED, ran_to_end=False, status=143)])
-def test_a_session_no_interrupt_ended_is_reopened_with_no_question(runner, capsys, monkeypatch, started, ending):
+@pytest.mark.parametrize(
+    "endings",
+    [[stopped()], [stopped(""), stopped("")], [stopped(COMPLETED, ran_to_end=False, status=143)]],
+    ids=["stop line", "empty print and its retry", "terminated"],
+)
+def test_a_session_no_interrupt_ended_is_reopened_with_no_question(runner, capsys, monkeypatch, started, endings):
     started("Add the Parser")
-    headless, resumed = stub(runner, monkeypatch, [ending], [complete])
+    headless, resumed = stub(runner, monkeypatch, endings, [complete])
     answers = answering(runner, monkeypatch, headless, resumed)
     status, out = run_loop(runner, capsys, default("claude"))
     assert status == 0
@@ -1333,6 +1405,316 @@ def test_the_question_takes_the_terminal_back_and_reads_the_first_of_its_two_key
     assert calls[-1] == ("restore", 7, "saved")
     monkeypatch.setattr(runner.os, "read", lambda fd, size: b"")
     assert runner.read_answer() is None
+
+
+# The headless retry before the person.
+
+
+def retried(session_id, ended):
+    """What the run prints as it resumes a session once headless by its id, then the line saying how
+    the retry ended."""
+    return f"No fixed line was read, so the session is resumed once headless by its id: {session_id}\n{ended}\n"
+
+
+def retry_ended(ending):
+    """How the run reports a retry that ended as `ending` on any harness, its message being the same
+    on each: the line read from it, or that its shell ended early."""
+    if not ending.ran_to_end:
+        return f"Headless retry ended early, its shell exiting with status {ending.status}"
+    return f"Headless retry ended on: {ending.message or '(the line printed nothing)'}"
+
+
+# The endings of a session that left an id and ended on no fixed line, no interrupt ending it: a
+# message holding none, an empty print, and a session cut off before its end with nothing printed,
+# as one that died is. The first session ending so is retried; a retry ending so goes to the person.
+NO_FIXED_LINE = [stopped("I could not finish the task."), stopped(""), stopped("", ran_to_end=False, status=143)]
+NO_FIXED_LINE_IDS = ["no fixed line", "empty print", "cut off with nothing printed"]
+# The record a task handed as auto-assign's result runs under on each harness.
+RECORDS = {
+    harness: {
+        "GURITA_PATH": MISSION,
+        "GURITA_TASK_TITLE": "Add the Parser",
+        "GURITA_HARNESS": harness,
+        "GURITA_MODEL": ASSIGNMENTS[harness][1],
+        "GURITA_EFFORT": ASSIGNMENTS[harness][2],
+        "GURITA_SOURCE": "auto-assign",
+    }
+    for harness in HARNESSES
+}
+
+
+def auto_assigned(harness):
+    return ["--task", "Add the Parser", *ASSIGNMENTS[harness], "auto-assign"]
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_the_retry_reopens_the_same_session_by_its_id_under_the_same_values_its_resume_marked_headless(
+    runner, capsys, monkeypatch, started, harness
+):
+    monkeypatch.setenv("GURITA_RESUME", "person")
+    started("Add the Parser")
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), completed()])
+    status, _ = run_loop(runner, capsys, auto_assigned(harness))
+    assert status == 0
+    assert headless.retried == [False, True]
+    assert headless.lines[0].startswith(HEADLESS_HEADS[harness]) and "--resume" not in headless.lines[0]
+    assert headless.lines[1] == RETRY_LINES[harness]
+    (_, first), (_, retry) = headless.calls
+    assert first == RECORDS[harness]
+    assert retry == {**RECORDS[harness], "GURITA_RESUME": "headless"}
+    first_dir, retry_dir = headless.run_dirs
+    assert os.path.basename(retry_dir).startswith("gurita-retry-") and retry_dir != first_dir
+    assert not os.path.exists(first_dir) and not os.path.exists(retry_dir)
+    assert resumed.calls == []
+
+
+@pytest.mark.parametrize("ending", NO_FIXED_LINE, ids=NO_FIXED_LINE_IDS)
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_ending_on_task_completed_lets_the_run_go_on(runner, capsys, monkeypatch, started, harness, ending):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [ending, completed(), completed()])
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert headless.titles == ["Add the Parser", "Add the Parser", "Write the README"]
+    assert headless.retried == [False, True, False]
+    assert resumed.calls == []
+    session_id = FIRST_IDS[harness]
+    assert (
+        f"Task session id: {session_id}\n"
+        + retried(session_id, "Headless retry ended on: Task completed.")
+        + "\nTask: Write the README\n"
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+    assert subjects()[:2] == ["Task-completion: Write the README", "Task-completion: Add the Parser"]
+
+
+@pytest.mark.parametrize(
+    "retry", [stopped(NO_MATCH), stopped(NO_OP), stopped(SCOPE_CLOSED)], ids=["stop line", "no-op line", "scope gate line"]
+)
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_ending_on_a_fixed_stop_line_goes_to_the_person(runner, capsys, monkeypatch, started, harness, retry):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), retry, completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert headless.retried == [False, True, False]
+    assert resumed.lines == [RESUME_LINES[harness]]
+    session_id = FIRST_IDS[harness]
+    assert (
+        f"Task session id: {session_id}\n"
+        + retried(session_id, f"Headless retry ended on: {retry.message}")
+        + reopened_notice("Add the Parser", session_id)
+        + closed_by_the_run(-15)
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+@pytest.mark.parametrize("retry", NO_FIXED_LINE, ids=NO_FIXED_LINE_IDS)
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_ending_on_no_fixed_line_opens_the_interactive_session_its_resume_marked_as_the_person_s(
+    runner, capsys, monkeypatch, started, harness, retry
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), retry, completed()], sessions=[session])
+    status, out = run_loop(runner, capsys, [*auto_assigned(harness), *default(harness)])
+    assert status == 0
+    assert headless.retried == [False, True, False]
+    assert headless.lines[1] == RETRY_LINES[harness]
+    assert resumed.lines == [RESUME_LINES[harness]]
+    ((_, values),) = resumed.calls
+    values.pop("GURITA_TURN_MARKER")
+    assert values == {**RECORDS[harness], "GURITA_RESUME": "person"}
+    session_id = FIRST_IDS[harness]
+    assert (
+        f"Task session id: {session_id}\n"
+        + retried(session_id, retry_ended(retry))
+        + reopened_notice("Add the Parser", session_id)
+        + closed_by_the_run(-15)
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+# A headless resume that failed at run time: the CLI refusing to resume the session, its error
+# printed and no event written, a CLI that cannot be started, its shell going on with nothing
+# printed, and one that died part-way, its shell cut off; none names an id or holds a fixed line.
+FAILED_RETRY = [
+    stopped("Error: No conversation found with the given id.", leaves_id=False),
+    stopped("", leaves_id=False),
+    stopped("", ran_to_end=False, status=1, leaves_id=False),
+]
+FAILED_RETRY_IDS = ["refused to resume", "not started", "died part-way"]
+
+
+@pytest.mark.parametrize("retry", FAILED_RETRY, ids=FAILED_RETRY_IDS)
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_that_failed_at_run_time_opens_the_interactive_session_by_the_id_the_first_session_left(
+    runner, capsys, monkeypatch, started, harness, retry
+):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), retry, completed()], [complete])
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert headless.retried == [False, True, False]
+    assert resumed.lines == [RESUME_LINES[harness]]
+    session_id = FIRST_IDS[harness]
+    assert f"No fixed line was read, so the session is resumed once headless by its id: {session_id}\n" in out
+    assert "\nHeadless retry ended " in out
+    assert reopened_notice("Add the Parser", session_id) in out
+    assert "Task completed by the commit: Task-completion: Add the Parser\n\nTask: Write the README\n" in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+@pytest.mark.parametrize("ending_of", INTERRUPTED, ids=INTERRUPTED_IDS)
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_an_interrupted_session_is_not_retried_its_open_answer_taking_it_straight_to_the_interactive_session(
+    runner, capsys, monkeypatch, started, harness, ending_of
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [ending_of, completed()], sessions=[session])
+    answers = answering(runner, monkeypatch, headless, resumed, "o")
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert answers.asked == [(1, 0)]
+    assert headless.retried == [False, False]
+    assert headless.titles == ["Add the Parser", "Write the README"]
+    assert "resumed once headless" not in out and "Headless retry" not in out
+    assert (
+        question("Add the Parser")
+        + "Answered: open the session interactively.\n"
+        + reopened_notice("Add the Parser", FIRST_IDS[harness])
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_an_interrupt_ended_leads_to_the_question_its_open_answer_taking_it_to_the_interactive_session(
+    runner, capsys, monkeypatch, started, harness
+):
+    started("Add the Parser", "Write the README")
+    session = {"turns": [complete], "stays": True}
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), interrupted(), completed()], sessions=[session])
+    answers = answering(runner, monkeypatch, headless, resumed, "o")
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 0
+    assert answers.asked == [(2, 0)]
+    assert headless.retried == [False, True, False]
+    assert resumed.lines == [RESUME_LINES[harness]]
+    session_id = FIRST_IDS[harness]
+    assert (
+        retried(session_id, "Headless retry ended early, its shell exiting with status 130")
+        + question("Add the Parser")
+        + "Answered: open the session interactively.\n"
+        + reopened_notice("Add the Parser", session_id)
+        + closed_by_the_run(-15)
+    ) in out
+    assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_retry_an_interrupt_ended_answered_stop_stops_the_run_with_nothing_reopened(
+    runner, capsys, monkeypatch, started, harness
+):
+    started("Add the Parser", "Write the README")
+    headless, resumed = stub(runner, monkeypatch, [stopped(""), interrupted()])
+    answers = answering(runner, monkeypatch, headless, resumed, "s")
+    status, out = run_loop(runner, capsys, default(harness))
+    assert status == 1
+    assert answers.asked == [(2, 0)]
+    assert headless.retried == [False, True]
+    assert resumed.calls == []
+    assert out.endswith(
+        "Headless retry ended early, its shell exiting with status 130\n"
+        + question("Add the Parser")
+        + "Answered: stop the run.\n"
+        + stopped_at_the_question("Add the Parser")
+        + "Tasks completed: 0\n"
+    )
+    assert subjects() == [f"Task-derivation: {MISSION}"]
+
+
+@pytest.mark.parametrize(
+    "assignment, session_id, line",
+    [
+        (
+            ("claude", "opus", "xhigh"),
+            "S-1",
+            f"claude -p {QUOTED_PROMPT} --resume S-1 --dangerously-skip-permissions --model opus --effort xhigh",
+        ),
+        (
+            ("antigravity", "claude-opus-5-5", "high"),
+            "c-1",
+            f"agy -p {QUOTED_PROMPT} --conversation c-1 --dangerously-skip-permissions --model claude-opus-5-5"
+            " --effort high --output-format stream-json",
+        ),
+        (
+            ("codex", "gpt-6-luna", "high"),
+            "t-1",
+            f"codex exec resume t-1 {QUOTED_PROMPT} --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna"
+            " -c model_reasoning_effort=high --json -o '/tmp/a run/last-message.txt'",
+        ),
+        (
+            ("claude", "a b", "it's"),
+            "an id",
+            f"claude -p {QUOTED_PROMPT} --resume 'an id' --dangerously-skip-permissions --model 'a b'"
+            " --effort 'it'\"'\"'s'",
+        ),
+        (
+            ("antigravity", "a b", "it's"),
+            "c 1",
+            f"agy -p {QUOTED_PROMPT} --conversation 'c 1' --dangerously-skip-permissions --model 'a b'"
+            " --effort 'it'\"'\"'s' --output-format stream-json",
+        ),
+        (
+            ("codex", "gpt 6", "x y"),
+            "t 1",
+            f"codex exec resume 't 1' {QUOTED_PROMPT} --dangerously-bypass-approvals-and-sandbox -m 'gpt 6'"
+            " -c 'model_reasoning_effort=x y' --json -o '/tmp/a run/last-message.txt'",
+        ),
+    ],
+)
+def test_the_retry_line_reopens_the_session_by_its_id_with_the_prompt_to_carry_on_every_value_shell_quoted(
+    runner, assignment, session_id, line
+):
+    composed = runner.retry_line(runner.Assignment(*assignment, "pick"), session_id, "/tmp/a run/last-message.txt")
+    assert composed == line
+    words = shlex.split(composed)
+    assert RETRY_PROMPT in words and session_id in words
+    assert runner.RETRY_PROMPT == RETRY_PROMPT
+
+
+def test_the_retry_prompt_names_no_skill_and_holds_nothing_the_shell_or_a_quote_could_change(runner):
+    assert "gurita:" not in RETRY_PROMPT and "/" not in RETRY_PROMPT
+    assert not any(char in RETRY_PROMPT for char in "'\"$`\\!")
+    assert shlex.quote(RETRY_PROMPT) == QUOTED_PROMPT
+
+
+def test_a_retry_line_naming_no_skill_is_teed_in_its_session_as_a_task_s_first_line_is(runner, monkeypatch, tmp_path):
+    monkeypatch.setenv("GURITA_RESUME", "person")
+    started = []
+
+    class Process:
+        def __init__(self, argv, **kwargs):
+            started.append((argv, kwargs))
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(runner.subprocess, "Popen", Process)
+    line = runner.retry_line(runner.Assignment("claude", "opus", "high", "pick"), "S-1", "unused")
+    assert runner.line_kind(line) == runner.SHELL_STEP
+    values = {**RECORDS["claude"], "GURITA_RESUME": "headless"}
+    runner.run_task_session(line, values, str(tmp_path))
+    ((argv, kwargs),) = started
+    assert {name: value for name, value in kwargs["env"].items() if name.startswith("GURITA_")} == values
+    rows = argv[-1].splitlines()
+    opening = rows.index("{")
+    assert rows[opening - 1] == "printf '%s\\n' " + shlex.quote(f"Step 1 of 1: {line}")
+    assert rows[opening + 1] == line
+    assert rows[opening + 2] == f"}} | command tee {runner.print_file(str(tmp_path), 1)}"
+    assert not any(" check " in row for row in rows)
 
 
 # The resume's own functions.

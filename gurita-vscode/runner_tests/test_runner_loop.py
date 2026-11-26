@@ -6,8 +6,9 @@ composed from its harness, model, and effort alone, closed by what makes its ses
 the runner can reopen it by, and runs in a fresh session whose environment holds the mission path,
 the task title, and the record the commit tool writes; the run reads the session's id, the line
 its check reads, and whether an interrupt of the run's terminal ended it from what the session
-left, goes on on `Task completed.`, reopens a stopped session that left an id for the person, and
-ends when no heading remains.
+left, goes on on `Task completed.`, first resumes once headless a stopped session that left an id
+and ended on no fixed line, reopens a stopped session that left an id for the person, and ends
+when no heading remains.
 
 No test starts a shell session: the driver is run through `runner.main` with the one function
 that would start a task's session, `run_task_session`, replaced by a stub returning each harness's
@@ -20,9 +21,10 @@ commit made, the runner's git reads by a stub that reads nothing, and `subproces
 refused outright; the session function itself is driven with `subprocess.Popen` replaced by a
 stand-in that records what it was started with, leaves the run-local files a real session would,
 its line's recorded status among them, and exits with the status a real shell would, an interrupt
-reaching the runner while it waits as scripted. What the reopened session leaves and how the run
-reads it, and the question an interrupted session leads to, are tested in
-`test_runner_resume.py`."""
+reaching the runner while it waits as scripted. A session's headless retry is run through the same
+stub, returning the harness's print for a session that ended on a stop line. What the retry and the
+reopened session leave and how the run reads them, and the question an interrupted session leads
+to, are tested in `test_runner_resume.py`."""
 
 import json
 import os
@@ -164,6 +166,15 @@ def reopened_and_left(title, session_id):
         f"\nLoop stopped after task: {title}\n"
         f"No commit Task-completion: {title} was made after the run reached it.\n"
         "Tasks completed: 0\n"
+    )
+
+
+def retried_on_a_stop_line(session_id):
+    """What the run prints after the report of a stopped session that ended on no fixed line, as it
+    resumes the session once headless by its id and the retry ends on a stop line."""
+    return (
+        f"No fixed line was read, so the session is resumed once headless by its id: {session_id}\n"
+        f"Headless retry ended on: {NO_MATCH}\n"
     )
 
 
@@ -733,43 +744,49 @@ def test_each_harness_session_leaves_its_id_and_goes_on_on_task_completed(
 
 
 @pytest.mark.parametrize(
-    "assignment, left, ended, session_id",
+    "assignment, left, ended, session_id, retried",
     [
         (
             ["antigravity", "claude-opus-5-5", "high"],
             (0, True, agy_print("c-1", f"Looked.\n\n{NO_MATCH}"), None),
             NO_MATCH,
             "c-1",
+            False,
         ),
         (
             ["antigravity", "claude-opus-5-5", "high"],
             (0, True, f"{COMPLETED}\n" + agy_print("c-1", f"Looked.\n\n{NO_OP}"), None),
             NO_OP,
             "c-1",
+            False,
         ),
         (
             ["antigravity", "claude-opus-5-5", "high"],
             (0, True, agy_print("c-1", ""), None),
             "(the line printed nothing)",
             "c-1",
+            True,
         ),
         (
             ["codex", "gpt-6-luna", "high"],
             (0, True, codex_print("t-1", COMPLETED), f"Looked.\n\n{NO_MATCH}\n"),
             NO_MATCH,
             "t-1",
+            False,
         ),
         (
             ["codex", "gpt-6-luna", "high"],
             (0, True, codex_print("t-1", COMPLETED), None),
             "(the line printed nothing)",
             "t-1",
+            True,
         ),
         (
             ["claude", "opus", "high"],
             (0, True, jsonl({"event": "result", "result": {"response": COMPLETED}}), None),
             '{"event": "result", "result": {"response": "Task completed."}}',
             "session-1",
+            True,
         ),
     ],
     ids=[
@@ -782,17 +799,18 @@ def test_each_harness_session_leaves_its_id_and_goes_on_on_task_completed(
     ],
 )
 def test_the_check_reads_each_harness_message_and_a_session_short_of_task_completed_is_reopened(
-    runner, capsys, monkeypatch, mission, chosen_ids, reopened, assignment, left, ended, session_id
+    runner, capsys, monkeypatch, mission, chosen_ids, reopened, assignment, left, ended, session_id, retried
 ):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Write the README"), encoding="utf-8")
-    sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(*left)})
+    sessions = Sessions(runner, mission, [False, False], prints={1: runner.SessionPrint(*left)})
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
     assert status == 1
-    assert len(sessions.calls) == 1
+    assert len(sessions.calls) == (2 if retried else 1)
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         f"Task session ended on: {ended}\nTask session id: {session_id}\n"
+        + (retried_on_a_stop_line(session_id) if retried else "")
         + reopened_and_left("Add the Parser", session_id)
     )
 
@@ -819,14 +837,17 @@ def test_a_print_cut_off_after_its_first_event_still_yields_the_id(
     runner, capsys, monkeypatch, mission, reopened, assignment, output, session_id
 ):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
-    sessions = Sessions(runner, mission, [False], prints={1: runner.SessionPrint(130, False, output, None)})
+    sessions = Sessions(runner, mission, [False, False], prints={1: runner.SessionPrint(130, False, output, None)})
     monkeypatch.setattr(runner, "run_task_session", sessions)
     status, out, _ = run_loop(runner, capsys, mission, ["--default", *assignment])
     assert status == 1
+    assert len(sessions.calls) == 2 and f" {session_id} " in sessions.lines[1]
     assert len(reopened) == 1 and f" {session_id} " in reopened[0]
     assert out.endswith(
         "Task session ended early, its shell exiting with status 130\n"
-        f"Task session id: {session_id}\n" + reopened_and_left("Add the Parser", session_id)
+        f"Task session id: {session_id}\n"
+        + retried_on_a_stop_line(session_id)
+        + reopened_and_left("Add the Parser", session_id)
     )
 
 

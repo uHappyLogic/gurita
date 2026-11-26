@@ -1450,9 +1450,31 @@ reopened by, as `Task session id: <id>`, or `none left`:
 
 Since the id is read from the first event, a print cut off after it, by an interrupt or a session
 that died, still yields it. A session that ended on `Task completed.` takes the run to the next
-task. One that ended on any other line, on none, or early, unless you interrupted it (see below),
-has stopped, and the runner reopens it for you as an interactive session in the same terminal, by
-the id it left and under the task's model and effort:
+task; any other has stopped. One that ended on no fixed line, such as an empty print or a session
+that died before its message, unless you interrupted it (see below), is first resumed once
+headless, right away, before it reaches you: the runner prints
+`No fixed line was read, so the session is resumed once headless by its id: <id>` and reopens the
+same session by that id with a fixed prompt to carry on, under the same harness, model, effort, and
+permission flag:
+
+```
+claude -p '<prompt>' --resume <uuid> --dangerously-skip-permissions --model <model> --effort <effort>
+agy -p '<prompt>' --conversation <id> --dangerously-skip-permissions --model <model> --effort <effort> --output-format stream-json
+codex exec resume <thread_id> '<prompt>' --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort> --json -o <file>
+```
+
+The prompt names no skill, so the session goes on with the task it already holds: `Your last turn
+ended on no fixed console line. Carry on with the task from where you left off and finish it as the
+complete-task skill directs, ending on the fixed console line it ends on.` The retry runs and is
+read as the task's first session is, in a fresh session of its own, its print going unchanged to the
+terminal, and its environment holds the task's record with `GURITA_RESUME` set to `headless`, so a
+commit made in it records the resume as headless. The runner prints what it ended on, as
+`Headless retry ended on: <line>`. A retry that ended on `Task completed.` takes the run to the
+next task; one that ended on a fixed stop line, on none, or that failed when it ran, such as a CLI
+that could not resume the session, goes to you, as a session that ended on a fixed line other than
+`Task completed.`, the no-op line included, does at once. No session is retried twice. Going to
+you, the session is reopened as an interactive session in the same terminal, by the id the task's
+first session left and under the task's model and effort:
 
 ```
 claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
@@ -1460,8 +1482,9 @@ agy --conversation <id> --model <model> --effort <effort> --add-dir <hook dir>
 codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort> -c '<notify program>'
 ```
 
-Its environment holds the task's record with `GURITA_RESUME` set to `person`, so every commit you
-make there records the resume as yours, and `GURITA_TURN_MARKER`, naming a marker file in a
+Its environment holds the task's record with `GURITA_RESUME` set to `person`, a headless retry
+before it included, so every commit you make there records the resume as yours, and
+`GURITA_TURN_MARKER`, naming a marker file in a
 temporary directory of the session's own, outside the project and removed once the session has
 ended; the extension learns nothing of it. On Claude Code the line's `--settings` JSON gives that
 one session a `Stop` hook whose command only appends a line to the marker file at the end of each
@@ -1513,17 +1536,18 @@ not count. A stopped session that left no id is not
 reopened, retried, or started afresh: the run stops on a notice naming the task, its harness,
 model, and effort, and that no session id was left.
 
-To end a task's headless session yourself, such as one that seems to hang, interrupt the run's
-terminal (Ctrl+C): the session ends as any command does on an interrupt. Once its process is gone,
-the runner asks in the terminal:
+To end a task's headless session yourself, its headless retry included, such as one that seems to
+hang, interrupt the run's terminal (Ctrl+C): the session ends as any command does on an interrupt,
+and an interrupted session is never retried. Once its process is gone, the runner asks in the
+terminal:
 
 ```
 Task session interrupted: <Task Title>
 Open the same session interactively (o) or stop the run (s)?
 ```
 
-Press `o` to open that same session interactively: the task goes into the resume a stopped
-session gets, by the id it left, its end read and the run going on exactly as above. Press `s`, or
+Press `o` to open that same session interactively: the task goes straight into the resume a
+stopped session gets, by the id it left, its end read and the run going on exactly as above. Press `s`, or
 interrupt again at the question, to stop the run there with nothing reopened; keys typed before the
 question shows, and any other key, are passed over. An interrupted session that left no id stops
 the run on the notice above, with no question. The runner tells an interrupted session from one
