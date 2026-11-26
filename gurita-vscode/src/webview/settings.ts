@@ -2,8 +2,8 @@
 // posts a ready message and draws the settings from what the extension answers. The window belongs
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
-// Harnesses, Models and efforts, Variants, and Single-task lines, each drawn from what the
-// extension last posted for it and redrawn whenever it posts it again.
+// Harnesses, Models and efforts, Default task assignment, Variants, and Single-task lines, each
+// drawn from what the extension last posted for it and redrawn whenever it posts it again.
 //
 // Under Harnesses the window lists Claude Code, Antigravity, Codex, and Claude Desktop, the last
 // only while the extension posts it offered, the window being a local macOS one; elsewhere it gets
@@ -49,7 +49,15 @@
 // extension posts. Under Models and efforts the window draws each harness's model list and its
 // one effort list: each entry with its remove control, and each list
 // with its add control, each posted to the extension, which asks for an added entry in VS Code's
-// own input box, writes the change, and posts the lists again. Under Variants the window draws
+// own input box, writes the change, and posts the lists again. Under Default task assignment the
+// window draws the person's default as three dropdowns, its harness, its model, and its effort,
+// with a note while the default the extension ships stands, the person having set none: the
+// harness dropdown offers the enabled Claude Code, Antigravity, and Codex, never Claude Desktop
+// whatever the extension posts, and the model and effort dropdowns that harness's model list and
+// whole effort list as the extension last posted them, each dropdown standing on the default's own
+// value, offered too when the list lacks it. While the default's harness is disabled the window
+// says so and draws its model and effort dropdowns disabled. A pick of another entry posts its kind
+// and value to the extension, which writes the default and posts it again. Under Variants the window draws
 // every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
 // recipes and variants of the own recipe file, the named single-task lines left out: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
@@ -148,6 +156,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Each harness's model and effort lists, by its key, or the cause they could not be read. */
   type HarnessLists = { state: 'read'; lists: Record<string, HarnessList> } | { state: 'failed'; cause: string };
 
+  /**
+   * The person's default task assignment, its harness, model, and effort, with whether the person
+   * set it or the shipped one stands, or the cause it could not be read.
+   */
+  type DefaultAssignment =
+    | { state: 'read'; harness: string; model: string; effort: string; set: boolean }
+    | { state: 'failed'; cause: string };
+
   /** Where a variant read from a file comes from: the shipped file, the project's recipe file, or the person's own recipe file. */
   type ReadOrigin = 'shipped' | 'project' | 'own';
 
@@ -244,6 +260,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
     | { type: 'harnessSettings'; settings: HarnessSettings }
     | { type: 'harnessLists'; lists: HarnessLists }
+    | { type: 'defaultAssignment'; assignment: DefaultAssignment }
     | { type: 'variants'; variants: VariantsRead }
     | { type: 'singleTaskLines'; lines: LinesRead };
 
@@ -262,6 +279,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const LISTS_FAILURE_LINE = 'The model and effort lists could not be read.';
   const REMOVE_LABEL = 'Remove';
   const NO_ENTRY_LINE = 'No entry';
+  const DEFAULT_HEADING = 'Default task assignment';
+  const DEFAULT_FAILURE_LINE = 'The default task assignment could not be read.';
+  /** What the window says of the default task assignment above its dropdowns. */
+  const DEFAULT_LINE = 'The harness, model, and effort a task runs under when nothing else assigns it, kept for all your projects.';
+  /** What the window says while the default the extension ships stands. */
+  const SHIPPED_DEFAULT_LINE = 'The default the extension ships stands until you pick another.';
+  /** Each of the default's three dropdowns, with its kind and its label. */
+  const DEFAULT_PICKS: ['harness' | 'model' | 'effort', string][] = [
+    ['harness', 'Harness'],
+    ['model', 'Model'],
+    ['effort', 'Effort'],
+  ];
   const VARIANTS_HEADING = 'Variants';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
   const DUPLICATE_LABEL = 'Duplicate';
@@ -334,6 +363,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let harnessSettings: HarnessSettings | undefined;
   /** Each harness's lists the extension last posted; undefined until they are posted. */
   let harnessLists: HarnessLists | undefined;
+  /** The default task assignment the extension last posted; undefined until it is posted. */
+  let defaultRead: DefaultAssignment | undefined;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
   /** The named single-task lines the extension last posted; undefined until they are posted. */
@@ -669,6 +700,91 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       part.append(harness);
     }
+    return part;
+  }
+
+  /**
+   * The entries one of the default's dropdowns offers, each its value and its label: for the
+   * harness, the CLIs the extension last posted enabled, in the window's order, Claude Desktop never
+   * among them; for the model and the effort, the list of that kind of the default's harness as the
+   * extension last posted it. The default's own value is offered too, first, when they lack it.
+   */
+  function defaultEntries(assignment: Extract<DefaultAssignment, { state: 'read' }>, kind: 'harness' | 'model' | 'effort'): [string, string][] {
+    if (kind === 'harness') {
+      const settings = harnessSettings;
+      const enabled = HARNESSES.filter(
+        ([key]) => key !== 'claude-desktop' && settings?.state === 'read' && settings.enabled[key] !== false,
+      );
+      const current = HARNESSES.find(([key]) => key === assignment.harness) ?? [assignment.harness, assignment.harness];
+      return enabled.some(([key]) => key === assignment.harness) ? enabled : [current, ...enabled];
+    }
+    const lists = harnessLists?.state === 'read' ? harnessLists.lists[assignment.harness] : undefined;
+    const listed = (kind === 'model' ? lists?.models : lists?.efforts) ?? [];
+    const current = kind === 'model' ? assignment.model : assignment.effort;
+    return (listed.includes(current) ? listed : [current, ...listed]).map((value) => [value, value]);
+  }
+
+  /**
+   * One of the default's dropdowns, offering the entries `defaultEntries` gives and standing on the
+   * default's own value; a pick of another posts its kind and value. Drawn disabled when `disabled`.
+   */
+  function defaultDropdown(assignment: Extract<DefaultAssignment, { state: 'read' }>, kind: 'harness' | 'model' | 'effort', disabled: boolean): HTMLSelectElement {
+    const entries = defaultEntries(assignment, kind);
+    const current = assignment[kind];
+    const choice = element('select', undefined, `assignment-${kind}`);
+    choice.setAttribute('aria-label', `The ${kind} of the default task assignment`);
+    choice.title = kind === 'harness' ? 'Pick the harness a task runs on when nothing else assigns it' : `Pick the ${kind} a task runs with when nothing else assigns it`;
+    choice.dataset.focus = `default-${kind}`;
+    choice.dataset.kind = kind;
+    choice.disabled = disabled;
+    for (const [value, text] of entries) {
+      const option = element('option', text);
+      option.value = value;
+      option.selected = value === current;
+      choice.append(option);
+    }
+    choice.addEventListener('change', () => {
+      if (choice.value !== current && entries.some(([value]) => value === choice.value)) {
+        vscode.postMessage({ type: 'pickDefaultAssignment', kind, value: choice.value });
+      }
+    });
+    return choice;
+  }
+
+  /**
+   * The window's part of the default task assignment: the cause it could not be read, or what it
+   * is for, a note while the shipped one stands, and its harness, model, and effort dropdowns, the
+   * model and effort ones drawn disabled with a note while the default's harness is disabled.
+   */
+  function drawDefault(): HTMLElement {
+    const part = element('div', undefined, 'default-assignment');
+    part.append(element('h4', DEFAULT_HEADING));
+    const read = defaultRead;
+    if (read === undefined) {
+      return part;
+    }
+    if (read.state === 'failed') {
+      const box = element('div', undefined, 'notice');
+      box.setAttribute('role', 'alert');
+      box.append(element('p', DEFAULT_FAILURE_LINE), element('pre', read.cause));
+      part.append(box);
+      return part;
+    }
+    part.append(element('p', DEFAULT_LINE, 'assignment-note'));
+    if (!read.set) {
+      part.append(element('p', SHIPPED_DEFAULT_LINE, 'assignment-note assignment-shipped'));
+    }
+    const settings = harnessSettings;
+    const off = settings?.state === 'read' && settings.enabled[read.harness] === false;
+    if (off) {
+      const name = HARNESSES.find(([key]) => key === read.harness)?.[1] ?? read.harness;
+      part.append(element('p', `${name} is disabled: pick an enabled harness to change the model or effort.`, 'assignment-note assignment-disabled'));
+    }
+    const row = element('div', undefined, 'assignment-values');
+    for (const [kind, label] of DEFAULT_PICKS) {
+      row.append(element('span', label, 'assignment-label'), defaultDropdown(read, kind, off && kind !== 'harness'));
+    }
+    part.append(row);
     return part;
   }
 
@@ -1049,13 +1165,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The settings, belonging to no mission: their heading, then the harness check, the model and
-   * effort lists, the variants, and the single-task lines. They hold buttons and dropdowns only.
+   * effort lists, the default task assignment, the variants, and the single-task lines. They hold
+   * buttons and dropdowns only.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawVariants(), drawSingleTaskLines());
+    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawVariants(), drawSingleTaskLines());
     return view;
   }
 
@@ -1086,6 +1203,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       harnessSettings = message.settings;
     } else if (message.type === 'harnessLists') {
       harnessLists = message.lists;
+    } else if (message.type === 'defaultAssignment') {
+      defaultRead = message.assignment;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
     } else if (message.type === 'singleTaskLines') {

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Default Assignment In The Settings Window
-
-Add to the Settings window a default task assignment, a harness, a model, and an effort each person sets, the harness picked only from the enabled Claude Code, Antigravity, and Codex and the model and effort from that harness's lists, kept per user in `~/.gurita/variants.json` beside the harness switches and the model lists, so it holds for all of that person's projects and is read with no model run. Until the person sets one, the value the extension ships stands: Claude Code, `opus`, `high`. Verified by `npm test` unit tests of the stored default's read and write and of the shipped fallback, and by Settings window and page tests of the control, Claude Desktop never offered in it, with `USAGE.md` describing it.
-
----
-
 ## Remove Looped Recipes From The Extension
 
 Remove the looped recipe kind from the extension whole: the slot line `<single-task line>` and the `looped` flag of `src/recipes.ts`, the preview a click shows with its **Start run** and its one-run override, the preview handling in `src/pane.ts` and `src/webview/page.ts`, `src/loop.ts` with `RULE_FILE_NAME` and the rule file's path, and `startLoop`, together with `loop.test.ts`, every other test of them, and the check in `recipes.test.ts` that the repository's rule file names shipped headings, so that the extension no longer starts the runner's `preview` or `loop` and reads no rule file. Every mention goes too: the looped-run and rule-file sections of `USAGE.md`, the listing `README.md`, the description of the `gurita.autoCloseFinishedRuns` setting, and the `Execute tasks one at a time` recipe of `snippets/GURITA_USAGE.md`; `runner.py` and the repository's own `task_line_rules.txt` are left as they stand for the tasks that follow. Verified by `npm test` passing with the removed tests gone and by a search of `gurita-vscode/src/` finding no reference to the slot line, the preview, or the rule file.

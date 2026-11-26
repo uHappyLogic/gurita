@@ -4,8 +4,9 @@
 // is set once, to the page shell the mission windows use with the window's own script,
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
 // shown again included, and draws what the extension answers. Every ready message is answered
-// with each harness's enabled state, its model and effort lists, the recipes and variants, and the
-// named single-task lines, each read afresh, and with the harness check.
+// with each harness's enabled state, its model and effort lists, the person's default task
+// assignment, the recipes and variants, and the named single-task lines, each read afresh, and with
+// the harness check.
 //
 // The harness check belongs to the extension's session, not to the window: it first runs, the
 // packaged `harness_check.py` through `execFile` from the project root, on the side-bar view's
@@ -55,8 +56,20 @@
 // person's overlay from the harness part of the variant store file laid over them. A click of a
 // list's add control asks for the entry in VS Code's own input box, whose validation refuses an
 // empty entry and one the list already offers, and a click of an entry's remove control takes it
-// out of the offer; either is written to the overlay and the lists posted again. The window also
-// edits variants: every recipe but the named single-task lines, the chains, the nine fixed-name
+// out of the offer; either is written to the overlay and the lists posted again.
+//
+// The window holds the person's default task assignment (`defaultAssignment.ts`): a harness, a
+// model, and an effort kept per user in the `defaultAssignment` part of the variant store file,
+// beside its harness part, read afresh and posted with whether the person set it, the shipped
+// Claude Code, `opus`, `high` standing until then. A pick in one of its three dropdowns changes that
+// one value and writes the three together: a harness only among the enabled Claude Code,
+// Antigravity, and Codex, Claude Desktop never taken, the default then standing on that harness's
+// first listed model and keeping its effort where that harness's effort list offers it, otherwise
+// its first listed; a model or an effort only from the lists of the default's harness while that
+// harness is enabled. Any other pick writes and posts nothing, a harness listing no model or no
+// effort is told in an error notification, and every pick written posts the default again.
+//
+// The window also edits variants: every recipe but the named single-task lines, the chains, the nine fixed-name
 // button recipes, and the recipes and variants of the project's recipe file and of the own recipe
 // file alike, each with its variants as the variant store lays them over the three Markdown files,
 // a project variant marked as the project's and an own one as the person's, its default marked,
@@ -100,7 +113,7 @@
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { BUTTON_RECIPES, readRecipes } from './recipes';
-import { ReadVariantRef, readVariantStore, variantStoreFile } from './variantStore';
+import { ReadVariantRef, readVariantStore, variantStoreFile, writeVariantStore } from './variantStore';
 import {
   LineEditor,
   SettingsLine,
@@ -129,6 +142,7 @@ import {
   HarnessStates,
   ListKind,
   editHarnessList,
+  harnessStates,
   isHarnessKey,
   isListKind,
   readHarnessLists,
@@ -136,6 +150,7 @@ import {
   setHarnessEnabled,
 } from './harnessSettings';
 import { HarnessOffer, LineForm, SwitchableHarness } from './lineValues';
+import { DefaultPick, defaultAssignment, isDefaultPick, pickedDefault, withDefaultAssignment } from './defaultAssignment';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
 import {
@@ -175,6 +190,7 @@ type SettingsPageMessage =
   | { type: 'setHarnessEnabled'; harness: string; enabled: boolean }
   | { type: 'addHarnessValue'; harness: string; kind: string }
   | { type: 'removeHarnessValue'; harness: string; kind: string; value: string }
+  | { type: 'pickDefaultAssignment'; kind: string; value: string }
   | { type: 'duplicateVariant'; recipe: string; variant: VariantTarget }
   | { type: 'renameVariant'; recipe: string; variant: VariantTarget }
   | { type: 'deleteVariant'; recipe: string; variant: VariantTarget }
@@ -197,6 +213,14 @@ type HarnessSettings = { state: 'read'; enabled: HarnessStates } | { state: 'fai
 /** Each harness's model and effort lists, the overlay laid over them, or the cause they could not be read. */
 type HarnessListsRead = { state: 'read'; lists: HarnessLists } | { state: 'failed'; cause: string };
 
+/**
+ * The person's default task assignment, its harness, model, and effort, with whether the person set
+ * it or the shipped one stands, or the cause it could not be read.
+ */
+type DefaultAssignmentRead =
+  | { state: 'read'; harness: CliHarnessKey; model: string; effort: string; set: boolean }
+  | { state: 'failed'; cause: string };
+
 /** The recipes and variants the Settings window lists for editing, or the cause they could not be read. */
 type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
@@ -210,6 +234,7 @@ type SettingsMessage =
   | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
   | { type: 'harnessSettings'; settings: HarnessSettings }
   | { type: 'harnessLists'; lists: HarnessListsRead }
+  | { type: 'defaultAssignment'; assignment: DefaultAssignmentRead }
   | { type: 'variants'; variants: VariantsRead }
   | { type: 'singleTaskLines'; lines: LinesRead };
 
@@ -345,6 +370,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void addHarnessValue(context, created, message.harness, message.kind);
       } else if (message?.type === 'removeHarnessValue') {
         void removeHarnessValue(context, created, message.harness, message.kind, message.value);
+      } else if (message?.type === 'pickDefaultAssignment') {
+        void pickDefaultAssignment(context, created, message.kind, message.value);
       } else if (
         message?.type === 'duplicateVariant' ||
         message?.type === 'renameVariant' ||
@@ -381,8 +408,9 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
- * enabled state, its lists, the variants, and the single-task lines, posted afresh. The harness
- * check is left as it stands, and a hidden or closed window draws from its next ready message.
+ * enabled state, its lists, the default task assignment, the variants, and the single-task lines,
+ * posted afresh. The harness check is left as it stands, and a hidden or closed window draws from
+ * its next ready message.
  */
 export async function refreshSettings(context: vscode.ExtensionContext): Promise<void> {
   const target = settingsPanel;
@@ -401,10 +429,14 @@ function readHarnessSettings(): HarnessSettings {
   }
 }
 
-/** Posts each harness's enabled state, its lists, the variants, and the single-task lines to the window, each read afresh. */
+/**
+ * Posts each harness's enabled state, its lists, the default task assignment, the variants, and the
+ * single-task lines to the window, each read afresh.
+ */
 async function postLists(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   await post(target, { type: 'harnessSettings', settings: readHarnessSettings() });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
+  await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
   await post(target, { type: 'variants', variants: readVariantList(context) });
   await post(target, { type: 'singleTaskLines', lines: readLineList(context) });
 }
@@ -666,6 +698,51 @@ function editList(
     );
   }
   void post(target, { type: 'harnessLists', lists: readListsOf(context) });
+}
+
+/**
+ * The person's default task assignment, read afresh from the variant store file, the shipped one
+ * while the person has set none, or the cause it could not be read.
+ */
+function readDefaultOf(): DefaultAssignmentRead {
+  try {
+    const file = variantStoreFile(os.homedir());
+    const read = defaultAssignment(readVariantStore(file), file);
+    return { state: 'read', ...read.assignment, set: read.set };
+  } catch (error) {
+    return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Carries out a pick of `value` for the `kind` of the default task assignment, one of its harness,
+ * model, and effort, made in the Settings window's dropdowns, through `pickedDefault`: the variant
+ * store file, each harness's enabled state, and its lists are read afresh, the default standing is
+ * changed in that one value, and the three are written together to the store's `defaultAssignment`
+ * part, then posted again. A kind naming none of the three, a value that is not text, or a pick the
+ * window does not offer or that changes nothing writes and posts nothing; a harness listing no model
+ * or no effort, or a store or lists that cannot be read or written, is told in an error notification.
+ */
+async function pickDefaultAssignment(context: vscode.ExtensionContext, target: vscode.WebviewPanel, kind: unknown, value: unknown): Promise<void> {
+  if (settingsPanel !== target || !isDefaultPick(kind) || typeof value !== 'string') {
+    return;
+  }
+  try {
+    const files = recipeFiles(context);
+    const store = readVariantStore(files.store);
+    const current = defaultAssignment(store, files.store).assignment;
+    const lists = readHarnessLists(files.shipped, files.own, files.store, files.project);
+    const picked = pickedDefault(current, kind as DefaultPick, value, harnessStates(store, files.store), lists);
+    if (picked === undefined) {
+      return;
+    }
+    writeVariantStore(files.store, withDefaultAssignment(store, picked));
+  } catch (error) {
+    void vscode.window.showErrorMessage(`The default task assignment could not be set: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (settingsPanel === target) {
+    await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
+  }
 }
 
 /**

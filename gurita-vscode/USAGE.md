@@ -452,7 +452,7 @@ open it comes back in the editor group and tab position it held, redrawn from fr
 second one coming back while it is already open is closed.
 
 The window's parts stand one beneath the other under their headings: **Harnesses**, **Models and
-efforts**, **Variants**, and **Single-task lines**. Under **Variants** each recipe is headed by its
+efforts**, **Default task assignment**, **Variants**, and **Single-task lines**. Under **Variants** each recipe is headed by its
 name, and under **Single-task lines** each line by its name with the line's own controls beside
 it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a card of its
 own: indented under the heading, with a vertical line down its left edge and space between one card
@@ -684,6 +684,44 @@ in the order you added it, and a removal leaves the offer even while a shipped l
 still holds it. Adding a removed entry back takes it out of the removals, and removing an entry
 you added takes it out of the additions. No recipe file is written. When the
 lists cannot be read, the window says so with the cause beneath it.
+
+### Default task assignment
+
+Under **Default task assignment** the window holds your default: the harness, the model, and the
+effort a task runs under when nothing else assigns it. It is drawn as three dropdowns,
+**Harness**, **Model**, and **Effort**, each standing on the default's own value.
+
+- **Harness** offers Claude Code, Antigravity, and Codex, as many of them as are enabled under
+  **Harnesses**, in that order. Claude Desktop is never offered, in any window, since it takes no
+  model or effort.
+- **Model** and **Effort** offer that harness's model list and its whole effort list from
+  **Models and efforts**. A value the default carries that a list no longer holds is offered too,
+  standing as it is until you pick another. Nothing checks a model against an effort.
+
+Until you set one, the default the extension ships stands: Claude Code, `opus`, `high`. The window
+says so above the dropdowns. Your first pick in any dropdown sets your own default, and every pick
+writes the harness, the model, and the effort together.
+
+- **A harness pick** moves the default onto that harness's first listed model, and keeps its
+  effort where that harness's effort list offers it, otherwise taking the first listed. Picking
+  Codex from the shipped default gives `gpt-6-luna` at `high`. A harness whose model or effort list
+  is empty cannot be picked, and an error notification says which list is empty.
+- **A model or effort pick** changes that one value. Picks are taken only while the default's
+  harness is enabled. While it is disabled the window says so and draws **Model** and **Effort**
+  disabled, the default standing as it is until you pick an enabled harness.
+
+Your default is kept in your per-user variant store, `~/.gurita/variants.json`, as its
+`defaultAssignment` part, beside the `harnesses` part:
+
+```json
+"defaultAssignment": { "harness": "codex", "model": "gpt-6-luna", "effort": "high" }
+```
+
+`harness` is `claude`, `antigravity`, or `codex`. The default holds for every window and every
+project of yours, and the extension reads it from that file alone, with no model run. Nothing is
+written into a project's tree. When the part is not in that form, for example naming
+`claude-desktop` or an empty model, the window says so with the cause beneath it and draws no
+dropdown.
 
 ### Variants
 

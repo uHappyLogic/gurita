@@ -2059,6 +2059,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .value-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4em; }
   .value-list li.value { display: inline-flex; align-items: center; gap: 0.3em; border: 1px solid var(--vscode-panel-border); padding: 0 0 0 0.4em; }
   .value-list li.value-empty { opacity: 0.7; }
+  .default-assignment .assignment-note { margin: 0.2em 0; opacity: 0.8; }
+  .default-assignment .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
+  .default-assignment .assignment-label { opacity: 0.8; }
   .variant-recipe h5 { margin: 0.6em 0 0.2em; font-size: 1em; }
   .variant-recipe .variant-note { margin: 0 0 0.2em; opacity: 0.8; }
   .single-task-line .line-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; }

@@ -108,6 +108,7 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
   page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'claude', model: 'opus', effort: 'high', set: false }));
   page.send(VARIANTS);
   page.send(LINES);
   assert.ok(!buttons(page).some((each) => ['Close settings', 'Settings', 'Refresh'].includes(shownName(each))), 'no close, Settings, or Refresh control');
@@ -128,9 +129,9 @@ test('the window belongs to no mission and draws no close control, no tab, and n
     'the window holds text, buttons, and dropdowns only',
   );
   assert.deepStrictEqual(
-    ['Harnesses', 'Models and efforts', 'Variants', 'Single-task lines'].map((heading) => texts(page).includes(heading)),
-    [true, true, true, true],
-    'its parts stand under their headings',
+    view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
+    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Variants', 'Single-task lines'],
+    'its parts stand under their headings, in that order',
   );
 });
 
@@ -905,6 +906,131 @@ test('lists that could not be read are named in the window, with no list drawn',
   assert.ok(texts(page).includes('The model and effort lists could not be read.'));
   assert.ok(texts(page).includes('The variant store /home/x/.gurita/variants.json is not JSON.'));
   assert.deepStrictEqual(listRows(page), []);
+});
+
+/** The default task assignment as the extension posts it. */
+function defaultMessage(assignment: { harness: string; model: string; effort: string; set: boolean }): unknown {
+  return { type: 'defaultAssignment', assignment: { state: 'read', ...assignment } };
+}
+
+/** The default task assignment's dropdowns the window draws: each one's kind, its options' labels, the option it stands on, and whether it is disabled. */
+function defaultDropdowns(page: Page): [string, string[], string | undefined, boolean][] {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  return view
+    .all()
+    .filter((each) => each.has('default-assignment'))
+    .flatMap((part) => part.all().filter((each) => each.tagName === 'select'))
+    .map((select) => {
+      const options = select.children.filter((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'option');
+      return [select.dataset.kind as string, options.map((option) => option.textContent), options.find((option) => option.selected)?.value, select.disabled];
+    });
+}
+
+/** The notes the default task assignment's part draws above its dropdowns. */
+function defaultNotes(page: Page): string[] {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  return view
+    .all()
+    .filter((each) => each.has('default-assignment'))
+    .flatMap((part) => part.all().filter((each) => each.tagName === 'p').map((each) => each.textContent));
+}
+
+const DEFAULT_LINE = 'The harness, model, and effort a task runs under when nothing else assigns it, kept for all your projects.';
+const SHIPPED_DEFAULT_LINE = 'The default the extension ships stands until you pick another.';
+
+test('the window draws the default task assignment as its harness, model, and effort dropdowns, the shipped one marked while it stands, the harness offering the enabled CLIs alone and never Claude Desktop', () => {
+  const page = loadSettings();
+  assert.ok(texts(page).includes('Default task assignment'), 'the part stands under its heading');
+  assert.deepStrictEqual(defaultDropdowns(page), [], 'nothing is drawn before the extension posts the default');
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: true, 'claude-desktop': true }));
+  page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'claude', model: 'opus', effort: 'high', set: false }));
+  assert.deepStrictEqual(defaultNotes(page), [DEFAULT_LINE, SHIPPED_DEFAULT_LINE], 'the shipped default is marked as standing');
+  assert.deepStrictEqual(defaultDropdowns(page), [
+    ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'claude', false],
+    ['model', ['fable', 'opus'], 'opus', false],
+    ['effort', ['xhigh', 'high'], 'high', false],
+  ], "Claude Desktop, offered and enabled in this window, is not offered; the model and effort follow Claude Code's lists");
+  const labels = settingsView(page)?.all().filter((each) => each.has('assignment-label')).map((each) => each.textContent);
+  assert.deepStrictEqual(labels, ['Harness', 'Model', 'Effort']);
+
+  page.send(defaultMessage({ harness: 'codex', model: 'gpt-5.5', effort: 'medium', set: true }));
+  assert.deepStrictEqual(defaultNotes(page), [DEFAULT_LINE], 'a default the person set carries no shipped mark');
+  assert.deepStrictEqual(defaultDropdowns(page), [
+    ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'codex', false],
+    ['model', ['gpt-5.5'], 'gpt-5.5', false],
+    ['effort', ['high', 'medium'], 'medium', false],
+  ], "the model and effort dropdowns offer the default harness's lists");
+
+  page.send(harnessSettings({ claude: true, antigravity: false, codex: true, 'claude-desktop': true }));
+  assert.deepStrictEqual(defaultDropdowns(page)[0], ['harness', ['Claude Code', 'Codex'], 'codex', false], 'a disabled harness leaves the harness dropdown');
+  page.send(defaultMessage({ harness: 'claude', model: 'haiku', effort: 'max', set: true }));
+  assert.deepStrictEqual(defaultDropdowns(page).slice(1), [
+    ['model', ['haiku', 'fable', 'opus'], 'haiku', false],
+    ['effort', ['max', 'xhigh', 'high'], 'max', false],
+  ], "a value the harness's list lacks is offered as the default carries it");
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+});
+
+test('outside a local macOS window the default task assignment offers the same enabled CLIs, Claude Desktop never among them', () => {
+  const page = loadSettings(false);
+  page.send({ type: 'workspace', folderOpen: true, desktopOffered: false });
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: false, 'claude-desktop': true }));
+  page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'antigravity', model: 'gemini-4-argon', effort: 'high', set: true }));
+  assert.deepStrictEqual(defaultDropdowns(page), [
+    ['harness', ['Claude Code', 'Antigravity'], 'antigravity', false],
+    ['model', ['gemini-4-argon'], 'gemini-4-argon', false],
+    ['effort', ['high'], 'high', false],
+  ]);
+});
+
+test('a pick in a default dropdown posts its kind and value, a pick of the value standing posts nothing, and the default changes only when the extension posts it again', () => {
+  const page = loadSettings();
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: true, 'claude-desktop': true }));
+  page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'claude', model: 'opus', effort: 'high', set: false }));
+  const count = page.posted.length;
+  focused(page, 'default-harness').change('claude');
+  focused(page, 'default-harness').change('codex');
+  focused(page, 'default-harness').change('claude-desktop');
+  focused(page, 'default-model').change('fable');
+  focused(page, 'default-model').change('opus');
+  focused(page, 'default-model').change('gpt-5.5');
+  focused(page, 'default-effort').change('xhigh');
+  assert.deepStrictEqual(page.posted.slice(count), [
+    { type: 'pickDefaultAssignment', kind: 'harness', value: 'codex' },
+    { type: 'pickDefaultAssignment', kind: 'model', value: 'fable' },
+    { type: 'pickDefaultAssignment', kind: 'effort', value: 'xhigh' },
+  ], 'the value standing and a value the dropdown does not offer post nothing');
+  assert.deepStrictEqual(defaultDropdowns(page)[0], ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'claude', false], 'nothing changes until the extension posts it');
+  page.send(defaultMessage({ harness: 'codex', model: 'gpt-5.5', effort: 'high', set: true }));
+  assert.deepStrictEqual(defaultDropdowns(page)[0][2], 'codex');
+});
+
+test("a default on a disabled harness stands in its dropdown with the model and effort dropdowns disabled, and a default that could not be read is named with its cause", () => {
+  const page = loadSettings();
+  page.send(harnessSettings({ claude: false, antigravity: true, codex: true, 'claude-desktop': true }));
+  page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'claude', model: 'opus', effort: 'high', set: false }));
+  assert.deepStrictEqual(defaultNotes(page), [DEFAULT_LINE, SHIPPED_DEFAULT_LINE, 'Claude Code is disabled: pick an enabled harness to change the model or effort.']);
+  assert.deepStrictEqual(defaultDropdowns(page), [
+    ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'claude', false],
+    ['model', ['fable', 'opus'], 'opus', true],
+    ['effort', ['xhigh', 'high'], 'high', true],
+  ], 'the disabled harness the default stands on is drawn in its dropdown alone, its model and effort not picked');
+  const count = page.posted.length;
+  focused(page, 'default-harness').change('antigravity');
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'pickDefaultAssignment', kind: 'harness', value: 'antigravity' }], 'an enabled harness can still be picked');
+
+  page.send({ type: 'defaultAssignment', assignment: { state: 'failed', cause: 'The variant store /home/x/.gurita/variants.json is not JSON.' } });
+  assert.ok(texts(page).includes('The default task assignment could not be read.'));
+  assert.ok(texts(page).includes('The variant store /home/x/.gurita/variants.json is not JSON.'));
+  assert.deepStrictEqual(defaultDropdowns(page), [], 'no dropdown is drawn');
 });
 
 const CLAUDE_LINE = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;';
