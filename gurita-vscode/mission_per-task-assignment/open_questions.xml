@@ -581,6 +581,26 @@
   </open-question>
   <open-question id="Results after guideline change">
     <question>If auto-assign, the model run that assigns a mission&apos;s remaining tasks, follows a standing guideline and its results are kept, what happens to the kept results when the guideline changes: they stay the tasks&apos; assignments and the mission window shows them as outdated, they are dropped and the tasks fall back to the default, or they stay with nothing shown?</question>
+    <alternative id="Kept and marked outdated">
+      A kept auto-assign result whose recorded guideline version differs from the guideline as it now stands stays the task&apos;s assignment and is used by the task run as it is. The Remaining tasks list marks that task&apos;s assignment as outdated beside its source, and the Auto-assign action says how many of the mission&apos;s results are outdated, so the person can run it again or pick by hand; nothing else changes until they do.
+      <advantage>One edit to the guideline, however small, does not put a whole task list back on the default: a result made from the guideline as it stood is nearer to what the project wants than the default, and the person still sees exactly which assignments predate the change, which is the direction `ideas/per-task-assignment.md` gives in What a run records.</advantage>
+      <drawback>Each kept result must carry the guideline&apos;s version and the extension must compare it with the current one, so it rests on what the Naming the guideline version question settles; and a task may still run, unattended, under a mapping the new guideline contradicts if the person never acts on the mark.</drawback>
+    </alternative>
+    <alternative id="Dropped to the default">
+      A kept auto-assign result whose recorded guideline version differs from the current guideline is discarded, and its task falls to the next source in order, the default unless a saved pick stands, until auto-assign is run again or a pick is made. The list then shows the task under the default like any task auto-assign never reached.
+      <advantage>No task ever runs under an assignment made from a guideline the project has since replaced, and the list holds only two kinds of assignment state, current or absent, with no outdated state for the person or the task run to handle.</advantage>
+      <drawback>A typo fix or a change to one kind of work sends every task of every mission back to the default at once, so each change costs a new auto-assign run in tokens, and a run started before anyone re-assigns silently runs the whole list on the default; it also needs the version comparison of the Naming the guideline version question.</drawback>
+    </alternative>
+    <alternative id="Kept with nothing shown">
+      A kept auto-assign result stays the task&apos;s assignment whatever happens to the guideline afterwards; nothing compares the guideline it was made from with the current one, and the list shows it as any other auto-assign result. It is replaced only when the person runs auto-assign again or picks by hand.
+      <advantage>Nothing has to be checked or drawn: no version comparison on reading the list, no outdated state in the list or the Auto-assign action, and the behaviour does not wait on how the guideline&apos;s version is named.</advantage>
+      <drawback>The person cannot tell from the mission window that an assignment predates the guideline they just changed, so an update meant to move a kind of work to another model has no effect on tasks already assigned until someone remembers to re-run, and a later read of the task&apos;s record sees results the current guideline would not have given with nothing having flagged them.</drawback>
+    </alternative>
+    <alternative id="Kept, run held until confirmed">
+      A kept auto-assign result made from an earlier guideline stays the task&apos;s assignment and is marked outdated in the list as above, but the task run does not start a task whose assignment is outdated: it stops before that task, as it stops before a task whose assignment is unresolved, until the person re-runs auto-assign, picks by hand, or accepts the outdated result for the task or the list.
+      <advantage>Nothing is lost on a guideline change and nothing runs silently under a superseded mapping: every task that runs under an old result does so because the person chose it, so the cost of an outdated assignment is a click, not a task&apos;s tokens spent on the wrong model.</advantage>
+      <drawback>An unattended run, and above all a chain that derives tasks and runs them at once, stops at the first outdated task, and the extension needs a further accepted state and the action that sets it; how often this bites depends on what the When auto-assign runs question settles about auto-assign running by itself.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Naming the guideline version">
     <question>Where a kept auto-assign result, or a task&apos;s commit, names the version of the assignment guideline it was made from, what names that version: the commit that last changed the guideline file, or a hash of the file&apos;s content as it was read? The file may hold uncommitted changes when the assigning run reads it, and its last commit then names a text the result was not made from.</question>
