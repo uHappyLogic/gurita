@@ -240,5 +240,9 @@ Auto-assign runs in `runner.py`, which gains a subcommand for it, for instance `
 
 A recipe whose chain holds the auto-assign step starts whether or not `task_assignment_guideline.md` stands. When the chain reaches the step and the file is absent, the step is skipped and the task run starts at once, each task on its saved pick, its kept auto-assign result where one already stands, or the default. A notice in the run's end and on the mission page says the step was skipped because no guideline stands.
 
+### Chain after failed auto-assign
+
+A chain's auto-assign step that took nothing and one that took only some entries are handled differently. When the step took nothing, because its headless line failed or its print held no readable entry, it is a failed step: the chain stops before the task run, and the person looks first and goes on by hand. When the step took some entries and left others, the chain goes on to the task run: the left tasks run on their pick, an earlier kept result, or the default, and the report names them.
+
 ## Out of Scope
 
