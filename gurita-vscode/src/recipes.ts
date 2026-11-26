@@ -56,9 +56,14 @@
 // recipe; the page's other rules, the shipped recipes before the project group and the project group
 // before the own group, and the placeholders it
 // cannot fill, hold within that list, and the buttons that run a recipe by its fixed name are untouched by
-// it. In the shipped file every chain declares its one step and spans no other, each variant of an
-// execution chain holding its `complete-all-tasks` line alone, while the button recipes and the
-// single-task lines declare nothing. A mission page also leaves out every variant with at least
+// it. In the shipped file every chain declares its one step and spans no other, while the button
+// recipes and the single-task lines declare nothing. The shipped `Execute tasks`
+// (`TASK_RUN_RECIPE`) holds its `Stage:` and `Description:` lines and no block, so it reads as a
+// recipe of one variant, `default`, of no line: that shipped variant, or the stored copy a rename
+// makes stand in for it, is the task run (`isTaskRun`), which a mission page draws as an entry of
+// its own kind whose click starts the task run the extension composes from each remaining task's
+// assignment, never a chain; a project or own variant joining the recipe by its heading, or any
+// other stored variant of it, is no task run and is drawn and run as any variant is. A mission page also leaves out every variant with at least
 // one line on a harness the settings view disabled, a recipe so left with no variant losing its
 // button and a button that runs a recipe by its fixed name so left standing with none. This module
 // imports nothing from `vscode`.
@@ -102,6 +107,12 @@ export const KNOWN_PLACEHOLDERS: readonly string[] = [
 
 /** The name of the one variant a recipe of one block and no `####` sub-heading holds. */
 export const ONE_BLOCK_VARIANT = 'default';
+
+/**
+ * The shipped recipe whose button starts the task run: its shipped variant of no line, the one the
+ * shipped file's heading with no block reads as, is the task run (`isTaskRun`).
+ */
+export const TASK_RUN_RECIPE = 'Execute tasks';
 
 /** The marker opening a recipe's stage line, written at column 0 before the step's name. */
 export const STAGE_MARKER = 'Stage:';
@@ -176,6 +187,21 @@ export interface Recipe {
 /** Where a variant comes from: the variant store, the person's own recipe file, the project's recipe file, or the shipped file. */
 export function variantOrigin(variant: Variant): VariantOrigin {
   return variant.stored ? 'stored' : variant.project ? 'project' : variant.own ? 'own' : 'shipped';
+}
+
+/**
+ * Whether `variant` of `recipe` is the task run: a variant holding no line of the shipped recipe
+ * named `Execute tasks` (`TASK_RUN_RECIPE`) that is its shipped `default`, or the stored copy a
+ * rename in the Settings window made to stand in for that variant. A variant of the project's
+ * recipe file or of the person's own joining that recipe, and any other stored variant of it, a
+ * duplicate included, is none, and neither is a variant of another recipe, whatever it holds.
+ */
+export function isTaskRun(recipe: Recipe, variant: Variant): boolean {
+  if (recipe.name !== TASK_RUN_RECIPE || recipe.group !== 'shipped' || variant.lines.length > 0) {
+    return false;
+  }
+  const origin = variantOrigin(variant);
+  return origin === 'shipped' || (origin === 'stored' && variant.copies?.origin === 'shipped' && variant.copies.name === ONE_BLOCK_VARIANT);
 }
 
 /** A block of lines read beneath a heading: undefined until its first fence opens. */
@@ -705,6 +731,13 @@ export type PageEntry =
       lines: string[];
     }
   | {
+      /** The task run (`isTaskRun`): a click starts it, composed from each remaining task's assignment, and runs no line. */
+      kind: 'taskRun';
+      name: string;
+      group: RecipeGroup;
+      description?: string;
+    }
+  | {
       kind: 'unknown';
       name: string;
       group: RecipeGroup;
@@ -724,10 +757,13 @@ export type PageRecipe = PageEntry & PageChoices;
 
 /**
  * The page entry the variant `runs` of `recipe` draws, for a page holding values for `fillable`,
- * or undefined when the page leaves the variant off.
+ * or undefined when the page leaves the variant off: the task run draws its entry of its own kind.
  */
 function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly string[]): PageEntry | undefined {
   const description = recipe.description === undefined ? {} : { description: recipe.description };
+  if (isTaskRun(recipe, runs)) {
+    return { kind: 'taskRun', name: recipe.name, group: recipe.group, ...description };
+  }
   if (runs.unknownPlaceholders.length > 0) {
     return {
       kind: 'unknown',
@@ -758,7 +794,8 @@ function onDisabledHarness(variant: Variant, disabled: readonly Harness[]): bool
  * `stageRecipes` keeps for its step, given the placeholder names the page holds a value for and the
  * variant name `remembered` holds for each recipe, the dropdown selection remembered for the page's
  * mission, and the harnesses `disabled` names, those the settings view disabled. A variant with at
- * least one line on a disabled harness is left out, mixed variants included. Every other variant is
+ * least one line on a disabled harness is left out, mixed variants included. The task run
+ * (`isTaskRun`) is drawn as its entry of its own kind, which runs no line. Every other variant is
  * drawn by its content: one holding a placeholder the extension does not
  * know as a non-runnable entry naming it and its file, and every other one as a button; a variant
  * holding a known placeholder the page has no value for, or no line, is left off silently, staying

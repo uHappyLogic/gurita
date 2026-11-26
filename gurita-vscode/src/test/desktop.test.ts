@@ -111,8 +111,6 @@ test("every shipped variant of one line, headless or interactive, set to go to C
     sent.push(prompt);
   }
   assert.deepStrictEqual(sent, [
-    '/gurita:complete-all-tasks --mission pkg/mission_alpha/',
-    '/gurita:complete-all-tasks --mission pkg/mission_alpha/',
     '/gurita:finish-mission --mission pkg/mission_alpha/',
     '/gurita:discuss-open-question --mission pkg/mission_alpha/ Pane Layout',
     '/gurita:discuss-mission-goal A goal',

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Execute Tasks Starts The Task Run
-
-Make the `Execute tasks` button start the shipped task run: it keeps its name, its place at the execute-tasks step (`Stage: execute tasks`), and its description slot beside the button, while the two interactive variants, `Normal difficulty` and `Critical tasks`, leave `gurita-vscode/shipped_recipes.md`, so the recipe has no variants of its own in its dropdown, `complete-all-tasks` staying in the plugin for a person to run by hand or in a recipe of their own. On a click the extension resolves every remaining task's assignment and starts one runner for the mission as a terminal's own process at the project root, as every run is started, handing the whole set and the default through the runner's flags; nothing the extension holds is read after the start, no auto-assign starts with it, and a project or own variant joining the recipe by its heading is not run as a task run. Verified by pane and recipe tests of the arguments a click builds over a fixture of picks, kept results, and the default, and of the recipe as a page draws it, with `USAGE.md`, the listing `README.md`, and the description of the `gurita.autoCloseFinishedRuns` setting describing the task run.
-
----
-
 ## Remove The Named Single-Task Lines
 
 Remove the named single-task lines, which nothing assigns any more: the four shipped single-task recipes leave `gurita-vscode/shipped_recipes.md`, the Settings window's **Single-task lines** part is removed, and the `singleTask` flag of `src/recipes.ts`, `singleTaskLineEdits.test.ts`, and their `USAGE.md` section go with them. The model and effort lists keep every value through the lists the extension ships. Verified by `npm test` passing, by the Settings window and page tests drawing no such part, and by a search of `gurita-vscode/src/` finding no reference to a single-task line.

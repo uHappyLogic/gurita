@@ -15,8 +15,11 @@
 // told of that close first, so the re-read can open the window of the mission the run defined.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
-// runner's `--close-when-finished`, so a chain that ran all its lines exits after its report and
-// its terminal closes by itself; a run that stopped still waits for a keypress.
+// runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
+// with no task remaining, exits after its report and its terminal closes by itself; a run that
+// stopped still waits for a keypress. The task run, which the `Execute tasks` button starts
+// (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
+// the default on its command line and nothing in its environment.
 // An action whose variant ends in a line opening with `claude-desktop` does not run that line:
 // `startAction`, through which every action that starts a chain goes, sends it to Claude Desktop
 // instead (`desktop.ts`), its prompt built with the typed values written in and carried in the
@@ -293,6 +296,21 @@ export async function startAction(
     settle(true);
     closed?.();
   });
+}
+
+/**
+ * Starts the task run for the mission at `mission` as the runner's `loop` command, `args` being that
+ * command and its arguments as `taskRunArguments` gives them, unless a run for that mission is
+ * running: one runner, a terminal's own process at `root`, the project root, held and posted as
+ * every run is until its terminal closes, its terminal named after the action `recipe`. Every
+ * assignment reaches the runner on its command line, so the terminal's environment holds no value
+ * of the extension's and nothing the extension holds is read once it has started.
+ */
+export function startTaskRun(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, args: readonly string[]): void {
+  if (refuseWhileRunning(mission)) {
+    return;
+  }
+  launch(root, mission, recipe, [runnerFile(context), ...args], {});
 }
 
 /** The bundled runner's path. */

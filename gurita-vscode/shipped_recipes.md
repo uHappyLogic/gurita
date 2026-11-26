@@ -12,7 +12,7 @@ A `Description:` line beside it, once for the whole recipe, gives the one line o
 
 ## Recipes
 
-Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant.
+Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Execute tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment.
 
 On Antigravity:
 Run every line from the project root: `agy` uses the working directory as its workspace, so no `--add-dir` is needed.
@@ -71,17 +71,7 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 
 ### Execute tasks
 Stage: execute tasks
-Description: Complete every remaining task one by one, committing each with its verified bar.
-
-#### Normal difficulty
-```
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive
-```
-
-#### Critical tasks
-```
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive
-```
+Description: Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.
 
 ### Single task with Opus xHigh (Claude Code)
 

@@ -85,7 +85,13 @@
 // every such message, keeping the pane the person clicked while the mission stays shown.
 // A click on a recipe button starts the selected variant's chain for the window's mission at once,
 // and a recipe or variant the latest answer did not list, selected, on that page starts
-// nothing. The
+// nothing. A click on `Execute tasks` standing on the task run (`isTaskRun` in `recipes.ts`), its
+// shipped variant of no line or the copy a rename makes stand in for it, starts the task run instead: every remaining task's assignment is
+// resolved at the click, as its Remaining tasks row reads it, and handed with the default, while it
+// can be taken, to one runner `loop` started as a terminal's own process at the project root as
+// every run is (`startTaskRun` in `runs.ts`), on its command line, so nothing the extension holds
+// is read after the start, a pick changed meanwhile counting for no running run, and no auto-assign
+// starts with it; a project or own variant joining that recipe runs its lines as a chain. The
 // buttons outside the chains, untouched by the step, each run a variant of the recipe of its fixed
 // name, its shipped variants and those an own recipe of the same name adds, the variant store laid
 // over them, picked as the recipe list's are: each is posted with the page, offering in the
@@ -221,7 +227,7 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { refuseWhileRunning, runningMissions, showRunTerminal, startAction } from './runs';
+import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startTaskRun } from './runs';
 import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
@@ -229,7 +235,16 @@ import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
 import { makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
 import { Assignment, readDefaultAssignment } from './defaultAssignment';
-import { AssignmentFacts, TaskAssignment, TaskCompletion, readTaskCompletions, taskAssignment, taskAssignments } from './taskAssignments';
+import {
+  AssignmentFacts,
+  TaskAssignment,
+  TaskCompletion,
+  readTaskCompletions,
+  taskAssignment,
+  taskAssignments,
+  taskRunArguments,
+  taskRunHanding,
+} from './taskAssignments';
 import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
 
 /** The view type of every mission window. */
@@ -1567,16 +1582,55 @@ function postedEntry(win: MissionWindow, mission: unknown, recipe: string, varia
 /**
  * Starts the chain of the variant named `variant` of the recipe named `recipe`, as the latest
  * answer listed it, selected, on the page of the mission window `win`, for its mission, its path
- * its one value. A mission the window does not show, or a recipe or variant the latest answer did
- * not list so on its page, starts nothing.
+ * its one value, or, when that variant is the task run, the task run of that mission
+ * (`startMissionTaskRun`). A mission the window does not show, or a recipe or variant the latest
+ * answer did not list so on its page, starts nothing.
  */
 function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission: string, recipe: string, variant: unknown): void {
   const posted = postedFor(win, mission);
   const listed = postedEntry(win, mission, recipe, variant);
-  if (posted === undefined || listed === undefined || listed.kind !== 'runnable') {
+  if (posted === undefined || listed === undefined) {
     return;
   }
-  void startAction(context, posted.root, posted.mission, listed.name, listed.lines, { path: posted.mission });
+  if (listed.kind === 'taskRun') {
+    startMissionTaskRun(context, posted.root, posted.mission, listed.name);
+  } else if (listed.kind === 'runnable') {
+    void startAction(context, posted.root, posted.mission, listed.name, listed.lines, { path: posted.mission });
+  }
+}
+
+/** The error notification a task run that could not be handed its assignments shows, for the mission at `mission`, with the cause. */
+export function taskRunNotStarted(mission: string, cause: string): string {
+  return `The task run of ${mission} was not started: ${cause}`;
+}
+
+/**
+ * Starts the task run of the mission at `mission`, in the project at `root`, as the action `recipe`,
+ * unless a run for that mission is going: every remaining task's assignment is resolved now, as its
+ * Remaining tasks row reads it, against the saved picks and kept auto-assign results
+ * `workspaceState` holds as it stands, the default, the harnesses' states, and their lists read
+ * afresh, and the mission's task commits the session's live read holds, and the whole set, with the
+ * default while it can be taken, is handed to one runner `loop` on its command line
+ * (`taskRunHanding`, `taskRunArguments`), nothing being read after it starts and no auto-assign
+ * starting with it. A task list that does not read, or settings that cannot be read, start nothing
+ * and are told in an error notification.
+ */
+function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mission: string, recipe: string): void {
+  if (refuseWhileRunning(mission)) {
+    return;
+  }
+  const tasks = current?.documents.get(mission)?.tasks;
+  if (current === undefined || tasks === undefined || tasks.state !== 'read') {
+    void vscode.window.showErrorMessage(taskRunNotStarted(mission, 'its task list could not be read.'));
+    return;
+  }
+  const settings = readAssignmentSettings(context, root);
+  if (settings.state === 'failed') {
+    void vscode.window.showErrorMessage(taskRunNotStarted(mission, `the assignments could not be read: ${settings.cause}`));
+    return;
+  }
+  const facts = assignmentFacts(context, settings, current.completions.get(mission));
+  startTaskRun(context, root, mission, recipe, taskRunArguments(mission, taskRunHanding(mission, tasks.remaining, facts)));
 }
 
 /**

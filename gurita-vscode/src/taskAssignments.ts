@@ -26,6 +26,13 @@
 // directory, each title with its committer date, read from `git log` run at the project root
 // (`readTaskCompletions`). This module imports nothing from `vscode` and reads no file: the
 // extension hands it the stores, the default, the harnesses' states and lists, and the commits.
+//
+// The task run is handed what this read gives when it starts, and nothing the extension holds is
+// read after (`taskRunHanding`, `taskRunArguments`): every remaining task's assignment with its
+// source, one `--task` group each on the runner's `loop` command line, and the default, one
+// `--default` group, the runner giving it to every title it finds with no group of its own, such as
+// a task added or split while it runs. A task with nothing left to fall to is handed no group, and
+// the default none while it is passed over, so the run stops before such a task.
 
 import { execFile } from 'node:child_process';
 import { KeptResults, SavedPick, SavedPicks, briefHash, keptResult, savedPick } from './assignmentStores';
@@ -108,6 +115,58 @@ export function taskAssignment(mission: string, task: RemainingTask, facts: Assi
 /** The assignment of every remaining task of the mission at `mission`, in the order `tasks` holds them, read against `facts`. */
 export function taskAssignments(mission: string, tasks: readonly RemainingTask[], facts: AssignmentFacts): TaskAssignment[] {
   return tasks.map((task) => taskAssignment(mission, task, facts));
+}
+
+/**
+ * What the task run is handed when it starts, resolved once: one assignment per remaining task
+ * that has one, by its title, in the task list's order, and the default the run gives every other
+ * title, left out while the default cannot be taken.
+ */
+export interface TaskRunHanding {
+  tasks: { title: string; assignment: SourcedAssignment }[];
+  defaultAssignment?: Assignment;
+}
+
+/**
+ * The hand-over of the task run of the mission at `mission` whose remaining tasks are `tasks`, read
+ * against `facts` at the moment the run starts: each task's assignment as `taskAssignment` reads it,
+ * its pick, else its kept auto-assign result, else the default, with its source, an unassigned task
+ * handed none, a title the list repeats handed once, as its first task reads; and the default
+ * standing while its harness is enabled and its lists hold its model and its effort, so that a task
+ * the run finds with nothing handed, an unassigned one or one added while it runs, stops it.
+ */
+export function taskRunHanding(mission: string, tasks: readonly RemainingTask[], facts: AssignmentFacts): TaskRunHanding {
+  const handed: TaskRunHanding['tasks'] = [];
+  for (const read of taskAssignments(mission, tasks, facts)) {
+    if (read.state === 'assigned' && !handed.some((each) => each.title === read.title)) {
+      handed.push({ title: read.title, assignment: { ...read.assignment } });
+    }
+  }
+  const standing = facts.defaultAssignment;
+  return {
+    tasks: handed,
+    ...(usable(standing, facts.states, facts.lists) ? { defaultAssignment: { harness: standing.harness, model: standing.model, effort: standing.effort } } : {}),
+  };
+}
+
+/**
+ * The runner's `loop` command with its arguments for the task run of the mission at `mission`,
+ * handed `handing`: `--mission` with the mission's path, one `--task TITLE HARNESS MODEL EFFORT
+ * SOURCE` group per task handed, in order, and one `--default HARNESS MODEL EFFORT` group while a
+ * default is handed, every value one argument of its own, as the runner's command line takes them.
+ */
+export function taskRunArguments(mission: string, handing: TaskRunHanding): string[] {
+  const tasks = handing.tasks.flatMap(({ title, assignment }) => [
+    '--task',
+    title,
+    assignment.harness,
+    assignment.model,
+    assignment.effort,
+    assignment.source,
+  ]);
+  const standing = handing.defaultAssignment;
+  const fallback = standing === undefined ? [] : ['--default', standing.harness, standing.model, standing.effort];
+  return ['loop', '--mission', mission, ...tasks, ...fallback];
 }
 
 /**

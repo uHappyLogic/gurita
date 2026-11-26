@@ -22,7 +22,10 @@ A click on a mission's row opens its page, where the work on that mission is don
 diagram fills the step to run next, the actions that fit that step run their recipes in a
 terminal with one click, and the question view walks the open questions one card at a time, each
 with its pick, its alternatives, and the buttons that discuss or answer it, beside the mission's
-remaining and completed tasks.
+remaining and completed tasks. Each remaining task shows the harness, model, and effort it runs
+under, picked by you or else your default, and **Execute tasks** starts the task run: one terminal
+that completes the remaining tasks one at a time, each in a session of its own under that
+assignment, and hands a task that stops to you in that task's own session.
 
 ## The Settings window
 

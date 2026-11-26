@@ -640,6 +640,57 @@ test("the button's label and hover text follow the selected variant, and a click
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Execute tasks', variant: 'Antigravity' });
 });
 
+test('Execute tasks posted as the task run is drawn as a recipe button on default with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
+  const page = loadPage();
+  const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
+  const taskRun = (variants: Choice[] = [{ name: 'default', own: false }], selected = 0): unknown => ({
+    kind: 'taskRun',
+    name: 'Execute tasks',
+    group: 'shipped',
+    description,
+    variants,
+    selected,
+  });
+  const live = (entry: unknown, running: string[] = []) => pageOf(mission(ALPHA, 'Alpha', { step: 'execute', recipes: { state: 'read', recipes: [entry] } }), running);
+  page.send(live(taskRun()));
+  const button = named(page, 'Execute tasks');
+  assert.deepStrictEqual(recipeParts(button), ['Execute tasks', 'default'], "the button reads its name and its one variant's name, as any recipe of one variant does");
+  assert.ok(button.has('recipe'), 'it takes the recipe buttons\' look');
+  assert.strictEqual(
+    button.title,
+    'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now',
+    'it runs no line of its own, so its hover text says what it starts',
+  );
+  assert.strictEqual(button.disabled, false);
+  const row = (page.root.all().find((each) => each.has('recipe-row')) as FakeElement).children as FakeElement[];
+  assert.deepStrictEqual(
+    row.map((child) => (child.has('recipe-description') ? ['description', child.textContent] : ['entry'])),
+    [['entry'], ['description', description]],
+    'its description stands to the right of the button',
+  );
+  const [entry] = recipeEntries(page);
+  assert.ok(entry.dropdown !== undefined, 'its dropdown stands beside it');
+  assert.deepStrictEqual(options(entry.dropdown), [['default', '0', true]], 'offering its one variant, no variant of its own to pick');
+  const before = page.posted.length;
+  button.click();
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Execute tasks', variant: 'default' }]);
+
+  // A variant joining it, selected, is drawn as the runnable entry the extension posts, its lines in its hover text.
+  page.send(
+    live({
+      ...(runnable('Execute tasks', 'shipped', ['echo project <path>'], [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }], 1) as object),
+      description,
+    }),
+  );
+  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks')), ['Execute tasks', 'Project chain', 'project']);
+  assert.strictEqual(named(page, 'Execute tasks').title, 'echo project <path>');
+  page.send(live(taskRun([{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }])));
+  assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['default', '0', true], ['Project chain (project)', '1', false]]);
+
+  page.send(live(taskRun(), [ALPHA]));
+  assert.strictEqual(named(page, 'Execute tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
+});
+
 test('no dropdown stands beside a fixed-name button posted with nothing, and the recipe dropdowns stay enabled while a run goes', () => {
   const page = loadPage();
   page.send(alphaPage([ALPHA]));

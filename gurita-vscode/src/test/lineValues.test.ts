@@ -16,6 +16,12 @@ function shippedRecipe(name: string): Recipe {
 
 const CLAUDE_LINE =
   'claude -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;';
+/**
+ * An interactive Claude Code line running `complete-all-tasks`, as a recipe of a person's own runs
+ * it by hand now that the shipped `Execute tasks` holds no line, its button starting the task run.
+ */
+const CLAUDE_INTERACTIVE_LINE =
+  'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive';
 const AGY_LINE =
   'agy -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions --model "gemini-4-argon" --effort medium;';
 const CODEX_LINE = 'codex exec "/gurita:review-mission-requirements --mission <path>" -m gpt-5.5;';
@@ -160,7 +166,7 @@ const CLAUDE_OFFER = { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', '
 /** The Codex lists a harness pick onto Codex rewrites with. */
 const CODEX_OFFER = { models: ['gpt-5.5', 'gpt-5.4'], efforts: ['high', 'medium', 'low'] };
 
-test('a harness pick rewrites a shipped claude line onto agy in both forms, keeping its prompt, taking the first model, and keeping an offered effort', () => {
+test('a harness pick rewrites a claude line onto agy in both forms, keeping its prompt, taking the first model, and keeping an offered effort', () => {
   const headless = shippedRecipe('First run').variants[0].lines[0];
   assert.strictEqual(headless, 'claude -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;');
   assert.strictEqual(
@@ -168,8 +174,7 @@ test('a harness pick rewrites a shipped claude line onto agy in both forms, keep
     'agy -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "gemini-4-argon" --effort medium;',
     'an effort the harness does not offer becomes its first listed effort',
   );
-  const interactive = shippedRecipe('Execute tasks').variants[0].lines[0];
-  assert.strictEqual(interactive, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive');
+  const interactive = CLAUDE_INTERACTIVE_LINE;
   assert.strictEqual(
     rewriteHarness(interactive, 'agy', AGY_OFFER),
     'agy -i "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "gemini-4-argon" --effort high; # interactive',
@@ -250,7 +255,7 @@ test('a harness pick onto Codex is offered on headless and interactive lines, an
   assert.deepStrictEqual(harnessChoices(AGY_LINE), ['claude', 'agy', 'codex']);
   assert.deepStrictEqual(harnessChoices(CODEX_LINE), ['claude', 'agy', 'codex'], 'a codex exec line without the effort override');
   assert.deepStrictEqual(harnessChoices(CODEX_EFFORT_LINE), ['claude', 'agy', 'codex']);
-  const interactive = shippedRecipe('Execute tasks').variants[0].lines[0];
+  const interactive = CLAUDE_INTERACTIVE_LINE;
   assert.deepStrictEqual(harnessChoices(interactive), ['claude', 'agy', 'codex'], 'an interactive line is offered Codex');
   assert.deepStrictEqual(harnessChoices(AGY_INTERACTIVE_LINE), ['claude', 'agy', 'codex']);
   assert.deepStrictEqual(harnessChoices(CODEX_INTERACTIVE_LINE), ['claude', 'agy', 'codex'], 'a bare codex line');
@@ -263,8 +268,7 @@ test('a harness pick onto Codex is offered on headless and interactive lines, an
 });
 
 test('an interactive claude or agy line switched to Codex becomes a bare codex line, its -i dropped and its # interactive mark kept', () => {
-  const interactive = shippedRecipe('Execute tasks').variants[0].lines[0];
-  assert.strictEqual(interactive, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive');
+  const interactive = CLAUDE_INTERACTIVE_LINE;
   const changed = rewriteHarness(interactive, 'codex', CODEX_OFFER) as string;
   assert.strictEqual(changed, CODEX_INTERACTIVE_LINE, 'no exec, the prompt single-quoted as $gurita:, the bypass flag, -m, and the override');
   assert.deepStrictEqual(readLine(changed), { harness: 'codex', model: 'gpt-5.5', effort: 'high' });
@@ -329,7 +333,7 @@ test('a bare interactive codex line switched back gives claude "…" or agy -i "
 });
 
 test('a switch of an interactive line to Codex refuses an empty model list and writes no effort override for an empty effort list', () => {
-  const interactive = shippedRecipe('Execute tasks').variants[0].lines[0];
+  const interactive = CLAUDE_INTERACTIVE_LINE;
   assert.throws(() => rewriteHarness(interactive, 'codex', { models: [], efforts: ['high'] }), /codex model list offers no model/);
   const bare = rewriteHarness(AGY_INTERACTIVE_LINE, 'codex', { models: ['gpt-5.5'], efforts: [] }) as string;
   assert.strictEqual(bare, "codex '$gurita:complete-all-tasks --mission <path>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-5.5\"; # interactive");
@@ -436,7 +440,7 @@ test('a switch to Codex refuses an empty model list and writes no effort overrid
   );
 });
 
-/** The Claude Desktop line the shipped interactive Execute tasks line rewrites onto. */
+/** The Claude Desktop line the interactive `complete-all-tasks` line rewrites onto. */
 const DESKTOP_LINE = 'claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive';
 
 test('a line opening with claude-desktop reads as a Claude Desktop line with its quoted prompt and skill, and carries no model or effort', () => {
@@ -469,7 +473,7 @@ test('claude-desktop is matched by exact equality, a word only like it naming no
 });
 
 test('an interactive claude line rewritten onto Claude Desktop keeps its prompt and its # interactive mark and drops --model, --effort, and the bypass flag', () => {
-  const interactive = shippedRecipe('Execute tasks').variants[0].lines[0];
+  const interactive = CLAUDE_INTERACTIVE_LINE;
   const changed = rewriteHarness(interactive, 'claude-desktop', CLAUDE_OFFER) as string;
   assert.strictEqual(changed, DESKTOP_LINE);
   assert.deepStrictEqual(readLine(changed), { harness: 'claude-desktop' });
@@ -701,9 +705,8 @@ test('every shipped line whose harness can be picked is rewritten to its other f
   }
   assert.ok(counts.claude >= 20 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
   assert.ok(counts.headless >= 30 && counts.interactive >= 18, JSON.stringify(counts));
-  const execute = shippedRecipe('Execute tasks').variants[0].lines[0];
   assert.strictEqual(
-    rewriteForm(execute, 'headless'),
+    rewriteForm(CLAUDE_INTERACTIVE_LINE, 'headless'),
     'claude -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;',
   );
   const codex = shippedRecipe('Single task with GPT-6-Luna High (Codex)').variants[0].lines[0];

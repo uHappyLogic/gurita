@@ -88,7 +88,11 @@
 // `project` beneath its name, carries that variant's lines as written in its
 // hover text, and starts that variant's chain for the page's mission when clicked, and a selected
 // variant holding a placeholder the extension does not know is shown as a non-runnable entry
-// naming it and its file. The five buttons on a mission's page outside the recipe list, which run a
+// naming it and its file. `Execute tasks` standing on its shipped variant, the task run, is drawn as
+// any recipe's button, its variant's name, `default` as shipped, beneath its name, with a hover text saying that it
+// starts the task run, every remaining task in a session of its own under the assignment its row
+// shows, since it runs no line of its own, and its click posts that variant as any button's does.
+// The five buttons on a mission's page outside the recipe list, which run a
 // recipe by its fixed name, take the recipe list's pick mechanics, as the extension posts them with
 // the mission: a dropdown beside each, drawn as its arrow alone, offers the variants the
 // button can run by their bare names and stands on the one selected, the one remembered for the
@@ -301,6 +305,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   type PageRecipe = PageChoices &
     (
       | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[] }
+      | { kind: 'taskRun'; name: string; group: RecipeGroup; description?: string }
       | { kind: 'unknown'; name: string; group: RecipeGroup; description?: string; lines: string[]; placeholders: string[]; file: string }
     );
 
@@ -432,6 +437,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const PROJECT_GROUP_HEADING = 'Project actions';
   /** The mark a variant of the project's recipe file carries beside its name, on a button and in a dropdown. */
   const PROJECT_VARIANT_MARK = 'project';
+  /** The hover text of the task run's button, `Execute tasks` on its shipped variant, which runs no line of its own. */
+  const TASK_RUN_HOVER =
+    'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now';
 
   const vscode = acquireVsCodeApi();
   const root = document.getElementById('root') as HTMLElement;
@@ -1276,13 +1284,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * A recipe's button: its name, then the selected variant's name, exactly as the variant is named,
-   * with the variant's lines as written in its hover text.
+   * with the variant's lines as written in its hover text, or, for the task run, which runs no line
+   * of its own, a hover text saying what it starts.
    */
-  function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
+  function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'taskRun' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
     const node = action('', 'recipe', busy, onClick);
     node.append(element('span', recipe.name, 'recipe-name'));
     appendVariantName(node, recipe.variants[recipe.selected]);
-    node.title = recipe.lines.join('\n');
+    node.title = recipe.kind === 'taskRun' ? TASK_RUN_HOVER : recipe.lines.join('\n');
     return node;
   }
 
@@ -1355,7 +1364,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const row = element('div', undefined, 'recipe-row');
       const variant = recipe.variants[recipe.selected]?.name;
       const item = element('span', undefined, 'recipe-entry');
-      if (recipe.kind === 'runnable') {
+      if (recipe.kind === 'runnable' || recipe.kind === 'taskRun') {
         item.append(
           recipeButton(recipe, busy, () => vscode.postMessage({ type: 'runRecipe', mission: mission.path, recipe: recipe.name, variant })),
         );

@@ -22,6 +22,8 @@ interface StubTerminal {
   shows: (boolean | undefined)[];
   /** The environment the terminal was created with, its session variables among it. */
   env?: Record<string, string>;
+  /** The directory the terminal's process starts in. */
+  cwd?: string;
 }
 
 const created: StubTerminal[] = [];
@@ -290,11 +292,12 @@ const stub = {
       }
       return panel;
     },
-    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal & { show(preserveFocus?: boolean): void } {
+    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string>; cwd?: string }): StubTerminal & { show(preserveFocus?: boolean): void } {
       const terminal = {
         name: options.name,
         args: [...(options.shellArgs ?? [])],
         env: options.env === undefined ? undefined : { ...options.env },
+        cwd: options.cwd,
         shows: [] as (boolean | undefined)[],
         show(preserveFocus?: boolean): void {
           terminal.shows.push(preserveFocus);
@@ -3439,6 +3442,191 @@ const ANSWERED = 'pkg/mission_answered/';
 const ISSUED = 'mission_issued/';
 const NOTED = 'pkg/mission_noted/';
 const BY_HAND = 'mission_by_hand/';
+
+const TASK_RUN_MISSION = 'pkg/mission_task_run/';
+
+test("a click on Execute tasks starts the task run: one runner loop for the mission at the project root, handed every remaining task's assignment, its pick, else its kept result, else the default, and the default, on its command line alone", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(TASK_RUN_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      // The extension's activation registers the listener that clears a run's note once its terminal closes.
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({ defaultAssignment: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' } }));
+    const briefs = {
+      'Picked Task': 'Picked by hand.',
+      'Auto Task': 'Auto-assigned on its live brief.',
+      'Picked Over Kept Task': 'Picked and auto-assigned both.',
+      'Changed Brief Task': 'The brief changed since its result.',
+      'Default Task': 'Neither picked nor auto-assigned.',
+    };
+    writeTasks(root, TASK_RUN_MISSION, briefs);
+    const storage = context.workspaceState;
+    const replaced = { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', source: 'default' } as const;
+    await savePick(storage, TASK_RUN_MISSION, makeSavedPick({ title: 'Picked Task', brief: briefs['Picked Task'] }, { harness: 'claude', model: 'fable', effort: 'xhigh' }, replaced, new Date()));
+    await savePick(
+      storage,
+      TASK_RUN_MISSION,
+      makeSavedPick({ title: 'Picked Over Kept Task', brief: briefs['Picked Over Kept Task'] }, { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, replaced, new Date()),
+    );
+    await keepResult(storage, TASK_RUN_MISSION, 'Picked Over Kept Task', makeKeptResult({ harness: 'claude', model: 'sonnet', effort: 'medium' }, briefs['Picked Over Kept Task']));
+    await keepResult(storage, TASK_RUN_MISSION, 'Auto Task', makeKeptResult({ harness: 'claude', model: 'opus', effort: 'xhigh' }, briefs['Auto Task']));
+    await keepResult(storage, TASK_RUN_MISSION, 'Changed Brief Task', makeKeptResult({ harness: 'claude', model: 'fable', effort: 'medium' }, 'The brief it was named for.'));
+
+    /** The runner as the stub's extension package holds it, which every run's terminal starts. */
+    const RUNNER = context.asAbsolutePath('runner.py');
+    const page = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
+    assert.strictEqual(page.step, 'execute');
+    const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
+    assert.deepStrictEqual(
+      (page.recipes as { recipes: unknown[] }).recipes,
+      [{ kind: 'taskRun', name: 'Execute tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0 }],
+      'the page filling execute tasks draws Execute tasks as the task run, with its description and no variant of its own to pick',
+    );
+    const rows = [
+      'Picked Task: claude fable xhigh by pick',
+      'Auto Task: claude opus xhigh by auto-assign',
+      'Picked Over Kept Task: codex gpt-6-luna high by pick',
+      'Changed Brief Task: antigravity claude-opus-5-5 high by default',
+      'Default Task: antigravity claude-opus-5-5 high by default',
+    ];
+    assert.deepStrictEqual(assignmentRows(page), rows);
+
+    const count = created.length;
+    notifications.length = 0;
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    const started = created.slice(count);
+    assert.strictEqual(started.length, 1, 'a click starts one runner for the mission, and no auto-assign beside it');
+    const [run] = started;
+    assert.strictEqual(run.name, `Gurita: Execute tasks (${TASK_RUN_MISSION})`);
+    assert.strictEqual(run.cwd, root, 'started at the project root, as every run is');
+    const handed = [
+      '--mission',
+      TASK_RUN_MISSION,
+      '--task', 'Picked Task', 'claude', 'fable', 'xhigh', 'pick',
+      '--task', 'Auto Task', 'claude', 'opus', 'xhigh', 'auto-assign',
+      '--task', 'Picked Over Kept Task', 'codex', 'gpt-6-luna', 'high', 'pick',
+      '--task', 'Changed Brief Task', 'antigravity', 'claude-opus-5-5', 'high', 'default',
+      '--task', 'Default Task', 'antigravity', 'claude-opus-5-5', 'high', 'default',
+      '--default', 'antigravity', 'claude-opus-5-5', 'high',
+    ];
+    assert.deepStrictEqual(
+      run.args,
+      [RUNNER, 'loop', '--close-when-finished', ...handed],
+      "the runner's loop is handed each task's assignment as its row reads it, in the list's order, with its source, and the default, the auto-close option set as for every run",
+    );
+    assert.deepStrictEqual(run.env, {}, 'every value reaches the runner on its command line, none in its environment');
+    assert.deepStrictEqual(notifications, []);
+
+    // A pick changed while the run is on counts for no running run: nothing more is read or started.
+    const from = openWindow(TASK_RUN_MISSION).posts.length;
+    await savePick(storage, TASK_RUN_MISSION, makeSavedPick({ title: 'Default Task', brief: briefs['Default Task'] }, { harness: 'claude', model: 'sonnet', effort: 'medium' }, replaced, new Date()));
+    await pane.assignmentsChanged(context);
+    await windowPosted(TASK_RUN_MISSION, 'page', from);
+    assert.strictEqual(created.length, count + 1, 'nothing is started for the changed pick');
+    assert.deepStrictEqual(run.args, [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    assert.strictEqual(created.length, count + 1, 'a second click while the run is going starts nothing');
+    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+    for (const listener of [...closeListeners]) {
+      listener(run);
+    }
+
+    // With auto-close off and the default's harness disabled: the default is not handed, and the tasks falling to it get no group.
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
+    fs.writeFileSync(
+      store,
+      JSON.stringify({ defaultAssignment: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' }, harnesses: { antigravity: { enabled: false } } }),
+    );
+    const disabled = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
+    assert.deepStrictEqual(assignmentRows(disabled), [
+      'Picked Task: claude fable xhigh by pick',
+      'Auto Task: claude opus xhigh by auto-assign',
+      'Picked Over Kept Task: codex gpt-6-luna high by pick',
+      'Changed Brief Task: unassigned',
+      'Default Task: claude sonnet medium by pick',
+    ]);
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    assert.strictEqual(created.length, count + 2);
+    const second = created[created.length - 1];
+    assert.deepStrictEqual(
+      second.args,
+      [
+        RUNNER,
+        'loop',
+        '--mission',
+        TASK_RUN_MISSION,
+        '--task', 'Picked Task', 'claude', 'fable', 'xhigh', 'pick',
+        '--task', 'Auto Task', 'claude', 'opus', 'xhigh', 'auto-assign',
+        '--task', 'Picked Over Kept Task', 'codex', 'gpt-6-luna', 'high', 'pick',
+        '--task', 'Default Task', 'claude', 'sonnet', 'medium', 'pick',
+      ],
+      'an unassigned task and the default passed over are handed nothing, so the run stops before that task',
+    );
+    for (const listener of [...closeListeners]) {
+      listener(second);
+    }
+
+    // A project variant joining Execute tasks by its heading is no task run: selected, it runs its lines as a chain.
+    fs.writeFileSync(store, JSON.stringify({}));
+    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Execute tasks\n#### Project chain\n```\necho project <path>\n```\n');
+    const joined = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
+    assert.deepStrictEqual(
+      ((joined.recipes as { recipes: { kind: string; variants: unknown[] }[] }).recipes).map((entry) => [entry.kind, entry.variants]),
+      [['taskRun', [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }]]],
+    );
+    const selected = await pageAfter({ type: 'selectVariant', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'Project chain' }, TASK_RUN_MISSION);
+    assert.strictEqual((selected.recipes as { recipes: { kind: string }[] }).recipes[0].kind, 'runnable');
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'Project chain' });
+    assert.strictEqual(created.length, count + 3);
+    const chain = created[created.length - 1];
+    assert.deepStrictEqual(chain.args.slice(0, 3), [RUNNER, 'chain', '--'], 'the project variant runs as a chain');
+    assert.deepStrictEqual(chain.env, { GURITA_PATH: TASK_RUN_MISSION });
+    for (const listener of [...closeListeners]) {
+      listener(chain);
+    }
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+test("a click on Execute tasks starts nothing and says why while the mission's task list does not read", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const mission = 'pkg/mission_task_run_unread/';
+    const root = project(mission);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(fakeHome, 'recipes.md') };
+    workspaceState.clear();
+    fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), '# TASKS TODO\n\n<<<<<<< HEAD\n## A Task\n\nOurs.\n=======\n## Another Task\n\nTheirs.\n>>>>>>> branch\n');
+    const page = await pageAfter({ type: 'refresh' }, mission);
+    assert.notStrictEqual((page.tasks as { state: string }).state, 'read', 'the task list holds a merge-conflict marker');
+    const listed = (page.recipes as { recipes: { name: string; kind: string }[] }).recipes.find((entry) => entry.name === 'Execute tasks');
+    assert.strictEqual(listed?.kind, 'taskRun', 'with no step chosen the page lists every recipe, the task run among them');
+    const count = created.length;
+    notifications.length = 0;
+    send({ type: 'runRecipe', mission, recipe: 'Execute tasks', variant: 'default' });
+    assert.strictEqual(created.length, count, 'no run starts');
+    assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(mission, 'its task list could not be read.')]);
+  } finally {
+    process.env.HOME = home;
+  }
+});
 
 test('the answer text, the goal, and the issue description are asked for in one input panel, an editor tab resolving on Run and starting nothing when cancelled or closed, while the scope and the note stay in input boxes', async () => {
   const home = process.env.HOME;

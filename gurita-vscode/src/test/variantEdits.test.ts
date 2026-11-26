@@ -7,6 +7,7 @@ import {
   Recipe,
   defaultVariant,
   isHeadless,
+  isTaskRun,
   mergeRecipes,
   overlayVariantStore,
   parseOwnRecipes,
@@ -560,6 +561,29 @@ test('only a claude or agy line carrying both --model and --effort gets model an
   }
 });
 
+test("the settings view lists Execute tasks with its task run, a shipped default of no line and no line editor, and a rename of it stays the task run, a duplicate not", () => {
+  withStore((file) => {
+    const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+    const listed = () => settingsRecipes(shipped, readVariantStore(file), file, []).find((recipe) => recipe.name === 'Execute tasks');
+    const read = () => byName(overlayVariantStore(shipped, readVariantStore(file), file), 'Execute tasks');
+    assert.deepStrictEqual(
+      listed()?.variants.map((variant) => [variant.name, variant.origin, variant.lines, variant.editors, variant.isDefault]),
+      [['default', 'shipped', [], [], true]],
+      'the recipe is listed as every recipe is, its one variant the task run, holding no line to edit',
+    );
+    renameVariant(file, shipped, 'Execute tasks', { name: 'default', origin: 'shipped' }, 'Task run');
+    const renamed = read();
+    assert.deepStrictEqual(renamed.variants.map((variant) => [variant.name, variantOrigin(variant)]), [['Task run', 'stored']]);
+    assert.ok(isTaskRun(renamed, renamed.variants[0]), 'the stored copy a rename makes stand in for it is still the task run');
+    duplicateVariant(file, shipped, 'Execute tasks', variantTarget(renamed.variants[0]), 'Copy');
+    const duplicated = read();
+    assert.deepStrictEqual(duplicated.variants.map((variant) => [variant.name, isTaskRun(duplicated, variant)]), [
+      ['Task run', true],
+      ['Copy', false],
+    ], 'a duplicate of it is no task run');
+  });
+});
+
 test("under Variants the harness dropdown offers each CLI headless and interactive on a variant's last line and headless alone on every earlier line, a single-task line picking a harness alone", () => {
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const both = ['headless', 'interactive'];
@@ -592,8 +616,6 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'Prepare and Execute tasks/Critical tasks/0 headless headless',
     'Prepare and Execute tasks/Critical tasks/1 headless headless',
     'Prepare and Execute tasks/Critical tasks/2 interactive headless+interactive',
-    'Execute tasks/Normal difficulty/0 interactive headless+interactive',
-    'Execute tasks/Critical tasks/0 interactive headless+interactive',
     'Finish mission/default/0 headless headless+interactive',
     'discuss-open-question/default/0 interactive headless+interactive',
     'discuss-mission-goal/default/0 interactive headless+interactive',
@@ -636,10 +658,10 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
       ['custom 1', 'stored', ['claude "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']],
     ], 'the shipped variant stays listed, the interactive line stored as custom 1');
     assert.strictEqual(byName(read(), 'Finish mission').variants[1].lines.length, 1, 'custom 1 is still a variant of one line');
-    // Execute tasks' interactive line made headless on Antigravity.
-    replaceLineHarness(file, shipped, 'Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 0, 'agy', agy, 'headless');
-    assert.deepStrictEqual(byName(read(), 'Execute tasks').variants[2].lines, [
-      'agy -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
+    // discuss-new-task's interactive line made headless on Antigravity.
+    replaceLineHarness(file, shipped, 'discuss-new-task', shippedDefault, 0, 'agy', agy, 'headless');
+    assert.deepStrictEqual(byName(read(), 'discuss-new-task').variants[1].lines, [
+      'agy -p "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
     ]);
     // First run's interactive last line made headless on Codex, and its headless first line moved onto Antigravity, staying headless.
     replaceLineHarness(file, shipped, 'First run', shippedDefault, 3, 'codex', codex, 'headless');
@@ -660,7 +682,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     assert.strictEqual(byName(read(), 'First run').variants[1].lines[3], shipped[0].variants[0].lines[3], 'the round trip gives the shipped line');
     assert.deepStrictEqual(
       readVariantStore(file).variants.map((each) => [each.recipe, each.name]),
-      [['Finish mission', 'custom 1'], ['Execute tasks', 'custom 1'], ['First run', 'custom 1']],
+      [['Finish mission', 'custom 1'], ['discuss-new-task', 'custom 1'], ['First run', 'custom 1']],
     );
     const before = fs.readFileSync(file, 'utf8');
     refused(() => replaceLineHarness(file, shipped, 'First run', shippedDefault, 0, 'claude', claude, 'interactive'), /cannot be made interactive: only a variant's last line can/);
@@ -674,7 +696,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
       /keeps its form: a single-task line picks a harness alone/,
     );
     refused(
-      () => replaceLineHarness(file, shipped, 'Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
+      () => replaceLineHarness(file, shipped, 'discuss-new-task', shippedDefault, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
       /Claude Desktop takes the interactive form alone/,
     );
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
@@ -724,8 +746,6 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'Prepare tasks/default/1',
     'Prepare and Execute tasks/Normal difficulty/2',
     'Prepare and Execute tasks/Critical tasks/2',
-    'Execute tasks/Normal difficulty/0',
-    'Execute tasks/Critical tasks/0',
     'Finish mission/default/0',
     'discuss-open-question/default/0',
     'discuss-mission-goal/default/0',
@@ -765,9 +785,9 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
 
 test('outside a local macOS window no line editor offers Claude Desktop, a line already on it staying listed as its text', () => {
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
-  const desktop = 'claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive';
+  const desktop = 'claude-desktop "/gurita:finish-mission --mission <path>"; # interactive';
   const store = parseVariantStore(
-    JSON.stringify({ variants: [{ recipe: 'Execute tasks', name: 'custom 1', from: { name: 'Normal difficulty', origin: 'shipped' }, lines: [desktop] }] }),
+    JSON.stringify({ variants: [{ recipe: 'Finish mission', name: 'custom 1', from: { name: 'default', origin: 'shipped' }, lines: [desktop] }] }),
     '/home/x/.gurita/variants.json',
   );
   const offered = (desktopOffered: boolean) =>
@@ -776,14 +796,13 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
         variant.editors.flatMap((editor, index) => (editor?.harnesses?.includes('claude-desktop') ? [`${recipe.name}/${variant.name}/${index}`] : [])),
       ),
     );
-  assert.strictEqual(offered(true).length, 17, "offered, the last lines of the five chains' variants and of the twelve one-line variants offer it");
+  assert.strictEqual(offered(true).length, 15, "offered, the last lines of the five chains' variants and of the ten one-line variants offer it");
   assert.deepStrictEqual(offered(false), [], 'not offered, no line editor offers it');
-  const execute = settingsRecipes(shipped, store, '/home/x/.gurita/variants.json', [], false).find((recipe) => recipe.name === 'Execute tasks');
+  const finish = settingsRecipes(shipped, store, '/home/x/.gurita/variants.json', [], false).find((recipe) => recipe.name === 'Finish mission');
   assert.deepStrictEqual(
-    execute?.variants.map((variant) => [variant.name, variant.editors[0]?.harnesses ?? null]),
+    finish?.variants.map((variant) => [variant.name, variant.editors[0]?.harnesses ?? null]),
     [
-      ['Normal difficulty', ['claude', 'antigravity', 'codex']],
-      ['Critical tasks', ['claude', 'antigravity', 'codex']],
+      ['default', ['claude', 'antigravity', 'codex']],
       ['custom 1', null],
     ],
     'the three CLIs are still offered, and a stored Desktop line is shown as its text',
@@ -795,17 +814,16 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
     const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
     const none = { models: [], efforts: [] };
     const read = (): Recipe[] => overlayVariantStore(shipped, readVariantStore(file), file);
-    replaceLineHarness(file, shipped, 'Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 0, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'discuss-new-task', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
     replaceLineHarness(file, shipped, 'discuss-open-question', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
-    const execute = byName(read(), 'Execute tasks').variants;
-    assert.deepStrictEqual(execute.map((each) => [each.name, variantOrigin(each)]), [
-      ['Normal difficulty', 'shipped'],
-      ['Critical tasks', 'shipped'],
+    const task = byName(read(), 'discuss-new-task').variants;
+    assert.deepStrictEqual(task.map((each) => [each.name, variantOrigin(each)]), [
+      ['default', 'shipped'],
       ['custom 1', 'stored'],
-    ], 'the shipped variants stay listed, the pick added as custom 1');
-    assert.deepStrictEqual(execute[2].lines, ['claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive']);
-    assert.deepStrictEqual(execute[2].from, { name: 'Normal difficulty', origin: 'shipped' });
-    assert.strictEqual(execute[2].lines.length, 1, 'the custom variant is still a variant of one line');
+    ], 'the shipped variant stays listed, the pick added as custom 1');
+    assert.deepStrictEqual(task[1].lines, ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']);
+    assert.deepStrictEqual(task[1].from, { name: 'default', origin: 'shipped' });
+    assert.strictEqual(task[1].lines.length, 1, 'the custom variant is still a variant of one line');
     assert.deepStrictEqual(byName(read(), 'discuss-open-question').variants.map((each) => [each.name, each.lines]), [
       ['default', ['claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive']],
       ['custom 1', ['claude-desktop "/gurita:discuss-open-question --mission <path> <Short Title>. <note>"; # interactive']],
@@ -813,7 +831,7 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
     assert.deepStrictEqual(
       readVariantStore(file).variants.map((each) => [each.recipe, each.name, each.lines]),
       [
-        ['Execute tasks', 'custom 1', ['claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive']],
+        ['discuss-new-task', 'custom 1', ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']],
         ['discuss-open-question', 'custom 1', ['claude-desktop "/gurita:discuss-open-question --mission <path> <Short Title>. <note>"; # interactive']],
       ],
       'the rewritten lines are stored in the variant store',

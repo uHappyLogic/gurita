@@ -7,7 +7,17 @@ import * as path from 'node:path';
 import { WorkspaceStorage, briefHash, keepResult, makeKeptResult, makeSavedPick, savePick, storedKeptResults, storedSavedPicks } from '../assignmentStores';
 import { Assignment, SHIPPED_DEFAULT } from '../defaultAssignment';
 import { HarnessLists, HarnessStates } from '../harnessSettings';
-import { AssignmentFacts, TaskAssignment, TaskCompletion, parseTaskCompletions, readTaskCompletions, taskAssignment, taskAssignments } from '../taskAssignments';
+import {
+  AssignmentFacts,
+  TaskAssignment,
+  TaskCompletion,
+  parseTaskCompletions,
+  readTaskCompletions,
+  taskAssignment,
+  taskAssignments,
+  taskRunArguments,
+  taskRunHanding,
+} from '../taskAssignments';
 
 // The read that gives every remaining task of a mission its assignment, in one order, saved pick,
 // then kept auto-assign result, then the default, read over fixture stores kept in a stand-in for
@@ -343,4 +353,45 @@ test('the task completions read as undefined where git cannot be read', async ()
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-assignments-')));
   assert.strictEqual(await readTaskCompletions(root, MISSION), undefined);
   assert.strictEqual(await readTaskCompletions(root, MISSION, path.join(root, 'no-such-git')), undefined);
+});
+
+test("the task run is handed every remaining task's assignment with its source, in the list's order, and the default standing", async () => {
+  const storage = new Storage();
+  await pickOn(storage, FIRST);
+  await resultOn(storage, FIRST, { harness: 'claude', model: 'sonnet', effort: 'medium' });
+  await resultOn(storage, SECOND);
+  const handing = taskRunHanding(MISSION, [FIRST, SECOND, THIRD], facts(storage, { defaultAssignment: { harness: 'claude', model: 'fable', effort: 'xhigh' } }));
+  assert.deepStrictEqual(handing, {
+    tasks: [
+      { title: FIRST.title, assignment: { ...PICKED, source: 'pick' } },
+      { title: SECOND.title, assignment: { ...NAMED, source: 'auto-assign' } },
+      { title: THIRD.title, assignment: { harness: 'claude', model: 'fable', effort: 'xhigh', source: 'default' } },
+    ],
+    defaultAssignment: { harness: 'claude', model: 'fable', effort: 'xhigh' },
+  });
+  assert.deepStrictEqual(taskRunArguments(MISSION, handing), [
+    'loop',
+    '--mission',
+    MISSION,
+    '--task', FIRST.title, 'codex', 'gpt-6-luna', 'high', 'pick',
+    '--task', SECOND.title, 'antigravity', 'claude-opus-5-5', 'high', 'auto-assign',
+    '--task', THIRD.title, 'claude', 'fable', 'xhigh', 'default',
+    '--default', 'claude', 'fable', 'xhigh',
+  ], 'one --task group of five per task, each value an argument of its own, then one --default group');
+});
+
+test('a task with nothing left to fall to is handed no group, the default none while it is passed over, and a repeated title once', async () => {
+  const storage = new Storage();
+  await pickOn(storage, FIRST);
+  const disabled: HarnessStates = { ...ENABLED, claude: false };
+  const handing = taskRunHanding(MISSION, [FIRST, SECOND, { ...FIRST, brief: 'A second section of the same title.' }], facts(storage, { states: disabled }));
+  assert.deepStrictEqual(handing, { tasks: [{ title: FIRST.title, assignment: { ...PICKED, source: 'pick' } }] }, "the shipped default's harness disabled: SECOND unassigned, and no default");
+  assert.deepStrictEqual(taskRunArguments(MISSION, handing), ['loop', '--mission', MISSION, '--task', FIRST.title, 'codex', 'gpt-6-luna', 'high', 'pick']);
+  const unlisted = taskRunHanding(MISSION, [SECOND], facts(storage, { defaultAssignment: { harness: 'claude', model: 'haiku', effort: 'high' } }));
+  assert.deepStrictEqual(unlisted, { tasks: [] }, 'a default whose model the list no longer holds is passed over');
+  assert.deepStrictEqual(taskRunArguments(MISSION, unlisted), ['loop', '--mission', MISSION]);
+  assert.deepStrictEqual(taskRunArguments(MISSION, taskRunHanding(MISSION, [], facts(storage))), ['loop', '--mission', MISSION, '--default', 'claude', 'opus', 'high'], 'no remaining task: the default alone');
+  const before = storage.snapshot();
+  taskRunHanding(MISSION, [FIRST, SECOND], facts(storage, { states: disabled }));
+  assert.strictEqual(storage.snapshot(), before, 'the hand-over writes nothing');
 });

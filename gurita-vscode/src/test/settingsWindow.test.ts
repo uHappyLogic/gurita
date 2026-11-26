@@ -1003,18 +1003,18 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
     );
     assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Execute tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, 'the pick is posted to the window');
     const stored = JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[];
     assert.deepStrictEqual(
-      stored.filter((each) => each.recipe === 'Execute tasks').map((each) => [each.name, each.lines]),
-      [['custom 1', ['claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive']]],
+      stored.filter((each) => each.recipe === 'discuss-new-task').map((each) => [each.name, each.lines]),
+      [['custom 1', ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']]],
       'the rewritten line is stored as custom 1 in the variant store',
     );
     const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; lines: string[] }[] }[] }).recipes.find(
-      (each) => each.name === 'Execute tasks',
+      (each) => each.name === 'discuss-new-task',
     );
-    assert.deepStrictEqual(listed?.variants.map((each) => each.name), ['Normal difficulty', 'Critical tasks', 'custom 1'], 'the shipped variant stays listed beside its custom');
+    assert.deepStrictEqual(listed?.variants.map((each) => each.name), ['default', 'custom 1'], 'the shipped variant stays listed beside its custom');
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, "the pick on Finish mission's headless line is posted to the window");
@@ -1112,7 +1112,7 @@ test('outside a local macOS window the window is told Claude Desktop is not offe
     sendSettings({ type: 'ready' });
     await until(() => postedOf(window, 'workspace', from).length > 0 && postedOf(window, 'variants', from).length > 0, 'the ready message is answered');
     assert.strictEqual(postedOf(window, 'workspace', from)[0].desktopOffered, true, 'a local macOS window is told it is offered');
-    assert.ok(desktopEditors(from).includes('Execute tasks/Normal difficulty'), 'and its line editors offer it');
+    assert.ok(desktopEditors(from).includes('discuss-new-task/default'), 'and its line editors offer it');
     for (const [platform, remoteName] of [
       ['linux', undefined],
       ['linux', 'wsl'],
@@ -1127,7 +1127,7 @@ test('outside a local macOS window the window is told Claude Desktop is not offe
       assert.deepStrictEqual(postedOf(window, 'workspace', from), [{ type: 'workspace', folderOpen: true, desktopOffered: false }], `${where} the window is told it is not offered`);
       assert.deepStrictEqual(desktopEditors(from), [], `${where} no line editor offers it`);
       from = window.posted.length;
-      sendSettings({ type: 'replaceLineHarness', recipe: 'Execute tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
+      sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
       await new Promise((resolve) => setTimeout(resolve, 200));
       assert.strictEqual(fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined, kept, `${where} a pick of it writes nothing`);
       assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');

@@ -26,7 +26,9 @@ import {
   Recipe,
   STAGE_NAMES,
   stageRecipes,
+  TASK_RUN_RECIPE,
   Variant,
+  isTaskRun,
   variantOrigin,
 } from '../recipes';
 import { parseVariantStore } from '../variantStore';
@@ -574,46 +576,148 @@ test('every shipped chain carries one description line, and no other shipped rec
   assert.ok(page.every((entry) => entry.description === byName(recipes, entry.name).description), 'each chain reaches the page with its description');
 });
 
-test('no shipped execute variant holds a derive-tasks line, each holding its complete-all-tasks line alone', () => {
-  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+test('the shipped Execute tasks keeps its name, its execute tasks stage, and its description and holds no line, its one variant default being the task run', () => {
+  const text = fs.readFileSync(SHIPPED_RECIPES, 'utf8');
+  const recipes = parseShippedRecipes(text, SHIPPED_RECIPES);
   const execute = recipes.filter((recipe) => recipe.stage === 'execute');
-  assert.deepStrictEqual(execute.map((recipe) => recipe.name), ['Execute tasks']);
-  for (const recipe of execute) {
-    for (const variant of recipe.variants) {
-      const lines = variant.lines;
-      assert.ok(!lines.some((line) => line.includes('gurita:derive-tasks')), `${recipe.name} / ${variant.name}`);
-      assert.strictEqual(lines.length, 1, `${recipe.name} / ${variant.name}`);
-      assert.ok(lines[0].includes('/gurita:complete-all-tasks --mission <path>"'), `${recipe.name} / ${variant.name}`);
-    }
-  }
-  assert.deepStrictEqual(
-    byName(recipes, 'Execute tasks').variants.map((variant) => [variant.name, variant.lines]),
-    [
-      ['Normal difficulty', ['claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']],
-      [
-        'Critical tasks',
-        ['claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive'],
-      ],
-    ],
-    'one execution recipe, its two variants named without a harness, the opus line at high and at xhigh',
+  assert.deepStrictEqual(execute.map((recipe) => recipe.name), [TASK_RUN_RECIPE], 'one recipe runs the execute tasks step, named Execute tasks');
+  const recipe = byName(recipes, 'Execute tasks');
+  assert.strictEqual(recipe.group, 'shipped');
+  assert.strictEqual(
+    recipe.description,
+    'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.',
+    'its description slot beside the button stays, saying what the task run does',
   );
+  assert.deepStrictEqual(
+    recipe.variants.map((variant) => [variant.name, variant.lines, variantOrigin(variant)]),
+    [['default', [], 'shipped']],
+    'Normal difficulty and Critical tasks are gone, so the recipe has no variant of its own to pick: its one variant, default, holds no line',
+  );
+  assert.ok(isTaskRun(recipe, recipe.variants[0]), 'that variant is the task run');
+  const block = text.slice(text.indexOf('### Execute tasks\n'), text.indexOf('\n### ', text.indexOf('### Execute tasks\n') + 1));
+  assert.ok(!block.includes('```') && !block.includes('####'), `the recipe holds no fenced block and no #### sub-heading: ${block}`);
+  assert.ok(!block.includes('complete-all-tasks'), 'and no complete-all-tasks line');
   for (const retired of ['Execute tasks of normal difficulty', 'Execute tasks (critical tasks)']) {
-    assert.ok(!recipes.some((recipe) => recipe.name.startsWith(retired)), retired);
+    assert.ok(!recipes.some((each) => each.name.startsWith(retired)), retired);
   }
+  assert.ok(
+    !recipes.some((each) => each.name !== 'Prepare and Execute tasks' && each.variants.some((variant) => variant.name === 'Normal difficulty' || variant.name === 'Critical tasks')),
+    'no other shipped recipe holds the retired variants',
+  );
 });
 
-test('Prepare and Execute tasks declares derive tasks, each variant the two Prepare tasks lines followed by that Execute tasks variant\'s line', () => {
+test('the task run is the shipped Execute tasks variant of no line, or the stored copy a rename makes stand in for it, never a project, own, or other stored variant joining it nor a variant of another recipe', () => {
+  const shippedText = `## Recipes\n\n### ${TASK_RUN_RECIPE}\nStage: execute tasks\nDescription: Run them.\n\n### Finish mission\nStage: finish\n\n### Lined\n\`\`\`\necho <path>\n\`\`\`\n`;
+  const shippedList = parseShippedRecipes(shippedText, SHIPPED);
+  assert.ok(isTaskRun(byName(shippedList, TASK_RUN_RECIPE), byName(shippedList, TASK_RUN_RECIPE).variants[0]));
+  assert.ok(!isTaskRun(byName(shippedList, 'Finish mission'), byName(shippedList, 'Finish mission').variants[0]), "another recipe's variant of no line is none");
+  const withLines = parseShippedRecipes(`## Recipes\n\n### ${TASK_RUN_RECIPE}\n\`\`\`\necho <path>\n\`\`\`\n`, SHIPPED);
+  assert.ok(!isTaskRun(withLines[0], withLines[0].variants[0]), 'a shipped variant holding a line is none');
+  const project = parseProjectRecipes(`### ${TASK_RUN_RECIPE}\n#### Project chain\n\`\`\`\necho project <path>\n\`\`\`\n#### Project empty\n`, '/p/gurita_recipes.md');
+  const ownList = parseOwnRecipes(`### ${TASK_RUN_RECIPE}\n#### Mine\n\`\`\`\necho mine <path>\n\`\`\`\n#### Own empty\n`, OWN);
+  const merged = mergeRecipes(shippedList, ownList, project);
+  const joined = byName(merged, TASK_RUN_RECIPE);
+  assert.deepStrictEqual(
+    joined.variants.map((variant) => [variant.name, variantOrigin(variant), isTaskRun(joined, variant)]),
+    [
+      ['default', 'shipped', true],
+      ['Project chain', 'project', false],
+      ['Project empty', 'project', false],
+      ['Mine', 'own', false],
+      ['Own empty', 'own', false],
+    ],
+    'a project or own variant joining the recipe by its heading is no task run, one of no line included',
+  );
+  const file = '/home/someone/.gurita/variants.json';
+  const store = parseVariantStore(JSON.stringify({ variants: [{ recipe: TASK_RUN_RECIPE, name: 'Stored', lines: [], from: { name: 'default', origin: 'shipped' } }] }), file);
+  const overlaid = byName(overlayVariantStore(merged, store, file), TASK_RUN_RECIPE);
+  assert.ok(!isTaskRun(overlaid, overlaid.variants[overlaid.variants.length - 1]), 'nor is a stored duplicate of it');
+  const renamedStore = parseVariantStore(
+    JSON.stringify({
+      variants: [
+        { recipe: TASK_RUN_RECIPE, name: 'Task run', lines: [], copies: { name: 'default', origin: 'shipped' } },
+        { recipe: TASK_RUN_RECIPE, name: 'Old copy', lines: ['echo old <path>'], copies: { name: 'Normal difficulty', origin: 'shipped' } },
+      ],
+    }),
+    file,
+  );
+  const renamed = byName(overlayVariantStore(shippedList, renamedStore, file), TASK_RUN_RECIPE);
+  assert.deepStrictEqual(
+    renamed.variants.map((variant) => [variant.name, variantOrigin(variant), isTaskRun(renamed, variant)]),
+    [
+      ['Task run', 'stored', true],
+      ['Old copy', 'stored', false],
+    ],
+    'the copy a rename makes stand in for the shipped variant is the task run, and a stored copy of a retired variant, holding its lines, is not',
+  );
+  assert.deepStrictEqual(
+    pageRecipes(stageRecipes([renamed], 'execute'), ['path']).map((entry) => [entry.kind, entry.variants.map((choice) => choice.name)]),
+    [['taskRun', ['Task run', 'Old copy']]],
+    'a page draws the renamed task run under its new name',
+  );
+  const alone = parseOwnRecipes(`### ${TASK_RUN_RECIPE}\nStage: execute tasks\n`, OWN);
+  assert.ok(!isTaskRun(alone[0], alone[0].variants[0]), 'nor an own recipe of the name the shipped file does not hold');
+});
+
+test('a mission page draws the task run as an entry of its own kind, its dropdown offering default and the variants joining it, each joined one drawn and run as a chain', () => {
+  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const description = byName(recipes, 'Execute tasks').description;
+  assert.deepStrictEqual(
+    pageRecipes(stageRecipes(recipes, 'execute'), ['path']),
+    [{ kind: 'taskRun', name: 'Execute tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0 }],
+    'a page filling execute tasks lists Execute tasks alone, as the task run, holding no line, on its one variant default',
+  );
+  const project = parseProjectRecipes('### Execute tasks\n#### Project chain\n```\necho project <path>\n```\n', '/p/gurita_recipes.md');
+  const ownList = parseOwnRecipes('### Execute tasks\nStage: finish\n#### Mine\n```\nclaude "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high; # interactive\n```\n', OWN);
+  const merged = mergeRecipes(recipes, ownList, project);
+  const page = (remembered?: string) =>
+    pageRecipes(stageRecipes(merged, 'execute'), ['path'], new Map(remembered === undefined ? [] : [['Execute tasks', remembered]]));
+  const choices = [
+    { name: 'default', own: false },
+    { name: 'Project chain', own: false, project: true },
+    { name: 'Mine', own: true },
+  ];
+  assert.deepStrictEqual(
+    page(),
+    [{ kind: 'taskRun', name: 'Execute tasks', group: 'shipped', description, variants: choices, selected: 0 }],
+    'the joined recipe keeps the shipped stage and description and stands on the task run by default',
+  );
+  assert.deepStrictEqual(
+    page('Mine'),
+    [
+      {
+        kind: 'runnable',
+        name: 'Execute tasks',
+        group: 'shipped',
+        description,
+        lines: ['claude "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high; # interactive'],
+        variants: choices,
+        selected: 2,
+      },
+    ],
+    'an own variant joining it by its heading is drawn as any variant, its lines run as a chain and not as a task run',
+  );
+  assert.strictEqual(page('Project chain')[0].kind, 'runnable', "and so is the project's");
+  assert.deepStrictEqual(
+    pageRecipes(stageRecipes(recipes, 'execute'), ['path'], new Map([['Execute tasks', 'Normal difficulty']]))[0].variants,
+    [{ name: 'default', own: false }],
+    'a selection remembered under a retired variant name stands on the task run',
+  );
+});
+
+test('Prepare and Execute tasks declares derive tasks, each variant the two Prepare tasks lines followed by its complete-all-tasks line', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const recipe = byName(recipes, 'Prepare and Execute tasks');
   assert.strictEqual(recipe.stage, 'derive');
   const prepare = byName(recipes, 'Prepare tasks').variants[0].lines;
   assert.strictEqual(prepare.length, 2);
-  const execute = byName(recipes, 'Execute tasks').variants;
   assert.deepStrictEqual(
     recipe.variants.map((variant) => [variant.name, variant.lines]),
-    execute.map((variant) => [variant.name, [...prepare, ...variant.lines]]),
+    [
+      ['Normal difficulty', [...prepare, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']],
+      ['Critical tasks', [...prepare, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive']],
+    ],
   );
-  assert.deepStrictEqual(recipe.variants.map((variant) => variant.name), ['Normal difficulty', 'Critical tasks']);
 });
 
 test('First run, Prepare tasks, and Finish mission are each one block with no `####`, Approve all standing recommendations and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped chain or button variant holds a line run on Antigravity or Codex', () => {
@@ -683,7 +787,7 @@ test('a stored copy of a shipped variant the file no longer holds stays listed a
   );
   assert.deepStrictEqual(
     byName(overlaid, 'Execute tasks').variants.map((variant) => variant.name),
-    ['Normal difficulty', 'Critical tasks'],
+    ['default'],
     'a hiding record of a removed variant hides nothing that stands',
   );
 });

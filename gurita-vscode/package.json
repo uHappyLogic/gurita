@@ -177,7 +177,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Close a run's terminal by itself once the run finishes: a chain that ran all its lines prints its report and exits without waiting for a keypress. A run that stopped still waits for a keypress. Turned off, every run's terminal waits for a keypress."
+          "markdownDescription": "Close a run's terminal by itself once the run finishes: a chain that ran all its lines, or the task run `Execute tasks` starts once no task remains, prints its report and exits without waiting for a keypress. A run that stopped, such as a task run stopped at a task, still waits for a keypress. Turned off, every run's terminal waits for a keypress."
         }
       }
     }
