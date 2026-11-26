@@ -92,5 +92,9 @@ The plugin's criterion stays the only test of what `finish-mission` records: cha
 
 `core/shared/complete-procedure.md` gains an explicit step for a project whose context file directs that lasting knowledge is written in the same change that makes it true: the task writes the knowledge its own change makes true into the documents the project directs, and those paths go into its running list and so into its `Task-completion:` commit like any other touched file. `finish-mission` keeps its lasting-changes step but records only the lasting changes the directed documents do not already hold, judged by reading them as they stand at the finish. A project stating no timing direction keeps today's finish-only recording.
 
+### Checking the new behaviour
+
+The mission adds host-suite coverage of both halves of the new behaviour, each against a seeded repository whose context file states placement and reading rules. One test drives a finish and asserts from the git log that the `Mission-finish:` commit edits the directed document and not the context file. The other runs a task completion and asserts from the tool-call records that the directed document was read. The case of a project stating no rules is left to the existing checks, and no test of the skills' wording is added.
+
 ## Out of Scope
 
