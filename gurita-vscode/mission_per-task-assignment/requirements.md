@@ -72,5 +72,9 @@ The task run sets no limit on how long a task's headless session may run, and no
 
 The looped recipe kind leaves the extension and its runner whole in this mission. The slot line `<single-task line>` goes, and with it the `looped` flag of `src/recipes.ts`, the preview a click shows with its **Start run** and its one-run override, the preview handling in `src/pane.ts` and `src/webview/page.ts`, `src/loop.ts`, the runner's `preview` subcommand, and `loop`'s `--override` and its slot-line form. Their tests and every mention of them go too: in `USAGE.md`, the listing `README.md`, the description of the `gurita.autoCloseFinishedRuns` setting, the root `CLAUDE.md` description of `gurita-vscode/`, and the `Execute tasks one at a time` recipe of `snippets/GURITA_USAGE.md`. The shipped task run is the only way to run tasks one session each, its preview is the **Remaining tasks** list, and its one override is the saved pick. Lines of a person's own run in every task's session are given up.
 
+### Execute tasks recipe
+
+The shipped task run is what the `Execute tasks` button starts: it keeps the name, the place at the execute-tasks step (`Stage: execute tasks`), and the description slot beside the button on a mission page. The two interactive variants, `Normal difficulty` and `Critical tasks`, leave `gurita-vscode/shipped_recipes.md`, so the recipe has no variants of its own to pick in its dropdown. The `complete-all-tasks` skill stays in the plugin, for a person to run by hand or to put in a recipe of their own, in `gurita_recipes.md` or their own recipe file.
+
 ## Out of Scope
 
