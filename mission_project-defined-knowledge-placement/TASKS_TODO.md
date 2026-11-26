@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Discussion Skills Follow Directed Reads
-
-In `core/skills/discuss-mission-goal/SKILL.md`, `core/skills/discuss-new-task/SKILL.md`, and `core/skills/ask-in-mission-context/SKILL.md`, keep each read of the context file word for word and add, right after it and as a fixed step of the skill's context gathering, a reference to the shared directed-read procedure with the area the skill passes: the part of the project the proposed goal and its placement reach, the system the issue touches, and the area the question concerns, none of the three giving a missing or unreadable directed document any wording of its own. The `core/skills/README.md` rule naming the context file's readers is brought to name all six and the directed read they follow, within that node's 12,000 bytes. Verified by the diff leaving each existing read's wording unchanged, by reading the additions against the `Other context-reading skills` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Tasks Record Lasting Knowledge Where Directed
 
 Give `core/shared/complete-procedure.md` an explicit step for a project whose context file directs that lasting knowledge is written in the same change that makes it true: the task writes the knowledge its own change makes true into the documents the project directs, and those paths go into its running list and so into its `Task-completion:` commit like any other touched file. A project whose context file states no such timing direction, recognised as the `Recognising project directions` decision states, keeps today's finish-only recording. Verified by reading the step against the `Recording by tasks or finish` decision, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
