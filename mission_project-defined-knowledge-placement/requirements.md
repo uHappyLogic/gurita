@@ -88,5 +88,9 @@ A project's author learns of the feature from the user documentation alone. The 
 
 The plugin's criterion stays the only test of what `finish-mission` records: changes that affect how future missions are worked (new tools, working conventions, documentation locations, structural changes). The ban on a mission history section and accomplishment bullets stays fixed as well. What the project's context file says its knowledge documents hold is used only to choose where each such change is written, never to widen or narrow what counts as lasting.
 
+### Recording by tasks or finish
+
+`core/shared/complete-procedure.md` gains an explicit step for a project whose context file directs that lasting knowledge is written in the same change that makes it true: the task writes the knowledge its own change makes true into the documents the project directs, and those paths go into its running list and so into its `Task-completion:` commit like any other touched file. `finish-mission` keeps its lasting-changes step but records only the lasting changes the directed documents do not already hold, judged by reading them as they stand at the finish. A project stating no timing direction keeps today's finish-only recording.
+
 ## Out of Scope
 
