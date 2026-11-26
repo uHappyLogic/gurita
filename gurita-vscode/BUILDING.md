@@ -101,8 +101,8 @@ build writes is committed.
   `scripts/bundle.js` copies into `bundled/`. `snippets/GURITA_USAGE.md` holds the same recipes
   for running the chains by hand, with nothing checking one copy against the other.
 - The runner can be run by hand from `gurita-vscode/` once a build has written `bundled/`;
-  `python3 runner.py --help` lists its `chain`, `preview`, and `loop` commands and their
-  arguments.
+  `python3 runner.py --help` lists its `chain` command and its `loop` command, the task run,
+  and their arguments.
 
 ## Installing
 

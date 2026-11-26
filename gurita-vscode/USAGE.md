@@ -1398,8 +1398,44 @@ live missions are re-read, once the runner exits.
 
 The runner can also be run by hand outside the editor, from the installed extension's own
 directory, which holds it beside `bundled/` (for VS Code,
-`~/.vscode/extensions/busyminds.gurita-vscode-<version>/`); `python3 runner.py --help` lists its `chain`, `preview`, and `loop` commands
-and their arguments.
+`~/.vscode/extensions/busyminds.gurita-vscode-<version>/`); `python3 runner.py --help` lists its `chain` command and its `loop`
+command, the task run, and their arguments.
+
+### The task run
+
+The runner's `loop` command is the task run: it completes a mission's remaining tasks one at a
+time, each in a fresh headless session of its own under the harness, model, and effort it was
+handed, all of them given on its command line:
+
+```
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--close-when-finished]
+```
+
+Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
+harness (`claude`, `antigravity`, or `codex`), its model, its effort, and the source that gave
+them (`pick`, `auto-assign`, or `default`). The one `--default` group hands the harness, model, and
+effort every other task takes. A harness or source not among those, a blank model or effort, a
+title handed twice, or a second `--default` is refused before anything runs. Before each task the
+run re-reads the top `##` heading of the mission's `TASKS_TODO.md` and prints the task with the
+assignment it takes, such as `Assignment: claude, opus, xhigh (by pick)`: a title among the handed
+ones takes its own, any other title, such as a task submitted or split while the run is on, takes
+the default, and a task left with neither stops the run before anything runs for it. Each task's
+line is composed by the runner from its three values alone, one fixed line per harness:
+
+```
+claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort>
+agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model <model> --effort <effort>
+codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort>
+```
+
+It runs as the one headless line of a chain does, its step marker shown and its print read the
+same way, in a session whose environment holds `GURITA_PATH` and `GURITA_TASK_TITLE` and, for the
+plugin's commit tool to record in every commit the session makes, `GURITA_HARNESS`,
+`GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`. No limit is set on how long a session may
+run. The run goes on to the next task only when the session ended on `Task completed.`, stops on
+any other line, and ends on `Loop finished: no task remains` once no heading is left; with
+`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped
+one waits.
 
 ### Closing a finished run's terminal
 

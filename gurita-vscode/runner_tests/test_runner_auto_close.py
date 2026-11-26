@@ -1,15 +1,14 @@
 """Closing a finished run's terminal: with `--close-when-finished` a chain that ran all its lines
-and a loop that ends on `Loop finished: no task remains` exit after their report without waiting
-for a keypress, while a stopped chain or loop still waits; without the flag every run waits.
+and a task run that ends on `Loop finished: no task remains` exit after their report without
+waiting for a keypress, while a stopped chain or task run still waits; without the flag every run
+waits.
 
 No test starts a shell session: a chain's session shell is a stand-in that writes the run's
-progress and verdict records as the composed script would, a loop's task sessions are a stub, and
+progress and verdict records as the composed script would, a task run's sessions are a stub, and
 `wait_for_key` is replaced by a recorder of each wait."""
 
 import pytest
 
-XHIGH = "Single task with Opus xHigh (Claude Code)"
-XHIGH_LINE = 'claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort xhigh'
 HEADLESS = 'claude -p "/gurita:complete-task --mission m/ Some Task"'
 CLOSE = ["--close-when-finished"]
 
@@ -83,7 +82,7 @@ def test_a_chain_that_ended_early_waits_under_either_value(runner, capsys, monke
     assert waits == ["wait"]
 
 
-# Looped runs.
+# Task runs.
 
 
 def task_list(*titles):
@@ -98,25 +97,18 @@ def mission(tmp_path):
     return path
 
 
-@pytest.fixture
-def rules_file(tmp_path):
-    path = tmp_path / "task_line_rules.txt"
-    path.write_text(f"parser -> {XHIGH}\n", encoding="utf-8")
-    return path
-
-
 def sessions(runner, monkeypatch, mission, results):
     """Stub the task sessions: each completes its task, taking its section out, while told so."""
     results = list(results)
 
-    def session(lines, slot, values):
+    def session(line, values):
         completed = results.pop(0)
         if completed:
             path = mission / "TASKS_TODO.md"
             title = values["GURITA_TASK_TITLE"]
             section = f"## {title}\n\nWork on {title.lower()}.\n\n---\n\n"
             path.write_text(path.read_text(encoding="utf-8").replace(section, "", 1), encoding="utf-8")
-        return ["Chain finished after recipe line 1 of 1: ...", "Run ended on: ..."], completed
+        return ["Task session ended on: ..."], completed
 
     monkeypatch.setattr(runner, "run_task_session", session)
 
@@ -126,19 +118,21 @@ def sessions(runner, monkeypatch, mission, results):
     monkeypatch.setattr(runner.subprocess, "Popen", refuse)
 
 
-def run_loop(runner, capsys, mission, rules, extra=()):
-    argv = ["loop", "--mission", f"{mission}/", "--rules", str(rules), "--line", XHIGH, XHIGH_LINE, *extra]
-    status = runner.main(argv + ["--", "<single-task line>"])
+HANDED = ("--task", "Add the Parser", "claude", "opus", "xhigh", "pick")
+
+
+def run_loop(runner, capsys, mission, extra=()):
+    status = runner.main(["loop", "--mission", f"{mission}/", *HANDED, *extra])
     return status, capsys.readouterr().out
 
 
 @pytest.mark.parametrize("extra, expected", [(CLOSE, []), ((), ["wait"])])
-def test_a_loop_ending_with_no_task_remaining_closes_only_under_the_flag(
-    runner, capsys, monkeypatch, waits, mission, rules_file, extra, expected
+def test_a_task_run_ending_with_no_task_remaining_closes_only_under_the_flag(
+    runner, capsys, monkeypatch, waits, mission, extra, expected
 ):
     (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser", "Fix the Parser"), encoding="utf-8")
     sessions(runner, monkeypatch, mission, [True, True])
-    status, out = run_loop(runner, capsys, mission, rules_file, extra)
+    status, out = run_loop(runner, capsys, mission, ["--default", "claude", "opus", "high", *extra])
     assert status == 0
     assert out.endswith("Loop finished: no task remains\nTasks completed: 2\n")
     assert waits == expected
@@ -148,19 +142,19 @@ def test_a_loop_ending_with_no_task_remaining_closes_only_under_the_flag(
 @pytest.mark.parametrize(
     "titles, results, ending",
     [
-        (("Write the README",), [], "Its assignment is unresolved.\nTasks completed: 0\n"),
+        (("Write the README",), [], "It has no assignment.\nTasks completed: 0\n"),
         (("Add the Parser",), [False], "It did not end on Task completed.\nTasks completed: 0\n"),
         (None, [], "Tasks completed: 0\n"),
     ],
-    ids=["unresolved assignment", "task not completed", "unreadable task list"],
+    ids=["no assignment", "task not completed", "unreadable task list"],
 )
-def test_a_loop_that_stopped_waits_under_either_value(
-    runner, capsys, monkeypatch, waits, mission, rules_file, extra, titles, results, ending
+def test_a_task_run_that_stopped_waits_under_either_value(
+    runner, capsys, monkeypatch, waits, mission, extra, titles, results, ending
 ):
     if titles is not None:
         (mission / "TASKS_TODO.md").write_text(task_list(*titles), encoding="utf-8")
     sessions(runner, monkeypatch, mission, results)
-    status, out = run_loop(runner, capsys, mission, rules_file, extra)
+    status, out = run_loop(runner, capsys, mission, extra)
     assert status == 1
     assert "Loop stopped" in out
     assert out.endswith(ending)

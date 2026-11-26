@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The Gurita for VS Code runner: runs a recipe's lines as one chain in one shell session.
+"""The Gurita for VS Code runner: runs a recipe's lines as one chain in one shell session, and a
+mission's tasks one session each as the task run.
 
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH --rules FILE --line NAME LINE... [--override TITLE NAME]... [--close-when-finished] -- LINE...
-    runner.py preview --mission PATH --rules FILE --line NAME LINE...
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
 interactive when it ends in a `# interactive` comment, headless when it otherwise holds a
@@ -40,44 +40,41 @@ lines writes FILE, empty, as soon as its shell has exited and before its report,
 learns the lines finished without waiting for the terminal to close; a chain that stopped or ended
 early writes nothing, and a file that cannot be written is reported in one line beneath the report.
 
-The values a line references reach it through the environment the runner is started in, as
-`"$GURITA_*"` session variables; the command line carries none.
+The values a chain's line references reach it through the environment the runner is started in,
+as `"$GURITA_*"` session variables; the command line carries none.
 
-`preview` runs no line. It reads the rule file FILE, which chooses each task's single-task
-line, and prints, for each remaining task of the mission's `TASKS_TODO.md` in file order, one
-line of three tab-separated fields: `resolved` when the line name the rules give the task is
-among the names given by `--line` (each `--line` a single-task line's name and its raw text),
-`missing` otherwise; then that line name (empty when the rules name none); then the task's
-`##` title. The rule file is UTF-8 text holding one rule per line: the pattern, ` -> `, and the
-single-task line's name, the line split at its last ` -> ` and both parts stripped of outer
-whitespace. Blank lines and lines opening with `#` are skipped. The one line whose pattern is
-a bare `*` is the default, and a second one is refused. Each pattern is applied with
-`re.search` and `re.IGNORECASE` to the task's title and brief joined by a newline, and the
-first rule in file order that matches wins, the default naming the line when none does. A
-missing rule file holds no rule and no default, and the preview says so on stderr in one line
-naming the path looked for. A rule file that exists but cannot be read as rules is refused
-whole: stderr carries a `Rule file refused:` line naming it and, beneath, one line per
-unreadable line with its number and reason, and every task is printed unresolved. Either way
-the task lines are printed and the exit status is 0; a task list that cannot be read prints
-one `Error:` line and exits 1.
+`loop` is the shipped task run, started once for the whole run; a run started by hand is given
+exactly what the extension gives it, through the same flags. Each `--task` group hands one task's
+assignment: the task's `##` title, its harness (`claude`, `antigravity`, or `codex`), its model,
+its effort, and the source that gave them (`pick`, `auto-assign`, or `default`); the one
+`--default` group hands the harness, model, and effort of the default, whose source is `default`.
+A harness or source outside its three, a blank model or effort, a title handed twice, or a second
+`--default` is refused with one `Error:` line before anything runs. Before each task the run
+re-reads the top remaining `##` heading of the mission's `TASKS_TODO.md`: a title equal to one in
+the handed set takes its assignment, any other title, such as a task submitted or split during the
+run, takes the handed default, and a task left with neither stops the run before anything runs for
+it. The run shows the assignment it used and composes the task's headless line itself from the
+three values alone, in its harness's fixed form:
 
-`loop` is the looped task run, started once for the whole run. Its lines after `--` are the
-looped recipe's, exactly one of them the slot line `<single-task line>`. Before each task it
-re-reads the top remaining `##` heading of the mission's `TASKS_TODO.md` and chooses that task's
-single-task line: the `--override` given for the task's title when there is one, and otherwise
-the rules' result as `preview` gives it, the task unresolved when the name chosen is not among
-the `--line` names or none is chosen. It shows the assignment it used, and an unresolved task
-stops the run before anything runs for it. Otherwise it runs a fresh shell session, started as
-a chain's is, with `GURITA_PATH` and `GURITA_TASK_TITLE` in its environment from its start,
-filled from `--mission` and the re-read heading: the recipe's own lines at its head and the
-chosen single-task line in the slot line's place, every `<path>` and `<Task Title>` in them
-written as a reference to its variable in the form its quoting needs, so the values never
-enter a line's text, only its step marker. The run goes on to the next task only when the
-session ran to its end and the line the slot line's check read from its print, as a chain's check reads one, was
-`Task completed.`, stops on any other line read, and ends when no heading remains; it closes as a chain does, on its report and a keypress.
-With `--close-when-finished` a loop that ends on `Loop finished: no task remains` exits after its
-report without waiting, while a loop that stopped (an unresolved assignment, a task that did not
-end on `Task completed.`, or an unreadable task list) still waits.
+    claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT
+    agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model MODEL --effort EFFORT
+    codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT
+
+`<path>` and `<Task Title>` are written as references to `GURITA_PATH` and `GURITA_TASK_TITLE` in
+the form their quoting needs, so those values never enter the line's text, only its step marker,
+and the model and effort are written shell-quoted. The line runs as the one line of a chain does,
+teed and checked, in a fresh shell session started as a chain's is, whose environment holds from
+its start `GURITA_PATH` and `GURITA_TASK_TITLE`, filled from `--mission` and the re-read heading,
+and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`, the record the plugin's
+commit tool writes into every commit the session makes; a `GURITA_RESUME` the runner was started
+with is left out, since the session is no resume. The runner sets no limit on how long a session
+may run and waits on its shell for as long as it stands. The run goes on to the next task only
+when the session ran to its end and the line its check read was `Task completed.`, stops on any
+other line read, the no-op line included, and ends when no heading remains; it closes as a chain
+does, on its report and a keypress. With `--close-when-finished` a run that ends on
+`Loop finished: no task remains` exits after its report without waiting, while a run that stopped
+(a task with no assignment, a task that did not end on `Task completed.`, or an unreadable task
+list) still waits.
 """
 
 import argparse
@@ -117,21 +114,27 @@ TASK_LIST_NAME = "TASKS_TODO.md"
 TASK_HEADING = "## "
 TASK_SEPARATOR = "---"
 
-RULE_ARROW = " -> "
-DEFAULT_PATTERN = "*"
-RULE_COMMENT = "#"
-RULES_READ = "read"
-RULES_MISSING = "missing"
-RULES_REFUSED = "refused"
-
-RESOLVED = "resolved"
-MISSING = "missing"
-
-SLOT_LINE = "<single-task line>"
 TASK_COMPLETED = "Task completed."
 LOOP_PLACEHOLDERS = ("<path>", "<Task Title>")
-BY_OVERRIDE = "override"
-BY_RULES = "rules"
+
+CLAUDE = "claude"
+ANTIGRAVITY = "antigravity"
+CODEX = "codex"
+TASK_HARNESSES = (CLAUDE, ANTIGRAVITY, CODEX)
+BY_DEFAULT = "default"
+SOURCES = ("pick", "auto-assign", BY_DEFAULT)
+
+TASK_PROMPT = "gurita:complete-task --mission <path> <Task Title>"
+# Each harness's fixed headless line before its model and effort: the command, the prompt, and the
+# flag that lets the session run unattended.
+TASK_LINE_HEADS = {
+    CLAUDE: f'claude -p "/{TASK_PROMPT}" --dangerously-skip-permissions',
+    ANTIGRAVITY: f'agy -p "/{TASK_PROMPT}" --dangerously-skip-permissions',
+    CODEX: f"codex exec '${TASK_PROMPT}' --dangerously-bypass-approvals-and-sandbox",
+}
+# The one variable of the record the plugin's commit tool writes that only a resumed session holds,
+# left out of a task's first session whatever the runner was started with.
+RESUME_VARIABLE = "GURITA_RESUME"
 
 
 class RunnerError(Exception):
@@ -430,102 +433,6 @@ def run_check(fixed_lines: str, output: str, verdicts: str, number: int) -> int:
     return 0 if goes_on else 1
 
 
-class Rule:
-    """One rule of the rule file: its compiled pattern, the line name it gives, its line number."""
-
-    def __init__(self, pattern: "re.Pattern[str]", name: str, number: int) -> None:
-        self.pattern = pattern
-        self.name = name
-        self.number = number
-
-
-class RuleFile:
-    """A rule file as read: `read`, `missing`, or `refused` with each problem found."""
-
-    def __init__(
-        self,
-        path: str,
-        state: str,
-        rules: Optional[List[Rule]] = None,
-        default: Optional[str] = None,
-        problems: Optional[List[str]] = None,
-    ) -> None:
-        self.path = path
-        self.state = state
-        self.rules = rules or []
-        self.default = default
-        self.problems = problems or []
-
-    def line_name(self, title: str, brief: str) -> Optional[str]:
-        """The single-task line name these rules give a task, or None when they give none."""
-        text = f"{title}\n{brief}"
-        for rule in self.rules:
-            if rule.pattern.search(text):
-                return rule.name
-        return self.default
-
-
-def parse_rules(text_lines: List[Optional[str]], path: str) -> RuleFile:
-    """The rules of a rule file's lines, or a refusal listing every unreadable line in order;
-    a line that did not decode as UTF-8 is given as None."""
-    rules: List[Rule] = []
-    default: Optional[str] = None
-    default_number = 0
-    problems: List[str] = []
-    for number, raw in enumerate(text_lines, start=1):
-        if raw is None:
-            problems.append(f"line {number}: not UTF-8 text")
-            continue
-        line = raw.rstrip("\r")
-        if not line.strip() or line.lstrip().startswith(RULE_COMMENT):
-            continue
-        pattern, arrow, name = line.rpartition(RULE_ARROW)
-        pattern, name = pattern.strip(), name.strip()
-        if not arrow:
-            problems.append(f"line {number}: no ' -> ' between a pattern and a line name")
-            continue
-        if not pattern:
-            problems.append(f"line {number}: the pattern before ' -> ' is empty")
-            continue
-        if not name:
-            problems.append(f"line {number}: the line name after ' -> ' is empty")
-            continue
-        if pattern == DEFAULT_PATTERN:
-            if default is not None:
-                problems.append(f"line {number}: a second default line; the first is line {default_number}")
-            else:
-                default, default_number = name, number
-            continue
-        try:
-            compiled = re.compile(pattern, re.IGNORECASE)
-        except re.error as error:
-            problems.append(f"line {number}: the pattern is not a valid regular expression: {error}")
-            continue
-        rules.append(Rule(compiled, name, number))
-    if problems:
-        return RuleFile(path, RULES_REFUSED, problems=problems)
-    return RuleFile(path, RULES_READ, rules=rules, default=default)
-
-
-def read_rules(path: str) -> RuleFile:
-    """The rule file at `path`: missing when no file stands there, refused when it cannot be
-    read as rules, and its rules and default otherwise."""
-    try:
-        with open(path, "rb") as handle:
-            data = handle.read()
-    except FileNotFoundError:
-        return RuleFile(path, RULES_MISSING)
-    except OSError as error:
-        return RuleFile(path, RULES_REFUSED, problems=[f"the file cannot be read: {error.strerror}"])
-    text_lines: List[Optional[str]] = []
-    for raw in data.split(b"\n"):
-        try:
-            text_lines.append(raw.decode("utf-8"))
-        except UnicodeDecodeError:
-            text_lines.append(None)
-    return parse_rules(text_lines, path)
-
-
 def is_task_separator(lines: List[str], index: int) -> bool:
     """Whether lines[index] is a section's `---` separator: the next non-blank line is a heading
     or the end of the file."""
@@ -579,85 +486,74 @@ def read_tasks(mission: str) -> List[Tuple[str, str]]:
     return parse_tasks(text)
 
 
-def assignment(rule_file: RuleFile, names: List[str], title: str, brief: str) -> Tuple[str, str]:
-    """A task's state word and the line name its rules give it (empty when they give none)."""
-    name = rule_file.line_name(title, brief) if rule_file.state == RULES_READ else None
-    if name is not None and name in names:
-        return RESOLVED, name
-    return MISSING, name or ""
+class Assignment:
+    """The harness, model, and effort a task runs under, and the source that gave them."""
 
-
-def preview_lines(rule_file: RuleFile, names: List[str], tasks: List[Tuple[str, str]]) -> List[str]:
-    """The preview's print: one `state<TAB>name<TAB>title` line per task."""
-    printed = []
-    for title, brief in tasks:
-        state, name = assignment(rule_file, names, title, brief)
-        printed.append(f"{state}\t{name}\t{title}")
-    return printed
-
-
-def rule_notice(rule_file: RuleFile) -> List[str]:
-    """What the preview says on stderr about a rule file it could not use, or nothing."""
-    if rule_file.state == RULES_MISSING:
-        return [f"No rule file stands at {rule_file.path}; no task is assigned a line."]
-    if rule_file.state == RULES_REFUSED:
-        return [f"Rule file refused: {rule_file.path}"] + rule_file.problems
-    return []
-
-
-def run_preview(mission: str, rules: str, lines: List[Tuple[str, str]]) -> int:
-    tasks = read_tasks(mission)
-    rule_file = read_rules(rules)
-    names = [name for name, _ in lines]
-    notice = rule_notice(rule_file)
-    if notice:
-        sys.stderr.write("\n".join(notice) + "\n")
-    printed = preview_lines(rule_file, names, tasks)
-    if printed:
-        sys.stdout.write("\n".join(printed) + "\n")
-    return 0
-
-
-class Choice:
-    """The single-task line a looped run takes for one task: its state word, the line name
-    (empty when none is named), and whether an override or the rules named it."""
-
-    def __init__(self, state: str, name: str, source: str) -> None:
-        self.state = state
-        self.name = name
+    def __init__(self, harness: str, model: str, effort: str, source: str) -> None:
+        self.harness = harness
+        self.model = model
+        self.effort = effort
         self.source = source
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, Choice) and (self.state, self.name, self.source) == (
-            other.state,
-            other.name,
+        return isinstance(other, Assignment) and (self.harness, self.model, self.effort, self.source) == (
+            other.harness,
+            other.model,
+            other.effort,
             other.source,
         )
 
     def __repr__(self) -> str:
-        return f"Choice({self.state!r}, {self.name!r}, {self.source!r})"
+        return f"Assignment({self.harness!r}, {self.model!r}, {self.effort!r}, {self.source!r})"
 
 
-def choose_line(
-    rule_file: RuleFile, names: List[str], overrides: Dict[str, str], title: str, brief: str
-) -> Choice:
-    """A task's override when one was made for its title, and otherwise the rules' result; an
-    override or a rule naming no line among `names` leaves the task unresolved."""
-    if title in overrides:
-        name = overrides[title]
-        return Choice(RESOLVED if name in names else MISSING, name, BY_OVERRIDE)
-    state, name = assignment(rule_file, names, title, brief)
-    return Choice(state, name, BY_RULES)
+def read_assignment(harness: str, model: str, effort: str, source: str, whose: str) -> Assignment:
+    """One handed assignment, refused when its harness or source is not one the run knows or its
+    model or effort is blank; `whose` names it in the refusal."""
+    if harness not in TASK_HARNESSES:
+        raise RunnerError(f'the harness "{harness}" of {whose} is not one of {", ".join(TASK_HARNESSES)}')
+    if not model.strip():
+        raise RunnerError(f"the model of {whose} is blank")
+    if not effort.strip():
+        raise RunnerError(f"the effort of {whose} is blank")
+    if source not in SOURCES:
+        raise RunnerError(f'the source "{source}" of {whose} is not one of {", ".join(SOURCES)}')
+    return Assignment(harness, model, effort, source)
 
 
-def describe_choice(choice: Choice) -> str:
-    """The assignment line a looped run shows before each task."""
-    if choice.state == RESOLVED:
-        return f"Line: {choice.name} (by {choice.source})"
-    if choice.name:
-        who = "the override names" if choice.source == BY_OVERRIDE else "the rules name"
-        return f'Line: unresolved — {who} "{choice.name}", which no single-task line given carries'
-    return "Line: unresolved — no rule gives the task a line"
+def handed_assignments(groups: List[List[str]]) -> Dict[str, Assignment]:
+    """The assignment handed for each title by the `--task` groups, a title handed twice refused."""
+    handed: Dict[str, Assignment] = {}
+    for title, harness, model, effort, source in groups:
+        if title in handed:
+            raise RunnerError(f'the task "{title}" is handed twice')
+        handed[title] = read_assignment(harness, model, effort, source, f'the task "{title}"')
+    return handed
+
+
+def handed_default(groups: List[List[str]]) -> Optional[Assignment]:
+    """The default the `--default` group hands, its source `default`, or None when none is
+    handed; a second group is refused."""
+    if not groups:
+        return None
+    if len(groups) > 1:
+        raise RunnerError("the default is handed twice")
+    harness, model, effort = groups[0]
+    return read_assignment(harness, model, effort, BY_DEFAULT, "the default")
+
+
+def choose_assignment(
+    handed: Dict[str, Assignment], default: Optional[Assignment], title: str
+) -> Optional[Assignment]:
+    """The assignment handed for the task's title, else the handed default, else None."""
+    return handed.get(title, default)
+
+
+def describe_assignment(chosen: Optional[Assignment]) -> str:
+    """The assignment line the task run shows before each task."""
+    if chosen is None:
+        return "Assignment: none — no assignment was handed for the task and no default was handed"
+    return f"Assignment: {chosen.harness}, {chosen.model}, {chosen.effort} (by {chosen.source})"
 
 
 def session_variable(placeholder: str) -> str:
@@ -698,47 +594,60 @@ def fill_placeholders(line: str, placeholders: Tuple[str, ...] = LOOP_PLACEHOLDE
     return "".join(filled)
 
 
-def slot_number(lines: List[str]) -> int:
-    """The 1-based number of the looped recipe's one slot line, refused unless exactly one
-    line is the slot line."""
-    numbers = [number for number, line in enumerate(lines, start=1) if line.strip() == SLOT_LINE]
-    if len(numbers) != 1:
-        raise RunnerError(
-            f"the looped recipe holds {len(numbers)} slot lines {SLOT_LINE}; it must hold exactly one"
-        )
-    return numbers[0]
+def task_line(chosen: Assignment) -> str:
+    """The headless line a task's session runs, composed from its harness, model, and effort
+    alone in that harness's fixed form: `<path>` and `<Task Title>` written as references to their
+    session variables, the model and effort shell-quoted."""
+    head = fill_placeholders(TASK_LINE_HEADS[chosen.harness])
+    model = shlex.quote(chosen.model)
+    if chosen.harness == CODEX:
+        return f"{head} -m {model} -c {shlex.quote('model_reasoning_effort=' + chosen.effort)}"
+    return f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
 
 
-def session_lines(lines: List[str], slot: int, task_line: str) -> List[str]:
-    """One task's session: the recipe's own lines with the chosen single-task line in the
-    slot line's place, every `<path>` and `<Task Title>` written as its session variable."""
-    composed = list(lines)
-    composed[slot - 1] = task_line
-    return [fill_placeholders(line) for line in composed]
+def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, str]:
+    """The variables a task's session holds from its start: the mission path and the task title
+    its line references, and the record the plugin's commit tool writes into each commit."""
+    return {
+        "GURITA_PATH": mission,
+        "GURITA_TASK_TITLE": title,
+        "GURITA_HARNESS": chosen.harness,
+        "GURITA_MODEL": chosen.model,
+        "GURITA_EFFORT": chosen.effort,
+        "GURITA_SOURCE": chosen.source,
+    }
 
 
-def task_completed(progress: Optional[str], records: List[Tuple[int, str, str]], slot: int) -> bool:
-    """The looped verdict: a task's session takes the run to the next task only when it ran to
-    its end and the line its check read from the slot line's print is `Task completed.`; any
-    other line read, the no-op line included, stops the run."""
-    if progress != END_MARK:
-        return False
-    read = [line for number, _, line in records if number == slot]
-    return bool(read) and read[-1] == TASK_COMPLETED
+def task_completed(progress: Optional[str], records: List[Tuple[int, str, str]]) -> bool:
+    """The task run's verdict: a task's session takes the run to the next task only when it ran
+    to its end and the line its check read from the line's print is `Task completed.`; any other
+    line read, the no-op line included, stops the run."""
+    return progress == END_MARK and bool(records) and records[-1][2] == TASK_COMPLETED
 
 
-def run_task_session(lines: List[str], slot: int, values: Dict[str, str]) -> Tuple[List[str], bool]:
-    """Run one task's session in a fresh shell holding `values` in its environment from its
-    start; its report, and whether the task completed."""
+def task_report(records: List[Tuple[int, str, str]], status: int) -> List[str]:
+    """What a task's session is reported as having ended on."""
+    if records:
+        read = records[-1][2]
+        return [f"Task session ended on: {read if read else '(the line printed nothing)'}"]
+    return [f"Task session ended early, its shell exiting with status {status}, before its print was read"]
+
+
+def run_task_session(line: str, values: Dict[str, str]) -> Tuple[List[str], bool]:
+    """Run one task's headless line in a fresh shell session holding `values` in its environment
+    from its start, waiting on it with no limit for as long as it stands; its report, and whether
+    the task completed."""
     run_dir = tempfile.mkdtemp(prefix="gurita-task-")
     try:
         environ = dict(os.environ)
+        environ.pop(RESUME_VARIABLE, None)
         environ.update(values)
-        script = compose_script(lines, run_dir, FIXED_LINES_FILE, environ)
+        script = compose_script([line], run_dir, FIXED_LINES_FILE, environ)
         process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
         status = wait_for_shell(process)
-        printed, _ = report(lines, run_dir, status)
-        completed = task_completed(read_progress(run_dir), read_verdicts(run_dir), slot)
+        records = read_verdicts(run_dir)
+        printed = task_report(records, status)
+        completed = task_completed(read_progress(run_dir), records)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     return printed, completed
@@ -751,43 +660,32 @@ def say(lines: List[str]) -> None:
 
 def run_loop(
     mission: str,
-    rules: str,
-    named: List[Tuple[str, str]],
-    overrides: List[Tuple[str, str]],
-    lines: List[str],
+    tasks: List[List[str]],
+    defaults: List[List[str]],
     close_when_finished: bool = False,
 ) -> int:
-    slot = slot_number(lines)
+    handed = handed_assignments(tasks)
+    default = handed_default(defaults)
     read_fixed_lines(FIXED_LINES_FILE)
-    texts: Dict[str, str] = {}
-    for name, text in named:
-        texts.setdefault(name, text)
-    names = list(texts)
-    chosen = dict(overrides)
-    rule_file = read_rules(rules)
-    notice = rule_notice(rule_file)
-    if notice:
-        say(notice)
     completed = 0
     finished = False
     while True:
         try:
-            tasks = read_tasks(mission)
+            remaining = read_tasks(mission)
         except RunnerError as error:
             ending = [f"Loop stopped: {error}"]
             break
-        if not tasks:
+        if not remaining:
             ending = ["Loop finished: no task remains"]
             finished = True
             break
-        title, brief = tasks[0]
-        choice = choose_line(rule_file, names, chosen, title, brief)
-        say(["", f"Task: {title}", describe_choice(choice)])
-        if choice.state != RESOLVED:
-            ending = [f"Loop stopped before running task: {title}", "Its assignment is unresolved."]
+        title = remaining[0][0]
+        chosen = choose_assignment(handed, default, title)
+        say(["", f"Task: {title}", describe_assignment(chosen)])
+        if chosen is None:
+            ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
-        values = {"GURITA_PATH": mission, "GURITA_TASK_TITLE": title}
-        printed, done = run_task_session(session_lines(lines, slot, texts[choice.name]), slot, values)
+        printed, done = run_task_session(task_line(chosen), session_values(mission, title, chosen))
         say(printed)
         if not done:
             ending = [f"Loop stopped after task: {title}", f"It did not end on {TASK_COMPLETED}"]
@@ -809,7 +707,8 @@ def add_close_when_finished(parser: argparse.ArgumentParser, ended: str) -> None
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="runner.py",
-        description="Run a Gurita recipe's lines as one chain in one shell session.",
+        description="Run a Gurita recipe's lines as one chain in one shell session, or a "
+        "mission's tasks one shell session each as the task run.",
     )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
     commands.required = True
@@ -838,57 +737,41 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--output", required=True, metavar="FILE")
     check.add_argument("--verdicts", required=True, metavar="FILE")
     check.add_argument("--line", required=True, type=int, metavar="N")
-    preview = commands.add_parser(
-        "preview",
-        help="print the single-task line the rules give each remaining task, running no line",
-        description="Print one line per remaining task of the mission's TASKS_TODO.md: "
-        "`resolved` or `missing`, the line name the rule file gives the task, and the task's "
-        "title, tab-separated. A missing or refused rule file is reported on stderr and every "
-        "task printed unresolved.",
-    )
-    preview.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
-    preview.add_argument("--rules", required=True, metavar="FILE", help="the rule file")
-    preview.add_argument(
-        "--line",
-        required=True,
-        nargs=2,
-        action="append",
-        metavar=("NAME", "LINE"),
-        dest="lines",
-        help="a named single-task line: its name and its raw text; repeatable",
-    )
     loop = commands.add_parser(
         "loop",
-        help="run the remaining tasks one at a time, a fresh shell session per task",
+        help="the task run: run the remaining tasks one at a time, each under its handed "
+        "assignment in a fresh shell session",
         description="Before each task re-read the top remaining heading of the mission's "
-        "TASKS_TODO.md, take its override or else the rules' result, and run the looped "
-        "recipe's lines given after -- in a fresh shell session, the chosen single-task line in "
-        f"the place of the slot line {SLOT_LINE}. Go on only when a task's run ends on the line "
-        f"'{TASK_COMPLETED}', stop before "
-        "running a task whose assignment is unresolved, and end when no heading remains.",
+        "TASKS_TODO.md, take the assignment a --task group hands for its title or else the "
+        "--default, and run the task's complete-task line, composed from that harness, model, "
+        "and effort alone, in a fresh shell session holding GURITA_PATH, GURITA_TASK_TITLE, "
+        "GURITA_HARNESS, GURITA_MODEL, GURITA_EFFORT, and GURITA_SOURCE, with no limit on how "
+        f"long it runs. Go on only when a task's session ends on the line '{TASK_COMPLETED}', "
+        "stop before running a task with no assignment, and end when no heading remains.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
-    loop.add_argument("--rules", required=True, metavar="FILE", help="the rule file")
     loop.add_argument(
-        "--line",
-        required=True,
-        nargs=2,
-        action="append",
-        metavar=("NAME", "LINE"),
-        dest="named",
-        help="a named single-task line: its name and its raw text; repeatable",
-    )
-    loop.add_argument(
-        "--override",
-        nargs=2,
+        "--task",
+        nargs=5,
         action="append",
         default=[],
-        metavar=("TITLE", "NAME"),
-        dest="overrides",
-        help="the single-task line name a task takes in place of the rules' result; repeatable",
+        metavar=("TITLE", "HARNESS", "MODEL", "EFFORT", "SOURCE"),
+        dest="tasks",
+        help="one task's assignment: its ## title, its harness (" + ", ".join(TASK_HARNESSES)
+        + "), model, and effort, and the source that gave them (" + ", ".join(SOURCES)
+        + "); repeatable, once per title",
     )
-    add_close_when_finished(loop, "the loop ends with no task remaining")
-    loop.add_argument("lines", nargs="+", metavar="LINE")
+    loop.add_argument(
+        "--default",
+        nargs=3,
+        action="append",
+        default=[],
+        metavar=("HARNESS", "MODEL", "EFFORT"),
+        dest="defaults",
+        help="the harness, model, and effort a task no --task group names takes, its source "
+        "default; at most once",
+    )
+    add_close_when_finished(loop, "the run ends with no task remaining")
     return parser
 
 
@@ -898,16 +781,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "chain":
             return run_chain(args.lines, args.close_when_finished, args.finished_file)
         if args.command == "loop":
-            return run_loop(
-                args.mission,
-                args.rules,
-                [tuple(pair) for pair in args.named],
-                [tuple(pair) for pair in args.overrides],
-                args.lines,
-                args.close_when_finished,
-            )
-        if args.command == "preview":
-            return run_preview(args.mission, args.rules, [tuple(pair) for pair in args.lines])
+            return run_loop(args.mission, args.tasks, args.defaults, args.close_when_finished)
         return run_check(args.fixed_lines, args.output, args.verdicts, args.line)
     except RunnerError as error:
         sys.stderr.write(f"Error: {error}\n")

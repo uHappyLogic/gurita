@@ -1,10 +1,10 @@
-"""The step marker: before every line of a chain, and of each task's session in a looped run,
-the composed script prints `Step N of TOTAL: ` and the line's text with every session-variable
-reference in it shown as the value the session holds, quoted so nothing else in it is expanded,
-and outside a headless line's `{ ... } | tee` group, so it never reaches the file the check step
-reads. The line that runs keeps its references as written.
+"""The step marker: before every line of a chain, and before the one line of each task's session
+in the task run, the composed script prints `Step N of TOTAL: ` and the line's text with every
+session-variable reference in it shown as the value the session holds, quoted so nothing else in
+it is expanded, and outside a headless line's `{ ... } | tee` group, so it never reaches the file
+the check step reads. The line that runs keeps its references as written.
 
-No test starts a shell session: the scripts are read as text, and the looped run's session is
+No test starts a shell session: the scripts are read as text, and the task run's session is
 composed through `run_task_session` with `subprocess.Popen` replaced by a recorder."""
 
 import shlex
@@ -83,10 +83,8 @@ def test_the_marker_is_printed_after_the_progress_record(runner, tmp_path):
         assert rows[index - 1].startswith(f"printf '%s\\n' {number} >| ")
 
 
-def test_each_task_session_of_a_looped_run_prints_a_marker_before_each_line(runner, monkeypatch):
-    recipe = ["echo head", 'echo "<Task Title>" >> run.log', "<single-task line>"]
-    task_line = 'claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus"'
-    lines = runner.session_lines(recipe, runner.slot_number(recipe), task_line)
+def test_a_task_session_of_the_task_run_prints_the_marker_of_its_composed_line(runner, monkeypatch):
+    line = runner.task_line(runner.Assignment("claude", "opus", "high", "pick"))
     scripts = []
 
     class Recorder:
@@ -97,20 +95,18 @@ def test_each_task_session_of_a_looped_run_prints_a_marker_before_each_line(runn
             return 0
 
     monkeypatch.setattr(runner.subprocess, "Popen", Recorder)
-    runner.run_task_session(lines, 3, {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "T"})
+    runner.run_task_session(line, {"GURITA_PATH": "m/", "GURITA_TASK_TITLE": "T"})
     (script,) = scripts
     printed = [text for _, text in marker_rows(script)]
     assert printed == [
-        "Step 1 of 3: echo head",
-        'Step 2 of 3: echo "T" >> run.log',
-        'Step 3 of 3: claude -p "/gurita:complete-task --mission m/ T" --model "opus"',
+        'Step 1 of 1: claude -p "/gurita:complete-task --mission m/ T" --dangerously-skip-permissions'
+        " --model opus --effort high",
     ]
-    rows = script.splitlines()
-    assert lines[2] == (
+    assert line == (
         'claude -p "/gurita:complete-task --mission ${GURITA_PATH} ${GURITA_TASK_TITLE}"'
-        ' --model "opus"'
+        " --dangerously-skip-permissions --model opus --effort high"
     )
-    assert lines[1] in rows and lines[2] in rows
+    assert line in script.splitlines()
 
 
 MISSION = "gurita-vscode/mission_vs-code-extension-first-version/"
