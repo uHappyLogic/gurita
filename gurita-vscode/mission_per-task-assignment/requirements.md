@@ -282,5 +282,9 @@ The headless resume by id is checked on the three real CLIs before `derive-tasks
 
 At a stopped task whose headless session left no id to reopen, the task run stops. The runner makes no retry, opens no interactive session, and starts no fresh session for the task: it prints a notice in the run's terminal naming the task, its harness, model, and effort, and the fact that no session id was left, and stops the run there, as it stops at a stopped task on a harness that cannot resume. The person reads the harness's print, changes the pick or the default if the values were refused, and starts the run again, which reads the same top heading of `TASKS_TODO.md`.
 
+### Moment a pick records
+
+A saved pick records the wall-clock moment it was made: an ISO 8601 UTC timestamp the extension takes when it writes the pick into `workspaceState`, and no commit. A `Task-completion:` commit for the pick's title follows the pick when its committer date is later than that timestamp, and the picks made since the guideline file last changed are those whose timestamp is later than the committer date of the last commit touching `task_assignment_guideline.md`.
+
 ## Out of Scope
 
