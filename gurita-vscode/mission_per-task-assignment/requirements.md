@@ -192,5 +192,9 @@ When the person leaves the resumed interactive session and no `Task-completion:`
 
 An interrupt of the run's terminal ends the running headless session as it does today. Once that session's process is gone, the runner asks in the run's terminal whether to open the same session interactively or to stop the run, a second interrupt at the question meaning stop. Opening it takes the task into the same interactive resume a stopped task gets, its end read and the run going on as for any resumed task.
 
+### Commits taking the record
+
+Every commit `core/tools/commit.py` makes while the values the task run handed over are present in its session carries the record, whatever its subject: the `Task-completion:` commit, a `Task-submission:` commit made while splitting the task, and any answer, goal-revision, or other skill commit the person makes after taking the task up. The tool never looks at the subject to decide.
+
 ## Out of Scope
 
