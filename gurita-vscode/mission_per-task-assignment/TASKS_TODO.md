@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Ship Model And Effort Lists Per Harness
-
-Ship in the extension a model list and an effort list for each CLI harness, holding the values the shipped recipe file's lines give today (`fable`, `opus`, `sonnet` with `xhigh`, `high`, `medium` for Claude Code, `claude-opus-5-5` with `high` for Antigravity, and `gpt-6-luna` with `high` for Codex), so that no list shrinks when the single-task recipes later leave that file. The values recipe lines carry are still derived and merged into them, shipped values first and derived ones after, in order of first appearance, and the per-user overlay in `~/.gurita/variants.json` is laid over the merged list. Verified by `npm test` unit tests of the merge order and the overlay in `src/test/harnessLists.test.ts`, with `USAGE.md` describing the lists as they are now built.
-
----
-
 ## Default Assignment In The Settings Window
 
 Add to the Settings window a default task assignment, a harness, a model, and an effort each person sets, the harness picked only from the enabled Claude Code, Antigravity, and Codex and the model and effort from that harness's lists, kept per user in `~/.gurita/variants.json` beside the harness switches and the model lists, so it holds for all of that person's projects and is read with no model run. Until the person sets one, the value the extension ships stands: Claude Code, `opus`, `high`. Verified by `npm test` unit tests of the stored default's read and write and of the shipped fallback, and by Settings window and page tests of the control, Claude Desktop never offered in it, with `USAGE.md` describing it.

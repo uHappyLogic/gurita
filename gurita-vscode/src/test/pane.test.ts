@@ -1328,7 +1328,7 @@ async function postedLists(from: number): Promise<Record<string, { models: strin
   return message.lists.lists as Record<string, { models: string[]; efforts: string[] }>;
 }
 
-test("the settings view's model and effort lists are derived from the recipe lines, and an added or removed entry is stored as an overlay in the harness part", async () => {
+test("the settings view's model and effort lists merge the shipped lists with the recipe lines' values, and an added or removed entry is stored as an overlay in the harness part", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -1357,10 +1357,10 @@ codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5 -c model_reasoni
     const opened = from;
     showSettings();
     assert.deepStrictEqual(await postedLists(from), {
-      claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high'] },
-      antigravity: { models: ['gemini-4-argon', 'claude-opus-5-5', 'gemini-4-neon'], efforts: ['medium', 'high', 'xhigh'] },
-      codex: { models: ['gpt-5.5'], efforts: ['high'] },
-    }, "the shipped, own, and stored lines' values, Codex's effort read from its override");
+      claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+      antigravity: { models: ['claude-opus-5-5', 'gemini-4-argon', 'gemini-4-neon'], efforts: ['high', 'medium', 'xhigh'] },
+      codex: { models: ['gpt-6-luna', 'gpt-5.5'], efforts: ['high'] },
+    }, "the shipped lists first, then the shipped, own, and stored lines' values, Codex's effort read from its override");
 
     inputBoxes.length = 0;
     typedValues.length = 0;
@@ -1381,18 +1381,18 @@ codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5 -c model_reasoni
     typedValues.push('low');
     from = posted.length;
     send({ type: 'addHarnessValue', harness: 'antigravity', kind: 'effort' });
-    assert.deepStrictEqual((await postedLists(from)).antigravity.efforts, ['medium', 'high', 'xhigh', 'low']);
+    assert.deepStrictEqual((await postedLists(from)).antigravity.efforts, ['high', 'medium', 'xhigh', 'low']);
     from = posted.length;
     send({ type: 'removeHarnessValue', harness: 'claude', kind: 'model', value: 'haiku' });
     assert.deepStrictEqual((await postedLists(from)).claude.models, ['fable', 'opus', 'sonnet']);
     typedValues.push('gpt-5.5-codex');
     from = posted.length;
     send({ type: 'addHarnessValue', harness: 'codex', kind: 'model' });
-    assert.deepStrictEqual(await postedLists(from).then((lists) => lists.codex), { models: ['gpt-5.5', 'gpt-5.5-codex'], efforts: ['high'] });
+    assert.deepStrictEqual(await postedLists(from).then((lists) => lists.codex), { models: ['gpt-6-luna', 'gpt-5.5', 'gpt-5.5-codex'], efforts: ['high'] });
     typedValues.push('low');
     from = posted.length;
     send({ type: 'addHarnessValue', harness: 'codex', kind: 'effort' });
-    assert.deepStrictEqual(await postedLists(from).then((lists) => lists.codex), { models: ['gpt-5.5', 'gpt-5.5-codex'], efforts: ['high', 'low'] });
+    assert.deepStrictEqual(await postedLists(from).then((lists) => lists.codex), { models: ['gpt-6-luna', 'gpt-5.5', 'gpt-5.5-codex'], efforts: ['high', 'low'] });
     from = posted.length;
     send({ type: 'removeHarnessValue', harness: 'codex', kind: 'effort', value: 'high' });
     assert.deepStrictEqual(await postedLists(from).then((lists) => lists.codex.efforts), ['low'], 'an effort a Codex line carries is taken out of the offer');
@@ -1814,15 +1814,16 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     showSettings();
     const shippedLines = ((await postedVariants(from))[0].variants as EditedVariant[])[0].lines;
 
-    // Claude Code to Antigravity: the prompt and form kept, the first listed model, an effort not offered becoming the first listed.
+    // Claude Code to Antigravity: the prompt and form kept, the first listed model, an effort not offered becoming the first listed,
+    // Antigravity's lists starting from its shipped claude-opus-5-5 and high.
     let shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' });
-    const onAgy = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;';
+    const onAgy = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "claude-opus-5-5" --effort high;';
     assert.deepStrictEqual(stored().variants, [
       { recipe: 'First run', name: 'custom 1', lines: [onAgy, shippedLines[1], shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
     ], 'a shipped variant gets a custom 1 holding the rewritten line beside it');
     assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [['Claude Code', 'shipped'], ['Antigravity', 'shipped'], ['default', 'own'], ['custom 1', 'stored']]);
     assert.deepStrictEqual(shown.variants[0].lines, shippedLines, 'the shipped variant is unchanged');
-    assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'antigravity', model: 'gemini-4-argon', effort: 'medium', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, "the redrawn row's dropdowns stand on Antigravity");
+    assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, "the redrawn row's dropdowns stand on Antigravity");
     assert.deepStrictEqual(shown.variants[3].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'antigravity' });
     assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button still runs the selected shipped variant");
     const entry = await entryAfter({ type: 'selectVariant', mission: SIGMA, recipe: 'First run', variant: 'custom 1' }, SIGMA, 'First run');
@@ -1834,15 +1835,16 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 1, harness: 'antigravity' });
     assert.strictEqual(stored().variants.length, 1);
     assert.strictEqual(stored().variants[0].name, 'custom 1', 'a second edit of custom 1 keeps its name');
-    assert.strictEqual(stored().variants[0].lines[1], 'agy -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "gemini-4-argon" --effort high;');
+    assert.strictEqual(stored().variants[0].lines[1], 'agy -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "claude-opus-5-5" --effort high;');
 
-    // Antigravity to Claude Code, and back again on custom 1.
+    // Antigravity to Claude Code, its medium kept since Claude Code's shipped list offers it, and back again on custom 1.
     shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' });
     assert.strictEqual(shown.variants[4].name, 'custom 2');
-    assert.strictEqual(shown.variants[4].lines[0], 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;');
-    assert.deepStrictEqual(shown.variants[4].editors[0], { harness: 'claude', model: 'fable', effort: 'xhigh', harnesses: LAST_LINE_HARNESSES, ...LAST_LINE });
+    assert.strictEqual(shown.variants[4].lines[0], 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort medium;');
+    assert.deepStrictEqual(shown.variants[4].editors[0], { harness: 'claude', model: 'fable', effort: 'medium', harnesses: LAST_LINE_HARNESSES, ...LAST_LINE });
     shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'claude' });
-    assert.strictEqual(shown.variants[3].lines[0], shippedLines[0], 'the way back gives the shipped line');
+    const backOnClaude = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort high;';
+    assert.strictEqual(shown.variants[3].lines[0], backOnClaude, 'the way back takes the first listed model and keeps the offered effort');
 
     // A named single-task line is rewritten as a variant's line is, custom 1 added under the line's name.
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Single task (Antigravity)', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
@@ -1852,13 +1854,20 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     assert.deepStrictEqual(line.variants[1].lines, ['claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "fable" --effort high;']);
     assert.deepStrictEqual(line.variants[1].editors, [{ harness: 'claude', model: 'fable', effort: 'high', harnesses: ALL_HARNESSES }]);
 
-    // Claude Code to Codex: with no Codex model listed the switch is refused in today's error notification, nothing written.
+    // Claude Code to Codex: with Codex's shipped model and effort removed, no Codex model is listed, and the switch is refused
+    // in today's error notification, nothing written.
+    for (const [kind, value] of [['model', 'gpt-6-luna'], ['effort', 'high']]) {
+      const removedFrom = posted.length;
+      send({ type: 'removeHarnessValue', harness: 'codex', kind, value });
+      await postedLists(removedFrom);
+    }
     let before = fs.readFileSync(store, 'utf8');
+    assert.deepStrictEqual(JSON.parse(before).harnesses, { codex: { removedModels: ['gpt-6-luna'], removedEfforts: ['high'] } });
     notifications.length = 0;
     shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'codex' });
     assert.deepStrictEqual(notifications, ['The harness could not be changed: The codex model list offers no model to rewrite a line with.']);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before, 'a refused switch writes nothing');
-    assert.strictEqual(shown.variants[3].lines[0], shippedLines[0]);
+    assert.strictEqual(shown.variants[3].lines[0], backOnClaude);
 
     // With a Codex model and no Codex effort listed, the switch goes ahead and writes no effort override.
     typedValues.push('gpt-5.5');

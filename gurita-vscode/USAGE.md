@@ -651,27 +651,38 @@ is passed to the runner.
 ### Model and effort lists
 
 Under **Models and efforts** the window holds each harness's model list and its one effort list
-for the whole harness, Claude Code, Antigravity, and Codex alike. The extension ships no list
-of its own and queries no harness: each list is read, every time the window opens, from the values
-the lines of the shipped recipes, your own recipes, and your stored variants carry, `--model` and
-`--effort` on a `claude` or `agy` line, and on a `codex` line `-m` for the model and the config
-override `-c model_reasoning_effort=<level>` for the effort, in the order they first appear. The
-override is read in the `--config` spelling too (`--config model_reasoning_effort=high`,
-`--config=model_reasoning_effort=high`), a level written as a quoted TOML string
-(`-c 'model_reasoning_effort="high"'`) is read without its quotes, and a `-c` naming another key is
-no effort; `--effort` on a `codex` line is not Codex's effort and is not read. Codex's lists
-therefore start from the one shipped Codex line, `Single task with GPT-6-Luna High (Codex)`, with
-`gpt-6-luna` and `high`, and grow with the Codex lines you have. The list keeps no record of which
-model takes which effort. Claude Desktop has no model or effort list, since no value a line could
-carry for it reaches a Desktop session (see Variants below).
+for the whole harness, Claude Code, Antigravity, and Codex alike, built afresh every time the
+window opens in three layers, and the extension queries no harness for any of them.
 
-Each entry has a **Remove** control, which takes it out of the offer, and each list an **Add
-model** or **Add effort** control, which asks for an entry no line uses yet in VS Code's own input
-box; the box refuses an empty entry and one the list already offers. Your additions and removals
-are stored as an overlay on the derived lists in the `harnesses` part of
-`~/.gurita/variants.json`, as `addedModels`, `removedModels`, `addedEfforts`, and `removedEfforts`
-beside the harness's `enabled` state. Adding a removed entry back takes it out of the removals, and
-removing an entry you added takes it out of the additions. No recipe file is written. When the
+- **The shipped lists.** The extension ships a model list and an effort list for each of the
+  three, holding the values the shipped recipe file's lines carried when the lists were fixed:
+  `fable`, `opus`, and `sonnet` with `xhigh`, `high`, and `medium` for Claude Code,
+  `claude-opus-5-5` with `high` for Antigravity, and `gpt-6-luna` with `high` for Codex. They
+  stand whatever the recipe files hold, so no list shrinks when a line leaves the shipped file.
+- **The values the lines carry.** The values the lines of the shipped recipes, the project's
+  recipe file, your own recipes, and your stored variants carry are still read and merged in after
+  the shipped ones, in the order they first appear, a value the shipped list already holds not
+  listed twice: `--model` and `--effort` on a `claude` or `agy` line, and on a `codex` line `-m`
+  for the model and the config override `-c model_reasoning_effort=<level>` for the effort. The
+  override is read in the `--config` spelling too (`--config model_reasoning_effort=high`,
+  `--config=model_reasoning_effort=high`), a level written as a quoted TOML string
+  (`-c 'model_reasoning_effort="high"'`) is read without its quotes, and a `-c` naming another key
+  is no effort; `--effort` on a `codex` line is not Codex's effort and is not read. A line of your
+  own on `gpt-5.5` therefore gives Codex the models `gpt-6-luna` and `gpt-5.5`, in that order.
+- **Your overlay.** Your additions and removals, described below, are laid over the merged list.
+
+The list keeps no record of which model takes which effort. Claude Desktop has no model or effort
+list, since no value a line could carry for it reaches a Desktop session (see Variants below).
+
+Each entry has a **Remove** control, which takes it out of the offer, a shipped entry included,
+and each list an **Add model** or **Add effort** control, which asks for an entry the list does not
+offer yet in VS Code's own input box; the box refuses an empty entry and one the list already
+offers. Your additions and removals are stored as an overlay on the merged lists in the
+`harnesses` part of `~/.gurita/variants.json`, as `addedModels`, `removedModels`, `addedEfforts`,
+and `removedEfforts` beside the harness's `enabled` state: an addition follows the merged entries
+in the order you added it, and a removal leaves the offer even while a shipped list or a line
+still holds it. Adding a removed entry back takes it out of the removals, and removing an entry
+you added takes it out of the additions. No recipe file is written. When the
 lists cannot be read, the window says so with the cause beneath it.
 
 ### Variants
@@ -779,7 +790,7 @@ alone, keeps the line's form: the line keeps its prompt and its other flags, so 
 `claude -p "…"` gives `agy -p "…"`, `Antigravity interactive` on an interactive `claude "…"` gives
 `agy -i "…"`, and back; it takes the picked harness's first listed model, and it keeps its effort
 when that harness's effort list offers it, taking its first listed effort otherwise (a `claude`
-line at `xhigh` lands on `agy` at the first effort Antigravity's list holds, `medium` with the
+line at `xhigh` lands on `agy` at the first effort Antigravity's list holds, `high` with the
 shipped lists). Both lists are those **Models and efforts** holds. A pick of the line's own
 harness in its other form changes the form alone, keeping the model and effort and reading no list.
 
@@ -811,13 +822,14 @@ A headless line switched to `Codex` is written in the form Codex runs a skill in
 with the skill named as `$gurita:` in a single-quoted prompt:
 `claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "opus" --effort high;`
 becomes
-`codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m "gpt-5.5" -c model_reasoning_effort=high;`
-with Codex's lists holding `gpt-5.5` first and `high`. The `-p` goes,
+`codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m "gpt-6-luna" -c model_reasoning_effort=high;`
+with Codex's lists holding `gpt-6-luna` first and `high`, as shipped. The `-p` goes,
 `--dangerously-bypass-approvals-and-sandbox` takes the place of `--dangerously-skip-permissions`,
 the model is written as `-m` with Codex's first listed model, and the effort as the override
 `-c model_reasoning_effort=<level>`, kept when Codex's effort list offers it and Codex's first
-listed effort otherwise. While Codex's model list is empty the switch is refused in an error
-notification and nothing is written, so every line the switch writes carries `-m`; while its
+listed effort otherwise. While Codex's model list is empty, as it is only once you have removed
+its shipped entry and every other, the switch is refused in an error notification and nothing is
+written, so every line the switch writes carries `-m`; while its
 effort list is empty the switch goes ahead with no override written, and the line runs at your
 account's default effort, with no effort dropdown until you write the override yourself. A
 `codex exec` line switched back to Claude Code or Antigravity becomes `claude -p "/gurita:…"` or
@@ -829,7 +841,7 @@ An interactive line switched to `Codex interactive` stays interactive, written i
 on a skill in, a bare `codex` with no `exec`, the skill named as `$gurita:` in its initial prompt:
 `claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive`
 becomes
-`codex '$gurita:complete-all-tasks --mission <path>' --dangerously-bypass-approvals-and-sandbox -m "gpt-5.5" -c model_reasoning_effort=high; # interactive`
+`codex '$gurita:complete-all-tasks --mission <path>' --dangerously-bypass-approvals-and-sandbox -m "gpt-6-luna" -c model_reasoning_effort=high; # interactive`
 with the same lists. The bypass flag, `-m`, and the effort override are written as for a
 headless line, under the same rules for an empty model or effort list, an `-i` an `agy` line
 carried is dropped, since on `codex` that flag attaches an image, and the trailing

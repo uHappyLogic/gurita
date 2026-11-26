@@ -4,11 +4,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  SHIPPED_LISTS,
   derivedLists,
   editHarnessList,
   harnessLists,
   harnessStates,
   isListKind,
+  mergedLists,
   readHarnessLists,
   withHarnessEnabled,
   withListValueAdded,
@@ -45,32 +47,75 @@ test('each harness has a model list and one effort list read from the lines, Cod
     claude: { models: [], efforts: [] },
     antigravity: { models: [], efforts: [] },
     codex: { models: [], efforts: [] },
-  }, 'the extension ships no list of its own');
+  }, 'the derived values are those the lines carry alone, the shipped lists not among them');
   assert.ok(isListKind('model') && isListKind('effort') && !isListKind('models') && !isListKind(undefined));
 });
 
-test("the shipped recipe file's lines give the lists their models and efforts, Codex's from its single-task line alone", () => {
+test("the extension ships a model list and an effort list for each CLI harness, the values the shipped recipe file's lines give", () => {
+  assert.deepStrictEqual(SHIPPED_LISTS, {
+    claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+    antigravity: { models: ['claude-opus-5-5'], efforts: ['high'] },
+    codex: { models: ['gpt-6-luna'], efforts: ['high'] },
+  });
+  assert.deepStrictEqual(mergedLists([]), SHIPPED_LISTS, 'with no line the lists are the shipped ones');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-harness-lists-'));
-  const lists = readHarnessLists(SHIPPED_RECIPES, path.join(dir, 'recipes.md'), path.join(dir, 'variants.json'));
-  for (const model of ['fable', 'opus', 'sonnet']) {
-    assert.ok(lists.claude.models.includes(model), model);
-  }
-  for (const effort of ['medium', 'high', 'xhigh']) {
-    assert.ok(lists.claude.efforts.includes(effort), effort);
-  }
   assert.deepStrictEqual(
-    lists.antigravity,
-    { models: ['claude-opus-5-5'], efforts: ['high'] },
-    "Antigravity's lists come from the Antigravity single-task line alone, no shipped chain holding an agy line",
-  );
-  assert.deepStrictEqual(
-    lists.codex,
-    { models: ['gpt-6-luna'], efforts: ['high'] },
-    "Codex's lists come from the Codex single-task line alone, no shipped chain or button recipe holding a codex line",
+    readHarnessLists(SHIPPED_RECIPES, path.join(dir, 'recipes.md'), path.join(dir, 'variants.json')),
+    SHIPPED_LISTS,
+    "the shipped recipe file's lines carry no value beyond the shipped lists, which list them in the order the file first gives them",
   );
 });
 
-test('an added entry follows the derived ones and a removed one leaves the offer, the overlay kept beside the enabled state', () => {
+test('the shipped values come first and the derived ones after, in order of first appearance, a shipped value a line carries listed once', () => {
+  const lines = [
+    'claude -p "/gurita:derive-tasks --mission <path>" --model haiku --effort low;',
+    'claude -p "/gurita:derive-tasks --mission <path>" --model "sonnet" --effort high;',
+    'claude -p "/gurita:finish-mission --mission <path>" --model claude-sonnet-5 --effort max;',
+    'claude "/gurita:discuss-mission-goal" --model haiku --effort low; # interactive',
+    'agy -p "/gurita:derive-tasks --mission <path>" --model "gemini-4-argon" --effort medium;',
+    'agy -p "/gurita:finish-mission --mission <path>" --model "claude-opus-5-5" --effort high;',
+    "codex exec '$gurita:derive-tasks --mission <path>' -m gpt-5.5 -c model_reasoning_effort=xhigh;",
+    "codex exec '$gurita:finish-mission --mission <path>' -m gpt-6-luna -c model_reasoning_effort=high;",
+  ];
+  const expected = {
+    claude: { models: ['fable', 'opus', 'sonnet', 'haiku', 'claude-sonnet-5'], efforts: ['xhigh', 'high', 'medium', 'low', 'max'] },
+    antigravity: { models: ['claude-opus-5-5', 'gemini-4-argon'], efforts: ['high', 'medium'] },
+    codex: { models: ['gpt-6-luna', 'gpt-5.5'], efforts: ['high', 'xhigh'] },
+  };
+  assert.deepStrictEqual(mergedLists(lines), expected);
+  assert.deepStrictEqual(harnessLists(emptyVariantStore(), FILE, lines), expected, 'with no overlay the lists offered are the merged ones');
+  assert.deepStrictEqual(mergedLists([]), SHIPPED_LISTS, 'merging leaves the shipped lists as they stand');
+});
+
+test('no list shrinks when the shipped recipe file carries none of the shipped values', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-harness-lists-'));
+  const shipped = path.join(dir, 'shipped_recipes.md');
+  fs.writeFileSync(shipped, '## Recipes\n\n### Review\n```\nclaude -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions;\necho done;\n```\n');
+  assert.deepStrictEqual(readHarnessLists(shipped, path.join(dir, 'recipes.md'), path.join(dir, 'variants.json')), SHIPPED_LISTS);
+});
+
+test('the overlay is laid over the merged list: a shipped value no line carries is removed and added back, and an added entry follows the merged ones', () => {
+  let store = withListValueRemoved(emptyVariantStore(), FILE, [], 'codex', 'model', 'gpt-6-luna');
+  assert.deepStrictEqual(store.harnesses, { codex: { removedModels: ['gpt-6-luna'] } }, 'a shipped value is recorded as removed though no line carries it');
+  assert.deepStrictEqual(harnessLists(store, FILE, []).codex, { models: [], efforts: ['high'] });
+  store = withListValueAdded(store, FILE, [], 'codex', 'model', 'gpt-6-luna');
+  assert.deepStrictEqual(store.harnesses, { codex: {} }, 'a shipped value added back needs no entry of its own');
+  assert.deepStrictEqual(harnessLists(store, FILE, []).codex, SHIPPED_LISTS.codex);
+  assert.deepStrictEqual(
+    withListValueAdded(emptyVariantStore(), FILE, [], 'claude', 'effort', 'medium').harnesses,
+    { claude: {} },
+    'a shipped value needs no entry of its own',
+  );
+  store = withListValueAdded(emptyVariantStore(), FILE, LINES, 'antigravity', 'model', 'gemini-4-neon');
+  store = withListValueRemoved(store, FILE, LINES, 'antigravity', 'effort', 'high');
+  assert.deepStrictEqual(store.harnesses, { antigravity: { addedModels: ['gemini-4-neon'], removedEfforts: ['high'] } });
+  assert.deepStrictEqual(harnessLists(store, FILE, LINES).antigravity, {
+    models: ['claude-opus-5-5', 'gemini-4-argon', 'gemini-4-neon'],
+    efforts: ['medium'],
+  }, 'the added entry follows the shipped and the derived values, and the removed shipped one leaves the offer');
+});
+
+test('an added entry follows the merged ones and a removed one leaves the offer, the overlay kept beside the enabled state', () => {
   let store = withHarnessEnabled(emptyVariantStore(), FILE, 'claude', false);
   store = withListValueAdded(store, FILE, LINES, 'claude', 'model', 'claude-sonnet-5');
   store = withListValueRemoved(store, FILE, LINES, 'claude', 'model', 'sonnet');
@@ -85,18 +130,18 @@ test('an added entry follows the derived ones and a removed one leaves the offer
   });
   assert.deepStrictEqual(harnessLists(store, FILE, LINES), {
     claude: { models: ['fable', 'opus', 'claude-sonnet-5'], efforts: ['xhigh', 'high', 'medium', 'low'] },
-    antigravity: { models: ['gemini-4-argon'], efforts: ['medium'] },
-    codex: { models: ['gpt-5.5', 'gpt-5.5-mini', 'gpt-5.5-codex'], efforts: ['xhigh', 'low'] },
+    antigravity: { models: ['claude-opus-5-5', 'gemini-4-argon'], efforts: ['high', 'medium'] },
+    codex: { models: ['gpt-6-luna', 'gpt-5.5', 'gpt-5.5-mini', 'gpt-5.5-codex'], efforts: ['high', 'xhigh', 'low'] },
   });
   assert.deepStrictEqual(harnessStates(store, FILE), { claude: false, antigravity: true, codex: true, 'claude-desktop': true }, 'the enabled state is kept');
 });
 
 test('adding a removed derived entry takes it out of the removed ones, and removing an added entry takes it out of the added ones', () => {
   let store = withListValueRemoved(emptyVariantStore(), FILE, LINES, 'antigravity', 'model', 'gemini-4-argon');
-  assert.deepStrictEqual(harnessLists(store, FILE, LINES).antigravity.models, []);
+  assert.deepStrictEqual(harnessLists(store, FILE, LINES).antigravity.models, ['claude-opus-5-5']);
   store = withListValueAdded(store, FILE, LINES, 'antigravity', 'model', 'gemini-4-argon');
   assert.deepStrictEqual(store.harnesses, { antigravity: {} }, 'a derived entry added back needs no entry of its own');
-  assert.deepStrictEqual(harnessLists(store, FILE, LINES).antigravity.models, ['gemini-4-argon']);
+  assert.deepStrictEqual(harnessLists(store, FILE, LINES).antigravity.models, ['claude-opus-5-5', 'gemini-4-argon']);
   store = withListValueAdded(store, FILE, LINES, 'antigravity', 'model', 'gemini-4-neon');
   store = withListValueRemoved(store, FILE, LINES, 'antigravity', 'model', 'gemini-4-neon');
   assert.deepStrictEqual(store.harnesses, { antigravity: {} }, 'an added entry removed leaves no removal behind');
@@ -111,11 +156,11 @@ test('a removed entry stays out of the offer when a line carries it again, and a
   assert.deepStrictEqual(harnessLists(store, FILE, LINES).claude.models, ['opus', 'sonnet', 'haiku']);
 });
 
-test("an empty entry is refused, and Codex's effort overlay is laid over its derived efforts", () => {
+test("an empty entry is refused, and Codex's effort overlay is laid over its merged efforts", () => {
   assert.throws(() => withListValueAdded(emptyVariantStore(), FILE, LINES, 'claude', 'model', ''), /empty model/);
   assert.throws(() => withListValueRemoved(emptyVariantStore(), FILE, LINES, 'codex', 'effort', ''), /empty effort/);
   const store = parseVariantStore(JSON.stringify({ harnesses: { codex: { addedEfforts: ['high', 'xhigh'], removedEfforts: ['medium'] } } }), FILE);
-  assert.deepStrictEqual(harnessLists(store, FILE, LINES).codex, { models: ['gpt-5.5', 'gpt-5.5-mini'], efforts: ['xhigh', 'high'] });
+  assert.deepStrictEqual(harnessLists(store, FILE, LINES).codex, { models: ['gpt-6-luna', 'gpt-5.5', 'gpt-5.5-mini'], efforts: ['high', 'xhigh'] });
   assert.deepStrictEqual(
     withListValueAdded(emptyVariantStore(), FILE, LINES, 'codex', 'effort', 'xhigh').harnesses,
     { codex: {} },
@@ -131,7 +176,7 @@ test('an overlay field not an array of text is refused, naming the file', () => 
   }
 });
 
-test('the lists are read from the shipped, own, and stored lines, and an edit is written to the variant store file', () => {
+test('the lists merge the shipped ones with the shipped, own, and stored lines, and an edit is written to the variant store file', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-harness-lists-'));
   const shipped = path.join(dir, 'shipped_recipes.md');
   const own = path.join(dir, 'recipes.md');
@@ -150,17 +195,17 @@ test('the lists are read from the shipped, own, and stored lines, and an edit is
     }),
   );
   assert.deepStrictEqual(readHarnessLists(shipped, own, storeFile), {
-    claude: { models: ['fable'], efforts: ['xhigh'] },
-    antigravity: { models: ['gemini-4-neon'], efforts: ['xhigh'] },
-    codex: { models: ['gpt-5.5'], efforts: ['high'] },
+    claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+    antigravity: { models: ['claude-opus-5-5', 'gemini-4-neon'], efforts: ['high', 'xhigh'] },
+    codex: { models: ['gpt-6-luna', 'gpt-5.5'], efforts: ['high'] },
   }, 'a hidden shipped variant still carries its values');
-  assert.deepStrictEqual(readHarnessLists(shipped, path.join(dir, 'missing.md'), storeFile).codex, { models: [], efforts: [] }, 'a missing own file holds no line');
+  assert.deepStrictEqual(readHarnessLists(shipped, path.join(dir, 'missing.md'), storeFile).codex, SHIPPED_LISTS.codex, 'a missing own file holds no line');
   editHarnessList(shipped, own, storeFile, 'antigravity', 'effort', 'add', 'low');
   editHarnessList(shipped, own, storeFile, 'claude', 'model', 'remove', 'fable');
   assert.deepStrictEqual(readHarnessLists(shipped, own, storeFile), {
-    claude: { models: [], efforts: ['xhigh'] },
-    antigravity: { models: ['gemini-4-neon'], efforts: ['xhigh', 'low'] },
-    codex: { models: ['gpt-5.5'], efforts: ['high'] },
+    claude: { models: ['opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+    antigravity: { models: ['claude-opus-5-5', 'gemini-4-neon'], efforts: ['high', 'xhigh', 'low'] },
+    codex: { models: ['gpt-6-luna', 'gpt-5.5'], efforts: ['high'] },
   });
   const written = readVariantStore(storeFile);
   assert.deepStrictEqual(written.harnesses, { antigravity: { addedEfforts: ['low'] }, claude: { removedModels: ['fable'] } });

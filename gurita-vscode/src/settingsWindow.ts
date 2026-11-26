@@ -48,9 +48,10 @@
 // The window enables and disables each harness, Claude Desktop included: a click of a harness's enable or disable control
 // writes that state to the harness part of the variant store file and posts it again. Every
 // harness starts enabled and stays so until the person disables it, the check never changing it.
-// The window holds each harness's model list and its one effort list for the whole harness,
-// derived afresh from the `--model` and `--effort` values, on a Codex line `-m` and the config
-// override `-c model_reasoning_effort=<level>`, the lines of the shipped recipes, the project recipes, the own recipes, and the stored variants carry, with the
+// The window holds each harness's model list and its one effort list for the whole harness: the
+// lists the extension ships (`SHIPPED_LISTS` in `harnessSettings.ts`), merged afresh with the
+// `--model` and `--effort` values, on a Codex line `-m` and the config override
+// `-c model_reasoning_effort=<level>`, the lines of the shipped recipes, the project recipes, the own recipes, and the stored variants carry, with the
 // person's overlay from the harness part of the variant store file laid over them. A click of a
 // list's add control asks for the entry in VS Code's own input box, whose validation refuses an
 // empty entry and one the list already offers, and a click of an entry's remove control takes it

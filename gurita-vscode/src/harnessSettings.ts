@@ -13,18 +13,22 @@
 // harness's are, whatever state the part holds for it (`disabledCommands`).
 //
 // Its model list and its one effort list for the whole harness, kept for the three CLIs alone, since
-// no line on Claude Desktop carries a model or an effort: each list is derived from the
-// values the lines of the shipped recipes, the own recipes, and the stored variants carry, in that
-// order of first appearance, `--model` and `--effort` on a `claude` or `agy` line, and `-m` and the
-// config override `-c model_reasoning_effort=<level>` on a `codex` line, as `lineValues.ts` reads
-// them. The extension ships no list of its own and queries no harness. Laid over each derived
+// no line on Claude Desktop carries a model or an effort. The extension ships a model list and an
+// effort list for each of the three (`SHIPPED_LISTS`), holding the values the shipped recipe
+// file's lines gave when they were fixed, so that no list shrinks when a line leaves that file.
+// The values the lines of the shipped recipes, the project recipes, the own recipes, and the stored
+// variants carry are still derived, in that order of first appearance, `--model` and `--effort`
+// on a `claude` or `agy` line, and `-m` and the config override `-c model_reasoning_effort=<level>`
+// on a `codex` line, as `lineValues.ts` reads them, and merged into the shipped lists: the shipped
+// values first, in their own order, and the derived ones after, in order of first appearance, a
+// value already listed not listed twice. The extension queries no harness. Laid over each merged
 // list is the person's overlay, kept in the harness's object as `addedModels` and
 // `removedModels`, and `addedEfforts` and `removedEfforts`, each an array of text: an added entry,
-// one no line uses yet, follows the derived ones in the order added, and a removed entry is left
-// out of the offer, derived or not. Adding a removed entry takes it out of the removed ones,
-// adding it as well only when no line carries it; removing an added entry takes it out of the
-// added ones, recording it as removed as well only when a line carries it. The list keeps no
-// record of which model takes which effort.
+// one the merged list does not hold, follows the merged ones in the order added, and a removed
+// entry is left out of the offer, merged or not. Adding a removed entry takes it out of the
+// removed ones, adding it as well only when the merged list does not hold it; removing an added
+// entry takes it out of the added ones, recording it as removed as well only when the merged list
+// holds it. The list keeps no record of which model takes which effort.
 //
 // A key the part holds that names no harness, and every other field of a harness's object, is
 // kept as read. This module imports nothing from `vscode`.
@@ -151,6 +155,16 @@ function keyOf(cli: LineHarness): CliHarnessKey | undefined {
   return CLI_HARNESSES.find((harness) => harness.cli === cli)?.key;
 }
 
+/**
+ * The model list and the effort list the extension ships for each CLI harness, the values the
+ * shipped recipe file's lines gave when the lists were fixed, each in that order of first appearance.
+ */
+export const SHIPPED_LISTS: Readonly<Record<CliHarnessKey, Readonly<{ models: readonly string[]; efforts: readonly string[] }>>> = {
+  claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
+  antigravity: { models: ['claude-opus-5-5'], efforts: ['high'] },
+  codex: { models: ['gpt-6-luna'], efforts: ['high'] },
+};
+
 /** Each harness's lists as `lines` carry them, each distinct and in the order of first appearance, with no overlay. */
 export function derivedLists(lines: Iterable<string>): HarnessLists {
   const lists = {} as HarnessLists;
@@ -174,32 +188,55 @@ export function derivedLists(lines: Iterable<string>): HarnessLists {
   return lists;
 }
 
-/** The overlay's entries of one field of a harness's object, empty when it holds none. */
-function overlayEntries(entry: unknown, field: string): string[] {
-  const value = isRecord(entry) ? entry[field] : undefined;
-  return Array.isArray(value) ? [...(value as string[])] : [];
-}
-
-/** The list `derived` with the overlay of `kind` in a harness's object `entry` laid over it. */
-function overlaid(derived: readonly string[], entry: unknown, kind: ListKind): string[] {
-  const removed = overlayEntries(entry, OVERLAY[kind].removed);
+/** `first` followed by every value of `then` it does not hold, each listed once, in order of first appearance. */
+function merged(first: readonly string[], then: readonly string[]): string[] {
   const list: string[] = [];
-  for (const value of [...derived, ...overlayEntries(entry, OVERLAY[kind].added)]) {
-    if (!list.includes(value) && !removed.includes(value)) {
+  for (const value of [...first, ...then]) {
+    if (!list.includes(value)) {
       list.push(value);
     }
   }
   return list;
 }
 
-/** Each harness's lists: those `lines` carry, the overlay `store`, read from `file`, holds laid over them. */
-export function harnessLists(store: VariantStore, file: string, lines: Iterable<string>): HarnessLists {
-  const part = harnessPart(store, file);
+/**
+ * Each harness's lists before the overlay: the shipped lists first, then the values `lines` carry
+ * that they do not hold, in order of first appearance.
+ */
+export function mergedLists(lines: Iterable<string>): HarnessLists {
   const derived = derivedLists(lines);
   const lists = {} as HarnessLists;
   for (const harness of CLI_HARNESSES) {
-    const entry = part[harness.key];
+    const shipped = SHIPPED_LISTS[harness.key];
     const each = derived[harness.key];
+    lists[harness.key] = { models: merged(shipped.models, each.models), efforts: merged(shipped.efforts, each.efforts) };
+  }
+  return lists;
+}
+
+/** The overlay's entries of one field of a harness's object, empty when it holds none. */
+function overlayEntries(entry: unknown, field: string): string[] {
+  const value = isRecord(entry) ? entry[field] : undefined;
+  return Array.isArray(value) ? [...(value as string[])] : [];
+}
+
+/** The list `base` with the overlay of `kind` in a harness's object `entry` laid over it. */
+function overlaid(base: readonly string[], entry: unknown, kind: ListKind): string[] {
+  const removed = overlayEntries(entry, OVERLAY[kind].removed);
+  return merged(base, overlayEntries(entry, OVERLAY[kind].added)).filter((value) => !removed.includes(value));
+}
+
+/**
+ * Each harness's lists: the shipped lists merged with those `lines` carry, the overlay `store`,
+ * read from `file`, holds laid over them.
+ */
+export function harnessLists(store: VariantStore, file: string, lines: Iterable<string>): HarnessLists {
+  const part = harnessPart(store, file);
+  const base = mergedLists(lines);
+  const lists = {} as HarnessLists;
+  for (const harness of CLI_HARNESSES) {
+    const entry = part[harness.key];
+    const each = base[harness.key];
     lists[harness.key] = { models: overlaid(each.models, entry, 'model'), efforts: overlaid(each.efforts, entry, 'effort') };
   }
   return lists;
@@ -227,43 +264,43 @@ function withOverlay(store: VariantStore, part: Record<string, unknown>, key: Cl
 }
 
 /**
- * The store with `value` added to the harness `key`'s list of `kind`, as derived from `lines`: taken
- * out of the removed entries, and added as an entry of its own only when no line carries it. Every
- * other value of the harness part is kept as read.
+ * The store with `value` added to the harness `key`'s list of `kind`, as the shipped lists merged
+ * with `lines` hold it: taken out of the removed entries, and added as an entry of its own only when
+ * the merged list does not hold it. Every other value of the harness part is kept as read.
  */
 export function withListValueAdded(store: VariantStore, file: string, lines: Iterable<string>, key: CliHarnessKey, kind: ListKind, value: string): VariantStore {
   checkedEdit(kind, value);
   const part = harnessPart(store, file);
-  const derived = derivedLists(lines)[key];
-  const carried = (kind === 'model' ? derived.models : derived.efforts).includes(value);
+  const base = mergedLists(lines)[key];
+  const listed = (kind === 'model' ? base.models : base.efforts).includes(value);
   const added = overlayEntries(part[key], OVERLAY[kind].added);
   const removed = overlayEntries(part[key], OVERLAY[kind].removed).filter((each) => each !== value);
-  if (!carried && !added.includes(value)) {
+  if (!listed && !added.includes(value)) {
     added.push(value);
   }
   return withOverlay(store, part, key, kind, added, removed);
 }
 
 /**
- * The store with `value` removed from the harness `key`'s list of `kind`, as derived from `lines`:
- * taken out of the added entries, and recorded as removed only when a line carries it. Every other
- * value of the harness part is kept as read.
+ * The store with `value` removed from the harness `key`'s list of `kind`, as the shipped lists
+ * merged with `lines` hold it: taken out of the added entries, and recorded as removed only when the
+ * merged list holds it. Every other value of the harness part is kept as read.
  */
 export function withListValueRemoved(store: VariantStore, file: string, lines: Iterable<string>, key: CliHarnessKey, kind: ListKind, value: string): VariantStore {
   checkedEdit(kind, value);
   const part = harnessPart(store, file);
-  const derived = derivedLists(lines)[key];
-  const carried = (kind === 'model' ? derived.models : derived.efforts).includes(value);
+  const base = mergedLists(lines)[key];
+  const listed = (kind === 'model' ? base.models : base.efforts).includes(value);
   const added = overlayEntries(part[key], OVERLAY[kind].added).filter((each) => each !== value);
   const removed = overlayEntries(part[key], OVERLAY[kind].removed);
-  if (carried && !removed.includes(value)) {
+  if (listed && !removed.includes(value)) {
     removed.push(value);
   }
   return withOverlay(store, part, key, kind, added, removed);
 }
 
 /**
- * Every line the lists are derived from: those of the shipped recipes in `shippedFile`, of the
+ * Every line the lists' derived values are read from: those of the shipped recipes in `shippedFile`, of the
  * project recipes in `projectFile` and the own recipes in `ownFile`, each when given and present,
  * and of the stored variants in `store`, in that order, whatever the store hides or stands in for.
  */
@@ -272,7 +309,11 @@ function sourceLines(shippedFile: string, ownFile: string | undefined, store: Va
   return [...read, ...store.variants.flatMap((variant) => variant.lines)];
 }
 
-/** Each harness's lists, read afresh from the recipe files, the project's at `projectFile` when given, and the variant store file at `storeFile`. */
+/**
+ * Each harness's lists: the shipped lists merged with the values read afresh from the recipe files,
+ * the project's at `projectFile` when given, and the variant store file at `storeFile`, its overlay
+ * laid over them.
+ */
 export function readHarnessLists(shippedFile: string, ownFile: string | undefined, storeFile: string, projectFile?: string): HarnessLists {
   const store = readVariantStore(storeFile);
   return harnessLists(store, storeFile, sourceLines(shippedFile, ownFile, store, projectFile));
