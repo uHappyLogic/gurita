@@ -228,5 +228,9 @@ Beyond the harness, the model, and the effort, a `Task-completion:` commit made 
 
 The maintainer runs all three hands-on checks on `claude`, `agy`, and `codex` before `derive-tasks` runs: one headless run on each reopened interactively by its id, reading the field that holds the id; one interactive session on each with the injected end-of-turn hook, watching that it writes its marker once per finished turn and never mid-turn, Codex's hook trust included; and one run on each whose tool shell prints the `GURITA_*` variables it was started with. The findings, with the CLI versions they were read on, are written into `requirements.md` before tasks are derived: into Relevant starting state, and, where a finding differs from what a decision assumed, as a revision of that decision. The task list holds no check.
 
+### Task run in own recipes
+
+The shipped task run stays fixed in the extension for `Execute tasks` and `Prepare and Execute tasks` alone, and a recipe file has no form or marker for it. A recipe of the person's own, in `gurita_recipes.md` or their own recipe file, runs only its lines as a chain, as today. To complete tasks after it, the person either ends it with an interactive `complete-all-tasks` line or clicks `Execute tasks` once the chain has ended. A project or own variant joining either shipped recipe by its heading is not run as a task run.
+
 ## Out of Scope
 
