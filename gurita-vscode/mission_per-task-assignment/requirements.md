@@ -274,5 +274,9 @@ On Codex the end-of-turn program of a resumed session is the `notify` setting, n
 
 The task's headless `agy -p` line, and its one headless retry by `--conversation <id>`, print in `--output-format stream-json`. The print goes through the runner's `tee` unchanged, to the terminal, where the JSON events show as they come, and to the run-local file, and the runner renders nothing of it. The runner takes `conversation_id` from the first event, `{"event":"init","conversation_id":…}`, as soon as it is written, so a session interrupted or cut off before its turn ends still leaves the id that reopens it, and its fixed-line check reads the response text gathered from the events in that file.
 
+### Checking the headless resume
+
+The headless resume by id is checked on the three real CLIs before `derive-tasks` runs, as a fourth hands-on check beside the three of When hands-on checks happen and run the same way, by a task in the maintainer's place or by the maintainer. On each of `claude` 2.1.332, `agy` 1.5.18, and `codex-cli` 0.172.0, one headless session is started as the task run would start it and then reopened headless by its id with a prompt to carry on, using the line the run would use: `claude -p --resume <uuid>`, `agy -p --conversation <id> --output-format …`, and `codex exec resume <thread_id> <prompt> --json -o <file>`, with the task's model, effort, and permission flags. The check reads whether the reopened turn still knows the first turn's content and which id its structured print names, and its findings, with the CLI versions, go into Relevant starting state. Where a harness's headless resume does not work, the decision Headless retry before the person is revised so that harness skips the retry and its session goes straight to the person. A headless resume that fails at run time anyway, for example on a later CLI version, is handled as a retry that ended on no fixed line.
+
 ## Out of Scope
 
