@@ -3,7 +3,7 @@ its record of finished work, read from its git log.
 
 Usage: python3 <plugin root>/tools/missions.py live [MISSION_PATH]
        python3 <plugin root>/tools/missions.py gate MISSION_PATH
-       python3 <plugin root>/tools/missions.py tasks PATH [--with-body [--bodies N]]
+       python3 <plugin root>/tools/missions.py tasks PATH [--with-body [--bodies N] [--with-trailers]]
        python3 <plugin root>/tools/missions.py missions (PATH | --mission MISSION_PATH) [--last N]
        python3 <plugin root>/tools/missions.py summary MISSION_PATH
        python3 <plugin root>/tools/missions.py record PATH
@@ -41,7 +41,8 @@ Every commit body the tool prints (the task bars under tasks --with-body, the fi
 summary and record print) has its outer blank lines trimmed and then drops a trailing
 paragraph whose every line is a trailer, "Token: value" with a token of letters, digits, and
 hyphens (Co-Authored-By: for instance), so a body that is only an attribution trailer prints
-as no body.
+as no body. The one exception is tasks --with-body --with-trailers, which keeps that
+paragraph.
 
 Subcommands:
   live [MISSION_PATH]
@@ -76,7 +77,7 @@ Subcommands:
       "git fetch --unshallow". A MISSION_PATH naming no mission_ directory (one whose last
       component does not open with mission_, an absolute one, or one leading out of the
       workspace) is refused.
-  tasks PATH [--with-body [--bodies N]]
+  tasks PATH [--with-body [--bodies N] [--with-trailers]]
       print one line for every commit that changed PATH and whose subject opens with
       "Task-completion:", the completion of one task. Each line is four fields separated
       by single tab characters: the commit's abbreviated hash as git's %h prints it, its
@@ -104,6 +105,12 @@ Subcommands:
       only the N newest tasks, the first N lines in the order they are printed in, have their
       bodies beneath them; every older task is its task line alone, the form a commit with no
       body takes, so one reader parses both. Without it every body is printed; --bodies
+      without --with-body is refused.
+      With --with-trailers beside --with-body each body printed keeps its trailing trailer
+      paragraph rather than dropping it: every body line is printed beneath its task line,
+      indented by four spaces, with only the body's outer blank lines trimmed, and the tool
+      parses nothing of the paragraph, so a reader picks the trailers it needs out of the
+      print itself. Without it every body drops the paragraph, as above; --with-trailers
       without --with-body is refused.
       When no task commit changed PATH the tool prints nothing and exits 0 if PATH is
       present in the working tree or was changed by any commit at all, and refuses
@@ -326,7 +333,10 @@ trailing paragraph whose every line is a trailer, Token: value (Co-Authored-By:,
 for instance). With --bodies N beside --with-body every task line is printed
 and only the N newest tasks, the first N lines, have their bodies beneath them,
 every older task being its line alone, as a commit with no body is; without it,
-every body is printed. --bodies without --with-body is refused."""
+every body is printed. --bodies without --with-body is refused.
+With --with-trailers beside --with-body each body printed keeps its trailing
+trailer paragraph, only its outer blank lines trimmed, the tool parsing nothing
+of it. --with-trailers without --with-body is refused."""
 
 TASKS_LIMITS = """\
 Limits:
@@ -564,10 +574,13 @@ def trimmed(lines):
     return lines[start:end]
 
 
-def body_lines(body):
+def body_lines(body, keep_trailers=False):
     """A commit body's lines as the tool prints them: its outer blank lines trimmed, then a
-    trailing paragraph whose every line is a trailer dropped, and the rest trimmed again."""
+    trailing paragraph whose every line is a trailer dropped, and the rest trimmed again; with
+    keep_trailers, the tasks query's --with-trailers, the trimmed lines alone, nothing dropped."""
     lines = trimmed(body.split("\n"))
+    if keep_trailers:
+        return lines
     start = len(lines)
     while start > 0 and lines[start - 1].strip():
         start -= 1
@@ -1105,6 +1118,8 @@ def cmd_gate(args):
 def cmd_tasks(args):
     if args.bodies is not None and not args.with_body:
         args.usage_error("argument --bodies: not allowed without --with-body")
+    if args.with_trailers and not args.with_body:
+        args.usage_error("argument --with-trailers: not allowed without --with-body")
     path = args.path
     if not path:
         raise ToolError("the PATH given is empty")
@@ -1116,7 +1131,8 @@ def cmd_tasks(args):
     for index, commit in enumerate(commits):
         lines.append(task_line(commit))
         if args.with_body and (args.bodies is None or index < args.bodies):
-            lines.extend(BODY_INDENT + line + "\n" for line in body_lines(commit.body))
+            printed = body_lines(commit.body, keep_trailers=args.with_trailers)
+            lines.extend(BODY_INDENT + line + "\n" for line in printed)
     sys.stdout.write("".join(lines))
     return 0
 
@@ -1296,6 +1312,14 @@ def build_parser():
         help=(
             "with --with-body, print every task line and the bodies of only the N newest tasks, "
             "each older task its line alone"
+        ),
+    )
+    tasks_parser.add_argument(
+        "--with-trailers",
+        action="store_true",
+        help=(
+            "with --with-body, keep each body's trailing trailer paragraph rather than dropping it, "
+            "parsing nothing of it"
         ),
     )
     tasks_parser.set_defaults(func=cmd_tasks, usage_error=tasks_parser.error)

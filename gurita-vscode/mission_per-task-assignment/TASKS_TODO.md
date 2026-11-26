@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Missions Tool Keeps Trailers On Request
-
-Give the `tasks` query of `core/tools/missions.py` the option `--with-trailers`, which prints each body under `--with-body` with its trailing trailer paragraph kept, not dropped, the tool parsing nothing of the record, so that the run writing the assignment guideline can read the harness, model, and effort beneath each bar; without `--with-body` the option is refused, as `--bodies` is. Without the option every print stays exactly as `tests/test_missions_trailers.py` pins it, so the extension's completed-task lists and the completion procedure's past-work read see a bar the same with or without a record. Verified by new tests under `tests/` of the option over bodies with and without a trailer paragraph and of its refusal, and by the rebuilt `hosts/` trees passing `uv run scripts/build_hosts.py --check` and both pytest runs, the tool's `--help` and `core/tools/README.md` stating the option within the node's budget.
-
----
-
 ## Ship Model And Effort Lists Per Harness
 
 Ship in the extension a model list and an effort list for each CLI harness, holding the values the shipped recipe file's lines give today (`fable`, `opus`, `sonnet` with `xhigh`, `high`, `medium` for Claude Code, `claude-opus-5-5` with `high` for Antigravity, and `gpt-6-luna` with `high` for Codex), so that no list shrinks when the single-task recipes later leave that file. The values recipe lines carry are still derived and merged into them, shipped values first and derived ones after, in order of first appearance, and the per-user overlay in `~/.gurita/variants.json` is laid over the merged list. Verified by `npm test` unit tests of the merge order and the overlay in `src/test/harnessLists.test.ts`, with `USAGE.md` describing the lists as they are now built.
