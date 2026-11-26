@@ -136,5 +136,9 @@ The task run waits on a resumed interactive session to the end of each of its tu
 
 A `Task-completion:` commit carries the record of what completed its task as git trailers in one paragraph closing the body, after the verified bar: one `Token: value` line per fact under a namespaced token, for instance `Gurita-Harness: claude`, `Gurita-Model: opus`, `Gurita-Effort: xhigh`. That last paragraph is shared with any `Co-Authored-By:` line, so it stays one of trailers alone. The bar above it and the subject are unchanged.
 
+### Values reaching the commit
+
+The runner puts the task's harness, model, and effort into the task session's environment as new `GURITA_*` variables, beside the `GURITA_PATH` and `GURITA_TASK_TITLE` it sets today, and `core/tools/commit.py` reads them when they are present and writes them into the commit it makes. The `complete-task` skill's fixed call and its tests stay exactly as they are, and a session started without the variables, such as a person's own run, commits as it does today. That each harness passes the variables through to the shell its tools run in is confirmed by running each CLI.
+
 ## Out of Scope
 
