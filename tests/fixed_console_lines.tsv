@@ -76,11 +76,13 @@ complete-all-tasks	stop	Task run stopped — a completed task could not be commi
 complete-task	success	Task completed.
 complete-task	no-op	No task completed — no file changed.
 finish-mission	success	Mission finished.
+finish-mission	success	Mission finished — lasting changes left unplaced.
 finish-mission	no-op	Nothing to finish — no changes to commit.
 finish-mission	stop	Cannot finish the mission: the completed-task read failed.
 finish-mission	stop	Cannot finish the mission: the following open questions must be resolved first:
 finish-mission	stop	Cannot finish the mission: the open-question check failed.
 finish-mission	stop	Cannot finish the mission: tasks remain to be completed.
+finish-mission	stop	Cannot finish the mission: the knowledge-document check failed.
 shared/resolve-mission.md	stop	No mission resolved — pass --mission with a live mission's path.
 shared/check-scope-gate.md	stop	Scope gate closed — the scope is held or could not be checked.
 shared/complete-procedure.md	stop	No task matches the given name.

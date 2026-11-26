@@ -5,7 +5,7 @@ description: Finish a mission by removing its directory in one commit whose body
 
 # finish-mission
 
-Wraps up the mission named by `--mission` — verifies that no open question stands and all tasks are done, composes a summary of what the mission accomplished, and records it as the body of one `Mission-finish: <MISSION_DIR>` commit that removes `<MISSION_DIR>` from the project, together with the edits recording the lasting changes the mission introduced to the project's environment context, if any: each written where `CLAUDE.md` directs lasting knowledge to be recorded, and only when the documents there do not already hold it, or into `CLAUDE.md` itself when it states no such direction. A mission is finished exactly when its directory is gone: its files stand at the finish commit's parent, the plugin's missions tool's `summary` and `record` queries print the commit's body back as the mission's summary, and reverting the finish commit makes the mission live again. It never invokes `/capture-mission-principle-updates`. Run this when every open question is answered and all tasks are complete.
+Wraps up the mission named by `--mission` — verifies that no open question stands and all tasks are done, composes a summary of what the mission accomplished, and records it as the body of one `Mission-finish: <MISSION_DIR>` commit that removes `<MISSION_DIR>` from the project, together with the edits recording the lasting changes the mission introduced to the project's environment context, if any: each written where `CLAUDE.md` directs lasting knowledge to be recorded, and only when the documents there do not already hold it, or into `CLAUDE.md` itself when it states no such direction. Edits written under such a direction pass the check the project states for those documents before the commit, and a lasting change no place it states fits is reported, never written. A mission is finished exactly when its directory is gone: its files stand at the finish commit's parent, the plugin's missions tool's `summary` and `record` queries print the commit's body back as the mission's summary, and reverting the finish commit makes the mission live again. It never invokes `/capture-mission-principle-updates`. Run this when every open question is answered and all tasks are complete.
 
 ## Usage
 
@@ -87,11 +87,13 @@ If nothing in the mission changes the project's environment context or structure
 If any such changes exist, read `CLAUDE.md` at the workspace root and tell whether it states where lasting knowledge is recorded, from your own reading of its prose: such a direction counts wherever the file gives it, in any wording and under any heading, while a passage that only describes documents and directs nothing — a directory list, a link to a documentation folder, a note of what a README holds — is not a direction, and neither is a passage you cannot read as one: in doubt, it counts as none.
 
 - **When it states no such direction**, update the relevant section of `CLAUDE.md`.
-- **When it states one**, read, as they stand at this finish, the documents at the places it states that each change could go to, and leave unrecorded every change they already hold, whether a task of this mission wrote it there with the change that made it true or it stood there before. Write each remaining change into the place the direction states for knowledge of its kind, `CLAUDE.md` itself included when it is one of those places. When a change's destination is unclear among the places the direction states, pick the one that fits the change best by your own judgment.
+- **When it states one**, read, as they stand at this finish, the documents at the places it states that each change could go to, and leave unrecorded every change they already hold, whether a task of this mission wrote it there with the change that made it true or it stood there before. Write each remaining change into the place the direction states for knowledge of its kind, `CLAUDE.md` itself included when it is one of those places. When a change's destination is unclear among the places the direction states, pick the one that fits the change best by your own judgment. When no place the direction states fits a change, leave it unrecorded and write it into no file, `CLAUDE.md` included, holding it as an unplaced change for step 7 to report; the mission finishes all the same. As you write, follow every rule the project states for the documents you edit, in `CLAUDE.md` or in those documents themselves, such as the form they keep, the parts they hold, or a size limit.
 
 Do **not** add a mission history section or accomplishment bullets to `CLAUDE.md` or to any other document this step edits.
 
 **Record the paths you edit.** Keep an explicit running list of every path this step edits, a document it creates included, each written as its path from the workspace root and added as its edit is made, never reconstructed afterwards by diffing or inspecting the tree. The list stays empty when this step is skipped or edits nothing. It is the whole set step 6 commits beside the removal.
+
+**Run the project's check on the edited tree.** When you wrote under a direction, the running list is not empty, and the project states a check for the documents you edited (a command, test, or script that `CLAUDE.md` or one of those documents names as verifying them), run that check before step 6, its exit status deciding whether it passed. When it passes, go on to step 6. When it fails, revise your own edits to repair what its output reports, for example by compressing the text you added, changing no text this step did not write, and run the check once more. When that second run passes, go on to step 6. When it fails too, stop before step 6, committing nothing and leaving your edits uncommitted in the working tree: print the fixed line `Cannot finish the mission: the knowledge-document check failed.` first, then that run's output below it, as the check printed it. When you wrote under no direction, edited nothing, or the project states no such check, go on to step 6 with no check run.
 
 ### 6. Commit the finish
 
@@ -106,15 +108,23 @@ The commit tool runs the dirty-own-path guard, the removal, the path-scoped stag
 
 ### 7. Confirm
 
-On the success path, print exactly one fixed terse status line and nothing else:
+On the success path, when step 5 left no unplaced change, print exactly one fixed terse status line and nothing else:
 
 ```
 Mission finished.
 ```
 
+When step 5 left any unplaced change, print this fixed line in its place first, then below it each unplaced change as one `- ` bullet saying what the change is, for the user to place by hand, and nothing else:
+
+```
+Mission finished — lasting changes left unplaced.
+- <unplaced change>
+- ...
+```
+
 Do not restate the mission name, the tasks-completed count, the accomplishment bullets written into the commit body, the removal, any document or section step 5 edited, or the commit. Do not print any next-step or handoff pointer.
 
-If step 6's commit tool printed `Nothing committed — none of the paths changed.` (the pass changed no files, so nothing was committed), do not print the terse success line. Instead print this one fixed no-op line and nothing else:
+If step 6's commit tool printed `Nothing committed — none of the paths changed.` (the pass changed no files, so nothing was committed), do not print either success line. Instead print this one fixed no-op line and nothing else:
 
 ```
 Nothing to finish — no changes to commit.

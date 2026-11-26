@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Finish Checks And Reports Its Placement
-
-Extend `core/skills/finish-mission/SKILL.md` so that the skill follows the rules the project states for its knowledge documents as it writes and runs the check the project states for them on the edited tree before committing, revising its own edits and re-running a failed check, and, when the check still fails, stops before the commit on a new fixed first line, committing nothing and reporting the failing check's output beneath it. A lasting change no stated place fits is left unrecorded and written into no file the directions give no room for, the mission finishing all the same with the report opening on a new fixed console line in place of `Mission finished.` and the unplaced change beneath it for the user to place by hand. Verified by reading the skill against the `Destination rules at finish` and `Change without a stated home` decisions, by each new line having its row in `tests/fixed_console_lines.tsv`, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing on the rebuilt trees.
-
----
-
 ## Correct The User Pages
 
 Correct `docs/workflow.md`, `docs/skill-reference.md`, and `docs/ways-of-using.md` wherever they say that `/finish-mission` updates the context file for lasting changes or that the skills read the project's environment from that file alone, explaining in the same edit that a project's context file may state where lasting knowledge is recorded and what to read before working in an area, and that a context file stating neither behaves as today. The pages keep to user content, naming no `core/` file, shared procedure, or tool mechanic. Verified by reading each changed passage against the skills and shared procedures under `core/` as they then stand, by every link into and between the pages still resolving, and by both pytest runs passing.
