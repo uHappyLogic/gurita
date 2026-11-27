@@ -23,7 +23,7 @@ source .env_fixture
 echo done
 ```
 
-### Single task (Claude Code)
+### Complete task (Claude Code)
 
 ```
 claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;
@@ -75,7 +75,7 @@ echo a repeated variant name is not read
 
 Prose between two recipes, under no heading of its own.
 
-### Single task (Antigravity)
+### Complete task (Antigravity)
 
 Prose between a heading and its fence.
 Stage: Execute Tasks

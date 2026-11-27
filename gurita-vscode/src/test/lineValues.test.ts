@@ -7,6 +7,12 @@ import { Recipe, isHeadless, parseShippedRecipes } from '../recipes';
 
 const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
 
+/** A headless Antigravity line completing one task, as a recipe of one's own may hold it. */
+const AGY_TASK_LINE = 'agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;';
+
+/** A headless Codex line completing one task, naming its model with `-m` and its effort with the override. */
+const CODEX_TASK_LINE = "codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-6-luna\" -c model_reasoning_effort=high;";
+
 function shippedRecipe(name: string): Recipe {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const found = recipes.find((recipe) => recipe.name === name);
@@ -182,9 +188,8 @@ test('a harness pick rewrites a claude line onto agy in both forms, keeping its 
   );
 });
 
-test('a harness pick rewrites a shipped agy line onto claude in both forms', () => {
-  const headless = shippedRecipe('Single task with Opus High (Antigravity)').variants[0].lines[0];
-  assert.strictEqual(headless, 'agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;');
+test('a harness pick rewrites an agy line onto claude in both forms', () => {
+  const headless = AGY_TASK_LINE;
   assert.strictEqual(
     rewriteHarness(headless, 'claude', CLAUDE_OFFER),
     'claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "fable" --effort high;',
@@ -352,8 +357,7 @@ test('a headless claude or agy line switched to Codex becomes a codex exec line 
     "codex exec '$gurita:review-mission-requirements --mission <path>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-5.5\" -c model_reasoning_effort=medium;",
     'an effort Codex offers is kept',
   );
-  const single = shippedRecipe('Single task with Opus High (Antigravity)').variants[0].lines[0];
-  const changed = rewriteHarness(single, 'codex', CODEX_OFFER) as string;
+  const changed = rewriteHarness(AGY_TASK_LINE, 'codex', CODEX_OFFER) as string;
   assert.strictEqual(
     changed,
     "codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-5.5\" -c model_reasoning_effort=high;",
@@ -415,13 +419,12 @@ test('a codex exec line switched back to Claude Code or Antigravity keeps or map
     rewritten++;
   }
   assert.ok(rewritten >= 10, `only ${rewritten} shipped lines were rewritten`);
-  const shippedCodex = shippedRecipe('Single task with GPT-6-Luna High (Codex)').variants[0].lines[0];
-  const claude = rewriteHarness(shippedCodex, 'claude', { models: ['opus'], efforts: ['high'] }) as string;
+  const claude = rewriteHarness(CODEX_TASK_LINE, 'claude', { models: ['opus'], efforts: ['high'] }) as string;
   assert.strictEqual(claude, 'claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "opus" --effort high;');
   assert.strictEqual(
     rewriteHarness(claude, 'codex', { models: ['gpt-6-luna'], efforts: ['high'] }),
-    shippedCodex,
-    'the shipped Codex line switched to Claude Code and back is given back as written',
+    CODEX_TASK_LINE,
+    'a codex exec line switched to Claude Code and back is given back as written',
   );
 });
 
@@ -703,15 +706,14 @@ test('every shipped line whose harness can be picked is rewritten to its other f
       counts[form]++;
     }
   }
-  assert.ok(counts.claude >= 20 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
+  assert.ok(counts.claude >= 19 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
   assert.ok(counts.headless >= 30 && counts.interactive >= 18, JSON.stringify(counts));
   assert.strictEqual(
     rewriteForm(CLAUDE_INTERACTIVE_LINE, 'headless'),
     'claude -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;',
   );
-  const codex = shippedRecipe('Single task with GPT-6-Luna High (Codex)').variants[0].lines[0];
   assert.strictEqual(
-    rewriteForm(codex, 'interactive'),
+    rewriteForm(CODEX_TASK_LINE, 'interactive'),
     "codex '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-6-luna\" -c model_reasoning_effort=high; # interactive",
   );
 });

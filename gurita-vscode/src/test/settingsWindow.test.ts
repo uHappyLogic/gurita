@@ -441,15 +441,20 @@ test("the harness check runs once in the session, across the window's close and 
   commands.get(settingsWindow.SETTINGS_COMMAND)?.();
   sendSettings({ type: 'ready' });
   const window = openWindow();
-  await until(() => postedOf(window, 'harnessCheck').length > 0 && postedOf(window, 'singleTaskLines').length > 0, 'the reopened window is posted the check kept and its lists');
+  await until(() => postedOf(window, 'harnessCheck').length > 0 && postedOf(window, 'variants').length > 0, 'the reopened window is posted the check kept and its lists');
   assert.deepStrictEqual(
     postedOf(window, 'harnessCheck').map((message) => (message.check as { state: string }).state),
     ['checked'],
     'the reopened window is posted the result kept, never a run',
   );
-  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'variants', 'singleTaskLines']) {
+  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'variants']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
+  assert.deepStrictEqual(
+    [...new Set(window.posted.map((message) => message.type))].sort(),
+    ['defaultAssignment', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'variants', 'workspace'],
+    'the window is posted these parts alone, no list of lines beside its variants',
+  );
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.strictEqual(checkRuns(), 1, 'neither the close nor the reopening runs the check');
   sendSettings({ type: 'checkHarnesses' });
@@ -517,7 +522,7 @@ test('the refresh command re-reads the open Settings window, its lists posted af
   fs.writeFileSync(store, JSON.stringify(written));
   const from = window.posted.length;
   commands.get(missionTree.REFRESH_COMMAND)?.();
-  await until(() => postedOf(window, 'singleTaskLines', from).length > 0, 'the refresh posts the window its lists afresh');
+  await until(() => postedOf(window, 'variants', from).length > 0, 'the refresh posts the window its lists afresh');
   assert.deepStrictEqual(
     (postedOf(window, 'harnessSettings', from)[0].settings as { enabled: Record<string, boolean> }).enabled,
     { claude: true, antigravity: true, codex: true, 'claude-desktop': true },
@@ -986,20 +991,19 @@ test('an install request naming no harness, or no scope Claude Code offers, star
   assert.strictEqual(pluginRuns.pluginRunGoing(), undefined);
 });
 
-test("a Claude Desktop pick in the harness dropdown stores the line rewritten as a custom N variant, a headless one-line variant and a chain's last line included, and one on an earlier line of a chain or a single-task line writes nothing", async () => {
+test("a Claude Desktop pick in the harness dropdown stores the line rewritten as a custom N variant, a headless one-line variant and a chain's last line included, and one on an earlier line of a chain writes nothing", async () => {
   const window = openWindow();
   const store = path.join(home, '.gurita', 'variants.json');
   const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
   try {
     let from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'default', origin: 'shipped' }, line: 2, harness: 'claude-desktop' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Single task with Opus High (Claude Code)', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop', form: 'headless' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.strictEqual(
       fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined,
       kept,
-      "a pick on a chain's earlier line, on a single-task line, or of Claude Desktop headless writes nothing",
+      "a pick on a chain's earlier line or of Claude Desktop headless writes nothing",
     );
     assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');
     from = window.posted.length;
@@ -1045,6 +1049,25 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
   }
 });
 
+test('the window edits no line apart from the variants of its recipe: a duplicate, rename, delete, or reset of a line asks, writes, posts, and tells nothing', async () => {
+  const window = openWindow();
+  const store = path.join(home, '.gurita', 'variants.json');
+  const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
+  const from = window.posted.length;
+  const asked = prompts.length;
+  const told = notifications.length;
+  const shipped = { name: 'default', origin: 'shipped' };
+  for (const type of ['duplicateLine', 'renameLine', 'deleteLine']) {
+    sendSettings({ type, line: 'Finish mission', variant: shipped });
+  }
+  sendSettings({ type: 'resetLine', line: 'Finish mission', original: shipped });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.strictEqual(fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined, kept, 'nothing is written');
+  assert.deepStrictEqual(window.posted.slice(from), [], 'nothing is posted');
+  assert.strictEqual(prompts.length, asked, 'no name is asked for');
+  assert.strictEqual(notifications.length, told, 'nothing is told');
+});
+
 test("a harness pick with its form in the dropdown stores the line rewritten into that form as a custom N variant, and an interactive pick on a line that is not last writes nothing", async () => {
   const window = openWindow();
   const store = path.join(home, '.gurita', 'variants.json');
@@ -1070,12 +1093,11 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
     sendSettings({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'default', origin: 'shipped' }, line: 1, harness: 'antigravity', form: 'interactive' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'sideways' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'headless' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Single task with Opus High (Claude Code)', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.strictEqual(
       fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined,
       kept,
-      "an interactive pick on a line that is not last, a form not offered, the entry the line stands on, or a form on a single-task line writes nothing",
+      "an interactive pick on a line that is not last, a form not offered, or the entry the line stands on writes nothing",
     );
     assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');
     from = window.posted.length;

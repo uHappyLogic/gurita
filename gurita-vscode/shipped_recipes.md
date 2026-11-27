@@ -73,28 +73,6 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 Stage: execute tasks
 Description: Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.
 
-### Single task with Opus xHigh (Claude Code)
-
-```
-claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "opus" --effort xhigh;
-```
-
-### Single task with Opus High (Claude Code)
-```
-claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "opus" --effort high;
-```
-
-### Single task with Opus High (Antigravity)
-
-```
-agy -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;
-```
-
-### Single task with GPT-6-Luna High (Codex)
-```
-codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m "gpt-6-luna" -c model_reasoning_effort=high;
-```
-
 ### Finish mission
 Stage: finish
 Description: Remove the mission's directory in one commit whose body summarizes what it accomplished.

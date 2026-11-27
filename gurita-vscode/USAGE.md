@@ -595,13 +595,12 @@ open it comes back in the editor group and tab position it held, redrawn from fr
 second one coming back while it is already open is closed.
 
 The window's parts stand one beneath the other under their headings: **Harnesses**, **Models and
-efforts**, **Default task assignment**, **Variants**, and **Single-task lines**. Under **Variants** each recipe is headed by its
-name, and under **Single-task lines** each line by its name with the line's own controls beside
-it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a card of its
-own: indented under the heading, with a vertical line down its left edge and space between one card
-and the next, the card holding the variant's name, where it comes from, its controls, and its line
-editor. The cards only set the recipes and lines apart from their variants; they change no control
-and nothing the window stores.
+efforts**, **Default task assignment**, and **Variants**. Under **Variants** each recipe is headed
+by its name. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
+card of its own: indented under the heading, with a vertical line down its left edge and space
+between one card and the next, the card holding the variant's name, where it comes from, its
+controls, and its line editor. The cards only set the recipes apart from their variants; they
+change no control and nothing the window stores.
 
 ### The harness check
 
@@ -799,7 +798,8 @@ window opens in three layers, and the extension queries no harness for any of th
   three, holding the values the shipped recipe file's lines carried when the lists were fixed:
   `fable`, `opus`, and `sonnet` with `xhigh`, `high`, and `medium` for Claude Code,
   `claude-opus-5-5` with `high` for Antigravity, and `gpt-6-luna` with `high` for Codex. They
-  stand whatever the recipe files hold, so no list shrinks when a line leaves the shipped file.
+  stand whatever the recipe files hold, so no list shrinks when a line leaves the shipped file:
+  Antigravity's and Codex's lists keep their values though no shipped line carries them any more.
 - **The values the lines carry.** The values the lines of the shipped recipes, the project's
   recipe file, your own recipes, and your stored variants carry are still read and merged in after
   the shipped ones, in the order they first appear, a value the shipped list already holds not
@@ -871,8 +871,10 @@ dropdown.
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
 opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names,
 and the recipes and variants of the project's recipe file and of your own recipe file, in the
-order the mission pages list them, with the recipes only your stored variants make up last. The named single-task lines are not
-listed here but under **Single-task lines** below, and neither a recipe's stage nor a disabled harness leaves anything out. The
+order the mission pages list them, with the recipes only your stored variants make up last. A
+recipe whose one line completes one task, holding `<Task Title>`, is listed here as any recipe is,
+its line offered every harness entry a one-line variant gets, and neither a recipe's stage nor a
+disabled harness leaves anything out. The
 task run, `Execute tasks` on its shipped variant `default` (see Execute tasks and the task run above), is listed as any variant
 is, holding no line and so no line editor. Renamed, it stays the task run under its new name; a duplicate of it holds no line,
 is no task run, and is drawn on no page; and deleting it takes the button off the pages until you reset it, as deleting any
@@ -961,8 +963,7 @@ interactive form. The entries a line is offered follow where it stands in its va
   headless line and `discuss-new-task`'s one interactive line each all six and Claude
   Desktop.
 - On a line in neither form (an unmarked `claude "…"` line, or a
-  `-p` line carrying the `# interactive` mark) and on every line under **Single-task lines** (see
-  below), the dropdown picks a harness alone: its entries are
+  `-p` line carrying the `# interactive` mark), the dropdown picks a harness alone: its entries are
   `Claude Code`, `Antigravity`, and `Codex`, by their bare names, a pick keeps the line's form,
   and Claude Desktop is never among them.
 
@@ -1001,7 +1002,7 @@ writes
 and `Claude Code` on that line writes the shipped line back, while `Antigravity` on the shipped
 `discuss-new-task` line makes it a headless `agy -p` line. An interactive pick on a line that is not
 its variant's last is refused, `… cannot be made interactive: only a variant's last line can.`, and
-so is a form on a single-task line, each writing nothing.
+writes nothing.
 
 A headless line switched to `Codex` is written in the form Codex runs a skill in, `codex exec`
 with the skill named as `$gurita:` in a single-quoted prompt:
@@ -1036,13 +1037,12 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
-headless or interactive, of a variant that is not a single-task line: the
-one line of any one-line variant and the last line of any chain. Among the shipped recipes that is
-fifteen lines: the one line of `Finish mission` and of each of
+headless or interactive: the one line of any one-line variant and the last line of any chain.
+Among the shipped recipes that is fifteen lines: the one line of `Finish mission` and of each of
 the nine button recipes, and the last line of `First run`,
 `Approve all standing recommendations and review again`, `Prepare tasks`, and both
-`Prepare and Execute tasks` variants. No earlier line of a chain, no single-task line,
-and no line in neither form is offered it, and a pick of it there is refused and
+`Prepare and Execute tasks` variants. No earlier line of a chain and no line in neither form is
+offered it, and a pick of it there is refused and
 writes nothing, as is a pick of Claude Desktop headless: Claude Desktop takes the interactive form
 alone. A line set to go to Claude Desktop opens with the word `claude-desktop`, which names no CLI,
 and keeps its quoted prompt, its other words, and the trailing `# interactive` mark, a headless
@@ -1083,60 +1083,6 @@ the variant it was made from, which its **Reset** returns its lines to. On a sto
 pick on `custom 1` changes `custom 1`. Like every other edit, a pick is shown at once in the window
 and on the mission pages.
 
-### Single-task lines
-
-Under **Single-task lines** the window lists the named single-task lines, every recipe whose
-default variant holds exactly one headless line with `<Task Title>`, read afresh every time the
-window opens: the shipped ones and those of the project's and your own recipe files alike, in the
-recipe list's order, with the lines only your store holds last. No mission page lists them, since
-a page holds no value for `<Task Title>`, and no run the extension starts runs them.
-Each line is headed by its name, its `###` heading or the name the window gave it,
-and beneath it stand its variants: its `default` (the one variant of a line of one block, as every
-shipped line is), any variant of your own recipe file joining a shipped line of the same name, and
-the `custom N` variants and duplicates you add, each shown as a recipe's variant is under
-**Variants**: its name, its line in the name's hover text, where it comes from, **Default** on the
-line's default variant, and its line editor, so a line running a `gurita:` skill is drawn as
-that skill's name (`complete-task`) with its harness on the right, and a line carrying both
-`--model` and `--effort` gets its harness, model, and effort dropdowns. Every variant has the
-controls a recipe's variant has, carried out in `~/.gurita/variants.json` and never in the shipped
-file or your own recipe file:
-
-- A pick in a variant's harness, model, or effort dropdown works as it does on any recipe's
-  variant: on a shipped line or one of your own, `default` included, the variant is left untouched
-  and a stored `custom N` holding the changed line is added beneath it under the same line name,
-  not made the default until you make it so; on a stored variant the line is changed in
-  place. A line rewritten onto the other harness stays a single-task variant of the same line.
-  The harness dropdown here picks a harness alone, offering `Claude Code`, `Antigravity`, and
-  `Codex` by their bare names and never an interactive entry or Claude Desktop, so a pick keeps
-  the line headless.
-- **Make default**, on every variant but the default, picks it as the line's default, under the
-  line's name; deleting the picked default drops the pick, and the line falls back to its first
-  variant.
-- **Duplicate**, **Rename**, **Delete**, and **Reset** on a variant work as under **Variants**: a
-  duplicate is a further variant of the same line, a rename names the variant within the line and
-  leaves the line's name alone, a deleted shipped or own variant is listed as **Deleted** with a
-  **Reset** control alone, and a stored variant's **Reset** returns its line to that of the variant
-  it was made from.
-
-The line's own heading keeps its own **Duplicate**, **Rename**, and **Delete**, acting on the line
-as its default holds it:
-
-- **Duplicate** asks for the new line's name and adds a stored line of that name holding the same
-  line, listed after the others.
-- **Rename** asks for the new name, the box opening with the current name filled in. A shipped
-  line or one of your own recipe file gets a stored copy of the new name standing in for it in its
-  place, with a **Reset** on the heading that removes the copy and shows the line again under its
-  own name; a stored line, a stored copy included, is renamed in the store.
-- **Delete** takes the line out. A shipped line or one of your own gets a record hiding it, and is
-  then listed under its name with its variant marked **Deleted** and a **Reset** control alone that
-  shows it again as its file holds it; a stored duplicate leaves the store; a stored copy leaves it
-  and hides the line it stood in for.
-
-A line's name is asked for in VS Code's own input box, which refuses an empty name and one any
-recipe or line already carries (a variant's name, as under **Variants**, only one another variant
-of the same line carries), since a line is named by it alone. A stored line reaches the recipe
-list under its name exactly as a written one does.
-
 ## Recipes
 
 Each recipe in a recipe file is shown as an action where it is fired, on a mission page and on
@@ -1163,8 +1109,7 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 ````
 
 A recipe with one fenced block and no `####` sub-heading is a recipe of one variant, named
-`default`, in the shipped file, the project's file, and your own file alike, the named single-task lines included, so
-every such recipe opens on a variant called `default` in its dropdown and in the Settings window; a
+`default`, in the shipped file, the project's file, and your own file alike, so every such recipe opens on a variant called `default` in its dropdown and in the Settings window; a
 recipe of several `####` variants, such as `Complete all tasks` above, a recipe of your own running
 the plugin's `complete-all-tasks` in one interactive session, keeps the names written. A heading
 with no fenced block beneath it and no `####` sub-heading is a recipe of one variant `default` of
@@ -1234,7 +1179,7 @@ ordinary line of the recipe, and one after the first fence or beneath a `####` s
 read. The same rule reads the shipped file, the project's file, and your own file, and a recipe
 that joins one of an earlier file keeps that recipe's description, its own `Description:` line not
 read. Every
-chain the shipped file holds carries one, and so does `Execute tasks`; its button recipes and single-task lines carry none.
+chain the shipped file holds carries one, and so does `Execute tasks`; its button recipes carry none.
 
 ### The recipes a page lists
 
@@ -1404,6 +1349,17 @@ and runs its lines as a chain when selected; a hiding record or a picked default
 matches no variant, so the recipe stands on the task run; and a remembered selection naming either
 is dropped, the button falling back to the task run.
 
+The file also shipped four recipes of one headless `complete-task` line each,
+`Single task with Opus xHigh (Claude Code)`, `Single task with Opus High (Claude Code)`,
+`Single task with Opus High (Antigravity)`, and `Single task with GPT-6-Luna High (Codex)`, which the
+Settings window listed and edited in a part of their own, before the task run composed each
+task's line from its assignment. Nothing removes what you stored under their names: variants
+stored under one, a `custom N` among them, form a recipe of your own of that name, and a copy the
+window stored when you renamed or duplicated one stands as a recipe of your own under the name you
+gave it. The Settings window lists each under **Variants** as an ordinary recipe you can edit or
+delete, and no mission page draws it, since its line holds `<Task Title>`, a value no page fills;
+a hiding record or a picked default under one of the four names matches no variant.
+
 Every chain in the file declares the one step it runs, once for the whole recipe, and spans no
 other:
 
@@ -1429,29 +1385,22 @@ questions lacking alternatives or a pick, and `First run` alone on a fresh missi
 question; one filling **additional review round** lists
 `Approve all standing recommendations and review again` alone; one
 filling **execute tasks** lists `Execute tasks`; and one filling **finish** lists
-`Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file carries the following,
-none of which declares a step and each of which is one block:
-
-- The nine button recipes, each one `claude` line named by the skill it invokes:
-  `discuss-open-question`, `discuss-mission-goal`, `discuss-new-task`, `ask-in-mission-context`,
-  `answer-open-question`, `answer-open-question-with-alternative`, `define-mission-goal`,
-  `init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons, the
-  side-bar view's rows, and a finished mission's window run the recipe of these
-  fixed names; `discuss-new-task`'s one line is
-  `claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
-  `ask-in-mission-context`'s is
-  `claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
-  `capture-mission-principle-updates`'s is
-  `claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
-  and `discuss-open-question`'s is
-  `claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`.
-- The single-task lines, each one headless line holding `<Task Title>`:
-  `Single task with Opus xHigh (Claude Code)`, `Single task with Opus High (Claude Code)`,
-  `Single task with Opus High (Antigravity)`, and `Single task with GPT-6-Luna High (Codex)`.
-  The last is the one shipped recipe run on Codex, its line
-  `codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m "gpt-6-luna" -c model_reasoning_effort=high;`,
-  its model a Codex model id from the catalog `codex debug models` prints; no chain and no button
-  recipe holds a Codex line.
+`Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file
+carries the nine button recipes, none of which declares a step, each one block of one `claude`
+line named by the skill it invokes: `discuss-open-question`, `discuss-mission-goal`,
+`discuss-new-task`, `ask-in-mission-context`, `answer-open-question`,
+`answer-open-question-with-alternative`, `define-mission-goal`, `init-mission-base-workflow`, and
+`capture-mission-principle-updates`. The buttons, the side-bar view's rows, and a finished
+mission's window run the recipe of these fixed names; `discuss-new-task`'s one line is
+`claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
+`ask-in-mission-context`'s is
+`claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
+`capture-mission-principle-updates`'s is
+`claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
+and `discuss-open-question`'s is
+`claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`.
+No shipped recipe holds an Antigravity or a Codex line, and none holds `<Task Title>`: each task's
+line is composed by the task run itself (see The task run below).
 
 No shipped recipe holds a Claude Desktop line: a variant that sends an action to Claude Desktop is
 one you make, such as a `custom N` from a harness dropdown in the Settings window (see Variants
@@ -1763,7 +1712,7 @@ mission page's action list, such as `First run`, `Prepare tasks`, or `Finish mis
 **Answer**, and **Answer with this alternative** on the question card, **New task** and **Ask in
 mission context** on a mission's page, the side-bar view's **New mission** and **Define mission**
 rows and its bootstrap offer row, and **Capture principles** on a finished mission's window. Every
-other variant runs in a terminal as before. No single-task line is offered Claude Desktop.
+other variant runs in a terminal as before.
 Claude Desktop is offered only in a local macOS window:
 in any other window no such variant is listed or selectable, and a click naming one sends nothing
 and starts no run.

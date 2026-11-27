@@ -435,10 +435,6 @@ const SETTINGS_MESSAGES = new Set([
   'resetVariantLines',
   'replaceLineValue',
   'replaceLineHarness',
-  'duplicateLine',
-  'renameLine',
-  'deleteLine',
-  'resetLine',
 ]);
 
 /**
@@ -1190,21 +1186,11 @@ test("the Settings window's first opening runs the check once for the session, e
   assert.strictEqual(checkRuns(stubbed.log).length, 4);
 });
 
-/** The shipped file of the harness test: a recipe on both harnesses, one on Antigravity alone, one of shell steps, a button recipe, and two single-task lines. */
+/** The shipped file of the harness test: a recipe on both harnesses, one on Antigravity alone, one of shell steps, and a button recipe. */
 const HARNESS_SHIPPED_TEXT = `${SHIPPED_TEXT}
 ### discuss-mission-goal
 \`\`\`
 agy "/gurita:discuss-mission-goal <goal>" --model "gemini-4-argon";
-\`\`\`
-
-### Single task (Claude Code)
-\`\`\`
-claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;
-\`\`\`
-
-### Single task (Antigravity)
-\`\`\`
-agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5" --effort high;
 \`\`\`
 `;
 
@@ -1447,7 +1433,7 @@ interface ListedVariant {
   copies?: { name: string; origin: string };
   lines: string[];
   isDefault: boolean;
-  from?: { name: string; origin: string; recipe?: string };
+  from?: { name: string; origin: string };
 }
 
 interface ListedRecipe {
@@ -1528,7 +1514,7 @@ test('the settings view lists every recipe with its variants and carries out eac
       ['Mixed review', false, ['default (shipped) *'], []],
       ['discuss-mission-goal', true, ['default (shipped) *', 'default (own)'], []],
       ['Mine everywhere', false, ['default (own) *'], []],
-    ], 'the chains, the fixed-name button recipe, and the own items, the single-task lines left out');
+    ], 'the chains, the fixed-name button recipe, and the own items');
     assert.ok(!fs.existsSync(store), 'opening the view writes nothing');
 
     // Duplicate: the name is asked for in one input box, which refuses an empty name and one the recipe uses.
@@ -1785,17 +1771,16 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     inputBoxes.length = 0;
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     const stored = () => JSON.parse(fs.readFileSync(store, 'utf8'));
-    /** Sends `message` and returns the First run variants listed, the single-task lines, and the First run entry on SIGMA's page posted after it. */
+    /** Sends `message` and returns the First run variants listed and the First run entry on SIGMA's page posted after it. */
     const pick = async (message: unknown) => {
       const from = posted.length;
       const windowFrom = openWindow(SIGMA).posts.length;
       send(message);
       const recipes = await postedVariants(from);
-      const lines = await postedLines(from);
       const live = (await windowPosted(SIGMA, 'page', windowFrom)).mission as { recipes: { recipes: PostedEntry[] } };
       const entry = live.recipes.recipes.find((each) => each.name === 'First run');
       assert.ok(entry !== undefined);
-      return { variants: recipes[0].variants as EditedVariant[], lines: lines.lines, entry };
+      return { variants: recipes[0].variants as EditedVariant[], entry };
     };
 
     await entryAfter({ type: 'refresh' }, SIGMA, 'First run');
@@ -1834,14 +1819,6 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'claude' });
     const backOnClaude = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort high;';
     assert.strictEqual(shown.variants[3].lines[0], backOnClaude, 'the way back takes the first listed model and keeps the offered effort');
-
-    // A named single-task line is rewritten as a variant's line is, custom 1 added under the line's name.
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'Single task (Antigravity)', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
-    const line = shown.lines.find((each) => each.name === 'Single task (Antigravity)');
-    assert.ok(line !== undefined);
-    assert.deepStrictEqual(line.variants.map((each) => [each.name, each.origin, each.isDefault]), [['default', 'shipped', true], ['custom 1', 'stored', false]]);
-    assert.deepStrictEqual(line.variants[1].lines, ['claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "fable" --effort high;']);
-    assert.deepStrictEqual(line.variants[1].editors, [{ harness: 'claude', model: 'fable', effort: 'high', harnesses: ALL_HARNESSES }]);
 
     // Claude Code to Codex: with Codex's shipped model and effort removed, no Codex model is listed, and the switch is refused
     // in today's error notification, nothing written.
@@ -1901,213 +1878,6 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     assert.strictEqual(inputBoxes.length, 0, 'a pick asks for nothing in an input box');
 
     assert.strictEqual(fs.readFileSync(path.join(files, 'recipes.md'), 'utf8'), OWN_TEXT, 'the own recipe file is never written');
-    assert.strictEqual(fs.readFileSync(path.join(files, 'shipped_recipes.md'), 'utf8'), HARNESS_SHIPPED_TEXT, 'the shipped file is never written');
-    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
-  } finally {
-    process.env.HOME = home;
-  }
-});
-
-/** A mission no earlier test holds a run for. */
-const LAMBDA = 'pkg/mission_lambda/';
-
-/** The own file of the line-edit test: a named single-task line of its own beside the recipes of the recipe-list test. */
-const LINE_OWN_TEXT = `${OWN_TEXT}
-### My own line
-\`\`\`
-claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "sonnet" --effort medium;
-\`\`\`
-`;
-
-interface ListedLine {
-  name: string;
-  variants: (EditedVariant & { copies?: { name: string; origin: string; recipe?: string } })[];
-  hidden: { name: string; origin: string }[];
-  reset?: { recipe: string; original: { name: string; origin: string } };
-}
-
-/** Waits until the extension has posted the single-task lines beyond the first `from`, and returns them as read. */
-async function postedLines(from: number): Promise<{ lines: ListedLine[] }> {
-  const message = (await postedOf('singleTaskLines', from)) as { lines: { state: string; lines?: ListedLine[] } };
-  assert.strictEqual(message.lines.state, 'read', JSON.stringify(message.lines));
-  return { lines: message.lines.lines as ListedLine[] };
-}
-
-/** The default variant of a listed line. */
-function lineDefault(line: ListedLine): ListedLine['variants'][number] {
-  const found = line.variants.find((each) => each.isDefault);
-  assert.ok(found !== undefined, `the line ${line.name} has a default`);
-  return found;
-}
-
-test('the settings view lists the named single-task lines and carries out each line edit through the store', async () => {
-  const home = process.env.HOME;
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
-  process.env.HOME = fakeHome;
-  try {
-    const root = project(LAMBDA);
-    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
-    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), HARNESS_SHIPPED_TEXT);
-    fs.writeFileSync(path.join(files, 'recipes.md'), LINE_OWN_TEXT);
-    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
-    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
-    packaged.set('runner.py', path.join(__dirname, '..', '..', 'runner.py'));
-    workspace.folders = [{ uri: { fsPath: root } }];
-    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
-    workspaceState.clear();
-    inputBoxes.length = 0;
-    typedValues.length = 0;
-    const store = path.join(fakeHome, '.gurita', 'variants.json');
-    const stored = () => JSON.parse(fs.readFileSync(store, 'utf8'));
-    const CC = 'Single task (Claude Code)';
-    const AGY = 'Single task (Antigravity)';
-    const ccLine = 'claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;';
-    const agyLine = 'agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5" --effort high;';
-    /** Each listed line that has a variant by its name, its default's origin, and the line its default holds. */
-    const rows = (listed: { lines: ListedLine[] }) =>
-      listed.lines.filter((each) => each.variants.length > 0).map((each) => [each.name, lineDefault(each).origin, lineDefault(each).lines[0]]);
-    /** Sends `message` and returns the line list posted after it, checking the variant list and the pages are posted again too. */
-    const edit = async (message: unknown) => {
-      const from = posted.length;
-      const windowFrom = openWindow(LAMBDA).posts.length;
-      send(message);
-      const listed = await postedLines(from);
-      await postedVariants(from);
-      await windowPosted(LAMBDA, 'page', windowFrom);
-      return listed;
-    };
-    /** The line of the name `name` in a posted list. */
-    const lineOf = (listed: { lines: ListedLine[] }, name: string): ListedLine => {
-      const found = listed.lines.find((each) => each.name === name);
-      assert.ok(found !== undefined, `the line ${name} is listed`);
-      return found;
-    };
-
-    await entryAfter({ type: 'refresh' }, LAMBDA, 'First run');
-    let from = posted.length;
-    showSettings();
-    let listed = await postedLines(from);
-    assert.deepStrictEqual(rows(listed), [
-      [CC, 'shipped', ccLine],
-      [AGY, 'shipped', agyLine],
-      ['My own line', 'own', 'claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "sonnet" --effort medium;'],
-    ], 'the shipped lines and the own one, each with its default');
-    assert.deepStrictEqual(listed.lines.map((each) => each.variants.map((variant) => [variant.name, variant.isDefault])), [
-      [['default', true]],
-      [['default', true]],
-      [['default', true]],
-    ], 'each line lists its default variant beneath its name');
-    assert.deepStrictEqual(listed.lines.map((each) => each.variants[0].editors), [
-      [{ harness: 'claude', model: 'opus', effort: 'high', harnesses: ALL_HARNESSES }],
-      [{ harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', harnesses: ALL_HARNESSES }],
-      [{ harness: 'claude', model: 'sonnet', effort: 'medium', harnesses: ALL_HARNESSES }],
-    ]);
-    assert.deepStrictEqual(listed.lines.map((each) => each.variants[0].rows), [
-      [{ skill: 'complete-task', interactive: false, harness: 'claude' }],
-      [{ skill: 'complete-task', interactive: false, harness: 'antigravity' }],
-      [{ skill: 'complete-task', interactive: false, harness: 'claude' }],
-    ], 'each line is posted with its row');
-    assert.ok(!fs.existsSync(store), 'opening the view writes nothing');
-
-    // Duplicate: the name is asked for in one input box, which refuses an empty name and one a recipe or line carries.
-    typedValues.push(' Single task (Sonnet) ');
-    listed = await edit({ type: 'duplicateLine', line: CC, variant: { name: 'default', origin: 'shipped' } });
-    let box = inputBoxes[0];
-    assert.strictEqual(inputBoxes.length, 1);
-    assert.strictEqual(box.value, undefined, "a duplicate's box opens empty");
-    assert.ok(box.validateInput !== undefined);
-    assert.ok(box.validateInput(' ') !== undefined && box.validateInput(AGY) !== undefined && box.validateInput('First run') !== undefined);
-    assert.strictEqual(box.validateInput('First run'), 'An action recipe or line is already named First run.', 'the refusal names the action recipe');
-    assert.strictEqual(box.validateInput('Single task (Sonnet)'), undefined);
-    assert.deepStrictEqual(stored().variants, [
-      { recipe: 'Single task (Sonnet)', name: 'Single task (Sonnet)', lines: [ccLine], from: { name: 'default', origin: 'shipped', recipe: 'Single task (Claude Code)' } },
-    ]);
-    assert.deepStrictEqual(rows(listed).map((each) => each[0]), [CC, AGY, 'My own line', 'Single task (Sonnet)']);
-
-    // Rename: the box opens on the current name; the shipped line gets a stored copy of the new name in its place.
-    typedValues.push('Agy line');
-    listed = await edit({ type: 'renameLine', line: AGY, variant: { name: 'default', origin: 'shipped' } });
-    box = inputBoxes[1];
-    assert.strictEqual(box.value, AGY, 'a rename opens with the current name filled in');
-    assert.ok(box.validateInput !== undefined);
-    assert.strictEqual(box.validateInput(AGY), undefined, 'the current name is no other line');
-    assert.ok(box.validateInput(CC) !== undefined && box.validateInput('') !== undefined);
-    assert.deepStrictEqual(rows(listed), [
-      [CC, 'shipped', ccLine],
-      ['Agy line', 'stored', agyLine],
-      ['My own line', 'own', rows(listed)[2][2]],
-      ['Single task (Sonnet)', 'stored', ccLine],
-    ]);
-    const renamed = lineOf(listed, 'Agy line');
-    assert.deepStrictEqual(renamed.reset, { recipe: AGY, original: { name: 'default', origin: 'shipped' } });
-
-    // A model or effort pick on the renamed line changes the stored copy in place.
-    listed = await edit({ type: 'replaceLineValue', recipe: 'Agy line', variant: renamed.variants[0], line: 0, kind: 'effort', value: 'medium' });
-    assert.deepStrictEqual(lineOf(listed, 'Agy line').variants.map((each) => [each.name, each.lines[0]]), [['Agy line', agyLine.replace('--effort high', '--effort medium')]]);
-    assert.strictEqual(stored().variants.length, 2);
-
-    // A pick on a shipped line's default adds custom 1 under the same line name, which becomes the line's default only once it is picked so.
-    const fableLine = ccLine.replace('"opus"', '"fable"');
-    listed = await edit({ type: 'replaceLineValue', recipe: CC, variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'fable' });
-    assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.origin, each.isDefault, each.lines[0]]), [
-      ['default', 'shipped', true, ccLine],
-      ['custom 1', 'stored', false, fableLine],
-    ], 'the shipped default stays listed and the default, custom 1 beneath it');
-    assert.deepStrictEqual(stored().variants[2], { recipe: CC, name: 'custom 1', lines: [fableLine], from: { name: 'default', origin: 'shipped' } });
-
-    // Make default: custom 1 becomes the line's default, under the line's name.
-    listed = await edit({ type: 'pickDefault', recipe: CC, variant: { name: 'custom 1', origin: 'stored' } });
-    assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => each.isDefault), [false, true]);
-    assert.deepStrictEqual(stored().defaults, [{ recipe: CC, name: 'custom 1', origin: 'stored' }]);
-
-    // A variant of a line is renamed as any recipe's variant is, its box refusing a name the line's other variants carry, the pick following it.
-    typedValues.push('Fable');
-    listed = await edit({ type: 'renameVariant', recipe: CC, variant: { name: 'custom 1', origin: 'stored' } });
-    box = inputBoxes[2];
-    assert.strictEqual(box.value, 'custom 1');
-    assert.ok(box.validateInput !== undefined && box.validateInput('default') !== undefined);
-    assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.isDefault]), [['default', false], ['Fable', true]]);
-
-    // Deleting the picked variant drops the pick, the line falling back to its first variant.
-    listed = await edit({ type: 'deleteVariant', recipe: CC, variant: { name: 'Fable', origin: 'stored' } });
-    assert.deepStrictEqual(lineOf(listed, CC).variants.map((each) => [each.name, each.isDefault]), [['default', true]]);
-    assert.deepStrictEqual(stored().defaults, []);
-
-    // Delete: the line-level delete hides a shipped line, which stays listed with its hidden variant for its reset.
-    listed = await edit({ type: 'deleteLine', line: CC, variant: lineDefault(lineOf(listed, CC)) });
-    assert.deepStrictEqual(rows(listed).map((each) => each[0]), ['Agy line', 'My own line', 'Single task (Sonnet)']);
-    assert.deepStrictEqual([lineOf(listed, CC).variants, lineOf(listed, CC).hidden], [[], [{ name: 'default', origin: 'shipped' }]]);
-    listed = await edit({ type: 'deleteLine', line: 'My own line', variant: { name: 'default', origin: 'own' } });
-    assert.deepStrictEqual(stored().hidden, [{ recipe: CC, name: 'default', origin: 'shipped' }, { recipe: 'My own line', name: 'default', origin: 'own' }]);
-
-    // Reset: the deleted and renamed lines show again as their files hold them.
-    await edit({ type: 'resetLine', line: CC, original: { name: 'default', origin: 'shipped' } });
-    await edit({ type: 'resetLine', line: 'My own line', original: { name: 'default', origin: 'own' } });
-    listed = await edit({ type: 'resetLine', line: AGY, original: { name: 'default', origin: 'shipped' } });
-    assert.deepStrictEqual(rows(listed).map((each) => [each[0], each[1]]), [
-      [CC, 'shipped'],
-      [AGY, 'shipped'],
-      ['My own line', 'own'],
-      ['Single task (Sonnet)', 'stored'],
-    ]);
-    assert.deepStrictEqual(listed.lines.map((each) => each.hidden), [[], [], [], []]);
-
-    // A dismissed box, a line the list does not hold, a chain named as a line, or a message not in form writes and posts nothing.
-    const before = fs.readFileSync(store, 'utf8');
-    const boxes = inputBoxes.length;
-    from = posted.length;
-    send({ type: 'renameLine', line: CC, variant: { name: 'default', origin: 'shipped' } });
-    send({ type: 'duplicateLine', line: 'No such line', variant: { name: 'No such line', origin: 'shipped' } });
-    send({ type: 'deleteLine', line: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
-    send({ type: 'deleteLine', line: CC });
-    send({ type: 'resetLine', line: CC, original: { name: 'default', origin: 'shipped' } });
-    send({ type: 'resetLine', line: CC, original: { name: 'default', origin: 'elsewhere' } });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.strictEqual(inputBoxes.length, boxes + 1, 'only the rename of a listed line asks for a name');
-    assert.deepStrictEqual(posted.slice(from), []);
-    assert.strictEqual(fs.readFileSync(store, 'utf8'), before);
-
-    assert.strictEqual(fs.readFileSync(path.join(files, 'recipes.md'), 'utf8'), LINE_OWN_TEXT, 'the own recipe file is never written');
     assert.strictEqual(fs.readFileSync(path.join(files, 'shipped_recipes.md'), 'utf8'), HARNESS_SHIPPED_TEXT, 'the shipped file is never written');
     assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
   } finally {

@@ -85,21 +85,29 @@ test('a store file is read with JSON.parse into its records, the harness part ke
   assert.deepStrictEqual(parseVariantStore('{}', STORE), emptyVariantStore(), 'a missing part holds nothing');
 });
 
-test('a stored variant remembers the variant it was made from, written back as read, its recipe kept only where it differs', () => {
+test('a stored variant remembers the variant of its own recipe it was made from, written back as read, a recipe named beside it not read', () => {
   const text = JSON.stringify({
     variants: [
       { recipe: 'A', name: 'custom 1', lines: ['echo one'], from: { name: 'default', origin: 'shipped' } },
-      { recipe: 'A', name: 'Copy', lines: ['echo two'], from: { name: 'custom 1', origin: 'stored', recipe: 'A' } },
-      { recipe: 'B', name: 'B', lines: ['echo three'], from: { name: 'default', origin: 'own', recipe: 'A' } },
+      { recipe: 'A', name: 'Copy', lines: ['echo two'], from: { name: 'custom 1', origin: 'stored' } },
+      {
+        recipe: 'B',
+        name: 'B',
+        lines: ['echo three'],
+        copies: { name: 'default', origin: 'shipped', recipe: 'A' },
+        from: { name: 'default', origin: 'own', recipe: 'A' },
+      },
     ],
   });
   const store = parseVariantStore(text, STORE);
-  assert.deepStrictEqual(store.variants.map((each) => each.from), [
-    { name: 'default', origin: 'shipped' },
-    { name: 'custom 1', origin: 'stored' },
-    { name: 'default', origin: 'own', recipe: 'A' },
-  ]);
+  assert.deepStrictEqual(store.variants.map((each) => [each.from, each.copies]), [
+    [{ name: 'default', origin: 'shipped' }, undefined],
+    [{ name: 'custom 1', origin: 'stored' }, undefined],
+    [{ name: 'default', origin: 'own' }, { name: 'default', origin: 'shipped' }],
+  ], "each names a variant of the record's own recipe, another recipe named in it left unread");
   assert.deepStrictEqual(parseVariantStore(serializeVariantStore(store), STORE), store, 'the store is written back as read');
+  const written = JSON.parse(serializeVariantStore(store)).variants[2];
+  assert.deepStrictEqual([written.copies, written.from], [{ name: 'default', origin: 'shipped' }, { name: 'default', origin: 'own' }], 'no recipe is written into either');
 });
 
 test('a missing store file holds nothing, and a store not in its form is refused naming the file', () => {
@@ -180,7 +188,7 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
   assert.deepStrictEqual(outline(recipes), [
     ['shipped', 'Chain', [['default', 'shipped'], ['Chain on Sonnet', 'stored']]],
     ['shipped', 'Shell steps', [['default', 'shipped'], ['Copy of a variant no file holds', 'stored']]],
-    ['shipped', 'Single task (Claude Code)', [['default', 'shipped']]],
+    ['shipped', 'Complete task (Claude Code)', [['default', 'shipped']]],
     ['shipped', 'Interactive task line', [['default', 'shipped']]],
     ['shipped', 'answer-open-question', [['default', 'shipped'], ['Answer on Sonnet', 'stored']]],
     ['shipped', 'Fenced heading', [['default', 'shipped']]],
@@ -189,12 +197,12 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
       'Variants',
       [['On Claude Code', 'shipped'], ['On Antigravity at xhigh', 'stored'], ['On Claude Code', 'stored'], ['Own variant', 'own']],
     ],
-    ['shipped', 'Single task (Antigravity)', [['default', 'shipped'], ['default', 'own']]],
+    ['shipped', 'Complete task (Antigravity)', [['default', 'shipped'], ['default', 'own']]],
     ['shipped', 'Block before variants', [['Only variant', 'shipped']]],
     ['own', 'My first own recipe', [['default', 'own']]],
     ['own', 'My second own recipe', [['default', 'own']]],
     ['own', 'My variant recipe', [['First', 'own'], ['Second', 'own']]],
-    ['own', 'Single task (Sonnet)', [['Single task (Sonnet)', 'stored']]],
+    ['own', 'Complete task (Sonnet)', [['Complete task (Sonnet)', 'stored']]],
   ]);
   const variants = byName(recipes, 'Variants').variants;
   assert.deepStrictEqual(variants[1].lines, ['agy -p "/gurita:complete-all-tasks --mission <path>" --model "claude-opus-5-5" --effort xhigh;']);
@@ -210,15 +218,15 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
   );
   assert.ok(!recipes.some((recipe) => recipe.name === 'Two fences'), 'a recipe every variant of which is hidden is dropped');
   assert.ok(!recipes.some((recipe) => recipe.name === 'No such recipe'), 'a hiding record naming nothing adds nothing');
-  assert.strictEqual(byName(recipes, 'Single task (Sonnet)').stage, undefined);
+  assert.strictEqual(byName(recipes, 'Complete task (Sonnet)').stage, undefined);
   assert.strictEqual(byName(recipes, 'Chain').stage, 'additional-review', 'a recipe keeps its stage');
 });
 
 test('a stored variant is classified by its lines as any variant is', () => {
   const recipes = readRecipes(SHIPPED, OWN, STORE);
-  const single = byName(recipes, 'Single task (Sonnet)').variants[0];
-  assert.strictEqual(single.singleTask, true);
-  assert.deepStrictEqual(single.knownPlaceholders, ['path', 'Task Title']);
+  const stored = byName(recipes, 'Complete task (Sonnet)').variants[0];
+  assert.deepStrictEqual(stored.knownPlaceholders, ['path', 'Task Title']);
+  assert.deepStrictEqual(stored.unknownPlaceholders, []);
 });
 
 test("a recipe's default is its picked variant, the copy standing in for a picked original, and otherwise its first", () => {

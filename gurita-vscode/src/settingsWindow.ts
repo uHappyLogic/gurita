@@ -5,8 +5,7 @@
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
 // shown again included, and draws what the extension answers. Every ready message is answered
 // with each harness's enabled state, its model and effort lists, the person's default task
-// assignment, the recipes and variants, and the named single-task lines, each read afresh, and with
-// the harness check.
+// assignment, and the recipes and variants, each read afresh, and with the harness check.
 //
 // The harness check belongs to the extension's session, not to the window: it first runs, the
 // packaged `harness_check.py` through `execFile` from the project root, on the side-bar view's
@@ -69,9 +68,9 @@
 // harness is enabled. Any other pick writes and posts nothing, a harness listing no model or no
 // effort is told in an error notification, and every pick written posts the default again.
 //
-// The window also edits variants: every recipe but the named single-task lines, the chains, the nine fixed-name
-// button recipes, and the recipes and variants of the project's recipe file and of the own recipe
-// file alike, each with its variants as the variant store lays them over the three Markdown files,
+// The window also edits variants: every recipe, the chains, the nine fixed-name button recipes,
+// and the recipes and variants of the project's recipe file and of the own recipe file alike, each
+// with its variants as the variant store lays them over the three Markdown files,
 // a project variant marked as the project's and an own one as the person's, its default marked,
 // and the variants a hiding record hides. A click of a variant's duplicate, rename, delete, or default
 // control, or of a reset control, on a stored variant returning its lines to those of the variant
@@ -85,15 +84,13 @@
 // shown as its text, read-only; one of these lines, headless or interactive, a Codex one opening
 // `codex exec` or a bare `codex '$gurita:…'`, gets a harness dropdown offering Claude Code,
 // Antigravity, and Codex, Claude Desktop after them on a variant's last line, headless or
-// interactive, the one line of a one-line variant included, that is not a single-task line, and
-// any other Codex line keeps its harness as text. Under Variants the dropdown picks a harness
-// together with its form, each CLI headless and interactive on a variant's last line and headless
-// alone on every earlier line, while a named single-task line picks a harness alone. A model or effort pick replaces the value the line carries
-// through the store's edit (`replaceLineValue`), a harness pick rewrites the line onto the picked
-// harness and into the picked form (`replaceLineHarness`), a shipped, project, or own variant left untouched and a `custom N` holding
-// the changed line added beside it, a stored variant changed in place. The window also edits the
-// named single-task lines, each under its name with its single-task variants beneath it, through
-// the store's line edits.
+// interactive, the one line of a one-line variant included, and any other Codex line keeps its
+// harness as text. The dropdown picks a harness together with its form, each CLI headless and
+// interactive on a variant's last line and headless alone on every earlier line. A model or effort
+// pick replaces the value the line carries through the store's edit (`replaceLineValue`), a
+// harness pick rewrites the line onto the picked harness and into the picked form
+// (`replaceLineHarness`), a shipped, project, or own variant left untouched and a `custom N`
+// holding the changed line added beside it, a stored variant changed in place.
 //
 // Every edit made in the window shows at once on every other surface: the window's lists are
 // posted again, and every shown mission window is posted its page again with the recipes re-read,
@@ -117,24 +114,16 @@ import { BUTTON_RECIPES, readRecipes } from './recipes';
 import { ReadVariantRef, readVariantStore, variantStoreFile, writeVariantStore } from './variantStore';
 import {
   LineEditor,
-  SettingsLine,
-  SettingsLines,
   SettingsRecipe,
   VariantTarget,
-  deleteLine,
   deleteVariant,
-  duplicateLine,
   duplicateVariant,
-  lineNames,
   pickDefault,
-  renameLine,
   renameVariant,
   replaceLineHarness,
   replaceLineValue,
-  resetLine,
   resetVariant,
   resetVariantLines,
-  settingsLines,
   settingsRecipes,
 } from './variantEdits';
 import {
@@ -199,11 +188,7 @@ type SettingsPageMessage =
   | { type: 'resetVariant'; recipe: string; original: ReadVariantRef }
   | { type: 'resetVariantLines'; recipe: string; variant: VariantTarget }
   | { type: 'replaceLineValue'; recipe: string; variant: VariantTarget; line: number; kind: string; value: string }
-  | { type: 'replaceLineHarness'; recipe: string; variant: VariantTarget; line: number; harness: string; form?: string }
-  | { type: 'duplicateLine'; line: string; variant: VariantTarget }
-  | { type: 'renameLine'; line: string; variant: VariantTarget }
-  | { type: 'deleteLine'; line: string; variant: VariantTarget }
-  | { type: 'resetLine'; line: string; original: ReadVariantRef };
+  | { type: 'replaceLineHarness'; recipe: string; variant: VariantTarget; line: number; harness: string; form?: string };
 
 /** The harness check as the Settings window shows it: running, or what it gave. */
 type HarnessCheck = { state: 'running' } | CheckResult;
@@ -225,9 +210,6 @@ type DefaultAssignmentRead =
 /** The recipes and variants the Settings window lists for editing, or the cause they could not be read. */
 type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
-/** The named single-task lines the Settings window lists for editing, or the cause they could not be read. */
-type LinesRead = ({ state: 'read' } & SettingsLines) | { state: 'failed'; cause: string };
-
 /** A message the extension posts to the Settings window's page. */
 type SettingsMessage =
   | { type: 'harnessCheck'; check: HarnessCheck }
@@ -236,8 +218,7 @@ type SettingsMessage =
   | { type: 'harnessSettings'; settings: HarnessSettings }
   | { type: 'harnessLists'; lists: HarnessListsRead }
   | { type: 'defaultAssignment'; assignment: DefaultAssignmentRead }
-  | { type: 'variants'; variants: VariantsRead }
-  | { type: 'singleTaskLines'; lines: LinesRead };
+  | { type: 'variants'; variants: VariantsRead };
 
 /** The Settings window, while it is open. */
 let settingsPanel: vscode.WebviewPanel | undefined;
@@ -387,10 +368,6 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void editLineValue(context, created, message.recipe, message.variant, message.line, message.kind, message.value);
       } else if (message?.type === 'replaceLineHarness') {
         void editLineHarness(context, created, message.recipe, message.variant, message.line, message.harness, message.form);
-      } else if (message?.type === 'duplicateLine' || message?.type === 'renameLine' || message?.type === 'deleteLine') {
-        void editLine(context, created, message.type, message.line, message.variant);
-      } else if (message?.type === 'resetLine') {
-        void resetStoredLine(context, created, message.line, message.original);
       }
     },
     undefined,
@@ -409,9 +386,9 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
- * enabled state, its lists, the default task assignment, the variants, and the single-task lines,
- * posted afresh. The harness check is left as it stands, and a hidden or closed window draws from
- * its next ready message.
+ * enabled state, its lists, the default task assignment, and the variants, posted afresh. The
+ * harness check is left as it stands, and a hidden or closed window draws from its next ready
+ * message.
  */
 export async function refreshSettings(context: vscode.ExtensionContext): Promise<void> {
   const target = settingsPanel;
@@ -431,15 +408,14 @@ function readHarnessSettings(): HarnessSettings {
 }
 
 /**
- * Posts each harness's enabled state, its lists, the default task assignment, the variants, and the
- * single-task lines to the window, each read afresh.
+ * Posts each harness's enabled state, its lists, the default task assignment, and the variants to
+ * the window, each read afresh.
  */
 async function postLists(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   await post(target, { type: 'harnessSettings', settings: readHarnessSettings() });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
   await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
   await post(target, { type: 'variants', variants: readVariantList(context) });
-  await post(target, { type: 'singleTaskLines', lines: readLineList(context) });
 }
 
 /**
@@ -769,20 +745,6 @@ function readVariantList(context: vscode.ExtensionContext): VariantsRead {
   }
 }
 
-/**
- * The named single-task lines the Settings window lists, read afresh: the shipped recipe file, the
- * project's recipe file, and the person's own recipe file merged, the variant store laid over them, as `settingsLines` lists
- * them, or the cause they could not be read.
- */
-function readLineList(context: vscode.ExtensionContext): LinesRead {
-  try {
-    const files = recipeFiles(context);
-    return { state: 'read', ...settingsLines(readRecipes(files.shipped, files.own, undefined, files.project), readVariantStore(files.store), files.store) };
-  } catch (error) {
-    return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
-  }
-}
-
 function isOrigin(value: unknown, allowed: readonly string[]): boolean {
   return typeof value === 'string' && allowed.includes(value);
 }
@@ -808,11 +770,11 @@ function readVariantRefOf(value: unknown): ReadVariantRef | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
-  const { name, origin, recipe } = value as Record<string, unknown>;
-  if (typeof name !== 'string' || !isOrigin(origin, ['shipped', 'project', 'own']) || (recipe !== undefined && typeof recipe !== 'string')) {
+  const { name, origin } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || !isOrigin(origin, ['shipped', 'project', 'own'])) {
     return undefined;
   }
-  return { name, origin: origin as ReadVariantRef['origin'], ...(recipe === undefined ? {} : { recipe: recipe as string }) };
+  return { name, origin: origin as ReadVariantRef['origin'] };
 }
 
 /** Whether a listed variant is the one `target` names. */
@@ -822,9 +784,7 @@ function isTarget(variant: VariantTarget, target: VariantTarget): boolean {
     variant.origin === target.origin &&
     (variant.copies === undefined || target.copies === undefined
       ? variant.copies === target.copies
-      : variant.copies.name === target.copies.name &&
-        variant.copies.origin === target.copies.origin &&
-        variant.copies.recipe === target.copies.recipe)
+      : variant.copies.name === target.copies.name && variant.copies.origin === target.copies.origin)
   );
 }
 
@@ -889,7 +849,7 @@ async function editVariant(
     void vscode.window.showErrorMessage(`The variants could not be read: ${read.cause}`);
     return;
   }
-  const listed = read.recipes.find((each) => each.name === recipe) ?? listedLine(context, recipe);
+  const listed = read.recipes.find((each) => each.name === recipe);
   const index = listed?.variants.findIndex((each) => isTarget(each, named)) ?? -1;
   if (listed === undefined || index < 0 || (edit === 'resetVariantLines' && listed.variants[index].from === undefined)) {
     return;
@@ -927,12 +887,6 @@ async function editVariant(
     );
   }
   await postVariantEdit(context, target);
-}
-
-/** The named single-task line of the name `name` the line list read afresh holds, its variants edited as a recipe's are. */
-function listedLine(context: vscode.ExtensionContext, name: string): SettingsLine | undefined {
-  const lines = readLineList(context);
-  return lines.state === 'read' ? lines.lines.find((each) => each.name === name) : undefined;
 }
 
 /**
@@ -1001,7 +955,7 @@ async function editLineValue(
     void vscode.window.showErrorMessage(`The variants could not be read: ${read.cause}`);
     return;
   }
-  const editor = listedEditor(context, read, recipe, named, line);
+  const editor = listedEditor(read, recipe, named, line);
   const current = editor === undefined || editor === null ? undefined : kind === 'model' ? editor.model : editor.effort;
   if (editor === undefined || editor === null || current === undefined || current === value) {
     return;
@@ -1024,25 +978,15 @@ async function editLineValue(
   await postVariantEdit(context, target);
 }
 
-/**
- * The line editor the lists read afresh give line `line` of the variant `named` of `recipe`: a
- * listed variant's line, or the line of a variant of the named single-task line of that name.
- */
-function listedEditor(
-  context: vscode.ExtensionContext,
-  read: Extract<VariantsRead, { state: 'read' }>,
-  recipe: string,
-  named: VariantTarget,
-  line: number,
-): LineEditor | null | undefined {
-  const listed = read.recipes.find((each) => each.name === recipe) ?? listedLine(context, recipe);
-  return listed?.variants.find((each) => isTarget(each, named))?.editors[line];
+/** The line editor the variant list read afresh gives line `line` of the listed variant `named` of `recipe`. */
+function listedEditor(read: Extract<VariantsRead, { state: 'read' }>, recipe: string, named: VariantTarget, line: number): LineEditor | null | undefined {
+  return read.recipes.find((each) => each.name === recipe)?.variants.find((each) => isTarget(each, named))?.editors[line];
 }
 
 /**
  * The harnesses a line's harness dropdown picks between, by key, each with the word its lines open
  * with: the three CLIs, and Claude Desktop, offered only on a variant's last line, headless or
- * interactive, of a variant that is not single-task (`lineEditor`).
+ * interactive (`lineEditor`).
  */
 const SWITCHABLE: readonly { key: CliHarnessKey | 'claude-desktop'; cli: SwitchableHarness }[] = [
   { key: 'claude', cli: 'claude' },
@@ -1101,7 +1045,7 @@ async function editLineHarness(
     void vscode.window.showErrorMessage(`The variants could not be read: ${read.cause}`);
     return;
   }
-  const editor = listedEditor(context, read, recipe, named, line);
+  const editor = listedEditor(read, recipe, named, line);
   if (editor === undefined || editor === null || editor.harnesses === undefined || !editor.harnesses.includes(picked.key)) {
     return;
   }
@@ -1148,144 +1092,12 @@ async function editLineHarness(
   await postVariantEdit(context, target);
 }
 
-/**
- * Asks for a single-task line's name in VS Code's own input box, one box for the one value, as
- * `askValues` asks for a page's values: the box opens on `value` when given, and its validation
- * refuses an empty name and one of `taken`, the names a recipe or another line carries. The name
- * is returned with its outer spaces trimmed, or undefined when the box is dismissed.
- */
-async function askLineName(prompt: string, taken: readonly string[], value?: string): Promise<string | undefined> {
-  const typed = await vscode.window.showInputBox({
-    prompt,
-    ...(value === undefined ? {} : { value }),
-    ignoreFocusOut: true,
-    validateInput: (text) =>
-      text.trim() === ''
-        ? 'Type a name, or press Escape to change nothing.'
-        : taken.includes(text.trim())
-          ? `An action recipe or line is already named ${text.trim()}.`
-          : undefined,
-  });
-  if (typed === undefined || typed.trim() === '' || taken.includes(typed.trim())) {
-    return undefined;
-  }
-  return typed.trim();
-}
-
-/** The word a notification gives each line edit. */
-const LINE_EDIT_VERBS: Record<'duplicateLine' | 'renameLine' | 'deleteLine' | 'resetLine', string> = {
-  duplicateLine: 'duplicated',
-  renameLine: 'renamed',
-  deleteLine: 'deleted',
-  resetLine: 'reset',
-};
-
-/**
- * Makes one edit of the Settings window on the named single-task line `variant` of the line named
- * `line`, as the line list read afresh lists it, through the variant store's edits: a duplicate
- * under a new name and a rename to one, each asked for in VS Code's own input box, a rename's box
- * opening on the current name, or a delete. A line the list does not hold, or a dismissed box,
- * writes nothing; an edit the store refuses, or a store that cannot be read or written, is told in
- * an error notification. Every edit made posts the variant and line lists, the harness lists, and
- * the pages again, their recipes re-read.
- */
-async function editLine(
-  context: vscode.ExtensionContext,
-  target: vscode.WebviewPanel,
-  edit: 'duplicateLine' | 'renameLine' | 'deleteLine',
-  line: unknown,
-  variant: unknown,
-): Promise<void> {
-  const named = variantTargetOf(variant);
-  if (settingsPanel !== target || typeof line !== 'string' || named === undefined) {
-    return;
-  }
-  const read = readLineList(context);
-  if (read.state === 'failed') {
-    void vscode.window.showErrorMessage(`The single-task lines could not be read: ${read.cause}`);
-    return;
-  }
-  if (!read.lines.some((each) => each.name === line && each.variants.some((variant) => isTarget(variant, named)))) {
-    return;
-  }
-  let name: string | undefined;
-  if (edit !== 'deleteLine') {
-    let taken: string[];
-    try {
-      const files = recipeFiles(context);
-      taken = lineNames(readRecipes(files.shipped, files.own, undefined, files.project), readVariantStore(files.store), files.store);
-    } catch (error) {
-      void vscode.window.showErrorMessage(`The single-task lines could not be read: ${error instanceof Error ? error.message : String(error)}`);
-      return;
-    }
-    name =
-      edit === 'duplicateLine'
-        ? await askLineName(`The name of the duplicate of the line ${line}`, taken)
-        : await askLineName(`The new name of the line ${line}`, taken.filter((each) => each !== line), line);
-    if (name === undefined) {
-      return;
-    }
-  }
-  if (settingsPanel !== target) {
-    return;
-  }
-  try {
-    const files = recipeFiles(context);
-    const base = readRecipes(files.shipped, files.own, undefined, files.project);
-    if (edit === 'duplicateLine') {
-      duplicateLine(files.store, base, line, named, name as string);
-    } else if (edit === 'renameLine') {
-      renameLine(files.store, base, line, named, name as string);
-    } else {
-      deleteLine(files.store, base, line, named);
-    }
-  } catch (error) {
-    void vscode.window.showErrorMessage(
-      `The line could not be ${LINE_EDIT_VERBS[edit]}: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  await postVariantEdit(context, target);
-}
-
-/**
- * Resets the shipped or own single-task line `original` of the recipe `line`, removing every stored
- * copy and hiding record standing for it, so it shows again as its file holds it, then posts the
- * variant and line lists, the harness lists, and the pages again. A line the list read afresh
- * offers no reset for writes nothing; a store that cannot be read or written is told in an error
- * notification.
- */
-async function resetStoredLine(context: vscode.ExtensionContext, target: vscode.WebviewPanel, line: unknown, original: unknown): Promise<void> {
-  const ref = readVariantRefOf(original);
-  if (settingsPanel !== target || typeof line !== 'string' || ref === undefined || ref.recipe !== undefined) {
-    return;
-  }
-  const read = readLineList(context);
-  if (read.state === 'failed') {
-    void vscode.window.showErrorMessage(`The single-task lines could not be read: ${read.cause}`);
-    return;
-  }
-  const offered = read.lines.flatMap((each) => [
-    ...(each.reset === undefined ? [] : [{ name: each.reset.recipe, original: each.reset.original }]),
-    ...each.hidden.map((original) => ({ name: each.name, original })),
-  ]);
-  if (!offered.some((each) => each.name === line && each.original.name === ref.name && each.original.origin === ref.origin)) {
-    return;
-  }
-  try {
-    resetLine(recipeFiles(context).store, line, ref);
-  } catch (error) {
-    void vscode.window.showErrorMessage(`The line could not be ${LINE_EDIT_VERBS.resetLine}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  await postVariantEdit(context, target);
-}
-
-/** Posts the variant and line lists and the harness lists, read afresh, and the pages again, their recipes re-read. */
+/** Posts the variant list and the harness lists, read afresh, and the pages again, their recipes re-read. */
 async function postVariantEdit(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   if (settingsPanel !== target) {
     return;
   }
   await post(target, { type: 'variants', variants: readVariantList(context) });
-  await post(target, { type: 'singleTaskLines', lines: readLineList(context) });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
   await recipesChanged(context);
 }

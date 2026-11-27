@@ -31,7 +31,6 @@ import {
   resetVariant,
   resetVariantLines,
   resettableVariants,
-  settingsLines,
   settingsRecipes,
   variantTarget,
 } from '../variantEdits';
@@ -221,7 +220,7 @@ test("changing a line of a shipped or own variant leaves it listed and adds a cu
     const before = fs.readFileSync(file, 'utf8');
     replaceLineValue(file, base(), 'Variants', variantTarget(listed[6]), 0, 'model', 'fable');
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a value the line already carries writes nothing');
-    refused(() => replaceLineValue(file, base(), 'Single task (Antigravity)', { name: 'default', origin: 'shipped' }, 0, 'effort', 'high'), /carries no effort/);
+    refused(() => replaceLineValue(file, base(), 'Complete task (Antigravity)', { name: 'default', origin: 'shipped' }, 0, 'effort', 'high'), /carries no effort/);
     refused(() => replaceLineValue(file, base(), 'Variants', OWN_VARIANT, 0, 'model', 'o3'), /carries no model/);
     refused(() => replaceLineValue(file, base(), 'Variants', SHIPPED_AGY, 1, 'model', 'x'), /has no line 2/);
     refused(() => replaceLineValue(file, base(), 'Variants', SHIPPED_AGY, 0, 'model', ''), /An empty model/);
@@ -332,12 +331,10 @@ test('a harness pick on a shipped or own variant adds a custom N holding the lin
     refused(() => replaceLineHarness(file, base(), 'Variants', OWN_CC, 0, 'agy', { models: [], efforts: ['high'] }), /offers no model/);
     refused(() => replaceLineHarness(file, base(), 'Variants', OWN_CC, 0, 'agy', { models: ['x'], efforts: [] }), /offers no effort/);
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
-    replaceLineHarness(file, base(), 'Single task (Claude Code)', { name: 'default', origin: 'shipped' }, 0, 'agy', agy);
-    const taskVariants = byName(readBack(file), 'Single task (Claude Code)').variants;
-    assert.deepStrictEqual(taskVariants.map((each) => each.name), ['default', 'custom 1'], "a single-task line's pick adds custom 1 under the line's name");
-    const line = taskVariants[1];
-    assert.deepStrictEqual(line.lines, ['agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5" --effort high;']);
-    assert.ok(line.singleTask, 'a rewritten single-task line stays a single-task variant');
+    replaceLineHarness(file, base(), 'Complete task (Claude Code)', { name: 'default', origin: 'shipped' }, 0, 'agy', agy);
+    const taskVariants = byName(readBack(file), 'Complete task (Claude Code)').variants;
+    assert.deepStrictEqual(taskVariants.map((each) => each.name), ['default', 'custom 1'], "a one-line recipe's pick adds custom 1 under its name");
+    assert.deepStrictEqual(taskVariants[1].lines, ['agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5" --effort high;']);
   });
 });
 
@@ -393,7 +390,7 @@ test('deleting a shipped or own variant writes a hiding record, a stored one lea
 
 test('a recipe every variant of which is deleted drops out, and a reset brings it back', () => {
   withStore((file) => {
-    const name = 'Single task (Claude Code)';
+    const name = 'Complete task (Claude Code)';
     deleteVariant(file, base(), name, { name: 'default', origin: 'shipped' });
     assert.ok(!readBack(file).some((recipe) => recipe.name === name));
     refused(() => deleteVariant(file, base(), name, { name: 'default', origin: 'shipped' }), /No action recipe is named/);
@@ -478,7 +475,7 @@ test('an edit keeps the rest of the store as written, its harness part included,
   assert.strictEqual(fs.readFileSync(OWN, 'utf8'), ownBefore);
 });
 
-test('the settings list holds every recipe but the single-task lines, a recipe whose every variant is hidden kept for its resets', () => {
+test('the settings list holds every recipe, one of one headless <Task Title> line included, a recipe whose every variant is hidden kept for its resets', () => {
   const store = emptyVariantStore();
   store.hidden.push({ recipe: 'Chain', name: 'default', origin: 'shipped' }, { recipe: 'Chain', name: 'default', origin: 'own' });
   store.variants.push({ recipe: 'Variants', name: 'Faster', lines: ['echo faster'], copies: { name: 'On Antigravity', origin: 'shipped' } });
@@ -486,8 +483,8 @@ test('the settings list holds every recipe but the single-task lines, a recipe w
   store.defaults.push({ recipe: 'Variants', name: 'On Antigravity', origin: 'shipped' });
   const listed = settingsRecipes(base(), store, '/home/x/.gurita/variants.json', ['answer-open-question']);
   const names = listed.map((recipe) => recipe.name);
-  assert.ok(!names.some((name) => name.startsWith('Single task')), 'the named single-task lines are left out');
-  assert.ok(names.includes('Interactive task line'), 'a task line that is no headless single-task line stays');
+  assert.ok(names.includes('Complete task (Claude Code)') && names.includes('Complete task (Antigravity)'), 'a recipe of one headless <Task Title> line is listed as any recipe is');
+  assert.ok(names.includes('Interactive task line'));
   assert.strictEqual(names[names.length - 1], 'Stored only', 'a recipe only the store holds comes last');
   const chain = listed.find((recipe) => recipe.name === 'Chain');
   assert.deepStrictEqual(chain && [chain.variants, chain.hidden], [[], [{ name: 'default', origin: 'shipped' }, { name: 'default', origin: 'own' }]]);
@@ -584,7 +581,7 @@ test("the settings view lists Execute tasks with its task run, a shipped default
   });
 });
 
-test("under Variants the harness dropdown offers each CLI headless and interactive on a variant's last line and headless alone on every earlier line, a single-task line picking a harness alone", () => {
+test("under Variants the harness dropdown offers each CLI headless and interactive on a variant's last line and headless alone on every earlier line", () => {
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const both = ['headless', 'interactive'];
   const offered: string[] = [];
@@ -627,15 +624,6 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'init-mission-base-workflow/default/0 headless headless+interactive',
     'capture-mission-principle-updates/default/0 interactive headless+interactive',
   ], 'the six entries on every last line, the one line of a one-line variant included, and the three headless ones on every earlier line');
-  const lines = settingsLines(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json');
-  assert.strictEqual(lines.lines.length, 4);
-  for (const line of lines.lines) {
-    for (const variant of line.variants) {
-      for (const editor of variant.editors) {
-        assert.ok(editor !== null && editor.harnesses !== undefined && editor.form === undefined && editor.forms === undefined, `${line.name}: a single-task line picks a harness alone`);
-      }
-    }
-  }
   assert.deepStrictEqual(
     lineEditor('claude "/gurita:x --mission <path>" --model "opus" --effort high;', false, 'last'),
     { harness: 'claude', model: 'opus', effort: 'high', harnesses: ['claude', 'antigravity', 'codex'] },
@@ -692,10 +680,6 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     );
     refused(() => replaceLineHarness(file, shipped, 'Prepare tasks', shippedDefault, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'Single task with Opus High (Claude Code)', shippedDefault, 0, 'claude', claude, 'interactive'),
-      /keeps its form: a single-task line picks a harness alone/,
-    );
-    refused(
       () => replaceLineHarness(file, shipped, 'discuss-new-task', shippedDefault, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
       /Claude Desktop takes the interactive form alone/,
     );
@@ -703,7 +687,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
   });
 });
 
-test("the harness dropdown offers Claude Desktop on a variant's last line, headless or interactive, a chain's included, and on no earlier line of a chain or single-task line", () => {
+test("the harness dropdown offers Claude Desktop on a variant's last line, headless or interactive, a chain's included, and on no earlier line of a chain", () => {
   const all = ['claude', 'antigravity', 'codex'];
   const withDesktop = [...all, 'claude-desktop'];
   const interactive = 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive';
@@ -775,12 +759,6 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     { harness: 'claude', model: 'opus', effort: 'high', harnesses: withDesktop, form: 'headless', forms: ['headless', 'interactive'] },
     "Finish mission's headless line is offered Claude Desktop beside both forms of the three CLIs",
   );
-  const lines = settingsLines(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json');
-  assert.ok(lines.lines.length > 0);
-  assert.ok(
-    lines.lines.every((line) => line.variants.every((variant) => variant.editors.every((editor) => editor !== null && !editor.harnesses?.includes('claude-desktop')))),
-    'no single-task line is offered Claude Desktop',
-  );
 });
 
 test('outside a local macOS window no line editor offers Claude Desktop, a line already on it staying listed as its text', () => {
@@ -809,7 +787,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
   );
 });
 
-test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a custom N beside the variant, a chain's last line included, and an earlier line of a chain or a single-task line is refused", () => {
+test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a custom N beside the variant, a chain's last line and a one-line <Task Title> recipe's included, and an earlier line of a chain is refused", () => {
   withStore((file) => {
     const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
     const none = { models: [], efforts: [] };
@@ -843,13 +821,16 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
       /only a variant's last line can/,
     );
     refused(() => replaceLineHarness(file, shipped, 'Prepare tasks', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none), /only a variant's last line can/);
-    for (const name of ['Single task with Opus High (Claude Code)', 'Single task with Opus High (Antigravity)', 'Single task with GPT-6-Luna High (Codex)']) {
-      refused(
-        () => replaceLineHarness(file, shipped, name, { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none),
-        /a single-task line cannot go to Claude Desktop/,
-      );
-    }
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
+    replaceLineHarness(file, base(), 'Complete task (Claude Code)', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
+    assert.deepStrictEqual(
+      byName(overlayVariantStore(base(), readVariantStore(file), file), 'Complete task (Claude Code)').variants.map((each) => [each.name, each.lines]),
+      [
+        ['default', ['claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;']],
+        ['custom 1', ['claude-desktop "/gurita:complete-task --mission <path> <Task Title>"; # interactive']],
+      ],
+      'a recipe of one headless <Task Title> line goes to Claude Desktop as any one-line variant does',
+    );
   });
 });
 
@@ -897,7 +878,7 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
       ['custom 1', 'stored', ['claude-desktop "/gurita:finish-mission --mission <path>"; # interactive']],
     ], 'the shipped variant stays listed, the Desktop line stored as custom 1');
     assert.deepStrictEqual(finish[1].from, { name: 'default', origin: 'shipped' });
-    assert.ok(finish[1].lines.length === 1 && !finish[1].singleTask, 'custom 1 is a variant of one line');
+    assert.strictEqual(finish[1].lines.length, 1, 'custom 1 is a variant of one line');
     const expected: [string, string][] = [
       ['answer-open-question', 'claude-desktop "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>"; # interactive'],
       ['answer-open-question-with-alternative', 'claude-desktop "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>"; # interactive'],

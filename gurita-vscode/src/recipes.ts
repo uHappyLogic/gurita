@@ -2,16 +2,16 @@
 // literal block of lines: every `####` sub-heading beneath the `###` heading names a variant, its
 // lines those of the first fenced block beneath the sub-heading, and a recipe with no `####`
 // sub-heading is a recipe of one variant, named `default` (`ONE_BLOCK_VARIANT`), its lines those
-// of the first fenced block beneath the `###` heading, the named single-task lines included, so
-// that every such recipe opens on a variant called `default` while a recipe of several `####`
-// variants keeps the names written. Once a recipe holds a `####` sub-heading only the
-// blocks beneath its sub-headings are read, and of a variant name repeated within one recipe the
-// first is kept. The same form is read in the shipped file, in the project's file, and in a
-// person's own file. The shipped recipe file, `shipped_recipes.md`, yields only the recipes under
-// its one recipe section, its `## Recipes` heading, each in the shipped group, each chain shipped
-// once and not once per harness; the project's recipe file, `gurita_recipes.md` directly in the
-// project root (`PROJECT_RECIPES_FILE`), its absence meaning the project has no recipes, and a
-// person's own recipe file are each a flat list of `###` recipes. The three sources are merged in
+// of the first fenced block beneath the `###` heading, so that every such recipe opens on a
+// variant called `default` while a recipe of several `####` variants keeps the names written.
+// Once a recipe holds a `####` sub-heading only the blocks beneath its sub-headings are read, and
+// of a variant name repeated within one recipe the first is kept. The same form is read in the
+// shipped file, in the project's file, and in a person's own file. The shipped recipe file,
+// `shipped_recipes.md`, yields only the recipes under its one recipe section, its `## Recipes`
+// heading, each in the shipped group, each chain shipped once and not once per harness; the
+// project's recipe file, `gurita_recipes.md` directly in the project root
+// (`PROJECT_RECIPES_FILE`), its absence meaning the project has no recipes, and a person's own
+// recipe file are each a flat list of `###` recipes. The three sources are merged in
 // the order shipped, project, own: a recipe carrying the name of a recipe an earlier source holds
 // replaces neither that recipe nor any of its variants: its variants join that recipe, listed after
 // the earlier sources' variants under their own names and marked by their origin, `project` or
@@ -25,18 +25,15 @@
 // keeps its place in the recipe's order, a hidden variant is left out, and the further stored
 // variants are listed after the recipe's other variants, in the store's order, of a stored
 // variant repeated within one recipe, the same name standing in for the same variant or for none,
-// the first kept; a stored copy of a named single-task line renamed in the settings view stands in
-// for the line it copies as a recipe of its new name, directly after the recipe it copies from;
-// stored variants of a recipe the files do not hold
-// form a recipe of their own, listed after every other in the own group, and a recipe every
-// variant of which is left out is dropped. A recipe's default is its picked variant, the store's
+// the first kept; stored variants of a recipe the files do not hold form a recipe of their own,
+// listed after every other in the own group, and a recipe every variant of which is left out is
+// dropped. A recipe's default is its picked variant, the store's
 // pick standing for it when it names a listed variant, a pick of a copied variant meaning the copy
 // standing in for it, and, while no picked default stands, its first variant in order, worked out
 // afresh at each read and never written: the mission page's recipe buttons and the buttons that
 // run a recipe by its fixed name take it while no dropdown selection is remembered for the recipe.
-// Each variant is classified by its content alone: whether it is a single-task line, whether it
-// holds exactly one line, headless or interactive, and is not a single-task line, and which known
-// and unknown placeholders it holds. A recipe may also declare the one step
+// Each variant is classified by its content alone: which known and unknown placeholders it holds.
+// A recipe may also declare the one step
 // of the workflow diagram it belongs to, by one `Stage: <step name>` line standing outside any fence
 // between its `###` heading and its first fence or first `####` sub-heading, once for the whole
 // recipe, in the shipped file and in a person's own file alike, the step named as the diagram
@@ -57,7 +54,7 @@
 // before the own group, and the placeholders it
 // cannot fill, hold within that list, and the buttons that run a recipe by its fixed name are untouched by
 // it. In the shipped file every chain declares its one step and spans no other, while the button
-// recipes and the single-task lines declare nothing. The shipped `Execute tasks`
+// recipes declare nothing. The shipped `Execute tasks`
 // (`TASK_RUN_RECIPE`) holds its `Stage:` and `Description:` lines and no block, so it reads as a
 // recipe of one variant, `default`, of no line: that shipped variant, or the stored copy a rename
 // makes stand in for it, is the task run (`isTaskRun`), which a mission page draws as an entry of
@@ -145,8 +142,6 @@ export interface Variant {
   file: string;
   /** The fenced block's non-blank lines, as written. */
   lines: string[];
-  /** Exactly one line, headless, holding `<Task Title>`. */
-  singleTask: boolean;
   /** The known placeholders its lines hold, by name, in order of first appearance. */
   knownPlaceholders: string[];
   /** The placeholder names its lines hold that the extension does not know, likewise. */
@@ -363,14 +358,12 @@ function variant(name: string, lines: readonly string[], origin: ReadOrigin, fil
       }
     }
   }
-  const singleTask = lines.length === 1 && isHeadless(lines[0]) && known.includes('Task Title');
   return {
     name,
     own: origin === 'own',
     ...(origin === 'project' ? { project: true as const } : {}),
     file,
     lines: [...lines],
-    singleTask,
     knownPlaceholders: known,
     unknownPlaceholders: unknown,
   };
@@ -483,18 +476,7 @@ function storedVariant(stored: StoredVariant, file: string): Variant {
 
 /** Whether two stored variants stand in for the same shipped, project, or own variant, or both for none. */
 export function sameCopies(one: ReadVariantRef | undefined, other: ReadVariantRef | undefined): boolean {
-  return one === undefined || other === undefined
-    ? one === other
-    : one.name === other.name && one.origin === other.origin && one.recipe === other.recipe;
-}
-
-/**
- * The recipe a stored copy of a renamed single-task line copies its variant from, when it names one
- * other than its own: undefined for every other stored variant.
- */
-export function copiedRecipe(stored: StoredVariant): string | undefined {
-  const recipe = stored.copies?.recipe;
-  return recipe === undefined || recipe === stored.recipe ? undefined : recipe;
+  return one === undefined || other === undefined ? one === other : one.name === other.name && one.origin === other.origin;
 }
 
 /**
@@ -504,11 +486,6 @@ export function copiedRecipe(stored: StoredVariant): string | undefined {
  * variant of the recipe follows, in the store's order. Of stored variants of one recipe carrying
  * one name and standing in for the same variant, or for none, the first is kept, so a copy of a
  * shipped variant and a copy of an own variant of that name stand side by side as the two do.
- * A stored copy of a renamed single-task line, whose `copies` names another recipe, stands in for
- * that recipe's variant as a recipe of its own name, listed directly after the recipe it copies
- * from, with that recipe's group, stage, and description, the copied variant left out there; such a copy under a
- * name the files hold stands in for nothing, and one whose variant the files no longer list is
- * listed as the stored variants of a recipe the list does not hold are.
  * Stored variants of a recipe the list does not hold form a recipe of that name in the own group,
  * listed after every other in the order the store first names them, and a recipe left with no
  * variant is dropped. The first pick the store holds for a recipe is carried as its `picked`.
@@ -516,14 +493,7 @@ export function copiedRecipe(stored: StoredVariant): string | undefined {
 export function overlayVariantStore(recipes: readonly Recipe[], store: VariantStore, file: string): Recipe[] {
   const held = new Set(recipes.map((recipe) => recipe.name));
   const storedBy = new Map<string, StoredVariant[]>();
-  const renamed: StoredVariant[] = [];
   for (const each of store.variants) {
-    if (copiedRecipe(each) !== undefined) {
-      if (!held.has(each.recipe) && !renamed.some((kept) => kept.recipe === each.recipe)) {
-        renamed.push(each);
-      }
-      continue;
-    }
     const list = storedBy.get(each.recipe) ?? [];
     storedBy.set(each.recipe, list);
     if (!list.some((kept) => kept.name === each.name && sameCopies(kept.copies, each.copies))) {
@@ -540,21 +510,11 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
     const pick = picks.get(recipe.name);
     return pick === undefined ? recipe : { ...recipe, picked: { ...pick } };
   };
-  /** The stored variants of a recipe only the store holds, each taken once. */
-  const taken = new Set<string>();
-  const storedOnly = (name: string): Variant[] => {
-    if (held.has(name) || taken.has(name)) {
-      return [];
-    }
-    taken.add(name);
-    return (storedBy.get(name) ?? []).map((record) => storedVariant(record, file));
-  };
   const overlaid: Recipe[] = [];
   for (const recipe of recipes) {
     const stored = storedBy.get(recipe.name) ?? [];
     const placed = new Set<StoredVariant>();
     const variants: Variant[] = [];
-    const lines: StoredVariant[] = [];
     for (const each of recipe.variants) {
       const origin = variantOrigin(each);
       const copy = stored.find(
@@ -563,17 +523,6 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
       if (copy !== undefined) {
         placed.add(copy);
         variants.push(storedVariant(copy, file));
-        continue;
-      }
-      const line = renamed.find(
-        (record) =>
-          !lines.includes(record) &&
-          record.copies?.recipe === recipe.name &&
-          record.copies.name === each.name &&
-          record.copies.origin === origin,
-      );
-      if (line !== undefined) {
-        lines.push(line);
         continue;
       }
       if (store.hidden.some((hidden) => hidden.recipe === recipe.name && hidden.name === each.name && hidden.origin === origin)) {
@@ -585,25 +534,14 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
     if (variants.length > 0) {
       overlaid.push(withPick({ ...recipe, variants }));
     }
-    for (const line of lines) {
-      renamed.splice(renamed.indexOf(line), 1);
-      overlaid.push(
-        withPick({
-          name: line.recipe,
-          group: recipe.group,
-          variants: [storedVariant(line, file), ...storedOnly(line.recipe)],
-          ...(recipe.stage === undefined ? {} : { stage: recipe.stage }),
-          ...(recipe.description === undefined ? {} : { description: recipe.description }),
-        }),
-      );
-    }
   }
+  const taken = new Set<string>();
   for (const name of store.variants.map((each) => each.recipe)) {
     if (held.has(name) || taken.has(name)) {
       continue;
     }
-    const line = renamed.find((record) => record.recipe === name);
-    const variants = [...(line === undefined ? [] : [storedVariant(line, file)]), ...storedOnly(name)];
+    taken.add(name);
+    const variants = (storedBy.get(name) ?? []).map((record) => storedVariant(record, file));
     if (variants.length > 0) {
       overlaid.push(withPick({ name, group: 'own', variants }));
     }

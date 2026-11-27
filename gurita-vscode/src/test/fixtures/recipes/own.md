@@ -15,7 +15,7 @@ echo "$GURITA_TASK_TITLE" >> run.log
 $gurita:complete-task --mission <path> <Task Title>
 ```
 
-### Single task (Antigravity)
+### Complete task (Antigravity)
 ```
 codex exec '$gurita:complete-task --mission <path> <Task Title>';
 ```

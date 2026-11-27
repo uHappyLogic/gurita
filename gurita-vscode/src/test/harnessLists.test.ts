@@ -16,6 +16,7 @@ import {
   withListValueAdded,
   withListValueRemoved,
 } from '../harnessSettings';
+import { parseShippedRecipes } from '../recipes';
 import { VariantStoreError, emptyVariantStore, parseVariantStore, readVariantStore } from '../variantStore';
 
 const FILE = '/home/someone/.gurita/variants.json';
@@ -50,18 +51,27 @@ test('each harness has a model list and one effort list read from the lines, Cod
   assert.ok(isListKind('model') && isListKind('effort') && !isListKind('models') && !isListKind(undefined));
 });
 
-test("the extension ships a model list and an effort list for each CLI harness, the values the shipped recipe file's lines give", () => {
+test("the extension ships a model list and an effort list for each CLI harness, the values the shipped recipe file's lines gave, every one kept though fewer lines carry them now", () => {
   assert.deepStrictEqual(SHIPPED_LISTS, {
     claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
     antigravity: { models: ['claude-opus-5-5'], efforts: ['high'] },
     codex: { models: ['gpt-6-luna'], efforts: ['high'] },
   });
   assert.deepStrictEqual(mergedLists([]), SHIPPED_LISTS, 'with no line the lists are the shipped ones');
+  const shippedLines = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES).flatMap((recipe) =>
+    recipe.variants.flatMap((variant) => variant.lines),
+  );
+  const derived = derivedLists(shippedLines);
+  assert.deepStrictEqual(
+    [derived.antigravity, derived.codex],
+    [{ models: [], efforts: [] }, { models: [], efforts: [] }],
+    'no shipped line runs on Antigravity or Codex',
+  );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-harness-lists-'));
   assert.deepStrictEqual(
     readHarnessLists(SHIPPED_RECIPES, path.join(dir, 'recipes.md'), path.join(dir, 'variants.json')),
     SHIPPED_LISTS,
-    "the shipped recipe file's lines carry no value beyond the shipped lists, which list them in the order the file first gives them",
+    "the shipped recipe file's lines carry no value beyond the shipped lists, and every shipped value stays listed though no line carries it",
   );
 });
 

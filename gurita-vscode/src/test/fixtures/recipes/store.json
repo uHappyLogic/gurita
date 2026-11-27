@@ -28,8 +28,8 @@
       "lines": ["claude -p \"/gurita:answer-open-question --mission <path> <Short Title>. <answer text>\" --model \"sonnet\";"]
     },
     {
-      "recipe": "Single task (Sonnet)",
-      "name": "Single task (Sonnet)",
+      "recipe": "Complete task (Sonnet)",
+      "name": "Complete task (Sonnet)",
       "lines": ["claude -p \"/gurita:complete-task --mission <path> <Task Title>\" --model \"sonnet\" --effort high;"]
     },
     {

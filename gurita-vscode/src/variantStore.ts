@@ -6,14 +6,12 @@
 //
 //   `variants` — the stored variants, in order, each `{ "recipe", "name", "lines" }`, a recipe
 //     name, a variant name, and the variant's literal lines as an array of strings, and, for a
-//     stored copy, `"copies": { "name", "origin" }` naming the shipped, project, or own variant it
-//     stands in for, `origin` being `shipped`, `project`, or `own`, and, for a stored copy of a named single-task line
-//     renamed in the settings view, `"recipe"` in it too, naming the recipe the copied variant
-//     belongs to, the copy then standing in for it as a line of the copy's own recipe name, and,
-//     for a stored variant made from another variant, a duplicate or a `custom N` a line edit adds,
-//     `"from": { "name", "origin" }` naming the variant it was made from, `origin` being
-//     `shipped`, `project`, `own`, or `stored`, with `"recipe"` in it too where that variant belongs to
-//     another recipe, the variant whose lines a reset returns it to;
+//     stored copy, `"copies": { "name", "origin" }` naming the shipped, project, or own variant of
+//     the same recipe it stands in for, `origin` being `shipped`, `project`, or `own`, and, for a
+//     stored variant made from another variant, a duplicate or a `custom N` a line edit adds,
+//     `"from": { "name", "origin" }` naming the variant of the same recipe it was made from,
+//     `origin` being `shipped`, `project`, `own`, or `stored`, the variant whose lines a reset
+//     returns it to;
 //   `hidden` — the records that hide a variant, each `{ "recipe", "name", "origin" }`, `origin`
 //     being `shipped`, `project`, or `own`;
 //   `defaults` — each recipe's picked default, `{ "recipe", "name", "origin" }`, `origin` being
@@ -60,19 +58,12 @@ export interface VariantRef {
 export interface ReadVariantRef {
   name: string;
   origin: ReadOrigin;
-  /**
-   * The recipe the variant belongs to, named only where it differs from the recipe of the stored
-   * copy standing in for it: a renamed single-task line, listed under its new name.
-   */
-  recipe?: string;
 }
 
-/** The variant a stored variant was made from, named with its recipe where that is another one. */
+/** The variant of its own recipe a stored variant was made from. */
 export interface SourceRef {
   name: string;
   origin: VariantOrigin;
-  /** The recipe the variant belongs to, named only where it differs from the stored variant's own. */
-  recipe?: string;
 }
 
 /** One stored variant: a further variant of its recipe, or, carrying `copies`, a stored copy. */
@@ -180,39 +171,21 @@ export function parseVariantStore(text: string, file: string): VariantStore {
     const stored: StoredVariant = { recipe: record.recipe as string, name: record.name as string, lines: [...(lines as string[])] };
     if (record.copies !== undefined) {
       const copies = record.copies;
-      if (
-        !isRecord(copies) ||
-        typeof copies.name !== 'string' ||
-        !isOrigin(copies.origin, READ_ORIGINS) ||
-        (copies.recipe !== undefined && typeof copies.recipe !== 'string')
-      ) {
+      if (!isRecord(copies) || typeof copies.name !== 'string' || !isOrigin(copies.origin, READ_ORIGINS)) {
         throw new VariantStoreError(
           `The variant store ${file} holds a record ${index + 1} in "variants" whose "copies" does not name a shipped, project, or own variant.`,
         );
       }
-      stored.copies = {
-        name: copies.name,
-        origin: copies.origin as ReadOrigin,
-        ...(copies.recipe === undefined || copies.recipe === stored.recipe ? {} : { recipe: copies.recipe as string }),
-      };
+      stored.copies = { name: copies.name, origin: copies.origin as ReadOrigin };
     }
     if (record.from !== undefined) {
       const from = record.from;
-      if (
-        !isRecord(from) ||
-        typeof from.name !== 'string' ||
-        !isOrigin(from.origin, VARIANT_ORIGINS) ||
-        (from.recipe !== undefined && typeof from.recipe !== 'string')
-      ) {
+      if (!isRecord(from) || typeof from.name !== 'string' || !isOrigin(from.origin, VARIANT_ORIGINS)) {
         throw new VariantStoreError(
           `The variant store ${file} holds a record ${index + 1} in "variants" whose "from" does not name a shipped, project, own, or stored variant.`,
         );
       }
-      stored.from = {
-        name: from.name,
-        origin: from.origin as VariantOrigin,
-        ...(from.recipe === undefined || from.recipe === stored.recipe ? {} : { recipe: from.recipe as string }),
-      };
+      stored.from = { name: from.name, origin: from.origin as VariantOrigin };
     }
     store.variants.push(stored);
   });
@@ -260,24 +233,8 @@ export function serializeVariantStore(store: VariantStore): string {
       recipe: each.recipe,
       name: each.name,
       lines: [...each.lines],
-      ...(each.copies === undefined
-        ? {}
-        : {
-            copies: {
-              name: each.copies.name,
-              origin: each.copies.origin,
-              ...(each.copies.recipe === undefined || each.copies.recipe === each.recipe ? {} : { recipe: each.copies.recipe }),
-            },
-          }),
-      ...(each.from === undefined
-        ? {}
-        : {
-            from: {
-              name: each.from.name,
-              origin: each.from.origin,
-              ...(each.from.recipe === undefined || each.from.recipe === each.recipe ? {} : { recipe: each.from.recipe }),
-            },
-          }),
+      ...(each.copies === undefined ? {} : { copies: { name: each.copies.name, origin: each.copies.origin } }),
+      ...(each.from === undefined ? {} : { from: { name: each.from.name, origin: each.from.origin } }),
     })),
     hidden: store.hidden.map((each) => ({ recipe: each.recipe, name: each.name, origin: each.origin })),
     defaults: store.defaults.map((each) => ({ recipe: each.recipe, name: each.name, origin: each.origin })),

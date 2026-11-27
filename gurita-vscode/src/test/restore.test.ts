@@ -353,7 +353,7 @@ test('a restored Settings window is taken over and drawn from fresh reads, and o
   assert.ok(restored.receive !== undefined);
   restored.receive({ type: 'ready' });
   await until(
-    () => ['harnessSettings', 'harnessLists', 'variants', 'singleTaskLines', 'harnessCheck'].every((type) => postedOf(restored, type).length > 0),
+    () => ['harnessSettings', 'harnessLists', 'variants', 'harnessCheck'].every((type) => postedOf(restored, type).length > 0),
     'its ready message is answered with fresh reads and the harness check',
   );
 

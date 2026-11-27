@@ -132,7 +132,7 @@ test('the state is written to the variant store file, created when missing, and 
   assert.deepStrictEqual(fs.readdirSync(path.join(dir, '.gurita')), ['variants.json'], 'no temporary file is left');
 });
 
-/** A shipped file of recipes on each harness, a mixed one, a fixed-name button recipe, and two single-task lines. */
+/** A shipped file of recipes on each harness, a mixed one, a fixed-name button recipe, and two recipes of one task line each. */
 const SHIPPED_TEXT = `## Recipes
 
 ### Review
@@ -169,12 +169,12 @@ echo <path>
 agy -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --model "gemini-4-argon";
 \`\`\`
 
-### Single task (Claude Code)
+### Complete task (Claude Code)
 \`\`\`
 claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;
 \`\`\`
 
-### Single task (Antigravity)
+### Complete task (Antigravity)
 \`\`\`
 agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5" --effort high;
 \`\`\`

@@ -2,8 +2,8 @@
 // posts a ready message and draws the settings from what the extension answers. The window belongs
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
-// Harnesses, Models and efforts, Default task assignment, Variants, and Single-task lines, each
-// drawn from what the extension last posted for it and redrawn whenever it posts it again.
+// Harnesses, Models and efforts, Default task assignment, and Variants, each drawn from what the
+// extension last posted for it and redrawn whenever it posts it again.
 //
 // Under Harnesses the window lists Claude Code, Antigravity, Codex, and Claude Desktop, the last
 // only while the extension posts it offered, the window being a local macOS one; elsewhere it gets
@@ -59,7 +59,7 @@
 // says so and draws its model and effort dropdowns disabled. A pick of another entry posts its kind
 // and value to the extension, which writes the default and posts it again. Under Variants the window draws
 // every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
-// recipes and variants of the own recipe file, the named single-task lines left out: each variant
+// recipes and variants of the own recipe file: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
 // and Make default controls, a stored variant the extension posts with the variant it was made
 // from also its Reset control, which returns its lines to that variant's and keeps its name, and
@@ -90,13 +90,9 @@
 // model list and the effort dropdown its whole effort list, whatever the line's model, as the
 // extension last posted them, each standing on the value the line carries, offered too when the
 // list lacks it. A model or effort pick posts the line, the kind, and the value to the extension,
-// which replaces the value the line carries. Under Single-task lines the window draws every named
-// single-task line the extension posts, shipped and own alike: each with where it comes from, its
-// Duplicate, Rename, and Delete controls, a stored copy also its Reset control, and its one line
-// beneath with the line editor it gets, and each line a hiding record hides with its Reset control
-// alone. Under both headings each variant, a deleted one included, is drawn as a card of its own,
-// indented under its recipe's or line's heading, a line down its left edge and space between it
-// and the next; the cards change only how the window looks. Every value is drawn as text, never as
+// which replaces the value the line carries. Each variant, a deleted one included, is drawn as a
+// card of its own, indented under its recipe's heading, a line down its left edge and space between
+// it and the next; the cards change only how the window looks. Every value is drawn as text, never as
 // markup, since it comes from the workspace and the person's own files. On every load, before
 // anything is posted, the page saves one fixed state with `setState` naming the Settings window, so
 // a window restored after a restart or a window reload is known to the extension as this one.
@@ -174,8 +170,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   interface ReadVariantRef {
     name: string;
     origin: ReadOrigin;
-    /** The recipe it belongs to, named where a renamed single-task line copies it under another name. */
-    recipe?: string;
   }
 
   /** One variant as the window lists it. */
@@ -191,7 +185,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     rows?: (LineRow | null)[];
     isDefault: boolean;
     /** For a stored variant, the variant it was made from, whose lines its reset returns it to. */
-    from?: { name: string; origin: VariantOrigin; recipe?: string };
+    from?: { name: string; origin: VariantOrigin };
   }
 
   /** The row a line running a `gurita:` skill is drawn as: the skill, whether the line is interactive, and its harness's key. */
@@ -238,22 +232,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The recipes and variants the window edits, or the cause they could not be read. */
   type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
-  /** One named single-task line as the window lists it, its variants beneath it. */
-  interface SettingsLine {
-    /** The line's name, its recipe's. */
-    name: string;
-    group: RecipeGroup;
-    /** Its single-task variants, its `default` and its customs, the line's default among them. */
-    variants: SettingsVariant[];
-    /** The shipped and own variants of the line a hiding record hides. */
-    hidden: ReadVariantRef[];
-    /** The shipped or own line of another name a renamed line stands in for, which its reset shows again. */
-    reset?: { recipe: string; original: ReadVariantRef };
-  }
-
-  /** The named single-task lines the window edits, or the cause they could not be read. */
-  type LinesRead = { state: 'read'; lines: SettingsLine[] } | { state: 'failed'; cause: string };
-
   type SettingsMessage =
     | { type: 'harnessCheck'; check: HarnessCheck }
     | { type: 'pluginRun'; run: PluginRun | null }
@@ -261,8 +239,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'harnessSettings'; settings: HarnessSettings }
     | { type: 'harnessLists'; lists: HarnessLists }
     | { type: 'defaultAssignment'; assignment: DefaultAssignment }
-    | { type: 'variants'; variants: VariantsRead }
-    | { type: 'singleTaskLines'; lines: LinesRead };
+    | { type: 'variants'; variants: VariantsRead };
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
@@ -301,8 +278,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const DEFAULT_MARK = 'Default';
   const DELETED_MARK = 'Deleted';
   const FIXED_NOTE = 'Run by a button outside the action list, which runs this default until another variant is selected beside it.';
-  const LINES_HEADING = 'Single-task lines';
-  const LINES_FAILURE_LINE = 'The single-task lines could not be read.';
   /** The mark beside a skill row whose line is not headless. */
   const INTERACTIVE_MARK = 'interactive';
   /** Each of a harness's two lists, with its kind, its label, and its add control's label. */
@@ -367,8 +342,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let defaultRead: DefaultAssignment | undefined;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
-  /** The named single-task lines the extension last posted; undefined until they are posted. */
-  let linesRead: LinesRead | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -788,7 +761,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return part;
   }
 
-  /** The words naming whose a variant read from a file is, before the word `variant` or `line`. */
+  /** The words naming whose a variant read from a file is, before the word `variant`. */
   const READ_ORIGIN_WORDS: Record<ReadOrigin, string> = { shipped: 'the shipped', project: "the project's", own: 'your' };
 
   /** Where a variant comes from, as the window names it. */
@@ -809,9 +782,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return {
       name: variant.name,
       origin: variant.origin,
-      ...(copies === undefined
-        ? {}
-        : { copies: { name: copies.name, origin: copies.origin, ...(copies.recipe === undefined ? {} : { recipe: copies.recipe }) } }),
+      ...(copies === undefined ? {} : { copies: { name: copies.name, origin: copies.origin } }),
     };
   }
 
@@ -1090,89 +1061,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The window's part of single-task line edits: the cause the lines could not be read, or
-   * each named single-task line under its name, its recipe's, with the line's Duplicate, Rename,
-   * and Delete controls, acting on its default variant, and a renamed line's Reset control too,
-   * showing the line it stands in for again; beneath it its variants, its `default` and its customs,
-   * each drawn with the controls and line editor any recipe's variant gets, Make default choosing
-   * the line's default variant, and after them each variant a hiding record hides, with its Reset
-   * control alone.
-   * Every control posts its edit; the list is redrawn only from what the extension posts.
-   */
-  function drawSingleTaskLines(): HTMLElement {
-    const part = element('div', undefined, 'line-edits');
-    part.append(element('h4', LINES_HEADING));
-    const read = linesRead;
-    if (read === undefined) {
-      return part;
-    }
-    if (read.state === 'failed') {
-      const box = element('div', undefined, 'notice');
-      box.setAttribute('role', 'alert');
-      box.append(element('p', LINES_FAILURE_LINE), element('pre', read.cause));
-      part.append(box);
-      return part;
-    }
-    read.lines.forEach((line, lineIndex) => {
-      const block = element('div', undefined, 'variant-recipe single-task-line');
-      block.dataset.line = line.name;
-      const heading = element('h5', undefined, 'line-heading');
-      heading.append(element('span', line.name, 'line-name'));
-      const standing = line.variants.find((each) => each.isDefault);
-      const actions = element('span', undefined, 'line-actions');
-      const control = (label: string, key: string, hover: string, message: Record<string, unknown>): void => {
-        const each = button(label, 'action', () => vscode.postMessage(message));
-        each.title = hover;
-        each.dataset.focus = `line-${key}-${lineIndex}`;
-        actions.append(each);
-      };
-      if (standing !== undefined) {
-        const named = variantTarget(standing);
-        control(DUPLICATE_LABEL, 'duplicate', `Type a name and add a copy of the line ${line.name}`, { type: 'duplicateLine', line: line.name, variant: named });
-        control(RENAME_LABEL, 'rename', `Type a new name for the line ${line.name}`, { type: 'renameLine', line: line.name, variant: named });
-        control(DELETE_LABEL, 'delete', `Take the line ${line.name} out of the named single-task lines`, { type: 'deleteLine', line: line.name, variant: named });
-      }
-      if (line.reset !== undefined) {
-        control(RESET_LABEL, 'reset', `Remove this stored copy and show ${line.reset.recipe} again as its file holds it`, {
-          type: 'resetLine',
-          line: line.reset.recipe,
-          original: { name: line.reset.original.name, origin: line.reset.original.origin },
-        });
-      }
-      heading.append(actions);
-      block.append(heading);
-      if (line.reset !== undefined) {
-        block.append(element('p', `Renamed from the ${line.reset.original.origin === 'own' ? 'own' : line.reset.original.origin === 'project' ? "project's" : 'shipped'} line ${line.reset.recipe}`, 'variant-note'));
-      }
-      const list = element('ul', undefined, 'variant-list');
-      line.variants.forEach((variant, variantIndex) => {
-        list.append(drawVariantItem(line.name, variant, `line-variant-%-${lineIndex}-${variantIndex}`, `single-${lineIndex}-${variantIndex}`));
-      });
-      line.hidden.forEach((hidden, hiddenIndex) => {
-        list.append(
-          drawHiddenItem(hidden, `line-reset-${lineIndex}-hidden-${hiddenIndex}`, {
-            type: 'resetLine',
-            line: line.name,
-            original: { name: hidden.name, origin: hidden.origin },
-          }),
-        );
-      });
-      block.append(list);
-      part.append(block);
-    });
-    return part;
-  }
-
-  /**
    * The settings, belonging to no mission: their heading, then the harness check, the model and
-   * effort lists, the default task assignment, the variants, and the single-task lines. They hold
-   * buttons and dropdowns only.
+   * effort lists, the default task assignment, and the variants. They hold buttons and dropdowns
+   * only.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawVariants(), drawSingleTaskLines());
+    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawVariants());
     return view;
   }
 
@@ -1207,8 +1104,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
       defaultRead = message.assignment;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
-    } else if (message.type === 'singleTaskLines') {
-      linesRead = message.lines;
     } else {
       return;
     }

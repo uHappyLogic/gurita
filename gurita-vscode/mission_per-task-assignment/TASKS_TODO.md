@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Remove The Named Single-Task Lines
-
-Remove the named single-task lines, which nothing assigns any more: the four shipped single-task recipes leave `gurita-vscode/shipped_recipes.md`, the Settings window's **Single-task lines** part is removed, and the `singleTask` flag of `src/recipes.ts`, `singleTaskLineEdits.test.ts`, and their `USAGE.md` section go with them. The model and effort lists keep every value through the lists the extension ships. Verified by `npm test` passing, by the Settings window and page tests drawing no such part, and by a search of `gurita-vscode/src/` finding no reference to a single-task line.
-
----
-
 ## Compose Lines From Three Values
 
 Add to `src/lineValues.ts` the composition of a run's line from a harness, a model, and an effort alone, for Claude Code, Antigravity, and Codex, in the headless form for a run whose print is read and in the interactive form, around a prompt and remaining flags the extension fixes, since today the module only reads and rewrites a line that exists. Verified by `npm test` unit tests in `src/test/lineValues.test.ts` of both forms on each of the three harnesses, each composed line read back by `readLine` to the same three values.

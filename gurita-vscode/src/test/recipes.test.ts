@@ -69,12 +69,12 @@ test('the shipped file yields only the blocks under its recipe section, each in 
   assert.deepStrictEqual(names, [
     ['shipped', 'Chain'],
     ['shipped', 'Shell steps'],
-    ['shipped', 'Single task (Claude Code)'],
+    ['shipped', 'Complete task (Claude Code)'],
     ['shipped', 'Interactive task line'],
     ['shipped', 'answer-open-question'],
     ['shipped', 'Fenced heading'],
     ['shipped', 'Variants'],
-    ['shipped', 'Single task (Antigravity)'],
+    ['shipped', 'Complete task (Antigravity)'],
     ['shipped', 'Two fences'],
     ['shipped', 'Block before variants'],
   ]);
@@ -88,7 +88,7 @@ test('a recipe of one block and no #### holds its first fenced block, as written
     'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable";',
     'claude "/gurita:recommend-all-open-questions --mission <path>" --model "fable"; # interactive',
   ]);
-  assert.deepStrictEqual(runs(recipes, 'Single task (Antigravity)').lines, [
+  assert.deepStrictEqual(runs(recipes, 'Complete task (Antigravity)').lines, [
     'agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5";',
   ]);
   assert.deepStrictEqual(byName(recipes, 'Two fences').variants.length, 1);
@@ -147,16 +147,6 @@ test('heading lines inside a fence are lines of the recipe, not headings', () =>
   ]);
 });
 
-test('a single-task line is exactly one headless line holding <Task Title>', () => {
-  const recipes = shipped();
-  const single = recipes.filter((recipe) => firstVariant(recipe).singleTask).map((recipe) => recipe.name);
-  assert.deepStrictEqual(single, ['Single task (Claude Code)', 'Single task (Antigravity)']);
-  assert.strictEqual(runs(recipes, 'Interactive task line').singleTask, false);
-  assert.strictEqual(runs(recipes, 'answer-open-question').singleTask, false);
-  assert.strictEqual(runs(own(), 'My first own recipe').singleTask, false);
-  assert.strictEqual(runs(own(), 'Single task (Antigravity)').singleTask, true);
-});
-
 test('a line is headless when it holds a gurita: invocation and no # interactive mark', () => {
   assert.strictEqual(isHeadless('claude -p "/gurita:derive-tasks --mission <path>";'), true);
   assert.strictEqual(isHeadless("codex exec '$gurita:derive-tasks --mission <path>';"), true);
@@ -181,7 +171,7 @@ test('the own file is a flat list of ### recipes in the same variant form, the f
   assert.deepStrictEqual(outline(recipes), [
     ['own', 'Chain', [['default', true]]],
     ['own', 'My first own recipe', [['default', true]]],
-    ['own', 'Single task (Antigravity)', [['default', true]]],
+    ['own', 'Complete task (Antigravity)', [['default', true]]],
     ['own', 'My second own recipe', [['default', true]]],
     ['own', 'Variants', [['On Claude Code', true], ['Own variant', true]]],
     ['own', 'My variant recipe', [['First', true], ['Second', true]]],
@@ -202,7 +192,7 @@ test('an own recipe carrying a shipped name joins it as further variants, the re
   assert.deepStrictEqual(outline(merged), [
     ['shipped', 'Chain', [['default', false], ['default', true]]],
     ['shipped', 'Shell steps', [['default', false]]],
-    ['shipped', 'Single task (Claude Code)', [['default', false]]],
+    ['shipped', 'Complete task (Claude Code)', [['default', false]]],
     ['shipped', 'Interactive task line', [['default', false]]],
     ['shipped', 'answer-open-question', [['default', false]]],
     ['shipped', 'Fenced heading', [['default', false]]],
@@ -211,7 +201,7 @@ test('an own recipe carrying a shipped name joins it as further variants, the re
       'Variants',
       [['On Claude Code', false], ['On Antigravity', false], ['Empty variant', false], ['On Claude Code', true], ['Own variant', true]],
     ],
-    ['shipped', 'Single task (Antigravity)', [['default', false], ['default', true]]],
+    ['shipped', 'Complete task (Antigravity)', [['default', false], ['default', true]]],
     ['shipped', 'Two fences', [['default', false]]],
     ['shipped', 'Block before variants', [['Only variant', false]]],
     ['own', 'My first own recipe', [['default', true]]],
@@ -219,7 +209,7 @@ test('an own recipe carrying a shipped name joins it as further variants, the re
     ['own', 'My variant recipe', [['First', true], ['Second', true]]],
   ]);
   assert.deepStrictEqual(
-    byName(merged, 'Single task (Antigravity)').variants.map((variant) => [variant.file, variant.lines]),
+    byName(merged, 'Complete task (Antigravity)').variants.map((variant) => [variant.file, variant.lines]),
     [
       [SHIPPED, ['agy -p "/gurita:complete-task --mission <path> <Task Title>" --model "claude-opus-5-5";']],
       [OWN, ["codex exec '$gurita:complete-task --mission <path> <Task Title>';"]],
@@ -400,9 +390,9 @@ test('a recipe declares its step by one Stage line between its heading and its f
 
 test('a recipe with no stage line before its first fence is undeclared', () => {
   const recipes = shipped();
-  const single = byName(recipes, 'Single task (Claude Code)');
-  assert.strictEqual(single.stage, undefined);
-  assert.ok(!('stage' in single));
+  const undeclared = byName(recipes, 'Complete task (Claude Code)');
+  assert.strictEqual(undeclared.stage, undefined);
+  assert.ok(!('stage' in undeclared));
   assert.strictEqual(byName(recipes, 'Two fences').stage, undefined, 'a stage line after the first fence is not read');
   const inFence = parseOwnRecipes('### Recipe\n```\nStage: finish\necho <path>\n```\n', OWN)[0];
   assert.strictEqual(inFence.stage, undefined);
@@ -415,7 +405,7 @@ test('a recipe with no stage line before its first fence is undeclared', () => {
 });
 
 test('a stage line naming a step the reader does not know, or more than one stage line, counts as undeclared', () => {
-  assert.strictEqual(byName(shipped(), 'Single task (Antigravity)').stage, undefined);
+  assert.strictEqual(byName(shipped(), 'Complete task (Antigravity)').stage, undefined);
   assert.strictEqual(byName(own(), 'My second own recipe').stage, undefined);
   for (const name of ['define', 'Execute Tasks', 'execute', 'execute  tasks', 'deploy', '']) {
     assert.strictEqual(stageOf(`### Recipe\nStage: ${name}\n\`\`\`\necho <path>\n\`\`\`\n`), undefined, name);
@@ -472,7 +462,7 @@ function stageLineCounts(text: string): Map<string, number> {
 test('every shipped chain declares exactly one step, and no shipped recipe declares follow up tasks', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const buttons: readonly string[] = Object.values(BUTTON_RECIPES);
-  const chains = recipes.filter((recipe) => !buttons.includes(recipe.name) && !firstVariant(recipe).singleTask);
+  const chains = recipes.filter((recipe) => !buttons.includes(recipe.name));
   assert.deepStrictEqual(
     chains.map((recipe) => [recipe.group, recipe.name, recipe.stage]),
     [
@@ -558,7 +548,7 @@ test('every shipped chain carries one description line, and no other shipped rec
   const text = fs.readFileSync(SHIPPED_RECIPES, 'utf8');
   const recipes = parseShippedRecipes(text, SHIPPED_RECIPES);
   const buttons: readonly string[] = Object.values(BUTTON_RECIPES);
-  const chains = recipes.filter((recipe) => !buttons.includes(recipe.name) && !firstVariant(recipe).singleTask);
+  const chains = recipes.filter((recipe) => !buttons.includes(recipe.name));
   assert.strictEqual(chains.length, 6);
   for (const recipe of recipes) {
     if (chains.includes(recipe)) {
@@ -720,7 +710,7 @@ test('Prepare and Execute tasks declares derive tasks, each variant the two Prep
   );
 });
 
-test('First run, Prepare tasks, and Finish mission are each one block with no `####`, Approve all standing recommendations and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped chain or button variant holds a line run on Antigravity or Codex', () => {
+test('First run, Prepare tasks, and Finish mission are each one block with no `####`, Approve all standing recommendations and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped variant holds a line run on Antigravity or Codex', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const variants = (name: string) =>
     byName(recipes, name).variants.map((variant) => [variant.name, variant.lines.map((line) => line.split(' ')[0])]);
@@ -739,20 +729,7 @@ test('First run, Prepare tasks, and Finish mission are each one block with no `#
   );
   assert.deepStrictEqual(variants('Prepare tasks'), [['default', ['claude', 'claude']]]);
   assert.deepStrictEqual(variants('Finish mission'), [['default', ['claude']]]);
-  const single = recipes.filter((recipe) => firstVariant(recipe).singleTask);
-  assert.deepStrictEqual(
-    single.map((recipe) => [recipe.name, recipe.variants.length]),
-    [
-      ['Single task with Opus xHigh (Claude Code)', 1],
-      ['Single task with Opus High (Claude Code)', 1],
-      ['Single task with Opus High (Antigravity)', 1],
-      ['Single task with GPT-6-Luna High (Codex)', 1],
-    ],
-  );
-  for (const recipe of single) {
-    assert.deepStrictEqual(recipe.variants.map((variant) => variant.name), ['default'], `the named single-task line ${recipe.name} opens on default`);
-  }
-  for (const recipe of recipes.filter((each) => !single.includes(each))) {
+  for (const recipe of recipes) {
     for (const variant of recipe.variants) {
       assert.ok(!variant.lines.some((line) => line.startsWith('agy ')), `${recipe.name} / ${variant.name} ships no Antigravity line`);
       assert.ok(!variant.lines.some((line) => line.startsWith('codex ')), `${recipe.name} / ${variant.name} ships no Codex line`);
@@ -760,7 +737,7 @@ test('First run, Prepare tasks, and Finish mission are each one block with no `#
     }
   }
   const named = recipes.filter((recipe) => /\((Claude Code|Antigravity|Codex)\)$/.test(recipe.name)).map((recipe) => recipe.name);
-  assert.deepStrictEqual(named, single.map((recipe) => recipe.name), 'only the single-task lines name their harness in the heading');
+  assert.deepStrictEqual(named, [], 'no shipped heading names its harness');
   for (const name of Object.values(BUTTON_RECIPES)) {
     assert.deepStrictEqual(byName(recipes, name).variants.map((variant) => variant.name), ['default'], name);
   }
@@ -893,23 +870,14 @@ test('state stored under the removed answer-open-question-with-recommendation fo
   );
 });
 
-test('exactly one shipped recipe runs on Codex: the named single-task line, one headless codex exec line naming its model with -m', () => {
+test('no shipped recipe completes one task: none holds a complete-task line or <Task Title>, the task run composing each task\'s line itself', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
-  const codex = recipes.filter((recipe) => recipe.variants.some((variant) => variant.lines.some((line) => line.startsWith('codex '))));
-  assert.deepStrictEqual(codex.map((recipe) => recipe.name), ['Single task with GPT-6-Luna High (Codex)']);
-  const recipe = codex[0];
-  assert.strictEqual(recipe.group, 'shipped');
-  assert.strictEqual(recipe.stage, undefined, 'a single-task line declares no stage');
-  assert.deepStrictEqual(recipe.variants.map((variant) => variant.name), ['default']);
-  const variant = firstVariant(recipe);
-  assert.deepStrictEqual(variant.lines, [
-    "codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-6-luna\" -c model_reasoning_effort=high;",
-  ]);
-  assert.strictEqual(variant.singleTask, true, 'it is read as a named single-task line');
-  assert.ok(isHeadless(variant.lines[0]), 'its line is headless');
-  assert.deepStrictEqual(variant.knownPlaceholders, ['path', 'Task Title']);
-  assert.deepStrictEqual(variant.unknownPlaceholders, []);
-  assert.ok(!(Object.values(BUTTON_RECIPES) as string[]).includes(recipe.name), 'it is no button recipe');
+  for (const recipe of recipes) {
+    for (const variant of recipe.variants) {
+      assert.ok(!variant.lines.some((line) => line.includes('gurita:complete-task ')), `${recipe.name} / ${variant.name} holds no complete-task line`);
+      assert.ok(!variant.knownPlaceholders.includes('Task Title'), `${recipe.name} / ${variant.name} holds no <Task Title>`);
+    }
+  }
 });
 
 /**
@@ -1101,8 +1069,8 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
 test('a recipe holding a placeholder the page cannot fill is left off, and listed once the page can fill it', () => {
   const names = (fillable: string[]) => pageRecipes(shipped(), fillable).map((entry) => entry.name);
   assert.ok(!names(['path']).includes('answer-open-question'));
-  assert.ok(!names(['path']).includes('Single task (Claude Code)'));
-  assert.ok(names(['path', 'Task Title']).includes('Single task (Claude Code)'));
+  assert.ok(!names(['path']).includes('Complete task (Claude Code)'));
+  assert.ok(names(['path', 'Task Title']).includes('Complete task (Claude Code)'));
 });
 
 test("no recipe a button outside the chains runs by its fixed name is listed, whatever placeholders the page fills", () => {
@@ -1173,7 +1141,6 @@ test('a discuss-new-task recipe holds the issue description as a known placehold
   const recipe = runs(recipes, BUTTON_RECIPES.discussTask);
   assert.deepStrictEqual(recipe.knownPlaceholders, ['path', 'issue description']);
   assert.deepStrictEqual(recipe.unknownPlaceholders, []);
-  assert.strictEqual(recipe.singleTask, false);
   assert.deepStrictEqual(pageRecipes(recipes, ['path']), []);
   const found = buttonRecipe(recipes, BUTTON_RECIPES.discussTask, ['path', 'issue description']);
   assert.ok(found.state === 'found');
@@ -1208,7 +1175,6 @@ test('an ask-in-mission-context recipe holds the question as a known placeholder
   const recipe = runs(recipes, BUTTON_RECIPES.askMission);
   assert.deepStrictEqual(recipe.knownPlaceholders, ['path', 'question']);
   assert.deepStrictEqual(recipe.unknownPlaceholders, []);
-  assert.strictEqual(recipe.singleTask, false);
   assert.deepStrictEqual(pageRecipes(recipes, ['path']), [], 'kept out of the recipe list by its name');
   assert.deepStrictEqual(pageRecipes(recipes, ['path', 'question']), [], 'even where the page could fill the question');
   const found = buttonRecipe(recipes, BUTTON_RECIPES.askMission, ['path', 'question']);
@@ -1243,7 +1209,6 @@ test("the shipped capture-mission-principle-updates recipe is one interactive li
   assert.ok(!recipe.lines[0].includes('--mission'), 'the path is positional, with no --mission');
   assert.deepStrictEqual(recipe.knownPlaceholders, ['path']);
   assert.deepStrictEqual(recipe.unknownPlaceholders, []);
-  assert.strictEqual(recipe.singleTask, false);
   assert.strictEqual(byName(recipes, BUTTON_RECIPES.capturePrinciples).stage, undefined, 'it declares no step');
   const found = buttonRecipe(recipes, BUTTON_RECIPES.capturePrinciples, ['path']);
   assert.ok(found.state === 'found', "the Capture principles button, holding the mission's path, can run it");

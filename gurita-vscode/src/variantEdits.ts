@@ -25,37 +25,28 @@
 // pick to the new name, and only deleting the picked default drops the pick, the recipe then
 // falling back to its first listed variant. An edit that cannot be made is refused with a
 // `VariantEditError`, nothing written. The list the settings view draws its variant edits from is
-// `settingsRecipes`'s: every recipe but the named single-task lines, each with its listed
-// variants, its default marked, each stored one with the variant a reset returns it to, and the
-// variants a hiding record hides, and each variant's lines
-// with the line editor each one gets (`lineEditor`), each given its place in its variant: only a `claude` or `agy` line carrying both
-// `--model` and `--effort` gets model and effort controls, and a `codex` line carrying `-m` its
-// model control and, when it also carries the override `-c model_reasoning_effort=<level>`, its
-// effort control, every other line shown as its text, read-only; one of these lines, headless or
-// interactive, a Codex one opening `codex exec` or a bare `codex '$gurita:…'`, gets a harness
-// control picking between Claude Code, Antigravity, and Codex, Claude Desktop after them on the
-// last line of a variant, headless or interactive, the one line of a one-line variant included,
-// that is not a single-task line (`linePlace`), in a window Claude
-// Desktop is offered in, a local macOS one, and any other Codex line keeps its harness. Under Variants the
+// `settingsRecipes`'s: every recipe, each with its listed variants, its default marked, each
+// stored one with the variant a reset returns it to, and the variants a hiding record hides, and
+// each variant's lines with the line editor each one gets (`lineEditor`), each given its place in
+// its variant (`linePlace`): only a `claude` or `agy` line carrying both `--model` and `--effort`
+// gets model and effort controls, and a `codex` line carrying `-m` its model control and, when it
+// also carries the override `-c model_reasoning_effort=<level>`, its effort control, every other
+// line shown as its text, read-only; one of these lines, headless or interactive, a Codex one
+// opening `codex exec` or a bare `codex '$gurita:…'`, gets a harness control picking between
+// Claude Code, Antigravity, and Codex, Claude Desktop after them on the last line of a variant,
+// headless or interactive, the one line of a one-line variant included, in a window Claude
+// Desktop is offered in, a local macOS one, and any other Codex line keeps its harness. The
 // control picks a harness together with its form (`LineEditor.form` and `forms`): a variant's last
 // line, the one line of a one-line variant included, is offered each of the three CLIs headless
-// and interactive, and every earlier line the three headless alone, while the named single-task
-// lines pick a harness alone, their form kept. A harness pick
+// and interactive, and every earlier line the three headless alone. A harness pick
 // (`replaceLineHarness`) rewrites the line onto the picked harness as `rewriteHarness` in
 // `lineValues.ts` does, with that harness's lists as the settings view offers them, then into the
 // picked form as `rewriteForm` does, an interactive form refused on a line that is not its
 // variant's last, and stores the changed line as a model or effort pick is stored. Each line is also posted
 // with the row it is drawn as (`lineRow`): a line of a known harness whose first command runs a
 // `gurita:` skill is drawn as the skill's name, marked interactive when the line is not headless,
-// with its harness beside it, and every other line keeps its text. The named single-task lines
-// are listed apart, by `settingsLines`, each under its name with its single-task variants beneath
-// it, its `default` and its customs, listed and edited exactly as a recipe's variants are: a line
-// edit of a shipped or own variant adds a `custom N` under the same line name, and a variant may be
-// picked as the line's default. The line itself, a line being named by its recipe, is edited by
-// the line edits on its default variant: a duplicate is a stored line of a new name, a rename of a
-// shipped or own line writes a stored copy of the new name standing in for it in its place, a
-// delete hides it, a reset shows it again, and a new name may be no name a recipe or line carries,
-// a line being named by it alone. This module imports nothing from `vscode`.
+// with its harness beside it, and every other line keeps its text. This module imports nothing
+// from `vscode`.
 
 import { CLI_HARNESSES, CliHarnessKey, DESKTOP_HARNESS, HARNESSES, Harness as CheckedHarness } from './harnessCheck';
 import {
@@ -75,7 +66,6 @@ import {
 import {
   Recipe,
   Variant,
-  copiedRecipe,
   defaultVariant,
   isHeadless,
   overlayVariantStore,
@@ -147,24 +137,24 @@ export function variantSource(variant: { from?: SourceRef; copies?: ReadVariantR
   return variant.copies === undefined ? undefined : { ...variant.copies };
 }
 
-/** The `from` a variant made from the listed variant `variant` of the recipe `recipe` records. */
-function sourceRef(variant: Variant, recipe: string, into: string): SourceRef {
-  return { name: variant.name, origin: variantOrigin(variant), ...(recipe === into ? {} : { recipe }) };
+/** The `from` a variant made from the listed variant `variant` records. */
+function sourceRef(variant: Variant): SourceRef {
+  return { name: variant.name, origin: variantOrigin(variant) };
 }
 
 /**
  * The lines of the variant `source` names, as they now stand, `recipe` the recipe of the stored
- * variant made from it: a shipped or own variant's as its file holds them, hidden or stood in for
- * included, and a stored variant's as the store holds them; undefined when it names none.
+ * variant made from it and of `source` alike: a shipped or own variant's as its file holds them,
+ * hidden or stood in for included, and a stored variant's as the store holds them; undefined when
+ * it names none.
  */
 export function sourceLines(base: readonly Recipe[], store: VariantStore, recipe: string, source: SourceRef): string[] | undefined {
-  const from = source.recipe ?? recipe;
   if (source.origin === 'stored') {
-    const found = store.variants.find((each) => each.recipe === from && each.name === source.name && copiedRecipe(each) === undefined);
+    const found = store.variants.find((each) => each.recipe === recipe && each.name === source.name);
     return found === undefined ? undefined : [...found.lines];
   }
   const found = base
-    .find((each) => each.name === from)
+    .find((each) => each.name === recipe)
     ?.variants.find((each) => each.name === source.name && variantOrigin(each) === source.origin);
   return found === undefined ? undefined : [...found.lines];
 }
@@ -181,7 +171,7 @@ export function resettableVariants(store: VariantStore, recipe: string): ReadVar
     }
   };
   for (const each of store.variants) {
-    if (each.recipe === recipe && each.copies !== undefined && copiedRecipe(each) === undefined) {
+    if (each.recipe === recipe && each.copies !== undefined) {
       add(each.copies);
     }
   }
@@ -229,13 +219,12 @@ export type LinePlace = 'last' | 'earlier';
  * line: Claude Code, Antigravity, and Codex for a headless or interactive line, and none for a
  * Codex line neither opening `codex exec` nor a bare `codex '$gurita:…'`. Claude Desktop is offered
  * after them only when `desktop` is set, the line being the last line of a variant, headless or
- * interactive, the one line of a one-line variant included, that is not single-task
- * (`linePlace` giving `last`), and `rewriteHarness` rewrites the line onto it, so no earlier line
- * of a chain and no single-task line is offered it. When
+ * interactive, the one line of a one-line variant included (`linePlace` giving `last`), and
+ * `rewriteHarness` rewrites the line onto it, so no earlier line of a chain is offered it. When
  * `place` is given and the line is in one of its harness's two forms (`readForm`), the control
  * picks the form too: the editor carries the line's form and the forms offered, both on the `last`
- * line and `headless` alone on an `earlier` one; with no `place`, as on a named single-task line,
- * or for a line in neither form, it picks a harness alone.
+ * line and `headless` alone on an `earlier` one; with no `place`, or for a line in neither form, it
+ * picks a harness alone.
  */
 export function lineEditor(line: string, desktop = false, place?: LinePlace): LineEditor | undefined {
   const read = readLine(line);
@@ -331,11 +320,10 @@ export interface SettingsRecipe {
  * the store `store`, read from `file`, laid over it: every recipe in the merged order, the ones only
  * the store holds after them, each with its listed variants, its default marked, each stored one
  * with the variant it was made from while that variant's lines can still be read, and the variants
- * hidden by a record. Each line of a variant that is not single-task gets a harness
- * control picking a form too, given its place in the variant (`lineEditor`), the last line both
- * forms and every earlier line the headless one alone. A recipe every variant of which is hidden stays listed, so its variants can
- * be reset. The named single-task lines, whose default holds one headless `<Task Title>` line, are
- * left out, and so is no recipe for its stage or for a disabled harness. `fixed` names the recipes
+ * hidden by a record. A line's harness control picks a form too, given its place in the variant
+ * (`lineEditor`), the last line both forms and every earlier line the headless one alone.
+ * A recipe every variant of which is hidden stays listed, so its variants can be reset, and no
+ * recipe is left out for its stage or for a disabled harness. `fixed` names the recipes
  * the fixed-name buttons run. `desktopOffered` is whether Claude Desktop is offered in the window
  * (`desktopOffered` in `harnessCheck.ts`): where it is not, no line editor offers it, a line
  * already opening with `claude-desktop` staying listed as its text.
@@ -356,10 +344,10 @@ export function settingsRecipes(
     const recipe = overlaid.find((each) => each.name === name);
     const original = base.find((each) => each.name === name);
     const shown = recipe ?? original;
-    if (shown === undefined || defaultVariant(shown).singleTask) {
+    if (shown === undefined) {
       continue;
     }
-    const variants = settingsVariants(base, store, name, recipe, recipe?.variants ?? [], desktopOffered, true);
+    const variants = settingsVariants(base, store, name, recipe, recipe?.variants ?? [], desktopOffered);
     listed.push({ name, group: shown.group, fixed: fixed.includes(name), variants, hidden: hiddenVariants(store, name, variants) });
   }
   return listed;
@@ -370,7 +358,7 @@ export function settingsRecipes(
  * them: each with its lines, their editors and rows, whether it is the recipe's default, and, for a
  * stored one, the variant it was made from while that variant's lines can still be read, Claude
  * Desktop offered by no line editor unless `desktopOffered` is set, and a form offered beside each
- * harness only when `forms` is set and the variant is not single-task (`linePlace`).
+ * harness by the line's place in its variant (`linePlace`).
  */
 function settingsVariants(
   base: readonly Recipe[],
@@ -379,7 +367,6 @@ function settingsVariants(
   recipe: Recipe | undefined,
   variants: readonly Variant[],
   desktopOffered = true,
-  forms = false,
 ): SettingsVariant[] {
   const standing = recipe === undefined ? undefined : defaultVariant(recipe);
   return variants.map((variant): SettingsVariant => {
@@ -388,10 +375,7 @@ function settingsVariants(
     return {
       ...variantTarget(variant),
       lines: [...variant.lines],
-      editors: variant.lines.map(
-        (line, index) =>
-          lineEditor(line, desktopOffered && linePlace(variant, index) === 'last', forms ? linePlace(variant, index) : undefined) ?? null,
-      ),
+      editors: variant.lines.map((line, index) => lineEditor(line, desktopOffered && linePlace(variant, index) === 'last', linePlace(variant, index)) ?? null),
       rows: variant.lines.map((line) => lineRow(line) ?? null),
       isDefault: variant === standing,
       ...(resettable ? { from: source } : {}),
@@ -401,13 +385,9 @@ function settingsVariants(
 
 /**
  * The place line `index` of `variant` stands in, for the forms its harness control offers: `last`
- * for the variant's last line and `earlier` for every line before it, and undefined for every line
- * of a single-task variant, whose harness control picks no form.
+ * for the variant's last line and `earlier` for every line before it.
  */
-export function linePlace(variant: Variant, index: number): LinePlace | undefined {
-  if (variant.singleTask) {
-    return undefined;
-  }
+export function linePlace(variant: Variant, index: number): LinePlace {
   return index === variant.lines.length - 1 ? 'last' : 'earlier';
 }
 
@@ -492,7 +472,7 @@ export function duplicateVariant(storeFile: string, base: readonly Recipe[], rec
   const { store, recipe } = load(storeFile, base, recipeName);
   const source = find(recipe, target);
   checkName(recipe, name);
-  store.variants.push({ recipe: recipe.name, name, lines: [...source.lines], from: sourceRef(source, recipe.name, recipe.name) });
+  store.variants.push({ recipe: recipe.name, name, lines: [...source.lines], from: sourceRef(source) });
   writeVariantStore(storeFile, store);
 }
 
@@ -515,12 +495,7 @@ export function renameVariant(storeFile: string, base: readonly Recipe[], recipe
     const stored = record(store, recipe.name, variant);
     store.variants = store.variants.filter((each) => each === stored || !isRecordOf(each, recipe.name, variant));
     for (const each of store.variants) {
-      if (
-        each.from !== undefined &&
-        each.from.origin === 'stored' &&
-        each.from.name === variant.name &&
-        (each.from.recipe ?? each.recipe) === recipe.name
-      ) {
+      if (each.from !== undefined && each.from.origin === 'stored' && each.from.name === variant.name && each.recipe === recipe.name) {
         each.from.name = name;
       }
     }
@@ -539,8 +514,7 @@ export function renameVariant(storeFile: string, base: readonly Recipe[], recipe
 
 /**
  * Deletes the variant `target`: a stored variant leaves the store, a stored copy also hiding the
- * variant it stood in for, in the recipe it copies from, and a shipped or own variant gets a record
- * hiding it. Deleting the
+ * variant it stood in for, and a shipped or own variant gets a record hiding it. Deleting the
  * picked default drops the pick, the recipe falling back to its first listed variant.
  */
 export function deleteVariant(storeFile: string, base: readonly Recipe[], recipeName: string, target: VariantTarget): void {
@@ -553,9 +527,8 @@ export function deleteVariant(storeFile: string, base: readonly Recipe[], recipe
   const hide: ReadVariantRef | undefined = variant.stored
     ? variant.copies
     : { name: variant.name, origin: variantOrigin(variant) as ReadOrigin };
-  const from = hide?.recipe ?? recipe.name;
-  if (hide !== undefined && !store.hidden.some((each) => each.recipe === from && each.name === hide.name && each.origin === hide.origin)) {
-    store.hidden.push({ recipe: from, name: hide.name, origin: hide.origin });
+  if (hide !== undefined && !store.hidden.some((each) => each.recipe === recipe.name && each.name === hide.name && each.origin === hide.origin)) {
+    store.hidden.push({ recipe: recipe.name, name: hide.name, origin: hide.origin });
   }
   if (picked) {
     setPick(store, recipe.name, undefined);
@@ -567,15 +540,13 @@ export function deleteVariant(storeFile: string, base: readonly Recipe[], recipe
  * Stores `lines`, the lines of the listed variant `variant` of `recipe` with one line changed: a
  * stored variant's lines are changed in the store, keeping its name; a shipped or own variant is
  * left as it is and a stored variant named `custom N` (`customVariantName`), made from it and
- * holding the lines, is added after the recipe's others, neither picked nor selected. A named
- * single-task line is a recipe like any other here, so its `custom N` stands under the same line
- * name, and becomes the line's default only once it is picked as such.
+ * holding the lines, is added after the recipe's others, neither picked nor selected.
  */
 function storeLines(store: VariantStore, base: readonly Recipe[], recipe: Recipe, variant: Variant, lines: string[]): void {
   if (variant.stored) {
     record(store, recipe.name, variant).lines = lines;
   } else {
-    store.variants.push({ recipe: recipe.name, name: customVariantName(recipe, base, store), lines, from: sourceRef(variant, recipe.name, recipe.name) });
+    store.variants.push({ recipe: recipe.name, name: customVariantName(recipe, base, store), lines, from: sourceRef(variant) });
   }
 }
 
@@ -631,14 +602,13 @@ export function replaceLineValue(
  * neither opening `codex exec` nor a bare `codex '$gurita:…'`, a line without both `--model` and
  * `--effort`, a shell step), a line the variant lacks, and an offer listing no model, or no effort
  * for Claude Code or Antigravity, are refused, nothing written; a line already on `harness` in the
- * asked form writes nothing. A `form` is refused on a line of a single-task variant, whose
- * form is kept (`linePlace`), on a line in neither form, and the interactive form on a line that is
- * not its variant's last, an earlier line of a chain made headless alone. Onto Claude Desktop, which
- * takes the interactive form alone, only a variant's last line, the one line of a one-line variant
- * included (`linePlace` giving `last`), is rewritten, headless or interactive, a headless one made
- * interactive with its `-p`, model, effort, and bypass flag dropped, while an earlier line of a
- * chain and a single-task line are refused, so a pick on a shipped,
- * project, or own variant stores the rewritten line as a `custom N` beside it.
+ * asked form writes nothing. A `form` is refused on a line in neither form, and the interactive
+ * form on a line that is not its variant's last, an earlier line of a chain made headless alone.
+ * Onto Claude Desktop, which takes the interactive form alone, only a variant's last line, the one
+ * line of a one-line variant included (`linePlace` giving `last`), is rewritten, headless or
+ * interactive, a headless one made interactive with its `-p`, model, effort, and bypass flag
+ * dropped, while an earlier line of a chain is refused, so a pick on a shipped, project, or own
+ * variant stores the rewritten line as a `custom N` beside it.
  */
 export function replaceLineHarness(
   storeFile: string,
@@ -657,23 +627,14 @@ export function replaceLineHarness(
     throw new VariantEditError(`The ${describe(target)} of the action recipe ${recipe.name} has no line ${index + 1}.`);
   }
   const named = `Line ${index + 1} of the ${describe(target)} of the action recipe ${recipe.name}`;
-  if (harness === 'claude-desktop' && variant.singleTask) {
-    throw new VariantEditError(`${named} cannot be switched onto ${harness}: a single-task line cannot go to Claude Desktop.`);
-  }
   if (harness === 'claude-desktop' && linePlace(variant, index) !== 'last') {
     throw new VariantEditError(`${named} cannot be switched onto ${harness}: only a variant's last line can.`);
   }
   if (harness === 'claude-desktop' && form === 'headless') {
     throw new VariantEditError(`${named} cannot be switched onto ${harness} headless: Claude Desktop takes the interactive form alone.`);
   }
-  const place = linePlace(variant, index);
-  if (harness !== 'claude-desktop' && form !== undefined) {
-    if (place === undefined) {
-      throw new VariantEditError(`${named} keeps its form: a single-task line picks a harness alone.`);
-    }
-    if (form === 'interactive' && place !== 'last') {
-      throw new VariantEditError(`${named} cannot be made interactive: only a variant's last line can.`);
-    }
+  if (harness !== 'claude-desktop' && form === 'interactive' && linePlace(variant, index) !== 'last') {
+    throw new VariantEditError(`${named} cannot be made interactive: only a variant's last line can.`);
   }
   let changed: string | undefined;
   try {
@@ -750,200 +711,6 @@ export function resetVariant(storeFile: string, recipeName: string, original: Re
   const hidden = store.hidden.filter((each) => !(each.recipe === recipeName && each.name === original.name && each.origin === original.origin));
   if (variants.length === store.variants.length && hidden.length === store.hidden.length) {
     throw new VariantEditError(`No stored copy or hiding record stands for the ${original.origin} variant ${original.name} of the action recipe ${recipeName}.`);
-  }
-  store.variants = variants;
-  store.hidden = hidden;
-  writeVariantStore(storeFile, store);
-}
-
-/**
- * One named single-task line as the settings view lists it: the line's name, its recipe's, its
- * single-task variants beneath it, each listed
- * as a recipe's variant is, its `default` and the `custom N` a line edit adds included, the default
- * marked, the variants a hiding record hides, and, where one of its variants is the stored copy a
- * line rename made of another line, that line, which the line's reset shows again.
- */
-export interface SettingsLine {
-  /** The line's name, its recipe's `###` heading or the name the store gives it. */
-  name: string;
-  group: Recipe['group'];
-  /** Its single-task variants in the recipe's order, the line's default among them. */
-  variants: SettingsVariant[];
-  /** The shipped and own variants of the line a hiding record hides and no stored copy stands in for, each a reset shows again. */
-  hidden: ReadVariantRef[];
-  /** The shipped or own line of another name a stored copy among its variants stands in for, which the line's reset shows again. */
-  reset?: { recipe: string; original: ReadVariantRef };
-}
-
-/** The named single-task lines the settings view lists. */
-export interface SettingsLines {
-  lines: SettingsLine[];
-}
-
-/**
- * The line of another name a renamed line's stored copy among `variants` stands in for, named with
- * the recipe it belongs to: the first such copy's, undefined when none is one.
- */
-function lineOriginal(recipe: string, variants: readonly Variant[]): { recipe: string; original: ReadVariantRef } | undefined {
-  const copy = variants.find((variant) => variant.copies?.recipe !== undefined && variant.copies.recipe !== recipe);
-  if (copy?.copies?.recipe === undefined) {
-    return undefined;
-  }
-  return { recipe: copy.copies.recipe, original: { name: copy.copies.name, origin: copy.copies.origin } };
-}
-
-/**
- * The named single-task lines the settings view lists, out of `base`, the list the three Markdown
- * files yield, with the store `store`, read from `file`, laid over it: every recipe whose default
- * is a single-task line, in the merged order, the lines only the store holds after them, each with
- * its single-task variants as `settingsRecipes` lists a recipe's, the default marked, and the
- * shipped and own variants a hiding record hides. A shipped and an own line are listed alike, an
- * own one as an own item, and a line every variant of which is hidden stays listed, so its
- * variants can be reset.
- */
-export function settingsLines(base: readonly Recipe[], store: VariantStore, file: string): SettingsLines {
-  const overlaid = overlayVariantStore(base, store, file);
-  // The overlaid order, a renamed line in its original's place, with each base recipe the overlay
-  // dropped, every variant of it hidden, put back before the first listed base recipe after it.
-  const held = new Set(overlaid.map((recipe) => recipe.name));
-  const ordered: string[] = [];
-  let next = 0;
-  for (const recipe of overlaid) {
-    const at = base.findIndex((each) => each.name === recipe.name);
-    for (; at >= 0 && next < at; next += 1) {
-      if (!held.has(base[next].name)) {
-        ordered.push(base[next].name);
-      }
-    }
-    if (at >= 0) {
-      next = Math.max(next, at + 1);
-    }
-    ordered.push(recipe.name);
-  }
-  for (; next < base.length; next += 1) {
-    if (!held.has(base[next].name)) {
-      ordered.push(base[next].name);
-    }
-  }
-  const lines: SettingsLine[] = [];
-  for (const name of ordered) {
-    const recipe = overlaid.find((each) => each.name === name);
-    const shown = recipe ?? base.find((each) => each.name === name);
-    if (shown === undefined || !defaultVariant(shown).singleTask) {
-      continue;
-    }
-    const variants = settingsVariants(base, store, name, recipe, (recipe?.variants ?? []).filter((each) => each.singleTask));
-    const hidden = hiddenVariants(store, name, variants);
-    if (variants.length === 0 && hidden.length === 0) {
-      continue;
-    }
-    const reset = lineOriginal(name, recipe?.variants ?? []);
-    lines.push({ name, group: shown.group, variants, hidden, ...(reset === undefined ? {} : { reset }) });
-  }
-  return { lines };
-}
-
-/** Every name a recipe or line carries, in the files or the store, which no new line may take. */
-export function lineNames(base: readonly Recipe[], store: VariantStore, file: string): string[] {
-  return [...base.map((recipe) => recipe.name), ...overlayVariantStore(base, store, file).map((recipe) => recipe.name)].filter(
-    (name, index, all) => all.indexOf(name) === index,
-  );
-}
-
-/** Refuses a new line name that is empty or that a recipe or line already carries. */
-function checkLineName(base: readonly Recipe[], store: VariantStore, file: string, name: string): void {
-  if (name.trim() === '') {
-    throw new VariantEditError('A single-task line needs a name.');
-  }
-  if (lineNames(base, store, file).includes(name)) {
-    throw new VariantEditError(`An action recipe or line is already named ${name}.`);
-  }
-}
-
-/** The line `target` names among the single-task variants of the recipe `recipe` lists, refused when it lists none. */
-function findLine(recipe: Recipe, target: VariantTarget): Variant {
-  const variant = find(recipe, target);
-  if (!variant.singleTask || !defaultVariant(recipe).singleTask) {
-    throw new VariantEditError(`The ${describe(target)} of the action recipe ${recipe.name} is no named single-task line.`);
-  }
-  return variant;
-}
-
-/**
- * Duplicates the single-task line `target` of the line named `lineName` as a new line named
- * `name`: a stored variant of a recipe of that name, holding the same line, listed after every
- * recipe the files hold. A name a recipe or line already carries is refused.
- */
-export function duplicateLine(storeFile: string, base: readonly Recipe[], lineName: string, target: VariantTarget, name: string): void {
-  const { store, recipe } = load(storeFile, base, lineName);
-  const source = findLine(recipe, target);
-  checkLineName(base, store, storeFile, name);
-  store.variants.push({ recipe: name, name, lines: [...source.lines], from: sourceRef(source, recipe.name, name) });
-  writeVariantStore(storeFile, store);
-}
-
-/**
- * Renames the single-task line `target` of the line named `lineName` to `name`: a shipped or own
- * line gets a stored copy, a line of that name, standing in for it in its place in the list, and a
- * stored line, a stored copy included, is renamed in the store. A name a recipe or line already
- * carries is refused; renaming a line to the name it has writes nothing.
- */
-export function renameLine(storeFile: string, base: readonly Recipe[], lineName: string, target: VariantTarget, name: string): void {
-  const { store, recipe } = load(storeFile, base, lineName);
-  const variant = findLine(recipe, target);
-  if (name === lineName) {
-    return;
-  }
-  checkLineName(base, store, storeFile, name);
-  if (variant.stored) {
-    const stored = record(store, recipe.name, variant);
-    store.variants = store.variants.filter((each) => each === stored || !isRecordOf(each, recipe.name, variant));
-    if (stored.copies !== undefined && stored.copies.recipe === undefined) {
-      stored.copies = { ...stored.copies, recipe: recipe.name };
-    }
-    stored.recipe = name;
-    stored.name = name;
-    if (stored.copies?.recipe === name) {
-      delete stored.copies.recipe;
-    }
-  } else {
-    store.variants.push({
-      recipe: name,
-      name,
-      lines: [...variant.lines],
-      copies: { name: variant.name, origin: variantOrigin(variant) as ReadOrigin, recipe: recipe.name },
-    });
-  }
-  writeVariantStore(storeFile, store);
-}
-
-/**
- * Deletes the single-task line `target` of the line named `lineName`, as `deleteVariant` deletes a
- * variant: a stored line leaves the store, a stored copy also hiding the line it stood in for, and
- * a shipped or own line gets a record hiding it.
- */
-export function deleteLine(storeFile: string, base: readonly Recipe[], lineName: string, target: VariantTarget): void {
-  const { recipe } = load(storeFile, base, lineName);
-  findLine(recipe, target);
-  deleteVariant(storeFile, base, lineName, target);
-}
-
-/**
- * Resets the shipped or own single-task line `original` of the recipe `recipeName`: every stored
- * copy standing in for it, under its own name or another, and every record hiding it leaves the
- * store, and it shows again as its file holds it. A line no copy or record stands for is refused.
- */
-export function resetLine(storeFile: string, recipeName: string, original: ReadVariantRef): void {
-  const store = readVariantStore(storeFile);
-  const standsFor = (each: StoredVariant): boolean =>
-    each.copies !== undefined &&
-    each.copies.name === original.name &&
-    each.copies.origin === original.origin &&
-    (copiedRecipe(each) ?? each.recipe) === recipeName;
-  const variants = store.variants.filter((each) => !standsFor(each));
-  const hidden = store.hidden.filter((each) => !(each.recipe === recipeName && each.name === original.name && each.origin === original.origin));
-  if (variants.length === store.variants.length && hidden.length === store.hidden.length) {
-    throw new VariantEditError(`No stored copy or hiding record stands for the ${original.origin} line ${original.name} of the action recipe ${recipeName}.`);
   }
   store.variants = variants;
   store.hidden = hidden;

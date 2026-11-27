@@ -2149,9 +2149,9 @@ function nonce(): string {
  * and a 1px outline in the contrast border colour, else the foreground colour, so it stands out
  * against both the page and its own fill. The two pane headers and the dependency links keep looks
  * of their own. In the Settings window each variant
- * under Variants and Single-task lines, a deleted one included, is a card of its own: its list
- * indented under the recipe's or line's heading, a vertical line down the card's left edge, and a
- * gap between one card and the next. A mission page's introduction sets its title as a heading
+ * under Variants, a deleted one included, is a card of its own: its list indented under the
+ * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
+ * next. A mission page's introduction sets its title as a heading
  * with its goal control beside it on one line and the goal's paragraphs and lists beneath them,
  * and the workflow diagram's heading stands above its blocks. The Tasks pane sets its two parts'
  * headings, the completed tasks' control beside the second on one line, with a gap between the
@@ -2237,8 +2237,6 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .default-assignment .assignment-label { opacity: 0.8; }
   .variant-recipe h5 { margin: 0.6em 0 0.2em; font-size: 1em; }
   .variant-recipe .variant-note { margin: 0 0 0.2em; opacity: 0.8; }
-  .single-task-line .line-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; }
-  .single-task-line .line-actions { margin-left: auto; display: flex; gap: 0.3em; font-weight: normal; }
   .variant-list { list-style: none; margin: 0 0 0 1em; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
   .variant-list li.variant { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; }
   .variant-list li.variant-card { border-left: 2px solid var(--vscode-descriptionForeground); padding: 0.3em 0 0.3em 0.8em; }
