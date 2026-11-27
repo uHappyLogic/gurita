@@ -955,7 +955,7 @@ def test_an_assignment_not_in_form_is_refused_before_anything_runs(runner, capsy
 @pytest.mark.parametrize(
     "argv",
     [
-        ["loop", "--mission", "m/", "--rules", "task_line_rules.txt", *DEFAULT],
+        ["loop", "--mission", "m/", "--rules", "rules.txt", *DEFAULT],
         ["loop", "--mission", "m/", "--line", "A name", "claude -p x", *DEFAULT],
         ["loop", "--mission", "m/", "--override", "Add the Parser", "A name", *DEFAULT],
         ["loop", "--mission", "m/", *DEFAULT, "--", "<single-task line>"],
