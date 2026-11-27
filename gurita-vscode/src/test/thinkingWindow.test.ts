@@ -3,11 +3,12 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { linesEntries } from '../sessionTranscript';
+import { codexEntries, linesEntries } from '../sessionTranscript';
 // A See thinking window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens for a task's session, the session its page's ready message is answered
-// with, read from a sample transcript in Claude Code's real form, its redraw by itself whenever the
-// transcript changes, its reveal, and the end of its watch once it closes.
+// with, read from a sample transcript in Claude Code's real form and from a sample rollout file in
+// Codex's real form, its redraw by itself whenever the transcript changes, its reveal, and the end of
+// its watch once it closes.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -98,6 +99,16 @@ const context = {
 /** The sample transcript in Claude Code's real form. */
 const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
 
+/**
+ * Waits long enough for a just-opened window's watch to have taken the file's first size and
+ * modification time, which it takes in the background, as a page's ready message arriving after its
+ * load gives it time to: a change made before then is part of what the watch starts from, so it
+ * would post nothing.
+ */
+async function watchStarted(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, thinkingWindow.TRANSCRIPT_WATCH_MS * 2));
+}
+
 /** Waits until `panel` has been posted more than `count` messages, and returns the last; fails after five seconds. */
 async function postedBeyond(panel: StubPanel, count: number): Promise<Record<string, unknown>> {
   const deadline = Date.now() + 5000;
@@ -148,6 +159,7 @@ test('a See thinking window redraws by itself whenever its transcript changes, s
   );
 
   // The session goes on: a change to the file posts the whole session afresh, with no ready message.
+  await watchStarted();
   fs.appendFileSync(file, `${lines.slice(8, 12).join('\n')}\n`);
   const second = (await postedBeyond(panel, 1)) as { read: { entries: { kind: string }[] } };
   assert.deepStrictEqual(second.read.entries.map((entry) => entry.kind), ['prompt', 'context', 'thinking', 'thinking', 'message', 'toolCall', 'toolResult']);
@@ -164,4 +176,30 @@ test('a See thinking window redraws by itself whenever its transcript changes, s
   fs.writeFileSync(file, `${lines.join('\n')}\n`);
   await new Promise((resolve) => setTimeout(resolve, thinkingWindow.TRANSCRIPT_WATCH_MS * 4));
   assert.strictEqual(panel.posted.length, count, 'a closed window is watched no longer');
+});
+
+test("a Codex session's See thinking window is answered with the session read from its rollout file in Codex's form, and redraws by itself as the rollout file grows", async () => {
+  const thread = '01a21cf5-84a8-7a40-b6fe-c840488f7b36';
+  const sample = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'codex', `rollout-2026-11-27T13-23-02-${thread}.jsonl`);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-codex-'));
+  const file = path.join(directory, `rollout-2026-11-27T13-23-02-${thread}.jsonl`);
+  const lines = fs.readFileSync(sample, 'utf8').split('\n').filter((line) => line !== '');
+  fs.writeFileSync(file, `${lines.slice(0, 20).join('\n')}\n`);
+  const source = { mission: 'pkg/mission_alpha/', title: 'Codex Task', harness: 'codex' as const, sessionId: thread, file };
+  thinkingWindow.openThinkingWindow(context, source);
+  const panel = panels[panels.length - 1];
+  assert.strictEqual(panel.title, 'Thinking: Codex Task');
+  panel.receive?.({ type: 'ready' });
+  const first = panel.posted[0] as { session: unknown; read: { entries: unknown[] } };
+  assert.deepStrictEqual(first.session, source);
+  assert.deepStrictEqual(first.read.entries, linesEntries(`${lines.slice(0, 20).join('\n')}\n`, codexEntries), "the session as it stands, in Codex's form");
+  assert.ok(first.read.entries.length > 0);
+
+  await watchStarted();
+  fs.appendFileSync(file, `${lines.slice(20).join('\n')}\n`);
+  const whole = (await postedBeyond(panel, 1)) as { read: { entries: { kind: string; text?: string }[] } };
+  assert.deepStrictEqual(whole.read.entries, linesEntries(fs.readFileSync(sample, 'utf8'), codexEntries), 'the whole session once it is all written');
+  assert.deepStrictEqual(whole.read.entries[whole.read.entries.length - 1], { kind: 'message', text: 'Task completed.' });
+  panel.dispose();
+  assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
 });

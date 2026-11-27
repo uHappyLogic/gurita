@@ -279,7 +279,7 @@ beneath it. No task completed
 yet shows "No task is completed.", and a read that fails shows "The completed tasks could not be
 read." with the tool's error line beneath it. They are read again with the mission's other facts,
 so a task completed while the window is open appears once its commit lands. A remaining or a
-completed task whose Claude Code session the extension remembers also carries a **See thinking**
+completed task whose Claude Code or Codex session the extension remembers also carries a **See thinking**
 button, which opens that session in a window of its own (see Seeing a task's thinking below). Like the goal, they
 are hidden every time the page loads: they stay shown through every redraw while the page stays
 shown, but whether they are shown is not saved. The introduction shows the mission's title alone, the first `# ` heading of its
@@ -798,18 +798,20 @@ and did in it, while it runs or after it ended.
 - **Which tasks get it.** A remaining task gets the button, on a line of its own beneath its pick
   control, when a session is remembered for its title on the mission: the task in flight of a task
   run, or a task whose run stopped there. A completed task gets it beneath its **Open commit** link
-  when a session is remembered for its title. A task with no remembered session gets none, and so
-  does one whose session ran on Antigravity or Codex, for now, or whose transcript does not stand on
-  this machine, such as a session run on another computer or a transcript Claude Code has since
-  cleared away.
+  when a session is remembered for its title. The session must have run on Claude Code or Codex. A
+  task with no remembered session gets none, and so does one whose session ran on Antigravity, for
+  now, or whose transcript does not stand on this machine, such as a session run on another
+  computer or a transcript its harness has since cleared away.
 - **Where the transcript is found.** A Claude Code session's transcript is
   `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the project root's path with every
   character that is not a letter or digit written as `-`, as Claude Code names it, so
   `/Users/you/work/app` gives `-Users-you-work-app`; a transcript not under that name is looked for
-  in every directory of `~/.claude/projects/`. While a task run of the mission goes, the buttons are
-  looked at again every second, so the task in flight gets its button as soon as its session is
-  reported and Claude Code has written its transcript, which happens shortly after the session
-  starts.
+  in every directory of `~/.claude/projects/`. A Codex session's transcript is its rollout file,
+  `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<thread_id>.jsonl`, found by the session's
+  `thread_id` alone: first in the folder of the day the id was made on and the days either side of
+  it, then in every day folder there. While a task run of the mission goes, the buttons are looked
+  at again every second, so the task in flight gets its button as soon as its session is reported
+  and its harness has written its transcript, which happens shortly after the session starts.
 - **The window.** A click opens the session in a window of its own in the editor area, its tab
   titled `Thinking: <Task Title>` with a light-bulb icon; a second click on the same session brings
   that window forward rather than opening another. The window shows the task's title, the harness,
@@ -824,6 +826,19 @@ and did in it, while it runs or after it ended.
   tool input, and results are shown as plain preformatted text, shortened to their first 12 lines
   and at most 1,200 characters, with a line saying how many characters were left out. Claude Code's
   own bookkeeping records in the transcript are not shown.
+- **What a Codex session shows.** A Codex session is drawn in the same form from its rollout
+  file. **Prompt** is the line you or the task run gave, such as
+  `$gurita:complete-task --mission <path> <Task Title>`. **Context** is what Codex added on its
+  own: its instructions, the project's `AGENTS.md`, the environment, and the selected skill's
+  text. **Thinking** is whatever reasoning the rollout file holds in the clear, which is usually
+  only short summary headings, and only when Codex is set to write reasoning summaries (its
+  `model_reasoning_summary` setting, which the task run's line does not set). Codex stores
+  the model's reasoning itself encrypted, and an encrypted reasoning item is left out, so a Codex
+  session may show no thinking at all. **Message** is each message of the model's. **Tool call**
+  is each call by its tool's name with its input, which for Codex's `exec` tool is the script it
+  ran. **Result** is the tool's output, or **Error** where Codex marked the call unsuccessful.
+  Codex's events repeating these, its token counts, and its other bookkeeping records are not
+  shown.
 - **Live.** The window redraws by itself whenever the transcript file changes, looking at it a few
   times a second, so the window of a task that is still running follows its session as it goes. It
   opens at the session's end, and while you stay scrolled to the end a redraw keeps you there, so

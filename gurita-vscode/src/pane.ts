@@ -23,8 +23,8 @@
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
 // answer did not post for the window's mission opening nothing; the titles of the remaining and
 // completed tasks whose rows draw a See thinking button, each a task with a session remembered for
-// its title on the mission (`taskSessions.ts`) that ran on Claude Code and whose transcript stands on
-// this machine (`thinkingSources`), a click opening that session's See thinking window
+// its title on the mission (`taskSessions.ts`) that ran on Claude Code or Codex and whose transcript,
+// a Codex session's its rollout file, stands on this machine (`thinkingSources`), a click opening that session's See thinking window
 // (`thinkingWindow.ts`) whether or not a run is going, a title the latest answer drew no button for
 // opening nothing, and, while the mission's run is going, the buttons looked at afresh every
 // `THINKING_POLL_MS`, so the task in flight gets its button once its session is reported and its
@@ -325,7 +325,7 @@ import {
 } from './taskAssignments';
 import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
 import { TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
-import { claudeTranscriptFile } from './sessionTranscript';
+import { sessionTranscriptFile } from './sessionTranscript';
 import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
 
 /** The view type of every mission window. */
@@ -1685,9 +1685,10 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
  * The session each task of the mission at `mission`, in the project at `root`, opens from its See
  * thinking button, by the task's title, the remaining tasks `tasks` holds in the task list's order
  * and then the completed tasks `completed` holds, each title once: a task whose title has a session
- * remembered in `sessions` on the mission, on Claude Code, whose transcript stands on this machine
- * (`claudeTranscriptFile`). A task with no remembered session, a session on another harness, or no
- * transcript standing opens none, and a part that did not read gives none.
+ * remembered in `sessions` on the mission, on Claude Code or Codex, whose transcript, a Codex
+ * session's its rollout file, stands on this machine (`sessionTranscriptFile`). A task with no
+ * remembered session, a session on another harness, or no transcript standing opens none, and a
+ * part that did not read gives none.
  */
 export function thinkingSources(sessions: TaskSessions, root: string, mission: string, tasks: TaskPart, completed: CompletedRead | undefined): Map<string, ThinkingSource> {
   const titles = [
@@ -1697,10 +1698,10 @@ export function thinkingSources(sessions: TaskSessions, root: string, mission: s
   const sources = new Map<string, ThinkingSource>();
   for (const title of titles) {
     const session = sources.has(title) ? undefined : taskSession(sessions, mission, title);
-    if (session === undefined || session.harness !== 'claude') {
+    if (session === undefined) {
       continue;
     }
-    const file = claudeTranscriptFile(root, session.sessionId);
+    const file = sessionTranscriptFile(root, session.harness, session.sessionId);
     if (file !== undefined) {
       sources.set(title, { mission, title, harness: session.harness, sessionId: session.sessionId, file });
     }

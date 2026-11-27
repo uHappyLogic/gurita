@@ -11,11 +11,16 @@ import {
   claudeEntries,
   claudeProjectName,
   claudeTranscriptFile,
+  codexEntries,
+  codexRolloutFile,
   linesEntries,
+  sessionEntries,
+  sessionTranscriptFile,
   shorten,
 } from '../sessionTranscript';
 // The read of a task's session for its See thinking window: where a Claude Code session's transcript
-// stands, and the entries a transcript in Claude Code's real form gives, read whole and as it grows.
+// and a Codex session's rollout file stand, and the entries a transcript in Claude Code's real form
+// and a rollout file in Codex's real form give, read whole and as they grow.
 
 /** A sample transcript in Claude Code's real form: a headless `complete-task` session, its bookkeeping records among its messages. */
 const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
@@ -124,4 +129,165 @@ test('a transcript is read as it grows, each read taking only what was written s
   });
   fs.writeFileSync(file, `${record('afresh')}\n`);
   assert.deepStrictEqual(reader.read(), { state: 'read', entries: [{ kind: 'message', text: 'afresh' }] }, 'a shorter file is read from its start');
+});
+
+/** The thread id of the sample rollout, taken from a real `codex exec` session of `complete-task` on `codex-cli` 0.172.0. */
+const CODEX_THREAD = '01a21cf5-84a8-7a40-b6fe-c840488f7b36';
+
+/** A sample rollout file in Codex's real form, its machine's paths and account ids replaced and its longest texts and encrypted reasoning cut short. */
+const CODEX_SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'codex', `rollout-2026-11-27T13-23-02-${CODEX_THREAD}.jsonl`);
+
+test("a rollout file in Codex's real form gives the whole session in order: the harness's context, the prompt, the skill's text, the reasoning its summaries hold in the clear, the messages, and the tool calls with their outputs, the encrypted reasoning and every other record passed over", () => {
+  const text = fs.readFileSync(CODEX_SAMPLE, 'utf8');
+  const records = text.split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { type: string; payload: { type?: string; summary?: unknown[]; encrypted_content?: string } });
+  assert.ok(records.some((record) => record.type === 'event_msg') && records.some((record) => record.type === 'session_meta'), 'the sample holds the records repeated or kept for bookkeeping');
+  const encrypted = records.filter((record) => record.payload.type === 'reasoning' && record.payload.summary?.length === 0);
+  assert.ok(encrypted.length >= 2 && encrypted.every((record) => typeof record.payload.encrypted_content === 'string'), 'the sample holds reasoning stored encrypted alone');
+  const entries = linesEntries(text, codexEntries);
+  assert.deepStrictEqual(
+    entries.map((entry) => (entry.kind === 'toolCall' ? `toolCall ${entry.name}` : entry.kind)),
+    [
+      ...Array<string>(5).fill('context'),
+      'prompt',
+      'context',
+      'thinking',
+      'message',
+      ...['toolCall exec', 'toolResult', 'thinking', 'toolCall exec', 'toolResult', 'toolCall exec', 'toolResult', 'thinking', 'toolCall exec', 'toolResult', 'thinking'],
+      'message',
+      ...['toolCall exec', 'toolResult', 'thinking', 'toolCall exec', 'toolResult', 'thinking', 'toolCall exec', 'toolResult', 'thinking', 'toolCall exec', 'toolResult'],
+      'message',
+    ],
+  );
+  assert.deepStrictEqual(entries[5], { kind: 'prompt', text: '$gurita:complete-task --mission pkg/mission_alpha/ Parse The Input' });
+  const agents = entries[4] as { text: string; omitted: number };
+  assert.match(agents.text, /^# AGENTS\.md instructions for \/home\/user\/project\n[\s\S]*<\/INSTRUCTIONS>$/);
+  assert.ok(agents.omitted > '<environment_context>'.length, "the project's AGENTS.md and the environment are one context entry, shortened");
+  assert.match((entries[6] as { text: string }).text, /^<skill>\n<name>gurita:complete-task<\/name>/, "the selected skill's text is context");
+  assert.deepStrictEqual(
+    entries.filter((entry) => entry.kind === 'thinking'),
+    [
+      '**Finding skill paths**',
+      '**Awaiting root cwd**',
+      '**Reading root AGENTS instructions**',
+      '**Inspecting status and files**',
+      '**Implementing parser.py**',
+      '**Running parser command**',
+      '**Checking changed paths**\n\n**Preparing task removal**',
+    ].map((thinking) => ({ kind: 'thinking', text: thinking })),
+    'each summary the file holds in the clear, a reasoning item holding none left out',
+  );
+  assert.deepStrictEqual(entries[12], {
+    kind: 'toolCall',
+    name: 'exec',
+    text: 'const r = await tools.exec_command({cmd:"cat pkg/mission_alpha/TASKS_TODO.md",yield_time_ms:10000,max_output_tokens:3000});\ntext(r.output);',
+    omitted: 0,
+  });
+  assert.deepStrictEqual(entries[28], {
+    kind: 'toolResult',
+    text: 'Script completed\nWall time 0.4 seconds\nOutput:\n{"exit_code":0,"output":"name: alpha\\nsize: 3\\n"}',
+    omitted: 0,
+    error: false,
+  });
+  assert.deepStrictEqual(entries[entries.length - 1], { kind: 'message', text: 'Task completed.' });
+  const listing = entries[10] as { text: string; omitted: number };
+  assert.ok(listing.omitted > 0 && listing.text.split('\n').length <= SHORTENED_LINES, 'a long output is shortened');
+  const skill = entries[6] as { text: string; omitted: number };
+  assert.ok(skill.omitted > 0 && skill.text.length <= SHORTENED_CHARACTERS, "the skill's text is shortened");
+  for (const entry of entries) {
+    assert.ok(!('text' in entry) || !entry.text.includes('gAAAAA'), 'no encrypted reasoning is drawn');
+  }
+});
+
+test('a record of Codex gives its entries alone: a function call by its arguments, its output, an unsuccessful output as an error, reasoning text in the clear, a user message whose parts are not marked, a message from a sub-agent, and nothing for an encrypted reasoning item or any other record', () => {
+  const item = (payload: Record<string, unknown>): unknown => ({ timestamp: '2026-11-27T12:00:00.000Z', type: 'response_item', payload });
+  assert.deepStrictEqual(codexEntries(item({ type: 'function_call', name: 'spawn_agent', namespace: 'collaboration', arguments: '{"task_name":"alt","fork_turns":"none"}', call_id: 'c1' })), [
+    { kind: 'toolCall', name: 'spawn_agent', text: 'task_name: alt\nfork_turns: none', omitted: 0 },
+  ]);
+  assert.deepStrictEqual(codexEntries(item({ type: 'function_call', name: 'shell', arguments: 'not json' })), [{ kind: 'toolCall', name: 'shell', text: 'not json', omitted: 0 }]);
+  assert.deepStrictEqual(codexEntries(item({ type: 'function_call_output', call_id: 'c1', output: '{"task_name":"/root/alt"}' })), [
+    { kind: 'toolResult', text: '{"task_name":"/root/alt"}', omitted: 0, error: false },
+  ]);
+  assert.deepStrictEqual(codexEntries(item({ type: 'function_call_output', call_id: 'c2', output: { content: 'exit 1', success: false } })), [
+    { kind: 'toolResult', text: 'exit 1', omitted: 0, error: true },
+  ]);
+  assert.deepStrictEqual(codexEntries(item({ type: 'custom_tool_call_output', output: [{ type: 'input_text', text: 'Output:\n' }, { type: 'input_image', image_url: 'x' }] })), [
+    { kind: 'toolResult', text: 'Output:\n[input_image]', omitted: 0, error: false },
+  ]);
+  assert.deepStrictEqual(
+    codexEntries(item({ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Planning**' }], content: [{ type: 'reasoning_text', text: 'First the list.' }], encrypted_content: 'gAAAA' })),
+    [{ kind: 'thinking', text: '**Planning**\n\nFirst the list.' }],
+  );
+  assert.deepStrictEqual(codexEntries(item({ type: 'reasoning', summary: [], encrypted_content: 'gAAAA' })), [], 'a reasoning item stored encrypted alone is left out');
+  assert.deepStrictEqual(
+    codexEntries(item({ type: 'message', role: 'user', content: [{ type: 'input_text', text: '<environment_context>\n  <cwd>/p</cwd>\n</environment_context>' }, { type: 'input_text', text: 'Carry on.' }] })),
+    [
+      { kind: 'context', text: '<environment_context>\n  <cwd>/p</cwd>\n</environment_context>', omitted: 0 },
+      { kind: 'prompt', text: 'Carry on.' },
+    ],
+  );
+  assert.deepStrictEqual(codexEntries(item({ type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'One.' }, { type: 'input_text', text: 'Two.' }] })), [
+    { kind: 'context', text: 'One.\n\nTwo.', omitted: 0 },
+  ]);
+  assert.deepStrictEqual(codexEntries(item({ type: 'agent_message', author: '/root/alt', content: [{ type: 'input_text', text: 'Payload: done' }] })), [
+    { kind: 'context', text: 'Payload: done', omitted: 0 },
+  ]);
+  for (const record of [
+    null,
+    'text',
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', content: [{ type: 'Text', text: 'x' }] } } },
+    { type: 'session_meta', payload: { id: CODEX_THREAD } },
+    item({ type: 'additional_tools', tools: [] }),
+    item({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '  ' }] }),
+    { type: 'response_item' },
+  ]) {
+    assert.deepStrictEqual(codexEntries(record), []);
+  }
+});
+
+test("a Codex session's rollout file is found by its thread id in the day directory its id's time names, else in any day directory, and none is found when it stands nowhere or its id is no plain file name", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-rollout-home-'));
+  const sessions = path.join(home, '.codex', 'sessions');
+  // The day the sample's UUIDv7 thread id names, in local time, as Codex names its day directories.
+  const made = new Date(parseInt(CODEX_THREAD.slice(0, 8) + CODEX_THREAD.slice(9, 13), 16));
+  const two = (value: number): string => String(value).padStart(2, '0');
+  const own = path.join(sessions, String(made.getFullYear()), two(made.getMonth() + 1), two(made.getDate()));
+  fs.mkdirSync(own, { recursive: true });
+  const file = path.join(own, `rollout-2026-11-27T13-23-02-${CODEX_THREAD}.jsonl`);
+  fs.copyFileSync(CODEX_SAMPLE, file);
+  assert.strictEqual(codexRolloutFile(CODEX_THREAD, home), file);
+  // A thread whose id names no day, its rollout standing in another day directory, and names that are no rollout file.
+  const other = path.join(sessions, '2025', '01', '02');
+  fs.mkdirSync(other, { recursive: true });
+  fs.writeFileSync(path.join(other, 'rollout-2025-01-02T10-00-00-thread-other.jsonl'), '');
+  fs.writeFileSync(path.join(other, 'thread-plain.jsonl'), '');
+  fs.mkdirSync(path.join(other, 'rollout-2025-01-02T10-00-00-thread-dir.jsonl'));
+  assert.strictEqual(codexRolloutFile('thread-other', home), path.join(other, 'rollout-2025-01-02T10-00-00-thread-other.jsonl'));
+  assert.strictEqual(codexRolloutFile('thread-plain', home), undefined, 'a file not named as a rollout is none');
+  assert.strictEqual(codexRolloutFile('thread-dir', home), undefined, 'a directory is no rollout file');
+  assert.strictEqual(codexRolloutFile('01a21cf5-0000-7000-8000-000000000000', home), undefined);
+  for (const id of ['', '../x', '.hidden', 'a/b']) {
+    assert.strictEqual(codexRolloutFile(id, home), undefined, `${JSON.stringify(id)} finds none`);
+  }
+  assert.strictEqual(codexRolloutFile(CODEX_THREAD, path.join(home, 'no-home')), undefined);
+
+  // The transcript of a session by its harness: a Codex session's rollout file, a Claude Code session's transcript, and none for Antigravity.
+  assert.strictEqual(sessionTranscriptFile('/p', 'codex', CODEX_THREAD, home), file);
+  assert.strictEqual(sessionTranscriptFile('/p', 'antigravity', CODEX_THREAD, home), undefined);
+  assert.strictEqual(sessionTranscriptFile('/p', 'claude', CODEX_THREAD, home), undefined, 'a Codex rollout is no Claude Code transcript');
+  assert.strictEqual(sessionEntries('codex'), codexEntries);
+  assert.strictEqual(sessionEntries('claude'), claudeEntries);
+});
+
+test('a rollout file is read as it grows through the incremental reader in its own form, a half-written last record giving nothing until it is whole', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-rollout-'));
+  const file = path.join(directory, `rollout-2026-11-27T13-23-02-${CODEX_THREAD}.jsonl`);
+  const lines = fs.readFileSync(CODEX_SAMPLE, 'utf8').split('\n').filter((line) => line !== '');
+  const reader = new JsonLinesReader(file, codexEntries);
+  fs.writeFileSync(file, `${lines.slice(0, 12).join('\n')}\n`);
+  const first = reader.read() as { state: 'read'; entries: SessionEntry[] };
+  assert.deepStrictEqual(first.entries.map((entry) => entry.kind), [...Array<string>(5).fill('context'), 'prompt']);
+  fs.appendFileSync(file, lines[12].slice(0, 30));
+  assert.strictEqual((reader.read() as { entries: SessionEntry[] }).entries.length, 6, 'a half-written record gives nothing');
+  fs.appendFileSync(file, `${lines[12].slice(30)}\n${lines.slice(13).join('\n')}\n`);
+  assert.deepStrictEqual(reader.read(), { state: 'read', entries: linesEntries(fs.readFileSync(CODEX_SAMPLE, 'utf8'), codexEntries) });
 });

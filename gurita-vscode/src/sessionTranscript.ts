@@ -1,7 +1,9 @@
 // The read of a task's session for its See thinking window (`thinkingWindow.ts`): where a remembered
 // session's transcript stands on this machine, and what the window draws from it, in the window's
-// one common form, a list of entries in the order the session made them (`SessionEntry`). A Claude
-// Code session's transcript is `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the
+// one common form, a list of entries in the order the session made them (`SessionEntry`), for the
+// two harnesses whose sessions it reads, Claude Code and Codex (`sessionTranscriptFile`,
+// `sessionEntries`). A Claude Code session's transcript is
+// `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the
 // directory the session was started in with every character that is not an ASCII letter or digit
 // written as `-` (`claudeProjectName`); a transcript found under no such name is looked for in every
 // project directory there, so a session started in a directory written another way is found too,
@@ -13,7 +15,24 @@
 // thinking, a thinking block whose text the transcript does not keep in the clear drawn as one with
 // none; its messages; its tool calls, each by its tool's name with its input shortened; and their
 // results, shortened, a result the tool marked as an error marked so. Every other record, the
-// session's own bookkeeping, is passed over, and so is a line that is not JSON. The file is read
+// session's own bookkeeping, is passed over, and so is a line that is not JSON.
+//
+// A Codex session's transcript is its rollout file,
+// `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<thread_id>.jsonl`, found by the session's
+// `thread_id` alone: first in the day directories of the day its id's time names (a `thread_id` is
+// a UUIDv7, whose first twelve hex digits are the milliseconds it was made at) and the days either
+// side of it, else in every day directory there, newest first; a thread id that is not one plain
+// file name finds none (`codexRolloutFile`). Only a rollout's `response_item` records are drawn
+// (`codexEntries`), since its `event_msg` records repeat them: the prompt the person gave, each
+// part of a user message Codex marks `user.text`; the context the harness adds on its own, its
+// developer messages and every other part of a user message (the project's `AGENTS.md`, the
+// environment, a selected skill's text), shortened; the reasoning whatever of it the file holds in
+// the clear, its summary and its text, a reasoning item holding its reasoning encrypted alone left
+// out; the model's messages; its tool calls, a function call by its name with its arguments and a
+// custom tool call by its name with its input, shortened; and their outputs, shortened, an output
+// Codex marks unsuccessful marked as an error. Every other record is passed over.
+//
+// The file is read
 // incrementally (`JsonLinesReader`): each read takes only the bytes written since the last one, a
 // last line not yet ended by its newline read without being kept, and a file that shrank read
 // afresh from its start, so a window following a live session reads each record once. This module
@@ -240,6 +259,220 @@ export function claudeEntries(record: unknown): SessionEntry[] {
     }
   }
   return entries;
+}
+
+/** The directory Codex keeps its sessions' rollout files in, under the home directory `home`. */
+export function codexSessionsDirectory(home = os.homedir()): string {
+  return path.join(home, '.codex', 'sessions');
+}
+
+/** The names in `directory`, newest first by name, or none when it cannot be read. */
+function namesNewestFirst(directory: string): string[] {
+  try {
+    return fs.readdirSync(directory).sort().reverse();
+  } catch {
+    return [];
+  }
+}
+
+/** The rollout file of the thread `threadId` in the day directory `day`, or undefined when none stands there. */
+function rolloutIn(day: string, threadId: string): string | undefined {
+  const suffix = `-${threadId}.jsonl`;
+  for (const name of namesNewestFirst(day)) {
+    if (name.startsWith('rollout-') && name.endsWith(suffix) && isFile(path.join(day, name))) {
+      return path.join(day, name);
+    }
+  }
+  return undefined;
+}
+
+/** The `YYYY/MM/DD` day directories, local time, of the day the UUIDv7 `threadId` was made on and the days either side of it; none for an id that is no UUIDv7. */
+function codexDaysOf(threadId: string): string[] {
+  const match = /^([0-9a-f]{8})-([0-9a-f]{4})-7[0-9a-f]{3}-/i.exec(threadId);
+  if (match === null) {
+    return [];
+  }
+  const made = parseInt(match[1] + match[2], 16);
+  const day = 24 * 60 * 60 * 1000;
+  return [made, made - day, made + day].map((at) => {
+    const date = new Date(at);
+    const two = (value: number): string => String(value).padStart(2, '0');
+    return path.join(String(date.getFullYear()), two(date.getMonth() + 1), two(date.getDate()));
+  });
+}
+
+/**
+ * The rollout file of the Codex session `threadId`, as it stands on this machine under the home
+ * directory `home`: `rollout-<timestamp>-<thread_id>.jsonl` in a `YYYY/MM/DD` day directory of its
+ * sessions directory, looked for first in the days its id's time names and then in every day
+ * directory there, newest first; undefined when none stands or the id is not one plain file name.
+ */
+export function codexRolloutFile(threadId: string, home = os.homedir()): string | undefined {
+  if (!isPlainId(threadId)) {
+    return undefined;
+  }
+  const sessions = codexSessionsDirectory(home);
+  const tried = new Set<string>();
+  for (const day of codexDaysOf(threadId)) {
+    tried.add(day);
+    const found = rolloutIn(path.join(sessions, day), threadId);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  for (const year of namesNewestFirst(sessions)) {
+    for (const month of namesNewestFirst(path.join(sessions, year))) {
+      for (const date of namesNewestFirst(path.join(sessions, year, month))) {
+        const day = path.join(year, month, date);
+        if (tried.has(day)) {
+          continue;
+        }
+        const found = rolloutIn(path.join(sessions, day), threadId);
+        if (found !== undefined) {
+          return found;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+/** The text of a Codex content part: its `text`, or a part that is not text named in brackets. */
+function codexPartText(part: unknown): string {
+  if (typeof part === 'string') {
+    return part;
+  }
+  if (!isRecord(part)) {
+    return '';
+  }
+  if (typeof part.text === 'string') {
+    return part.text;
+  }
+  return typeof part.type === 'string' ? `[${part.type}]` : '';
+}
+
+/** The text of a Codex tool's output: a string, a list of parts joined as given, or an object's `content`. */
+function codexOutputText(output: unknown): string {
+  if (typeof output === 'string') {
+    return output;
+  }
+  if (Array.isArray(output)) {
+    return output.map(codexPartText).join('');
+  }
+  if (isRecord(output)) {
+    return codexOutputText(output.content);
+  }
+  return '';
+}
+
+/** A Codex function call's arguments as drawn: a JSON object's fields each on a line of its own, any other text as it stands. */
+function codexArgumentsText(text: string): string {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (isRecord(parsed)) {
+      return inputText(parsed);
+    }
+  } catch {
+    // Arguments that are no JSON are drawn as they stand.
+  }
+  return text;
+}
+
+/**
+ * Whether the part of a Codex user message at `index` is the person's own prompt: Codex marks each
+ * part's kind in its `content_item_kinds`, the prompt's `user.text`; where it marks none, a part
+ * that opens on a tag or on the `AGENTS.md` heading is context the harness added.
+ */
+function codexIsPrompt(payload: Record<string, unknown>, index: number, text: string): boolean {
+  const metadata = payload.internal_chat_message_metadata_passthrough;
+  const kinds = isRecord(metadata) ? metadata.content_item_kinds : undefined;
+  if (Array.isArray(kinds) && typeof kinds[index] === 'string') {
+    return kinds[index] === 'user.text';
+  }
+  return !/^\s*(<[A-Za-z_]|# AGENTS\.md instructions)/.test(text);
+}
+
+/** The entries one record of a Codex rollout file gives, in order: none for a record that is not a `response_item` one. */
+export function codexEntries(record: unknown): SessionEntry[] {
+  if (!isRecord(record) || record.type !== 'response_item' || !isRecord(record.payload)) {
+    return [];
+  }
+  const payload = record.payload;
+  const entries: SessionEntry[] = [];
+  switch (payload.type) {
+    case 'message': {
+      const parts = Array.isArray(payload.content) ? payload.content : typeof payload.content === 'string' ? [payload.content] : [];
+      let context: string[] = [];
+      const flush = (): void => {
+        if (context.length > 0) {
+          entries.push({ kind: 'context', ...shorten(context.join('\n\n')) });
+          context = [];
+        }
+      };
+      parts.forEach((part, index) => {
+        const text = codexPartText(part);
+        if (text.trim() === '') {
+          return;
+        }
+        if (payload.role === 'assistant') {
+          entries.push({ kind: 'message', text });
+        } else if (payload.role === 'user' && codexIsPrompt(payload, index, text)) {
+          flush();
+          entries.push({ kind: 'prompt', text });
+        } else {
+          context.push(text);
+        }
+      });
+      flush();
+      return entries;
+    }
+    case 'agent_message': {
+      const text = (Array.isArray(payload.content) ? payload.content : []).map(codexPartText).join('\n\n');
+      return text.trim() === '' ? [] : [{ kind: 'context', ...shorten(text) }];
+    }
+    case 'reasoning': {
+      const texts = [...(Array.isArray(payload.summary) ? payload.summary : []), ...(Array.isArray(payload.content) ? payload.content : [])]
+        .map((part) => (isRecord(part) && typeof part.text === 'string' ? part.text.trim() : ''))
+        .filter((text) => text !== '');
+      return texts.length === 0 ? [] : [{ kind: 'thinking', text: texts.join('\n\n') }];
+    }
+    case 'function_call':
+      return typeof payload.name === 'string'
+        ? [{ kind: 'toolCall', name: payload.name, ...shorten(typeof payload.arguments === 'string' ? codexArgumentsText(payload.arguments) : inputText(payload.arguments)) }]
+        : [];
+    case 'custom_tool_call':
+      return typeof payload.name === 'string' ? [{ kind: 'toolCall', name: payload.name, ...shorten(typeof payload.input === 'string' ? payload.input : inputText(payload.input)) }] : [];
+    case 'local_shell_call':
+      return [{ kind: 'toolCall', name: 'local_shell', ...shorten(inputText(payload.action)) }];
+    case 'web_search_call':
+      return [{ kind: 'toolCall', name: 'web_search', ...shorten(inputText(payload.action)) }];
+    case 'function_call_output':
+    case 'custom_tool_call_output':
+      return [{ kind: 'toolResult', ...shorten(codexOutputText(payload.output)), error: isRecord(payload.output) && payload.output.success === false }];
+    default:
+      return [];
+  }
+}
+
+/**
+ * The transcript of the session `sessionId` of the CLI harness `harness`, started in the project
+ * root `root`, as it stands on this machine under the home directory `home`: a Claude Code
+ * session's (`claudeTranscriptFile`) or a Codex session's rollout file (`codexRolloutFile`);
+ * undefined for any other harness or a transcript not standing.
+ */
+export function sessionTranscriptFile(root: string, harness: string, sessionId: string, home = os.homedir()): string | undefined {
+  if (harness === 'claude') {
+    return claudeTranscriptFile(root, sessionId, home);
+  }
+  if (harness === 'codex') {
+    return codexRolloutFile(sessionId, home);
+  }
+  return undefined;
+}
+
+/** The map from one record of the transcript of a session on `harness` to its entries: Codex's for a Codex session, Claude Code's otherwise. */
+export function sessionEntries(harness: string): (record: unknown) => SessionEntry[] {
+  return harness === 'codex' ? codexEntries : claudeEntries;
 }
 
 /** The entries the lines of `text`, a whole transcript, give in order, through `map`, a line that is not JSON passed over. */

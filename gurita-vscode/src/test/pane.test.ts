@@ -10,6 +10,7 @@ import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignP
 import { AUTO_ASSIGN_SKIPPED, NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
 import { buildLine } from '../placeholders';
 import { TASK_SESSIONS_KEY, storedTaskSessions, taskSession } from '../taskSessions';
+import { codexEntries, linesEntries } from '../sessionTranscript';
 import { parseShippedRecipes } from '../recipes';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
@@ -3743,6 +3744,111 @@ test("a mission's page is posted a See thinking button for each remaining and co
     fs.copyFileSync(SAMPLE_TRANSCRIPT, path.join(own, 'session-live.jsonl'));
     const live = await pageWhere(THINKING_MISSION, from, (each) => (each.thinking as string[]).includes('No Session'));
     assert.deepStrictEqual(live.thinking, ['Claude Task', 'Elsewhere Task', 'No Session', 'Done Task']);
+    for (const listener of [...closeListeners]) {
+      listener(run);
+    }
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+const CODEX_THINKING_MISSION = 'pkg/mission_thinking_codex/';
+
+/** The thread id of the sample rollout file in Codex's real form, and the file. */
+const SAMPLE_THREAD = '01a21cf5-84a8-7a40-b6fe-c840488f7b36';
+const SAMPLE_ROLLOUT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'codex', `rollout-2026-11-27T13-23-02-${SAMPLE_THREAD}.jsonl`);
+
+test("a mission's page is posted a See thinking button for each task with a session remembered on Codex whose rollout file stands on this machine, a click opening the session's window read from the rollout file in Codex's form, and the Codex task in flight of a running task run getting its button once its rollout file is written", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(CODEX_THINKING_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    const remaining = { 'Codex Task': 'One.', 'Missing Rollout': 'Two.', 'Antigravity Task': 'Three.', 'Codex Live': 'Four.' };
+    writeTasks(root, CODEX_THINKING_MISSION, { 'Done Codex': 'Done.', ...remaining });
+    writeTasks(root, CODEX_THINKING_MISSION, remaining);
+    fs.appendFileSync(path.join(root, CODEX_THINKING_MISSION, 'requirements.md'), '\n');
+    git(root, 'commit', '-q', '-am', 'Task-completion: Done Codex\n\n- A criterion');
+    // The rollout files standing under Codex's sessions directory, each in a day directory of its own.
+    const sessions = path.join(fakeHome, '.codex', 'sessions');
+    const day = path.join(sessions, '2026', '11', '27');
+    const earlier = path.join(sessions, '2026', '11', '20');
+    fs.mkdirSync(day, { recursive: true });
+    fs.mkdirSync(earlier, { recursive: true });
+    const rollout = path.join(day, `rollout-2026-11-27T13-23-02-${SAMPLE_THREAD}.jsonl`);
+    fs.copyFileSync(SAMPLE_ROLLOUT, rollout);
+    fs.copyFileSync(SAMPLE_ROLLOUT, path.join(earlier, 'rollout-2026-11-20T09-00-00-thread-done.jsonl'));
+    // A Claude Code transcript named after the Antigravity conversation gives that task no button.
+    const own = path.join(fakeHome, '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+    fs.mkdirSync(own, { recursive: true });
+    fs.copyFileSync(SAMPLE_TRANSCRIPT, path.join(own, 'conversation-agy.jsonl'));
+    await context.workspaceState.update(TASK_SESSIONS_KEY, {
+      [CODEX_THINKING_MISSION]: {
+        'Codex Task': { harness: 'codex', sessionId: SAMPLE_THREAD },
+        'Missing Rollout': { harness: 'codex', sessionId: 'thread-missing' },
+        'Antigravity Task': { harness: 'antigravity', sessionId: 'conversation-agy' },
+        'Done Codex': { harness: 'codex', sessionId: 'thread-done' },
+      },
+    });
+    const page = await pageAfter({ type: 'refresh' }, CODEX_THINKING_MISSION);
+    assert.deepStrictEqual(page.thinking, ['Codex Task', 'Done Codex'], 'a Codex task whose rollout file stands, remaining or completed, and no other');
+
+    const count = panels.length;
+    sendFrom(CODEX_THINKING_MISSION, { type: 'seeThinking', mission: CODEX_THINKING_MISSION, title: 'Codex Task' });
+    assert.strictEqual(panels.length, count + 1, 'the click opens one window');
+    const opened = panels[panels.length - 1];
+    assert.strictEqual(opened.title, 'Thinking: Codex Task');
+    opened.receive?.({ type: 'ready' });
+    const answered = opened.posts.find((message) => message.type === 'thinking') as { session: Record<string, unknown>; read: { state: string; entries: { kind: string; text?: string }[] } };
+    assert.deepStrictEqual(answered.session, { mission: CODEX_THINKING_MISSION, title: 'Codex Task', harness: 'codex', sessionId: SAMPLE_THREAD, file: rollout });
+    assert.strictEqual(answered.read.state, 'read');
+    assert.deepStrictEqual(answered.read.entries, linesEntries(fs.readFileSync(SAMPLE_ROLLOUT, 'utf8'), codexEntries), "the session read in Codex's form");
+    assert.deepStrictEqual(answered.read.entries[5], { kind: 'prompt', text: '$gurita:complete-task --mission pkg/mission_alpha/ Parse The Input' });
+    const before = panels.length;
+    for (const title of ['Missing Rollout', 'Antigravity Task', 'Codex Live']) {
+      sendFrom(CODEX_THINKING_MISSION, { type: 'seeThinking', mission: CODEX_THINKING_MISSION, title });
+    }
+    assert.strictEqual(panels.length, before, 'a title the page drew no button for opens nothing');
+    for (const each of panels.slice(count)) {
+      each.dispose?.();
+    }
+
+    // The task run's Codex task in flight: reported before its rollout file stands, it gets its button once the file is written.
+    const run = (() => {
+      const created0 = created.length;
+      send({ type: 'runRecipe', mission: CODEX_THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
+      return created[created.length - 1];
+    })();
+    withoutPauseFile(run.args);
+    const sessionFile = run.args[run.args.length - 3];
+    pane.postRunning();
+    fs.writeFileSync(sessionFile, sessionFileText([['Codex Live', 'codex', 'thread-live']]));
+    await untilStored(() => taskSession(storedTaskSessions(context.workspaceState), CODEX_THINKING_MISSION, 'Codex Live')?.sessionId === 'thread-live', 'the session is remembered');
+    const from = windowOf.get(CODEX_THINKING_MISSION)?.posts.length ?? 0;
+    await new Promise((resolve) => setTimeout(resolve, pane.THINKING_POLL_MS * 1.5));
+    const latest = windowOf
+      .get(CODEX_THINKING_MISSION)
+      ?.posts.filter((message) => message.type === 'page')
+      .map((message) => (message.mission as { thinking: string[] }).thinking)
+      .pop();
+    assert.ok(!(latest ?? []).includes('Codex Live'), 'no button while its rollout file does not stand');
+    fs.writeFileSync(path.join(day, 'rollout-2026-11-27T14-00-00-thread-live.jsonl'), fs.readFileSync(SAMPLE_ROLLOUT, 'utf8').split('\n').slice(0, 3).join('\n'));
+    const live = await pageWhere(CODEX_THINKING_MISSION, from, (each) => (each.thinking as string[]).includes('Codex Live'));
+    assert.deepStrictEqual(live.thinking, ['Codex Task', 'Codex Live', 'Done Codex']);
     for (const listener of [...closeListeners]) {
       listener(run);
     }
