@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Guideline Prompt Owned By The Extension
-
-Add the prompt of the run that writes the assignment guideline as a file under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines, with the function that fills it at run time with the saved picks its run is handed, no skill being added to the plugin. The prompt has its interactive session write `task_assignment_guideline.md` directly in the project root and commit it once the person agrees: on the first write from the saved picks and the completed tasks' `Task-completion:` commits, read with the bundled missions tool's `tasks` query under `--with-body --with-trailers`, grouping the work into kinds, asking the person what each kind should run under, and stating for each kind what it demands and a preferred harness, model, and effort that currently meet the demand; on an update from the existing text and only the picks and completed tasks since the file last changed, asking only about kinds that are new or whose picks disagree with what the text says. Verified by `npm test` unit tests of the fill, by the package build carrying the bundled file, and by reading the prompt against the decisions `Writing the learned text`, `Demands or fixed values`, `Guideline file location`, and `Reading the record back`.
-
----
-
 ## Guideline Action In The Settings Window
 
 Add a new part to the Settings window holding the action that writes or updates the assignment guideline: it composes one interactive CLI line from that run's three values and the filled guideline prompt and starts it in a terminal as the window starts its install and update runs, at most one at a time under the note it keeps. It hands the run every saved pick on a first write and, once `task_assignment_guideline.md` stands in the project root, only the picks whose timestamp is later than the committer date of the last commit touching that file, a removed pick being none of them. Verified by Settings window and page tests of the part, the composed line, the picks handed in both cases, and a second start refused while one is going, with `USAGE.md` describing the action.

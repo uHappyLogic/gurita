@@ -53,12 +53,14 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   and the page script against a small stand-in for the DOM. Nothing runs inside an editor.
 - `npm run package` runs `vsce package`, which first runs the `vscode:prepublish` script: the
   compile, then `scripts/bundle.js`, the extension's own build step, which copies
-  `core/tools/missions.py` and the extension's shipped recipe file, `gurita-vscode/shipped_recipes.md`,
-  verbatim into a freshly emptied `bundled/` and writes `bundled/fixed_lines.tsv` from the plugin's fixed console line file,
+  `core/tools/missions.py`, the extension's shipped recipe file, `gurita-vscode/shipped_recipes.md`,
+  and the prompt of the extension's own run that writes the assignment guideline,
+  `gurita-vscode/guideline_prompt.md`, verbatim into a freshly emptied `bundled/` and writes
+  `bundled/fixed_lines.tsv` from the plugin's fixed console line file,
   `tests/fixed_console_lines.tsv`, one `kind<TAB>line` row per row of that file, and
   `bundled/plugin_version.txt`, the repository's `VERSION` as one line. Every package therefore
-  carries the missions tool, the recipes, the fixed lines, and the plugin version of the
-  checkout it was built from.
+  carries the missions tool, the recipes, the guideline prompt, the fixed lines, and the plugin
+  version of the checkout it was built from.
 
 The runner's own tests are pytest tests under `gurita-vscode/runner_tests/`, collected by the
 repository's ordinary pytest runs, run from the repository root:
@@ -97,7 +99,9 @@ build writes is committed.
   out of the VSIX: `npm run package` passes `--baseImagesUrl`, so the packaged README points at the
   copies on GitHub.
 - A change to the shipped recipes is made in `gurita-vscode/shipped_recipes.md`, the file
-  `scripts/bundle.js` copies into `bundled/`. `snippets/GURITA_USAGE.md` holds the same recipes
+  `scripts/bundle.js` copies into `bundled/`, and a change to the guideline run's prompt in
+  `gurita-vscode/guideline_prompt.md`, copied beside it and filled at run time by
+  `src/guidelinePrompt.ts`, whose header names its placeholders. `snippets/GURITA_USAGE.md` holds the same recipes
   for running the chains by hand, with nothing checking one copy against the other.
 - The runner can be run by hand from `gurita-vscode/` once a build has written `bundled/`;
   `python3 runner.py --help` lists its `chain` command, its `loop` command, the task run, and

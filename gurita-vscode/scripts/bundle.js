@@ -1,6 +1,7 @@
 // The extension's own build step, run from the `vscode:prepublish` script so that every
-// `vsce package` runs it. It copies the plugin's missions tool and the extension's own shipped
-// recipe file, `shipped_recipes.md`, verbatim into `bundled/`, and writes beside them
+// `vsce package` runs it. It copies the plugin's missions tool, the extension's own shipped
+// recipe file, `shipped_recipes.md`, and the prompt of the extension's own run that writes the
+// assignment guideline, `guideline_prompt.md`, verbatim into `bundled/`, and writes beside them
 // `fixed_lines.tsv`: one line per row of the plugin's fixed console line file,
 // tests/fixed_console_lines.tsv, its kind field, a tab, and its line field, selected by column,
 // and `plugin_version.txt`: the repository's `VERSION`, the plugin version the package is
@@ -18,6 +19,7 @@ const BUNDLED = path.join(EXTENSION_ROOT, 'bundled');
 const COPIES = [
   [path.join(REPO_ROOT, 'core', 'tools', 'missions.py'), 'missions.py'],
   [path.join(EXTENSION_ROOT, 'shipped_recipes.md'), 'shipped_recipes.md'],
+  [path.join(EXTENSION_ROOT, 'guideline_prompt.md'), 'guideline_prompt.md'],
 ];
 const LINES_FILE = path.join(REPO_ROOT, 'tests', 'fixed_console_lines.tsv');
 const HEADER = 'source\tkind\tline';
