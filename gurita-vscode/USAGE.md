@@ -756,8 +756,36 @@ directory, outside the project. The file does not stand when the run starts.
 The page draws the button and the pending pause afresh after every click, whenever a run starts or
 its terminal closes, and with every redraw. A file that cannot be written or removed is told in one
 error notification, `The pause of the task run of <path> could not be requested: <cause>` (or
-`withdrawn`), and a task run whose pause-request directory cannot be made is not started,
-`The task run of <path> was not started: its pause request could not be made: <cause>`.
+`withdrawn`), and a task run whose pause-request or session-file directory cannot be made is not
+started, `The task run of <path> was not started: its pause request or session file could not be made: <cause>`.
+
+### Each task's session
+
+The extension remembers, for each task a task run has run, the session it ran in: the harness and
+the id the session can be reopened by. Every task run the extension starts is handed
+`--session-file` with the path of a session file of its own, `sessions.json` in a fresh directory
+opening `gurita-sessions-` under the system's temporary directory, outside the project, just before
+its `--pause-file`. The file does not stand when the run starts.
+
+- **When a session is reported.** The runner writes the file each time a task's session id is known
+  (see The task run below): on Claude Code as soon as it has chosen the UUID, before the session
+  starts, and on Antigravity and Codex as soon as the print's first event names the id, while the
+  session runs. The task in flight is so known while it still runs.
+- **Where it is kept.** The extension reads the file while the run goes, five times a second, and
+  once more when the run's terminal closes, and keeps each reported session in VS Code's storage
+  for the open workspace (the extension's `workspaceState`), under a key of its own,
+  `gurita.taskSessions`, as a map from mission path and task title to the session's harness and
+  id. It belongs to you on this machine, and survives the run's end, a window reload, and a
+  restart.
+- **The latest one only.** A task keeps only its latest session: a task started again after a
+  stopped run, or a paused one, keeps the session of its newest run in place of the earlier one.
+  A headless retry and an interactive resume reopen the same session, so they change nothing.
+- **Nothing in the project.** Nothing is written into the project's tree for it, and no commit
+  carries it: no trailer is added to the task's `Task-completion:` commit.
+
+The session file's directory is taken away once the run's terminal closes. A session the runner
+could not write into its file is told in one line in the run's terminal and is not remembered; the
+run goes on.
 
 ## The Settings window
 
@@ -1839,7 +1867,7 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
@@ -1987,7 +2015,8 @@ question shows, and any other key, are passed over. An interrupted session that 
 the run on the notice above, with no question. The runner tells an interrupted session from one
 that stopped by the exit status its line or its shell ended with (130), or by the interrupt
 reaching the runner itself, so it asks under zsh, bash, and sh alike. Nothing else watches a
-session or limits its time: it runs for as long as it takes unless you interrupt it.
+session or limits its time, the session file's look for an id below reading nothing of its
+progress: it runs for as long as it takes unless you interrupt it.
 
 To stop a task run without interrupting the task in flight, ask for a pause: `--pause-file`
 hands the path of a pause-request file, which a mission page's **Pause execution** writes and
@@ -2000,6 +2029,30 @@ standing at that check ends the run there, before the next task, on
 The run only looks whether the file stands and never writes or removes it, so a request withdrawn,
 the file removed, before the check counts for nothing, and a run with no task left finishes as it
 always does, whether the file stands or not. A run handed no `--pause-file` never pauses.
+
+To learn each task's session while the run goes, hand `--session-file` the path of a session file,
+as the extension does for the task run it starts (see Each task's session above). Each time a
+task's session id is known the run writes the file whole afresh, at once, a file written beside it
+and renamed over it, so a reader that finds it standing reads all of it: on Claude Code as soon as
+the runner has chosen the UUID, before the session starts, and on Antigravity and Codex as soon as
+the print's first event names the id, the runner looking at the session's print for that event five
+times a second while the session runs, and only until it is read, or, if it was not read meanwhile,
+once the session has ended. The file holds one JSON object:
+
+```
+{
+  "sessions": [
+    {"title": "Add The Parser", "harness": "claude", "session_id": "0b7c…"},
+    {"title": "Write The Docs", "harness": "codex", "session_id": "019a…"}
+  ]
+}
+```
+
+with one entry per task whose session id the run has known, in the order known, a task known again
+taking the place of its earlier entry at the end. A headless retry and an interactive resume reopen
+the same session by the same id, so they add nothing, and a session that left no id is not written.
+A file that cannot be written is told in one line once the session has ended, and the run goes on.
+A run handed no `--session-file` writes nothing.
 
 The run ends on `Loop finished: no task remains` once no heading is left; with
 `--close-when-finished` that finished run, and a run paused on request, exit without waiting for a

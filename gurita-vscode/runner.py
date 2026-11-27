@@ -7,7 +7,7 @@ Stdlib only, Python 3.9 or later, shipped in the extension's package beside its 
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--close-when-finished]
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -76,7 +76,8 @@ and the re-read heading, and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, 
 `GURITA_SOURCE`, the record the plugin's commit tool writes into every commit the session makes;
 a `GURITA_RESUME` the runner was started with is left out, since the session is no resume. The
 runner sets no limit on how long a session may run and waits on its shell for as long as it
-stands, watching nothing of its print meanwhile.
+stands, watching nothing of its print meanwhile but, on Antigravity and Codex under
+`--session-file` below, its first event, for the id it names.
 
 Each task session leaves an id it can be reopened by, which the run reports beneath the line its
 session ended on as `Task session id: ID`, or `none left`. On Claude Code the runner chooses the
@@ -196,6 +197,25 @@ afresh at each check, and never writes or removes it, so a request withdrawn bef
 counts for nothing, and a run that re-reads no heading ends on `Loop finished: no task remains`
 whether FILE stands or not. With no `--pause-file` no pause is checked.
 
+`--session-file FILE` hands the path of a session file, through which the extension learns each
+task's session while the run goes. Each time a task's session id is known the run writes FILE whole
+afresh, at once, a file written beside it and renamed over it, so a reader that finds FILE standing
+reads all of it: on Claude Code as soon as the runner has chosen the UUID, before the session starts,
+and on Antigravity and Codex as soon as the print's first event names the id, the runner looking at
+the session's run-local print file five times a second for that event while the session stands, and
+only until it is read, or, when it was not read meanwhile, once the session has ended. FILE holds one
+JSON object, UTF-8 and indented, of one field:
+
+    {
+      "sessions": [{"title": TITLE, "harness": HARNESS, "session_id": ID}, ...]
+    }
+
+`sessions` holds one entry per task whose session id the run has known, in the order known, a task
+known again taking the place of its earlier entry at the end; a headless retry and an interactive
+resume reopen the session by the same id, so they add nothing. A session that left no id is not
+written. A file that cannot be written is reported in one line once the session has ended, and the
+run goes on. With no `--session-file` nothing is written.
+
 With `--close-when-finished` a run that ends on `Loop finished: no task remains`, or paused on
 request, exits after its report without waiting, while a run that stopped (a task with no
 assignment, a stopped task whose session left no id or whose reopened session left no completion
@@ -264,6 +284,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from functools import partial
@@ -386,6 +407,13 @@ ANSWERS = (OPEN_ANSWER, STOP_ANSWER)
 # The field of a structured print's first event that names the session: Antigravity's stream-json
 # `init` event and Codex's `thread.started` event.
 SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
+# How often the runner looks at an Antigravity or Codex task session's print while the session
+# stands, for the id its first event names, and only until that id is read, so the session file the
+# extension names can report the session as soon as it is known; nothing else of the print is read
+# before the session has ended.
+ID_POLL_SECONDS = 0.2
+# The prefix of the file the session file is written beside before it is renamed over it.
+SESSION_FILE_PREFIX = ".gurita-sessions-"
 # The mark an entry of the assigning line's print opens with, the four fields its JSON object holds,
 # in the order the result file writes them, and the run-local file the line's own exit status is
 # recorded in.
@@ -701,6 +729,28 @@ def wait_noting_interrupts(process: "subprocess.Popen[bytes]") -> Tuple[int, boo
 def wait_for_shell(process: "subprocess.Popen[bytes]") -> int:
     """The session shell's exit status, an interrupt meant for the shell never ending the wait."""
     return wait_noting_interrupts(process)[0]
+
+
+def write_whole(path: str, document: object, prefix: str, named: str) -> Optional[str]:
+    """Write `document` as indented UTF-8 JSON to `path` whole at once, a file whose name opens with
+    `prefix` written beside it and renamed over it, so a reader that finds `path` standing reads all
+    of it; the line reporting a failure, opening with `named`, or None."""
+    text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    try:
+        handle, written = tempfile.mkstemp(prefix=prefix, dir=os.path.dirname(os.path.abspath(path)))
+    except OSError as error:
+        return f"{named} {path} could not be written: {error.strerror}"
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(written, path)
+    except OSError as error:
+        try:
+            os.unlink(written)
+        except OSError:
+            pass
+        return f"{named} {path} could not be written: {error.strerror}"
+    return None
 
 
 def write_finished_file(path: str) -> Optional[str]:
@@ -1122,17 +1172,95 @@ def run_task_session(line: str, values: Dict[str, str], run_dir: str) -> Session
     )
 
 
-def run_task(mission: str, title: str, chosen: Assignment, fixed: Dict[str, str]) -> TaskEnd:
+class SessionFile:
+    """The session file a task run was handed with `--session-file`, or none: each time a task's
+    session id is known the whole file is written afresh, at once, holding every session the run
+    has reported, in the order reported, a task reported again taking the place of its earlier
+    entry at the end; the line reporting a failure, or None, is what `report` gives back."""
+
+    def __init__(self, path: Optional[str]) -> None:
+        self.path = path
+        self.sessions: List[Dict[str, str]] = []
+        self.lock = threading.Lock()
+
+    def report(self, title: str, harness: str, session_id: str) -> Optional[str]:
+        if self.path is None:
+            return None
+        with self.lock:
+            self.sessions = [each for each in self.sessions if each["title"] != title]
+            self.sessions.append({"title": title, "harness": harness, "session_id": session_id})
+            return write_whole(self.path, {"sessions": self.sessions}, SESSION_FILE_PREFIX, "The session file")
+
+
+def watch_printed_id(harness: str, output: str, found: Callable[[str], None]) -> Callable[[], None]:
+    """Look at the print file `output` of an Antigravity or Codex session every `ID_POLL_SECONDS`,
+    in a thread of its own, until its first event names the session's id, then call `found` with it
+    once and look no more; the function given back stops the looking, waiting for it to end."""
+    stopped = threading.Event()
+
+    def look() -> None:
+        while not stopped.is_set():
+            session_id = printed_session_id(harness, read_text(output) or "")
+            if session_id is not None:
+                found(session_id)
+                return
+            stopped.wait(ID_POLL_SECONDS)
+
+    watcher = threading.Thread(target=look, name="gurita-session-id", daemon=True)
+    watcher.start()
+
+    def stop() -> None:
+        stopped.set()
+        watcher.join()
+
+    return stop
+
+
+def run_task(
+    mission: str,
+    title: str,
+    chosen: Assignment,
+    fixed: Dict[str, str],
+    sessions: Optional[SessionFile] = None,
+) -> TaskEnd:
     """Run one task's headless session under its assignment, in a run directory of its own that is
-    removed once the session has ended, and read what the session left."""
+    removed once the session has ended, and read what the session left. The session's id is reported
+    to `sessions` as soon as it is known: on Claude Code when the runner has chosen it, before the
+    session starts, and on Antigravity and Codex when the print's first event names it while the
+    session runs, or, read only once the session has ended, then. A session file that cannot be
+    written is reported in one line once the session has ended, and the run goes on."""
+    sessions = sessions if sessions is not None else SessionFile(None)
+    failures: List[str] = []
+    reported: List[str] = []
+
+    def found(session_id: str) -> None:
+        reported.append(session_id)
+        failure = sessions.report(title, chosen.harness, session_id)
+        if failure is not None:
+            failures.append(failure)
+
     chosen_id = new_session_id() if chosen.harness == CLAUDE else None
+    if chosen_id is not None:
+        found(chosen_id)
+        say(failures)
+        failures.clear()
     run_dir = tempfile.mkdtemp(prefix="gurita-task-")
     try:
         line = task_line(chosen, chosen_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
-        left = run_task_session(line, session_values(mission, title, chosen), run_dir)
+        watching = chosen_id is None and sessions.path is not None
+        stop = watch_printed_id(chosen.harness, print_file(run_dir, 1), found) if watching else None
+        try:
+            left = run_task_session(line, session_values(mission, title, chosen), run_dir)
+        finally:
+            if stop is not None:
+                stop()
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
-    return read_task_end(chosen.harness, left, chosen_id, fixed)
+    end = read_task_end(chosen.harness, left, chosen_id, fixed)
+    if not reported and end.session_id is not None:
+        found(end.session_id)
+    say(failures)
+    return end
 
 
 def retry_notice(session_id: str) -> List[str]:
@@ -1480,6 +1608,9 @@ def paused_ending(title: str) -> str:
 
 
 def say(lines: List[str]) -> None:
+    """Print `lines` to the terminal, nothing when there are none."""
+    if not lines:
+        return
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.flush()
 
@@ -1491,10 +1622,12 @@ def run_loop(
     close_when_finished: bool = False,
     notices: Optional[List[str]] = None,
     pause_file: Optional[str] = None,
+    session_file: Optional[str] = None,
 ) -> int:
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
     fixed = read_fixed_lines(FIXED_LINES_FILE)
+    sessions = SessionFile(session_file)
     completed = 0
     finished = False
     paused = False
@@ -1519,7 +1652,7 @@ def run_loop(
             ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
         reached = current_head()
-        end = run_task(mission, title, chosen, fixed)
+        end = run_task(mission, title, chosen, fixed, sessions)
         say(end.printed)
         if not end.completed and end.session_id is None:
             ending = [
@@ -1786,22 +1919,7 @@ def result_document(checked: Checked) -> Dict[str, object]:
 def write_result_file(path: str, checked: Checked) -> Optional[str]:
     """Write the result file at `path` whole at once, a file written beside it and renamed over it,
     so a reader that finds it standing reads all of it; the line reporting a failure, or None."""
-    text = json.dumps(result_document(checked), indent=2, ensure_ascii=False) + "\n"
-    try:
-        handle, written = tempfile.mkstemp(prefix=".gurita-assign-", dir=os.path.dirname(os.path.abspath(path)))
-    except OSError as error:
-        return f"The result file {path} could not be written: {error.strerror}"
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        os.replace(written, path)
-    except OSError as error:
-        try:
-            os.unlink(written)
-        except OSError:
-            pass
-        return f"The result file {path} could not be written: {error.strerror}"
-    return None
+    return write_whole(path, result_document(checked), ".gurita-assign-", "The result file")
 
 
 def assign_report(checked: Checked, total: int) -> List[str]:
@@ -1930,7 +2048,8 @@ def build_parser() -> argparse.ArgumentParser:
         "session that left no id is not reopened and stops the run. Stop before running a task "
         "with no assignment, and end when no heading remains. With --pause-file, end paused, "
         "before a task, when that file stands as the run is about to start the task, once the "
-        "task before it has fully ended, its retry and its resume included.",
+        "task before it has fully ended, its retry and its resume included. With --session-file, "
+        "write each task's title, harness, and session id into that file as soon as the id is known.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(
@@ -1969,6 +2088,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="the pause-request file: when it stands each time the run is about to start a task, "
         "the run ends there, paused, the task in flight never interrupted; the run only reads "
         "whether it stands",
+    )
+    loop.add_argument(
+        "--session-file",
+        metavar="FILE",
+        help="the session file: written whole afresh each time a task's session id is known, on "
+        "Claude Code when the runner chooses it and on Antigravity and Codex when the print's first "
+        "event names it, holding each task's title, harness, and session id reported so far",
     )
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
@@ -2036,7 +2162,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             return run_chain(args.lines, args.close_when_finished, args.finished_file)
         if args.command == "loop":
             return run_loop(
-                args.mission, args.tasks, args.defaults, args.close_when_finished, args.notices, args.pause_file
+                args.mission,
+                args.tasks,
+                args.defaults,
+                args.close_when_finished,
+                args.notices,
+                args.pause_file,
+                args.session_file,
             )
         if args.command == "assign":
             return run_assign(

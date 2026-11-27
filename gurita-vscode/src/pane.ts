@@ -1814,7 +1814,7 @@ function handTaskRun(
   try {
     return startTaskRun(context, root, mission, recipe, args, follows);
   } catch (error) {
-    void vscode.window.showErrorMessage(taskRunNotStarted(mission, `its pause request could not be made: ${error instanceof Error ? error.message : String(error)}`));
+    void vscode.window.showErrorMessage(taskRunNotStarted(mission, `its pause request or session file could not be made: ${error instanceof Error ? error.message : String(error)}`));
     return false;
   }
 }

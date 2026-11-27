@@ -21,8 +21,11 @@
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
 // the default on its command line and nothing in its environment, with `--pause-file` naming the
 // pause-request file of its own (`pause.ts`), made afresh for it outside the project and taken away
-// once its terminal closes. While a mission's held run is a task run (`taskRunMissions`), that
-// mission's page draws its Pause execution button enabled; a click writes the file and a second,
+// once its terminal closes, and `--session-file` before it naming a session file of its own
+// (`taskSessions.ts`), made and taken away the same way, which the runner writes each time a task's
+// session id is known and the extension reads while the run goes and once more at that close, keeping
+// the latest session per mission path and task title in `workspaceState`. While a mission's held
+// run is a task run (`taskRunMissions`), that mission's page draws its Pause execution button enabled; a click writes the file and a second,
 // on Cancel pause, removes it (`setPause`), and a pause is pending while the file stands
 // (`pausingMissions`), both posted with the running missions. Auto-assign's run, which the
 // Auto-assign button starts (`startAssignRun`), is the runner's `assign` command, handed its
@@ -77,6 +80,7 @@ import {
 import { buildLine, sessionEnvironment } from './placeholders';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
+import { SessionReport, readReportedSessions, rememberSessions, sessionReport, withSessionFile } from './taskSessions';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -116,6 +120,9 @@ const closers = new Map<vscode.Terminal, () => void>();
 /** The pause request of each task run, by its terminal, held until that terminal closes. */
 const pauses = new Map<vscode.Terminal, PauseRequest>();
 
+/** What stops the reading of each task run's session file, by its terminal, after a last read, called when that terminal closes. */
+const sessionReads = new Map<vscode.Terminal, () => void>();
+
 /** What the extension does when a run starts and when one's terminal closes. */
 export interface RunListeners {
   /** Called once a run's terminal is created, its note already held. */
@@ -139,6 +146,8 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
       closers.delete(terminal);
       pauses.get(terminal)?.remove();
       pauses.delete(terminal);
+      sessionReads.get(terminal)?.();
+      sessionReads.delete(terminal);
       if (running.close(terminal)) {
         closed?.();
         listeners?.ended();
@@ -465,10 +474,13 @@ export function startAssignRun(
  * taking the mission's note over from the run it follows, its terminal named after the action
  * `recipe`. Every assignment reaches the runner on its command line, so the terminal's environment
  * holds no value of the extension's and nothing the extension holds is read once it has started.
- * The runner is handed `--pause-file` after `args`, naming the file of a pause request made afresh
- * for the run (`pauseRequest`), held as the run's until its terminal closes, when its directory is
- * taken away. Returns whether the run started; a directory that cannot be made starts nothing and
- * throws.
+ * The runner is handed `--session-file` after `args`, naming the session file of a report made
+ * afresh for the run (`sessionReport`), and then `--pause-file`, last, naming the file of a pause
+ * request made afresh for the run (`pauseRequest`), each held as the run's until its terminal closes,
+ * when its directory is taken away. The session file is read while the run goes, every
+ * `FINISHED_POLL_MS`, and once more when the terminal closes, and each session it reports is
+ * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`).
+ * Returns whether the run started; a directory that cannot be made starts nothing and throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -481,9 +493,48 @@ export function startTaskRun(
   if (refuseWhileRunning(mission, follows)) {
     return false;
   }
-  const pause = pauseRequest();
-  launch(root, mission, recipe, [runnerFile(context), ...withPauseFile(args, pause.file)], {}, (terminal) => pauses.set(terminal, pause));
+  const report = sessionReport();
+  let pause: PauseRequest;
+  try {
+    pause = pauseRequest();
+  } catch (error) {
+    report.remove();
+    throw error;
+  }
+  const handed = withPauseFile(withSessionFile(args, report.file), pause.file);
+  launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
+    pauses.set(terminal, pause);
+    sessionReads.set(terminal, readSessions(context, mission, report));
+  });
   return true;
+}
+
+/**
+ * Reads the session file of `report` every `FINISHED_POLL_MS` while the task run of the mission at
+ * `mission` goes, remembering in the project's `workspaceState` each session it reports whenever its
+ * text has changed since the last read; the function given back stops the reading after a last read
+ * and takes the file's directory away, as the run's terminal closing does. A store that cannot be
+ * written is passed over, the next change read trying again.
+ */
+function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport): () => void {
+  let last: string | undefined;
+  const look = (): void => {
+    const text = report.read();
+    if (text === undefined || text === last) {
+      return;
+    }
+    last = text;
+    rememberSessions(context.workspaceState, mission, readReportedSessions(text)).then(undefined, () => {
+      last = undefined;
+    });
+  };
+  const timer = setInterval(look, FINISHED_POLL_MS);
+  timer.unref?.();
+  return () => {
+    clearInterval(timer);
+    look();
+    report.remove();
+  };
 }
 
 /** The bundled runner's path. */

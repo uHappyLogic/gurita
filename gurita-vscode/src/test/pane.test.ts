@@ -9,6 +9,7 @@ import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResul
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
 import { AUTO_ASSIGN_SKIPPED, NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
 import { buildLine } from '../placeholders';
+import { TASK_SESSIONS_KEY, storedTaskSessions, taskSession } from '../taskSessions';
 import { parseShippedRecipes } from '../recipes';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
@@ -518,9 +519,10 @@ function close(viewType: string): void {
 }
 
 /**
- * A task run's runner arguments `args` without the `--pause-file` it is handed last, asserting that
- * option names a file of the run's own, `pause` in a directory opening `gurita-pause-` under the
- * system's temporary directory, outside the project, not standing as the run starts.
+ * A task run's runner arguments `args` without the `--session-file` and the `--pause-file` it is
+ * handed last, in that order, asserting each option names a file of the run's own, `sessions.json`
+ * in a directory opening `gurita-sessions-` and `pause` in one opening `gurita-pause-`, each under
+ * the system's temporary directory, outside the project, and neither standing as the run starts.
  */
 function withoutPauseFile(args: readonly string[]): string[] {
   assert.strictEqual(args[args.length - 2], '--pause-file', 'the task run is handed its pause-request file last');
@@ -529,7 +531,13 @@ function withoutPauseFile(args: readonly string[]): string[] {
   assert.ok(path.basename(path.dirname(file)).startsWith('gurita-pause-'), `${file} stands in a directory of its own`);
   assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
   assert.strictEqual(fs.existsSync(file), false, 'no pause is requested as the run starts');
-  return args.slice(0, -2);
+  assert.strictEqual(args[args.length - 4], '--session-file', 'the task run is handed its session file just before it');
+  const sessions = args[args.length - 3];
+  assert.strictEqual(path.basename(sessions), 'sessions.json');
+  assert.ok(path.basename(path.dirname(sessions)).startsWith('gurita-sessions-'), `${sessions} stands in a directory of its own`);
+  assert.strictEqual(path.dirname(path.dirname(sessions)), os.tmpdir(), `${sessions} stands under the temporary directory`);
+  assert.strictEqual(fs.existsSync(sessions), false, 'no session is reported as the run starts');
+  return args.slice(0, -4);
 }
 
 function git(cwd: string, ...args: string[]): void {
@@ -3518,6 +3526,104 @@ test("Pause execution writes the task run's pause-request file and Cancel pause 
     assert.deepStrictEqual(await carried('page', from), [false, false], 'a page answered while the chain goes is posted no task run');
     assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), false, 'a click while a chain goes posts nothing');
     close(chain);
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+const SESSIONS_MISSION = 'pkg/mission_sessions/';
+
+/** A session file in the form the runner's `loop` writes it: each task's title, harness, and session id, in the order known. */
+function sessionFileText(sessions: readonly [string, string, string][]): string {
+  return JSON.stringify({ sessions: sessions.map(([title, harness, id]) => ({ title, harness, session_id: id })) }, null, 2) + '\n';
+}
+
+/** Waits until `holds` reads true of the project's workspaceState, the session file being read every poll; fails after two seconds. */
+async function untilStored(holds: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + 2000;
+  while (!holds()) {
+    assert.ok(Date.now() < deadline, what);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+test("a task run's session file is read while the run goes and at its terminal's close, the latest session per mission path and task title kept in workspaceState through the run's end, a task started again keeping only its newest session, and nothing written into the project's tree", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(SESSIONS_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    writeTasks(root, SESSIONS_MISSION, { 'First Task': 'Do the first.', 'Second Task': 'Do the second.' });
+    await pageAfter({ type: 'refresh' }, SESSIONS_MISSION);
+    const close = (terminal: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    const stored = (): unknown => workspaceState.get(TASK_SESSIONS_KEY);
+    /** Starts the task run as Execute tasks does and returns its terminal and the session file it was handed. */
+    const start = (): { run: StubTerminal; file: string } => {
+      const count = created.length;
+      send({ type: 'runRecipe', mission: SESSIONS_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      assert.strictEqual(created.length, count + 1, 'the click starts one runner');
+      const run = created[created.length - 1];
+      assert.strictEqual(run.name, `Gurita: Execute tasks (${SESSIONS_MISSION})`);
+      withoutPauseFile(run.args);
+      return { run, file: run.args[run.args.length - 3] };
+    };
+
+    // The first run: a Claude Code session reported as soon as the runner chose its id, then a Codex one.
+    const first = start();
+    assert.strictEqual(stored(), undefined, 'nothing is remembered before the runner reports a session');
+    fs.writeFileSync(first.file, sessionFileText([['First Task', 'claude', 'session-a']]));
+    await untilStored(
+      () => JSON.stringify(stored()) === JSON.stringify({ [SESSIONS_MISSION]: { 'First Task': { harness: 'claude', sessionId: 'session-a' } } }),
+      'the session is remembered while the run goes',
+    );
+    fs.writeFileSync(first.file, sessionFileText([['First Task', 'claude', 'session-a'], ['Second Task', 'codex', 'thread-b']]));
+    close(first.run);
+    assert.deepStrictEqual(
+      stored(),
+      { [SESSIONS_MISSION]: { 'First Task': { harness: 'claude', sessionId: 'session-a' }, 'Second Task': { harness: 'codex', sessionId: 'thread-b' } } },
+      "a session written just before the terminal closed is read at the close",
+    );
+    assert.strictEqual(fs.existsSync(path.dirname(first.file)), false, "the terminal's close takes the session file's directory away");
+    assert.deepStrictEqual(
+      ['First Task', 'Second Task'].map((title) => taskSession(storedTaskSessions(context.workspaceState), SESSIONS_MISSION, title)),
+      [{ harness: 'claude', sessionId: 'session-a' }, { harness: 'codex', sessionId: 'thread-b' }],
+      "the run's sessions are kept through its end",
+    );
+
+    // A second run, the first stopped: the task started again keeps only its newest session, the other kept as it stood.
+    const second = start();
+    assert.notStrictEqual(second.file, first.file, 'each run is handed a session file of its own');
+    fs.writeFileSync(second.file, sessionFileText([['Second Task', 'antigravity', 'conversation-c']]));
+    await untilStored(
+      () => (stored() as Record<string, Record<string, { sessionId: string }>>)[SESSIONS_MISSION]['Second Task'].sessionId === 'conversation-c',
+      "the newer run's session replaces the earlier one",
+    );
+    close(second.run);
+    assert.deepStrictEqual(stored(), {
+      [SESSIONS_MISSION]: { 'First Task': { harness: 'claude', sessionId: 'session-a' }, 'Second Task': { harness: 'antigravity', sessionId: 'conversation-c' } },
+    });
+
+    // A run whose runner reported nothing leaves what was remembered as it stood.
+    const third = start();
+    close(third.run);
+    assert.deepStrictEqual(Object.keys(stored() as object), [SESSIONS_MISSION]);
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
   } finally {
     process.env.HOME = home;
   }
