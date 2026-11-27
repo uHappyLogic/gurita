@@ -90,13 +90,12 @@
 // no folder is open, and the note of the guideline run going. A page's request composes the run's
 // interactive line from the guideline run's three values as they stand when it starts, its own or
 // the default's (`readRunAssignment`), and the bundled guideline prompt filled with the write it
-// makes, the bundled missions tool's path, and the saved picks it is handed, every one on a first
-// write and only those made since the file last changed on an update, and starts it as a terminal's
-// own process at the project root, as the install and update runs are started, under a note of its
-// own kept for the session, so that at most one goes at a time: while it stands a second request
-// starts nothing, showing a notification and revealing that run's terminal. A request that cannot
-// start its run, no folder being open, the run's values or the prompt not read, or git not telling
-// when the file last changed, is told in an error notification, nothing started.
+// makes and the bundled missions tool's path, reading neither the saved picks nor git, and starts it
+// as a terminal's own process at the project root, as the install and update runs are started,
+// under a note of its own kept for the session, so that at most one goes at a time: while it stands
+// a second request starts nothing, showing a notification and revealing that run's terminal. A
+// request that cannot start its run, no folder being open or the run's values or the prompt not
+// read, is told in an error notification, nothing started.
 //
 // The window also edits variants: every recipe, the chains, the nine fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
@@ -172,18 +171,15 @@ import {
 import { HarnessOffer, LineForm, SwitchableHarness } from './lineValues';
 import { DefaultPick, defaultAssignment, isDefaultPick, pickedDefault, withDefaultAssignment } from './defaultAssignment';
 import { RUN_KEYS, RUN_NAMES, RunKey, RunSource, isRunKey, pickedRunAssignment, readRunAssignment, runAssignment, withRunAssignment } from './runAssignments';
-import { storedSavedPicks } from './assignmentStores';
 import { GUIDELINE_PROMPT_FILE, fillGuidelinePrompt, readGuidelinePrompt } from './guidelinePrompt';
 import {
   GuidelineRun,
   guidelineLine,
-  guidelinePicks,
   guidelineRefusedWhileGoing,
   guidelineRunArguments,
   guidelineRunGoing,
   guidelineStands,
   guidelineWrite,
-  readGuidelineChanged,
   registerGuidelineRuns,
   startGuidelineRun,
 } from './guidelineRun';
@@ -898,11 +894,9 @@ export function guidelineNotStarted(cause: string): string {
  * is going, which shows a notification and reveals its terminal: at the project root, its write
  * judged afresh, an update once `task_assignment_guideline.md` stands there and otherwise the first
  * write, its line composed from the guideline run's three values as they stand now and the bundled
- * prompt filled with that write, the bundled missions tool's path, and the saved picks in the
- * workspace's storage it is handed, every one on a first write and on an update only those made
- * after the last commit touching the file, every one while none has. The window is then posted the
- * run's note. No folder open, values or a prompt that cannot be read, and a git read that fails are
- * told in an error notification, nothing started.
+ * prompt filled with that write and the bundled missions tool's path, no saved pick and no git read
+ * entering it. The window is then posted the run's note. No folder open, and values or a prompt
+ * that cannot be read, are told in an error notification, nothing started.
  */
 async function writeGuideline(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   if (settingsPanel !== target || guidelineRefusedWhileGoing()) {
@@ -917,17 +911,8 @@ async function writeGuideline(context: vscode.ExtensionContext, target: vscode.W
   try {
     const values = readRunAssignment(variantStoreFile(os.homedir()), 'guideline').assignment;
     const write = guidelineWrite(root);
-    let changedAt: string | undefined;
-    if (write === 'update') {
-      const changed = await readGuidelineChanged(root);
-      if ('cause' in changed) {
-        throw new Error(`the last commit touching task_assignment_guideline.md could not be read: ${changed.cause}`);
-      }
-      changedAt = changed.committedAt;
-    }
-    const picks = guidelinePicks(storedSavedPicks(context.workspaceState), write, changedAt);
     const template = readGuidelinePrompt(context.asAbsolutePath(GUIDELINE_PROMPT_FILE));
-    const prompt = fillGuidelinePrompt(template, { write, missionsTool: context.asAbsolutePath('bundled/missions.py'), picks });
+    const prompt = fillGuidelinePrompt(template, { write, missionsTool: context.asAbsolutePath('bundled/missions.py') });
     started = startGuidelineRun(root, write, guidelineRunArguments(runnerFile(context), guidelineLine(values, prompt), autoCloseFinishedRuns()));
   } catch (error) {
     void vscode.window.showErrorMessage(guidelineNotStarted(error instanceof Error ? error.message : String(error)));

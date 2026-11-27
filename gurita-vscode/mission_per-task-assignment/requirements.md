@@ -2,7 +2,7 @@
 
 ## Goal
 
-Give every remaining task of a mission a harness, a model, and an effort in Gurita for VS Code: picked by hand and saved, assigned by a model run that follows what the project has learned from earlier picks and completed tasks, or else the default, and shown in the mission window before anything runs. A shipped task run completes each task under its assignment, a task that stops is taken up by the person in that task's own session (a harness that cannot resume one stops the run), and each task's commit records what completed it, with the plugin changed where that needs it. No commit names which version of that learning an assignment followed. `ideas/per-task-assignment.md` (as it stands at `ee0fcf39`) is the source and not a decision: the mission raises its directions as open questions, the replacement of the looped task run and its rule file among them, checks a harness's CLI hands-on where a question turns on it, and removes the draft once it is carried out. No release of the plugin or the extension is made within the mission.
+Give every remaining task of a mission a harness, a model, and an effort in Gurita for VS Code: picked by hand and saved, assigned by a model run that follows what the project has learned from its completed tasks, or else the default, and shown in the mission window before anything runs. A shipped task run completes each task under its assignment, a task that stops is taken up by the person in that task's own session (a harness that cannot resume one stops the run), and each task's commit records what completed it, with the plugin changed where that needs it. No commit names which version of that learning an assignment followed. `ideas/per-task-assignment.md` (as it stands at `ee0fcf39`) is the source and not a decision: the mission raises its directions as open questions, the replacement of the looped task run and its rule file among them, checks a harness's CLI hands-on where a question turns on it, and removes the draft once it is carried out. No release of the plugin or the extension is made within the mission.
 
 ## Relevant starting state
 
@@ -96,11 +96,11 @@ The default is a harness, a model, and an effort each person sets in the Setting
 
 ### Standing guideline or histories
 
-What the project has learned is held as a standing guideline: a text written ahead of time from the saved picks and the completed tasks, and rewritten only when it is updated. The assigning run is given that guideline, the remaining tasks, and the person's enabled harnesses with their model and effort lists, and reads no pick and no completed task itself. While no guideline stands the assigning run has nothing to follow: Auto-assign is disabled until one exists, and the tasks take the default.
+What the project has learned is held as a standing guideline: a text written ahead of time from the completed tasks alone, and rewritten only when it is updated; by the maintainer's direction of 2026-11-27 the saved picks are no input to it. The assigning run is given that guideline, the remaining tasks, and the person's enabled harnesses with their model and effort lists, and reads no pick and no completed task itself. While no guideline stands the assigning run has nothing to follow: Auto-assign is disabled until one exists, and the tasks take the default.
 
 ### Home of the two prompts
 
-The prompt of the model run that assigns a mission's tasks and the prompt of the run that writes the assignment guideline are both text the extension owns: files under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines. The extension fills each at run time with what its run is handed (the guideline, the remaining tasks, the enabled harnesses with their model and effort lists, the saved picks) and passes it to the harness CLI. No skill is added to the plugin, and neither run can be started by hand outside the extension.
+The prompt of the model run that assigns a mission's tasks and the prompt of the run that writes the assignment guideline are both text the extension owns: files under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines. The extension fills each at run time with what its run is handed (the guideline, the remaining tasks, and the enabled harnesses with their model and effort lists for the assigning run; the write it makes and the bundled missions tool's path for the run writing the guideline, which is handed no saved pick) and passes it to the harness CLI. No skill is added to the plugin, and neither run can be started by hand outside the extension.
 
 ### Invalid auto-assign output
 
@@ -172,7 +172,7 @@ For each kind of work the guideline states what that kind demands and also names
 
 ### Writing the learned text
 
-The guideline is written, and every later update made, by an interactive session the person starts. On the first write the session reads the saved picks and the completed tasks' `Task-completion:` commits, groups the work into kinds, asks the person what each kind should run under, writes the file, and commits it once the person agrees. On an update it reads the existing text and only the picks and completed tasks since the file last changed, and asks only about kinds that are new or whose picks disagree with what the text says.
+The guideline is written, and every later update made, by an interactive session the person starts. On the first write the session reads the completed tasks' `Task-completion:` commits, groups the work into kinds, asks the person what each kind should run under, writes the file, and commits it once the person agrees. On an update it reads the existing text and only the tasks completed since the file last changed, and asks only about kinds that are new or whose tasks completed since then ran under values other than the kind's preferred ones. It reads each commit's `Gurita-Harness:`, `Gurita-Model:`, and `Gurita-Effort:` as the record of what the task ran under and gives `Gurita-Source:` no weight, the commit tool still writing `Gurita-Source:` and `Gurita-Resume:`. No saved pick is read: by the maintainer's direction of 2026-11-27 the run learns from the completed tasks alone.
 
 ### Lines of the two runs
 
@@ -228,7 +228,7 @@ The extension ships a model list and an effort list for each CLI harness, and th
 
 ### Contents of a saved pick
 
-Beside the task's title and brief as they stood and the harness, model, and effort picked, a saved pick holds the assignment that stood on the task's row when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default. The extension fills this in from what it already holds, so the person is asked nothing for it. The record holds no guideline version, and no reason for the pick is asked for or kept.
+Beside the task's title and brief as they stood and the harness, model, and effort picked, a saved pick holds the assignment that stood on the task's row when the pick was made: its harness, model, and effort and the source that gave them, auto-assign or the default. The extension fills this in from what it already holds, so the person is asked nothing for it. The record holds no guideline version, and no reason for the pick is asked for or kept. The pick is stored whole, `replaced` included, though no run reads it to learn from: the run writing the guideline learns from the completed tasks alone.
 
 ### Facts a task commit records
 
@@ -256,7 +256,7 @@ A chain's auto-assign step that took nothing and one that took only some entries
 
 ### Removing a saved pick
 
-The person can remove a saved pick, one task at a time. Each remaining task carrying a pick gets a control in the Remaining tasks list, a remove action or a "no pick" entry in its pick control, that deletes the saved pick from the workspace's storage. The task falls at once to the next source in order: its kept auto-assign result if one applies, otherwise the default. A removed pick leaves no trace and is not one of the saved picks the session writing the guideline reads. No mission-wide clear of picks is offered.
+The person can remove a saved pick, one task at a time. Each remaining task carrying a pick gets a control in the Remaining tasks list, a remove action or a "no pick" entry in its pick control, that deletes the saved pick from the workspace's storage. The task falls at once to the next source in order: its kept auto-assign result if one applies, otherwise the default. A removed pick leaves no trace. No mission-wide clear of picks is offered.
 
 ### Initial values of two runs
 
@@ -284,7 +284,7 @@ At a stopped task whose headless session left no id to reopen, the task run stop
 
 ### Moment a pick records
 
-A saved pick records the wall-clock moment it was made: an ISO 8601 UTC timestamp the extension takes when it writes the pick into `workspaceState`, and no commit. A `Task-completion:` commit for the pick's title follows the pick when its committer date is later than that timestamp, and the picks made since the guideline file last changed are those whose timestamp is later than the committer date of the last commit touching `task_assignment_guideline.md`.
+A saved pick records the wall-clock moment it was made: an ISO 8601 UTC timestamp the extension takes when it writes the pick into `workspaceState`, and no commit. A `Task-completion:` commit for the pick's title follows the pick when its committer date is later than that timestamp. No run compares the timestamp with the guideline file's last change: the run writing the guideline is handed no pick.
 
 ### Claude Desktop guideline run
 

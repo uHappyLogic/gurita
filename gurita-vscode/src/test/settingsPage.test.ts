@@ -1215,8 +1215,8 @@ test("a run on a disabled harness stands in its dropdown with the model and effo
 
 const GUIDELINE_PART_LINE =
   "Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run's values.";
-const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from every saved pick and the completed tasks.';
-const GUIDELINE_STANDS_LINE = 'task_assignment_guideline.md stands in the project root: the run updates it from the picks saved and the tasks completed since its last commit.';
+const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from the completed tasks.';
+const GUIDELINE_STANDS_LINE = 'task_assignment_guideline.md stands in the project root: the run updates it from the tasks completed since its last commit.';
 const GUIDELINE_NO_FOLDER_LINE = 'No folder is open, so there is no project root to write the guideline in.';
 
 /** The window's Task assignment guideline part: its texts, in order, and its buttons, each its label and whether it is disabled. */
@@ -1251,7 +1251,7 @@ test('the window draws the task assignment guideline part beneath the two runs: 
   let count = page.posted.length;
   focused(page, 'write-guideline').click();
   assert.deepStrictEqual(page.posted.slice(count), [{ type: 'writeGuideline' }], 'a click posts the request to the extension, which judges the write itself');
-  assert.match(focused(page, 'write-guideline').title, /writes task_assignment_guideline\.md from your saved picks and the completed tasks/);
+  assert.match(focused(page, 'write-guideline').title, /writes task_assignment_guideline\.md from the completed tasks/);
 
   page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
   assert.deepStrictEqual(guidelinePart(page), {
@@ -1261,7 +1261,7 @@ test('the window draws the task assignment guideline part beneath the two runs: 
   count = page.posted.length;
   named(page, 'Update the guideline').click();
   assert.deepStrictEqual(page.posted.slice(count), [{ type: 'writeGuideline' }]);
-  assert.match(named(page, 'Update the guideline').title, /updates task_assignment_guideline\.md from the picks and completed tasks since its last commit/);
+  assert.match(named(page, 'Update the guideline').title, /updates task_assignment_guideline\.md from the tasks completed since its last commit/);
 
   page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
   assert.deepStrictEqual(guidelinePart(page), {

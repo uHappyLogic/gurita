@@ -1230,34 +1230,35 @@ and **Update the guideline** once one does. The control is drawn disabled while 
 there being no project root to write the guideline in, and while a guideline run is going.
 
 A click starts the run at once, with no confirmation. As the run starts, the extension judges
-afresh which write it makes and which saved picks it is handed, and composes its line:
+afresh which write it makes and composes its line, reading nothing else: the run is handed no saved
+pick, and the extension reads neither the workspace's storage nor git for it.
 
 - **The write.** While no `task_assignment_guideline.md` stands in the project root the run is a
   first write, and once one stands it is an update. The prompt has the session follow that part
   alone.
-- **The picks handed.** A first write is handed every saved pick in the workspace's storage, of
-  every mission (see Picking a task's assignment). An update is handed only the picks made later
-  than the committer date of the last commit touching the file, as
-  `git log -1 --format=%cI -- task_assignment_guideline.md` run at the project root prints it, the
-  two compared as moments whatever offset each is written at, so a pick made at or before that
-  commit is not handed. While the file stands but no commit has touched it yet, every saved pick is
-  handed. A pick you removed with **Remove pick** is gone from the storage, so it is handed in
-  neither case.
+- **What it learns from.** The run learns from the completed tasks' `Task-completion:` commits
+  alone, which its session reads itself with the bundled missions tool. A first write reads every
+  completed task. An update reads only the tasks completed since the last commit touching the file,
+  every one while no commit has touched it yet, and asks you only about kinds of work that are new or
+  whose tasks ran under values other than the kind's preferred ones. Of each commit's trailers the
+  session takes `Gurita-Harness:`, `Gurita-Model:`, and `Gurita-Effort:` as the record of what the
+  task ran under and gives `Gurita-Source:` no weight, so it judges a task by what it ran under, not
+  by whether a pick, Auto-assign, or the default gave it. Your saved picks stay stored as they are
+  (see Picking a task's assignment), and none is read here.
 - **The line.** The run is one interactive line, composed from the **Assignment guideline** run's
   three values as they stand when it starts (see Auto-assign and guideline runs above), in its
   harness's interactive form: `claude PROMPT --dangerously-skip-permissions --model MODEL --effort
   EFFORT`, its `agy -i PROMPT …` twin, or the bare `codex PROMPT
   --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT`, each ending
   in the `# interactive` mark. PROMPT is the extension's own guideline prompt, the bundled
-  `guideline_prompt.md`, filled with the write, the bundled missions tool's path, and the picks
-  handed as a JSON array, oldest first, and written quoted as one shell word with nothing in it
-  rewritten. Neither the line nor the prompt is yours to edit.
+  `guideline_prompt.md`, filled with the write and the bundled missions tool's path, and written
+  quoted as one shell word with nothing in it rewritten. Neither the line nor the prompt is yours to edit.
 
 The run goes in a terminal of its own, opened and shown as the install and update runs' terminals
 are. Its own process is the bundled `runner.py`, started with `python3` at the project root as
 `runner.py chain [--close-when-finished] -- LINE`, so the runner runs the line in its shell session
 as a chain's interactive line and you answer the session in the terminal. The session reads the
-picks it is handed and the completed tasks' `Task-completion:` commits, asks you what each kind of
+completed tasks' `Task-completion:` commits, asks you what each kind of
 work should run under, writes `task_assignment_guideline.md`, and commits that one file once you
 agree; the extension itself writes nothing into the project. When the run's terminal closes, every
 mission window is drawn again too, so its **Auto-assign** follows whether the guideline now
@@ -1273,8 +1274,7 @@ assignment guideline is already going.` and bringing the running terminal forwar
 note of its own: an install or update run going leaves the control enabled, and a guideline run
 going leaves **Install**, **Update**, and **Check again** as they are. When the terminal closes the
 part is drawn again, saying whether the guideline now stands. A request that cannot start its run,
-no folder being open, the run's values or the prompt not read, or git not telling when the file
-last changed, shows one
+no folder being open or the run's values or the prompt not read, shows one
 error notification beginning `The task assignment guideline run was not started:` with the cause,
 and starts nothing.
 

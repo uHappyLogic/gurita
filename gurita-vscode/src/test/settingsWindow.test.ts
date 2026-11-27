@@ -1352,27 +1352,52 @@ function linePrompt(line: string): string {
   return handed[handed[0] === 'agy' ? 2 : 1];
 }
 
-/** The titles of the saved picks the prompt of `line` hands its run, by mission, read back from the prompt's JSON block. */
-function handedTitles(line: string): string[] {
-  const prompt = linePrompt(line);
-  const block = /```json\n([\s\S]*?)\n```/.exec(prompt);
-  assert.ok(block !== null, 'the prompt holds the saved picks as a JSON block');
-  return (JSON.parse(block[1]) as { mission: string; title: string }[]).map((each) => `${each.mission}${each.title}`);
-}
-
-/** The guideline run's prompt as the extension fills it for `write` with `picks`. */
-function filledPrompt(write: import('../guidelinePrompt').GuidelineWrite, picks: import('../assignmentStores').SavedPicks): string {
+/** The guideline run's prompt as the extension fills it for `write`. */
+function filledPrompt(write: import('../guidelinePrompt').GuidelineWrite): string {
   return guidelinePrompt.fillGuidelinePrompt(guidelinePrompt.readGuidelinePrompt(path.join(__dirname, '..', '..', 'guideline_prompt.md')), {
     write,
     missionsTool: packaged.get('bundled/missions.py') as string,
-    picks,
   });
+}
+
+/** Whether `prompt` hands its run any saved pick: a pick's title, a pick field, or a pick block. */
+function handsPicks(prompt: string): boolean {
+  return /saved pick|pickedAt|```json|Early task|Later task|Picked after/i.test(prompt);
+}
+
+/**
+ * Runs `start` with the keys `workspaceState` is read under and the arguments of every `git` the
+ * extension runs recorded, git found through a recording stand-in ahead of the real one on `PATH`.
+ */
+async function recordingReads(start: () => Promise<void>): Promise<{ keys: string[]; gits: string[] }> {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-git-'));
+  const log = path.join(bin, 'calls');
+  const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const storage = context.workspaceState as unknown as { get: (key: string) => unknown };
+  const get = storage.get;
+  const keys: string[] = [];
+  const pathBefore = process.env.PATH;
+  storage.get = (key: string) => {
+    keys.push(key);
+    return get(key);
+  };
+  process.env.PATH = `${bin}${path.delimiter}${pathBefore ?? ''}`;
+  try {
+    await start();
+    const gits = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter((each) => each !== '') : [];
+    return { keys, gits };
+  } finally {
+    storage.get = get;
+    process.env.PATH = pathBefore;
+    fs.rmSync(bin, { recursive: true, force: true });
+  }
 }
 
 /** The variant store file of the person, as the guideline tests leave it to be put back. */
 const STORE = path.join(home, '.gurita', 'variants.json');
 
-test("while no guideline stands the window says so, and a Write click starts the first write as the guideline run's interactive line in a terminal of its own at the project root, handed every saved pick but a removed one", async () => {
+test("while no guideline stands the window says so, and a Write click starts the first write as the guideline run's interactive line in a terminal of its own at the project root, handed no saved pick and reading neither the pick store nor git", async () => {
   const window = openWindow();
   const kept = fs.existsSync(STORE) ? fs.readFileSync(STORE, 'utf8') : undefined;
   try {
@@ -1389,18 +1414,17 @@ test("while no guideline stands the window says so, and a Write click starts the
     const storage = context.workspaceState as unknown as import('../assignmentStores').WorkspaceStorage;
     await assignmentStores.savePick(storage, ALPHA, savedPick('Early task', '2026-11-20T08:00:00.000Z'));
     await assignmentStores.savePick(storage, BETA, savedPick('Later task', '2026-11-20T09:30:00.000Z'));
-    await assignmentStores.savePick(storage, ALPHA, savedPick('Removed task', '2026-11-20T09:45:00.000Z'));
-    await assignmentStores.removeSavedPick(storage, ALPHA, 'Removed task');
 
     from = window.posted.length;
     const created = terminals.length;
-    sendSettings({ type: 'writeGuideline' });
-    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the guideline run starts');
-    const terminal = terminals[created];
-    const expected = filledPrompt('first write', {
-      [ALPHA]: { 'Early task': savedPick('Early task', '2026-11-20T08:00:00.000Z') },
-      [BETA]: { 'Later task': savedPick('Later task', '2026-11-20T09:30:00.000Z') },
+    const reads = await recordingReads(async () => {
+      sendSettings({ type: 'writeGuideline' });
+      await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the guideline run starts');
     });
+    assert.ok(!reads.keys.includes(assignmentStores.SAVED_PICKS_KEY), 'the start reads no saved pick, though picks are saved');
+    assert.deepStrictEqual(reads.gits, [], 'and runs no git');
+    const terminal = terminals[created];
+    const expected = filledPrompt('first write');
     const line = lineValues.composeLine({ harness: 'agy', model: 'claude-opus-5-5', effort: 'high' }, 'interactive', expected);
     assert.deepStrictEqual(terminal.options, {
       name: 'Gurita: write the task assignment guideline',
@@ -1418,7 +1442,7 @@ test("while no guideline stands the window says so, and a Write click starts the
       'run by the shell, the line hands Antigravity the filled prompt whole as one word, then its bypass flag, model, and effort',
     );
     assert.ok(expected.includes('This run follows the part named "First write" below'), 'the run makes the first write');
-    assert.deepStrictEqual(handedTitles(line), [`${ALPHA}Early task`, `${BETA}Later task`], 'every saved pick is handed, of every mission, and the removed one is none of them');
+    assert.ok(!handsPicks(linePrompt(line)), 'the prompt hands the run no saved pick');
     assert.strictEqual(terminal.shows, 1, 'the terminal is shown');
     assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'first write' }], 'the window is posted the run going');
     assert.deepStrictEqual(guidelineRun.guidelineRunGoing(), { write: 'first write' }, "the run's note is kept");
@@ -1491,7 +1515,7 @@ test('a second guideline start is refused while one is going, its terminal revea
   );
 });
 
-test('once the guideline stands an Update click hands every saved pick while no commit has touched it, and after one only the picks made later than its committer date, a removed one none of them', async () => {
+test("once the guideline stands an Update click starts the update, handed no saved pick and reading neither the pick store nor the guideline's commit date, before and after a commit touches the file", async () => {
   const window = openWindow();
   const kept = fs.existsSync(STORE) ? fs.readFileSync(STORE, 'utf8') : undefined;
   const guideline = path.join(root, guidelinePrompt.GUIDELINE_FILE);
@@ -1507,57 +1531,34 @@ test('once the guideline stands an Update click hands every saved pick while no 
     assert.deepStrictEqual(guidelineStates(window, from), [{ state: 'read', stands: true }], 'a ready message is told the guideline stands');
 
     const storage = context.workspaceState as unknown as import('../assignmentStores').WorkspaceStorage;
-    let created = terminals.length;
-    from = window.posted.length;
-    sendSettings({ type: 'writeGuideline' });
-    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the update starts');
-    let terminal = terminals[created];
-    assert.strictEqual(terminal.options.name, 'Gurita: update the task assignment guideline');
-    let line = guidelineRunLine(terminal);
-    assert.strictEqual(
-      line,
-      lineValues.composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'interactive', filledPrompt('update', assignmentStores.storedSavedPicks(storage))),
-      'an unset run with no default set runs under the shipped Claude Code, opus, high',
-    );
-    assert.ok(linePrompt(line).includes('This run follows the part named "Update" below'), 'the run updates the guideline');
-    assert.deepStrictEqual(handedTitles(line), [`${ALPHA}Early task`, `${BETA}Later task`], 'while no commit has touched the file every saved pick is handed');
-    assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'update' }]);
-    closeTerminal(terminal, 0);
-    await until(() => guidelineRun.guidelineRunGoing() === undefined, 'the run ends');
-
-    // The guideline is committed at 09:00 UTC, written at an offset of its own.
-    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'add', '--', guidelinePrompt.GUIDELINE_FILE], { cwd: root, stdio: 'ignore' });
-    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'Write the task assignment guideline', '--', guidelinePrompt.GUIDELINE_FILE], {
-      cwd: root,
-      stdio: 'ignore',
-      env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-20T10:00:00+01:00', GIT_AUTHOR_DATE: '2026-11-20T10:00:00+01:00' },
-    });
-    // A later commit touching another file moves nothing.
-    git(root, 'commit', '-q', '--allow-empty', '-m', 'Another commit');
-    await assignmentStores.savePick(storage, BETA, savedPick('Picked at the commit', '2026-11-20T09:00:00.000Z'));
-    await assignmentStores.savePick(storage, ALPHA, savedPick('Picked after, then removed', '2026-11-20T11:00:00.000Z'));
-    await assignmentStores.savePick(storage, ALPHA, savedPick('Picked after', '2026-11-20T09:00:00.001Z'));
-    await assignmentStores.removeSavedPick(storage, ALPHA, 'Picked after, then removed');
-
-    created = terminals.length;
-    from = window.posted.length;
-    sendSettings({ type: 'writeGuideline' });
-    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the update starts again');
-    terminal = terminals[created];
-    line = guidelineRunLine(terminal);
-    const handed = {
-      [ALPHA]: { 'Picked after': savedPick('Picked after', '2026-11-20T09:00:00.001Z') },
-      [BETA]: { 'Later task': savedPick('Later task', '2026-11-20T09:30:00.000Z') },
-    };
-    assert.strictEqual(line, lineValues.composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'interactive', filledPrompt('update', handed)));
-    assert.deepStrictEqual(
-      handedTitles(line),
-      [`${ALPHA}Picked after`, `${BETA}Later task`],
-      'only the picks later than the committer date of the last commit touching the file are handed: none made before it or at it, and not the removed one',
-    );
-    assert.strictEqual(terminal.options.cwd, root);
-    closeTerminal(terminal, 0);
-    await until(() => guidelineRun.guidelineRunGoing() === undefined, 'the run ends');
+    assert.ok(Object.keys(assignmentStores.storedSavedPicks(storage)).length > 0, 'saved picks stand in the storage');
+    const expected = lineValues.composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'interactive', filledPrompt('update'));
+    for (const committed of [false, true]) {
+      if (committed) {
+        execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'add', '--', guidelinePrompt.GUIDELINE_FILE], { cwd: root, stdio: 'ignore' });
+        git(root, 'commit', '-q', '-m', 'Write the task assignment guideline', '--', guidelinePrompt.GUIDELINE_FILE);
+        await assignmentStores.savePick(storage, ALPHA, savedPick('Picked after', '2999-01-01T00:00:00.000Z'));
+      }
+      const created = terminals.length;
+      from = window.posted.length;
+      const reads = await recordingReads(async () => {
+        sendSettings({ type: 'writeGuideline' });
+        await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the update starts');
+      });
+      const when = committed ? 'after a commit touches the file' : 'while no commit has touched the file';
+      assert.ok(!reads.keys.includes(assignmentStores.SAVED_PICKS_KEY), `${when} the start reads no saved pick`);
+      assert.deepStrictEqual(reads.gits, [], `${when} the start runs no git, reading no committer date`);
+      const terminal = terminals[created];
+      assert.strictEqual(terminal.options.name, 'Gurita: update the task assignment guideline');
+      assert.strictEqual(terminal.options.cwd, root);
+      const line = guidelineRunLine(terminal);
+      assert.strictEqual(line, expected, `${when} an unset run with no default set runs under the shipped Claude Code, opus, high, its prompt the same`);
+      assert.ok(linePrompt(line).includes('This run follows the part named "Update" below'), 'the run updates the guideline');
+      assert.ok(!handsPicks(linePrompt(line)), 'the prompt hands the run no saved pick');
+      assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'update' }]);
+      closeTerminal(terminal, 0);
+      await until(() => guidelineRun.guidelineRunGoing() === undefined, 'the run ends');
+    }
   } finally {
     workspaceStore.clear();
     // The guideline leaves the project as it came, committed or not.

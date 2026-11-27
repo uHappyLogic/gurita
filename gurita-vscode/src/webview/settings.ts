@@ -327,10 +327,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const GUIDELINE_LINE =
     'Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run\'s values.';
   /** What the window says while no guideline stands in the project root. */
-  const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from every saved pick and the completed tasks.';
+  const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from the completed tasks.';
   /** What the window says while the guideline stands in the project root. */
   const GUIDELINE_STANDS_LINE =
-    'task_assignment_guideline.md stands in the project root: the run updates it from the picks saved and the tasks completed since its last commit.';
+    'task_assignment_guideline.md stands in the project root: the run updates it from the tasks completed since its last commit.';
   /** What the window says while no folder is open. */
   const GUIDELINE_NO_FOLDER_LINE = 'No folder is open, so there is no project root to write the guideline in.';
   const WRITE_GUIDELINE_LABEL = 'Write the guideline';
@@ -945,8 +945,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const controls = element('div', undefined, 'controls');
     const start = button(stands ? UPDATE_GUIDELINE_LABEL : WRITE_GUIDELINE_LABEL, 'action', () => vscode.postMessage({ type: 'writeGuideline' }));
     start.title = stands
-      ? 'Start an interactive session that updates task_assignment_guideline.md from the picks and completed tasks since its last commit, asking you about new kinds of work'
-      : 'Start an interactive session that writes task_assignment_guideline.md from your saved picks and the completed tasks, asking you what each kind of work runs under';
+      ? 'Start an interactive session that updates task_assignment_guideline.md from the tasks completed since its last commit, asking you about new kinds of work'
+      : 'Start an interactive session that writes task_assignment_guideline.md from the completed tasks, asking you what each kind of work runs under';
     start.disabled = state === undefined || state.state === 'noFolder' || run !== undefined;
     start.dataset.focus = 'write-guideline';
     controls.append(start);

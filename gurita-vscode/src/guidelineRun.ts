@@ -11,14 +11,11 @@
 // terminal, and `--close-when-finished` is written after `chain` while the auto-close setting is on,
 // as for every chain the extension starts (`runnerArguments` in `runs.ts`).
 //
-// Which write the run makes and which saved picks it is handed are judged as it starts. While no
-// `task_assignment_guideline.md` stands in the project root it is a first write, handed every saved
-// pick. Once the file stands it is an update, handed only the picks whose `pickedAt` is later than
-// the committer date of the last commit touching that file, as `git log -1 --format=%cI --
-// task_assignment_guideline.md` run at the project root prints it, the two compared as moments
-// whatever offset each is written at; a pick made at or before that moment is not handed, and while
-// no commit has touched the file every saved pick is, as the prompt's update then reads every
-// completed task. A removed pick is no longer in the store, so it is handed in neither case.
+// Which write the run makes is judged as it starts: while no `task_assignment_guideline.md` stands
+// in the project root it is a first write, and once the file stands an update. Nothing else is read
+// for the start: the run is handed no saved pick, so the pick store is not read, and the session
+// itself finds when the file last changed and which completed tasks came since, so no git command
+// runs as it starts.
 //
 // The only state held is an in-memory note of the one run going, kept for the extension's session
 // from the run's start until its terminal closes: while it stands no second run starts, a start that
@@ -27,11 +24,9 @@
 // note, so neither refuses the other. When the terminal closes the note is cleared and the listener
 // is told, and the Settings window posts the part again.
 
-import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { SavedPick, SavedPicks } from './assignmentStores';
 import type { Assignment } from './defaultAssignment';
 import { GUIDELINE_FILE, GuidelineWrite } from './guidelinePrompt';
 import { CLI_HARNESSES } from './harnessCheck';
@@ -94,54 +89,6 @@ export function guidelineStands(root: string): boolean {
 /** The write a run started now at the project root `root` makes: an update once the guideline stands, otherwise the first write. */
 export function guidelineWrite(root: string): GuidelineWrite {
   return guidelineStands(root) ? 'update' : 'first write';
-}
-
-/**
- * The committer date of the last commit touching `task_assignment_guideline.md` in the project at
- * `root`, as `git log -1 --format=%cI -- task_assignment_guideline.md` run there prints it, or
- * undefined while no commit has touched it; or the cause git could not be read.
- */
-export function readGuidelineChanged(root: string, git = 'git'): Promise<{ committedAt: string | undefined } | { cause: string }> {
-  return new Promise((resolve) => {
-    execFile(git, ['log', '-1', '--format=%cI', '--', GUIDELINE_FILE], { cwd: root, encoding: 'utf8', maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error) {
-        const printed = (stderr ?? '').trim();
-        resolve({ cause: printed !== '' ? printed : error.message });
-        return;
-      }
-      const date = stdout.trim();
-      if (date !== '' && Number.isNaN(Date.parse(date))) {
-        resolve({ cause: `git printed a committer date not in its form: ${date}` });
-        return;
-      }
-      resolve({ committedAt: date === '' ? undefined : date });
-    });
-  });
-}
-
-/**
- * The saved picks a run is handed out of `picks`: every one on a first write, and on an update only
- * those whose `pickedAt` is later than `changedAt`, the committer date of the last commit touching
- * the guideline, every one while no commit has touched it (`changedAt` undefined).
- */
-export function guidelinePicks(picks: SavedPicks, write: GuidelineWrite, changedAt: string | undefined): SavedPicks {
-  if (write === 'first write' || changedAt === undefined) {
-    return picks;
-  }
-  const since = Date.parse(changedAt);
-  const handed: SavedPicks = {};
-  for (const [mission, entries] of Object.entries(picks)) {
-    const kept: Record<string, SavedPick> = {};
-    for (const [title, pick] of Object.entries(entries)) {
-      if (Date.parse(pick.pickedAt) > since) {
-        Object.defineProperty(kept, title, { value: pick, enumerable: true, writable: true, configurable: true });
-      }
-    }
-    if (Object.keys(kept).length > 0) {
-      Object.defineProperty(handed, mission, { value: kept, enumerable: true, writable: true, configurable: true });
-    }
-  }
-  return handed;
 }
 
 /** The interactive line of the guideline run under `values`, around the filled prompt `prompt`. */
