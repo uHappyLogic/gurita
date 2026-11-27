@@ -152,7 +152,7 @@ The runner puts the task's harness, model, and effort into the task session's en
 
 ### Tokens and time record
 
-This mission records neither the tokens a task spent nor the time its session took. The runner measures nothing and keeps nothing beyond what the task's `Task-completion:` commit says, and a record of them is left to a later mission if a need shows.
+By the maintainer's direction of 2026-11-27, this mission records the time a task took and not the tokens it spent. The task run sets `GURITA_STARTED`, the moment it reached the task in whole seconds since the Unix epoch, in every session of that task, and `core/tools/commit.py` writes the whole seconds elapsed since as a `Gurita-Duration:` trailer, such as `754s`, closing the record's one paragraph after `Gurita-Resume:` on every commit made in such a session; a session without the variable, or with a value that is no such moment or lies in the future, commits without it. The tokens a task spent are measured and kept nowhere, a record of them left to a later mission if a need shows.
 
 ### Fate of the rule file
 

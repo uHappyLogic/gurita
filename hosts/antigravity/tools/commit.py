@@ -75,6 +75,15 @@ order and under these tokens:
   GURITA_RESUME   Gurita-Resume:   set only where the task's session was resumed: the
                                    furthest the resume went (headless, or person for the
                                    person's interactive session)
+  GURITA_STARTED  Gurita-Duration: the moment the task run reached the task, as whole
+                                   seconds since the Unix epoch, from which the trailer is
+                                   written as the whole seconds elapsed until the tool reads
+                                   the clock, ahead of any git command, followed by "s"
+                                   (754s, for instance)
+GURITA_STARTED alone is not written as found: it is read as a moment only when, folded, it is
+one or more ASCII digits and lies no later than the time the tool reads the clock, and any
+other value (a date, a fraction, a sign, a moment in the future) writes no Gurita-Duration:
+trailer and leaves the rest of the record as it stands.
 The trailers close the body in one paragraph of trailers alone: they join BODY's last
 paragraph when every line of it is a trailer, "Token: value" with a token of letters, digits,
 and hyphens as the missions tool reads one (a Co-Authored-By: line, for instance), are a
@@ -82,7 +91,8 @@ paragraph of their own after BODY otherwise, past its trailing blank lines, and 
 are the whole body. The missions tool drops that paragraph from every body it prints, so a
 verified bar reads back as it was given. Nothing else is written: no GURITA_PATH,
 GURITA_TASK_TITLE, or other variable, and no guideline version. A session holding none of the
-variables, or each only blank, commits exactly as the tool does without the record.
+variables, or each only blank, and GURITA_STARTED no readable moment, commits exactly as the
+tool does without the record.
 
 The retry: each git write (steps 2, 3, and 4) is repeated when git exits with status 128,
 its fatal-error status and the one a held .git/index.lock produces, up to ATTEMPTS attempts
@@ -173,19 +183,40 @@ RECORD = (
     ("GURITA_RESUME", "Gurita-Resume"),
 )
 
+# The variable holding the moment the task run reached the task, whole seconds since the Unix
+# epoch, and the token of the trailer written from it last, the seconds elapsed since.
+STARTED = "GURITA_STARTED"
+DURATION = "Gurita-Duration"
+MOMENT = re.compile(r"[0-9]+")
+
 # One trailer line, as the missions tool reads one: a token of letters, digits, and hyphens, a
 # colon, a space, and a value.
 TRAILER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*: .*\S.*")
 
 
-def record_trailers(environment):
+def elapsed(environment, now):
+    """The whole seconds from the moment STARTED holds to now, or None when it holds no moment:
+    absent, not whole seconds since the Unix epoch written in ASCII digits, or later than now."""
+    value = fold(environment.get(STARTED))
+    if not MOMENT.fullmatch(value):
+        return None
+    seconds = int(now) - int(value)
+    return seconds if seconds >= 0 else None
+
+
+def record_trailers(environment, now=None):
     """The record's trailer lines, one for each variable of RECORD holding anything but
-    whitespace in the environment, its value folded to one line; none when no variable does."""
+    whitespace in the environment, its value folded to one line, then the DURATION trailer when
+    STARTED holds a moment no later than now (the clock when none is given); none when no
+    variable does."""
     trailers = []
     for variable, token in RECORD:
         value = fold(environment.get(variable))
         if value:
             trailers.append(f"{token}: {value}")
+    seconds = elapsed(environment, time.time() if now is None else now)
+    if seconds is not None:
+        trailers.append(f"{DURATION}: {seconds}s")
     return trailers
 
 
@@ -358,8 +389,10 @@ def build_parser():
             "git write repeated on a fixed schedule while git exits 128. Each of GURITA_HARNESS, "
             "GURITA_MODEL, GURITA_EFFORT, GURITA_SOURCE, and GURITA_RESUME the session holds "
             "is written as a Gurita-Harness:, Gurita-Model:, Gurita-Effort:, Gurita-Source:, or "
-            "Gurita-Resume: trailer closing the body. Prints nothing when the commit lands and "
-            "one fixed line when none of the paths changed."
+            "Gurita-Resume: trailer closing the body, and GURITA_STARTED, holding whole seconds "
+            "since the Unix epoch no later than now, as a last Gurita-Duration: trailer of the "
+            "whole seconds since, such as 754s. Prints nothing when the commit lands and one "
+            "fixed line when none of the paths changed."
         ),
     )
     parser.add_argument(
