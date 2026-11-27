@@ -378,7 +378,8 @@ empty. A click
 on a recipe button starts its run at once in a terminal; every recipe button shows its lines,
 placeholders included, before you click, but for **Execute tasks** on its shipped variant, which
 runs no line of its own and says in its hover text what it starts (see Execute tasks and the task
-run below). While a run started for a mission is going, until its
+run below), while **Prepare and Execute tasks** on its shipped variant adds beneath its lines what
+follows them (see Prepare and Execute tasks below). While a run started for a mission is going, until its
 terminal closes, that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
 **New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
@@ -610,7 +611,8 @@ guideline gone since the page was drawn, or the run's values, the harnesses' lis
 not read, starts nothing and shows one error notification,
 `Auto-assign of <path> was not started: <cause>`. Auto-assign starts no task run, and **Execute
 tasks** starts no auto-assign: a kept result is simply what its task's row reads, and so what the
-next task run is handed.
+next task run is handed. Only **Prepare and Execute tasks** runs the two in turn, after its own
+lines (see Prepare and Execute tasks below).
 
 ### Execute tasks and the task run
 
@@ -660,6 +662,66 @@ pick in its dropdown. A variant of the project's recipe file or of your own join
 `complete-all-tasks` stays for you to run by hand or to put in such a recipe of your own. The
 Settings window lists the task run under **Variants** as the one shipped variant of `Execute tasks`,
 holding no line to edit (see Variants below).
+
+### Prepare and Execute tasks
+
+**Prepare and Execute tasks**, listed while a page's diagram fills **derive tasks**, derives the
+mission's tasks and completes them from one click. Its one variant, `default`, holds the two
+headless lines of `Prepare tasks`, the answer sweep and `derive-tasks`. Once both finished, the
+extension runs Auto-assign over the tasks they derived and then the task run, each as a runner
+process of its own in a terminal of its own:
+
+- **The chain.** A click starts the bundled runner's `chain` over the two lines, as any recipe's
+  run is started, with `--finished-file` naming `finished` in a directory of the extension's own,
+  made afresh under the system's temporary directory with a name opening `gurita-chain-`. The
+  runner writes that file once both lines finished (see The finished file below). A chain that
+  stopped, its sweep or its derive ending on a stop line, writes none, and nothing follows it.
+- **The Auto-assign step.** As soon as the file stands, whether or not the chain's terminal still
+  waits for a keypress, the extension reads the mission's remaining tasks afresh from its
+  `TASKS_TODO.md`, as the chain left them, and starts Auto-assign's run on them exactly as the
+  **Auto-assign** button does (see Auto-assign above): the runner's `assign`, its result file read
+  and every passing entry kept as that task's auto-assign result.
+- **The task run.** Once that result is kept, the extension starts the task run exactly as
+  **Execute tasks** does (see Execute tasks and the task run above), every remaining task's
+  assignment resolved then, so a task the step took runs on its new result unless a pick of yours
+  stands over it.
+
+Each run follows the one before it and takes the mission's place as its run, so the page stays
+drawn as running from the click until the task run's terminal closes, and the runner runs the
+chain, the assigning line, or the task run, never two of them at once. The terminal of the run it
+followed may still stand, waiting for a keypress, while `gurita.autoCloseFinishedRuns` is off or
+after an Auto-assign run that left a task; close it once you have read it.
+
+The step goes one of three ways:
+
+- **No guideline.** While no `task_assignment_guideline.md` stands in the project root, the step is
+  skipped and the task run starts at once, each task on its pick, its kept auto-assign result, or
+  the default. The task run is handed
+  `--notice 'The Auto-assign step was skipped because no task_assignment_guideline.md stands in the project root.'`,
+  which it prints in its end, and the page's notice beneath **Remaining tasks** says the same
+  until the mission's next Auto-assign run.
+- **Nothing taken.** A step that took nothing, its headless line failing, its print holding no
+  readable entry, its result file not in the runner's form, or its run ending without writing one,
+  stops the chain before the task run. One error notification says
+  `The task run of <path> was not started: its Auto-assign step took nothing.`, and the step's end
+  in its terminal and the page's notice say why. Look at what it printed first, then pick, run
+  **Auto-assign**, or click **Execute tasks** yourself.
+- **Some taken.** A step that took only some tasks goes on to the task run. The tasks it left run
+  on their pick, an earlier kept result, or the default, and the step's end in its terminal and the
+  page's notice name each one with its reason.
+
+With no task remaining after the chain, nothing is assigned, and the task run starts and ends at
+once on `Loop finished: no task remains`. A task list that does not read once the chain finished
+starts nothing more, shown as `The task run of <path> was not started: its task list could not be read.`,
+and a step that cannot start shows `Auto-assign of <path> was not started: <cause>`.
+
+Only the shipped variant runs so. A variant of the project's recipe file or of your own joining the
+recipe by its `### Prepare and Execute tasks` heading, and every variant stored for it in the
+Settings window, a rename's copy, a duplicate, or a `custom N` made from a line's dropdown, runs its
+lines as a chain and nothing after them, with no Auto-assign step and no task run, as does a recipe
+of your own holding the same lines: no recipe file has a form or a marker for the step or the task
+run. To complete the tasks after such a chain, end it with an interactive `complete-all-tasks` line
+of your own, or click **Execute tasks** once it has ended.
 
 ## The Settings window
 
@@ -1240,10 +1302,10 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
 headless or interactive: the one line of any one-line variant and the last line of any chain.
-Among the shipped recipes that is fifteen lines: the one line of `Finish mission` and of each of
+Among the shipped recipes that is fourteen lines: the one line of `Finish mission` and of each of
 the nine button recipes, and the last line of `First run`,
-`Approve all standing recommendations and review again`, `Prepare tasks`, and both
-`Prepare and Execute tasks` variants. No earlier line of a chain and no line in neither form is
+`Approve all standing recommendations and review again`, `Prepare tasks`, and
+`Prepare and Execute tasks`. No earlier line of a chain and no line in neither form is
 offered it, and a pick of it there is refused and
 writes nothing, as is a pick of Claude Desktop headless: Claude Desktop takes the interactive form
 alone. A line set to go to Claude Desktop opens with the word `claude-desktop`, which names no CLI,
@@ -1419,12 +1481,14 @@ them fits the step the diagram fills. Then, under **Your actions**, come your ow
 carry no shipped or project recipe's name, in your file's order, with the recipes only your stored
 variants make up last, the heading left out when there is none. Each button shows the recipe's name and, beneath it, the
 name of the variant it runs, the one selected in its dropdown, always and exactly as the variant
-is named, so a button says which variant a click runs: `Prepare and Execute tasks` on its shipped
-`Normal difficulty` variant reads `Normal difficulty` beneath its name, and a recipe of one
-variant, such as `First run`, `Prepare tasks`, or `Execute tasks` on the task run, reads `default`. The button lists
+is named, so a button says which variant a click runs: a recipe of one
+variant, such as `First run`, `Prepare tasks`, `Prepare and Execute tasks`, or `Execute tasks` on
+the task run, reads `default`, and the same button standing on a variant of your own reads that
+variant's name. The button lists
 no harness, model, or effort; those stay readable in its hover text, which shows the variant's
 lines as written, and in the Settings window (see Variants above); the task run's hover text says
-what it starts instead.
+what it starts instead, and that of `Prepare and Execute tasks` on its shipped variant adds, beneath
+its lines, the Auto-assign step and the task run that follow them.
 
 Beside each recipe's button, or its non-runnable entry, stands a dropdown of the recipe's
 variants, drawn as its arrow alone, since the button beside it already names the variant
@@ -1514,12 +1578,12 @@ section, the `## Recipes` heading, are recipes, listed in the file's order with 
 their own on the page, and the notes on running the `agy` lines stand as prose at the top of the
 recipe section. Each chain is shipped once, not once per harness: a line is moved onto the other
 harness from its harness dropdown in the Settings window (see Variants above), so no recipe is
-grouped into one copy per harness. Two shipped recipes hold `####` variants:
-`Approve all standing recommendations and review again` (`default` alone) and
-`Prepare and Execute tasks` (`Normal difficulty` and `Critical tasks`). `Execute tasks` holds its
+grouped into one copy per harness. One shipped recipe holds `####` variants:
+`Approve all standing recommendations and review again` (`default` alone). `Execute tasks` holds its
 `Stage:` and `Description:` lines and no block, its one variant `default` the task run, and every
 other shipped recipe is one fenced block with no `####` sub-heading, a
-recipe of one variant named by its heading. A stored copy of
+recipe of one variant named by its heading, `Prepare and Execute tasks` among them, whose one
+variant `default` ends in the task run. A stored copy of
 a variant the file no longer holds, such as an `Antigravity` variant an earlier copy of the file
 shipped, stays listed as a stored variant of its recipe, after the shipped one.
 
@@ -1551,6 +1615,15 @@ and runs its lines as a chain when selected; a hiding record or a picked default
 matches no variant, so the recipe stands on the task run; and a remembered selection naming either
 is dropped, the button falling back to the task run.
 
+`Prepare and Execute tasks` shipped two variants, `Normal difficulty` and `Critical tasks`, each its
+two headless lines followed by one interactive `complete-all-tasks` line, before its chain ended in
+the Auto-assign step and the task run. Nothing carries what you stored or selected under them over
+to its one variant: a stored copy of either, or a `custom N` made from either, stays listed as a
+stored variant of `Prepare and Execute tasks` and runs its lines as a chain when selected, with
+nothing after them; a hiding record or a picked default naming either matches no variant, so the
+recipe stands on `default`; and a remembered selection naming either is dropped, the button falling
+back to `default`.
+
 The file also shipped four recipes of one headless `complete-task` line each,
 `Single task with Opus xHigh (Claude Code)`, `Single task with Opus High (Claude Code)`,
 `Single task with Opus High (Antigravity)`, and `Single task with GPT-6-Luna High (Codex)`, which the
@@ -1570,13 +1643,13 @@ other:
   variant, `default`, is one block of `claude` lines (the answer sweep, a review, the
   alternatives pass, and an interactive recommendation pass).
 - **derive tasks**: `Prepare tasks`, the answer sweep and `derive-tasks`, one block of `claude`
-  lines; and `Prepare and Execute tasks`, whose two variants, `Normal difficulty` and
-  `Critical tasks`, each hold those two lines followed by one interactive `claude`
-  `complete-all-tasks` line, `opus` at `high` and at `xhigh`.
+  lines; and `Prepare and Execute tasks`, one block of the same two lines and no interactive line,
+  which the extension follows, once both finished, with the Auto-assign step and the task run (see
+  Prepare and Execute tasks above).
 - **execute tasks**: `Execute tasks`, which holds no line: its button starts the task run (see
   Execute tasks and the task run above). It holds no answer sweep and no `derive-tasks` line: a
-  mission's tasks are derived by `Prepare tasks`, or by the first lines of
-  `Prepare and Execute tasks`, before the task run completes them.
+  mission's tasks are derived by `Prepare tasks`, or by the lines of `Prepare and Execute tasks`,
+  before the task run completes them.
 - **finish**: `Finish mission`, one `claude` line.
 
 A page filling **derive tasks** thus lists
@@ -1699,7 +1772,9 @@ Every run is the bundled `runner.py`, started with `python3` as the run terminal
 the project root. A recipe's run is its `chain` command, and so is the Settings window's guideline
 run, a chain of its one interactive line (see Task assignment guideline above), **Execute
 tasks** starts its `loop` command, the task run (see The task run below), and **Auto-assign** its
-`assign` command, auto-assign's check (see Auto-assign above). A line sent to Claude Desktop never reaches it: a variant of that one line is no
+`assign` command, auto-assign's check (see Auto-assign above). **Prepare and Execute tasks** starts
+its `chain` command and then, each as a runner of its own, `assign` and `loop`, one after the other
+(see Prepare and Execute tasks above). A line sent to Claude Desktop never reaches it: a variant of that one line is no
 run at all, and a chain ending in one hands the runner its earlier lines alone (see Sending an
 action to Claude Desktop below). It composes the chain into one script and runs it in one shell session, using
 the shell `$SHELL` names as an interactive shell (so it reads `~/.zshrc` or `~/.bashrc`), or
@@ -1728,14 +1803,17 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
 harness (`claude`, `antigravity`, or `codex`), its model, its effort, and the source that gave
 them (`pick`, `auto-assign`, or `default`). The one `--default` group hands the harness, model, and
 effort every other task takes. A harness or source not among those, a blank model or effort, a
-title handed twice, or a second `--default` is refused before anything runs. Before each task the
+title handed twice, or a second `--default` is refused before anything runs. Each `--notice` hands
+one line the run prints in its end, beneath the number of tasks completed, in the order handed, as
+the extension hands the notice that the Auto-assign step of `Prepare and Execute tasks` was skipped
+(see Prepare and Execute tasks above). Before each task the
 run re-reads the top `##` heading of the mission's `TASKS_TODO.md` and prints the task with the
 assignment it takes, such as `Assignment: claude, opus, xhigh (by pick)`: a title among the handed
 ones takes its own, any other title, such as a task submitted or split while the run is on, takes
@@ -1898,14 +1976,16 @@ as the option `--close-when-finished` of its `chain`, `loop`, and `assign` comma
 The runner's `chain` command takes the option `--finished-file FILE`, which the extension passes
 when it runs a chain's earlier lines ahead of a last line it sends to Claude Desktop (see A chain
 ending in Claude Desktop below), naming a file `finished` in a directory of its own, made afresh
-under the system's temporary directory with a name opening `gurita-desktop-`. When the chain ran
+under the system's temporary directory with a name opening `gurita-desktop-`, and when it runs the
+lines of `Prepare and Execute tasks` ahead of its Auto-assign step and its task run (see Prepare and
+Execute tasks above), in a directory whose name opens `gurita-chain-`. When the chain ran
 all its lines, the runner writes FILE, empty, once its shell has exited, before it prints its
 report and before any wait for a keypress, with or without `--close-when-finished`, so the
 extension learns the lines finished without waiting for the terminal to close. A chain that
 stopped or ended early writes nothing, and without the option no file is written. A file that
 cannot be written is reported in one line beneath the report,
 `The finished file <FILE> could not be written: <reason>`, and the extension, finding no file,
-sends nothing. No other run is passed the option; an Auto-assign run's result file, which its
+sends nothing and starts nothing more. No other run is passed the option; an Auto-assign run's result file, which its
 `assign` command takes as `--result-file`, is looked for in the same way, while the run goes and
 once more when its terminal closes (see Auto-assign above).
 

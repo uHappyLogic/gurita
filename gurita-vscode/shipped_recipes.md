@@ -12,7 +12,7 @@ A `Description:` line beside it, once for the whole recipe, gives the one line o
 
 ## Recipes
 
-Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Execute tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment.
+Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Execute tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment. `Prepare and Execute tasks` holds its two headless lines alone: once they all finished, the extension runs Auto-assign, skipped while no `task_assignment_guideline.md` stands, and then the task run.
 
 On Antigravity:
 Run every line from the project root: `agy` uses the working directory as its workspace, so no `--add-dir` is needed.
@@ -53,20 +53,10 @@ claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions
 
 ### Prepare and Execute tasks
 Stage: derive tasks
-Description: Record every standing recommendation, derive the task list, then complete every task one by one.
-
-#### Normal difficulty
+Description: Record every standing recommendation, derive the task list, auto-assign the tasks, then complete every task one by one.
 ```
 claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
 claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive
-```
-
-#### Critical tasks
-```
-claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
-claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive
 ```
 
 ### Execute tasks

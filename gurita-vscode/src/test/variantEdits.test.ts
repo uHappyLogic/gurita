@@ -607,12 +607,8 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'Approve all standing recommendations and review again/default/3 interactive headless+interactive',
     'Prepare tasks/default/0 headless headless',
     'Prepare tasks/default/1 headless headless+interactive',
-    'Prepare and Execute tasks/Normal difficulty/0 headless headless',
-    'Prepare and Execute tasks/Normal difficulty/1 headless headless',
-    'Prepare and Execute tasks/Normal difficulty/2 interactive headless+interactive',
-    'Prepare and Execute tasks/Critical tasks/0 headless headless',
-    'Prepare and Execute tasks/Critical tasks/1 headless headless',
-    'Prepare and Execute tasks/Critical tasks/2 interactive headless+interactive',
+    'Prepare and Execute tasks/default/0 headless headless',
+    'Prepare and Execute tasks/default/1 headless headless+interactive',
     'Finish mission/default/0 headless headless+interactive',
     'discuss-open-question/default/0 interactive headless+interactive',
     'discuss-mission-goal/default/0 interactive headless+interactive',
@@ -675,7 +671,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     const before = fs.readFileSync(file, 'utf8');
     refused(() => replaceLineHarness(file, shipped, 'First run', shippedDefault, 0, 'claude', claude, 'interactive'), /cannot be made interactive: only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 1, 'codex', codex, 'interactive'),
+      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', shippedDefault, 0, 'codex', codex, 'interactive'),
       /cannot be made interactive: only a variant's last line can/,
     );
     refused(() => replaceLineHarness(file, shipped, 'Prepare tasks', shippedDefault, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
@@ -728,8 +724,7 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'First run/default/3',
     'Approve all standing recommendations and review again/default/3',
     'Prepare tasks/default/1',
-    'Prepare and Execute tasks/Normal difficulty/2',
-    'Prepare and Execute tasks/Critical tasks/2',
+    'Prepare and Execute tasks/default/1',
     'Finish mission/default/0',
     'discuss-open-question/default/0',
     'discuss-mission-goal/default/0',
@@ -774,7 +769,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
         variant.editors.flatMap((editor, index) => (editor?.harnesses?.includes('claude-desktop') ? [`${recipe.name}/${variant.name}/${index}`] : [])),
       ),
     );
-  assert.strictEqual(offered(true).length, 15, "offered, the last lines of the five chains' variants and of the ten one-line variants offer it");
+  assert.strictEqual(offered(true).length, 14, "offered, the last lines of the four chains' variants and of the ten one-line variants offer it");
   assert.deepStrictEqual(offered(false), [], 'not offered, no line editor offers it');
   const finish = settingsRecipes(shipped, store, '/home/x/.gurita/variants.json', [], false).find((recipe) => recipe.name === 'Finish mission');
   assert.deepStrictEqual(
@@ -817,7 +812,7 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
     const before = fs.readFileSync(file, 'utf8');
     refused(() => replaceLineHarness(file, shipped, 'First run', { name: 'default', origin: 'shipped' }, 2, 'claude-desktop', none), /only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 1, 'claude-desktop', none),
+      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none),
       /only a variant's last line can/,
     );
     refused(() => replaceLineHarness(file, shipped, 'Prepare tasks', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none), /only a variant's last line can/);
@@ -859,7 +854,7 @@ test("a Claude Desktop pick on a chain's last line stores the chain as a custom 
     // A Desktop pick of a headless form is still refused on a chain's last line.
     const before = fs.readFileSync(file, 'utf8');
     refused(
-      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', { name: 'Normal difficulty', origin: 'shipped' }, 2, 'claude-desktop', none, 'headless'),
+      () => replaceLineHarness(file, shipped, 'Prepare and Execute tasks', { name: 'default', origin: 'shipped' }, 1, 'claude-desktop', none, 'headless'),
       /Claude Desktop takes the interactive form alone/,
     );
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');

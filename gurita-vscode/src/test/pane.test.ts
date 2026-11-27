@@ -7,7 +7,9 @@ import * as path from 'node:path';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
-import { NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
+import { AUTO_ASSIGN_SKIPPED, NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
+import { buildLine } from '../placeholders';
+import { parseShippedRecipes } from '../recipes';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
@@ -3626,6 +3628,325 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
   } finally {
     workspaceState.delete(SAVED_PICKS_KEY);
     workspaceState.delete(KEPT_RESULTS_KEY);
+    process.env.HOME = home;
+  }
+});
+
+const PREPARE_MISSION = 'pkg/mission_prepare_execute/';
+
+/** The lines of the one variant of `Prepare and Execute tasks` the shipped file `file` holds, as written. */
+function prepareAndExecuteLines(file: string): string[] {
+  const recipe = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file).find((each) => each.name === 'Prepare and Execute tasks');
+  assert.ok(recipe !== undefined && recipe.variants.length === 1);
+  return recipe.variants[0].lines;
+}
+
+/** The values every `--title` option of a runner's argument list hands, in order. */
+function titlesHanded(args: readonly string[]): string[] {
+  return args.flatMap((arg, index) => (arg === '--title' ? [args[index + 1]] : []));
+}
+
+test("Prepare and Execute tasks runs its two headless lines as a chain with a finished file, then, once it stands, Auto-assign as a further runner and the task run as Execute tasks would, each following the one before: skipped with its notice while no guideline stands, stopping before the task run when the step took nothing, and going on when it took all or some", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(PREPARE_MISSION);
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${PREPARE_MISSION}`);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    const shipped = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', shipped);
+    packaged.set('bundled/assign_prompt.md', path.join(__dirname, '..', '..', 'assign_prompt.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    const RUNNER = context.asAbsolutePath('runner.py');
+    const titles = Object.keys(AUTO_BRIEFS);
+    const chainLines = prepareAndExecuteLines(shipped).map((line) => buildLine(line, { path: PREPARE_MISSION }));
+
+    /** Closes `terminal`, as the person or the runner's own exit does. */
+    const close = (terminal: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    /** Waits until a terminal beyond the first `count` is created, and returns it. */
+    const next = async (count: number): Promise<StubTerminal> => {
+      for (let attempt = 0; attempt < 400 && created.length === count; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.strictEqual(created.length, count + 1, 'one further runner is started');
+      return created[count];
+    };
+    /** Waits long past the finished file's poll, and asserts no terminal beyond the first `count` was created. */
+    const none = async (count: number, why: string): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      assert.strictEqual(created.length, count, why);
+    };
+    /** The commit the mission stands on before its tasks are derived. */
+    const head = (): string => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    let base = head();
+    /** The project put back on `base`, as before a derive, and the mission's page drawn filling derive tasks. */
+    const reset = async (): Promise<Record<string, unknown>> => {
+      git(root, 'reset', '-q', '--hard', base);
+      const page = await pageAfter({ type: 'refresh' }, PREPARE_MISSION);
+      assert.strictEqual(page.step, 'derive');
+      return page;
+    };
+    /**
+     * Clicks Prepare and Execute tasks and returns the chain's terminal and its finished file, the
+     * runner's `chain` handed the two lines after `--finished-file`, then derives the tasks as its
+     * lines would, the session's live read left as it was so they are read afresh from disk.
+     */
+    const click = (): { chain: StubTerminal; file: string } => {
+      const before = created.length;
+      notifications.length = 0;
+      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Prepare and Execute tasks', variant: 'default' });
+      assert.strictEqual(created.length, before + 1, 'a click starts one runner, the chain alone');
+      const chain = created[before];
+      assert.strictEqual(chain.name, `Gurita: Prepare and Execute tasks (${PREPARE_MISSION})`);
+      assert.strictEqual(chain.cwd, root);
+      assert.deepStrictEqual(chain.args.slice(0, 4), [RUNNER, 'chain', '--close-when-finished', '--finished-file']);
+      assert.strictEqual(chain.args[5], '--');
+      assert.deepStrictEqual(chain.args.slice(6), chainLines, 'the runner is handed the two headless lines alone, as a chain');
+      assert.strictEqual(chainLines.length, 2);
+      assert.deepStrictEqual(chain.env, { GURITA_PATH: PREPARE_MISSION });
+      const file = chain.args[4];
+      assert.strictEqual(path.basename(file), 'finished');
+      assert.ok(path.basename(path.dirname(file)).startsWith('gurita-chain-') && !file.startsWith(root), 'in a directory of its own outside the project');
+      assert.ok(runs.runningMissions().includes(PREPARE_MISSION));
+      writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
+      return { chain, file };
+    };
+    const loopArgs = (tasks: string[][], extra: string[] = []): string[] => [
+      RUNNER,
+      'loop',
+      '--close-when-finished',
+      '--mission',
+      PREPARE_MISSION,
+      ...tasks.flatMap((each) => ['--task', ...each]),
+      '--default', 'claude', 'opus', 'high',
+      ...extra,
+    ];
+    const outcomeOf = async (from: number, check: (outcome: Record<string, unknown>) => boolean): Promise<unknown> =>
+      (await pageWhere(PREPARE_MISSION, from, (page) => {
+        const outcome = (page.autoAssign as { outcome?: Record<string, unknown> }).outcome;
+        return outcome !== undefined && check(outcome);
+      })).autoAssign;
+
+    // The page lists the recipe on its one variant, posted as ending in the task run.
+    const page = await reset();
+    const listed = (page.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: unknown[] }[] }).recipes.find(
+      (entry) => entry.name === 'Prepare and Execute tasks',
+    );
+    assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'default', own: false }]]);
+    assert.deepStrictEqual(page.autoAssign, { guideline: false });
+
+    // No guideline stands: the step is skipped and the task run starts at once, handed the notice for its end, the page saying so too.
+    let from = openWindow(PREPARE_MISSION).posts.length;
+    let count = created.length;
+    let { chain, file } = click();
+    fs.writeFileSync(file, '');
+    let loop = await next(count + 1);
+    assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`, 'started as the Execute tasks button starts the task run, with no Auto-assign run before it');
+    assert.strictEqual(loop.cwd, root);
+    assert.deepStrictEqual(
+      loop.args,
+      loopArgs(titles.map((title) => [title, 'claude', 'opus', 'high', 'default']), ['--notice', AUTO_ASSIGN_SKIPPED]),
+      'each task the chain derived, read afresh, on the default, and the notice the run prints in its end',
+    );
+    assert.strictEqual(AUTO_ASSIGN_SKIPPED, 'The Auto-assign step was skipped because no task_assignment_guideline.md stands in the project root.');
+    assert.deepStrictEqual(loop.env, {}, 'every value on its command line, none in its environment');
+    assert.deepStrictEqual(await outcomeOf(from, (outcome) => outcome.skipped !== undefined), {
+      guideline: false,
+      outcome: { taken: 0, total: 3, left: [], skipped: AUTO_ASSIGN_SKIPPED },
+    }, 'the mission page says the step was skipped because no guideline stands');
+    assert.strictEqual(fs.existsSync(path.dirname(file)), false, "the finished file's directory is removed once read");
+    assert.ok(runs.runningMissions().includes(PREPARE_MISSION), 'the task run holds the mission');
+    close(chain);
+    assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "the chain's terminal closing later leaves the task run holding it");
+    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Prepare and Execute tasks', variant: 'default' });
+    assert.strictEqual(created.length, count + 2, 'a click while the task run goes starts nothing');
+    close(loop);
+    assert.ok(!runs.runningMissions().includes(PREPARE_MISSION));
+    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+
+    // A chain that stopped, its finished file never written, leads to nothing more.
+    await reset();
+    count = created.length;
+    ({ chain } = click());
+    close(chain);
+    await none(count + 1, 'a chain that stopped starts no Auto-assign and no task run');
+
+    // The guideline stands and the step takes every task: Auto-assign starts as soon as the finished file stands, while the chain's terminal still stands, then the task run on the results it kept.
+    git(root, 'reset', '-q', '--hard', base);
+    fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Add the task assignment guideline');
+    base = head();
+    await reset();
+    count = created.length;
+    ({ chain, file } = click());
+    fs.writeFileSync(file, '');
+    let assign = await next(count + 1);
+    assert.strictEqual(assign.name, `Gurita: Auto-assign (${PREPARE_MISSION})`);
+    assert.strictEqual(assign.cwd, root);
+    assert.deepStrictEqual(assign.args.slice(0, 5), [RUNNER, 'assign', '--close-when-finished', '--line', assign.args[4]]);
+    assert.ok(assign.args[4].startsWith('claude -p '), "its line composed on the Auto-assign run's values, the default while none is set");
+    assert.deepStrictEqual(titlesHanded(assign.args), titles, 'handed the tasks the chain derived, read afresh from the task list');
+    assert.deepStrictEqual(assign.env, {});
+    const result = assign.args[assign.args.length - 1];
+    assert.strictEqual(path.basename(result), 'result.json');
+    close(chain);
+    assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "Auto-assign's run took the mission's note over from the chain");
+    from = openWindow(PREPARE_MISSION).posts.length;
+    fs.writeFileSync(result, assignResult([
+      ['Parse The Input', 'claude', 'fable', 'xhigh'],
+      ['Write The Docs', 'codex', 'gpt-6-luna', 'high'],
+      ['Ship It', 'claude', 'sonnet', 'medium'],
+    ], []));
+    loop = await next(count + 2);
+    assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`);
+    assert.deepStrictEqual(loop.args, loopArgs([
+      ['Parse The Input', 'claude', 'fable', 'xhigh', 'auto-assign'],
+      ['Write The Docs', 'codex', 'gpt-6-luna', 'high', 'auto-assign'],
+      ['Ship It', 'claude', 'sonnet', 'medium', 'auto-assign'],
+    ]), 'the task run is handed each kept result, and no notice');
+    assert.deepStrictEqual(await outcomeOf(from, (outcome) => outcome.taken === 3), { guideline: true, outcome: { taken: 3, total: 3, left: [] } });
+    close(assign);
+    assert.ok(runs.runningMissions().includes(PREPARE_MISSION), 'the task run holds the mission once the Auto-assign terminal closes');
+    close(loop);
+
+    // The step takes some: the chain goes on to the task run, each left task on its pick, an earlier kept result, or the default, the page naming them.
+    workspaceState.delete(KEPT_RESULTS_KEY);
+    await savePick(
+      context.workspaceState,
+      PREPARE_MISSION,
+      makeSavedPick({ title: 'Write The Docs', brief: AUTO_BRIEFS['Write The Docs'] }, { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, { harness: 'claude', model: 'opus', effort: 'high', source: 'default' }, new Date()),
+    );
+    await reset();
+    count = created.length;
+    ({ chain, file } = click());
+    fs.writeFileSync(file, '');
+    assign = await next(count + 1);
+    from = openWindow(PREPARE_MISSION).posts.length;
+    const leftInPart: [string, string][] = [
+      ['Write The Docs', 'its entry names the model "gpt-9", not in the model list of claude'],
+      ['Ship It', 'the print holds no entry for it'],
+    ];
+    fs.writeFileSync(assign.args[assign.args.length - 1], assignResult([['Parse The Input', 'claude', 'opus', 'xhigh']], leftInPart));
+    loop = await next(count + 2);
+    assert.deepStrictEqual(loop.args, loopArgs([
+      ['Parse The Input', 'claude', 'opus', 'xhigh', 'auto-assign'],
+      ['Write The Docs', 'codex', 'gpt-6-luna', 'high', 'pick'],
+      ['Ship It', 'claude', 'opus', 'high', 'default'],
+    ]), 'the taken task on its result, the left ones on their pick and the default');
+    assert.deepStrictEqual(await outcomeOf(from, (outcome) => outcome.taken === 1), {
+      guideline: true,
+      outcome: { taken: 1, total: 3, left: leftInPart.map(([title, reason]) => ({ title, reason })) },
+    }, 'the page names the tasks left and why');
+    assert.deepStrictEqual(notifications, []);
+    close(chain);
+    close(assign);
+    close(loop);
+
+    // The step takes nothing, its headless line failing: the chain stops before the task run, saying so.
+    await reset();
+    count = created.length;
+    ({ chain, file } = click());
+    fs.writeFileSync(file, '');
+    assign = await next(count + 1);
+    from = openWindow(PREPARE_MISSION).posts.length;
+    const failure = 'the assigning line exited with status 1';
+    fs.writeFileSync(assign.args[assign.args.length - 1], assignResult([], titles.map((title): [string, string] => [title, failure]), failure));
+    assert.deepStrictEqual(await outcomeOf(from, (outcome) => outcome.failure === failure), {
+      guideline: true,
+      outcome: { taken: 0, total: 3, left: titles.map((title) => ({ title, reason: failure })), failure },
+    });
+    await none(count + 2, 'a step that took nothing starts no task run');
+    assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(PREPARE_MISSION, pane.STEP_TOOK_NOTHING)]);
+    close(chain);
+    close(assign);
+    assert.ok(!runs.runningMissions().includes(PREPARE_MISSION), 'nothing holds the mission once the Auto-assign terminal closes');
+
+    // The step takes nothing, its print holding no readable entry: the chain stops before the task run too.
+    await reset();
+    count = created.length;
+    ({ chain, file } = click());
+    fs.writeFileSync(file, '');
+    assign = await next(count + 1);
+    from = openWindow(PREPARE_MISSION).posts.length;
+    const unread = 'the print holds no entry for it';
+    fs.writeFileSync(assign.args[assign.args.length - 1], assignResult([], titles.map((title): [string, string] => [title, unread])));
+    assert.deepStrictEqual(await outcomeOf(from, (outcome) => outcome.taken === 0 && outcome.failure === undefined), {
+      guideline: true,
+      outcome: { taken: 0, total: 3, left: titles.map((title) => ({ title, reason: unread })) },
+    });
+    await none(count + 2, 'a print holding no readable entry starts no task run');
+    assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(PREPARE_MISSION, pane.STEP_TOOK_NOTHING)]);
+    close(chain);
+    close(assign);
+    assert.strictEqual(
+      execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }),
+      '',
+      "nothing is written into the project's tree",
+    );
+  } finally {
+    workspaceState.delete(SAVED_PICKS_KEY);
+    workspaceState.delete(KEPT_RESULTS_KEY);
+    process.env.HOME = home;
+  }
+});
+
+test("a variant of the person's own joining Prepare and Execute tasks by its heading runs its lines as a chain alone, with no finished file, no Auto-assign step, and no task run", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const mission = 'pkg/mission_prepare_own/';
+    const root = project(mission);
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${mission}`);
+    fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Add the task assignment guideline');
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    const shipped = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+    const lines = prepareAndExecuteLines(shipped);
+    fs.writeFileSync(path.join(files, 'recipes.md'), `### Prepare and Execute tasks\n#### Mine\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', shipped);
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const RUNNER = context.asAbsolutePath('runner.py');
+    await pageAfter({ type: 'refresh' }, mission);
+    const selected = await pageAfter({ type: 'selectVariant', mission, recipe: 'Prepare and Execute tasks', variant: 'Mine' }, mission);
+    const entry = (selected.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: { name: string }[]; selected: number }[] }).recipes.find(
+      (each) => each.name === 'Prepare and Execute tasks',
+    );
+    assert.deepStrictEqual([entry?.kind, entry?.endsInTaskRun, entry?.variants[entry.selected].name], ['runnable', undefined, 'Mine']);
+    const count = created.length;
+    send({ type: 'runRecipe', mission, recipe: 'Prepare and Execute tasks', variant: 'Mine' });
+    assert.strictEqual(created.length, count + 1);
+    const chain = created[count];
+    assert.deepStrictEqual(chain.args.slice(0, 4), [RUNNER, 'chain', '--close-when-finished', '--'], 'run as a chain with no finished file');
+    writeTasks(root, mission, AUTO_BRIEFS);
+    for (const listener of [...closeListeners]) {
+      listener(chain);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    assert.strictEqual(created.length, count + 1, 'nothing follows its lines');
+  } finally {
     process.env.HOME = home;
   }
 });

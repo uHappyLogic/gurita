@@ -56,9 +56,15 @@ export interface FinishedSignal {
   remove(): void;
 }
 
-/** A new finished signal, its directory made under the system's temporary directory and its file not yet written. */
-export function finishedSignal(): FinishedSignal {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-desktop-'));
+/** The name a finished signal's directory opens with for a chain ending in Claude Desktop. */
+export const DESKTOP_SIGNAL_PREFIX = 'gurita-desktop-';
+
+/**
+ * A new finished signal, its directory made under the system's temporary directory with a name
+ * opening `prefix`, `gurita-desktop-` unless another is given, and its file not yet written.
+ */
+export function finishedSignal(prefix = DESKTOP_SIGNAL_PREFIX): FinishedSignal {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const file = path.join(directory, 'finished');
   return {
     file,

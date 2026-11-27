@@ -203,8 +203,7 @@ test("every shipped chain's last line, set to go to Claude Desktop, goes to it w
     '/gurita:recommend-all-open-questions --mission pkg/mission_alpha/',
     '/gurita:recommend-all-open-questions --mission pkg/mission_alpha/',
     '/gurita:derive-tasks --mission pkg/mission_alpha/',
-    '/gurita:complete-all-tasks --mission pkg/mission_alpha/',
-    '/gurita:complete-all-tasks --mission pkg/mission_alpha/',
+    '/gurita:derive-tasks --mission pkg/mission_alpha/',
   ]);
 });
 
@@ -222,4 +221,8 @@ test('a finished signal names a file in a fresh directory of its own, standing o
   const other = desktop.finishedSignal();
   assert.notStrictEqual(other.file, signal.file, 'each signal has a file of its own');
   other.remove();
+  const chain = desktop.finishedSignal('gurita-chain-');
+  assert.ok(path.basename(path.dirname(chain.file)).startsWith('gurita-chain-'), 'a signal given another prefix names its directory with it');
+  assert.strictEqual(path.basename(chain.file), 'finished');
+  chain.remove();
 });

@@ -27,7 +27,9 @@ import {
   STAGE_NAMES,
   stageRecipes,
   TASK_RUN_RECIPE,
+  PREPARE_AND_EXECUTE_RECIPE,
   Variant,
+  endsInTaskRun,
   isTaskRun,
   variantOrigin,
 } from '../recipes';
@@ -695,19 +697,116 @@ test('a mission page draws the task run as an entry of its own kind, its dropdow
   );
 });
 
-test('Prepare and Execute tasks declares derive tasks, each variant the two Prepare tasks lines followed by its complete-all-tasks line', () => {
-  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
-  const recipe = byName(recipes, 'Prepare and Execute tasks');
+test('Prepare and Execute tasks declares derive tasks and holds one variant, default, its two headless Prepare tasks lines and no interactive line, which ends in the task run', () => {
+  const text = fs.readFileSync(SHIPPED_RECIPES, 'utf8');
+  const recipes = parseShippedRecipes(text, SHIPPED_RECIPES);
+  const recipe = byName(recipes, PREPARE_AND_EXECUTE_RECIPE);
+  assert.strictEqual(recipe.group, 'shipped');
   assert.strictEqual(recipe.stage, 'derive');
+  assert.strictEqual(
+    recipe.description,
+    'Record every standing recommendation, derive the task list, auto-assign the tasks, then complete every task one by one.',
+  );
   const prepare = byName(recipes, 'Prepare tasks').variants[0].lines;
   assert.strictEqual(prepare.length, 2);
   assert.deepStrictEqual(
-    recipe.variants.map((variant) => [variant.name, variant.lines]),
-    [
-      ['Normal difficulty', [...prepare, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']],
-      ['Critical tasks', [...prepare, 'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive']],
-    ],
+    recipe.variants.map((variant) => [variant.name, variant.lines, variantOrigin(variant)]),
+    [['default', prepare, 'shipped']],
+    'the two variants became one, default, holding the answer sweep and derive-tasks as Prepare tasks does',
   );
+  assert.ok(recipe.variants[0].lines.every((line) => isHeadless(line)), 'both lines are headless');
+  assert.ok(!recipe.variants[0].lines.some((line) => line.includes('# interactive') || line.includes('complete-all-tasks')), 'its interactive complete-all-tasks line is gone');
+  const block = text.slice(text.indexOf(`### ${PREPARE_AND_EXECUTE_RECIPE}\n`), text.indexOf('\n### ', text.indexOf(`### ${PREPARE_AND_EXECUTE_RECIPE}\n`) + 1));
+  assert.ok(!block.includes('####'), `the recipe holds no #### sub-heading: ${block}`);
+  assert.ok(!recipes.some((each) => each.variants.some((variant) => variant.name === 'Normal difficulty' || variant.name === 'Critical tasks')), 'no shipped recipe holds the retired variants');
+  assert.ok(endsInTaskRun(recipe, recipe.variants[0]), 'its one variant ends in the task run');
+  assert.ok(!isTaskRun(recipe, recipe.variants[0]), 'and is no task run itself, running its lines first');
+  assert.ok(
+    recipes.every((each) => each.name === PREPARE_AND_EXECUTE_RECIPE || each.variants.every((variant) => !endsInTaskRun(each, variant))),
+    'no other shipped recipe ends in the task run, Prepare tasks with the same two lines included',
+  );
+  assert.deepStrictEqual(
+    pageRecipes(stageRecipes(recipes, 'derive'), ['path']).map((entry) => [entry.kind, entry.name, entry.kind === 'runnable' ? entry.endsInTaskRun : undefined]),
+    [
+      ['runnable', 'Approve all standing recommendations and review again', undefined],
+      ['runnable', 'Prepare tasks', undefined],
+      ['runnable', PREPARE_AND_EXECUTE_RECIPE, true],
+    ],
+    'a page filling derive tasks is posted Prepare and Execute tasks as a runnable entry marked as ending in the task run, and nothing else so marked',
+  );
+  const entry = pageRecipes(stageRecipes(recipes, 'derive'), ['path'])[2];
+  assert.deepStrictEqual(entry, {
+    kind: 'runnable',
+    name: PREPARE_AND_EXECUTE_RECIPE,
+    group: 'shipped',
+    description: recipe.description,
+    lines: prepare,
+    endsInTaskRun: true,
+    variants: [{ name: 'default', own: false }],
+    selected: 0,
+  });
+  assert.deepStrictEqual(
+    pageRecipes(stageRecipes(recipes, 'derive'), ['path'], new Map([[PREPARE_AND_EXECUTE_RECIPE, 'Critical tasks']]))[2].variants,
+    [{ name: 'default', own: false }],
+    'a selection remembered under a retired variant name stands on default',
+  );
+});
+
+test('only the shipped Prepare and Execute tasks variant ends in the task run, never a project, own, or stored variant of it, a rename\'s copy included, nor a recipe of the person\'s own holding its lines', () => {
+  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const lines = byName(recipes, PREPARE_AND_EXECUTE_RECIPE).variants[0].lines;
+  const fence = `\`\`\`\n${lines.join('\n')}\n\`\`\`\n`;
+  const project = parseProjectRecipes(`### ${PREPARE_AND_EXECUTE_RECIPE}\n#### Project chain\n${fence}`, '/p/gurita_recipes.md');
+  const ownList = parseOwnRecipes(`### ${PREPARE_AND_EXECUTE_RECIPE}\n#### Mine\n${fence}\n### My prepare and execute\nStage: derive tasks\n${fence}`, OWN);
+  const merged = mergeRecipes(recipes, ownList, project);
+  const joined = byName(merged, PREPARE_AND_EXECUTE_RECIPE);
+  assert.deepStrictEqual(
+    joined.variants.map((variant) => [variant.name, variantOrigin(variant), endsInTaskRun(joined, variant)]),
+    [
+      ['default', 'shipped', true],
+      ['Project chain', 'project', false],
+      ['Mine', 'own', false],
+    ],
+    "a project or own variant joining the recipe by its heading, its very lines included, gets no Auto-assign step and no task run",
+  );
+  const mine = byName(merged, 'My prepare and execute');
+  assert.strictEqual(mine.group, 'own');
+  assert.ok(!endsInTaskRun(mine, mine.variants[0]), "a recipe of the person's own holding the same lines is a chain alone");
+  const file = '/home/someone/.gurita/variants.json';
+  const store = parseVariantStore(
+    JSON.stringify({
+      variants: [
+        { recipe: PREPARE_AND_EXECUTE_RECIPE, name: 'Renamed', lines, copies: { name: 'default', origin: 'shipped' } },
+        { recipe: PREPARE_AND_EXECUTE_RECIPE, name: 'custom 1', lines, from: { name: 'default', origin: 'shipped' } },
+        { recipe: PREPARE_AND_EXECUTE_RECIPE, name: 'Old copy', lines: [...lines, 'claude "/gurita:complete-all-tasks --mission <path>"; # interactive'], copies: { name: 'Normal difficulty', origin: 'shipped' } },
+      ],
+    }),
+    file,
+  );
+  const overlaid = byName(overlayVariantStore(merged, store, file), PREPARE_AND_EXECUTE_RECIPE);
+  assert.deepStrictEqual(
+    overlaid.variants.map((variant) => [variant.name, variantOrigin(variant), endsInTaskRun(overlaid, variant)]),
+    [
+      ['Renamed', 'stored', false],
+      ['Project chain', 'project', false],
+      ['Mine', 'own', false],
+      ['custom 1', 'stored', false],
+      ['Old copy', 'stored', false],
+    ],
+    'every stored variant of it, a rename\'s copy, a custom N, and a copy of a retired variant alike, runs its lines as a chain alone',
+  );
+  const page = (remembered: string) =>
+    pageRecipes(stageRecipes(merged, 'derive'), ['path'], new Map([[PREPARE_AND_EXECUTE_RECIPE, remembered]])).find((entry) => entry.name === PREPARE_AND_EXECUTE_RECIPE);
+  for (const name of ['Project chain', 'Mine']) {
+    const drawn = page(name);
+    assert.ok(drawn?.kind === 'runnable' && !('endsInTaskRun' in drawn), `${name} is posted as a runnable entry with no mark`);
+  }
+  const shippedEntry = page('default');
+  assert.ok(shippedEntry?.kind === 'runnable' && shippedEntry.endsInTaskRun === true, 'the shipped variant is posted marked');
+  const lookalike = parseShippedRecipes(`## Recipes\n\n### Prepare tasks\n${fence}`, SHIPPED);
+  assert.ok(!endsInTaskRun(lookalike[0], lookalike[0].variants[0]), "a shipped recipe of another name is none, whatever it holds");
+  const empty = parseShippedRecipes(`## Recipes\n\n### ${PREPARE_AND_EXECUTE_RECIPE}\nStage: derive tasks\n`, SHIPPED);
+  assert.ok(!endsInTaskRun(empty[0], empty[0].variants[0]), 'nor a shipped variant of no line');
 });
 
 test('First run, Prepare tasks, and Finish mission are each one block with no `####`, Approve all standing recommendations and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped variant holds a line run on Antigravity or Codex', () => {

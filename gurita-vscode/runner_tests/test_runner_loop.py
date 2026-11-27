@@ -692,6 +692,30 @@ def test_an_empty_task_list_ends_the_run_at_once(runner, capsys, monkeypatch, mi
     assert out == "\nLoop finished: no task remains\nTasks completed: 0\n"
 
 
+SKIPPED = "The Auto-assign step was skipped because no task_assignment_guideline.md stands in the project root."
+
+
+def test_each_notice_handed_is_printed_in_the_run_s_end_in_the_order_handed(runner, capsys, monkeypatch, mission, chosen_ids):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [True])
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, [*DEFAULT, "--notice", SKIPPED, "--notice", "A second notice."])
+    assert status == 0
+    assert sessions.titles == ["Add the Parser"]
+    assert out.endswith(f"\nLoop finished: no task remains\nTasks completed: 1\n{SKIPPED}\nA second notice.\n")
+    assert out.count(SKIPPED) == 1, "printed in the end alone"
+
+
+def test_a_notice_is_printed_in_the_end_of_a_run_that_stopped_too(runner, capsys, monkeypatch, mission):
+    (mission / "TASKS_TODO.md").write_text(task_list("Add the Parser"), encoding="utf-8")
+    sessions = Sessions(runner, mission, [])
+    monkeypatch.setattr(runner, "run_task_session", sessions)
+    status, out, _ = run_loop(runner, capsys, mission, ["--notice", SKIPPED])
+    assert status == 1
+    assert sessions.calls == []
+    assert out.endswith(f"\nLoop stopped before running task: Add the Parser\nIt has no assignment.\nTasks completed: 0\n{SKIPPED}\n")
+
+
 def test_an_unreadable_task_list_stops_the_run(runner, capsys, monkeypatch, mission):
     sessions = Sessions(runner, mission, [])
     monkeypatch.setattr(runner, "run_task_session", sessions)

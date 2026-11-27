@@ -692,6 +692,42 @@ test('Execute tasks posted as the task run is drawn as a recipe button on defaul
   assert.strictEqual(named(page, 'Execute tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
 });
 
+test('Prepare and Execute tasks posted as ending in the task run is drawn as any recipe button, its hover text its lines followed by what follows them, and a click posting its variant', () => {
+  const page = loadPage();
+  const lines = [
+    'claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;',
+    'claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;',
+  ];
+  const description = 'Record every standing recommendation, derive the task list, auto-assign the tasks, then complete every task one by one.';
+  const entry = (marked: boolean, running: string[] = []) =>
+    pageOf(
+      mission(ALPHA, 'Alpha', {
+        step: 'derive',
+        recipes: {
+          state: 'read',
+          recipes: [{ ...(runnable('Prepare and Execute tasks', 'shipped', lines) as object), description, ...(marked ? { endsInTaskRun: true } : {}) }],
+        },
+      }),
+      running,
+    );
+  page.send(entry(true));
+  const button = named(page, 'Prepare and Execute tasks');
+  assert.deepStrictEqual(recipeParts(button), ['Prepare and Execute tasks', 'default']);
+  assert.ok(button.has('recipe'));
+  assert.strictEqual(
+    button.title,
+    `${lines.join('\n')}\nThen, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows`,
+    'its hover text shows its lines and says what follows them',
+  );
+  const before = page.posted.length;
+  button.click();
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Prepare and Execute tasks', variant: 'default' }], 'a click posts its variant as any button does');
+  page.send(entry(false));
+  assert.strictEqual(named(page, 'Prepare and Execute tasks').title, lines.join('\n'), 'a variant posted with no mark shows its lines alone');
+  page.send(entry(true, [ALPHA]));
+  assert.strictEqual(named(page, 'Prepare and Execute tasks').disabled, true, 'drawn disabled while a run of the mission goes');
+});
+
 test('no dropdown stands beside a fixed-name button posted with nothing, and the recipe dropdowns stay enabled while a run goes', () => {
   const page = loadPage();
   page.send(alphaPage([ALPHA]));
@@ -2347,6 +2383,24 @@ test("the notice of the last Auto-assign run's outcome stands beneath the Remain
   assert.ok(outcomeNotice(page) !== undefined, 'drawn above "No task remains." too');
   named(page, 'Open questions').click();
   assert.strictEqual(outcomeNotice(page), undefined, 'the notice belongs to the Tasks pane alone');
+});
+
+test("the notice of a chain's Auto-assign step skipped for want of a guideline says so beneath the Remaining tasks heading, with no task left listed", () => {
+  const page = loadPage();
+  const skipped = 'The Auto-assign step was skipped because no task_assignment_guideline.md stands in the project root.';
+  page.send(autoAssignPage({ guideline: false, outcome: { taken: 0, total: 3, left: [], skipped } }, [ALPHA], AUTO_REMAINING));
+  const notice = outcomeNotice(page) as FakeElement;
+  assert.ok(notice !== undefined && notice.has('notice'));
+  assert.deepStrictEqual(outcomeLines(notice), [skipped], 'the notice the extension posts, drawn as text, and no left task');
+  const part = page.root.all().find((each) => each.has('remaining-tasks')) as FakeElement;
+  assert.deepStrictEqual(
+    (part.children as FakeElement[]).map((each) => (each.has('auto-assign-outcome') ? 'notice' : each.tagName)),
+    ['h3', 'notice', 'ol'],
+    'beneath the heading and above the tasks, while the task run goes too',
+  );
+  page.send(autoAssignPage({ guideline: false, outcome: { taken: 0, total: 1, left: [], skipped: '<b>Skipped</b>' } }, [], AUTO_REMAINING));
+  assert.deepStrictEqual(outcomeLines(outcomeNotice(page) as FakeElement), ['<b>Skipped</b>']);
+  assert.ok(!(outcomeNotice(page) as FakeElement).all().some((each) => each.tagName === 'b'), 'no markup is drawn');
 });
 
 test("the notice of the last Auto-assign run's outcome carries its stylesheet rules", () => {

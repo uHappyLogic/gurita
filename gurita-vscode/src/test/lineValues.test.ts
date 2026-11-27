@@ -722,7 +722,7 @@ test('every shipped line whose harness can be picked is rewritten to its other f
       counts[form]++;
     }
   }
-  assert.ok(counts.claude >= 19 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
+  assert.ok(counts.claude >= 17 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
   assert.ok(counts.headless >= 30 && counts.interactive >= 18, JSON.stringify(counts));
   assert.strictEqual(
     rewriteForm(CLAUDE_INTERACTIVE_LINE, 'headless'),

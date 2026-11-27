@@ -92,6 +92,19 @@
 // every run is (`startTaskRun` in `runs.ts`), on its command line, so nothing the extension holds
 // is read after the start, a pick changed meanwhile counting for no running run, and no auto-assign
 // starts with it; a project or own variant joining that recipe runs its lines as a chain. A click on
+// `Prepare and Execute tasks` standing on its shipped variant, the one that ends in the task run
+// (`endsInTaskRun` in `recipes.ts`), runs its two headless lines as a chain with `--finished-file`
+// (`startChainThen` in `runs.ts`), and once that file stands, every line having finished, the
+// mission's remaining tasks are read afresh from its task list and Auto-assign's run starts as a
+// further runner process, as the Auto-assign button starts it, its result read and kept as that
+// button's is, then the task run as the `Execute tasks` button starts it, each run following the one
+// before it and taking the mission's note over, so the runner runs a chain, an assigning line, or a
+// task run, never two at once. While no `task_assignment_guideline.md` stands the step is skipped,
+// the task run starting at once, handed the notice saying so to print in its end, and the page's
+// notice of the last Auto-assign run saying so too; a step that took nothing stops the chain before
+// the task run, told in an error notification, and one that took only some goes on, its own end and
+// the page naming the tasks left. A chain that stopped leads to nothing more, and a project, own, or
+// stored variant of that recipe runs its lines as a chain alone. A click on
 // the Auto-assign button of a mission page's row of mission-wide actions, posted with the page as
 // enabled only while `task_assignment_guideline.md` stands in the project root, read afresh at every
 // answer, starts Auto-assign's run for that page's mission (`autoAssign.ts`): its one headless line
@@ -211,6 +224,7 @@ import {
   PageRecipe,
   PageVariantChoice,
   Recipe,
+  TASK_RUN_RECIPE,
   buttonRecipe,
   ownRecipesFile,
   pageRecipes,
@@ -245,7 +259,7 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startAssignRun, startTaskRun } from './runs';
+import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startAssignRun, startChainThen, startTaskRun } from './runs';
 import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
@@ -255,6 +269,7 @@ import { keepResult, makeSavedPick, removeSavedPick, savePick, savedPick, stored
 import { ASSIGN_PROMPT_FILE, HandedHarness, enabledHarnesses, fillAssignPrompt, readAssignPrompt } from './assignPrompt';
 import {
   AUTO_ASSIGN_ACTION,
+  AUTO_ASSIGN_SKIPPED,
   AutoAssignOutcome,
   LeftTask,
   NO_RESULT_FILE,
@@ -265,7 +280,10 @@ import {
   noResultOutcome,
   readAutoAssignResult,
   resultSignal,
+  skippedOutcome,
+  tookSomething,
 } from './autoAssign';
+import { RemainingTask, TASK_LIST_NAME, readTaskList } from './tasks';
 import { GUIDELINE_FILE } from './guidelinePrompt';
 import { guidelineStands } from './guidelineRun';
 import { readRunAssignment } from './runAssignments';
@@ -355,13 +373,15 @@ export type AssignmentPart =
  * What the last Auto-assign run of a mission gave, as its page draws it above the remaining tasks:
  * how many of the remaining tasks it was handed it took, each task it left as it was with the
  * reason, in the task list's order, and, when it took nothing for its line failing, its result file
- * not being in form, or its run writing none, why.
+ * not being in form, or its run writing none, why; or, for the Auto-assign step of a chain skipped
+ * because no guideline stands, the notice saying so, no task taken or left.
  */
 export interface PostedOutcome {
   taken: number;
   total: number;
   left: LeftTask[];
   failure?: string;
+  skipped?: string;
 }
 
 /**
@@ -1582,6 +1602,7 @@ function autoAssignPart(root: string, mission: string): AutoAssignPart {
             total: outcome.total,
             left: outcome.left.map((each) => ({ title: each.title, reason: each.reason })),
             ...(outcome.failure === undefined ? {} : { failure: outcome.failure }),
+            ...(outcome.skipped === undefined ? {} : { skipped: outcome.skipped }),
           },
         }),
   };
@@ -1679,9 +1700,10 @@ function postedEntry(win: MissionWindow, mission: unknown, recipe: string, varia
 /**
  * Starts the chain of the variant named `variant` of the recipe named `recipe`, as the latest
  * answer listed it, selected, on the page of the mission window `win`, for its mission, its path
- * its one value, or, when that variant is the task run, the task run of that mission
- * (`startMissionTaskRun`). A mission the window does not show, or a recipe or variant the latest
- * answer did not list so on its page, starts nothing.
+ * its one value; when that variant is the task run, the task run of that mission
+ * (`startMissionTaskRun`); and when it ends in the task run, its chain followed by Auto-assign and
+ * the task run (`startPrepareAndExecute`). A mission the window does not show, or a recipe or
+ * variant the latest answer did not list so on its page, starts nothing.
  */
 function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission: string, recipe: string, variant: unknown): void {
   const posted = postedFor(win, mission);
@@ -1691,6 +1713,8 @@ function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission
   }
   if (listed.kind === 'taskRun') {
     startMissionTaskRun(context, posted.root, posted.mission, listed.name);
+  } else if (listed.kind === 'runnable' && listed.endsInTaskRun === true) {
+    startPrepareAndExecute(context, posted.root, posted.mission, listed.name, listed.lines);
   } else if (listed.kind === 'runnable') {
     void startAction(context, posted.root, posted.mission, listed.name, listed.lines, { path: posted.mission });
   }
@@ -1721,13 +1745,116 @@ function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mis
     void vscode.window.showErrorMessage(taskRunNotStarted(mission, 'its task list could not be read.'));
     return;
   }
+  handTaskRun(context, root, mission, recipe, tasks.remaining);
+}
+
+/** The runner's option of `loop` carrying one line the task run prints in its end. */
+const TASK_RUN_NOTICE = '--notice';
+
+/**
+ * Hands the task run of the mission at `mission`, in the project at `root`, as the action `recipe`,
+ * every remaining task of `remaining` with its assignment resolved now, as its Remaining tasks row
+ * reads it, against the saved picks and kept auto-assign results `workspaceState` holds as it
+ * stands, the default, the harnesses' states, and their lists read afresh, and the mission's task
+ * commits the session's live read holds, with the default while it can be taken, and each line of
+ * `notices` for the run to print in its end (`--notice`), all on one runner `loop`'s command line
+ * (`taskRunHanding`, `taskRunArguments`), started unless a run other than the one of `follows`, the
+ * run it follows when given, holds the mission. Settings that cannot be read start nothing and are
+ * told in an error notification. Returns whether the run started.
+ */
+function handTaskRun(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  recipe: string,
+  remaining: readonly RemainingTask[],
+  follows?: vscode.Terminal,
+  notices: readonly string[] = [],
+): boolean {
   const settings = readAssignmentSettings(context, root);
   if (settings.state === 'failed') {
     void vscode.window.showErrorMessage(taskRunNotStarted(mission, `the assignments could not be read: ${settings.cause}`));
+    return false;
+  }
+  const facts = assignmentFacts(context, settings, current?.completions.get(mission));
+  const args = [...taskRunArguments(mission, taskRunHanding(mission, remaining, facts)), ...notices.flatMap((notice) => [TASK_RUN_NOTICE, notice])];
+  return startTaskRun(context, root, mission, recipe, args, follows);
+}
+
+/** The error notification a chain that ends in the task run shows when it cannot start, for the mission at `mission`, with the cause. */
+export function chainNotStarted(recipe: string, mission: string, cause: string): string {
+  return `${recipe} of ${mission} was not started: ${cause}`;
+}
+
+/** The cause a task run a chain's Auto-assign step should have led to was not started for, the step having taken nothing. */
+export const STEP_TOOK_NOTHING = 'its Auto-assign step took nothing.';
+
+/**
+ * Starts the chain of `lines`, the variant of the action `recipe` that ends in the task run
+ * (`endsInTaskRun` in `recipes.ts`), for the mission at `mission`, in the project at `root`, its path
+ * its one value, unless a run for that mission is going: the runner's `chain` with `--finished-file`
+ * (`startChainThen`), and once that file stands, every line having finished, the next step at once,
+ * whether or not the chain's terminal still waits for a keypress (`afterChain`). A chain that stopped
+ * or ended early writes no file and leads to nothing more. A finished file whose directory cannot be
+ * made starts nothing and is told in an error notification.
+ */
+function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, lines: readonly string[]): void {
+  try {
+    startChainThen(context, root, mission, recipe, lines, { path: mission }, (chain) => afterChain(context, root, mission, chain));
+  } catch (error) {
+    void vscode.window.showErrorMessage(chainNotStarted(recipe, mission, error instanceof Error ? error.message : String(error)));
+  }
+}
+
+/**
+ * What follows the finished chain of a variant that ends in the task run, the run of `chain`, for
+ * the mission at `mission`, in the project at `root`: its remaining tasks are read afresh from its
+ * `TASKS_TODO.md`, as the chain's lines left it. With no task remaining the task run starts at
+ * once, nothing to assign. While no `task_assignment_guideline.md` stands in the project root, the
+ * Auto-assign step is skipped: the mission's last Auto-assign outcome becomes the skipped one, which
+ * its page draws, and the task run starts at once, each task on its saved pick, its kept auto-assign
+ * result, or the default, handed `AUTO_ASSIGN_SKIPPED` to print in its end. Otherwise Auto-assign's
+ * run starts as a further runner process (`startMissionAutoAssign`), and once its result is read and
+ * kept the task run starts as the `Execute tasks` button would start it, every assignment resolved
+ * then, only when the step took a task (`tookSomething`): a step that took nothing stops the chain
+ * before the task run, told in an error notification, while one that took only some goes on, its
+ * left tasks on their pick, an earlier kept result, or the default, the step's own end and the page
+ * naming them. Each run so started follows the one before it, taking the mission's note over. A task
+ * list that does not read, or a step that cannot start, starts nothing more and is told in an error
+ * notification.
+ */
+function afterChain(context: vscode.ExtensionContext, root: string, mission: string, chain: vscode.Terminal): void {
+  const read = readTaskList(path.join(root, mission, TASK_LIST_NAME));
+  if (read.state !== 'read') {
+    void vscode.window.showErrorMessage(taskRunNotStarted(mission, 'its task list could not be read.'));
     return;
   }
-  const facts = assignmentFacts(context, settings, current.completions.get(mission));
-  startTaskRun(context, root, mission, recipe, taskRunArguments(mission, taskRunHanding(mission, tasks.remaining, facts)));
+  const remaining = read.tasks;
+  if (remaining.length === 0) {
+    handTaskRun(context, root, mission, TASK_RUN_RECIPE, remaining, chain);
+    return;
+  }
+  if (!guidelineStands(root)) {
+    autoAssignOutcomes.set(mission, skippedOutcome(remaining.map((task) => task.title)));
+    void assignmentsChanged(context);
+    handTaskRun(context, root, mission, TASK_RUN_RECIPE, remaining, chain, [AUTO_ASSIGN_SKIPPED]);
+    return;
+  }
+  const cause = startMissionAutoAssign(context, root, mission, remaining, chain, (outcome, kept, assign) => {
+    if (!kept || !tookSomething(outcome)) {
+      void vscode.window.showErrorMessage(taskRunNotStarted(mission, STEP_TOOK_NOTHING));
+      return;
+    }
+    const tasks = readTaskList(path.join(root, mission, TASK_LIST_NAME));
+    if (tasks.state !== 'read') {
+      void vscode.window.showErrorMessage(taskRunNotStarted(mission, 'its task list could not be read.'));
+      return;
+    }
+    handTaskRun(context, root, mission, TASK_RUN_RECIPE, tasks.tasks, assign);
+  });
+  if (cause !== undefined) {
+    void vscode.window.showErrorMessage(autoAssignNotStarted(mission, cause));
+  }
 }
 
 /** The error notification an Auto-assign click that started nothing shows, for the mission at `mission`, with the cause. */
@@ -1780,13 +1907,43 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
     fail(`no ${GUIDELINE_FILE} stands in the project root.`);
     return;
   }
-  const remaining = tasks.remaining.map((task) => ({ title: task.title, brief: task.brief }));
+  const cause = startMissionAutoAssign(context, posted.root, posted.mission, tasks.remaining);
+  if (cause !== undefined) {
+    fail(cause);
+  }
+}
+
+/**
+ * Starts Auto-assign's run for the mission at `mission`, in the project at `root`, over its
+ * remaining tasks `tasks`, unless a run other than the one of `follows`, the run it follows when
+ * given, holds the mission: the text of `task_assignment_guideline.md` in the project root, read
+ * now, and the enabled CLI harnesses with their model and effort lists, read afresh
+ * (`enabledHarnesses`), fill the bundled assigning prompt with the tasks, its line is composed
+ * headless from the Auto-assign run's three values as they stand now (`readRunAssignment`,
+ * `autoAssignLine`), and the runner's `assign` is started as a terminal's own process at the project
+ * root (`startAssignRun`), handed that line, the remaining titles, the harnesses with their lists,
+ * and a result file of the extension's own outside the project (`autoAssignArguments`,
+ * `resultSignal`). That file is read as soon as it stands, or at the latest when the run's terminal
+ * closes, and kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with the
+ * outcome, whether its results could be written, and the run's terminal. Returns the cause the run
+ * could not be started, values, settings, a guideline, or a prompt that cannot be read among them,
+ * or undefined once it started or a run holding the mission refused it.
+ */
+function startMissionAutoAssign(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  tasks: readonly RemainingTask[],
+  follows?: vscode.Terminal,
+  kept?: (outcome: AutoAssignOutcome, written: boolean, run: vscode.Terminal) => void,
+): string | undefined {
+  const remaining = tasks.map((task) => ({ title: task.title, brief: task.brief }));
   let handed: HandedHarness[];
   let args: string[];
   let signal: ResultSignal | undefined;
   try {
-    const guideline = fs.readFileSync(path.join(posted.root, GUIDELINE_FILE), 'utf8');
-    const settings = readAssignmentSettings(context, posted.root);
+    const guideline = fs.readFileSync(path.join(root, GUIDELINE_FILE), 'utf8');
+    const settings = readAssignmentSettings(context, root);
     if (settings.state === 'failed') {
       throw new Error(`the harnesses and their lists could not be read: ${settings.cause}`);
     }
@@ -1798,12 +1955,12 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
     args = autoAssignArguments(line, remaining.map((task) => task.title), handed, signal.file);
   } catch (error) {
     signal?.remove();
-    fail(error instanceof Error ? error.message : String(error));
-    return;
+    return error instanceof Error ? error.message : String(error);
   }
   const result = signal;
   const titles = remaining.map((task) => task.title);
   const briefs = new Map(remaining.map((task) => [task.title, task.brief]));
+  let run: vscode.Terminal | undefined;
   const settle = (stood: boolean): void => {
     let outcome: AutoAssignOutcome;
     try {
@@ -1812,11 +1969,17 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
       outcome = noResultOutcome(titles, `its result file could not be read: ${error instanceof Error ? error.message : String(error)}`);
     }
     result.remove();
-    void keepAutoAssignOutcome(context, posted.mission, outcome, briefs);
+    void keepAutoAssignOutcome(context, mission, outcome, briefs).then((written) => {
+      if (kept !== undefined && run !== undefined) {
+        kept(outcome, written, run);
+      }
+    });
   };
-  if (!startAssignRun(context, posted.root, posted.mission, AUTO_ASSIGN_ACTION, args, () => result.stands(), settle)) {
+  run = startAssignRun(context, root, mission, AUTO_ASSIGN_ACTION, args, () => result.stands(), settle, follows);
+  if (run === undefined) {
     result.remove();
   }
+  return undefined;
 }
 
 /**
@@ -1827,22 +1990,26 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
  * of them touched. The outcome is then kept as the mission's last run's, and every shown mission
  * window is posted its page again, the Remaining tasks list's assignments and the notice of what the
  * run left following at once. A result that cannot be written is told in an error notification.
+ * Resolves to whether every result was written.
  */
 async function keepAutoAssignOutcome(
   context: vscode.ExtensionContext,
   mission: string,
   outcome: AutoAssignOutcome,
   briefs: ReadonlyMap<string, string>,
-): Promise<void> {
+): Promise<boolean> {
+  let written = true;
   try {
     for (const { title, result } of autoAssignResults(outcome, briefs)) {
       await keepResult(context.workspaceState, mission, title, result);
     }
   } catch (error) {
+    written = false;
     void vscode.window.showErrorMessage(autoAssignNotKept(mission, error instanceof Error ? error.message : String(error)));
   }
   autoAssignOutcomes.set(mission, outcome);
   await assignmentsChanged(context);
+  return written;
 }
 
 /**

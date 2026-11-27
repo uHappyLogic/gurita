@@ -26,7 +26,9 @@ remaining and completed tasks. Each remaining task shows the harness, model, and
 under, picked by you, else assigned by **Auto-assign** following the project's assignment
 guideline, or else your default, and **Execute tasks** starts the task run: one terminal
 that completes the remaining tasks one at a time, each in a session of its own under that
-assignment, and hands a task that stops to you in that task's own session.
+assignment, and hands a task that stops to you in that task's own session. **Prepare and Execute
+tasks** derives the tasks, runs **Auto-assign** over them while the project has an assignment
+guideline, and then starts that same task run.
 
 ## The Settings window
 

@@ -26,6 +26,14 @@
 // run is; its result file is looked for while the run goes and once more when its terminal closes,
 // exactly as a chain's finished file is (`watchFile`), and its starter told once, as soon as the
 // file stands or at the latest at that close.
+// The shipped `Prepare and Execute tasks` runs its lines as a chain (`startChainThen`), the runner
+// started with `--finished-file` naming a file of the extension's own, looked for as a Desktop
+// chain's is, and once it stands its starter is told, at most once, so it can start Auto-assign's
+// run and then the task run, each a runner process of its own. A run so started follows the one
+// before it (`follows`): it is refused only while another run holds the mission, and it takes the
+// mission's note over from the run it follows, which may still be waiting for a keypress, so the
+// mission stays held from the chain's start to the task run's close and never runs two runners'
+// steps at once; a run it took over from no longer clears the note when its terminal closes.
 // An action whose variant ends in a line opening with `claude-desktop` does not run that line:
 // `startAction`, through which every action that starts a chain goes, sends it to Claude Desktop
 // instead (`desktop.ts`), its prompt built with the typed values written in and carried in the
@@ -134,13 +142,14 @@ export function runningMissions(): string[] {
 }
 
 /**
- * Whether the mission at `mission` has a running runner. When it has, shows the notification and
- * reveals that run's terminal: the fallback for a click that reaches the extension although the
+ * Whether the mission at `mission` has a running runner other than the run of `follows`, the
+ * terminal of the run a run about to start follows, when given. When it has, shows the notification
+ * and reveals that run's terminal: the fallback for a click that reaches the extension although the
  * page draws that mission's action buttons disabled.
  */
-export function refuseWhileRunning(mission: string): boolean {
+export function refuseWhileRunning(mission: string, follows?: vscode.Terminal): boolean {
   const terminal = running.terminal(mission);
-  if (terminal === undefined) {
+  if (terminal === undefined || (follows !== undefined && terminal === follows)) {
     return false;
   }
   void vscode.window.showInformationMessage(ALREADY_RUNNING);
@@ -202,6 +211,50 @@ function launchChain(
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values));
+}
+
+/** The name the finished file's directory of a chain that ends in the task run opens with. */
+export const CHAIN_SIGNAL_PREFIX = 'gurita-chain-';
+
+/**
+ * Starts the runner's `chain` over a recipe's lines for the mission at `mission` as `startChain`
+ * does, unless a run for that mission is running, the runner's `--finished-file` naming a file of
+ * the extension's own, made afresh under the system's temporary directory with a name opening
+ * `gurita-chain-`, and calls `next` with the chain's terminal at most once: as soon as that file
+ * stands, every line having finished, while the run goes or, at the latest, when its terminal
+ * closes, never when it closed with none standing, a chain that stopped or ended early. The file's
+ * directory is taken away once it was looked for the last time. Returns whether the chain started;
+ * a directory that cannot be made starts nothing and throws.
+ */
+export function startChainThen(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  recipe: string,
+  lines: readonly string[],
+  values: Readonly<Record<string, string>>,
+  next: (chain: vscode.Terminal) => void,
+): boolean {
+  if (refuseWhileRunning(mission)) {
+    return false;
+  }
+  const finished = finishedSignal(CHAIN_SIGNAL_PREFIX);
+  const terminal = launchChain(context, root, mission, recipe, lines, values, finished.file);
+  if (terminal === undefined) {
+    finished.remove();
+    return false;
+  }
+  watchFile(
+    terminal,
+    () => finished.finished(),
+    (ready) => {
+      finished.remove();
+      if (ready) {
+        next(terminal);
+      }
+    },
+  );
+  return true;
 }
 
 /** The error notification a send to Claude Desktop the opener reported failed shows, for the action `recipe`. */
@@ -301,7 +354,8 @@ export async function startAction(
  * and once more when the terminal closes, calling `settle` exactly once, with whether the file
  * stood: as soon as it stands, or, at the latest, at the close, when it is called with false if the
  * file still does not stand. `closed`, when given, is called at the close after that look. Both a
- * chain's finished file and an assigning run's result file are read this way.
+ * chain's finished file and an assigning run's result file are read this way. A run whose note a
+ * run following it took over makes no such close, its file having been read before that run started.
  */
 function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (stood: boolean) => void, closed?: () => void): void {
   let settled = false;
@@ -328,12 +382,13 @@ function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (st
 /**
  * Starts the assigning run of Auto-assign for the mission at `mission` as the runner's `assign`
  * command, `args` being that command and its arguments as `autoAssignArguments` gives them, unless a
- * run for that mission is running: one runner, a terminal's own process at `root`, the project root,
- * held and posted as every run is until its terminal closes, its terminal named after the action
- * `recipe`, its environment holding no value of the extension's. While it goes the result file
- * `stands` tells of is looked for as a chain's finished file is, and `settle` is called exactly once,
- * with whether it stood: as soon as it stands, or at the latest when the terminal closes. Returns
- * whether the run started.
+ * run for that mission other than the one of `follows`, the run it follows when given, is running:
+ * one runner, a terminal's own process at `root`, the project root, held and posted as every run is
+ * until its terminal closes, taking the mission's note over from the run it follows, its terminal
+ * named after the action `recipe`, its environment holding no value of the extension's. While it
+ * goes the result file `stands` tells of is looked for as a chain's finished file is, and `settle`
+ * is called exactly once, with whether it stood: as soon as it stands, or at the latest when the
+ * terminal closes. Returns the run's terminal, or undefined when it did not start.
  */
 export function startAssignRun(
   context: vscode.ExtensionContext,
@@ -343,27 +398,39 @@ export function startAssignRun(
   args: readonly string[],
   stands: () => boolean,
   settle: (stood: boolean) => void,
-): boolean {
-  if (refuseWhileRunning(mission)) {
-    return false;
+  follows?: vscode.Terminal,
+): vscode.Terminal | undefined {
+  if (refuseWhileRunning(mission, follows)) {
+    return undefined;
   }
-  watchFile(launch(root, mission, recipe, [runnerFile(context), ...args], {}), stands, settle);
-  return true;
+  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {});
+  watchFile(terminal, stands, settle);
+  return terminal;
 }
 
 /**
  * Starts the task run for the mission at `mission` as the runner's `loop` command, `args` being that
- * command and its arguments as `taskRunArguments` gives them, unless a run for that mission is
- * running: one runner, a terminal's own process at `root`, the project root, held and posted as
- * every run is until its terminal closes, its terminal named after the action `recipe`. Every
- * assignment reaches the runner on its command line, so the terminal's environment holds no value
- * of the extension's and nothing the extension holds is read once it has started.
+ * command and its arguments as `taskRunArguments` gives them, unless a run for that mission other
+ * than the one of `follows`, the run it follows when given, is running: one runner, a terminal's own
+ * process at `root`, the project root, held and posted as every run is until its terminal closes,
+ * taking the mission's note over from the run it follows, its terminal named after the action
+ * `recipe`. Every assignment reaches the runner on its command line, so the terminal's environment
+ * holds no value of the extension's and nothing the extension holds is read once it has started.
+ * Returns whether the run started.
  */
-export function startTaskRun(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, args: readonly string[]): void {
-  if (refuseWhileRunning(mission)) {
-    return;
+export function startTaskRun(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  recipe: string,
+  args: readonly string[],
+  follows?: vscode.Terminal,
+): boolean {
+  if (refuseWhileRunning(mission, follows)) {
+    return false;
   }
   launch(root, mission, recipe, [runnerFile(context), ...args], {});
+  return true;
 }
 
 /** The bundled runner's path. */

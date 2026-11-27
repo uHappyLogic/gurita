@@ -7,7 +7,7 @@ Stdlib only, Python 3.9 or later, shipped in the extension's package beside its 
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--close-when-finished]
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -51,7 +51,9 @@ assignment: the task's `##` title, its harness (`claude`, `antigravity`, or `cod
 its effort, and the source that gave them (`pick`, `auto-assign`, or `default`); the one
 `--default` group hands the harness, model, and effort of the default, whose source is `default`.
 A harness or source outside its three, a blank model or effort, a title handed twice, or a second
-`--default` is refused with one `Error:` line before anything runs. Before each task the run
+`--default` is refused with one `Error:` line before anything runs. Each `--notice` hands one line
+the run prints in its end, beneath the number of tasks completed, in the order handed, such as the
+notice the extension hands when the Auto-assign step of the chain before the run was skipped. Before each task the run
 re-reads the top remaining `##` heading of the mission's `TASKS_TODO.md`: a title equal to one in
 the handed set takes its assignment, any other title, such as a task submitted or split during the
 run, takes the handed default, and a task left with neither stops the run before anything runs for
@@ -1462,6 +1464,7 @@ def run_loop(
     tasks: List[List[str]],
     defaults: List[List[str]],
     close_when_finished: bool = False,
+    notices: Optional[List[str]] = None,
 ) -> int:
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
@@ -1520,7 +1523,7 @@ def run_loop(
                 break
             say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
         completed += 1
-    say(["", *ending, f"Tasks completed: {completed}"])
+    say(["", *ending, f"Tasks completed: {completed}", *(notices or [])])
     close_or_wait(finished, close_when_finished)
     return 0 if finished else 1
 
@@ -1918,6 +1921,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="the harness, model, and effort a task no --task group names takes, its source "
         "default; at most once",
     )
+    loop.add_argument(
+        "--notice",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        dest="notices",
+        help="one line the run prints in its end, beneath the number of tasks completed; "
+        "repeatable, printed in the order handed",
+    )
     add_close_when_finished(loop, "the run ends with no task remaining")
     assign = commands.add_parser(
         "assign",
@@ -1983,7 +1995,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "chain":
             return run_chain(args.lines, args.close_when_finished, args.finished_file)
         if args.command == "loop":
-            return run_loop(args.mission, args.tasks, args.defaults, args.close_when_finished)
+            return run_loop(args.mission, args.tasks, args.defaults, args.close_when_finished, args.notices)
         if args.command == "assign":
             return run_assign(
                 args.line,

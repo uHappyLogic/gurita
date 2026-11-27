@@ -27,8 +27,12 @@
 // taken entry is kept as its task's auto-assign result (`autoAssignResults`), hashed against the
 // brief the run was handed, so a brief changed while the run went makes the result one that no
 // longer applies; a left task is not touched, keeping its pick, its earlier kept result, or the
-// default. This module imports nothing from `vscode`: the extension hands it the values and the
-// file's text, and stores and posts what it returns.
+// default. In the chain of `Prepare and Execute tasks` the same run is a step between the chain's
+// lines and the task run, skipped while no `task_assignment_guideline.md` stands
+// (`skippedOutcome`, `AUTO_ASSIGN_SKIPPED`), every task then keeping what it had, and the chain goes
+// on to the task run only when the step took a task (`tookSomething`). This module imports nothing
+// from `vscode`: the extension hands it the values and the file's text, and stores and posts what it
+// returns.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -37,6 +41,7 @@ import type { HandedHarness } from './assignPrompt';
 import { KeptResult, makeKeptResult } from './assignmentStores';
 import type { Assignment } from './defaultAssignment';
 import { CLI_HARNESSES, CliHarnessKey } from './harnessCheck';
+import { GUIDELINE_FILE } from './guidelinePrompt';
 import { CliLineHarness, composeLine } from './lineValues';
 
 /** The name of the action, which its run's terminal is named after. */
@@ -113,13 +118,35 @@ export interface LeftTask {
  * What one assigning run gave: the tasks taken and the tasks left, both in the handed titles' order,
  * every handed title standing in exactly one of them; the number of remaining tasks it was handed;
  * and, when it took nothing because its line failed, its result file was not in form, or it wrote
- * none, why.
+ * none, why. A chain's Auto-assign step skipped for want of a guideline gives instead the notice
+ * saying so (`skipped`), with no task taken or left and the number of remaining tasks it passed over.
  */
 export interface AutoAssignOutcome {
   taken: TakenTask[];
   left: LeftTask[];
   total: number;
   failure?: string;
+  skipped?: string;
+}
+
+/**
+ * The notice a chain's Auto-assign step skipped because no guideline stands gives, in the task run's
+ * end and on the mission page.
+ */
+export const AUTO_ASSIGN_SKIPPED = `The Auto-assign step was skipped because no ${GUIDELINE_FILE} stands in the project root.`;
+
+/** The outcome of a chain's Auto-assign step skipped for want of a guideline, over the remaining tasks `titles`. */
+export function skippedOutcome(titles: readonly string[]): AutoAssignOutcome {
+  return { taken: [], left: [], total: titles.length, skipped: AUTO_ASSIGN_SKIPPED };
+}
+
+/**
+ * Whether a chain's Auto-assign step that gave `outcome` lets the chain go on to the task run: it
+ * took at least one task. A step that took nothing, its line failing, its print holding no readable
+ * entry, its result file not in form, or its run writing none, stops the chain before the task run.
+ */
+export function tookSomething(outcome: AutoAssignOutcome): boolean {
+  return outcome.taken.length > 0;
 }
 
 /** The outcome of a run that took nothing for `cause`, every handed title left with it. */

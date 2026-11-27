@@ -39,7 +39,8 @@
 // brief drawn by the text renderer, all drawn from the parse the extension posts, beneath the part's
 // heading and above the tasks, while the extension posts what the mission's last Auto-assign run
 // gave, one notice of it: how many of the remaining tasks it took, or that it took nothing and why,
-// then each task it left as it was with the reason, every value drawn as text; and between the
+// then each task it left as it was with the reason, or, for the Auto-assign step of a chain skipped
+// because no guideline stands, the notice the extension posts saying so, every value drawn as text; and between the
 // heading and the brief the task's assignment line, as the extension posts it before anything runs:
 // the harness, the model, and the effort that apply now, such as `Claude Code · opus · high`, then
 // the source that gave them, `by pick`, `by auto-assign`, or `by default`, and for a pick made for
@@ -97,6 +98,9 @@
 // any recipe's button, its variant's name, `default` as shipped, beneath its name, with a hover text saying that it
 // starts the task run, every remaining task in a session of its own under the assignment its row
 // shows, since it runs no line of its own, and its click posts that variant as any button's does.
+// `Prepare and Execute tasks` standing on its shipped variant, posted as the one that ends in the
+// task run, is drawn as any recipe's button, its hover text its lines followed by a line saying that
+// Auto-assign, skipped while no guideline stands, and the task run follow them once they finished.
 // The five buttons on a mission's page outside the recipe list, which run a
 // recipe by its fixed name, take the recipe list's pick mechanics, as the extension posts them with
 // the mission: a dropdown beside each, drawn as its arrow alone, offers the variants the
@@ -291,13 +295,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * What the mission's last Auto-assign run gave: how many of the remaining tasks it was handed it
-   * took, each task it left with the reason, and why it took nothing when it took nothing for a cause.
+   * took, each task it left with the reason, and why it took nothing when it took nothing for a
+   * cause; or, for a chain's Auto-assign step skipped because no guideline stands, the notice saying so.
    */
   interface AutoAssignOutcome {
     taken: number;
     total: number;
     left: LeftTask[];
     failure?: string;
+    skipped?: string;
   }
 
   /**
@@ -338,7 +344,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   type PageRecipe = PageChoices &
     (
-      | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[] }
+      | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[]; endsInTaskRun?: true }
       | { kind: 'taskRun'; name: string; group: RecipeGroup; description?: string }
       | { kind: 'unknown'; name: string; group: RecipeGroup; description?: string; lines: string[]; placeholders: string[]; file: string }
     );
@@ -474,6 +480,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The hover text of the task run's button, `Execute tasks` on its shipped variant, which runs no line of its own. */
   const TASK_RUN_HOVER =
     'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now';
+  /** What the hover text of the variant that ends in the task run says beneath its lines. */
+  const ENDS_IN_TASK_RUN_HOVER =
+    'Then, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows';
   /** The label of the button in the row of mission-wide actions that starts Auto-assign's run, which carries no count. */
   const AUTO_ASSIGN_LABEL = 'Auto-assign';
   /** The Auto-assign button's hover text while the guideline stands, and while it does not. */
@@ -1080,7 +1089,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The notice of what the mission's last Auto-assign run gave, as the extension posts it: how many
    * of the remaining tasks it took, or that it took nothing and why, then each task it left as it
-   * was with the reason, every value drawn as text; none while no run's outcome is posted.
+   * was with the reason, or, for a chain's step skipped because no guideline stands, the notice the
+   * extension posts saying so, every value drawn as text; none while no run's outcome is posted.
    */
   function drawAutoAssignOutcome(mission: Mission): HTMLElement | undefined {
     const outcome = mission.autoAssign?.outcome;
@@ -1090,9 +1100,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const notice = element('div', undefined, 'notice auto-assign-outcome');
     notice.setAttribute('role', 'status');
     const summary =
-      outcome.failure !== undefined
-        ? `The last Auto-assign run took nothing: ${outcome.failure.replace(/\.$/, '')}.`
-        : `The last Auto-assign run took ${outcome.taken} of ${outcome.total} remaining task${outcome.total === 1 ? '' : 's'}.`;
+      outcome.skipped !== undefined
+        ? outcome.skipped
+        : outcome.failure !== undefined
+          ? `The last Auto-assign run took nothing: ${outcome.failure.replace(/\.$/, '')}.`
+          : `The last Auto-assign run took ${outcome.taken} of ${outcome.total} remaining task${outcome.total === 1 ? '' : 's'}.`;
     notice.append(element('p', summary, 'auto-assign-summary'));
     if (outcome.left.length > 0) {
       notice.append(element('p', AUTO_ASSIGN_LEFT_LINE));
@@ -1377,14 +1389,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * A recipe's button: its name, then the selected variant's name, exactly as the variant is named,
-   * with the variant's lines as written in its hover text, or, for the task run, which runs no line
-   * of its own, a hover text saying what it starts.
+   * with the variant's lines as written in its hover text, followed, for the variant that ends in
+   * the task run, by what follows them, or, for the task run, which runs no line of its own, a hover
+   * text saying what it starts.
    */
   function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'taskRun' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
     const node = action('', 'recipe', busy, onClick);
     node.append(element('span', recipe.name, 'recipe-name'));
     appendVariantName(node, recipe.variants[recipe.selected]);
-    node.title = recipe.kind === 'taskRun' ? TASK_RUN_HOVER : recipe.lines.join('\n');
+    if (recipe.kind === 'taskRun') {
+      node.title = TASK_RUN_HOVER;
+    } else {
+      node.title = recipe.endsInTaskRun === true ? `${recipe.lines.join('\n')}\n${ENDS_IN_TASK_RUN_HOVER}` : recipe.lines.join('\n');
+    }
     return node;
   }
 

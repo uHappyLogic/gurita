@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Prepare And Execute Ends In The Task Run
-
-Make `Prepare and Execute tasks` one variant of its two headless lines, run by `runner.py chain` as today with its interactive last line gone, followed by an auto-assign step and the shipped task run: when the chain ends on success, read through `chain --finished-file`, the extension starts the `assign` command as a further runner process and then the task run as the `Execute tasks` button would, the runner still running a chain or a task run and never both. When no `task_assignment_guideline.md` stands the step is skipped and the task run starts at once, a notice in the run's end and on the mission page saying the step was skipped because no guideline stands; a step that took nothing, its headless line failing or its print holding no readable entry, stops the chain before the task run, and one that took only some entries goes on to the task run, the report naming the tasks left. Verified by pane tests of each of those four paths with the runner processes stubbed and by recipe tests of the shipped recipe, with `USAGE.md` describing the chain, a recipe of the person's own getting no such step and no task run.
-
----
-
 ## Re-Record The Screenshots And Demo
 
 Re-record `media/sidebar-view.png`, `media/mission-page.png`, `media/settings-window.png`, and `media/demo.gif` by running `gurita-vscode/scripts/capture_demo.js`, never by hand, since the mission page and the Settings window they show have changed, first updating the script wherever it waits on or clicks something the mission removed or renamed. Verified by the script ending with all four files written and by the two window stills showing the mission page's row of mission-wide actions and the Settings window as they now stand.
