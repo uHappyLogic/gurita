@@ -32,7 +32,7 @@ guideline, and then starts that same task run.
 
 ## The Settings window
 
-![The Gurita Settings window: the harness check for Claude Code, Antigravity, and Codex, each harness's models and efforts, and the variants of the First run recipe with their harness, model, and effort dropdowns](media/settings-window.png)
+![The Gurita Settings window: the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, each harness's models and efforts, and the default task assignment's harness, model, and effort dropdowns](media/settings-window.png)
 
 The Settings window, behind the gear in the view's title bar, is where you set up how runs are
 made: it checks that each harness has the Gurita plugin installed and up to date and installs or

@@ -63,7 +63,7 @@ The **Missions** view, behind the Gurita entry in the activity bar, lists every 
 
 A mission's page fills the workflow step to run next, runs the actions that fit that step in a terminal with one click, and walks the open questions one card at a time, each with its pick, its alternatives, and the buttons that discuss or answer it, beside the mission's remaining and completed tasks.
 
-![The Gurita Settings window: the harness check for Claude Code, Antigravity, and Codex, each harness's models and efforts, and the variants of the First run recipe with their harness, model, and effort dropdowns](gurita-vscode/media/settings-window.png)
+![The Gurita Settings window: the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, each harness's models and efforts, and the default task assignment's harness, model, and effort dropdowns](gurita-vscode/media/settings-window.png)
 
 The Settings window checks each harness's copy of the plugin, keeps each harness's models and efforts, and lets you re-point every variant of every recipe onto another harness, model, or effort.
 
