@@ -252,7 +252,7 @@ every state of the window, on the mission's page, the failure state, and the not
 the page itself draws no Settings control. Its page opens on an introduction, then holds the
 workflow diagram under a heading of its own, **Workflow**, marking where it starts, the recipe
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
-and the recipe's one line of description to its right (see The recipes a page lists), a row of its own holding **Pause execution** alone (see Pausing the task run below), the row of mission-wide actions, **New task** and **Ask in mission context**, each
+and the recipe's one line of description to its right (see The recipes a page lists), a row of its own holding **Pause execution** alone with its one line of explanation to its right (see Pausing the task run below), the row of mission-wide actions, **New task** and **Ask in mission context**, each
 with its dropdown, and then **Auto-assign**, which has none (see Auto-assign below), and directly beneath that row two panes behind one row of two headers, **Open questions**, holding the question view
 parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in two parts, each
 under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
@@ -744,6 +744,9 @@ of your own, or click **Execute tasks** once it has ended.
 **Pause execution** stops a mission's task run from its page once the task in flight has finished,
 without interrupting that task. It stands in a row of its own between the recipe buttons and the
 row of mission-wide actions, on every mission page at every step, its label alone with no dropdown.
+To its right stands one line of explanation, drawn like a recipe's description, whether or not a
+run is going:
+`Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.`
 It is enabled only while that mission's task run is going: the one **Execute tasks** starts, or the
 task run **Prepare and Execute tasks** ends in. It is disabled while no run is going, during the
 chain of **Prepare and Execute tasks** and its Auto-assign step, and during every other run, and its
@@ -753,14 +756,14 @@ Every task run the extension starts is handed `--pause-file` with the path of a 
 of its own, `pause` in a fresh directory opening `gurita-pause-` under the system's temporary
 directory, outside the project. The file does not stand when the run starts.
 
-- **Asking for a pause.** A click writes that file. The button then reads **Cancel pause**, and a line
-  beside it says `A pause is requested: the task run ends once its current task has finished, before the next one starts.`
+- **Asking for a pause.** A click writes that file. The button then reads **Cancel pause**, and in
+  place of the explanation a line beside it says `A pause is requested: the task run ends once its current task has finished, before the next one starts.`
 - **What the run does.** The runner checks the file each time it is about to start a task, so the
   task in flight runs to its end first, its headless retry and its interactive resume included.
   It then ends on `Loop paused on request before task: <Task Title>` (see The task run below).
   A run with no task left finishes as it always does.
 - **Withdrawing it.** A click on **Cancel pause** removes the file, so the run goes on to its next
-  task, and the button reads **Pause execution** again.
+  task, and the button reads **Pause execution** again, its explanation back beside it.
 - **Until the terminal closes.** The page shows the pause pending until the run's terminal closes,
   and the file's directory is then taken away. With `gurita.autoCloseFinishedRuns` on, a run paused
   on request closes its terminal by itself, as a finished one does. Click **Execute tasks** again to

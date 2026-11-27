@@ -2823,7 +2823,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .workflow.vertical .arrow { align-self: center; transform: rotate(90deg); }
   .run-indicator { margin: 0 0 0.5em; text-align: center; font-style: italic; color: var(--vscode-descriptionForeground); }
   .run-indicator.idle { visibility: hidden; }
-  .run-controls { align-items: center; }
+  .run-controls { align-items: center; gap: 0.8em; }
   .run-controls .pause-pending { margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }

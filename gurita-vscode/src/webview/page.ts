@@ -35,7 +35,9 @@
 // its click posts the page's mission to ask for a pause, the extension writing the pause-request
 // file the run's runner was handed, and while the extension posts a pause pending it reads Cancel
 // pause, its click posting the withdrawal, and a line beside it says the pause is requested, until
-// the run's terminal closes; then the page's row of mission-wide actions, the New task and Ask in
+// the run's terminal closes, the button's one line of explanation, drawn to its right like a
+// recipe's description and saying what a pause does and that the task in flight is never
+// interrupted, standing there at every step while no pause is pending; then the page's row of mission-wide actions, the New task and Ask in
 // mission context buttons, each with its dropdown, and the Auto-assign button, which has none and
 // carries no count, each posting the page's mission, drawn on every mission page whichever
 // pane is shown and at every step, Auto-assign drawn disabled while the extension posts that no
@@ -535,6 +537,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
   /** The line the page shows beside the pause button while a pause of the mission's task run is pending. */
   const PAUSE_PENDING_LINE = 'A pause is requested: the task run ends once its current task has finished, before the next one starts.';
+  /** The one line of explanation the page shows beside the pause button while no pause is pending, drawn like a recipe's description. */
+  const PAUSE_EXPLANATION =
+    'Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.';
   /** The line above the tasks the last Auto-assign run left, each of which kept its assignment. */
   const AUTO_ASSIGN_LEFT_LINE = 'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:';
 
@@ -1141,8 +1146,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The page's row of the task run's controls, between the recipe buttons and the row of
-   * mission-wide actions, holding the pause button alone, its label alone with no dropdown, and,
-   * while a pause is pending, the line saying so beside it. The button is enabled only while the
+   * mission-wide actions, holding the pause button alone, its label alone with no dropdown, and to
+   * its right one line of explanation, drawn like a recipe's description, saying what a pause does
+   * and that the task in flight is never interrupted, shown at every step whether a run goes or
+   * not, or, while a pause is pending, the line saying so in its place. The button is enabled only while the
    * extension posts the mission's running runner as a task run, the one `Execute tasks` starts or
    * the one `Prepare and Execute tasks` ends in, and drawn disabled during that chain's earlier
    * lines and its Auto-assign step, during every other run, and while no run is going. It reads
@@ -1165,6 +1172,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const line = element('p', PAUSE_PENDING_LINE, 'pause-pending');
       line.setAttribute('role', 'status');
       row.append(line);
+    } else {
+      row.append(element('span', PAUSE_EXPLANATION, 'recipe-description pause-explanation'));
     }
     return row;
   }

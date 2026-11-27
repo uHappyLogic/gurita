@@ -2405,6 +2405,15 @@ function pendingLine(page: Page): FakeElement | undefined {
 
 const PAUSE_PENDING_LINE = 'A pause is requested: the task run ends once its current task has finished, before the next one starts.';
 
+/** The line of explanation the row shows beside the pause button while no pause is pending, or undefined while none is drawn. */
+function explanationLine(page: Page): FakeElement | undefined {
+  const found = runControls(page).all().filter((each) => each.has('pause-explanation'));
+  assert.ok(found.length <= 1);
+  return found[0];
+}
+
+const PAUSE_EXPLANATION = 'Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.';
+
 test("the Pause execution button stands alone, with no dropdown, in a row of its own between the recipe buttons and the pane section's row of mission-wide actions, at every step with either pane shown", () => {
   for (const step of ['define', 'derive', 'execute', 'finish', undefined]) {
     const page = loadPage();
@@ -2507,6 +2516,53 @@ test('a click on Pause execution posts the page\'s mission with pause true, and 
   page.send({ type: 'running', missions: [], taskRuns: [], pausing: [] });
   assert.deepStrictEqual([pauseButton(page).disabled, shownName(pauseButton(page))], [true, 'Pause execution'], "the run's terminal closing disables the button again");
   assert.strictEqual(pendingLine(page), undefined, 'and the pending pause is no longer shown');
+});
+
+test("the row of the task run's controls shows the pause button's one line of explanation to its right, drawn like a recipe's description, at every step while no run goes and while a run goes, and the pending line in its place while a pause is pending, the hover texts unchanged", () => {
+  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+  const PAUSE_HOVER = 'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
+  const CANCEL_HOVER = 'Withdraw the pause request, so the task run goes on to its next task';
+  const shown = (page: Page): string[] =>
+    (runControls(page).children as FakeElement[]).map((child) =>
+      child.has('pause-explanation') ? 'explanation' : child.has('pause-pending') ? 'pending' : child.all().some((each) => each.tagName === 'button') ? 'button' : child.tagName,
+    );
+  const assertExplained = (page: Page, hover: string, message: string): void => {
+    const line = explanationLine(page);
+    assert.ok(line !== undefined, message);
+    assert.strictEqual(line.textContent, PAUSE_EXPLANATION);
+    assert.ok(line.has('recipe-description'), "it is drawn like a recipe's description");
+    assert.strictEqual(line.tagName, 'span');
+    assert.deepStrictEqual(shown(page), ['button', 'explanation'], "it stands to the button's right");
+    assert.strictEqual(pendingLine(page), undefined);
+    assert.strictEqual(pauseButton(page).title, hover, 'the hover text stays as it was');
+  };
+
+  for (const step of ['define', 'derive', 'execute', 'finish', undefined]) {
+    const page = loadPage();
+    page.send(pageOf(mission(ALPHA, 'Alpha', step === undefined ? {} : { step })));
+    eachPane(page, () => assertExplained(page, IDLE_HOVER, `shown at the ${step ?? 'no'} step while no run goes`));
+  }
+
+  const page = loadPage();
+  page.send(pausePage([ALPHA]));
+  eachPane(page, () => assertExplained(page, IDLE_HOVER, 'shown while a chain or an Auto-assign run goes'));
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [] });
+  eachPane(page, () => assertExplained(page, PAUSE_HOVER, 'shown while the task run goes'));
+
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [ALPHA] });
+  eachPane(page, () => {
+    assert.strictEqual(explanationLine(page), undefined, 'a pending pause takes the explanation away');
+    assert.strictEqual(pendingLine(page)?.textContent, PAUSE_PENDING_LINE, 'and the pending line stands in its place');
+    assert.deepStrictEqual(shown(page), ['button', 'pending']);
+    assert.strictEqual(pauseButton(page).title, CANCEL_HOVER, 'the hover text stays as it was');
+  });
+  page.send(pausePage([ALPHA], [ALPHA], [ALPHA]));
+  assert.strictEqual(explanationLine(page), undefined, 'a page posted while the pause is pending shows the pending line alone');
+
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [] });
+  assertExplained(page, PAUSE_HOVER, 'the pause withdrawn, the explanation is back');
+  page.send({ type: 'running', missions: [], taskRuns: [], pausing: [] });
+  assertExplained(page, IDLE_HOVER, "the run's terminal closed, the explanation stays");
 });
 
 test("the stylesheet lays the row of the task run's controls out and draws its pending line", () => {
