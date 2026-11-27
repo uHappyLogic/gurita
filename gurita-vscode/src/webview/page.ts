@@ -27,7 +27,15 @@
 // such as "additional review round 2". The block of the step to run next, which the extension
 // chooses and posts, is filled purple, and no block is filled when the extension chose none; the
 // diagram is display only, its blocks no buttons, gating nothing. Below
-// it stand the recipe buttons, then the page's row of mission-wide actions, the New task and Ask in
+// it stand the recipe buttons, then the row of the task run's controls, holding the Pause execution
+// button alone, with no dropdown, drawn on every mission page whichever pane is shown and at every
+// step, enabled only while the extension posts the mission's running runner as a task run, the one
+// `Execute tasks` starts or the one `Prepare and Execute tasks` ends in, and disabled during that
+// chain's earlier lines and its Auto-assign step, during every other run, and while no run is going:
+// its click posts the page's mission to ask for a pause, the extension writing the pause-request
+// file the run's runner was handed, and while the extension posts a pause pending it reads Cancel
+// pause, its click posting the withdrawal, and a line beside it says the pause is requested, until
+// the run's terminal closes; then the page's row of mission-wide actions, the New task and Ask in
 // mission context buttons, each with its dropdown, and the Auto-assign button, which has none and
 // carries no count, each posting the page's mission, drawn on every mission page whichever
 // pane is shown and at every step, Auto-assign drawn disabled while the extension posts that no
@@ -136,7 +144,8 @@
 // a file that did not read is replaced by that file's notice alone. While a chain started for the
 // mission is running, as the extension posts when a run starts, when its terminal closes, and with
 // every redraw, the page draws every action button on it disabled, its recipe buttons,
-// its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, its
+// its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, the
+// Pause execution button alone enabled while the run is a task run, its
 // workflow diagram's filled block pulses, and the run indicator beneath the diagram shows its one
 // line, that the mission is waiting for its run's terminal to close. The indicator is drawn on
 // every page, kept out of sight while no run is going, so its space is reserved whether or not it
@@ -374,10 +383,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[] }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[] }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[] };
+    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[] };
 
   /** Where a mission's question view stands: the Short Title shown and its place in the list. */
   interface Position {
@@ -490,6 +499,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
     "Assign every remaining task a harness, a model, and an effort by a headless run following task_assignment_guideline.md, keeping as each task's result every entry that passes its check";
   const AUTO_ASSIGN_NO_GUIDELINE_HOVER =
     'No task_assignment_guideline.md stands in the project root, so there is nothing for Auto-assign to follow: write it from the Settings window first';
+  /** The label of the button that asks for a pause of the mission's task run, and the one it reads while a pause is pending. */
+  const PAUSE_LABEL = 'Pause execution';
+  const CANCEL_PAUSE_LABEL = 'Cancel pause';
+  /** The pause button's hover text while it asks for a pause, while it withdraws one, and while it is disabled. */
+  const PAUSE_HOVER =
+    'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
+  const CANCEL_PAUSE_HOVER = 'Withdraw the pause request, so the task run goes on to its next task';
+  const PAUSE_IDLE_HOVER =
+    "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+  /** The line the page shows beside the pause button while a pause of the mission's task run is pending. */
+  const PAUSE_PENDING_LINE = 'A pause is requested: the task run ends once its current task has finished, before the next one starts.';
   /** The line above the tasks the last Auto-assign run left, each of which kept its assignment. */
   const AUTO_ASSIGN_LEFT_LINE = 'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:';
 
@@ -503,6 +523,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let shownMission: Mission | undefined;
   /** The paths of the missions with a running runner; the page is drawn as running while its mission's is among them. */
   let running = new Set<string>();
+  /** The paths of the missions whose running runner is a task run; the page's pause button is enabled while its mission's is among them. */
+  let taskRuns = new Set<string>();
+  /** The paths of the missions whose task run has a pause pending; the page shows it while its mission's is among them. */
+  let pausing = new Set<string>();
   /** What the window last drew from the extension's answer: nothing yet, its mission's page, the failure state, or the no-longer-live notice. */
   let drawn: 'nothing' | 'page' | 'failure' | 'notLive' = 'nothing';
   /** The card drawn on the page, so a dependency link can scroll to the card it jumped to. */
@@ -1087,6 +1111,36 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
+   * The page's row of the task run's controls, between the recipe buttons and the row of
+   * mission-wide actions, holding the pause button alone, its label alone with no dropdown, and,
+   * while a pause is pending, the line saying so beside it. The button is enabled only while the
+   * extension posts the mission's running runner as a task run, the one `Execute tasks` starts or
+   * the one `Prepare and Execute tasks` ends in, and drawn disabled during that chain's earlier
+   * lines and its Auto-assign step, during every other run, and while no run is going. It reads
+   * Pause execution, its click posting the page's mission with `pause` true, so the extension writes
+   * the run's pause-request file, and, while the extension posts a pause pending, Cancel pause, its
+   * click posting `pause` false, so the extension removes it; the pending pause is shown until the
+   * run's terminal closes and the extension posts the run gone.
+   */
+  function drawRunControls(mission: Mission): HTMLElement {
+    const row = element('div', undefined, 'controls run-controls');
+    const going = taskRuns.has(mission.path);
+    const pending = going && pausing.has(mission.path);
+    const node = action(pending ? CANCEL_PAUSE_LABEL : PAUSE_LABEL, 'action', !going, () =>
+      vscode.postMessage({ type: 'pauseExecution', mission: mission.path, pause: !pending }),
+    );
+    node.title = !going ? PAUSE_IDLE_HOVER : pending ? CANCEL_PAUSE_HOVER : PAUSE_HOVER;
+    node.dataset.focus = 'pause-execution';
+    row.append(buttonEntry(node, undefined));
+    if (pending) {
+      const line = element('p', PAUSE_PENDING_LINE, 'pause-pending');
+      line.setAttribute('role', 'status');
+      row.append(line);
+    }
+    return row;
+  }
+
+  /**
    * The notice of what the mission's last Auto-assign run gave, as the extension posts it: how many
    * of the remaining tasks it took, or that it took nothing and why, then each task it left as it
    * was with the reason, or, for a chain's step skipped because no guideline stands, the notice the
@@ -1525,7 +1579,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (stops !== undefined) {
       page.append(stops);
     }
-    page.append(drawRecipes(mission, busy), drawPanes(mission, busy));
+    page.append(drawRecipes(mission, busy), drawRunControls(mission), drawPanes(mission, busy));
     return page;
   }
 
@@ -1592,6 +1646,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       shownMission = message.mission;
       running = new Set(message.running ?? []);
+      taskRuns = new Set(message.taskRuns ?? []);
+      pausing = new Set(message.pausing ?? []);
       drawn = 'page';
       draw();
     } else if (message.type === 'liveFailure') {
@@ -1608,6 +1664,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       drawNotLive();
     } else if (message.type === 'running') {
       running = new Set(message.missions);
+      taskRuns = new Set(message.taskRuns ?? []);
+      pausing = new Set(message.pausing ?? []);
       draw();
     }
   });

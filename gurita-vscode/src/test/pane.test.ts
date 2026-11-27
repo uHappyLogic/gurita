@@ -517,6 +517,21 @@ function close(viewType: string): void {
   dispose();
 }
 
+/**
+ * A task run's runner arguments `args` without the `--pause-file` it is handed last, asserting that
+ * option names a file of the run's own, `pause` in a directory opening `gurita-pause-` under the
+ * system's temporary directory, outside the project, not standing as the run starts.
+ */
+function withoutPauseFile(args: readonly string[]): string[] {
+  assert.strictEqual(args[args.length - 2], '--pause-file', 'the task run is handed its pause-request file last');
+  const file = args[args.length - 1];
+  assert.strictEqual(path.basename(file), 'pause');
+  assert.ok(path.basename(path.dirname(file)).startsWith('gurita-pause-'), `${file} stands in a directory of its own`);
+  assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
+  assert.strictEqual(fs.existsSync(file), false, 'no pause is requested as the run starts');
+  return args.slice(0, -2);
+}
+
 function git(cwd: string, ...args: string[]): void {
   execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd, stdio: 'ignore' });
 }
@@ -3297,7 +3312,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
       '--default', 'antigravity', 'claude-opus-5-5', 'high',
     ];
     assert.deepStrictEqual(
-      run.args,
+      withoutPauseFile(run.args),
       [RUNNER, 'loop', '--close-when-finished', ...handed],
       "the runner's loop is handed each task's assignment as its row reads it, in the list's order, with its source, and the default, the auto-close option set as for every run",
     );
@@ -3310,7 +3325,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
     await pane.assignmentsChanged(context);
     await windowPosted(TASK_RUN_MISSION, 'page', from);
     assert.strictEqual(created.length, count + 1, 'nothing is started for the changed pick');
-    assert.deepStrictEqual(run.args, [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
+    assert.deepStrictEqual(withoutPauseFile(run.args), [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
     send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 1, 'a second click while the run is going starts nothing');
     assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
@@ -3336,7 +3351,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
     assert.strictEqual(created.length, count + 2);
     const second = created[created.length - 1];
     assert.deepStrictEqual(
-      second.args,
+      withoutPauseFile(second.args),
       [
         RUNNER,
         'loop',
@@ -3398,6 +3413,111 @@ test("a click on Execute tasks starts nothing and says why while the mission's t
     send({ type: 'runRecipe', mission, recipe: 'Execute tasks', variant: 'default' });
     assert.strictEqual(created.length, count, 'no run starts');
     assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(mission, 'its task list could not be read.')]);
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+const PAUSE_MISSION = 'pkg/mission_pause/';
+
+test("Pause execution writes the task run's pause-request file and Cancel pause removes it, each click posting every window the task runs and the pending pause afresh, while a click with no task run going, for another mission, or of no boolean changes nothing, and the file's directory goes once the run's terminal closes", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(PAUSE_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    writeTasks(root, PAUSE_MISSION, { 'First Task': 'Do the first.', 'Second Task': 'Do the second.' });
+    const window = openWindow(PAUSE_MISSION);
+    const close = (terminal: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    /** The task runs and the pending pauses the latest message of `type` posted to the window beyond its first `from` carries. */
+    const carried = async (type: string, from: number): Promise<[boolean, boolean]> => {
+      const message = await windowPosted(PAUSE_MISSION, type, from);
+      return [(message.taskRuns as string[]).includes(PAUSE_MISSION), (message.pausing as string[]).includes(PAUSE_MISSION)];
+    };
+    /** Sends `message` from the window and returns whether it posted a running message. */
+    const posts = (message: unknown): boolean => {
+      const from = window.posts.length;
+      sendFrom(PAUSE_MISSION, message);
+      return window.posts.slice(from).some((each) => each.type === 'running');
+    };
+
+    // No run going: the page is posted no task run and no pause, and a click changes nothing.
+    let from = window.posts.length;
+    send({ type: 'refresh' });
+    assert.deepStrictEqual(await carried('page', from), [false, false], 'the page is posted no task run and no pending pause');
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), false, 'a click with no run going posts nothing');
+
+    // The task run Execute tasks starts is handed its pause-request file and enables the button.
+    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    const run = created[created.length - 1];
+    assert.strictEqual(run.name, `Gurita: Execute tasks (${PAUSE_MISSION})`);
+    withoutPauseFile(run.args);
+    const file = run.args[run.args.length - 1];
+    assert.deepStrictEqual([runs.taskRunMissions().includes(PAUSE_MISSION), runs.pausingMissions().includes(PAUSE_MISSION)], [true, false]);
+    from = window.posts.length;
+    send({ type: 'refresh' });
+    assert.deepStrictEqual(await carried('page', from), [true, false], 'a page answered while the task run goes is posted it, with no pause pending');
+
+    // Pause execution writes the file, the page posted the pause pending; Cancel pause removes it.
+    from = window.posts.length;
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), true);
+    assert.strictEqual(fs.existsSync(file), true, "the click writes the file the run's runner was handed");
+    assert.deepStrictEqual(await carried('running', from), [true, true], 'every window is posted the pause pending');
+    from = window.posts.length;
+    send({ type: 'refresh' });
+    assert.deepStrictEqual(await carried('page', from), [true, true], 'and a page answered meanwhile shows it too');
+    from = window.posts.length;
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: false }), true);
+    assert.strictEqual(fs.existsSync(file), false, 'Cancel pause removes the file, withdrawing the request');
+    assert.strictEqual(fs.existsSync(path.dirname(file)), true, 'its directory stays while the run goes');
+    assert.deepStrictEqual(await carried('running', from), [true, false], 'every window is posted the pause withdrawn');
+
+    // A click naming another mission, or carrying no boolean, changes nothing.
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: 'pkg/mission_elsewhere/', pause: true }), false);
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: 'yes' }), false);
+    assert.strictEqual(fs.existsSync(file), false, 'neither writes the file');
+
+    // A pause pending stays shown until the run's terminal closes, which takes the file's directory away.
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), true);
+    assert.strictEqual(runs.pausingMissions().includes(PAUSE_MISSION), true);
+    close(run);
+    assert.strictEqual(fs.existsSync(path.dirname(file)), false, "the run's terminal closing takes the file's directory away");
+    assert.deepStrictEqual([runs.taskRunMissions().includes(PAUSE_MISSION), runs.pausingMissions().includes(PAUSE_MISSION)], [false, false]);
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: false }), false, 'a click once the run ended changes nothing');
+
+    // A chain is no task run: its page is posted none, and a click writes nothing and posts nothing.
+    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Execute tasks\n#### Project chain\n```\necho project <path>\n```\n');
+    await pageAfter({ type: 'refresh' }, PAUSE_MISSION);
+    await pageAfter({ type: 'selectVariant', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'Project chain' }, PAUSE_MISSION);
+    const count = created.length;
+    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'Project chain' });
+    assert.strictEqual(created.length, count + 1);
+    const chain = created[created.length - 1];
+    assert.deepStrictEqual(chain.args.slice(0, 3), [context.asAbsolutePath('runner.py'), 'chain', '--close-when-finished']);
+    assert.ok(!chain.args.includes('--pause-file'), 'a chain is handed no pause-request file');
+    assert.ok(runs.runningMissions().includes(PAUSE_MISSION));
+    assert.strictEqual(runs.taskRunMissions().includes(PAUSE_MISSION), false);
+    from = window.posts.length;
+    send({ type: 'refresh' });
+    assert.deepStrictEqual(await carried('page', from), [false, false], 'a page answered while the chain goes is posted no task run');
+    assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), false, 'a click while a chain goes posts nothing');
+    close(chain);
   } finally {
     process.env.HOME = home;
   }
@@ -3722,6 +3842,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
       assert.strictEqual(path.basename(file), 'finished');
       assert.ok(path.basename(path.dirname(file)).startsWith('gurita-chain-') && !file.startsWith(root), 'in a directory of its own outside the project');
       assert.ok(runs.runningMissions().includes(PREPARE_MISSION));
+      assert.ok(!runs.taskRunMissions().includes(PREPARE_MISSION), "the chain's lines are no task run, so its page's Pause execution stays disabled");
       writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
       return { chain, file };
     };
@@ -3758,7 +3879,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`, 'started as the Execute tasks button starts the task run, with no Auto-assign run before it');
     assert.strictEqual(loop.cwd, root);
     assert.deepStrictEqual(
-      loop.args,
+      withoutPauseFile(loop.args),
       loopArgs(titles.map((title) => [title, 'claude', 'opus', 'high', 'default']), ['--notice', AUTO_ASSIGN_SKIPPED]),
       'each task the chain derived, read afresh, on the default, and the notice the run prints in its end',
     );
@@ -3770,8 +3891,10 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     }, 'the mission page says the step was skipped because no guideline stands');
     assert.strictEqual(fs.existsSync(path.dirname(file)), false, "the finished file's directory is removed once read");
     assert.ok(runs.runningMissions().includes(PREPARE_MISSION), 'the task run holds the mission');
+    assert.ok(runs.taskRunMissions().includes(PREPARE_MISSION), "the task run the chain ends in enables its page's Pause execution");
     close(chain);
     assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "the chain's terminal closing later leaves the task run holding it");
+    assert.ok(runs.taskRunMissions().includes(PREPARE_MISSION), 'and its pause request with it');
     send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Prepare and Execute tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 2, 'a click while the task run goes starts nothing');
     close(loop);
@@ -3806,6 +3929,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     assert.strictEqual(path.basename(result), 'result.json');
     close(chain);
     assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "Auto-assign's run took the mission's note over from the chain");
+    assert.ok(!runs.taskRunMissions().includes(PREPARE_MISSION), "the Auto-assign step is no task run, so its page's Pause execution stays disabled");
     from = openWindow(PREPARE_MISSION).posts.length;
     fs.writeFileSync(result, assignResult([
       ['Parse The Input', 'claude', 'fable', 'xhigh'],
@@ -3814,7 +3938,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     ], []));
     loop = await next(count + 2);
     assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`);
-    assert.deepStrictEqual(loop.args, loopArgs([
+    assert.deepStrictEqual(withoutPauseFile(loop.args), loopArgs([
       ['Parse The Input', 'claude', 'fable', 'xhigh', 'auto-assign'],
       ['Write The Docs', 'codex', 'gpt-6-luna', 'high', 'auto-assign'],
       ['Ship It', 'claude', 'sonnet', 'medium', 'auto-assign'],
@@ -3843,7 +3967,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     ];
     fs.writeFileSync(assign.args[assign.args.length - 1], assignResult([['Parse The Input', 'claude', 'opus', 'xhigh']], leftInPart));
     loop = await next(count + 2);
-    assert.deepStrictEqual(loop.args, loopArgs([
+    assert.deepStrictEqual(withoutPauseFile(loop.args), loopArgs([
       ['Parse The Input', 'claude', 'opus', 'xhigh', 'auto-assign'],
       ['Write The Docs', 'codex', 'gpt-6-luna', 'high', 'pick'],
       ['Ship It', 'claude', 'opus', 'high', 'default'],

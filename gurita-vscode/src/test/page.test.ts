@@ -2300,6 +2300,149 @@ test('the Auto-assign button stands last in the row of mission-wide actions, its
   assert.strictEqual(named(page, 'Auto-assign').disabled, false, "another mission's run leaves it enabled");
 });
 
+/**
+ * Alpha's page message at the execute step, `running` the paths of the missions with a running
+ * runner, `taskRuns` those whose run is a task run, and `pausing` those whose task run has a pause
+ * pending.
+ */
+function pausePage(running: string[] = [], taskRuns: string[] = [], pausing: string[] = []): unknown {
+  return { type: 'page', mission: mission(ALPHA, 'Alpha', { step: 'execute' }), running, taskRuns, pausing };
+}
+
+/** The page's row of the task run's controls. */
+function runControls(page: Page): FakeElement {
+  const found = page.root.all().filter((each) => each.has('run-controls'));
+  assert.strictEqual(found.length, 1, 'the page draws one row of the task run\'s controls');
+  return found[0];
+}
+
+/** The pause button, the one button of the row of the task run's controls. */
+function pauseButton(page: Page): FakeElement {
+  const inRow = runControls(page).all().filter((each) => each.tagName === 'button');
+  assert.strictEqual(inRow.length, 1, 'the row holds the pause button alone');
+  return inRow[0];
+}
+
+/** The line the row shows beside the pause button while a pause is pending, or undefined while none is drawn. */
+function pendingLine(page: Page): FakeElement | undefined {
+  const found = runControls(page).all().filter((each) => each.has('pause-pending'));
+  assert.ok(found.length <= 1);
+  return found[0];
+}
+
+const PAUSE_PENDING_LINE = 'A pause is requested: the task run ends once its current task has finished, before the next one starts.';
+
+test("the Pause execution button stands alone, with no dropdown, in a row of its own between the recipe buttons and the pane section's row of mission-wide actions, at every step with either pane shown", () => {
+  for (const step of ['define', 'derive', 'execute', 'finish', undefined]) {
+    const page = loadPage();
+    page.send(pageOf(mission(ALPHA, 'Alpha', step === undefined ? {} : { step })));
+    eachPane(page, () => {
+      const row = runControls(page);
+      const drawn = page.root.all().find((each) => each.has('page'));
+      assert.ok(drawn !== undefined);
+      const parts = drawn.children.filter((child): child is FakeElement => child instanceof FakeElement);
+      const place = parts.indexOf(row);
+      assert.ok(place > 0, 'the row is a part of the page itself');
+      assert.ok(parts[place - 1].has('recipes'), 'it stands directly beneath the recipe buttons');
+      assert.ok(parts[place + 1].has('panes'), 'and directly above the pane section, whose first row is the row of mission-wide actions');
+      assert.ok(row.has('controls'));
+      const button = pauseButton(page);
+      assert.strictEqual(shownName(button), 'Pause execution');
+      assert.strictEqual(button.textContent, 'Pause execution', 'its label alone');
+      assert.strictEqual(dropdownBeside(page, 'Pause execution'), undefined, 'no dropdown stands beside it');
+      assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the action rows');
+      assert.deepStrictEqual(
+        missionActionRow(page).all().filter((each) => each.tagName === 'button').map(shownName),
+        ['New task', 'Ask in mission context', 'Auto-assign'],
+        'the row of mission-wide actions keeps its three buttons',
+      );
+    });
+  }
+});
+
+test('the Pause execution button is enabled only while the mission\'s task run goes, and disabled while no run goes, while a chain or an Auto-assign run goes, and while another mission\'s task run goes', () => {
+  const page = loadPage();
+  const state = (): [boolean, string, string] => {
+    const button = pauseButton(page);
+    return [button.disabled, shownName(button), button.title];
+  };
+  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+  const PAUSE_HOVER = 'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
+
+  page.send(pausePage());
+  eachPane(page, () => assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], 'disabled while no run goes, its hover saying when it is enabled'));
+
+  // A chain, the earlier lines of Prepare and Execute tasks among them, and an Auto-assign run are runs but no task run.
+  page.send(pausePage([ALPHA]));
+  eachPane(page, () => assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], 'disabled while a chain or an Auto-assign run goes'));
+  assertRunning(page);
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [], pausing: [] });
+  assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER]);
+
+  // The task run, started by Execute tasks or the one Prepare and Execute tasks ends in.
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [] });
+  eachPane(page, () => assert.deepStrictEqual(state(), [false, 'Pause execution', PAUSE_HOVER], 'enabled while the task run goes'));
+  assertRunning(page);
+  assert.strictEqual(pendingLine(page), undefined, 'no pause is shown pending before one is asked for');
+  page.send(pausePage([ALPHA], [ALPHA]));
+  assert.deepStrictEqual(state(), [false, 'Pause execution', PAUSE_HOVER], 'a page posted while the task run goes draws it enabled too');
+
+  // Its terminal closing disables it again, and another mission's task run leaves it disabled.
+  page.send({ type: 'running', missions: [], taskRuns: [], pausing: [] });
+  assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER]);
+  assertIdle(page);
+  page.send({ type: 'running', missions: [BETA], taskRuns: [BETA], pausing: [BETA] });
+  assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], "another mission's task run leaves it disabled");
+  assert.strictEqual(pendingLine(page), undefined, "and another mission's pending pause is not shown");
+  page.send(pageOf(mission(ALPHA, 'Alpha'), [ALPHA]));
+  assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], 'a page posted with no task runs, as an older answer, draws it disabled');
+});
+
+test('a click on Pause execution posts the page\'s mission with pause true, and while a pause is pending the button reads Cancel pause, its click posting pause false, with the pending line beside it until the run\'s terminal closes', () => {
+  const page = loadPage();
+  page.send(pausePage([ALPHA], [ALPHA]));
+  let count = page.posted.length;
+  pauseButton(page).click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'pauseExecution', mission: ALPHA, pause: true }], 'the click asks for a pause of the page\'s mission');
+  assert.strictEqual(shownName(pauseButton(page)), 'Pause execution', 'the page waits for the extension to post the pause pending');
+
+  // The extension posts the pause pending: the button reads Cancel pause and the line says so.
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [ALPHA] });
+  eachPane(page, () => {
+    const button = pauseButton(page);
+    assert.deepStrictEqual([button.disabled, shownName(button)], [false, 'Cancel pause']);
+    assert.strictEqual(button.title, 'Withdraw the pause request, so the task run goes on to its next task');
+    const line = pendingLine(page);
+    assert.ok(line !== undefined, 'the pending pause is shown');
+    assert.strictEqual(line.textContent, PAUSE_PENDING_LINE);
+    assert.strictEqual(line.getAttribute('role'), 'status');
+  });
+  count = page.posted.length;
+  pauseButton(page).click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'pauseExecution', mission: ALPHA, pause: false }], 'Cancel pause withdraws the request');
+
+  // Withdrawn, the button reads Pause execution again and the line is gone.
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [] });
+  assert.deepStrictEqual([pauseButton(page).disabled, shownName(pauseButton(page))], [false, 'Pause execution']);
+  assert.strictEqual(pendingLine(page), undefined);
+
+  // Asked for again, the pending pause stays through every redraw, a page posted included, until the terminal closes.
+  page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [ALPHA] });
+  page.send(pausePage([ALPHA], [ALPHA], [ALPHA]));
+  assert.strictEqual(shownName(pauseButton(page)), 'Cancel pause');
+  assert.ok(pendingLine(page) !== undefined, 'a page posted while the pause is pending shows it');
+  page.send({ type: 'running', missions: [], taskRuns: [], pausing: [] });
+  assert.deepStrictEqual([pauseButton(page).disabled, shownName(pauseButton(page))], [true, 'Pause execution'], "the run's terminal closing disables the button again");
+  assert.strictEqual(pendingLine(page), undefined, 'and the pending pause is no longer shown');
+});
+
+test("the stylesheet lays the row of the task run's controls out and draws its pending line", () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  for (const selector of ['.controls', '.run-controls', '.run-controls .pause-pending']) {
+    assert.ok(selectors.includes(selector), `the stylesheet holds ${selector}`);
+  }
+});
+
 const AUTO_REMAINING = [
   { title: 'Parse The Input', brief: 'Read the input.' },
   { title: 'Write The Docs', brief: 'Document it.' },
@@ -2701,6 +2844,7 @@ test('every push button a mission window draws carries one class of the one shar
     'New task',
     'Ask in mission context',
     'Auto-assign',
+    'Pause execution',
     'Show completed tasks',
     'First',
     'Previous',

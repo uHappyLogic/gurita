@@ -251,7 +251,7 @@ every state of the window, on the mission's page, the failure state, and the not
 the page itself draws no Settings control. Its page opens on an introduction, then holds the
 workflow diagram under a heading of its own, **Workflow**, marking where it starts, the recipe
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
-and the recipe's one line of description to its right (see The recipes a page lists), the row of mission-wide actions, **New task** and **Ask in mission context**, each
+and the recipe's one line of description to its right (see The recipes a page lists), a row of its own holding **Pause execution** alone (see Pausing the task run below), the row of mission-wide actions, **New task** and **Ask in mission context**, each
 with its dropdown, and then **Auto-assign**, which has none (see Auto-assign below), and directly beneath that row two panes behind one row of two headers, **Open questions**, holding the question view
 parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in two parts, each
 under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
@@ -355,7 +355,7 @@ Every push button a mission window draws has one look: the theme's primary butto
 one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
+**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
 **Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
 again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
@@ -383,7 +383,9 @@ follows them (see Prepare and Execute tasks below). While a run started for a mi
 terminal closes, that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
 **New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
-indicator says that the mission is waiting for its run's terminal to close. The indicator's space
+indicator says that the mission is waiting for its run's terminal to close. **Pause execution** is
+the one action enabled while a run goes, and only while that run is the task run (see Pausing the
+task run below). The indicator's space
 is kept on the page whether or not a run is going, so its showing and hiding moves none of the
 page's content. The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
@@ -651,7 +653,8 @@ with `--close-when-finished` after `loop` while `gurita.autoCloseFinishedRuns` i
   and the default none while it is passed over, so the run stops before that task, saying it has no
   assignment.
 - **One run at a time.** While the run goes the page draws its action buttons disabled, as for any
-  run, and a click that still reaches the extension starts nothing.
+  run, but for **Pause execution** (see Pausing the task run below), and a click that still reaches
+  the extension starts nothing.
 - **Nothing to hand.** A task list that does not read, or settings that cannot be read, start
   nothing and are told in one error notification, `The task run of <path> was not started: <cause>`.
 
@@ -722,6 +725,39 @@ lines as a chain and nothing after them, with no Auto-assign step and no task ru
 of your own holding the same lines: no recipe file has a form or a marker for the step or the task
 run. To complete the tasks after such a chain, end it with an interactive `complete-all-tasks` line
 of your own, or click **Execute tasks** once it has ended.
+
+### Pausing the task run
+
+**Pause execution** stops a mission's task run from its page once the task in flight has finished,
+without interrupting that task. It stands in a row of its own between the recipe buttons and the
+row of mission-wide actions, on every mission page at every step, its label alone with no dropdown.
+It is enabled only while that mission's task run is going: the one **Execute tasks** starts, or the
+task run **Prepare and Execute tasks** ends in. It is disabled while no run is going, during the
+chain of **Prepare and Execute tasks** and its Auto-assign step, and during every other run, and its
+hover text then says when it is enabled.
+
+Every task run the extension starts is handed `--pause-file` with the path of a pause-request file
+of its own, `pause` in a fresh directory opening `gurita-pause-` under the system's temporary
+directory, outside the project. The file does not stand when the run starts.
+
+- **Asking for a pause.** A click writes that file. The button then reads **Cancel pause**, and a line
+  beside it says `A pause is requested: the task run ends once its current task has finished, before the next one starts.`
+- **What the run does.** The runner checks the file each time it is about to start a task, so the
+  task in flight runs to its end first, its headless retry and its interactive resume included.
+  It then ends on `Loop paused on request before task: <Task Title>` (see The task run below).
+  A run with no task left finishes as it always does.
+- **Withdrawing it.** A click on **Cancel pause** removes the file, so the run goes on to its next
+  task, and the button reads **Pause execution** again.
+- **Until the terminal closes.** The page shows the pause pending until the run's terminal closes,
+  and the file's directory is then taken away. With `gurita.autoCloseFinishedRuns` on, a run paused
+  on request closes its terminal by itself, as a finished one does. Click **Execute tasks** again to
+  go on with the tasks that remain.
+
+The page draws the button and the pending pause afresh after every click, whenever a run starts or
+its terminal closes, and with every redraw. A file that cannot be written or removed is told in one
+error notification, `The pause of the task run of <path> could not be requested: <cause>` (or
+`withdrawn`), and a task run whose pause-request directory cannot be made is not started,
+`The task run of <path> was not started: its pause request could not be made: <cause>`.
 
 ## The Settings window
 
@@ -1954,9 +1990,11 @@ reaching the runner itself, so it asks under zsh, bash, and sh alike. Nothing el
 session or limits its time: it runs for as long as it takes unless you interrupt it.
 
 To stop a task run without interrupting the task in flight, ask for a pause: `--pause-file`
-hands the path of a pause-request file, and the run checks whether a file stands there each time
-it is about to start a task, once the task before it has fully ended, its headless retry and its
-interactive resume included, so a task that is running always runs to its end first. A file
+hands the path of a pause-request file, which a mission page's **Pause execution** writes and
+**Cancel pause** removes for the task run the extension started (see Pausing the task run
+above), and the run checks whether a file stands there each time it is about to start a task,
+once the task before it has fully ended, its headless retry and its interactive resume included,
+so a task that is running always runs to its end first. A file
 standing at that check ends the run there, before the next task, on
 `Loop paused on request before task: <Task Title>` with the number of tasks completed beneath it.
 The run only looks whether the file stands and never writes or removes it, so a request withdrawn,

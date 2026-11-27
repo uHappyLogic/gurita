@@ -163,7 +163,14 @@
 // workflow diagram's filled block, and shows beneath the diagram the run indicator, saying that the
 // mission is waiting for its run's terminal to close, whose space is reserved while no run is
 // going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
-// enabled. The settings live in
+// enabled. The one exception is the page's Pause execution button, posted with the page and the
+// running missions as enabled only while the mission's held run is a task run (`taskRunMissions` in
+// `runs.ts`), the one `Execute tasks` starts or the last step of `Prepare and Execute tasks`, never
+// its chain or its Auto-assign step: a click writes the pause-request file that run's runner `loop`
+// was handed as `--pause-file`, its runner ending the run before its next task while the file stands,
+// and Cancel pause, which the button reads while a pause is pending (`pausingMissions`), removes it,
+// each click posting every open window the running missions afresh; a pause stays pending on the
+// page until the run's terminal closes, when the file's directory is taken away. The settings live in
 // the Settings window of their own (`settingsWindow.ts`), not on a mission's page: a variant with
 // at least one line on a harness the window disabled is left
 // out of the list a page is posted, so out of its recipe's dropdown and refused on a click as any
@@ -259,7 +266,18 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startAssignRun, startChainThen, startTaskRun } from './runs';
+import {
+  pausingMissions,
+  refuseWhileRunning,
+  runningMissions,
+  setPause,
+  showRunTerminal,
+  startAction,
+  startAssignRun,
+  startChainThen,
+  startTaskRun,
+  taskRunMissions,
+} from './runs';
 import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
@@ -335,7 +353,8 @@ type PageMessage =
   | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
   | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
   | { type: 'removePick'; mission: string; title: string }
-  | { type: 'autoAssign'; mission: string };
+  | { type: 'autoAssign'; mission: string }
+  | { type: 'pauseExecution'; mission: string; pause: boolean };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -479,6 +498,10 @@ type WindowMessage =
       mission: PageMission;
       /** The paths of the missions with a running runner; the page is drawn as running while its mission's is among them. */
       running: string[];
+      /** The paths of the missions whose running runner is a task run; the page's Pause execution is enabled while its mission's is among them. */
+      taskRuns: string[];
+      /** The paths of the missions whose task run has a pause pending; the page shows it while its mission's is among them. */
+      pausing: string[];
     }
   | {
       /** The failure state, drawn in place of the whole page while the live read fails. */
@@ -494,6 +517,10 @@ type WindowMessage =
       type: 'running';
       /** The paths of the missions with a running runner, whose pages are drawn as running. */
       missions: string[];
+      /** The paths of the missions whose running runner is a task run, whose pages draw Pause execution enabled. */
+      taskRuns: string[];
+      /** The paths of the missions whose task run has a pause pending, whose pages show it. */
+      pausing: string[];
     };
 
 /**
@@ -720,13 +747,17 @@ function endSession(): void {
 
 /**
  * Posts the paths of the missions with a running runner to every open mission window, so the page
- * of a mission among them is drawn as running. A hidden window holds no page, and the next redraw,
- * answering the ready message its page posts when shown again, carries them instead.
+ * of a mission among them is drawn as running, with those of the missions whose run is a task run
+ * and those whose task run has a pause pending, so its Pause execution button follows. A hidden
+ * window holds no page, and the next redraw, answering the ready message its page posts when shown
+ * again, carries them instead.
  */
 export function postRunning(): void {
   const missions = runningMissions();
+  const taskRuns = taskRunMissions();
+  const pausing = pausingMissions();
   for (const each of windows.values()) {
-    void post(each.panel, { type: 'running', missions });
+    void post(each.panel, { type: 'running', missions, taskRuns, pausing });
   }
 }
 
@@ -896,6 +927,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         void removePick(context, win, message.mission, message.title);
       } else if (message?.type === 'autoAssign') {
         runAutoAssign(context, win, message.mission);
+      } else if (message?.type === 'pauseExecution') {
+        pauseExecution(win, message.mission, message.pause);
       }
     },
     undefined,
@@ -1582,7 +1615,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     carrying: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.filter((task) => task.carriesPick).map((task) => task.title) : []),
     autoAssign: page.autoAssign.guideline,
   };
-  return { type: 'page', mission: page, running: runningMissions() };
+  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions() };
 }
 
 /**
@@ -1778,7 +1811,41 @@ function handTaskRun(
   }
   const facts = assignmentFacts(context, settings, current?.completions.get(mission));
   const args = [...taskRunArguments(mission, taskRunHanding(mission, remaining, facts)), ...notices.flatMap((notice) => [TASK_RUN_NOTICE, notice])];
-  return startTaskRun(context, root, mission, recipe, args, follows);
+  try {
+    return startTaskRun(context, root, mission, recipe, args, follows);
+  } catch (error) {
+    void vscode.window.showErrorMessage(taskRunNotStarted(mission, `its pause request could not be made: ${error instanceof Error ? error.message : String(error)}`));
+    return false;
+  }
+}
+
+/** The error notification a click on Pause execution or Cancel pause shows when its file cannot be written or removed, with the cause. */
+export function pauseNotChanged(mission: string, pause: boolean, cause: string): string {
+  return `The pause of the task run of ${mission} could not be ${pause ? 'requested' : 'withdrawn'}: ${cause}`;
+}
+
+/**
+ * A click on the Pause execution button of the page of the mission window `win`, for the mission
+ * at `mission`, `pause` true, or on Cancel pause, `pause` false: while that mission's held run is a
+ * task run, writes its pause-request file, the runner ending the run before its next task while
+ * the file stands, or removes it, withdrawing the request (`setPause`), and posts every open window
+ * the running missions afresh, so the button and the pending pause follow. A mission the window
+ * does not show, a `pause` that is no boolean, and a mission whose held run is none or not a task
+ * run change nothing; a file that cannot be written or removed is told in an error notification.
+ */
+function pauseExecution(win: MissionWindow, mission: unknown, pause: unknown): void {
+  const posted = postedFor(win, mission);
+  if (posted === undefined || typeof pause !== 'boolean') {
+    return;
+  }
+  try {
+    if (!setPause(posted.mission, pause)) {
+      return;
+    }
+  } catch (error) {
+    void vscode.window.showErrorMessage(pauseNotChanged(posted.mission, pause, error instanceof Error ? error.message : String(error)));
+  }
+  postRunning();
 }
 
 /** The error notification a chain that ends in the task run shows when it cannot start, for the mission at `mission`, with the cause. */
@@ -2598,6 +2665,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .workflow.vertical .arrow { align-self: center; transform: rotate(90deg); }
   .run-indicator { margin: 0 0 0.5em; text-align: center; font-style: italic; color: var(--vscode-descriptionForeground); }
   .run-indicator.idle { visibility: hidden; }
+  .run-controls { align-items: center; }
+  .run-controls .pause-pending { margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }
   .stop-notice p, .stop-notice ul, .stop-notice pre { margin: 0.2em 0; }

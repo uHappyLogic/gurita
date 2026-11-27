@@ -19,7 +19,12 @@
 // with no task remaining, exits after its report and its terminal closes by itself; a run that
 // stopped still waits for a keypress. The task run, which the `Execute tasks` button starts
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
-// the default on its command line and nothing in its environment. Auto-assign's run, which the
+// the default on its command line and nothing in its environment, with `--pause-file` naming the
+// pause-request file of its own (`pause.ts`), made afresh for it outside the project and taken away
+// once its terminal closes. While a mission's held run is a task run (`taskRunMissions`), that
+// mission's page draws its Pause execution button enabled; a click writes the file and a second,
+// on Cancel pause, removes it (`setPause`), and a pause is pending while the file stands
+// (`pausingMissions`), both posted with the running missions. Auto-assign's run, which the
 // Auto-assign button starts (`startAssignRun`), is the runner's `assign` command, handed its
 // composed line, the remaining titles, the enabled harnesses with their lists, and a result file of
 // the extension's own on its command line and nothing in its environment, held and posted as every
@@ -70,6 +75,7 @@ import {
   tooLongForDesktop,
 } from './desktop';
 import { buildLine, sessionEnvironment } from './placeholders';
+import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 
 /** The notification a click shows while a chain started for its mission is running. */
@@ -107,6 +113,9 @@ const running = new RunningRuns<vscode.Terminal>();
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
+/** The pause request of each task run, by its terminal, held until that terminal closes. */
+const pauses = new Map<vscode.Terminal, PauseRequest>();
+
 /** What the extension does when a run starts and when one's terminal closes. */
 export interface RunListeners {
   /** Called once a run's terminal is created, its note already held. */
@@ -128,6 +137,8 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
     vscode.window.onDidCloseTerminal((terminal) => {
       const closed = closers.get(terminal);
       closers.delete(terminal);
+      pauses.get(terminal)?.remove();
+      pauses.delete(terminal);
       if (running.close(terminal)) {
         closed?.();
         listeners?.ended();
@@ -139,6 +150,44 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
 /** The paths of the missions with a running runner, sorted. */
 export function runningMissions(): string[] {
   return running.missions();
+}
+
+/** The pause request of the task run the mission at `mission` holds, or undefined while its held run is none or another kind. */
+function heldPause(mission: string): PauseRequest | undefined {
+  const terminal = running.terminal(mission);
+  return terminal === undefined ? undefined : pauses.get(terminal);
+}
+
+/**
+ * The paths of the missions whose running runner is a task run, sorted: not a chain or an
+ * Auto-assign run, the earlier steps of `Prepare and Execute tasks` included, each of which holds
+ * its mission until the run following it takes the note over.
+ */
+export function taskRunMissions(): string[] {
+  return running.missions().filter((mission) => heldPause(mission) !== undefined);
+}
+
+/** The paths of the missions whose task run has a pause pending, its pause-request file standing, sorted. */
+export function pausingMissions(): string[] {
+  return running.missions().filter((mission) => heldPause(mission)?.requested() === true);
+}
+
+/**
+ * Asks for a pause of the task run the mission at `mission` holds, writing its pause-request file,
+ * when `pause` holds, and withdraws the request, removing the file, otherwise. Returns whether the
+ * mission holds a task run to do it for; a write or removal that fails throws.
+ */
+export function setPause(mission: string, pause: boolean): boolean {
+  const request = heldPause(mission);
+  if (request === undefined) {
+    return false;
+  }
+  if (pause) {
+    request.request();
+  } else {
+    request.withdraw();
+  }
+  return true;
 }
 
 /**
@@ -416,7 +465,10 @@ export function startAssignRun(
  * taking the mission's note over from the run it follows, its terminal named after the action
  * `recipe`. Every assignment reaches the runner on its command line, so the terminal's environment
  * holds no value of the extension's and nothing the extension holds is read once it has started.
- * Returns whether the run started.
+ * The runner is handed `--pause-file` after `args`, naming the file of a pause request made afresh
+ * for the run (`pauseRequest`), held as the run's until its terminal closes, when its directory is
+ * taken away. Returns whether the run started; a directory that cannot be made starts nothing and
+ * throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -429,7 +481,8 @@ export function startTaskRun(
   if (refuseWhileRunning(mission, follows)) {
     return false;
   }
-  launch(root, mission, recipe, [runnerFile(context), ...args], {});
+  const pause = pauseRequest();
+  launch(root, mission, recipe, [runnerFile(context), ...withPauseFile(args, pause.file)], {}, (terminal) => pauses.set(terminal, pause));
   return true;
 }
 
@@ -438,12 +491,18 @@ export function runnerFile(context: vscode.ExtensionContext): string {
   return context.asAbsolutePath(RUNNER_FILE);
 }
 
+/**
+ * Creates the run's terminal, the runner its own process, holds it as the run of `mission`, calls
+ * `held` with it, when given, before the `started` listener is told, so what it notes is posted
+ * with the run's start, and shows it.
+ */
 function launch(
   root: string | undefined,
   mission: string | undefined,
   recipe: string,
   args: string[],
   env: Record<string, string>,
+  held?: (terminal: vscode.Terminal) => void,
 ): vscode.Terminal {
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
@@ -454,6 +513,7 @@ function launch(
     isTransient: true,
   });
   running.hold(mission, terminal);
+  held?.(terminal);
   terminal.show();
   listeners?.started();
   return terminal;
