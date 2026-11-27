@@ -12,6 +12,9 @@ processes any of them starts being git, in a repository under
 `tmp_path`, for the commits the resume is judged by, `/bin/sh` running the notify program a
 resumed Codex session is given, as Codex would run it, with a sample payload, and `/bin/sh` running
 the composed script of a task session whose line is a `printf`, to show its `tee` keeping the print.
+The runner's wall clock is replaced for every test by one that reads `timed_lines.FIXED_MOMENT`, so
+the moment a task's sessions hold as `GURITA_STARTED` and its session-file entry holds as `started`
+is known; a test of the task run's times replaces it with a clock of its own.
 """
 
 import sys
@@ -28,6 +31,7 @@ if str(EXTENSION_DIR) not in sys.path:
     sys.path.insert(0, str(EXTENSION_DIR))
 
 import runner as runner_module  # noqa: E402
+from timed_lines import FIXED_MOMENT  # noqa: E402
 
 FIXED_LINE_ROWS = (
     ("success", "Task completed."),
@@ -43,6 +47,13 @@ FIXED_LINE_ROWS = (
 def runner():
     """The runner module."""
     return runner_module
+
+
+@pytest.fixture(autouse=True)
+def fixed_clock(monkeypatch):
+    """The runner's wall clock replaced by one that always reads `FIXED_MOMENT`."""
+    monkeypatch.setattr(runner_module, "wall_clock", lambda: float(FIXED_MOMENT))
+    return FIXED_MOMENT
 
 
 @pytest.fixture

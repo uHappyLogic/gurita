@@ -775,6 +775,9 @@ Antigravity task's headless print (see Seeing a task's thinking below).
   (see The task run below): on Claude Code as soon as it has chosen the UUID, before the session
   starts, and on Antigravity and Codex as soon as the print's first event names the id, while the
   session runs. The task in flight is so known while it still runs.
+- **When its task started.** Each task's entry in the file also holds, as `started`, the moment the
+  run reached the task, in whole seconds since the Unix epoch: the same moment its sessions hold as
+  `GURITA_STARTED`, from which its commit's `Gurita-Duration:` is counted (see The task run below).
 - **Where it is kept.** The extension reads the file while the run goes, five times a second, and
   once more when the run's terminal closes, and keeps each reported session in VS Code's storage
   for the open workspace (the extension's `workspaceState`), under a key of its own,
@@ -785,8 +788,9 @@ Antigravity task's headless print (see Seeing a task's thinking below).
   stopped run, or a paused one, keeps the session of its newest run in place of the earlier one.
   A headless retry and an interactive resume reopen the same session, so they change nothing.
 - **Nothing in the project.** Nothing is written into the project's tree for it, and no commit
-  carries it: no trailer is added to the task's `Task-completion:` commit. The kept Antigravity
-  prints stand under your home folder, outside every project.
+  carries the session: no trailer names it in the task's `Task-completion:` commit, whose
+  `Gurita-Duration:` comes from the sessions' own `GURITA_STARTED`, not from this file. The kept
+  Antigravity prints stand under your home folder, outside every project.
 
 The session file's directory is taken away once the run's terminal closes. A session the runner
 could not write into its file is told in one line in the run's terminal and is not remembered; the
@@ -1959,11 +1963,13 @@ harness (`claude`, `antigravity`, or `codex`), its model, its effort, and the so
 them (`pick`, `auto-assign`, or `default`). The one `--default` group hands the harness, model, and
 effort every other task takes. A harness or source not among those, a blank model or effort, a
 title handed twice, or a second `--default` is refused before anything runs. Each `--notice` hands
-one line the run prints in its end, beneath the number of tasks completed, in the order handed, as
+one line the run prints in its end, beneath the number of tasks completed and the run's time, in the
+order handed, as
 the extension hands the notice that the Auto-assign step of `Prepare and Execute tasks` was skipped
 (see Prepare and Execute tasks above). Before each task the
-run re-reads the top `##` heading of the mission's `TASKS_TODO.md` and prints the task with the
-assignment it takes, such as `Assignment: claude, opus, xhigh (by pick)`: a title among the handed
+run re-reads the top `##` heading of the mission's `TASKS_TODO.md` and prints the task, the moment it
+started (see Each task's time below), and the assignment it takes, such as
+`Assignment: claude, opus, xhigh (by pick)`: a title among the handed
 ones takes its own, any other title, such as a task submitted or split while the run is on, takes
 the default, and a task left with neither stops the run before anything runs for it. Each task's
 line is composed by the runner from its three values alone, one fixed line per harness, closed by
@@ -1979,8 +1985,9 @@ It runs in a fresh session of its own, its step marker shown as a chain's is and
 unchanged to the terminal, so an Antigravity or Codex task shows its JSON events as they come: the
 runner renders nothing of them. The session's environment holds `GURITA_PATH` and
 `GURITA_TASK_TITLE` and, for the plugin's commit tool to record in every commit the session makes,
-`GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and `GURITA_SOURCE`. No limit is set on how long
-a session may run.
+`GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, `GURITA_SOURCE`, and `GURITA_STARTED`, the moment
+the run reached the task (see Each task's time below). No limit is set on how long a session may
+run.
 
 Once the session has ended, the runner prints the line it ended on and the id the session can be
 reopened by, as `Task session id: <id>`, or `none left`:
@@ -2126,14 +2133,15 @@ once the session has ended. The file holds one JSON object:
 ```
 {
   "sessions": [
-    {"title": "Add The Parser", "harness": "claude", "session_id": "0b7c…"},
-    {"title": "Write The Docs", "harness": "codex", "session_id": "019a…"}
+    {"title": "Add The Parser", "harness": "claude", "session_id": "0b7c…", "started": 1795791005},
+    {"title": "Write The Docs", "harness": "codex", "session_id": "019a…", "started": 1795791759}
   ]
 }
 ```
 
 with one entry per task whose session id the run has known, in the order known, a task known again
-taking the place of its earlier entry at the end. A headless retry and an interactive resume reopen
+taking the place of its earlier entry at the end, each entry's `started` the moment the run reached
+its task, as its sessions hold it in `GURITA_STARTED`. A headless retry and an interactive resume reopen
 the same session by the same id, so they add nothing, and a session that left no id is not written.
 A file that cannot be written is told in one line once the session has ended, and the run goes on.
 A run handed no `--session-file` writes nothing.
@@ -2151,9 +2159,33 @@ cannot be renamed, is told in one line once the session has ended, and the run g
 keeping that print. Claude Code and Codex keep their own transcripts, so nothing of theirs is
 written there, and a run handed no `--print-dir` keeps nothing.
 
+**Each task's time.** The run takes each task's time for you to see and for its commit, and sets
+no limit by it and cuts nothing off. It notes the moment it reaches a task, where it records
+`HEAD`, and counts wall clock from there until the task ends for the run, its headless retry and
+your interactive resume included. Beneath the `Task: <Task Title>` line it prints that moment in
+your local time and its offset from UTC, and when the task ends, completed or stopped, the time it
+took, as the task's last line:
+
+```
+Task: Add The Parser
+Task started: 2026-11-27 15:50:05 +0100
+Assignment: claude, opus, xhigh (by pick)
+…
+Task took 12m 34s
+```
+
+A time under a minute reads like `34s`, and one of an hour or more like `1h 2m 3s`. A task stopped
+before it runs, for having no assignment, prints neither line. Every session of the task, its first
+one, its headless retry, and the one reopened for you, holds the moment as `GURITA_STARTED`, whole
+seconds since the Unix epoch, whatever value the runner was started with, so the plugin's commit
+tool writes the whole seconds since it as the last trailer of the task's `Task-completion:` commit,
+such as `Gurita-Duration: 754s`; the task's entry in the session file below holds the same moment
+as `started`.
+
 The run ends on `Loop finished: no task remains` once no heading is left; with
 `--close-when-finished` that finished run, and a run paused on request, exit without waiting for a
-keypress, while a stopped one waits.
+keypress, while a stopped one waits. Beneath the number of tasks completed, whatever the run ended
+on, it prints its own whole time, from its start to its end, such as `Run took 1h 14m 37s`.
 
 ### Closing a finished run's terminal
 

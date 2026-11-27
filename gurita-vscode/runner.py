@@ -52,8 +52,9 @@ its effort, and the source that gave them (`pick`, `auto-assign`, or `default`);
 `--default` group hands the harness, model, and effort of the default, whose source is `default`.
 A harness or source outside its three, a blank model or effort, a title handed twice, or a second
 `--default` is refused with one `Error:` line before anything runs. Each `--notice` hands one line
-the run prints in its end, beneath the number of tasks completed, in the order handed, such as the
-notice the extension hands when the Auto-assign step of the chain before the run was skipped. Before each task the run
+the run prints in its end, beneath the number of tasks completed and the run's time, in the order
+handed, such as the notice the extension hands when the Auto-assign step of the chain before the run
+was skipped. Before each task the run
 re-reads the top remaining `##` heading of the mission's `TASKS_TODO.md`: a title equal to one in
 the handed set takes its assignment, any other title, such as a task submitted or split during the
 run, takes the handed default, and a task left with neither stops the run before anything runs for
@@ -73,8 +74,9 @@ to a run-local file: the runner renders nothing of a structured print, and once 
 shell has exited it reads that file itself, with no check step in the session. The session's
 environment holds from its start `GURITA_PATH` and `GURITA_TASK_TITLE`, filled from `--mission`
 and the re-read heading, and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, and
-`GURITA_SOURCE`, the record the plugin's commit tool writes into every commit the session makes;
-a `GURITA_RESUME` the runner was started with is left out, since the session is no resume. The
+`GURITA_SOURCE`, the record the plugin's commit tool writes into every commit the session makes,
+and `GURITA_STARTED`, the moment the run reached the task, below; a `GURITA_RESUME` the runner was
+started with is left out, since the session is no resume. The
 runner sets no limit on how long a session may run and waits on its shell for as long as it
 stands, watching nothing of its print meanwhile but, on Antigravity and Codex under
 `--session-file` below and on Antigravity under `--print-dir`, its first event, for the id it names.
@@ -186,6 +188,21 @@ no question is asked: the run stops on a notice naming the task, its harness, mo
 that no session id was left. The run ends when no heading remains; it closes as a chain does, on
 its report and a keypress.
 
+The run takes each task's time for display and for its commit, and sets no limit by it and cuts
+nothing off. It notes the moment it reaches a task, where it records `HEAD`, read from its wall clock
+as whole seconds since the Unix epoch, and counts wall clock from there until the task ends for the
+run, its headless retry and the person's interactive resume included. It prints that moment beneath
+the `Task: <title>` line, in the local time and its offset from UTC, as
+`Task started: 2026-11-27 15:50:05 +0100`, and when the task ends, completed or stopped, the time it
+took as `Task took 12m 34s` (`34s` under a minute, `1h 2m 3s` from an hour), the task's last line
+before the next task or the run's end; a task stopped for having no assignment ran nothing and
+prints neither. Beneath `Tasks completed: N` the run prints its own whole time, from its start to its
+end, as `Run took 1h 14m 37s`. Every session of the task, its first one, its headless retry, and the
+person's resumed one, holds that moment as `GURITA_STARTED`, a `GURITA_STARTED` the runner was
+started with replaced, so the plugin's commit tool writes the whole seconds elapsed since it as the
+`Gurita-Duration:` trailer of the task's commit, and the task's entry in the session file below
+holds the same moment as its `started` field.
+
 `--pause-file FILE` hands the path of a pause-request file, which the extension writes while a
 person asks for a pause. The run checks whether FILE stands each time it is about to start a task,
 after re-reading the task list finds one and before it shows the task's assignment, so only once
@@ -207,12 +224,13 @@ only until it is read, or, when it was not read meanwhile, once the session has 
 JSON object, UTF-8 and indented, of one field:
 
     {
-      "sessions": [{"title": TITLE, "harness": HARNESS, "session_id": ID}, ...]
+      "sessions": [{"title": TITLE, "harness": HARNESS, "session_id": ID, "started": STARTED}, ...]
     }
 
 `sessions` holds one entry per task whose session id the run has known, in the order known, a task
-known again taking the place of its earlier entry at the end; a headless retry and an interactive
-resume reopen the session by the same id, so they add nothing. A session that left no id is not
+known again taking the place of its earlier entry at the end, each entry's `started` the moment the
+run reached its task, the number its sessions hold as `GURITA_STARTED`; a headless retry and an
+interactive resume reopen the session by the same id, so they add nothing. A session that left no id is not
 written. A file that cannot be written is reported in one line once the session has ended, and the
 run goes on. With no `--session-file` nothing is written.
 
@@ -301,6 +319,7 @@ import tempfile
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from functools import partial
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
@@ -353,6 +372,9 @@ TASK_LINE_HEADS = {
 # left out of a task's first session whatever the runner was started with, and the value it takes in
 # the session the runner reopens for the person.
 RESUME_VARIABLE = "GURITA_RESUME"
+# The variable every session of a task holds the moment the task run reached the task in, as whole
+# seconds since the Unix epoch, from which the plugin's commit tool writes the time the task took.
+STARTED_VARIABLE = "GURITA_STARTED"
 BY_PERSON = "person"
 # The value that variable takes in a stopped task's one headless retry, which reopens the same session
 # by its id ahead of the person, and the prompt the retry carries on with: plain text naming no skill,
@@ -1036,9 +1058,10 @@ def new_session_id() -> str:
     return str(uuid.uuid4())
 
 
-def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, str]:
+def session_values(mission: str, title: str, chosen: Assignment, started: int) -> Dict[str, str]:
     """The variables a task's session holds from its start: the mission path and the task title
-    its line references, and the record the plugin's commit tool writes into each commit."""
+    its line references, and the record the plugin's commit tool writes into each commit, the
+    moment `started` the run reached the task in, whole seconds since the Unix epoch, among it."""
     return {
         "GURITA_PATH": mission,
         "GURITA_TASK_TITLE": title,
@@ -1046,6 +1069,7 @@ def session_values(mission: str, title: str, chosen: Assignment) -> Dict[str, st
         "GURITA_MODEL": chosen.model,
         "GURITA_EFFORT": chosen.effort,
         "GURITA_SOURCE": chosen.source,
+        STARTED_VARIABLE: str(started),
     }
 
 
@@ -1200,20 +1224,21 @@ def run_task_session(line: str, values: Dict[str, str], run_dir: str, kept: Opti
 class SessionFile:
     """The session file a task run was handed with `--session-file`, or none: each time a task's
     session id is known the whole file is written afresh, at once, holding every session the run
-    has reported, in the order reported, a task reported again taking the place of its earlier
-    entry at the end; the line reporting a failure, or None, is what `report` gives back."""
+    has reported, each with the moment the run reached its task, in the order reported, a task
+    reported again taking the place of its earlier entry at the end; the line reporting a failure,
+    or None, is what `report` gives back."""
 
     def __init__(self, path: Optional[str]) -> None:
         self.path = path
-        self.sessions: List[Dict[str, str]] = []
+        self.sessions: List[Dict[str, object]] = []
         self.lock = threading.Lock()
 
-    def report(self, title: str, harness: str, session_id: str) -> Optional[str]:
+    def report(self, title: str, harness: str, session_id: str, started: int) -> Optional[str]:
         if self.path is None:
             return None
         with self.lock:
             self.sessions = [each for each in self.sessions if each["title"] != title]
-            self.sessions.append({"title": title, "harness": harness, "session_id": session_id})
+            self.sessions.append({"title": title, "harness": harness, "session_id": session_id, "started": started})
             return write_whole(self.path, {"sessions": self.sessions}, SESSION_FILE_PREFIX, "The session file")
 
 
@@ -1302,13 +1327,15 @@ def run_task(
     mission: str,
     title: str,
     chosen: Assignment,
+    started: int,
     fixed: Dict[str, str],
     sessions: Optional[SessionFile] = None,
     prints: Optional[KeptPrints] = None,
 ) -> TaskEnd:
     """Run one task's headless session under its assignment, in a run directory of its own that is
-    removed once the session has ended, and read what the session left. The session's id is reported
-    to `sessions` as soon as it is known: on Claude Code when the runner has chosen it, before the
+    removed once the session has ended, its environment holding `started`, the moment the run
+    reached the task, and read what the session left. The session's id is reported to `sessions`,
+    with that moment, as soon as it is known: on Claude Code when the runner has chosen it, before the
     session starts, and on Antigravity and Codex when the print's first event names it while the
     session runs, or, read only once the session has ended, then. An Antigravity session's print is
     kept in the directory of `prints` as well, teed to a fresh file there that is renamed to the id's
@@ -1319,19 +1346,19 @@ def run_task(
     prints = prints if prints is not None else KeptPrints(None)
     failures: List[str] = []
     reported: List[str] = []
-    started: Optional[str] = None
+    kept: Optional[str] = None
     if chosen.harness == ANTIGRAVITY:
-        started, failure = prints.start()
+        kept, failure = prints.start()
         if failure is not None:
             failures.append(failure)
 
     def found(session_id: str) -> None:
         reported.append(session_id)
-        if started is not None:
-            failure = prints.name(started, session_id)
+        if kept is not None:
+            failure = prints.name(kept, session_id)
             if failure is not None:
                 failures.append(failure)
-        failure = sessions.report(title, chosen.harness, session_id)
+        failure = sessions.report(title, chosen.harness, session_id, started)
         if failure is not None:
             failures.append(failure)
 
@@ -1343,10 +1370,10 @@ def run_task(
     run_dir = tempfile.mkdtemp(prefix="gurita-task-")
     try:
         line = task_line(chosen, chosen_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
-        watching = chosen_id is None and (sessions.path is not None or started is not None)
+        watching = chosen_id is None and (sessions.path is not None or kept is not None)
         stop = watch_printed_id(chosen.harness, print_file(run_dir, 1), found) if watching else None
         try:
-            left = run_task_session(line, session_values(mission, title, chosen), run_dir, started)
+            left = run_task_session(line, session_values(mission, title, chosen, started), run_dir, kept)
         finally:
             if stop is not None:
                 stop()
@@ -1355,8 +1382,8 @@ def run_task(
     end = read_task_end(chosen.harness, left, chosen_id, fixed)
     if not reported and end.session_id is not None:
         found(end.session_id)
-    elif not reported and started is not None:
-        prints.drop(started)
+    elif not reported and kept is not None:
+        prints.drop(kept)
     say(failures)
     return end
 
@@ -1378,18 +1405,20 @@ def retry_task(
     title: str,
     chosen: Assignment,
     session_id: str,
+    started: int,
     fixed: Dict[str, str],
     prints: Optional[KeptPrints] = None,
 ) -> TaskEnd:
     """Resume once headless a stopped task's session that ended on no fixed line, right away, by the id
     it left and under the same harness, model, and effort, in a fresh shell session started as the
     task's first one is, in a run directory of its own removed once the session has ended, its
-    environment holding the task's record with the resume marked as headless; and read what it left
+    environment holding the task's record, `started` among it, with the resume marked as headless;
+    and read what it left
     as the first session's print is read. An Antigravity retry's print is appended to the kept print
     of `session_id` in the directory of `prints`, beneath the first session's. The session it reopened
     keeps `session_id`, whatever id its print names, so a retry that failed at run time and named none
     can still be reopened for the person."""
-    values = session_values(mission, title, chosen)
+    values = session_values(mission, title, chosen, started)
     values[RESUME_VARIABLE] = BY_HEADLESS
     kept = prints.path_of(session_id) if prints is not None and chosen.harness == ANTIGRAVITY else None
     run_dir = tempfile.mkdtemp(prefix="gurita-retry-")
@@ -1573,17 +1602,17 @@ def watch_resumed_session(
 
 
 def resume_task(
-    mission: str, title: str, chosen: Assignment, session_id: str, completed: Callable[[], bool]
+    mission: str, title: str, chosen: Assignment, session_id: str, started: int, completed: Callable[[], bool]
 ) -> ResumeEnd:
     """Reopen a stopped task's session for the person, in a run directory of its own outside the
-    project that is removed once the session has ended, its environment holding the task's record
-    with the resume marked as the person's and naming the marker file, in that directory, the
-    session's end-of-turn hook or program appends to, an Antigravity session's hook read from the
-    directory written for it there; wait on it to the end of each turn, a Codex session's turn
-    ending only at a line naming `session_id`, the thread it was resumed by, closing it at the end
-    of the turn after which `completed` reads the task as completed, and otherwise until its
-    process has exited."""
-    values = session_values(mission, title, chosen)
+    project that is removed once the session has ended, its environment holding the task's record,
+    `started` among it, with the resume marked as the person's and naming the marker file, in that
+    directory, the session's end-of-turn hook or program appends to, an Antigravity session's hook
+    read from the directory written for it there; wait on it to the end of each turn, a Codex
+    session's turn ending only at a line naming `session_id`, the thread it was resumed by, closing
+    it at the end of the turn after which `completed` reads the task as completed, and otherwise
+    until its process has exited."""
+    values = session_values(mission, title, chosen, started)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
     marker = os.path.join(run_dir, TURN_MARKER_FILE)
@@ -1722,6 +1751,101 @@ def say(lines: List[str]) -> None:
     sys.stdout.flush()
 
 
+def wall_clock() -> float:
+    """The wall clock the task run takes each task's time and its own by, seconds since the Unix
+    epoch."""
+    return time.time()
+
+
+def whole_seconds(moment: float) -> int:
+    """A moment of the wall clock in whole seconds since the Unix epoch, its fraction dropped."""
+    return int(moment)
+
+
+def shown_duration(seconds: int) -> str:
+    """A time in whole seconds as the run shows it: `34s`, `12m 34s`, or `1h 2m 3s`."""
+    seconds = max(0, seconds)
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours}h {minutes}m {seconds}s"
+    if minutes:
+        return f"{minutes}m {seconds}s"
+    return f"{seconds}s"
+
+
+def elapsed_since(started: int) -> int:
+    """The whole seconds the wall clock has run since `started`, none when it reads earlier."""
+    return max(0, whole_seconds(wall_clock()) - started)
+
+
+def started_line(started: int) -> str:
+    """The line beneath `Task: <title>` naming the moment the run reached the task, in the local
+    time and its offset from UTC."""
+    shown = datetime.fromtimestamp(started, timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
+    return f"Task started: {shown}"
+
+
+def took_line(started: int) -> str:
+    """The line printed when a task ends for the run, completed or stopped: the wall-clock time
+    from the moment the run reached it, its headless retry and its interactive resume included."""
+    return f"Task took {shown_duration(elapsed_since(started))}"
+
+
+def run_took_line(started: int) -> str:
+    """The line beneath `Tasks completed: N` naming the whole run's wall-clock time."""
+    return f"Run took {shown_duration(elapsed_since(started))}"
+
+
+def carry_out_task(
+    mission: str,
+    title: str,
+    chosen: Assignment,
+    started: int,
+    reached: Optional[str],
+    fixed: Dict[str, str],
+    sessions: SessionFile,
+    prints: KeptPrints,
+) -> Optional[List[str]]:
+    """Carry one reached task to its end for the run, its headless session, its one headless retry,
+    and its interactive resume, every session holding `started`, the moment the run reached it, and
+    the task judged against `reached`, the HEAD recorded then; the lines the run ends on when the
+    task stopped it, None when the task completed."""
+    end = run_task(mission, title, chosen, started, fixed, sessions, prints)
+    say(end.printed)
+    if not end.completed and end.session_id is None:
+        return [
+            f"Loop stopped after task: {title}",
+            f"It did not end on {TASK_COMPLETED}",
+            no_id_notice(chosen),
+        ]
+    if not end.completed and not end.interrupted and not end.on_fixed_line:
+        say(retry_notice(end.session_id))
+        end = retry_task(mission, title, chosen, end.session_id, started, fixed, prints)
+        say(end.printed)
+    if end.completed:
+        return None
+    if end.interrupted:
+        opened, answered = ask_after_interrupt(title)
+        say([answered])
+        if not opened:
+            return [
+                f"Loop stopped after task: {title}",
+                "Its session was interrupted, and the run was stopped at the question.",
+            ]
+    say(reopened_notice(title, end.session_id))
+    completed_now = partial(completion_committed, reached, title)
+    resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now)
+    say(resumed_report(chosen, end.session_id, resumed))
+    if not resumed.closed and not completed_now():
+        return [
+            f"Loop stopped after task: {title}",
+            f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
+        ]
+    say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
+    return None
+
+
 def run_loop(
     mission: str,
     tasks: List[List[str]],
@@ -1732,6 +1856,7 @@ def run_loop(
     session_file: Optional[str] = None,
     print_dir: Optional[str] = None,
 ) -> int:
+    run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
     fixed = read_fixed_lines(FIXED_LINES_FILE)
@@ -1756,47 +1881,20 @@ def run_loop(
             paused = True
             break
         chosen = choose_assignment(handed, default, title)
-        say(["", f"Task: {title}", describe_assignment(chosen)])
         if chosen is None:
+            say(["", f"Task: {title}", describe_assignment(chosen)])
             ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
+        started = whole_seconds(wall_clock())
         reached = current_head()
-        end = run_task(mission, title, chosen, fixed, sessions, prints)
-        say(end.printed)
-        if not end.completed and end.session_id is None:
-            ending = [
-                f"Loop stopped after task: {title}",
-                f"It did not end on {TASK_COMPLETED}",
-                no_id_notice(chosen),
-            ]
+        say(["", f"Task: {title}", started_line(started), describe_assignment(chosen)])
+        stopped = carry_out_task(mission, title, chosen, started, reached, fixed, sessions, prints)
+        say([took_line(started)])
+        if stopped is not None:
+            ending = stopped
             break
-        if not end.completed and not end.interrupted and not end.on_fixed_line:
-            say(retry_notice(end.session_id))
-            end = retry_task(mission, title, chosen, end.session_id, fixed, prints)
-            say(end.printed)
-        if not end.completed:
-            if end.interrupted:
-                opened, answered = ask_after_interrupt(title)
-                say([answered])
-                if not opened:
-                    ending = [
-                        f"Loop stopped after task: {title}",
-                        "Its session was interrupted, and the run was stopped at the question.",
-                    ]
-                    break
-            say(reopened_notice(title, end.session_id))
-            completed_now = partial(completion_committed, reached, title)
-            resumed = resume_task(mission, title, chosen, end.session_id, completed_now)
-            say(resumed_report(chosen, end.session_id, resumed))
-            if not resumed.closed and not completed_now():
-                ending = [
-                    f"Loop stopped after task: {title}",
-                    f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
-                ]
-                break
-            say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
         completed += 1
-    say(["", *ending, f"Tasks completed: {completed}", *(notices or [])])
+    say(["", *ending, f"Tasks completed: {completed}", run_took_line(run_started), *(notices or [])])
     close_or_wait(finished or paused, close_when_finished)
     return 0 if finished else 1
 
@@ -2126,8 +2224,9 @@ def build_parser() -> argparse.ArgumentParser:
         "TASKS_TODO.md, take the assignment a --task group hands for its title or else the "
         "--default, and run the task's complete-task line, composed from that harness, model, "
         "and effort alone, in a fresh shell session holding GURITA_PATH, GURITA_TASK_TITLE, "
-        "GURITA_HARNESS, GURITA_MODEL, GURITA_EFFORT, and GURITA_SOURCE, with no limit on how "
-        "long it runs. Each session leaves an id it can be reopened by: on Claude Code the one "
+        "GURITA_HARNESS, GURITA_MODEL, GURITA_EFFORT, GURITA_SOURCE, and GURITA_STARTED, the "
+        "moment the run reached the task in whole seconds since the Unix epoch, which its retry and "
+        "its resume hold too, with no limit on how long it runs. Each session leaves an id it can be reopened by: on Claude Code the one "
         "the runner chooses and passes as --session-id, on Antigravity the conversation_id of "
         "its stream-json print's first event, and on Codex the thread_id of its --json print's "
         "first event. Go on when a task's session ends on the line "
@@ -2155,10 +2254,14 @@ def build_parser() -> argparse.ArgumentParser:
         "after the kill named in a notice; a session that gives no marker, or that the person "
         "leaves first, is judged once it has exited, the run going on only with that commit. A "
         "session that left no id is not reopened and stops the run. Stop before running a task "
-        "with no assignment, and end when no heading remains. With --pause-file, end paused, "
+        "with no assignment, and end when no heading remains. Print each task's start beneath its "
+        "'Task:' line ('Task started: ...'), its time when it ends, completed or stopped ('Task "
+        "took 12m 34s'), and the run's whole time beneath the count of tasks completed ('Run "
+        "took ...'). With --pause-file, end paused, "
         "before a task, when that file stands as the run is about to start the task, once the "
         "task before it has fully ended, its retry and its resume included. With --session-file, "
-        "write each task's title, harness, and session id into that file as soon as the id is known. "
+        "write each task's title, harness, session id, and started moment into that file as soon as "
+        "the id is known. "
         "With --print-dir, keep each Antigravity task's headless print, its retry's included, in "
         "that directory.",
     )
@@ -2190,7 +2293,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="TEXT",
         dest="notices",
-        help="one line the run prints in its end, beneath the number of tasks completed; "
+        help="one line the run prints in its end, beneath the number of tasks completed and the "
+        "run's time; "
         "repeatable, printed in the order handed",
     )
     loop.add_argument(
@@ -2205,7 +2309,8 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="the session file: written whole afresh each time a task's session id is known, on "
         "Claude Code when the runner chooses it and on Antigravity and Codex when the print's first "
-        "event names it, holding each task's title, harness, and session id reported so far",
+        "event names it, holding each task's title, harness, session id, and started moment (whole "
+        "seconds since the Unix epoch) reported so far",
     )
     loop.add_argument(
         "--print-dir",

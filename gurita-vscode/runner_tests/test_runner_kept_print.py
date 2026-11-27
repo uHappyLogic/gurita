@@ -23,6 +23,8 @@ import time
 
 import pytest
 
+from timed_lines import FIXED_MOMENT, untimed
+
 COMPLETED = "Task completed."
 DEFAULT = ["--default", "claude", "opus", "high"]
 CLOSE = ["--close-when-finished"]
@@ -150,7 +152,7 @@ class Tee:
 
 def run(runner, capsys, mission, extra):
     status = runner.main(["loop", "--mission", f"{mission}/", *extra])
-    return status, capsys.readouterr().out
+    return status, untimed(capsys.readouterr().out)
 
 
 def test_an_antigravity_print_is_kept_under_its_conversation_id_and_outlives_the_session_and_the_run(
@@ -173,7 +175,7 @@ def test_an_antigravity_print_is_kept_under_its_conversation_id_and_outlives_the
     )
     assert sorted(os.listdir(print_dir)) == [f"{CONVERSATION}.jsonl"]
     assert json.loads(session_file.read_text(encoding="utf-8"))["sessions"] == [
-        {"title": "Add The Parser", "harness": "antigravity", "session_id": CONVERSATION}
+        {"title": "Add The Parser", "harness": "antigravity", "session_id": CONVERSATION, "started": FIXED_MOMENT}
     ]
     assert "Loop finished: no task remains" in out
 
@@ -186,9 +188,9 @@ def test_the_kept_print_takes_its_name_before_the_session_file_names_the_session
     sessions = runner.SessionFile(str(tmp_path / "sessions.json"))
     real_report = sessions.report
 
-    def report(title, harness, session_id):
+    def report(title, harness, session_id, started):
         order.append(("reported", (print_dir / f"{session_id}.jsonl").is_file()))
-        return real_report(title, harness, session_id)
+        return real_report(title, harness, session_id, started)
 
     monkeypatch.setattr(sessions, "report", report)
     monkeypatch.setattr(prints, "start", lambda: (started, None))
@@ -196,7 +198,8 @@ def test_the_kept_print_takes_its_name_before_the_session_file_names_the_session
     tee = Tee(runner, mission, print_dir, [(agy_init("c-1"), agy_rest("c-1", COMPLETED), True, "c-1")])
     monkeypatch.setattr(runner, "run_task_session", tee)
     chosen = runner.Assignment("antigravity", "claude-opus-5-5", "high", "pick")
-    end = runner.run_task(str(mission) + "/", "Add The Parser", chosen, runner.read_fixed_lines(runner.FIXED_LINES_FILE), sessions, prints)
+    fixed = runner.read_fixed_lines(runner.FIXED_LINES_FILE)
+    end = runner.run_task(str(mission) + "/", "Add The Parser", chosen, FIXED_MOMENT, fixed, sessions, prints)
     assert end.completed and end.session_id == "c-1"
     assert order == [("reported", True)], "the session file names the session only once its kept print stands under the id"
     assert not os.path.exists(started)

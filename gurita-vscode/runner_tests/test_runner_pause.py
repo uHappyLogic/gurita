@@ -26,6 +26,8 @@ import subprocess
 
 import pytest
 
+from timed_lines import untimed
+
 COMPLETED = "Task completed."
 NO_MATCH = "No task matches the given name."
 
@@ -254,7 +256,7 @@ def stub(runner, monkeypatch, sessions, resumed=()):
 
 def run_loop(runner, capsys, extra):
     status = runner.main(["loop", "--mission", MISSION, *DEFAULT, *extra])
-    return status, capsys.readouterr().out
+    return status, untimed(capsys.readouterr().out)
 
 
 def paused_before(title, completed):
@@ -435,7 +437,7 @@ def test_the_pause_is_checked_before_the_task_s_assignment_is_read(runner, capsy
     request(pause_file)
     stub(runner, monkeypatch, [])
     status = runner.main(["loop", "--mission", MISSION, "--pause-file", pause_file])
-    out = capsys.readouterr().out
+    out = untimed(capsys.readouterr().out)
     assert status == 1
     assert out == paused_before("Add the Parser", 0)
     assert "It has no assignment." not in out

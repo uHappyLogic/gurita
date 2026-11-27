@@ -1,7 +1,8 @@
 """The session file of the task run, `runner.py loop --session-file FILE`: each time a task's session
 id is known the run writes FILE whole afresh, at once, as one JSON object whose `sessions` field holds
-every task's title, harness, and session id the run has known, in the order known, a task known again
-taking the place of its earlier entry. On Claude Code the id is known as soon as the runner has
+every task's title, harness, session id, and `started` moment the run has known, in the order known, a
+task known again taking the place of its earlier entry; with the runner's clock replaced, `started` is
+`timed_lines.FIXED_MOMENT`, and `test_runner_task_times.py` shows each task's own. On Claude Code the id is known as soon as the runner has
 chosen the UUID, before the session starts; on Antigravity and Codex as soon as the print's first
 event names it, the runner looking at the session's run-local print file for that event while the
 session stands, or, when it was not read meanwhile, once the session has ended. A headless retry
@@ -24,6 +25,8 @@ import os
 import time
 
 import pytest
+
+from timed_lines import FIXED_MOMENT, untimed
 
 COMPLETED = "Task completed."
 NO_MATCH = "No task matches the given name."
@@ -118,8 +121,8 @@ def read_sessions(path):
     return document["sessions"]
 
 
-def entry(title, harness, session_id):
-    return {"title": title, "harness": harness, "session_id": session_id}
+def entry(title, harness, session_id, started=FIXED_MOMENT):
+    return {"title": title, "harness": harness, "session_id": session_id, "started": started}
 
 
 class Sessions:
@@ -175,7 +178,7 @@ def write_tasks(mission, *titles):
 
 def run(runner, capsys, mission, extra):
     status = runner.main(["loop", "--mission", f"{mission}/", *extra])
-    return status, capsys.readouterr().out
+    return status, untimed(capsys.readouterr().out)
 
 
 def claude_done(runner):
@@ -267,15 +270,18 @@ def test_a_session_that_left_no_id_is_not_written(runner, capsys, monkeypatch, m
 
 def test_a_session_file_handed_no_path_reports_nothing(runner):
     unhanded = runner.SessionFile(None)
-    assert unhanded.report("A", "claude", "s-1") is None and unhanded.sessions == []
+    assert unhanded.report("A", "claude", "s-1", FIXED_MOMENT) is None and unhanded.sessions == []
 
 
 def test_a_task_reported_again_moves_to_the_end_with_its_new_id(runner, session_file):
     sessions = runner.SessionFile(str(session_file))
-    assert sessions.report("First Task", "claude", "s-1") is None
-    assert sessions.report("Second Task", "codex", "t-1") is None
-    assert sessions.report("First Task", "antigravity", "c-2") is None
-    assert read_sessions(session_file) == [entry("Second Task", "codex", "t-1"), entry("First Task", "antigravity", "c-2")]
+    assert sessions.report("First Task", "claude", "s-1", 1_800_000_000) is None
+    assert sessions.report("Second Task", "codex", "t-1", 1_800_000_060) is None
+    assert sessions.report("First Task", "antigravity", "c-2", 1_800_000_120) is None
+    assert read_sessions(session_file) == [
+        entry("Second Task", "codex", "t-1", 1_800_000_060),
+        entry("First Task", "antigravity", "c-2", 1_800_000_120),
+    ]
     assert [name for name in os.listdir(session_file.parent)] == ["sessions.json"], (
         "the file is written beside itself and renamed over, leaving nothing else"
     )

@@ -33,6 +33,8 @@ import uuid
 
 import pytest
 
+from timed_lines import FIXED_MOMENT, untimed
+
 CLAUDE_XHIGH = (
     'claude -p "/gurita:complete-task --mission ${GURITA_PATH} ${GURITA_TASK_TITLE}"'
     " --dangerously-skip-permissions --model opus --effort xhigh"
@@ -240,7 +242,7 @@ class Sessions:
 def run_loop(runner, capsys, mission, extra=()):
     status = runner.main(["loop", "--mission", f"{mission}/", *extra])
     captured = capsys.readouterr()
-    return status, captured.out, captured.err
+    return status, untimed(captured.out), captured.err
 
 
 # The composed line.
@@ -561,6 +563,7 @@ def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, ca
             "GURITA_MODEL": "opus",
             "GURITA_EFFORT": "xhigh",
             "GURITA_SOURCE": "pick",
+            "GURITA_STARTED": str(FIXED_MOMENT),
         },
         {
             "GURITA_PATH": path,
@@ -569,6 +572,7 @@ def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, ca
             "GURITA_MODEL": "claude-opus-5-5",
             "GURITA_EFFORT": "high",
             "GURITA_SOURCE": "default",
+            "GURITA_STARTED": str(FIXED_MOMENT),
         },
         {
             "GURITA_PATH": path,
@@ -577,6 +581,7 @@ def test_handed_tasks_take_their_assignments_and_the_rest_the_default(runner, ca
             "GURITA_MODEL": "gpt-6-luna",
             "GURITA_EFFORT": "high",
             "GURITA_SOURCE": "auto-assign",
+            "GURITA_STARTED": str(FIXED_MOMENT),
         },
     ]
     assert "Task: Add the Parser\nAssignment: claude, opus, xhigh (by pick)\n" in out

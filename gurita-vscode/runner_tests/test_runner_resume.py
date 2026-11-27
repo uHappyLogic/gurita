@@ -71,6 +71,8 @@ import subprocess
 
 import pytest
 
+from timed_lines import FIXED_MOMENT, untimed
+
 COMPLETED = "Task completed."
 NO_MATCH = "No task matches the given name."
 NO_OP = "No task completed — no file changed."
@@ -633,7 +635,7 @@ def answering(runner, monkeypatch, headless, resumed, *replies):
 
 def run_loop(runner, capsys, extra):
     status = runner.main(["loop", "--mission", MISSION, *extra])
-    return status, capsys.readouterr().out
+    return status, untimed(capsys.readouterr().out)
 
 
 def default(harness):
@@ -702,6 +704,7 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
         "GURITA_MODEL": "gpt-6-luna",
         "GURITA_EFFORT": "xhigh",
         "GURITA_SOURCE": "auto-assign",
+        "GURITA_STARTED": str(FIXED_MOMENT),
     }
     ((_, values),) = headless.calls
     assert values == record
@@ -1438,6 +1441,7 @@ RECORDS = {
         "GURITA_MODEL": ASSIGNMENTS[harness][1],
         "GURITA_EFFORT": ASSIGNMENTS[harness][2],
         "GURITA_SOURCE": "auto-assign",
+        "GURITA_STARTED": str(FIXED_MOMENT),
     }
     for harness in HARNESSES
 }
@@ -1896,7 +1900,7 @@ def test_the_hook_directory_is_removed_when_the_session_cannot_be_started(runner
     monkeypatch.setattr(runner, "start_resumed_session", refuse)
     chosen = runner.Assignment("antigravity", "claude-opus-5-5", "high", "default")
     with pytest.raises(OSError):
-        runner.resume_task("m/", "Add the Parser", chosen, "c-1", lambda: False)
+        runner.resume_task("m/", "Add the Parser", chosen, "c-1", FIXED_MOMENT, lambda: False)
     (hook_dir,) = seen
     assert not os.path.exists(os.path.dirname(hook_dir))
 
@@ -1945,7 +1949,7 @@ def test_the_reopened_session_runs_in_a_run_directory_of_its_own_naming_its_mark
 
     monkeypatch.setattr(runner, "start_resumed_session", reopen)
     chosen = runner.Assignment("antigravity", "claude-opus-5-5", "high", "default")
-    resumed = runner.resume_task("m/", "Add the Parser", chosen, "c-1", lambda: False)
+    resumed = runner.resume_task("m/", "Add the Parser", chosen, "c-1", FIXED_MOMENT, lambda: False)
     assert resumed == runner.ResumeEnd(False, 0, INSTANCE_ID)
     ((line, values),) = seen
     run_dir, name = os.path.split(values["GURITA_TURN_MARKER"])

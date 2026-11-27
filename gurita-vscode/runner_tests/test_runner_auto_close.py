@@ -10,6 +10,8 @@ each wait."""
 
 import pytest
 
+from timed_lines import untimed
+
 HEADLESS = 'claude -p "/gurita:complete-task --mission m/ Some Task"'
 CLOSE = ["--close-when-finished"]
 
@@ -138,7 +140,7 @@ HANDED = ("--task", "Add the Parser", "claude", "opus", "xhigh", "pick")
 
 def run_loop(runner, capsys, mission, extra=()):
     status = runner.main(["loop", "--mission", f"{mission}/", *HANDED, *extra])
-    return status, capsys.readouterr().out
+    return status, untimed(capsys.readouterr().out)
 
 
 @pytest.mark.parametrize("extra, expected", [(CLOSE, []), ((), ["wait"])])
