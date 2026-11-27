@@ -7,8 +7,9 @@
 // then its page script (`src/webview/finished.ts`), which posts a ready message on every load; the
 // extension answers each one by reading afresh, from the project root the session's live read last
 // read, the mission's summary, as the bundled missions tool's `summary <path>` prints it, and its
-// completed tasks, each with its verified bar, as `tasks <path> --with-body` prints them, the read
-// the mission window's Tasks pane draws, and posts both. A click on a completed task's commit link
+// completed tasks, each with its verified bar and the time its commit's `Gurita-Duration:` trailer
+// records, as `tasks <path> --with-body --with-trailers` prints them, the read the mission window's
+// Tasks pane draws (`completedTasks.ts`), and posts both. A click on a completed task's commit link
 // opens that commit as a read-only text document with the diff language in an editor tab of its own
 // through the extension's commit documents (`commitDocuments.ts`), a hash the latest answer did not
 // post opening nothing. The window offers one action, Capture principles, which runs the shipped

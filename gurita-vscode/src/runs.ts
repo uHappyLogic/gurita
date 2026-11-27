@@ -83,7 +83,7 @@ import { buildLine, sessionEnvironment } from './placeholders';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import { antigravityPrintsDirectory } from './sessionTranscript';
-import { SessionReport, readReportedSessions, rememberSessions, sessionReport, withPrintDirectory, withSessionFile } from './taskSessions';
+import { SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -125,6 +125,18 @@ const pauses = new Map<vscode.Terminal, PauseRequest>();
 
 /** What stops the reading of each task run's session file, by its terminal, after a last read, called when that terminal closes. */
 const sessionReads = new Map<vscode.Terminal, () => void>();
+
+/**
+ * The task in flight of each mission's task run as its session file last reported it, by the
+ * mission's path, held in memory only, from the session file's first report until the run's
+ * terminal closes, and never stored.
+ */
+const inFlight = new Map<string, TaskInFlight>();
+
+/** The task in flight of the task run the mission at `mission` holds, as its session file last reported it, or undefined while it holds none or none is reported. */
+export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
+  return inFlight.get(mission);
+}
 
 /** What the extension does when a run starts and when one's terminal closes. */
 export interface RunListeners {
@@ -484,8 +496,10 @@ export function startAssignRun(
  * request made afresh for the run (`pauseRequest`), each held as the run's until its terminal closes,
  * when its directory is taken away. The session file is read while the run goes, every
  * `FINISHED_POLL_MS`, and once more when the terminal closes, and each session it reports is
- * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`).
- * Returns whether the run started; a directory that cannot be made starts nothing and throws.
+ * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`), the
+ * task reported last held in memory as the run's task in flight (`missionTaskInFlight`) until the
+ * terminal closes. Returns whether the run started; a directory that cannot be made starts nothing
+ * and throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -517,9 +531,11 @@ export function startTaskRun(
 /**
  * Reads the session file of `report` every `FINISHED_POLL_MS` while the task run of the mission at
  * `mission` goes, remembering in the project's `workspaceState` each session it reports whenever its
- * text has changed since the last read; the function given back stops the reading after a last read
- * and takes the file's directory away, as the run's terminal closing does. A store that cannot be
- * written is passed over, the next change read trying again.
+ * text has changed since the last read, and holding the task it reported last, with the moment the
+ * run reached it, as the mission's task in flight; the function given back stops the reading after
+ * a last read, lets the task in flight go, and takes the file's directory away, as the run's
+ * terminal closing does. A store that cannot be written is passed over, the next change read trying
+ * again.
  */
 function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport): () => void {
   let last: string | undefined;
@@ -529,7 +545,14 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
       return;
     }
     last = text;
-    rememberSessions(context.workspaceState, mission, readReportedSessions(text)).then(undefined, () => {
+    const reported = readReportedSessions(text);
+    const flying = taskInFlight(reported);
+    if (flying === undefined) {
+      inFlight.delete(mission);
+    } else {
+      inFlight.set(mission, flying);
+    }
+    rememberSessions(context.workspaceState, mission, reported).then(undefined, () => {
       last = undefined;
     });
   };
@@ -538,6 +561,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
   return () => {
     clearInterval(timer);
     look();
+    inFlight.delete(mission);
     report.remove();
   };
 }

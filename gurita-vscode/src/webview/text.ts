@@ -1,5 +1,7 @@
 // The hand-written text renderer a mission window's texts share, loaded by the page shell before
-// the page script, so its two functions stand in the page's global scope. It reads only the block
+// the page script, so its functions stand in the page's global scope, with them the shown form of
+// a task's time (`shownDuration`), which a mission window's Tasks pane and a finished mission's
+// window draw alike. It reads only the block
 // shapes those texts hold: lines separated by a blank line are paragraphs, consecutive lines opening
 // with `- ` are one bulleted list, a list item running on over the indented lines beneath it, and
 // text between two backticks is code inside either. Emphasis, links, headings, numbered lists, and
@@ -96,4 +98,22 @@ function renderText(text: string): HTMLElement[] {
   endParagraph();
   endList();
   return blocks;
+}
+
+/**
+ * The shown form of a task's time, `seconds` whole seconds, as the task run prints it: `34s`,
+ * `12m 34s`, or `1h 2m 3s`, the larger units left out while they are zero.
+ */
+function shownDuration(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = whole % 60;
+  if (hours > 0) {
+    return `${hours}h ${minutes}m ${rest}s`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m ${rest}s`;
+  }
+  return `${rest}s`;
 }

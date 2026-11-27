@@ -13,6 +13,7 @@ import {
   rememberSessions,
   sessionReport,
   storedTaskSessions,
+  taskInFlight,
   taskSession,
   withPrintDirectory,
   withReportedSessions,
@@ -106,6 +107,35 @@ test("a session file's entries are read in order, each one not in form passed ov
   for (const unread of ['', '{"sessions": [', '[]', '{"sessions": {}}', 'null']) {
     assert.deepStrictEqual(readReportedSessions(unread), [], `${JSON.stringify(unread)} holds no session`);
   }
+});
+
+test("each entry's started moment is read beside its session when it is whole seconds not below zero, left out otherwise, and the task reported last with its moment is the task in flight", () => {
+  const text = fileText([
+    { title: 'First Task', harness: 'claude', session_id: 'session-1', started: 1764251405 },
+    { title: 'No Moment', harness: 'claude', session_id: 'session-2' },
+    { title: 'Fraction', harness: 'codex', session_id: 'thread-3', started: 1.5 },
+    { title: 'Text', harness: 'codex', session_id: 'thread-4', started: '1764251405' },
+    { title: 'Below Zero', harness: 'antigravity', session_id: 'conversation-5', started: -1 },
+    { title: 'Last Task', harness: 'antigravity', session_id: 'conversation-6', started: 0 },
+  ]);
+  const reported = readReportedSessions(text);
+  assert.deepStrictEqual(reported, [
+    { title: 'First Task', harness: 'claude', sessionId: 'session-1', started: 1764251405 },
+    { title: 'No Moment', harness: 'claude', sessionId: 'session-2' },
+    { title: 'Fraction', harness: 'codex', sessionId: 'thread-3' },
+    { title: 'Text', harness: 'codex', sessionId: 'thread-4' },
+    { title: 'Below Zero', harness: 'antigravity', sessionId: 'conversation-5' },
+    { title: 'Last Task', harness: 'antigravity', sessionId: 'conversation-6', started: 0 },
+  ]);
+  assert.deepStrictEqual(taskInFlight(reported), { title: 'Last Task', started: 0 });
+  assert.deepStrictEqual(taskInFlight(reported.slice(0, 1)), { title: 'First Task', started: 1764251405 });
+  assert.strictEqual(taskInFlight(reported.slice(0, 2)), undefined, 'a last entry with no moment gives no task in flight');
+  assert.strictEqual(taskInFlight([]), undefined, 'nothing reported, nothing in flight');
+  assert.deepStrictEqual(
+    readTaskSessions(withReportedSessions({}, 'pkg/mission_a/', reported.slice(0, 1))),
+    { 'pkg/mission_a/': { 'First Task': { harness: 'claude', sessionId: 'session-1' } } },
+    'the moment is never stored with the session',
+  );
 });
 
 test('a reported session replaces whatever was remembered for its title on its mission, every other entry kept, so a task keeps only its newest session', () => {

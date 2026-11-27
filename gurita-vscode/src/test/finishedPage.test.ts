@@ -190,3 +190,37 @@ test('the stylesheet sets the finished window: its heading, its parts apart, and
   assert.strictEqual(rule('.finished code')?.declarations.get('font-family'), 'var(--vscode-editor-font-family)');
   assert.ok(rule('.task-list .task-commit') !== undefined, 'the completed tasks take the Tasks pane rules');
 });
+
+test("a finished mission's completed task posted with the time its commit records shows it beside its title, as the Tasks pane does, and one posted none shows no time", () => {
+  const page = load();
+  page.send(
+    answer({
+      completed: {
+        state: 'read',
+        tasks: [
+          { hash: 'abc1234', date: '2026-11-04', mission: MISSION, title: 'Timed Task', bar: '- The `timed` criterion', duration: 754 },
+          { hash: 'bcd2345', date: '2026-11-03', mission: MISSION, title: 'Untimed Task', bar: '- A criterion' },
+          { hash: 'cde3456', date: '2026-11-02', mission: MISSION, title: 'Long Task', bar: '', duration: 3723 },
+        ],
+      },
+    }),
+  );
+  const items = parts(page, 'completed-task');
+  assert.deepStrictEqual(
+    items.map((item) => {
+      const heading = item.children[0] as FakeElement;
+      const time = heading.children.find((each): each is FakeElement => each instanceof FakeElement && each.has('task-time'));
+      return [heading.tagName, heading.textContent, time?.textContent];
+    }),
+    [
+      ['h4', 'Timed Task', '12m 34s'],
+      ['h4', 'Untimed Task', undefined],
+      ['h4', 'Long Task', '1h 2m 3s'],
+    ],
+  );
+  assert.deepStrictEqual(
+    (items[0].children as FakeElement[]).map((each) => each.className),
+    ['task-title', 'task-commit', 'task-bar'],
+    'the commit link and the bar stand beneath the heading as before',
+  );
+});

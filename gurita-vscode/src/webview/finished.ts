@@ -4,7 +4,9 @@
 // carries, drawn by the text renderer, so its `- ` bullets show as a list and a stretch between
 // backticks as code, and then, under the heading Completed tasks, its completed tasks, newest first
 // as the missions tool's `tasks <path> --with-body` prints them and the extension posts them, drawn
-// as a mission window's Tasks pane draws them: each its title, beneath it a link to its commit,
+// as a mission window's Tasks pane draws them: each its title, with the time it took beside it when
+// the extension posts one, read from its commit's `Gurita-Duration:` trailer, in the task run's
+// form (`12m 34s`), a task posted with none showing no time, beneath it a link to its commit,
 // naming the commit's hash, which posts the hash with the page's mission so the extension opens that
 // commit in an editor tab of its own, and its verified bar beneath that, drawn by the text renderer.
 // The completed tasks are shown at once, behind no control. A part that could not be read draws its
@@ -32,6 +34,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     date: string;
     title: string;
     bar: string;
+    duration?: number;
   }
 
   type CompletedRead = { state: 'read'; tasks: CompletedTask[] } | { state: 'failed'; cause: string };
@@ -195,10 +198,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return section;
   }
 
-  /** One completed task: its title as a heading, beneath it the link to its commit, and beneath that its verified bar, drawn by the text renderer. */
+  /** One completed task: its title as a heading, the time it took beside it when posted with one, beneath it the link to its commit, and beneath that its verified bar, drawn by the text renderer. */
   function taskItem(mission: string, task: CompletedTask): HTMLElement {
     const item = element('li', undefined, 'task completed-task');
-    item.append(element('h4', task.title, 'task-title'));
+    const heading = element('h4', task.title, 'task-title');
+    if (typeof task.duration === 'number' && Number.isSafeInteger(task.duration) && task.duration >= 0) {
+      heading.append(element('span', shownDuration(task.duration), 'task-time'));
+    }
+    item.append(heading);
     const line = element('p', undefined, 'task-commit');
     const link = element('button', `${COMMIT_LINK_PREFIX}${task.hash}`, 'link commit-link');
     link.type = 'button';

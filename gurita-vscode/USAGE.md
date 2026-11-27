@@ -187,8 +187,9 @@ window shows the mission's title, its path, and the date it was finished, then, 
 the summary its finish commit carries, read with the missions tool's `summary <path>` and drawn by
 the text renderer the mission windows use, so its `- ` bullets show as a bulleted list and text
 between backticks as code. Under **Completed tasks** it lists the mission's completed tasks, read
-with `tasks <path> --with-body`, newest first, each drawn as a mission window's Tasks pane draws
-one: its title, beneath it the **Open commit** link with the commit's abbreviated hash, which
+with `tasks <path> --with-body --with-trailers`, newest first, each drawn as a mission window's
+Tasks pane draws one: its title, with the time the task took beside it when its commit carries a
+`Gurita-Duration:` trailer and none otherwise, beneath it the **Open commit** link with the commit's abbreviated hash, which
 opens that commit as a read-only text document in an editor tab of its own, and beneath that its
 verified bar. They are shown at once, behind no button. A summary or task list that cannot be
 read shows its own failure line with the tool's error line beneath it, and a mission with no
@@ -260,14 +261,24 @@ section's text down to its `---` separator, beneath it, drawn by the text render
 described below, and between the two one line naming the harness, the model, and the effort the
 task runs under with the source that gave them, with the task's pick control beneath it (see The
 remaining tasks' assignments and Picking a task's assignment below; a task whose brief is empty
-shows its heading, that line, and its pick control alone). Beneath it, **Completed
+shows its heading, that line, and its pick control alone). While the mission's task run goes, the
+task in flight, the one its session file last reported (see Each task's session below), shows a
+live timer beside its title, such as `12m 34s`, ticking each second from the moment the run
+reached the task, that entry's `started`; it is held in memory only while the run goes, never
+stored, and is gone once the run's terminal closes, and every other remaining task shows no time.
+Beneath it, **Completed
 tasks** holds the mission's completed tasks behind one **Show completed tasks** button beside its
 heading, hidden by default, which shows them and turns into **Hide completed tasks**, which hides
-them again. They are read with the bundled missions tool's `tasks <path> --with-body`, one per
-`Task-completion:` commit that changed the mission's directory, newest first as the tool prints
-them, each its title, the task's `##` heading as the commit's subject carries it, with its
-verified bar, the commit's body, beneath it, drawn by the same text renderer, so the bar's `- `
-bullets show as a bulleted list (a commit with no body shows its title alone). Between the title
+them again. They are read with the bundled missions tool's `tasks <path> --with-body
+--with-trailers`, one per `Task-completion:` commit that changed the mission's directory, newest
+first as the tool prints them, each its title, the task's `##` heading as the commit's subject
+carries it, with its verified bar, the commit's body, beneath it, drawn by the same text renderer,
+so the bar's `- ` bullets show as a bulleted list (a commit with no body shows its title alone).
+Beside the title stands the time the task took, in the task run's form (`34s`, `12m 34s`,
+`1h 2m 3s`), read from the commit's `Gurita-Duration:` trailer (see Each task's time below); the
+commit's closing paragraph of trailers is kept out of the bar, which is drawn exactly as without
+it, and a commit carrying no `Gurita-Duration:`, such as one made outside the task run, shows no
+time. Between the title
 and the bar stands a link to the task's commit, **Open commit** followed by its abbreviated hash,
 which opens that commit inside VS Code as one read-only text document in an editor tab of its own:
 the extension serves it through a content provider of its own `gurita-commit` scheme, whose content
@@ -778,6 +789,9 @@ Antigravity task's headless print (see Seeing a task's thinking below).
 - **When its task started.** Each task's entry in the file also holds, as `started`, the moment the
   run reached the task, in whole seconds since the Unix epoch: the same moment its sessions hold as
   `GURITA_STARTED`, from which its commit's `Gurita-Duration:` is counted (see The task run below).
+  The entry the file lists last is the task in flight, and its `started` is what that task's live
+  timer in **Remaining tasks** counts from; the extension holds it in memory only, while the run
+  goes, lets it go when the run's terminal closes, and never keeps it with the session.
 - **Where it is kept.** The extension reads the file while the run goes, five times a second, and
   once more when the run's terminal closes, and keeps each reported session in VS Code's storage
   for the open workspace (the extension's `workspaceState`), under a key of its own,
@@ -2180,7 +2194,9 @@ one, its headless retry, and the one reopened for you, holds the moment as `GURI
 seconds since the Unix epoch, whatever value the runner was started with, so the plugin's commit
 tool writes the whole seconds since it as the last trailer of the task's `Task-completion:` commit,
 such as `Gurita-Duration: 754s`; the task's entry in the session file below holds the same moment
-as `started`.
+as `started`. A mission window's Tasks pane shows both: each completed task's time beside its title,
+read back from that trailer, and, while the run goes, a live timer beside the title of the task in
+flight, counted from `started` (see The mission windows above).
 
 The run ends on `Loop finished: no task remains` once no heading is left; with
 `--close-when-finished` that finished run, and a run paused on request, exit without waiting for a

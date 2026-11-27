@@ -4958,3 +4958,87 @@ test('outside a local macOS window no variant whose line opens with claude-deskt
     process.env.HOME = home;
   }
 });
+
+const TIMES_MISSION = 'pkg/mission_times/';
+
+test("a mission's page is posted each completed task's time from its commit's Gurita-Duration trailer, its bar without the trailers, and, while its task run goes, the remaining task its session file reported last with the moment the run reached it, posted no longer once the run's terminal closes", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(TIMES_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    const remaining = { 'First Task': 'Do the first.', 'Second Task': 'Do the second.' };
+    writeTasks(root, TIMES_MISSION, { 'Timed Done': 'Done.', 'Untimed Done': 'Done too.', ...remaining });
+    writeTasks(root, TIMES_MISSION, { 'Untimed Done': 'Done too.', ...remaining });
+    fs.appendFileSync(path.join(root, TIMES_MISSION, 'requirements.md'), '\n');
+    git(root, 'commit', '-q', '-am', 'Task-completion: Timed Done\n\n- The timed criterion\n\nGurita-Harness: claude\nGurita-Model: opus\nGurita-Effort: high\nGurita-Source: default\nGurita-Duration: 754s');
+    writeTasks(root, TIMES_MISSION, remaining);
+    fs.appendFileSync(path.join(root, TIMES_MISSION, 'requirements.md'), '\n');
+    git(root, 'commit', '-q', '-am', 'Task-completion: Untimed Done\n\n- The untimed criterion\n\nGurita-Harness: claude');
+
+    const page = await pageAfter({ type: 'refresh' }, TIMES_MISSION);
+    const completed = page.completed as { state: string; tasks: Record<string, unknown>[] };
+    assert.strictEqual(completed.state, 'read');
+    assert.deepStrictEqual(
+      completed.tasks.map(({ title, bar, duration }) => ({ title, bar, duration })),
+      [
+        { title: 'Untimed Done', bar: '- The untimed criterion', duration: undefined },
+        { title: 'Timed Done', bar: '- The timed criterion', duration: 754 },
+      ],
+      "each completed task carries its commit's time, a commit with none no time, and every bar is drawn without its trailers",
+    );
+    assert.strictEqual('inFlight' in page, false, 'no task is in flight before a run starts');
+
+    const count = created.length;
+    send({ type: 'runRecipe', mission: TIMES_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    assert.strictEqual(created.length, count + 1, 'the click starts one runner');
+    const run = created[created.length - 1];
+    withoutPauseFile(run.args);
+    const sessionFile = run.args[run.args.length - 3];
+    // As the extension's run listener does once a run starts.
+    pane.postRunning();
+    const from = windowOf.get(TIMES_MISSION)?.posts.length ?? 0;
+    const file = (sessions: [string, number][]): string =>
+      JSON.stringify({ sessions: sessions.map(([title, started], index) => ({ title, harness: 'claude', session_id: `session-${index}`, started })) }, null, 2) + '\n';
+    fs.writeFileSync(sessionFile, file([['First Task', 1764251405]]));
+    const flying = await pageWhere(TIMES_MISSION, from, (each) => each.inFlight !== undefined);
+    assert.deepStrictEqual(flying.inFlight, { title: 'First Task', started: 1764251405 }, 'the task reported last, with the moment the run reached it');
+    const next = windowOf.get(TIMES_MISSION)?.posts.length ?? 0;
+    fs.writeFileSync(sessionFile, file([['First Task', 1764251405], ['Second Task', 1764252159]]));
+    const moved = await pageWhere(TIMES_MISSION, next, (each) => (each.inFlight as { title?: string } | undefined)?.title === 'Second Task');
+    assert.deepStrictEqual(moved.inFlight, { title: 'Second Task', started: 1764252159 }, 'the next task reached is the one in flight');
+    const gone = windowOf.get(TIMES_MISSION)?.posts.length ?? 0;
+    fs.writeFileSync(sessionFile, file([['First Task', 1764251405], ['Second Task', 1764252159], ['Dropped Task', 1764252200]]));
+    await pageWhere(TIMES_MISSION, gone, (each) => each.inFlight === undefined);
+    assert.strictEqual(runs.missionTaskInFlight(TIMES_MISSION)?.title, 'Dropped Task', 'the run reports a task the list does not hold');
+
+    const closing = windowOf.get(TIMES_MISSION)?.posts.length ?? 0;
+    fs.writeFileSync(sessionFile, file([['Second Task', 1764252159]]));
+    for (const listener of [...closeListeners]) {
+      listener(run);
+    }
+    assert.strictEqual(runs.missionTaskInFlight(TIMES_MISSION), undefined, "the task in flight is let go at the terminal's close, a last report read at it included");
+    const after = await pageWhere(TIMES_MISSION, closing, () => true);
+    assert.strictEqual('inFlight' in after, false, "the page posted at the run's end carries no task in flight");
+    assert.strictEqual(
+      JSON.stringify(workspaceState.get(TASK_SESSIONS_KEY)).includes('started'),
+      false,
+      'the moment is never stored',
+    );
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    process.env.HOME = home;
+  }
+});

@@ -17,7 +17,9 @@
 // Open questions and Tasks, chosen from the same count: Tasks when git holds
 // at least one review commit for the mission and no question is open, and Open questions
 // otherwise, a failed git read included; its completed tasks, each with its verified bar, as the
-// bundled missions tool's `tasks <path> --with-body` prints them, which its Tasks pane lists beneath
+// bundled missions tool's `tasks <path> --with-body --with-trailers` prints them, each with the time
+// its commit's `Gurita-Duration:` trailer records, the trailer paragraph kept out of the bar
+// (`completedTasks.ts`), which its Tasks pane lists beneath
 // the remaining tasks, each with a link to its commit, whose click opens that commit, as
 // `git show <hash>` prints it, as a read-only text document with the diff language in an editor tab
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
@@ -28,7 +30,10 @@
 // (`thinkingWindow.ts`) whether or not a run is going, a title the latest answer drew no button for
 // opening nothing, and, while the mission's run is going, the buttons looked at afresh every
 // `THINKING_POLL_MS`, so the task in flight gets its button once its session is reported and its
-// transcript written; each remaining task's assignment,
+// transcript written; the task in flight of the mission's task run, while one goes, the task its
+// session file reported last when it is among the remaining tasks, with the moment the run reached
+// it (`missionTaskInFlight` in `runs.ts`), from which its row's live timer ticks, looked at afresh
+// with the See thinking buttons and posted no longer once the run's terminal closes; each remaining task's assignment,
 // which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
 // `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
 // that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
@@ -274,6 +279,7 @@ import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
 import {
+  missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
   runningMissions,
@@ -324,7 +330,7 @@ import {
   taskRunHanding,
 } from './taskAssignments';
 import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
-import { TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
+import { TaskInFlight, TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
 import { sessionTranscriptFile } from './sessionTranscript';
 import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
 
@@ -482,8 +488,8 @@ interface AlternativeButtonEntry {
  * A mission as a window's page draws it: its documents, its diagram, what would stop a run of it,
  * its completed tasks, its remaining tasks' assignments, left out while its task list does not
  * read, its Auto-assign button's state and its last run's outcome, its recipe list, its
- * fixed-name buttons, and the titles of the remaining and completed tasks whose rows draw a See
- * thinking button.
+ * fixed-name buttons, the titles of the remaining and completed tasks whose rows draw a See
+ * thinking button, and the remaining task in flight of its task run, left out while none is.
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
   MissionWorkflow & {
@@ -495,6 +501,7 @@ type PageMission = { path: string; state: string; title: string } & MissionDocum
     buttons: FixedButtons;
     alternativeButtons: AlternativeButtonEntry[];
     thinking: string[];
+    inFlight?: TaskInFlight;
   };
 
 /** A message the extension posts to a mission window's page. */
@@ -543,8 +550,9 @@ type WindowMessage =
  * of those alternatives drew, by Short Title and Alternative Id, the hashes of the completed
  * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
  * control, those of the tasks among them carrying a pick, whose rows drew its remove control,
- * whether its Auto-assign button was drawn enabled, the guideline standing, and the session each
- * task whose row drew a See thinking button opens, by the task's title.
+ * whether its Auto-assign button was drawn enabled, the guideline standing, the session each
+ * task whose row drew a See thinking button opens, by the task's title, and the task in flight it
+ * posted, none when it posted none.
  */
 interface Posted {
   root: string;
@@ -558,6 +566,7 @@ interface Posted {
   carrying: Set<string>;
   autoAssign: boolean;
   thinking: Map<string, ThinkingSource>;
+  inFlight?: TaskInFlight;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -578,7 +587,7 @@ interface Current {
   documents: Map<string, MissionDocuments>;
   workflows: Map<string, MissionWorkflow>;
   stops: Map<string, MissionStops>;
-  /** Each live mission's completed tasks as the bundled missions tool's `tasks <path> --with-body` last printed them. */
+  /** Each live mission's completed tasks as the bundled missions tool's `tasks <path> --with-body --with-trailers` last printed them. */
   completed: Map<string, CompletedRead>;
   /**
    * Each live mission's `Task-completion:` commits, each title with its committer date, as `git
@@ -1058,7 +1067,8 @@ function readStops(context: vscode.ExtensionContext, root: string, mission: Live
 
 /**
  * The completed tasks of the live mission `mission` in the project at `root`, each with its
- * verified bar, as the bundled missions tool's `tasks <path> --with-body` prints them.
+ * verified bar and the time its commit records, as the bundled missions tool's
+ * `tasks <path> --with-body --with-trailers` prints them.
  */
 function readCompleted(context: vscode.ExtensionContext, root: string, mission: LiveMission): Promise<CompletedRead> {
   return readCompletedTasks(root, context.asAbsolutePath('bundled/missions.py'), mission.path);
@@ -1607,6 +1617,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   const perAlternative = alternativeButtons(shown.recipes, mission.path, documents, chosen);
   const completed = shown.completed.get(mission.path) as CompletedRead;
   const thinking = thinkingSources(storedTaskSessions(context.workspaceState), shown.root, mission.path, documents.tasks, completed);
+  const inFlight = remainingInFlight(missionTaskInFlight(mission.path), documents.tasks);
   const page: PageMission = {
     ...mission,
     ...documents,
@@ -1619,6 +1630,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     buttons: fixed.entries,
     alternativeButtons: perAlternative.entries,
     thinking: [...thinking.keys()],
+    ...(inFlight === undefined ? {} : { inFlight }),
   };
   const questions = new Map<string, Set<string>>();
   if (page.questions.state === 'read') {
@@ -1638,6 +1650,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     carrying: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.filter((task) => task.carriesPick).map((task) => task.title) : []),
     autoAssign: page.autoAssign.guideline,
     thinking,
+    ...(inFlight === undefined ? {} : { inFlight }),
   };
   thinkingContext = context;
   watchThinking();
@@ -1710,6 +1723,23 @@ export function thinkingSources(sessions: TaskSessions, root: string, mission: s
 }
 
 /**
+ * The task in flight `flying` when the remaining tasks `tasks` holds list its title, so its row
+ * draws the live timer, and none otherwise: none while no run reports one, and none for a task
+ * that has left the list or a list that did not read.
+ */
+export function remainingInFlight(flying: TaskInFlight | undefined, tasks: TaskPart): TaskInFlight | undefined {
+  if (flying === undefined || tasks.state !== 'read' || !tasks.remaining.some((task) => task.title === flying.title)) {
+    return undefined;
+  }
+  return { title: flying.title, started: flying.started };
+}
+
+/** Whether two tasks in flight, either none, are the same task reached at the same moment. */
+function sameInFlight(one: TaskInFlight | undefined, other: TaskInFlight | undefined): boolean {
+  return one?.title === other?.title && one?.started === other?.started;
+}
+
+/**
  * Opens the See thinking window of the task titled `title` the latest answer drew a See thinking
  * button for on the page of the mission window `win`, for the mission at `mission`, or reveals it,
  * whether or not a run is going, since it starts nothing. A mission the window does not show, or a
@@ -1733,10 +1763,12 @@ let thinkingTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
  * Starts, while any mission has a running runner and none is going, the look at the See thinking
- * buttons: every `THINKING_POLL_MS`, each shown window of a mission with a running runner whose
- * latest answer drew its buttons for other tasks or other sessions than `thinkingSources` gives now,
- * a session reported or a transcript written since, is posted its answer again, so the task in
- * flight gets its button while it runs. The look stops once no mission has a running runner.
+ * buttons and the task in flight: every `THINKING_POLL_MS`, each shown window of a mission with a
+ * running runner whose latest answer drew its buttons for other tasks or other sessions than
+ * `thinkingSources` gives now, a session reported or a transcript written since, or posted another
+ * task in flight than its task run now reports, is posted its answer again, so the task in flight
+ * gets its button and its live timer while it runs. The look stops once no mission has a running
+ * runner; the run's terminal closing posts every page afresh, with no task in flight.
  */
 function watchThinking(): void {
   if (thinkingTimer !== undefined || thinkingContext === undefined || runningMissions().length === 0) {
@@ -1763,7 +1795,8 @@ function watchThinking(): void {
       const now = thinkingSources(sessions, shown.root, win.mission, documents.tasks, shown.completed.get(win.mission));
       const before = win.posted.thinking;
       const same = now.size === before.size && [...now].every(([title, source]) => before.get(title)?.file === source.file);
-      if (!same) {
+      const flying = remainingInFlight(missionTaskInFlight(win.mission), documents.tasks);
+      if (!same || !sameInFlight(flying, win.posted.inFlight)) {
         void postWindow(context, win);
       }
     }
@@ -2737,7 +2770,9 @@ function nonce(): string {
  * control on one wrapping row. A finished mission's window sets its
  * title as a heading with its path and finish date beneath it, and its Summary and Completed tasks
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
- * draws one. A task's See thinking button stands on a line of its own beneath its heading. A See
+ * draws one. A task's time, a completed task's and the live timer of the task in flight alike,
+ * stands in its heading beside its title, muted, in the body's weight, with figures of one width. A
+ * task's See thinking button stands on a line of its own beneath its heading. A See
  * thinking window sets the task's title as a heading with the session's harness, id, and transcript
  * path beneath it, an Antigravity session's line saying its interactive resume does not appear muted and in italics beneath
  * that, and the session's entries one beneath the other, each with a line down its left
@@ -2864,6 +2899,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-list { margin: 0; padding-left: 1.6em; }
   .task-list .task { margin: 0 0 0.8em; }
   .task-list .task-title { margin: 0; font-size: 1em; }
+  .task-title .task-time { margin-left: 0.6em; font-weight: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
   .task-list .task-commit { margin: 0.2em 0; }
   .task-list .task-assignment { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; margin: 0.2em 0; }
   .task-assignment .assignment-source { opacity: 0.8; }

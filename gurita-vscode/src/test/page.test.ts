@@ -3134,3 +3134,122 @@ test('the workflow diagram carries a heading of its own above its blocks', () =>
   assert.ok(flow.has('flow'), 'the line of blocks follows the heading');
   assert.strictEqual(section.getAttribute('aria-label'), 'Workflow');
 });
+
+/** The time a task's heading shows beside its title, none when it shows none. */
+function headingTime(item: FakeElement): string | undefined {
+  const heading = item.children[0] as FakeElement;
+  assert.strictEqual(heading.tagName, 'h4');
+  const times = heading.children.filter((each): each is FakeElement => each instanceof FakeElement && each.has('task-time'));
+  assert.ok(times.length <= 1, 'a heading shows at most one time');
+  return times[0]?.textContent;
+}
+
+test("each completed task posted with the time its commit records shows it beside its title in the task run's form, the bar drawn as before, and one posted none shows no time", () => {
+  const page = loadPage();
+  page.send(
+    completedPage({
+      state: 'read',
+      tasks: [
+        { hash: 'abc1234', date: '2026-11-27', mission: ALPHA, title: 'Timed Task', bar: '- The `timed` criterion', duration: 754 },
+        { hash: 'bcd2345', date: '2026-11-26', mission: ALPHA, title: 'Untimed Task', bar: '- A criterion' },
+        { hash: 'cde3456', date: '2026-11-25', mission: ALPHA, title: 'Quick Task', bar: '', duration: 34 },
+        { hash: 'def4567', date: '2026-11-24', mission: ALPHA, title: 'Long Task', bar: '', duration: 3723 },
+        { hash: 'ef05678', date: '2026-11-23', mission: ALPHA, title: 'Odd Task', bar: '', duration: -5 },
+      ],
+    }),
+  );
+  named(page, 'Tasks').click();
+  completedToggle(page).click();
+  const items = (completedPart(page).children[1] as FakeElement).children as FakeElement[];
+  assert.deepStrictEqual(
+    items.map((item) => [(item.children[0] as FakeElement).textContent, headingTime(item)]),
+    [
+      ['Timed Task', '12m 34s'],
+      ['Untimed Task', undefined],
+      ['Quick Task', '34s'],
+      ['Long Task', '1h 2m 3s'],
+      ['Odd Task', undefined],
+    ],
+  );
+  assert.deepStrictEqual(
+    (items[0].children as FakeElement[]).map((each) => [each.tagName, each.className]),
+    [
+      ['h4', 'task-title'],
+      ['p', 'task-commit'],
+      ['div', 'task-bar'],
+    ],
+    'the time stands in the heading, the commit link and the bar beneath it as before',
+  );
+  assert.strictEqual(page.intervals(), 0, 'a completed task needs no ticking');
+  assert.ok(!page.root.all().some((each) => each.has('task-timer')), 'no completed task draws a live timer');
+});
+
+/** Alpha's page with two remaining tasks and the completed tasks `COMPLETED`, the task in flight `inFlight` posted, left out when undefined. */
+function inFlightPage(inFlight: unknown, running: string[] = [ALPHA]): unknown {
+  return pageOf(
+    {
+      ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+      tasks: { state: 'read', remaining: [{ title: 'First Task', brief: 'Build the first part.' }, { title: 'Second Task', brief: 'Build the second part.' }] },
+      completed: COMPLETED,
+      ...(inFlight === undefined ? {} : { inFlight }),
+    },
+    running,
+  );
+}
+
+test('the remaining task posted in flight shows a live timer beside its title, ticking each second from the moment the run reached it, every other task none, and the timer is gone once a page posting none is drawn', () => {
+  let now = 1764251405_000;
+  const page = loadScript('page.js', undefined, { now: () => now });
+  page.send(inFlightPage({ title: 'Second Task', started: 1764251405 - 754 }));
+  named(page, 'Tasks').click();
+  completedToggle(page).click();
+  assert.deepStrictEqual(
+    remainingItems(page).map((item) => [(item.children[0] as FakeElement).textContent, headingTime(item)]),
+    [
+      ['First Task', undefined],
+      ['Second Task', '12m 34s'],
+    ],
+    'only the task in flight shows a time',
+  );
+  const timers = page.root.all().filter((each) => each.has('task-timer'));
+  assert.strictEqual(timers.length, 1, 'one live timer, and none on the completed tasks');
+  assert.strictEqual(page.intervals(), 1, 'one interval ticks it');
+  now += 1000;
+  page.tick();
+  assert.strictEqual(timers[0].textContent, '12m 35s', 'a second later it shows a second more');
+  now += 25 * 1000;
+  page.tick();
+  assert.strictEqual(timers[0].textContent, '13m 0s');
+  page.send(inFlightPage({ title: 'Second Task', started: 1764251405 }));
+  assert.strictEqual(page.intervals(), 1, 'a redraw keeps one interval, never a second');
+  page.send(inFlightPage(undefined, []));
+  assert.deepStrictEqual(
+    remainingItems(page).map((item) => headingTime(item)),
+    [undefined, undefined],
+    "the run's end, a page posting no task in flight, draws no timer",
+  );
+  assert.strictEqual(page.intervals(), 0, 'and stops the ticking');
+});
+
+test('a task in flight not among the remaining tasks or with a moment not in form draws no timer, and the timer goes with the Tasks pane', () => {
+  for (const inFlight of [{ title: 'Gone Task', started: 100 }, { title: 'First Task', started: -1 }, { title: 'First Task', started: 1.5 }, { title: 'First Task' }]) {
+    const page = loadPage();
+    page.send(inFlightPage(inFlight));
+    named(page, 'Tasks').click();
+    assert.ok(!page.root.all().some((each) => each.has('task-timer')), `${JSON.stringify(inFlight)} draws no timer`);
+    assert.strictEqual(page.intervals(), 0);
+  }
+  const page = loadScript('page.js', undefined, { now: () => 1000_000 });
+  page.send(inFlightPage({ title: 'First Task', started: 1000 + 5 }));
+  named(page, 'Tasks').click();
+  assert.strictEqual(headingTime(remainingItems(page)[0]), '0s', 'a moment the page clock has not reached shows no time below zero');
+  named(page, 'Open questions').click();
+  assert.strictEqual(page.intervals(), 0, 'the Open questions pane draws no timer and nothing ticks');
+  page.send({ type: 'liveFailure', cause: 'boom' });
+  assert.strictEqual(page.intervals(), 0);
+});
+
+test("a task's time carries its stylesheet rule", () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  assert.ok(selectors.includes('.task-title .task-time'), 'the stylesheet holds .task-title .task-time');
+});

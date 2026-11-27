@@ -131,12 +131,17 @@ export interface Page {
   resize(): void;
   /** Fires the document's keydown event for `key`, pressed with no modifier outside any input. */
   key(key: string): void;
+  /** Fires once every interval the page script stands through `window.setInterval`, as a tick of its delay does. */
+  tick(): void;
+  /** How many intervals the page script stands now, set through `window.setInterval` and not yet cleared. */
+  intervals(): number;
 }
 
-/** What a page is loaded with beyond its script: the data attributes the page shell sets on its root element, and the state `getState` gives back. */
+/** What a page is loaded with beyond its script: the data attributes the page shell sets on its root element, the state `getState` gives back, and the clock `Date.now()` reads in the page, in milliseconds, the real one when absent. */
 export interface PageLoad {
   dataset?: Record<string, string>;
   state?: unknown;
+  now?: () => number;
 }
 
 /** The scripts the page shell loads ahead of the page script `script`: the text renderer ahead of a mission window's, a finished mission's window's, and a See thinking window's, nothing ahead of the Settings window's or the input panel's. */
@@ -159,7 +164,19 @@ export function loadScript(script: string, measure?: (element: FakeElement) => n
   const windowListeners: ((event: { data: unknown }) => void)[] = [];
   const resizeListeners: (() => void)[] = [];
   const keyListeners: ((event: unknown) => void)[] = [];
+  const intervals = new Map<number, () => void>();
+  let nextInterval = 1;
+  const clock = loaded.now;
   const context = {
+    ...(clock === undefined
+      ? {}
+      : {
+          Date: class extends Date {
+            static now(): number {
+              return clock();
+            }
+          },
+        }),
     HTMLElement: FakeElement,
     acquireVsCodeApi: () => ({
       // Cloned, as a posted message is, out of the script's own realm.
@@ -181,6 +198,14 @@ export function loadScript(script: string, measure?: (element: FakeElement) => n
     window: {
       scrollY: 0,
       scrollTo: () => undefined,
+      setInterval: (handler: () => void) => {
+        const id = nextInterval++;
+        intervals.set(id, handler);
+        return id;
+      },
+      clearInterval: (id: number) => {
+        intervals.delete(id);
+      },
       addEventListener: (type: string, listener: (event: { data: unknown }) => void) => {
         if (type === 'message') {
           windowListeners.push(listener);
@@ -213,6 +238,12 @@ export function loadScript(script: string, measure?: (element: FakeElement) => n
         listener({ key, target: null, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault: () => undefined });
       }
     },
+    tick: () => {
+      for (const handler of [...intervals.values()]) {
+        handler();
+      }
+    },
+    intervals: () => intervals.size,
   };
 }
 

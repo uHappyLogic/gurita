@@ -3,8 +3,11 @@
 // the system's temporary directory, outside the project (`sessionReport`), not standing when the run
 // starts. The runner writes it whole afresh, at once, each time a task's session id is known (on
 // Claude Code when it chooses the UUID, on Antigravity and Codex when the print's first event names
-// it), as one JSON object whose `sessions` field lists each task's `title`, `harness`, and
-// `session_id` (`readReportedSessions`). The extension reads it while the run goes and once more
+// it), as one JSON object whose `sessions` field lists each task's `title`, `harness`,
+// `session_id`, and `started`, the moment the run reached the task in whole seconds since the Unix
+// epoch (`readReportedSessions`), the task reported last being the one in flight
+// (`taskInFlight`), whose moment the extension holds in memory only while that run goes, for the
+// live timer its row draws, and never stores. The extension reads it while the run goes and once more
 // when the run's terminal closes, and keeps the latest session per mission path and task title in
 // the project's `workspaceState` under a key of its own (`TASK_SESSIONS_KEY`), beside the variant
 // selections and the two assignment stores, so it survives the run's end and a window reload; a task
@@ -42,9 +45,16 @@ export interface TaskSession {
   sessionId: string;
 }
 
-/** One session the runner reported: its task's title, beside the session. */
+/** One session the runner reported: its task's title, beside the session, and the moment the run reached that task, when the entry gives one in form. */
 export interface ReportedSession extends TaskSession {
   title: string;
+  started?: number;
+}
+
+/** The task in flight of a task run: its title and the moment the run reached it, in whole seconds since the Unix epoch. */
+export interface TaskInFlight {
+  title: string;
+  started: number;
 }
 
 /** The remembered task sessions: by mission path, each task's latest session, by its title. */
@@ -108,10 +118,17 @@ function own<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 }
 
+/** Whether `value` is a moment as the runner writes one: whole seconds since the Unix epoch, an integer not below zero. */
+function isMoment(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 /**
  * The sessions a session file's text holds, in the order the runner reported them: each entry of
  * its `sessions` list holding a title, a CLI harness, and a session id, each text that is not
- * blank; an entry not in form is passed over, and text that is not such a JSON object holds none.
+ * blank, with its `started` moment when that is a whole number of seconds not below zero; an entry
+ * not in form is passed over, a `started` not in form alone being left out, and text that is not
+ * such a JSON object holds none.
  */
 export function readReportedSessions(text: string): ReportedSession[] {
   let document: unknown;
@@ -126,10 +143,20 @@ export function readReportedSessions(text: string): ReportedSession[] {
   const reported: ReportedSession[] = [];
   for (const each of document.sessions) {
     if (isRecord(each) && isFilled(each.title) && isCliHarnessKey(each.harness) && isFilled(each.session_id)) {
-      reported.push({ title: each.title, harness: each.harness, sessionId: each.session_id });
+      reported.push({ title: each.title, harness: each.harness, sessionId: each.session_id, ...(isMoment(each.started) ? { started: each.started } : {}) });
     }
   }
   return reported;
+}
+
+/**
+ * The task in flight of the run that reported `reported`: the task reported last, the runner
+ * putting a task reached anew at the list's end, with the moment it was reached; none when nothing
+ * is reported or the last entry gives no moment in form.
+ */
+export function taskInFlight(reported: readonly ReportedSession[]): TaskInFlight | undefined {
+  const last = reported[reported.length - 1];
+  return last?.started === undefined ? undefined : { title: last.title, started: last.started };
 }
 
 /** The session `value` holds, its known fields alone, or undefined when it is not in form. */

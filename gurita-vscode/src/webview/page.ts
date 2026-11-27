@@ -72,10 +72,16 @@
 // transcript stands on this machine, has that button on a line of its own beneath its pick control,
 // a completed task so posted beneath its commit link, and every other task none; a click posts the
 // mission and the task's title, and the extension opens the task's session in a See thinking window
-// of its own, so the button, starting no run, stays enabled while one is going; and beneath them
+// of its own, so the button, starting no run, stays enabled while one is going. The remaining task
+// the extension posts as its task run's task in flight shows a live timer beside its title, the
+// time since the moment the run reached it, in the task run's form (`12m 34s`), ticking each second
+// while the page stays drawn and gone once a page posting none is drawn; every other remaining task
+// shows none. Beneath them stand
 // the completed tasks behind one Show completed tasks control beside their heading, hidden by
 // default, which shows them, newest first as the missions tool's `tasks <path> --with-body` prints
-// them and the extension posts them, each its title, beneath it a link to its commit, naming the
+// them and the extension posts them, each its title with the time it took beside it when the
+// extension posts one, read from its commit's `Gurita-Duration:` trailer, in the same form, a task
+// posted with none showing no time, beneath it a link to its commit, naming the
 // commit's hash, which posts the hash with the page's mission so the extension opens that commit in
 // an editor tab of its own, and its verified bar beneath that, drawn by the
 // text renderer, and turns into Hide completed tasks, which hides them again. Whether they are shown
@@ -254,13 +260,20 @@ declare function acquireVsCodeApi(): VsCodeApi;
    */
   type AssignmentPart = { state: 'read'; tasks: TaskAssignment[]; offer?: PickOffer[]; defaultAssignment?: Values } | { state: 'failed'; cause: string };
 
-  /** One completed task as the missions tool's `tasks <path> --with-body` prints it: its commit's hash and date, its title, and its verified bar. */
+  /** One completed task as the missions tool's `tasks <path> --with-body` prints it: its commit's hash and date, its title, its verified bar, and the whole seconds it took when its commit records them. */
   interface CompletedTask {
     hash: string;
     date: string;
     mission: string;
     title: string;
     bar: string;
+    duration?: number;
+  }
+
+  /** The task in flight of the mission's task run: its title and the moment the run reached it, in whole seconds since the Unix epoch. */
+  interface TaskInFlight {
+    title: string;
+    started: number;
   }
 
   /** The mission's completed tasks, newest first, or the cause they could not be read. */
@@ -301,6 +314,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     autoAssign?: AutoAssignPart;
     /** The titles of the remaining and completed tasks whose rows draw a See thinking button; none draws one when absent. */
     thinking?: string[];
+    /** The remaining task in flight of the mission's task run, whose row draws the live timer; none draws one when absent. */
+    inFlight?: TaskInFlight;
   }
 
   /** One task the last Auto-assign run left as it was, with the reason. */
@@ -558,6 +573,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * never saved, so the failure state, the notice, or a fresh page hides them again.
    */
   let completedShown: string | undefined;
+  /** The live timers the page as last drawn holds, each its element and the moment it counts from. */
+  let timers: { node: HTMLElement; started: number }[] = [];
+  /** The interval ticking the live timers each second, standing only while the page as drawn holds one. */
+  let ticking: number | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -1185,11 +1204,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The Tasks pane, in two parts, each under a heading of its own: first the remaining tasks, each
-   * in file order, its heading, beneath it its assignment line when one is posted for it and its
+   * in file order, its heading, the task in flight's with its live timer beside its title, beneath
+   * it its assignment line when one is posted for it and its
    * pick control beneath the line, and beneath them its brief, drawn by the text renderer, a task
    * with an empty brief its heading, assignment, and pick control alone; then the completed tasks behind one control beside their
    * heading, hidden by default, which shows them, newest first as the missions tool prints them,
-   * each its title, beneath it the link to its commit, and beneath that its verified bar, drawn by
+   * each its title with the time it took beside it when posted with one, beneath it the link to its
+   * commit, and beneath that its verified bar, drawn by
    * the text renderer, and turns into the control that hides them again.
    */
   function drawTasks(mission: Mission): HTMLElement {
@@ -1243,7 +1264,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
         if (thinking !== undefined) {
           below.push(thinking);
         }
-        list.append(taskItem(task.title, task.brief, 'task', 'task-brief', ...below));
+        const item = taskItem(task.title, task.brief, 'task', 'task-brief', ...below);
+        const flying = mission.inFlight;
+        if (flying !== undefined && flying.title === task.title && isMoment(flying.started)) {
+          (item.children[0] as HTMLElement).append(liveTimer(flying.started));
+        }
+        list.append(item);
       });
       section.append(list);
     }
@@ -1390,7 +1416,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
           if (thinking !== undefined) {
             below.push(thinking);
           }
-          list.append(taskItem(task.title, task.bar, 'task completed-task', 'task-bar', ...below));
+          const item = taskItem(task.title, task.bar, 'task completed-task', 'task-bar', ...below);
+          if (isMoment(task.duration)) {
+            (item.children[0] as HTMLElement).append(element('span', shownDuration(task.duration), 'task-time'));
+          }
+          list.append(item);
         });
         section.append(list);
       }
@@ -1412,6 +1442,43 @@ declare function acquireVsCodeApi(): VsCodeApi;
       item.append(body);
     }
     return item;
+  }
+
+  /** Whether `value` is a whole number of seconds not below zero, a time or a moment as the extension posts one. */
+  function isMoment(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
+
+  /** The whole seconds since the Unix epoch, by the page's clock. */
+  function nowSeconds(): number {
+    return Math.floor(Date.now() / 1000);
+  }
+
+  /**
+   * The live timer of the task in flight, the run having reached it at `started`: the time since,
+   * as `shownDuration` gives it, held among the page's timers so each tick of the interval
+   * `keepTicking` stands sets it afresh.
+   */
+  function liveTimer(started: number): HTMLElement {
+    const node = element('span', shownDuration(nowSeconds() - started), 'task-time task-timer');
+    node.setAttribute('aria-label', 'Time since the task run reached this task');
+    timers.push({ node, started });
+    return node;
+  }
+
+  /** Stands the interval ticking the live timers each second while the page as drawn holds one, and takes it away while it holds none. */
+  function keepTicking(): void {
+    if (timers.length > 0 && ticking === undefined) {
+      ticking = window.setInterval(() => {
+        const now = nowSeconds();
+        for (const each of timers) {
+          each.node.textContent = shownDuration(now - each.started);
+        }
+      }, 1000);
+    } else if (timers.length === 0 && ticking !== undefined) {
+      window.clearInterval(ticking);
+      ticking = undefined;
+    }
   }
 
   /**
@@ -1642,7 +1709,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     card = undefined;
     diagram = undefined;
+    timers = [];
     root.replaceChildren(drawPage(shownMission));
+    keepTicking();
     fitWorkflow();
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
@@ -1661,6 +1730,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     failure.setAttribute('role', 'alert');
     failure.append(element('p', FAILURE_LINE), element('pre', cause));
     root.replaceChildren(failure);
+    timers = [];
+    keepTicking();
   }
 
   /** Draws, in place of the whole page, the one fixed notice that the window's mission is no longer live, and nothing else. */
@@ -1671,6 +1742,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     notice.setAttribute('role', 'status');
     notice.append(element('p', NOT_LIVE_LINE));
     root.replaceChildren(notice);
+    timers = [];
+    keepTicking();
   }
 
   window.addEventListener('message', (event: MessageEvent<WindowMessage>) => {
