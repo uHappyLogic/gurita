@@ -7,7 +7,7 @@ Stdlib only, Python 3.9 or later, shipped in the extension's package beside its 
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--close-when-finished]
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -183,11 +183,23 @@ list, a commit made under the same title earlier in the run not counting. A stop
 left no id, an interrupted one included, is not reopened, retried headless, or started afresh, and
 no question is asked: the run stops on a notice naming the task, its harness, model, and effort, and
 that no session id was left. The run ends when no heading remains; it closes as a chain does, on
-its report and a keypress. With `--close-when-finished` a run that ends on
-`Loop finished: no task remains` exits after its report without waiting, while a run that stopped
-(a task with no assignment, a stopped task whose session left no id or whose reopened session left
-no completion commit, an interrupted task stopped at the question, or an unreadable task list)
-still waits.
+its report and a keypress.
+
+`--pause-file FILE` hands the path of a pause-request file, which the extension writes while a
+person asks for a pause. The run checks whether FILE stands each time it is about to start a task,
+after re-reading the task list finds one and before it shows the task's assignment, so only once
+the task before it has fully ended, its headless retry and its interactive resume included: a
+pause never interrupts a task in flight. FILE standing at that check ends the run there, before
+the task, on `Loop paused on request before task: TITLE`, then the number of tasks completed and
+the notices, with exit status 1, since a heading remains. The run only reads whether FILE stands,
+afresh at each check, and never writes or removes it, so a request withdrawn before the check
+counts for nothing, and a run that re-reads no heading ends on `Loop finished: no task remains`
+whether FILE stands or not. With no `--pause-file` no pause is checked.
+
+With `--close-when-finished` a run that ends on `Loop finished: no task remains`, or paused on
+request, exits after its report without waiting, while a run that stopped (a task with no
+assignment, a stopped task whose session left no id or whose reopened session left no completion
+commit, an interrupted task stopped at the question, or an unreadable task list) still waits.
 
 `assign` is auto-assign's check, started once for one run of the line that assigns a mission's
 tasks; a run started by hand is given exactly what the extension gives it, through the same flags.
@@ -1454,6 +1466,19 @@ def resumed_report(chosen: Assignment, session_id: str, resumed: ResumeEnd) -> L
     ]
 
 
+def pause_requested(pause_file: Optional[str]) -> bool:
+    """Whether a pause of the task run is requested as it is about to start a task: whether a file
+    stands at the pause-request path it was handed, read afresh at each check and never written or
+    removed by the run, so a request withdrawn before the check counts for nothing; never, with no
+    path handed."""
+    return pause_file is not None and os.path.exists(pause_file)
+
+
+def paused_ending(title: str) -> str:
+    """The line a task run paused on request ends on, naming the task it did not start."""
+    return f"Loop paused on request before task: {title}"
+
+
 def say(lines: List[str]) -> None:
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.flush()
@@ -1465,12 +1490,14 @@ def run_loop(
     defaults: List[List[str]],
     close_when_finished: bool = False,
     notices: Optional[List[str]] = None,
+    pause_file: Optional[str] = None,
 ) -> int:
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
     fixed = read_fixed_lines(FIXED_LINES_FILE)
     completed = 0
     finished = False
+    paused = False
     while True:
         try:
             remaining = read_tasks(mission)
@@ -1482,6 +1509,10 @@ def run_loop(
             finished = True
             break
         title = remaining[0][0]
+        if pause_requested(pause_file):
+            ending = [paused_ending(title)]
+            paused = True
+            break
         chosen = choose_assignment(handed, default, title)
         say(["", f"Task: {title}", describe_assignment(chosen)])
         if chosen is None:
@@ -1524,7 +1555,7 @@ def run_loop(
             say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
         completed += 1
     say(["", *ending, f"Tasks completed: {completed}", *(notices or [])])
-    close_or_wait(finished, close_when_finished)
+    close_or_wait(finished or paused, close_when_finished)
     return 0 if finished else 1
 
 
@@ -1897,7 +1928,9 @@ def build_parser() -> argparse.ArgumentParser:
         "after the kill named in a notice; a session that gives no marker, or that the person "
         "leaves first, is judged once it has exited, the run going on only with that commit. A "
         "session that left no id is not reopened and stops the run. Stop before running a task "
-        "with no assignment, and end when no heading remains.",
+        "with no assignment, and end when no heading remains. With --pause-file, end paused, "
+        "before a task, when that file stands as the run is about to start the task, once the "
+        "task before it has fully ended, its retry and its resume included.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(
@@ -1930,7 +1963,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="one line the run prints in its end, beneath the number of tasks completed; "
         "repeatable, printed in the order handed",
     )
-    add_close_when_finished(loop, "the run ends with no task remaining")
+    loop.add_argument(
+        "--pause-file",
+        metavar="FILE",
+        help="the pause-request file: when it stands each time the run is about to start a task, "
+        "the run ends there, paused, the task in flight never interrupted; the run only reads "
+        "whether it stands",
+    )
+    add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",
         help="auto-assign's check: run the assigning line and check every entry of its print",
@@ -1995,7 +2035,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "chain":
             return run_chain(args.lines, args.close_when_finished, args.finished_file)
         if args.command == "loop":
-            return run_loop(args.mission, args.tasks, args.defaults, args.close_when_finished, args.notices)
+            return run_loop(
+                args.mission, args.tasks, args.defaults, args.close_when_finished, args.notices, args.pause_file
+            )
         if args.command == "assign":
             return run_assign(
                 args.line,

@@ -1803,7 +1803,7 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
@@ -1953,16 +1953,26 @@ that stopped by the exit status its line or its shell ended with (130), or by th
 reaching the runner itself, so it asks under zsh, bash, and sh alike. Nothing else watches a
 session or limits its time: it runs for as long as it takes unless you interrupt it.
 
+To stop a task run without interrupting the task in flight, ask for a pause: `--pause-file`
+hands the path of a pause-request file, and the run checks whether a file stands there each time
+it is about to start a task, once the task before it has fully ended, its headless retry and its
+interactive resume included, so a task that is running always runs to its end first. A file
+standing at that check ends the run there, before the next task, on
+`Loop paused on request before task: <Task Title>` with the number of tasks completed beneath it.
+The run only looks whether the file stands and never writes or removes it, so a request withdrawn,
+the file removed, before the check counts for nothing, and a run with no task left finishes as it
+always does, whether the file stands or not. A run handed no `--pause-file` never pauses.
+
 The run ends on `Loop finished: no task remains` once no heading is left; with
-`--close-when-finished` that finished run exits without waiting for a keypress, while a stopped
-one waits.
+`--close-when-finished` that finished run, and a run paused on request, exit without waiting for a
+keypress, while a stopped one waits.
 
 ### Closing a finished run's terminal
 
 The user setting `gurita.autoCloseFinishedRuns`, on unless you turn it off, closes a run's
 terminal by itself once the run finishes: a chain that ran all its lines, the guideline run once
 you leave its session among them, a task run that ended
-on `Loop finished: no task remains`, or an Auto-assign run that took every remaining task, prints its report and exits without waiting, so the terminal
+on `Loop finished: no task remains` or paused on request, or an Auto-assign run that took every remaining task, prints its report and exits without waiting, so the terminal
 closes and the mission's page is usable again at once. A
 run that stopped, a chain that stopped or ended early, a task run that stopped at a task, or an
 Auto-assign run that left a task or took nothing, still prints
