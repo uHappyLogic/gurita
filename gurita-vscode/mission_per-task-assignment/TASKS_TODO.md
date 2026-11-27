@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Guideline Action In The Settings Window
-
-Add a new part to the Settings window holding the action that writes or updates the assignment guideline: it composes one interactive CLI line from that run's three values and the filled guideline prompt and starts it in a terminal as the window starts its install and update runs, at most one at a time under the note it keeps. It hands the run every saved pick on a first write and, once `task_assignment_guideline.md` stands in the project root, only the picks whose timestamp is later than the committer date of the last commit touching that file, a removed pick being none of them. Verified by Settings window and page tests of the part, the composed line, the picks handed in both cases, and a second start refused while one is going, with `USAGE.md` describing the action.
-
----
-
 ## Auto-Assign Prompt Owned By The Extension
 
 Add the prompt of the model run that assigns a mission's tasks as a file under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/`, with the function that fills it at run time with the guideline's text, the remaining tasks, and the person's enabled harnesses with their model and effort lists, the run reading no pick and no completed task itself and naming no guideline version. The prompt has the run name for each task a harness, a model, and an effort, the guideline's preferred values whenever the person has all three enabled and listed and otherwise the nearest values that person has to the stated demand, and print one entry per task in the form the runner's `assign` command reads. Verified by `npm test` unit tests of the fill, by the package build carrying the bundled file, and by a `gurita-vscode/runner_tests/` test in which the entry the prompt gives as its example passes the `assign` command's check.

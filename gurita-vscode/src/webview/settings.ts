@@ -2,9 +2,9 @@
 // posts a ready message and draws the settings from what the extension answers. The window belongs
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
-// Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, and
-// Variants, each drawn from what the extension last posted for it and redrawn whenever it posts it
-// again.
+// Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, Task
+// assignment guideline, and Variants, each drawn from what the extension last posted for it and
+// redrawn whenever it posts it again.
 //
 // Under Harnesses the window lists Claude Code, Antigravity, Codex, and Claude Desktop, the last
 // only while the extension posts it offered, the window being a local macOS one; elsewhere it gets
@@ -67,6 +67,13 @@
 // effort dropdowns drawn disabled with a note while the harness it stands on is disabled. A pick of
 // another entry posts the run, the kind, and the value to the extension, which writes the run's
 // values and posts them again; a run whose values could not be read is drawn with the cause.
+// Under Task assignment guideline the window says what the guideline run does and whether
+// `task_assignment_guideline.md` stands in the project root, as the extension posts it, or that no
+// folder is open, and draws its one control, Write the guideline while none stands and Update the
+// guideline once one does: a click posts the request to the extension, which judges the write
+// afresh and starts the run in a terminal. The control is drawn disabled until the extension posts
+// the guideline's state, while no folder is open, and while the extension posts a guideline run as
+// going, which the part then names, its terminal showing it, until the extension posts that none is.
 // Under Variants the window draws
 // every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
 // recipes and variants of the own recipe file: each variant
@@ -253,9 +260,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The recipes and variants the window edits, or the cause they could not be read. */
   type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
+  /**
+   * Whether `task_assignment_guideline.md` stands in the project root, as the extension posts it, or
+   * that no folder is open and there is no project root.
+   */
+  type GuidelineState = { state: 'read'; stands: boolean } | { state: 'noFolder' };
+
+  /** The guideline run going: the write it makes. */
+  interface GuidelineRun {
+    write: 'first write' | 'update';
+  }
+
   type SettingsMessage =
     | { type: 'harnessCheck'; check: HarnessCheck }
     | { type: 'pluginRun'; run: PluginRun | null }
+    | { type: 'guideline'; guideline: GuidelineState }
+    | { type: 'guidelineRun'; run: GuidelineRun | null }
     | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
     | { type: 'harnessSettings'; settings: HarnessSettings }
     | { type: 'harnessLists'; lists: HarnessLists }
@@ -302,6 +322,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const RUN_FOLLOWS_DEFAULT_LINE = 'Runs under your default task assignment until you pick its own values.';
   /** What the window says while a run's values are unset and the default the extension ships stands. */
   const RUN_FOLLOWS_SHIPPED_LINE = 'Runs under the default the extension ships until you set your default or pick its own values.';
+  const GUIDELINE_HEADING = 'Task assignment guideline';
+  /** What the window says of the guideline part above its control. */
+  const GUIDELINE_LINE =
+    'Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run\'s values.';
+  /** What the window says while no guideline stands in the project root. */
+  const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from every saved pick and the completed tasks.';
+  /** What the window says while the guideline stands in the project root. */
+  const GUIDELINE_STANDS_LINE =
+    'task_assignment_guideline.md stands in the project root: the run updates it from the picks saved and the tasks completed since its last commit.';
+  /** What the window says while no folder is open. */
+  const GUIDELINE_NO_FOLDER_LINE = 'No folder is open, so there is no project root to write the guideline in.';
+  const WRITE_GUIDELINE_LABEL = 'Write the guideline';
+  const UPDATE_GUIDELINE_LABEL = 'Update the guideline';
   const VARIANTS_HEADING = 'Variants';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
   const DUPLICATE_LABEL = 'Duplicate';
@@ -376,6 +409,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let defaultRead: DefaultAssignment | undefined;
   /** The values of the two runs the extension last posted; undefined until they are posted. */
   let runsRead: RunAssignment[] | undefined;
+  /** Whether the guideline stands, as the extension last posted it; undefined until it is posted. */
+  let guidelineState: GuidelineState | undefined;
+  /** The guideline run the extension last posted as going; undefined while none is. */
+  let guidelineRun: GuidelineRun | undefined;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
 
@@ -876,6 +913,47 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return part;
   }
 
+  /**
+   * The window's part of the task assignment guideline: what its run does, whether the guideline
+   * stands in the project root or no folder is open, and the one control that starts the run, Write
+   * the guideline while none stands and Update the guideline once one does, posting the request to
+   * the extension, drawn disabled until the extension posts the guideline's state, while no folder is
+   * open, and while a guideline run is going, which the part then names, its terminal showing it.
+   */
+  function drawGuideline(): HTMLElement {
+    const part = element('div', undefined, 'guideline');
+    part.append(element('h4', GUIDELINE_HEADING), element('p', GUIDELINE_LINE, 'guideline-note'));
+    const state = guidelineState;
+    if (state !== undefined) {
+      const line = state.state === 'noFolder' ? GUIDELINE_NO_FOLDER_LINE : state.stands ? GUIDELINE_STANDS_LINE : GUIDELINE_ABSENT_LINE;
+      const shown = element('p', line, 'guideline-note guideline-state');
+      shown.dataset.stands = state.state === 'read' ? String(state.stands) : 'none';
+      part.append(shown);
+    }
+    const run = guidelineRun;
+    if (run !== undefined) {
+      const going = element(
+        'p',
+        `${run.write === 'update' ? 'Updating' : 'Writing'} the task assignment guideline… ${RUN_TERMINAL_NOTE}`,
+        'guideline-run',
+      );
+      going.dataset.write = run.write;
+      going.setAttribute('role', 'status');
+      part.append(going);
+    }
+    const stands = state?.state === 'read' && state.stands;
+    const controls = element('div', undefined, 'controls');
+    const start = button(stands ? UPDATE_GUIDELINE_LABEL : WRITE_GUIDELINE_LABEL, 'action', () => vscode.postMessage({ type: 'writeGuideline' }));
+    start.title = stands
+      ? 'Start an interactive session that updates task_assignment_guideline.md from the picks and completed tasks since its last commit, asking you about new kinds of work'
+      : 'Start an interactive session that writes task_assignment_guideline.md from your saved picks and the completed tasks, asking you what each kind of work runs under';
+    start.disabled = state === undefined || state.state === 'noFolder' || run !== undefined;
+    start.dataset.focus = 'write-guideline';
+    controls.append(start);
+    part.append(controls);
+    return part;
+  }
+
   /** The words naming whose a variant read from a file is, before the word `variant`. */
   const READ_ORIGIN_WORDS: Record<ReadOrigin, string> = { shipped: 'the shipped', project: "the project's", own: 'your' };
 
@@ -1177,14 +1255,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The settings, belonging to no mission: their heading, then the harness check, the model and
-   * effort lists, the default task assignment, the values of the two runs the extension owns, and
-   * the variants. They hold buttons and dropdowns only.
+   * effort lists, the default task assignment, the values of the two runs the extension owns, the
+   * task assignment guideline, and the variants. They hold buttons and dropdowns only.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawVariants());
+    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants());
     return view;
   }
 
@@ -1219,6 +1297,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
       defaultRead = message.assignment;
     } else if (message.type === 'runAssignments') {
       runsRead = Array.isArray(message.runs) ? message.runs : undefined;
+    } else if (message.type === 'guideline') {
+      guidelineState = message.guideline;
+    } else if (message.type === 'guidelineRun') {
+      guidelineRun = message.run ?? undefined;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
     } else {

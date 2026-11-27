@@ -84,6 +84,20 @@
 // values again. A run whose values could not be read is posted with the cause, the other run as it
 // reads.
 //
+// The window also starts the run that writes or updates the assignment guideline
+// (`guidelineRun.ts`), from its Task assignment guideline part: every ready message, refresh, and
+// end of that run posts whether `task_assignment_guideline.md` stands in the project root, or that
+// no folder is open, and the note of the guideline run going. A page's request composes the run's
+// interactive line from the guideline run's three values as they stand when it starts, its own or
+// the default's (`readRunAssignment`), and the bundled guideline prompt filled with the write it
+// makes, the bundled missions tool's path, and the saved picks it is handed, every one on a first
+// write and only those made since the file last changed on an update, and starts it as a terminal's
+// own process at the project root, as the install and update runs are started, under a note of its
+// own kept for the session, so that at most one goes at a time: while it stands a second request
+// starts nothing, showing a notification and revealing that run's terminal. A request that cannot
+// start its run, no folder being open, the run's values or the prompt not read, or git not telling
+// when the file last changed, is told in an error notification, nothing started.
+//
 // The window also edits variants: every recipe, the chains, the nine fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
 // with its variants as the variant store lays them over the three Markdown files,
@@ -157,7 +171,23 @@ import {
 } from './harnessSettings';
 import { HarnessOffer, LineForm, SwitchableHarness } from './lineValues';
 import { DefaultPick, defaultAssignment, isDefaultPick, pickedDefault, withDefaultAssignment } from './defaultAssignment';
-import { RUN_KEYS, RUN_NAMES, RunKey, RunSource, isRunKey, pickedRunAssignment, runAssignment, withRunAssignment } from './runAssignments';
+import { RUN_KEYS, RUN_NAMES, RunKey, RunSource, isRunKey, pickedRunAssignment, readRunAssignment, runAssignment, withRunAssignment } from './runAssignments';
+import { storedSavedPicks } from './assignmentStores';
+import { GUIDELINE_PROMPT_FILE, fillGuidelinePrompt, readGuidelinePrompt } from './guidelinePrompt';
+import {
+  GuidelineRun,
+  guidelineLine,
+  guidelinePicks,
+  guidelineRefusedWhileGoing,
+  guidelineRunArguments,
+  guidelineRunGoing,
+  guidelineStands,
+  guidelineWrite,
+  readGuidelineChanged,
+  registerGuidelineRuns,
+  startGuidelineRun,
+} from './guidelineRun';
+import { autoCloseFinishedRuns, runnerFile } from './runs';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -200,6 +230,7 @@ type SettingsPageMessage =
   | { type: 'removeHarnessValue'; harness: string; kind: string; value: string }
   | { type: 'pickDefaultAssignment'; kind: string; value: string }
   | { type: 'pickRunAssignment'; run: string; kind: string; value: string }
+  | { type: 'writeGuideline' }
   | { type: 'duplicateVariant'; recipe: string; variant: VariantTarget }
   | { type: 'renameVariant'; recipe: string; variant: VariantTarget }
   | { type: 'deleteVariant'; recipe: string; variant: VariantTarget }
@@ -237,10 +268,18 @@ type RunAssignmentRead =
 /** The recipes and variants the Settings window lists for editing, or the cause they could not be read. */
 type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
+/**
+ * Whether `task_assignment_guideline.md` stands in the project root, which decides whether the
+ * guideline run writes it first or updates it, or that no folder is open and there is no project root.
+ */
+type GuidelineState = { state: 'read'; stands: boolean } | { state: 'noFolder' };
+
 /** A message the extension posts to the Settings window's page. */
 type SettingsMessage =
   | { type: 'harnessCheck'; check: HarnessCheck }
   | { type: 'pluginRun'; run: PluginRun | null }
+  | { type: 'guideline'; guideline: GuidelineState }
+  | { type: 'guidelineRun'; run: GuidelineRun | null }
   | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
   | { type: 'harnessSettings'; settings: HarnessSettings }
   | { type: 'harnessLists'; lists: HarnessListsRead }
@@ -316,6 +355,7 @@ export function startHarnessCheck(context: vscode.ExtensionContext): void {
  */
 export function registerSettingsWindow(context: vscode.ExtensionContext): void {
   registerPluginRuns(context, (run, status) => void pluginRunEnded(context, run, status));
+  registerGuidelineRuns(context, () => void postGuidelineRun());
   context.subscriptions.push(
     vscode.commands.registerCommand(SETTINGS_COMMAND, () => openSettings(context)),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {
@@ -384,6 +424,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void pickDefaultAssignment(context, created, message.kind, message.value);
       } else if (message?.type === 'pickRunAssignment') {
         void pickRunAssignment(context, created, message.run, message.kind, message.value);
+      } else if (message?.type === 'writeGuideline') {
+        void writeGuideline(context, created);
       } else if (
         message?.type === 'duplicateVariant' ||
         message?.type === 'renameVariant' ||
@@ -416,8 +458,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
- * enabled state, its lists, the default task assignment, the runs' values, and the variants,
- * posted afresh. The
+ * enabled state, its lists, the default task assignment, the runs' values, whether the guideline
+ * stands, and the variants, posted afresh. The
  * harness check is left as it stands, and a hidden or closed window draws from its next ready
  * message.
  */
@@ -440,13 +482,15 @@ function readHarnessSettings(): HarnessSettings {
 
 /**
  * Posts each harness's enabled state, its lists, the default task assignment, the values of the two
- * runs the extension owns, and the variants to the window, each read afresh.
+ * runs the extension owns, whether the guideline stands, and the variants to the window, each read
+ * afresh.
  */
 async function postLists(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   await post(target, { type: 'harnessSettings', settings: readHarnessSettings() });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
   await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
   await post(target, { type: 'runAssignments', runs: readRunsOf() });
+  await post(target, { type: 'guideline', guideline: await readGuidelineState() });
   await post(target, { type: 'variants', variants: readVariantList(context) });
 }
 
@@ -458,6 +502,7 @@ async function postLists(context: vscode.ExtensionContext, target: vscode.Webvie
 function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewPanel): void {
   void postLists(context, target);
   void post(target, { type: 'pluginRun', run: pluginRunGoing() ?? null });
+  void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
   if (harnessCheck === undefined) {
     void checkHarnesses(context);
@@ -818,6 +863,75 @@ async function pickRunAssignment(context: vscode.ExtensionContext, target: vscod
   }
   if (settingsPanel === target) {
     await post(target, { type: 'runAssignments', runs: readRunsOf() });
+  }
+}
+
+/** Whether the guideline stands in the project root, read afresh, or that no folder is open. */
+async function readGuidelineState(): Promise<GuidelineState> {
+  const root = await startingRoot();
+  return root === undefined ? { state: 'noFolder' } : { state: 'read', stands: guidelineStands(root) };
+}
+
+/**
+ * Posts the guideline run going, or that none is, and whether the guideline stands, read afresh, to
+ * the window, while it is open: as a run starts, and once its terminal closes.
+ */
+async function postGuidelineRun(): Promise<void> {
+  const target = settingsPanel;
+  if (target === undefined) {
+    return;
+  }
+  await post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
+  await post(target, { type: 'guideline', guideline: await readGuidelineState() });
+}
+
+/** The error notification a guideline request that started nothing shows, with `cause`. */
+export function guidelineNotStarted(cause: string): string {
+  return `The task assignment guideline run was not started: ${cause}`;
+}
+
+/**
+ * Starts the guideline run on a request of the window's Task assignment guideline part, unless one
+ * is going, which shows a notification and reveals its terminal: at the project root, its write
+ * judged afresh, an update once `task_assignment_guideline.md` stands there and otherwise the first
+ * write, its line composed from the guideline run's three values as they stand now and the bundled
+ * prompt filled with that write, the bundled missions tool's path, and the saved picks in the
+ * workspace's storage it is handed, every one on a first write and on an update only those made
+ * after the last commit touching the file, every one while none has. The window is then posted the
+ * run's note. No folder open, values or a prompt that cannot be read, and a git read that fails are
+ * told in an error notification, nothing started.
+ */
+async function writeGuideline(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target || guidelineRefusedWhileGoing()) {
+    return;
+  }
+  const root = await startingRoot();
+  if (root === undefined) {
+    void vscode.window.showErrorMessage(guidelineNotStarted('no folder is open, so there is no project root to write it in.'));
+    return;
+  }
+  let started: boolean;
+  try {
+    const values = readRunAssignment(variantStoreFile(os.homedir()), 'guideline').assignment;
+    const write = guidelineWrite(root);
+    let changedAt: string | undefined;
+    if (write === 'update') {
+      const changed = await readGuidelineChanged(root);
+      if ('cause' in changed) {
+        throw new Error(`the last commit touching task_assignment_guideline.md could not be read: ${changed.cause}`);
+      }
+      changedAt = changed.committedAt;
+    }
+    const picks = guidelinePicks(storedSavedPicks(context.workspaceState), write, changedAt);
+    const template = readGuidelinePrompt(context.asAbsolutePath(GUIDELINE_PROMPT_FILE));
+    const prompt = fillGuidelinePrompt(template, { write, missionsTool: context.asAbsolutePath('bundled/missions.py'), picks });
+    started = startGuidelineRun(root, write, guidelineRunArguments(runnerFile(context), guidelineLine(values, prompt), autoCloseFinishedRuns()));
+  } catch (error) {
+    void vscode.window.showErrorMessage(guidelineNotStarted(error instanceof Error ? error.message : String(error)));
+    return;
+  }
+  if (started) {
+    await postGuidelineRun();
   }
 }
 

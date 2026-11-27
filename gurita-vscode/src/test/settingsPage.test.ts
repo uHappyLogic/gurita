@@ -133,7 +133,7 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   );
   assert.deepStrictEqual(
     view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
-    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Variants'],
+    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Task assignment guideline', 'Variants'],
     'its parts stand under their headings, in that order',
   );
   assert.ok(!view.all().some((each) => each.has('line-edits')), 'no part of named lines stands beneath Variants');
@@ -1213,6 +1213,91 @@ test("a run on a disabled harness stands in its dropdown with the model and effo
   assert.deepStrictEqual(runBlocks(page).map(([run, , dropdowns]) => [run, dropdowns.length]), [['assign', 0], ['guideline', 3]], 'no dropdown is drawn for the run not read');
 });
 
+const GUIDELINE_PART_LINE =
+  "Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run's values.";
+const GUIDELINE_ABSENT_LINE = 'No task_assignment_guideline.md stands in the project root yet: the run writes it first, from every saved pick and the completed tasks.';
+const GUIDELINE_STANDS_LINE = 'task_assignment_guideline.md stands in the project root: the run updates it from the picks saved and the tasks completed since its last commit.';
+const GUIDELINE_NO_FOLDER_LINE = 'No folder is open, so there is no project root to write the guideline in.';
+
+/** The window's Task assignment guideline part: its texts, in order, and its buttons, each its label and whether it is disabled. */
+function guidelinePart(page: Page): { texts: string[]; buttons: [string, boolean][] } {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  const parts = view.all().filter((each) => each.has('guideline'));
+  assert.strictEqual(parts.length, 1, 'the window draws one guideline part');
+  return {
+    texts: parts[0].all().filter((each) => each.tagName === 'h4' || each.tagName === 'p').map((each) => each.textContent),
+    buttons: parts[0].all().filter((each) => each.tagName === 'button').map((each): [string, boolean] => [each.textContent, each.disabled]),
+  };
+}
+
+test('the window draws the task assignment guideline part beneath the two runs: Write the guideline while none stands and Update the guideline once one does, drawn disabled until its state is posted and while no folder is open, a click posting the request', () => {
+  const page = loadSettings();
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  const headings = view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent);
+  assert.strictEqual(headings.indexOf('Task assignment guideline'), headings.indexOf('Auto-assign and guideline runs') + 1, 'the part stands beneath Auto-assign and guideline runs');
+  assert.strictEqual(headings.indexOf('Variants'), headings.indexOf('Task assignment guideline') + 1, 'and above Variants');
+  assert.deepStrictEqual(guidelinePart(page), {
+    texts: ['Task assignment guideline', GUIDELINE_PART_LINE],
+    buttons: [['Write the guideline', true]],
+  }, 'until the extension posts whether the guideline stands, the control is drawn disabled');
+
+  page.send({ type: 'guideline', guideline: { state: 'read', stands: false } });
+  assert.deepStrictEqual(guidelinePart(page), {
+    texts: ['Task assignment guideline', GUIDELINE_PART_LINE, GUIDELINE_ABSENT_LINE],
+    buttons: [['Write the guideline', false]],
+  }, 'while no guideline stands the part says so and offers the first write');
+  let count = page.posted.length;
+  focused(page, 'write-guideline').click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'writeGuideline' }], 'a click posts the request to the extension, which judges the write itself');
+  assert.match(focused(page, 'write-guideline').title, /writes task_assignment_guideline\.md from your saved picks and the completed tasks/);
+
+  page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
+  assert.deepStrictEqual(guidelinePart(page), {
+    texts: ['Task assignment guideline', GUIDELINE_PART_LINE, GUIDELINE_STANDS_LINE],
+    buttons: [['Update the guideline', false]],
+  }, 'once the guideline stands the part offers its update');
+  count = page.posted.length;
+  named(page, 'Update the guideline').click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'writeGuideline' }]);
+  assert.match(named(page, 'Update the guideline').title, /updates task_assignment_guideline\.md from the picks and completed tasks since its last commit/);
+
+  page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
+  assert.deepStrictEqual(guidelinePart(page), {
+    texts: ['Task assignment guideline', GUIDELINE_PART_LINE, GUIDELINE_NO_FOLDER_LINE],
+    buttons: [['Write the guideline', true]],
+  }, 'with no folder open there is no project root, and the control is drawn disabled');
+  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+});
+
+test('while the extension posts a guideline run as going, the part names the write it makes and draws its control disabled, until it posts that none is, an install or update run leaving it enabled', () => {
+  const page = loadSettings();
+  page.send(CHECKED);
+  page.send({ type: 'guideline', guideline: { state: 'read', stands: false } });
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('guideline-run')), [], 'no run is named while none goes');
+  page.send({ type: 'guidelineRun', run: { write: 'first write' } });
+  const going = page.root.all().filter((each) => each.has('guideline-run'));
+  assert.deepStrictEqual(
+    going.map((each) => [each.dataset.write, each.getAttribute('role'), each.textContent]),
+    [['first write', 'status', 'Writing the task assignment guideline… Its terminal shows the run.']],
+  );
+  assert.deepStrictEqual(guidelinePart(page).buttons, [['Write the guideline', true]], 'the control is drawn disabled while the run goes');
+  assert.strictEqual(named(page, 'Check again').disabled, false, 'the harness check is not held by the guideline run');
+
+  page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
+  page.send({ type: 'guidelineRun', run: { write: 'update' } });
+  assert.ok(texts(page).includes('Updating the task assignment guideline… Its terminal shows the run.'));
+  assert.deepStrictEqual(guidelinePart(page).buttons, [['Update the guideline', true]]);
+
+  page.send({ type: 'guidelineRun', run: null });
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('guideline-run')), [], 'once no run goes, none is named');
+  assert.deepStrictEqual(guidelinePart(page).buttons, [['Update the guideline', false]], 'and the control is enabled again');
+
+  page.send({ type: 'pluginRun', run: { harness: 'claude', action: 'install', scopes: ['project'] } });
+  assert.deepStrictEqual(guidelinePart(page).buttons, [['Update the guideline', false]], 'an install or update run going leaves the guideline control enabled');
+});
+
 const CLAUDE_LINE = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;';
 const AGY_LINE = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;';
 
@@ -1967,7 +2052,7 @@ test('every push button the window draws carries one class of the one shared loo
     assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 1, `${name} carries exactly one push button class`);
     seen.add(name);
   }
-  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Disable', 'Enable', 'Remove', 'Add model', 'Add effort', 'Check again', 'Install', 'Update']) {
+  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Disable', 'Enable', 'Remove', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
     assert.ok(seen.has(name), `${name} is drawn as a push button`);
   }
   const rules = stylesheetRules();

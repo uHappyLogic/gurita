@@ -354,8 +354,8 @@ colour, or its foreground colour where the theme sets none, so each button stand
 page and its own fill alike. That covers the recipe buttons, the question card's
 **Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
-**Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**) and **Check
-again**. A disabled button is drawn faded. The two pane headers, the links of a card's
+**Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
+again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
 dependencies, and the completed tasks' **Open commit** links keep their own unfilled look.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
@@ -595,7 +595,8 @@ open it comes back in the editor group and tab position it held, redrawn from fr
 second one coming back while it is already open is closed.
 
 The window's parts stand one beneath the other under their headings: **Harnesses**, **Models and
-efforts**, **Default task assignment**, **Auto-assign and guideline runs**, and **Variants**. Under
+efforts**, **Default task assignment**, **Auto-assign and guideline runs**, **Task assignment
+guideline**, and **Variants**. Under
 **Variants** each recipe is headed
 by its name. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
 card of its own: indented under the heading, with a vertical line down its left edge and space
@@ -919,7 +920,64 @@ guideline, and `harness` is `claude`, `antigravity`, or `codex`. The values hold
 and every project of yours, and nothing is written into a project's tree. An entry not in that
 form, for example naming `claude-desktop` or lacking its effort, is never filled in from the
 default: the window says the run's values could not be read, with the cause beneath it, and draws
-no dropdown for that run, the other run drawn as it reads.
+no dropdown for that run, the other run drawn as it reads. The guideline run itself is started from
+**Task assignment guideline**, below.
+
+### Task assignment guideline
+
+The guideline Auto-assign follows is one file, `task_assignment_guideline.md`, directly in the
+project root, committed with the project and shared by everyone who works on it. Under **Task
+assignment guideline** the window says whether that file stands in the project root and draws one
+control that starts the run writing it with you: **Write the guideline** while no such file stands,
+and **Update the guideline** once one does. The control is drawn disabled while no folder is open,
+there being no project root to write the guideline in, and while a guideline run is going.
+
+A click starts the run at once, with no confirmation. As the run starts, the extension judges
+afresh which write it makes and which saved picks it is handed, and composes its line:
+
+- **The write.** While no `task_assignment_guideline.md` stands in the project root the run is a
+  first write, and once one stands it is an update. The prompt has the session follow that part
+  alone.
+- **The picks handed.** A first write is handed every saved pick in the workspace's storage, of
+  every mission (see Picking a task's assignment). An update is handed only the picks made later
+  than the committer date of the last commit touching the file, as
+  `git log -1 --format=%cI -- task_assignment_guideline.md` run at the project root prints it, the
+  two compared as moments whatever offset each is written at, so a pick made at or before that
+  commit is not handed. While the file stands but no commit has touched it yet, every saved pick is
+  handed. A pick you removed with **Remove pick** is gone from the storage, so it is handed in
+  neither case.
+- **The line.** The run is one interactive line, composed from the **Assignment guideline** run's
+  three values as they stand when it starts (see Auto-assign and guideline runs above), in its
+  harness's interactive form: `claude PROMPT --dangerously-skip-permissions --model MODEL --effort
+  EFFORT`, its `agy -i PROMPT …` twin, or the bare `codex PROMPT
+  --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT`, each ending
+  in the `# interactive` mark. PROMPT is the extension's own guideline prompt, the bundled
+  `guideline_prompt.md`, filled with the write, the bundled missions tool's path, and the picks
+  handed as a JSON array, oldest first, and written quoted as one shell word with nothing in it
+  rewritten. Neither the line nor the prompt is yours to edit.
+
+The run goes in a terminal of its own, opened and shown as the install and update runs' terminals
+are. Its own process is the bundled `runner.py`, started with `python3` at the project root as
+`runner.py chain [--close-when-finished] -- LINE`, so the runner runs the line in its shell session
+as a chain's interactive line and you answer the session in the terminal. The session reads the
+picks it is handed and the completed tasks' `Task-completion:` commits, asks you what each kind of
+work should run under, writes `task_assignment_guideline.md`, and commits that one file once you
+agree; the extension itself writes nothing into the project. `--close-when-finished` is passed
+while `gurita.autoCloseFinishedRuns` is on (see Closing a finished run's terminal), so the terminal
+closes by itself once you leave the session.
+
+Only one guideline run goes at a time. The extension keeps a note of it for the rest of its
+session, until its terminal closes: meanwhile the part says the guideline is being written or
+updated, its terminal showing the run, and draws its control disabled, and a request that still
+reaches the extension starts nothing, showing the notification `A run writing or updating the task
+assignment guideline is already going.` and bringing the running terminal forward. The note is a
+note of its own: an install or update run going leaves the control enabled, and a guideline run
+going leaves **Install**, **Update**, and **Check again** as they are. When the terminal closes the
+part is drawn again, saying whether the guideline now stands. A request that cannot start its run,
+no folder being open, the run's values or the prompt not read, or git not telling when the file
+last changed, shows one
+error notification beginning `The task assignment guideline run was not started:` with the cause,
+and starts nothing.
 
 ### Variants
 
@@ -1549,8 +1607,9 @@ in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 ## The runner
 
 Every run is the bundled `runner.py`, started with `python3` as the run terminal's own process at
-the project root. A recipe's run is its `chain` command, and **Execute tasks** starts its `loop`
-command, the task run (see The task run below). A line sent to Claude Desktop never reaches it: a variant of that one line is no
+the project root. A recipe's run is its `chain` command, and so is the Settings window's guideline
+run, a chain of its one interactive line (see Task assignment guideline above), and **Execute
+tasks** starts its `loop` command, the task run (see The task run below). A line sent to Claude Desktop never reaches it: a variant of that one line is no
 run at all, and a chain ending in one hands the runner its earlier lines alone (see Sending an
 action to Claude Desktop below). It composes the chain into one script and runs it in one shell session, using
 the shell `$SHELL` names as an interactive shell (so it reads `~/.zshrc` or `~/.bashrc`), or
@@ -1733,7 +1792,8 @@ one waits.
 ### Closing a finished run's terminal
 
 The user setting `gurita.autoCloseFinishedRuns`, on unless you turn it off, closes a run's
-terminal by itself once the run finishes: a chain that ran all its lines, or a task run that ended
+terminal by itself once the run finishes: a chain that ran all its lines, the guideline run once
+you leave its session among them, or a task run that ended
 on `Loop finished: no task remains`, prints its report and exits without waiting, so the terminal
 closes and the mission's page is usable again at once. A
 run that stopped, a chain that stopped or ended early or a task run that stopped at a task, still prints

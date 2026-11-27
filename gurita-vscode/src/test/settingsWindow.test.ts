@@ -245,17 +245,31 @@ const settingsWindow = require('../settingsWindow') as typeof import('../setting
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 const startingRows = require('../startingRows') as typeof import('../startingRows');
 const pluginRuns = require('../pluginRuns') as typeof import('../pluginRuns');
+const guidelineRun = require('../guidelineRun') as typeof import('../guidelineRun');
 const { MISSION_VIEW_TYPE } = require('../pane') as typeof import('../pane');
 Module._load = load;
+const assignmentStores = require('../assignmentStores') as typeof import('../assignmentStores');
+const guidelinePrompt = require('../guidelinePrompt') as typeof import('../guidelinePrompt');
+const lineValues = require('../lineValues') as typeof import('../lineValues');
+
+/** The workspace's storage the stub's editor keeps, by key, as `workspaceState` holds it for the project. */
+const workspaceStore = new Map<string, unknown>();
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { fsPath: '/extension' },
   asAbsolutePath: (file: string) => packaged.get(file) ?? `/extension/${file}`,
   workspaceState: {
-    keys: () => [],
-    get: () => undefined,
-    update: () => Promise.resolve(),
+    keys: () => [...workspaceStore.keys()],
+    get: (key: string) => workspaceStore.get(key),
+    update: (key: string, value: unknown) => {
+      if (value === undefined) {
+        workspaceStore.delete(key);
+      } else {
+        workspaceStore.set(key, JSON.parse(JSON.stringify(value)));
+      }
+      return Promise.resolve();
+    },
   },
 } as unknown as import('vscode').ExtensionContext;
 
@@ -317,6 +331,7 @@ function checkRuns(): number {
 
 packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
 packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+packaged.set('bundled/guideline_prompt.md', path.join(__dirname, '..', '..', 'guideline_prompt.md'));
 packaged.set('harness_check.py', path.join(checkDir, 'harness_check.py'));
 packaged.set('bundled/plugin_version.txt', path.join(checkDir, 'plugin_version.txt'));
 const root = project();
@@ -447,12 +462,12 @@ test("the harness check runs once in the session, across the window's close and 
     ['checked'],
     'the reopened window is posted the result kept, never a run',
   );
-  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'variants']) {
+  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'variants']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
   assert.deepStrictEqual(
     [...new Set(window.posted.map((message) => message.type))].sort(),
-    ['defaultAssignment', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
+    ['defaultAssignment', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
     'the window is posted these parts alone, no list of lines beside its variants',
   );
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -532,6 +547,7 @@ test('the refresh command re-reads the open Settings window, its lists posted af
   assert.strictEqual(postedOf(window, 'harnessLists', from).length, 1);
   assert.strictEqual(postedOf(window, 'defaultAssignment', from).length, 1);
   assert.strictEqual(postedOf(window, 'runAssignments', from).length, 1);
+  assert.deepStrictEqual(postedOf(window, 'guideline', from), [{ type: 'guideline', guideline: { state: 'read', stands: false } }], 'and whether the guideline stands');
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepStrictEqual(postedOf(window, 'harnessCheck', from), [], 'the refresh posts no check');
   assert.strictEqual(checkRuns(), runs, 'and runs none');
@@ -1287,6 +1303,263 @@ test('outside a local macOS window the window is told Claude Desktop is not offe
       fs.rmSync(store, { force: true });
     } else {
       fs.writeFileSync(store, kept);
+    }
+  }
+});
+
+const BETA = 'lib/mission_beta/';
+
+/** A saved pick of the task titled `title`, made at `pickedAt`, as the mission page's pick control saves it. */
+function savedPick(title: string, pickedAt: string): import('../assignmentStores').SavedPick {
+  return assignmentStores.makeSavedPick(
+    { title, brief: `The brief of ${title}.` },
+    { harness: 'claude', model: 'fable', effort: 'xhigh' },
+    { harness: 'claude', model: 'opus', effort: 'high', source: 'default' },
+    new Date(pickedAt),
+  );
+}
+
+/** The guideline run notes posted to `panel` beyond the first `from`, in order. */
+function guidelineNotes(panel: StubPanel, from = 0): unknown[] {
+  return postedOf(panel, 'guidelineRun', from).map((message) => message.run);
+}
+
+/** The guideline states posted to `panel` beyond the first `from`, in order. */
+function guidelineStates(panel: StubPanel, from = 0): unknown[] {
+  return postedOf(panel, 'guideline', from).map((message) => message.guideline);
+}
+
+/** The line a guideline run's terminal hands the runner's `chain`, its one argument after `--`. */
+function guidelineRunLine(terminal: StubTerminal): string {
+  const args = terminal.options.shellArgs as string[];
+  assert.deepStrictEqual(args.slice(0, args.length - 1), ['/extension/runner.py', 'chain', '--close-when-finished', '--'], "the terminal runs the bundled runner's chain over one line");
+  return args[args.length - 1];
+}
+
+/**
+ * The words `line` hands the CLI it opens with, as `/bin/sh` reads the line, run with stand-in
+ * `claude`, `agy`, and `codex` functions printing each word they are given.
+ */
+function cliWords(line: string): string[] {
+  const standIns = ['claude', 'agy', 'codex'].map((cli) => `${cli}() { printf '%s\\0' ${cli} "$@"; }`).join('\n');
+  const printed = execFileSync('/bin/sh', ['-c', `${standIns}\n${line}`], { encoding: 'utf8' });
+  return printed.split('\0').slice(0, -1);
+}
+
+/** The prompt `line` hands its CLI: the first word after the opening command and form words. */
+function linePrompt(line: string): string {
+  const handed = cliWords(line);
+  return handed[handed[0] === 'agy' ? 2 : 1];
+}
+
+/** The titles of the saved picks the prompt of `line` hands its run, by mission, read back from the prompt's JSON block. */
+function handedTitles(line: string): string[] {
+  const prompt = linePrompt(line);
+  const block = /```json\n([\s\S]*?)\n```/.exec(prompt);
+  assert.ok(block !== null, 'the prompt holds the saved picks as a JSON block');
+  return (JSON.parse(block[1]) as { mission: string; title: string }[]).map((each) => `${each.mission}${each.title}`);
+}
+
+/** The guideline run's prompt as the extension fills it for `write` with `picks`. */
+function filledPrompt(write: import('../guidelinePrompt').GuidelineWrite, picks: import('../assignmentStores').SavedPicks): string {
+  return guidelinePrompt.fillGuidelinePrompt(guidelinePrompt.readGuidelinePrompt(path.join(__dirname, '..', '..', 'guideline_prompt.md')), {
+    write,
+    missionsTool: packaged.get('bundled/missions.py') as string,
+    picks,
+  });
+}
+
+/** The variant store file of the person, as the guideline tests leave it to be put back. */
+const STORE = path.join(home, '.gurita', 'variants.json');
+
+test("while no guideline stands the window says so, and a Write click starts the first write as the guideline run's interactive line in a terminal of its own at the project root, handed every saved pick but a removed one", async () => {
+  const window = openWindow();
+  const kept = fs.existsSync(STORE) ? fs.readFileSync(STORE, 'utf8') : undefined;
+  try {
+    const stored = kept === undefined ? {} : JSON.parse(kept);
+    stored.harnesses = { ...(stored.harnesses ?? {}), antigravity: { ...(stored.harnesses?.antigravity ?? {}), enabled: true } };
+    stored.runAssignments = { guideline: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' } };
+    fs.writeFileSync(STORE, JSON.stringify(stored));
+    let from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => postedOf(window, 'variants', from).length > 0 && guidelineNotes(window, from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(guidelineStates(window, from), [{ state: 'read', stands: false }], 'a ready message is told no guideline stands in the project root');
+    assert.deepStrictEqual(guidelineNotes(window, from), [null], 'and that no guideline run is going');
+
+    const storage = context.workspaceState as unknown as import('../assignmentStores').WorkspaceStorage;
+    await assignmentStores.savePick(storage, ALPHA, savedPick('Early task', '2026-11-20T08:00:00.000Z'));
+    await assignmentStores.savePick(storage, BETA, savedPick('Later task', '2026-11-20T09:30:00.000Z'));
+    await assignmentStores.savePick(storage, ALPHA, savedPick('Removed task', '2026-11-20T09:45:00.000Z'));
+    await assignmentStores.removeSavedPick(storage, ALPHA, 'Removed task');
+
+    from = window.posted.length;
+    const created = terminals.length;
+    sendSettings({ type: 'writeGuideline' });
+    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the guideline run starts');
+    const terminal = terminals[created];
+    const expected = filledPrompt('first write', {
+      [ALPHA]: { 'Early task': savedPick('Early task', '2026-11-20T08:00:00.000Z') },
+      [BETA]: { 'Later task': savedPick('Later task', '2026-11-20T09:30:00.000Z') },
+    });
+    const line = lineValues.composeLine({ harness: 'agy', model: 'claude-opus-5-5', effort: 'high' }, 'interactive', expected);
+    assert.deepStrictEqual(terminal.options, {
+      name: 'Gurita: write the task assignment guideline',
+      shellPath: 'python3',
+      shellArgs: ['/extension/runner.py', 'chain', '--close-when-finished', '--', line],
+      cwd: root,
+      isTransient: true,
+    }, "the terminal's own process is the bundled runner, at the project root, running the one line composed from the run's three values and the filled prompt");
+    assert.ok(line.startsWith('agy -i "You are the interactive session Gurita for VS Code started'), 'the line is the interactive form on the run\'s harness, its prompt the filled guideline prompt');
+    assert.ok(line.endsWith(' --dangerously-skip-permissions --model claude-opus-5-5 --effort high # interactive'), "with the run's model and effort");
+    assert.strictEqual(lineValues.readForm(line), 'interactive');
+    assert.deepStrictEqual(
+      cliWords(guidelineRunLine(terminal)),
+      ['agy', '-i', expected, '--dangerously-skip-permissions', '--model', 'claude-opus-5-5', '--effort', 'high'],
+      'run by the shell, the line hands Antigravity the filled prompt whole as one word, then its bypass flag, model, and effort',
+    );
+    assert.ok(expected.includes('This run follows the part named "First write" below'), 'the run makes the first write');
+    assert.deepStrictEqual(handedTitles(line), [`${ALPHA}Early task`, `${BETA}Later task`], 'every saved pick is handed, of every mission, and the removed one is none of them');
+    assert.strictEqual(terminal.shows, 1, 'the terminal is shown');
+    assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'first write' }], 'the window is posted the run going');
+    assert.deepStrictEqual(guidelineRun.guidelineRunGoing(), { write: 'first write' }, "the run's note is kept");
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "the extension writes nothing into the project's tree");
+  } finally {
+    if (kept === undefined) {
+      fs.rmSync(STORE, { force: true });
+    } else {
+      fs.writeFileSync(STORE, kept);
+    }
+  }
+});
+
+test('a second guideline start is refused while one is going, its terminal revealed, the install and update runs keeping a note of their own, and the close of its terminal clears the note', async () => {
+  await checkSettled();
+  const window = openWindow();
+  const going = terminals[terminals.length - 1];
+  assert.strictEqual(going.options.name, 'Gurita: write the task assignment guideline', 'the guideline run of the test before is going');
+  let from = window.posted.length;
+  sendSettings({ type: 'ready' });
+  await until(() => guidelineNotes(window, from).length > 0, 'the ready message is answered');
+  assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'first write' }], 'a ready message is posted the run going');
+
+  const created = terminals.length;
+  const told = notifications.length;
+  const shows = going.shows;
+  sendSettings({ type: 'writeGuideline' });
+  sendSettings({ type: 'writeGuideline' });
+  await until(() => notifications.length === told + 2, 'each refusal is told');
+  assert.strictEqual(terminals.length, created, 'no second terminal is created');
+  assert.deepStrictEqual(notifications.slice(told), [
+    { kind: 'information', message: guidelineRun.GUIDELINE_RUN_GOING },
+    { kind: 'information', message: guidelineRun.GUIDELINE_RUN_GOING },
+  ]);
+  assert.strictEqual(guidelineRun.GUIDELINE_RUN_GOING, 'A run writing or updating the task assignment guideline is already going.');
+  assert.strictEqual(going.shows, shows + 2, "each refusal reveals the going run's terminal");
+
+  assert.strictEqual(pluginRuns.pluginRunGoing(), undefined, 'the guideline run is no install or update run');
+  sendSettings({ type: 'runPlugin', harness: 'codex', action: 'update' });
+  await until(() => terminals.length === created + 1, 'an update starts beside it');
+  const update = terminals[created];
+  assert.deepStrictEqual(update.options.shellArgs, ['/extension/install_plugin.py', 'codex', 'update', '--project', root, '--wait']);
+  const runs = checkRuns();
+  closeTerminal(update, 0);
+  await until(() => checkRuns() === runs + 1, 'the update ending runs the check afresh');
+  await checkSettled();
+  assert.deepStrictEqual(guidelineRun.guidelineRunGoing(), { write: 'first write' }, "the update's end leaves the guideline run going");
+
+  const other: StubTerminal = { options: {}, shows: 0, show(): void {} };
+  closeTerminal(other, 0);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(guidelineRun.guidelineRunGoing() !== undefined, "another terminal's close leaves the run going");
+
+  from = window.posted.length;
+  closeTerminal(going, 0);
+  await until(() => guidelineNotes(window, from).length > 0 && guidelineStates(window, from).length > 0, 'the end is posted');
+  assert.deepStrictEqual(guidelineNotes(window, from), [null], 'the window is posted that no guideline run is going');
+  assert.deepStrictEqual(guidelineStates(window, from), [{ state: 'read', stands: false }], 'and whether the guideline stands, read afresh');
+  assert.strictEqual(guidelineRun.guidelineRunGoing(), undefined, "the run's note is cleared");
+});
+
+test('once the guideline stands an Update click hands every saved pick while no commit has touched it, and after one only the picks made later than its committer date, a removed one none of them', async () => {
+  const window = openWindow();
+  const kept = fs.existsSync(STORE) ? fs.readFileSync(STORE, 'utf8') : undefined;
+  const guideline = path.join(root, guidelinePrompt.GUIDELINE_FILE);
+  try {
+    const stored = kept === undefined ? {} : JSON.parse(kept);
+    delete stored.runAssignments;
+    delete stored.defaultAssignment;
+    fs.writeFileSync(STORE, JSON.stringify(stored));
+    fs.writeFileSync(guideline, '# Task assignment guideline\n');
+    let from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => postedOf(window, 'variants', from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(guidelineStates(window, from), [{ state: 'read', stands: true }], 'a ready message is told the guideline stands');
+
+    const storage = context.workspaceState as unknown as import('../assignmentStores').WorkspaceStorage;
+    let created = terminals.length;
+    from = window.posted.length;
+    sendSettings({ type: 'writeGuideline' });
+    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the update starts');
+    let terminal = terminals[created];
+    assert.strictEqual(terminal.options.name, 'Gurita: update the task assignment guideline');
+    let line = guidelineRunLine(terminal);
+    assert.strictEqual(
+      line,
+      lineValues.composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'interactive', filledPrompt('update', assignmentStores.storedSavedPicks(storage))),
+      'an unset run with no default set runs under the shipped Claude Code, opus, high',
+    );
+    assert.ok(linePrompt(line).includes('This run follows the part named "Update" below'), 'the run updates the guideline');
+    assert.deepStrictEqual(handedTitles(line), [`${ALPHA}Early task`, `${BETA}Later task`], 'while no commit has touched the file every saved pick is handed');
+    assert.deepStrictEqual(guidelineNotes(window, from), [{ write: 'update' }]);
+    closeTerminal(terminal, 0);
+    await until(() => guidelineRun.guidelineRunGoing() === undefined, 'the run ends');
+
+    // The guideline is committed at 09:00 UTC, written at an offset of its own.
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'add', '--', guidelinePrompt.GUIDELINE_FILE], { cwd: root, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'Write the task assignment guideline', '--', guidelinePrompt.GUIDELINE_FILE], {
+      cwd: root,
+      stdio: 'ignore',
+      env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-20T10:00:00+01:00', GIT_AUTHOR_DATE: '2026-11-20T10:00:00+01:00' },
+    });
+    // A later commit touching another file moves nothing.
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Another commit');
+    await assignmentStores.savePick(storage, BETA, savedPick('Picked at the commit', '2026-11-20T09:00:00.000Z'));
+    await assignmentStores.savePick(storage, ALPHA, savedPick('Picked after, then removed', '2026-11-20T11:00:00.000Z'));
+    await assignmentStores.savePick(storage, ALPHA, savedPick('Picked after', '2026-11-20T09:00:00.001Z'));
+    await assignmentStores.removeSavedPick(storage, ALPHA, 'Picked after, then removed');
+
+    created = terminals.length;
+    from = window.posted.length;
+    sendSettings({ type: 'writeGuideline' });
+    await until(() => terminals.length === created + 1 && guidelineNotes(window, from).length > 0, 'the update starts again');
+    terminal = terminals[created];
+    line = guidelineRunLine(terminal);
+    const handed = {
+      [ALPHA]: { 'Picked after': savedPick('Picked after', '2026-11-20T09:00:00.001Z') },
+      [BETA]: { 'Later task': savedPick('Later task', '2026-11-20T09:30:00.000Z') },
+    };
+    assert.strictEqual(line, lineValues.composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'interactive', filledPrompt('update', handed)));
+    assert.deepStrictEqual(
+      handedTitles(line),
+      [`${ALPHA}Picked after`, `${BETA}Later task`],
+      'only the picks later than the committer date of the last commit touching the file are handed: none made before it or at it, and not the removed one',
+    );
+    assert.strictEqual(terminal.options.cwd, root);
+    closeTerminal(terminal, 0);
+    await until(() => guidelineRun.guidelineRunGoing() === undefined, 'the run ends');
+  } finally {
+    workspaceStore.clear();
+    // The guideline leaves the project as it came, committed or not.
+    const tracked = execFileSync('git', ['ls-files', '--', guidelinePrompt.GUIDELINE_FILE], { cwd: root, encoding: 'utf8' }) !== '';
+    if (tracked) {
+      git(root, 'rm', '-q', '-f', '--', guidelinePrompt.GUIDELINE_FILE);
+      git(root, 'commit', '-q', '-m', 'Remove the task assignment guideline');
+    }
+    fs.rmSync(guideline, { force: true });
+    if (kept === undefined) {
+      fs.rmSync(STORE, { force: true });
+    } else {
+      fs.writeFileSync(STORE, kept);
     }
   }
 });

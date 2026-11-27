@@ -79,8 +79,11 @@ export function runnerArguments(args: readonly string[], autoClose: boolean): st
   return autoClose ? [...args.slice(0, 2), CLOSE_WHEN_FINISHED, ...args.slice(2)] : [...args];
 }
 
-/** Whether the auto-close setting is on, as it stands now; a value that is not a boolean counts as on. */
-function autoCloseFinishedRuns(): boolean {
+/**
+ * Whether the auto-close setting is on, as it stands now; a value that is not a boolean counts as
+ * on. Read as each run starts, the Settings window's guideline run (`guidelineRun.ts`) included.
+ */
+export function autoCloseFinishedRuns(): boolean {
   return vscode.workspace.getConfiguration('gurita').get<unknown>(AUTO_CLOSE_SETTING, true) !== false;
 }
 
