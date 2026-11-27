@@ -75,13 +75,16 @@ export function standingValues(row: TaskAssignment, defaultAssignment: Assignmen
   return { harness: values.harness, model: values.model, effort: values.effort };
 }
 
-/** `wanted` when `listed` holds it, otherwise the first `listed` holds; a list holding nothing is refused. */
-function keptOrFirst(listed: readonly string[], wanted: string, harness: CliHarnessKey, kind: 'model' | 'effort'): string {
+/**
+ * `wanted` when `listed` holds it, otherwise the first `listed` holds; a list holding nothing is
+ * refused, naming `subject`, what the pick is made for.
+ */
+function keptOrFirst(listed: readonly string[], wanted: string, harness: CliHarnessKey, kind: 'model' | 'effort', subject: string): string {
   if (listed.includes(wanted)) {
     return wanted;
   }
   if (listed.length === 0) {
-    throw new TaskPickError(`The ${harnessName(harness)} ${kind} list offers no ${kind} for a task's pick.`);
+    throw new TaskPickError(`The ${harnessName(harness)} ${kind} list offers no ${kind} for ${subject}.`);
   }
   return listed[0];
 }
@@ -94,18 +97,27 @@ function keptOrFirst(listed: readonly string[], wanted: string, harness: CliHarn
  * list offers it, otherwise its first listed. A model or an effort is taken only from the list of
  * the harness standing, only while that harness is enabled, and only when it is not the value
  * standing, the other of the two kept where that list holds it, otherwise its first listed. A
- * harness listing no model or no effort to stand on is refused with a `TaskPickError`.
+ * harness listing no model or no effort to stand on is refused with a `TaskPickError` naming
+ * `subject`, what the pick is made for: a task's pick unless the caller names another, as the
+ * Settings window does for the values of a run the extension owns (`runAssignments.ts`).
  */
-export function pickedAssignment(standing: Assignment, kind: PickKind, value: string, states: HarnessStates, lists: HarnessLists): Assignment | undefined {
+export function pickedAssignment(
+  standing: Assignment,
+  kind: PickKind,
+  value: string,
+  states: HarnessStates,
+  lists: HarnessLists,
+  subject = "a task's pick",
+): Assignment | undefined {
   if (kind === 'harness') {
     if (!isCliHarnessKey(value) || states[value] !== true || value === standing.harness) {
       return undefined;
     }
     const offer = lists[value];
     if (offer.models.length === 0) {
-      throw new TaskPickError(`The ${harnessName(value)} model list offers no model for a task's pick.`);
+      throw new TaskPickError(`The ${harnessName(value)} model list offers no model for ${subject}.`);
     }
-    return { harness: value, model: offer.models[0], effort: keptOrFirst(offer.efforts, standing.effort, value, 'effort') };
+    return { harness: value, model: offer.models[0], effort: keptOrFirst(offer.efforts, standing.effort, value, 'effort', subject) };
   }
   if (states[standing.harness] !== true) {
     return undefined;
@@ -115,12 +127,12 @@ export function pickedAssignment(standing: Assignment, kind: PickKind, value: st
     if (!offer.models.includes(value) || value === standing.model) {
       return undefined;
     }
-    return { harness: standing.harness, model: value, effort: keptOrFirst(offer.efforts, standing.effort, standing.harness, 'effort') };
+    return { harness: standing.harness, model: value, effort: keptOrFirst(offer.efforts, standing.effort, standing.harness, 'effort', subject) };
   }
   if (!offer.efforts.includes(value) || value === standing.effort) {
     return undefined;
   }
-  return { harness: standing.harness, model: keptOrFirst(offer.models, standing.model, standing.harness, 'model'), effort: value };
+  return { harness: standing.harness, model: keptOrFirst(offer.models, standing.model, standing.harness, 'model', subject), effort: value };
 }
 
 /**

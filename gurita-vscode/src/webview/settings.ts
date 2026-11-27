@@ -2,8 +2,9 @@
 // posts a ready message and draws the settings from what the extension answers. The window belongs
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
-// Harnesses, Models and efforts, Default task assignment, and Variants, each drawn from what the
-// extension last posted for it and redrawn whenever it posts it again.
+// Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, and
+// Variants, each drawn from what the extension last posted for it and redrawn whenever it posts it
+// again.
 //
 // Under Harnesses the window lists Claude Code, Antigravity, Codex, and Claude Desktop, the last
 // only while the extension posts it offered, the window being a local macOS one; elsewhere it gets
@@ -57,7 +58,16 @@
 // whole effort list as the extension last posted them, each dropdown standing on the default's own
 // value, offered too when the list lacks it. While the default's harness is disabled the window
 // says so and draws its model and effort dropdowns disabled. A pick of another entry posts its kind
-// and value to the extension, which writes the default and posts it again. Under Variants the window draws
+// and value to the extension, which writes the default and posts it again. Under Auto-assign and
+// guideline runs the window draws, for each of the two runs the extension owns, the run that
+// assigns a mission's tasks and the run that writes the assignment guideline, the values it stands
+// on as three dropdowns, its harness, its model, and its effort, offered as the default's are, Claude
+// Desktop never among them whatever the extension posts, with a note while the run's values are
+// unset and it follows the person's default or the default the extension ships, and the model and
+// effort dropdowns drawn disabled with a note while the harness it stands on is disabled. A pick of
+// another entry posts the run, the kind, and the value to the extension, which writes the run's
+// values and posts them again; a run whose values could not be read is drawn with the cause.
+// Under Variants the window draws
 // every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
 // recipes and variants of the own recipe file: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
@@ -160,6 +170,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'read'; harness: string; model: string; effort: string; set: boolean }
     | { state: 'failed'; cause: string };
 
+  /** One of the two runs the extension owns: the run that assigns a mission's tasks, or the one that writes the assignment guideline. */
+  type RunKey = 'assign' | 'guideline';
+
+  /**
+   * The values one of the two runs stands on, its harness, model, and effort, with where they come
+   * from, its own, the person's default, or the shipped default, or the cause they could not be read.
+   */
+  type RunAssignment =
+    | { run: RunKey; state: 'read'; harness: string; model: string; effort: string; source: 'run' | 'default' | 'shipped' }
+    | { run: RunKey; state: 'failed'; cause: string };
+
   /** Where a variant read from a file comes from: the shipped file, the project's recipe file, or the person's own recipe file. */
   type ReadOrigin = 'shipped' | 'project' | 'own';
 
@@ -239,6 +260,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'harnessSettings'; settings: HarnessSettings }
     | { type: 'harnessLists'; lists: HarnessLists }
     | { type: 'defaultAssignment'; assignment: DefaultAssignment }
+    | { type: 'runAssignments'; runs: RunAssignment[] }
     | { type: 'variants'; variants: VariantsRead };
 
   /** The heading of the settings. */
@@ -268,6 +290,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['model', 'Model'],
     ['effort', 'Effort'],
   ];
+  const RUNS_HEADING = 'Auto-assign and guideline runs';
+  /** What the window says of the two runs' values above them. */
+  const RUNS_LINE = 'The harness, model, and effort each run the extension owns starts under, kept for all your projects.';
+  /** Each run's name and what the window says it does, by its key, in the window's order. */
+  const RUNS: [RunKey, string, string][] = [
+    ['assign', 'Auto-assign', "The run that assigns a mission's remaining tasks a harness, a model, and an effort."],
+    ['guideline', 'Assignment guideline', 'The run that writes or updates task_assignment_guideline.md in the project root.'],
+  ];
+  /** What the window says while a run's values are unset and it follows the person's default. */
+  const RUN_FOLLOWS_DEFAULT_LINE = 'Runs under your default task assignment until you pick its own values.';
+  /** What the window says while a run's values are unset and the default the extension ships stands. */
+  const RUN_FOLLOWS_SHIPPED_LINE = 'Runs under the default the extension ships until you set your default or pick its own values.';
   const VARIANTS_HEADING = 'Variants';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
   const DUPLICATE_LABEL = 'Duplicate';
@@ -340,6 +374,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let harnessLists: HarnessLists | undefined;
   /** The default task assignment the extension last posted; undefined until it is posted. */
   let defaultRead: DefaultAssignment | undefined;
+  /** The values of the two runs the extension last posted; undefined until they are posted. */
+  let runsRead: RunAssignment[] | undefined;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
 
@@ -761,6 +797,85 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return part;
   }
 
+  /**
+   * One of a run's dropdowns, offering the entries `defaultEntries` gives for the values it stands
+   * on, Claude Desktop never among them, and standing on its own value; a pick of another posts the
+   * run, its kind, and its value. Drawn disabled when `disabled`.
+   */
+  function runDropdown(read: Extract<RunAssignment, { state: 'read' }>, name: string, kind: 'harness' | 'model' | 'effort', disabled: boolean): HTMLSelectElement {
+    const values = { state: 'read' as const, harness: read.harness, model: read.model, effort: read.effort, set: true };
+    const entries = defaultEntries(values, kind);
+    const current = read[kind];
+    const choice = element('select', undefined, `assignment-${kind}`);
+    choice.setAttribute('aria-label', `The ${kind} of the ${name} run`);
+    choice.title = kind === 'harness' ? `Pick the harness the ${name} run starts on` : `Pick the ${kind} the ${name} run starts with`;
+    choice.dataset.focus = `run-${read.run}-${kind}`;
+    choice.dataset.run = read.run;
+    choice.dataset.kind = kind;
+    choice.disabled = disabled;
+    for (const [value, text] of entries) {
+      const option = element('option', text);
+      option.value = value;
+      option.selected = value === current;
+      choice.append(option);
+    }
+    choice.addEventListener('change', () => {
+      if (choice.value !== current && entries.some(([value]) => value === choice.value)) {
+        vscode.postMessage({ type: 'pickRunAssignment', run: read.run, kind, value: choice.value });
+      }
+    });
+    return choice;
+  }
+
+  /**
+   * The window's part of the two runs the extension owns: what it is for, then for each run its
+   * name and what it does, and either the cause its values could not be read or a note while they
+   * are unset, naming the default it follows, and its harness, model, and effort dropdowns, the model
+   * and effort ones drawn disabled with a note while the harness it stands on is disabled.
+   */
+  function drawRuns(): HTMLElement {
+    const part = element('div', undefined, 'run-assignments');
+    part.append(element('h4', RUNS_HEADING));
+    const read = runsRead;
+    if (read === undefined) {
+      return part;
+    }
+    part.append(element('p', RUNS_LINE, 'assignment-note'));
+    for (const [run, name, line] of RUNS) {
+      const values = read.find((each) => each.run === run);
+      if (values === undefined) {
+        continue;
+      }
+      const block = element('div', undefined, 'run-assignment');
+      block.dataset.run = run;
+      block.append(element('h5', name), element('p', line, 'assignment-note'));
+      if (values.state === 'failed') {
+        const box = element('div', undefined, 'notice');
+        box.setAttribute('role', 'alert');
+        box.append(element('p', `The values of the ${name} run could not be read.`), element('pre', values.cause));
+        block.append(box);
+        part.append(block);
+        continue;
+      }
+      if (values.source !== 'run') {
+        block.append(element('p', values.source === 'default' ? RUN_FOLLOWS_DEFAULT_LINE : RUN_FOLLOWS_SHIPPED_LINE, 'assignment-note assignment-follows'));
+      }
+      const settings = harnessSettings;
+      const off = settings?.state === 'read' && settings.enabled[values.harness] === false;
+      if (off) {
+        const harness = HARNESSES.find(([key]) => key === values.harness)?.[1] ?? values.harness;
+        block.append(element('p', `${harness} is disabled: pick an enabled harness to change the model or effort.`, 'assignment-note assignment-disabled'));
+      }
+      const row = element('div', undefined, 'assignment-values');
+      for (const [kind, label] of DEFAULT_PICKS) {
+        row.append(element('span', label, 'assignment-label'), runDropdown(values, name, kind, off && kind !== 'harness'));
+      }
+      block.append(row);
+      part.append(block);
+    }
+    return part;
+  }
+
   /** The words naming whose a variant read from a file is, before the word `variant`. */
   const READ_ORIGIN_WORDS: Record<ReadOrigin, string> = { shipped: 'the shipped', project: "the project's", own: 'your' };
 
@@ -1062,14 +1177,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The settings, belonging to no mission: their heading, then the harness check, the model and
-   * effort lists, the default task assignment, and the variants. They hold buttons and dropdowns
-   * only.
+   * effort lists, the default task assignment, the values of the two runs the extension owns, and
+   * the variants. They hold buttons and dropdowns only.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawVariants());
+    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawVariants());
     return view;
   }
 
@@ -1102,6 +1217,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       harnessLists = message.lists;
     } else if (message.type === 'defaultAssignment') {
       defaultRead = message.assignment;
+    } else if (message.type === 'runAssignments') {
+      runsRead = Array.isArray(message.runs) ? message.runs : undefined;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
     } else {

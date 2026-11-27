@@ -2235,6 +2235,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .default-assignment .assignment-note { margin: 0.2em 0; opacity: 0.8; }
   .default-assignment .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
   .default-assignment .assignment-label { opacity: 0.8; }
+  .run-assignments .assignment-note { margin: 0.2em 0; opacity: 0.8; }
+  .run-assignments .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
+  .run-assignments .assignment-label { opacity: 0.8; }
+  .run-assignment h5 { margin: 0.5em 0 0.2em; font-size: 1em; }
   .variant-recipe h5 { margin: 0.6em 0 0.2em; font-size: 1em; }
   .variant-recipe .variant-note { margin: 0 0 0.2em; opacity: 0.8; }
   .variant-list { list-style: none; margin: 0 0 0 1em; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }

@@ -5,7 +5,8 @@
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
 // shown again included, and draws what the extension answers. Every ready message is answered
 // with each harness's enabled state, its model and effort lists, the person's default task
-// assignment, and the recipes and variants, each read afresh, and with the harness check.
+// assignment, the values of the two runs the extension owns, and the recipes and variants, each
+// read afresh, and with the harness check.
 //
 // The harness check belongs to the extension's session, not to the window: it first runs, the
 // packaged `harness_check.py` through `execFile` from the project root, on the side-bar view's
@@ -66,7 +67,22 @@
 // first listed model and keeping its effort where that harness's effort list offers it, otherwise
 // its first listed; a model or an effort only from the lists of the default's harness while that
 // harness is enabled. Any other pick writes and posts nothing, a harness listing no model or no
-// effort is told in an error notification, and every pick written posts the default again.
+// effort is told in an error notification, and every pick written posts the default again, and
+// the runs' values with it, a run whose values are unset standing on the default.
+//
+// The window holds the values of the two runs the extension owns, the run that assigns a mission's
+// tasks and the run that writes the assignment guideline (`runAssignments.ts`): for each a harness,
+// a model, and an effort kept per user in the `runAssignments` part of the variant store file,
+// read afresh and posted with where they come from, the run's own, the person's default, or the
+// shipped default, a run whose values are unset standing on the default as it stands. A pick in
+// one of a run's three dropdowns changes that one value and writes the run's three together,
+// starting from the values it stands on: a harness only among the enabled Claude Code, Antigravity,
+// and Codex, Claude Desktop never taken, a model or an effort only from the lists of the harness
+// standing while it is enabled, the other of the two kept where that list holds it, otherwise its
+// first listed (`pickedRunAssignment`). Any other pick writes and posts nothing, a harness listing
+// no model or no effort is told in an error notification, and every pick written posts the runs'
+// values again. A run whose values could not be read is posted with the cause, the other run as it
+// reads.
 //
 // The window also edits variants: every recipe, the chains, the nine fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
@@ -141,6 +157,8 @@ import {
 } from './harnessSettings';
 import { HarnessOffer, LineForm, SwitchableHarness } from './lineValues';
 import { DefaultPick, defaultAssignment, isDefaultPick, pickedDefault, withDefaultAssignment } from './defaultAssignment';
+import { RUN_KEYS, RUN_NAMES, RunKey, RunSource, isRunKey, pickedRunAssignment, runAssignment, withRunAssignment } from './runAssignments';
+import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
 import {
@@ -181,6 +199,7 @@ type SettingsPageMessage =
   | { type: 'addHarnessValue'; harness: string; kind: string }
   | { type: 'removeHarnessValue'; harness: string; kind: string; value: string }
   | { type: 'pickDefaultAssignment'; kind: string; value: string }
+  | { type: 'pickRunAssignment'; run: string; kind: string; value: string }
   | { type: 'duplicateVariant'; recipe: string; variant: VariantTarget }
   | { type: 'renameVariant'; recipe: string; variant: VariantTarget }
   | { type: 'deleteVariant'; recipe: string; variant: VariantTarget }
@@ -207,6 +226,14 @@ type DefaultAssignmentRead =
   | { state: 'read'; harness: CliHarnessKey; model: string; effort: string; set: boolean }
   | { state: 'failed'; cause: string };
 
+/**
+ * The values one of the two runs the extension owns stands on, its harness, model, and effort, with
+ * where they come from, or the cause they could not be read.
+ */
+type RunAssignmentRead =
+  | { run: RunKey; state: 'read'; harness: CliHarnessKey; model: string; effort: string; source: RunSource }
+  | { run: RunKey; state: 'failed'; cause: string };
+
 /** The recipes and variants the Settings window lists for editing, or the cause they could not be read. */
 type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'failed'; cause: string };
 
@@ -218,6 +245,7 @@ type SettingsMessage =
   | { type: 'harnessSettings'; settings: HarnessSettings }
   | { type: 'harnessLists'; lists: HarnessListsRead }
   | { type: 'defaultAssignment'; assignment: DefaultAssignmentRead }
+  | { type: 'runAssignments'; runs: RunAssignmentRead[] }
   | { type: 'variants'; variants: VariantsRead };
 
 /** The Settings window, while it is open. */
@@ -354,6 +382,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void removeHarnessValue(context, created, message.harness, message.kind, message.value);
       } else if (message?.type === 'pickDefaultAssignment') {
         void pickDefaultAssignment(context, created, message.kind, message.value);
+      } else if (message?.type === 'pickRunAssignment') {
+        void pickRunAssignment(context, created, message.run, message.kind, message.value);
       } else if (
         message?.type === 'duplicateVariant' ||
         message?.type === 'renameVariant' ||
@@ -386,7 +416,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
- * enabled state, its lists, the default task assignment, and the variants, posted afresh. The
+ * enabled state, its lists, the default task assignment, the runs' values, and the variants,
+ * posted afresh. The
  * harness check is left as it stands, and a hidden or closed window draws from its next ready
  * message.
  */
@@ -408,13 +439,14 @@ function readHarnessSettings(): HarnessSettings {
 }
 
 /**
- * Posts each harness's enabled state, its lists, the default task assignment, and the variants to
- * the window, each read afresh.
+ * Posts each harness's enabled state, its lists, the default task assignment, the values of the two
+ * runs the extension owns, and the variants to the window, each read afresh.
  */
 async function postLists(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   await post(target, { type: 'harnessSettings', settings: readHarnessSettings() });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
   await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
+  await post(target, { type: 'runAssignments', runs: readRunsOf() });
   await post(target, { type: 'variants', variants: readVariantList(context) });
 }
 
@@ -701,7 +733,8 @@ function readDefaultOf(): DefaultAssignmentRead {
  * model, and effort, made in the Settings window's dropdowns, through `pickedDefault`: the variant
  * store file, each harness's enabled state, and its lists are read afresh, the default standing is
  * changed in that one value, and the three are written together to the store's `defaultAssignment`
- * part, then posted again, and every shown mission window is posted its page again, its remaining
+ * part, then posted again with the runs' values, a run whose values are unset standing on the
+ * default, and every shown mission window is posted its page again, its remaining
  * tasks' assignments read against the default as it now stands (`assignmentsChanged`). A kind
  * naming none of the three, a value that is not text, or a pick the window does not offer or that
  * changes nothing writes and posts nothing; a harness listing no model or no effort, or a store or
@@ -726,8 +759,66 @@ async function pickDefaultAssignment(context: vscode.ExtensionContext, target: v
   }
   if (settingsPanel === target) {
     await post(target, { type: 'defaultAssignment', assignment: readDefaultOf() });
+    await post(target, { type: 'runAssignments', runs: readRunsOf() });
   }
   await assignmentsChanged(context);
+}
+
+/**
+ * The values each of the two runs the extension owns stands on, in the window's order, read afresh
+ * from the variant store file: its own, the person's default, or the shipped default, with where
+ * they come from, or the cause they could not be read, each run read on its own.
+ */
+function readRunsOf(): RunAssignmentRead[] {
+  const file = variantStoreFile(os.homedir());
+  let store: ReturnType<typeof readVariantStore>;
+  try {
+    store = readVariantStore(file);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return RUN_KEYS.map((run): RunAssignmentRead => ({ run, state: 'failed', cause }));
+  }
+  return RUN_KEYS.map((run): RunAssignmentRead => {
+    try {
+      const read = runAssignment(store, file, run);
+      return { run, state: 'read', ...read.assignment, source: read.source };
+    } catch (error) {
+      return { run, state: 'failed', cause: error instanceof Error ? error.message : String(error) };
+    }
+  });
+}
+
+/**
+ * Carries out a pick of `value` for the `kind`, one of harness, model, and effort, of the values of
+ * the run `run`, made in the Settings window's dropdowns, through `pickedRunAssignment`: the variant
+ * store file, each harness's enabled state, and its lists are read afresh, the values the run
+ * stands on, its own or the default's, are changed in that one value, and the three are written
+ * together as the run's entry in the store's `runAssignments` part, then the runs' values are
+ * posted again. A run or a kind naming none of those offered, a value that is not text, or a pick
+ * the window does not offer or that changes nothing writes and posts nothing; a harness listing no
+ * model or no effort, or a store or lists that cannot be read or written, is told in an error
+ * notification.
+ */
+async function pickRunAssignment(context: vscode.ExtensionContext, target: vscode.WebviewPanel, run: unknown, kind: unknown, value: unknown): Promise<void> {
+  if (settingsPanel !== target || !isRunKey(run) || !isPickKind(kind) || typeof value !== 'string') {
+    return;
+  }
+  try {
+    const files = recipeFiles(context);
+    const store = readVariantStore(files.store);
+    const standing = runAssignment(store, files.store, run).assignment;
+    const lists = readHarnessLists(files.shipped, files.own, files.store, files.project);
+    const picked = pickedRunAssignment(standing, run, kind as PickKind, value, harnessStates(store, files.store), lists);
+    if (picked === undefined) {
+      return;
+    }
+    writeVariantStore(files.store, withRunAssignment(store, files.store, run, picked));
+  } catch (error) {
+    void vscode.window.showErrorMessage(`The values of the ${RUN_NAMES[run]} run could not be set: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (settingsPanel === target) {
+    await post(target, { type: 'runAssignments', runs: readRunsOf() });
+  }
 }
 
 /**

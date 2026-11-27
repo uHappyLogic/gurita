@@ -447,12 +447,12 @@ test("the harness check runs once in the session, across the window's close and 
     ['checked'],
     'the reopened window is posted the result kept, never a run',
   );
-  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'variants']) {
+  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'variants']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
   assert.deepStrictEqual(
     [...new Set(window.posted.map((message) => message.type))].sort(),
-    ['defaultAssignment', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'variants', 'workspace'],
+    ['defaultAssignment', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
     'the window is posted these parts alone, no list of lines beside its variants',
   );
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -531,6 +531,7 @@ test('the refresh command re-reads the open Settings window, its lists posted af
   assert.strictEqual(postedOf(window, 'variants', from).length, 1);
   assert.strictEqual(postedOf(window, 'harnessLists', from).length, 1);
   assert.strictEqual(postedOf(window, 'defaultAssignment', from).length, 1);
+  assert.strictEqual(postedOf(window, 'runAssignments', from).length, 1);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepStrictEqual(postedOf(window, 'harnessCheck', from), [], 'the refresh posts no check');
   assert.strictEqual(checkRuns(), runs, 'and runs none');
@@ -624,6 +625,131 @@ test("the window posts the default task assignment, the shipped Claude Code, opu
     sendSettings({ type: 'pickDefaultAssignment', kind: 'harness', value: 'codex' });
     await until(() => notifications.some((each) => each.kind === 'error' && each.message.startsWith('The default task assignment could not be set:')), 'the refused read is told');
     assert.strictEqual(fs.readFileSync(store, 'utf8'), malformed, 'a pick over a default not in its form writes nothing');
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    if (kept === undefined) {
+      fs.rmSync(store, { force: true });
+    } else {
+      fs.writeFileSync(store, kept);
+    }
+  }
+});
+
+/** The values of the two runs the extension owns posted to `panel` beyond the first `from`, once the extension has posted them. */
+async function postedRuns(panel: StubPanel, from: number): Promise<Record<string, unknown>[]> {
+  await until(() => postedOf(panel, 'runAssignments', from).length > 0, "the runs' values are posted");
+  const found = postedOf(panel, 'runAssignments', from);
+  assert.strictEqual(found.length, 1, 'posted once');
+  return found[0].runs as Record<string, unknown>[];
+}
+
+test("the window posts the values of the two runs the extension owns, following the default while unset, and stores a pick of each run's three values together in the variant store, Claude Desktop never taken", async () => {
+  const window = openWindow();
+  const store = path.join(home, '.gurita', 'variants.json');
+  const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
+  try {
+    const written = kept === undefined ? {} : JSON.parse(kept);
+    delete written.defaultAssignment;
+    delete written.runAssignments;
+    written.harnesses = { ...(written.harnesses ?? {}), antigravity: { enabled: false }, codex: { enabled: true }, 'claude-desktop': { enabled: true } };
+    fs.writeFileSync(store, JSON.stringify(written));
+    const harnesses = JSON.parse(fs.readFileSync(store, 'utf8')).harnesses;
+
+    let from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    assert.deepStrictEqual(
+      await postedRuns(window, from),
+      [
+        { run: 'assign', state: 'read', harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
+        { run: 'guideline', state: 'read', harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
+      ],
+      'every ready message posts both runs on the shipped default while neither they nor the default are set',
+    );
+    assert.strictEqual(postedOf(window, 'workspace', from)[0].desktopOffered, true, 'in a local macOS window, where Claude Desktop is offered elsewhere');
+
+    from = window.posted.length;
+    sendSettings({ type: 'pickDefaultAssignment', kind: 'model', value: 'sonnet' });
+    assert.deepStrictEqual(
+      (await postedRuns(window, from)).map((each) => [each.run, each.model, each.source]),
+      [['assign', 'sonnet', 'default'], ['guideline', 'sonnet', 'default']],
+      "a default picked is posted to both unset runs at once, which stand on it",
+    );
+
+    from = window.posted.length;
+    sendSettings({ type: 'pickRunAssignment', run: 'assign', kind: 'harness', value: 'codex' });
+    assert.deepStrictEqual(
+      await postedRuns(window, from),
+      [
+        { run: 'assign', state: 'read', harness: 'codex', model: 'gpt-6-luna', effort: 'high', source: 'run' },
+        { run: 'guideline', state: 'read', harness: 'claude', model: 'sonnet', effort: 'high', source: 'default' },
+      ],
+      "a harness pick of the assigning run starts from the default it stood on and sets that run alone",
+    );
+    let stored = JSON.parse(fs.readFileSync(store, 'utf8'));
+    assert.deepStrictEqual(stored.runAssignments, { assign: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' } }, "the run's three values are written together to the per-user store");
+    assert.deepStrictEqual(stored.defaultAssignment, { harness: 'claude', model: 'sonnet', effort: 'high' }, 'the default is left as it stood');
+    assert.deepStrictEqual(stored.harnesses, harnesses, 'beside the harness part, kept as read');
+
+    from = window.posted.length;
+    sendSettings({ type: 'pickRunAssignment', run: 'guideline', kind: 'effort', value: 'xhigh' });
+    assert.deepStrictEqual((await postedRuns(window, from))[1], { run: 'guideline', state: 'read', harness: 'claude', model: 'sonnet', effort: 'xhigh', source: 'run' });
+    from = window.posted.length;
+    sendSettings({ type: 'pickRunAssignment', run: 'guideline', kind: 'model', value: 'fable' });
+    assert.deepStrictEqual((await postedRuns(window, from))[1], { run: 'guideline', state: 'read', harness: 'claude', model: 'fable', effort: 'xhigh', source: 'run' });
+    stored = JSON.parse(fs.readFileSync(store, 'utf8'));
+    assert.deepStrictEqual(stored.runAssignments, {
+      assign: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' },
+      guideline: { harness: 'claude', model: 'fable', effort: 'xhigh' },
+    });
+
+    from = window.posted.length;
+    sendSettings({ type: 'pickDefaultAssignment', kind: 'effort', value: 'medium' });
+    assert.deepStrictEqual(
+      (await postedRuns(window, from)).map((each) => [each.run, each.effort, each.source]),
+      [['assign', 'high', 'run'], ['guideline', 'xhigh', 'run']],
+      'once set, a later default leaves both runs as they are',
+    );
+
+    const before = fs.readFileSync(store, 'utf8');
+    const errors = notifications.filter((each) => each.kind === 'error').length;
+    from = window.posted.length;
+    for (const message of [
+      { run: 'assign', kind: 'harness', value: 'claude-desktop' },
+      { run: 'guideline', kind: 'harness', value: 'claude-desktop' },
+      { run: 'assign', kind: 'harness', value: 'antigravity' },
+      { run: 'assign', kind: 'harness', value: 'agy' },
+      { run: 'assign', kind: 'harness', value: 'codex' },
+      { run: 'assign', kind: 'model', value: 'opus' },
+      { run: 'guideline', kind: 'model', value: 'fable' },
+      { run: 'guideline', kind: 'effort', value: 'max' },
+      { run: 'guideline', kind: 'models', value: 'opus' },
+      { run: 'default', kind: 'model', value: 'sonnet' },
+      { run: 'guideline', kind: 'effort', value: 3 },
+      { kind: 'model', value: 'sonnet' },
+    ]) {
+      sendSettings({ type: 'pickRunAssignment', ...message });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.strictEqual(fs.readFileSync(store, 'utf8'), before, 'Claude Desktop, a disabled harness, a value no list of the harness offers, the value standing, or a run not offered writes nothing');
+    assert.deepStrictEqual(postedOf(window, 'runAssignments', from), [], 'and posts nothing');
+    assert.strictEqual(notifications.filter((each) => each.kind === 'error').length, errors, 'nor tells of anything');
+
+    from = window.posted.length;
+    commands.get(missionTree.REFRESH_COMMAND)?.();
+    assert.deepStrictEqual((await postedRuns(window, from)).map((each) => each.source), ['run', 'run'], "a refresh posts the runs' stored values");
+
+    fs.writeFileSync(store, JSON.stringify({ ...stored, runAssignments: { assign: { harness: 'claude-desktop', model: 'opus', effort: 'high' }, guideline: stored.runAssignments.guideline } }));
+    const malformed = fs.readFileSync(store, 'utf8');
+    from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    const [failed, other] = await postedRuns(window, from);
+    assert.strictEqual(failed.state, 'failed', 'a run naming Claude Desktop is not read');
+    assert.match(String(failed.cause), /"runAssignments" entry "assign" whose "harness" is not claude, antigravity, or codex/);
+    assert.ok(String(failed.cause).includes(store), 'its cause names the store');
+    assert.deepStrictEqual(other, { run: 'guideline', state: 'read', harness: 'claude', model: 'fable', effort: 'xhigh', source: 'run' }, 'the other run reads as before');
+    sendSettings({ type: 'pickRunAssignment', run: 'assign', kind: 'harness', value: 'codex' });
+    await until(() => notifications.some((each) => each.kind === 'error' && each.message.startsWith('The values of the Auto-assign run could not be set:')), 'the refused read is told');
+    assert.strictEqual(fs.readFileSync(store, 'utf8'), malformed, 'a pick over values not in their form writes nothing');
     assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
   } finally {
     if (kept === undefined) {

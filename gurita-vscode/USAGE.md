@@ -595,7 +595,8 @@ open it comes back in the editor group and tab position it held, redrawn from fr
 second one coming back while it is already open is closed.
 
 The window's parts stand one beneath the other under their headings: **Harnesses**, **Models and
-efforts**, **Default task assignment**, and **Variants**. Under **Variants** each recipe is headed
+efforts**, **Default task assignment**, **Auto-assign and guideline runs**, and **Variants**. Under
+**Variants** each recipe is headed
 by its name. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
 card of its own: indented under the heading, with a vertical line down its left edge and space
 between one card and the next, the card holding the variant's name, where it comes from, its
@@ -864,7 +865,61 @@ written into a project's tree. Every remaining task that no pick or auto-assign 
 shows the default in its mission window, and a pick here shows there at once (see The remaining
 tasks' assignments above). When the part is not in that form, for example naming
 `claude-desktop` or an empty model, the window says so with the cause beneath it and draws no
-dropdown.
+dropdown. Each of the two runs the extension owns whose own values are unset runs under your
+default too (see Auto-assign and guideline runs below).
+
+### Auto-assign and guideline runs
+
+The extension owns two runs of its own: the run that assigns a mission's remaining tasks a
+harness, a model, and an effort (**Auto-assign**), and the run that writes or updates the
+assignment guideline, `task_assignment_guideline.md` in the project root (**Assignment
+guideline**). Neither is a line you edit: the extension composes each run's line from three values
+alone. Under **Auto-assign and guideline runs** the window holds those values for each run, headed
+by its name, as three dropdowns, **Harness**, **Model**, and **Effort**, each standing on the
+value the run starts under.
+
+- **Harness** offers Claude Code, Antigravity, and Codex, as many of them as are enabled under
+  **Harnesses**, in that order. Claude Desktop is never offered for either run, in any window.
+- **Model** and **Effort** offer that harness's model list and its whole effort list from
+  **Models and efforts**, a value the run stands on that a list no longer holds offered too.
+
+While a run's three values are unset, the run runs under your default task assignment as it stands
+when the run starts, or under the shipped Claude Code, `opus`, `high` while you have set no
+default either. The three are taken together from that one source, never one value from it and
+another from elsewhere. The window says which the run follows above its dropdowns, and the
+dropdowns stand on its values, moving with your default whenever you pick another. Your first pick
+in a run's dropdowns sets that run's own values, starting from the ones it stood on, and from then
+on they replace the default for that run alone: a later default leaves the run as it is, and the
+other run, while unset, still follows the default.
+
+Every pick writes the run's harness, model, and effort together, and the values are always picked
+from the lists:
+
+- **A harness pick** moves the run onto that harness's first listed model, and keeps its effort
+  where that harness's effort list offers it, otherwise taking the first listed. A harness whose
+  model or effort list is empty cannot be picked, and an error notification says which list is
+  empty.
+- **A model or effort pick** changes that one value, and keeps the other where the harness's list
+  holds it, otherwise taking its first listed. Picks are taken only while the run's harness is
+  enabled. While it is disabled the window says so and draws **Model** and **Effort** disabled, the
+  run standing as it is until you pick an enabled harness.
+
+Each run's values are kept in your per-user variant store, `~/.gurita/variants.json`, as one entry
+of its `runAssignments` part, beside the `defaultAssignment` part, and only once you have set them:
+
+```json
+"runAssignments": {
+  "assign": { "harness": "codex", "model": "gpt-6-luna", "effort": "high" },
+  "guideline": { "harness": "claude", "model": "fable", "effort": "xhigh" }
+}
+```
+
+`assign` is the run that assigns a mission's tasks and `guideline` the run that writes the
+guideline, and `harness` is `claude`, `antigravity`, or `codex`. The values hold for every window
+and every project of yours, and nothing is written into a project's tree. An entry not in that
+form, for example naming `claude-desktop` or lacking its effort, is never filled in from the
+default: the window says the run's values could not be read, with the cause beneath it, and draws
+no dropdown for that run, the other run drawn as it reads.
 
 ### Variants
 

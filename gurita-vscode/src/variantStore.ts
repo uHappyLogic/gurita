@@ -1,7 +1,7 @@
 // The per-user variant store: a JSON file of the extension's own, `~/.gurita/variants.json`, beside
 // the default own recipe file, read with `JSON.parse` and laid over the recipes the Markdown reader
 // yields wherever the extension reads recipes. The extension is its only writer and the own recipe
-// file stays read-only to it. The file is one object of five parts, each optional and a missing
+// file stays read-only to it. The file is one object of six parts, each optional and a missing
 // one holding nothing:
 //
 //   `variants` — the stored variants, in order, each `{ "recipe", "name", "lines" }`, a recipe
@@ -20,15 +20,17 @@
 //     enabled state and the overlay on its model and effort lists read and written in it by
 //     `harnessSettings.ts`;
 //   `defaultAssignment` — the person's default task assignment, kept as read here, its harness,
-//     model, and effort read and written in it by `defaultAssignment.ts`.
+//     model, and effort read and written in it by `defaultAssignment.ts`;
+//   `runAssignments` — the values of the two runs the extension owns, kept as read here, each
+//     run's harness, model, and effort read and written in it by `runAssignments.ts`.
 //
 // The origin `project` names a variant of the project's recipe file, `gurita_recipes.md` at the
 // project root. A missing file holds nothing; a file that is not in this form is refused with an
 // error naming it.
 // How the records are laid over the recipe list is the recipe reader's (`overlayVariantStore` in
 // `recipes.ts`), and the edits the settings view makes are `variantEdits.ts`'s; this module reads
-// the file and writes it whole, the harness part and the default task assignment written back as
-// read. It imports nothing from `vscode`.
+// the file and writes it whole, the harness part, the default task assignment, and the runs'
+// values written back as read. It imports nothing from `vscode`.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -100,6 +102,8 @@ export interface VariantStore {
   harnesses?: unknown;
   /** The person's default task assignment, kept as read, left out when the file holds none. */
   defaultAssignment?: unknown;
+  /** The values of the two runs the extension owns, kept as read, left out when the file holds none. */
+  runAssignments?: unknown;
 }
 
 /** A variant store file that is not in its stated form. */
@@ -209,6 +213,9 @@ export function parseVariantStore(text: string, file: string): VariantStore {
   if (parsed.defaultAssignment !== undefined) {
     store.defaultAssignment = parsed.defaultAssignment;
   }
+  if (parsed.runAssignments !== undefined) {
+    store.runAssignments = parsed.runAssignments;
+  }
   return store;
 }
 
@@ -226,7 +233,10 @@ export function readVariantStore(file: string): VariantStore {
   return parseVariantStore(text, file);
 }
 
-/** The store's text as written: one JSON object of its parts, the harness part and the default task assignment only when it holds them. */
+/**
+ * The store's text as written: one JSON object of its parts, the harness part, the default task
+ * assignment, and the runs' values only when it holds them.
+ */
 export function serializeVariantStore(store: VariantStore): string {
   const written: Record<string, unknown> = {
     variants: store.variants.map((each) => ({
@@ -244,6 +254,9 @@ export function serializeVariantStore(store: VariantStore): string {
   }
   if (store.defaultAssignment !== undefined) {
     written.defaultAssignment = store.defaultAssignment;
+  }
+  if (store.runAssignments !== undefined) {
+    written.runAssignments = store.runAssignments;
   }
   return `${JSON.stringify(written, null, 2)}\n`;
 }

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Settings Values For The Two Runs
-
-Add to the Settings window, for each of the two runs the extension owns, the one that assigns a mission's tasks and the one that writes the assignment guideline, a harness, a model, and an effort picked from the enabled Claude Code, Antigravity, and Codex and their **Models and efforts** lists and kept per user, Claude Desktop never offered for either, in any window. While a run's three values are unset it runs under the person's default task assignment as it stands when the run starts, or the shipped Claude Code, `opus`, `high` while that too is unset, the three taken together and never field by field, and once set they replace the default for that run alone. Verified by `npm test` unit tests of the stored values and the fallback and by Settings window and page tests of the two controls, with `USAGE.md` describing them.
-
----
-
 ## Guideline Prompt Owned By The Extension
 
 Add the prompt of the run that writes the assignment guideline as a file under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/` beside the runner and the fixed lines, with the function that fills it at run time with the saved picks its run is handed, no skill being added to the plugin. The prompt has its interactive session write `task_assignment_guideline.md` directly in the project root and commit it once the person agrees: on the first write from the saved picks and the completed tasks' `Task-completion:` commits, read with the bundled missions tool's `tasks` query under `--with-body --with-trailers`, grouping the work into kinds, asking the person what each kind should run under, and stating for each kind what it demands and a preferred harness, model, and effort that currently meet the demand; on an update from the existing text and only the picks and completed tasks since the file last changed, asking only about kinds that are new or whose picks disagree with what the text says. Verified by `npm test` unit tests of the fill, by the package build carrying the bundled file, and by reading the prompt against the decisions `Writing the learned text`, `Demands or fixed values`, `Guideline file location`, and `Reading the record back`.
