@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Compose Lines From Three Values
-
-Add to `src/lineValues.ts` the composition of a run's line from a harness, a model, and an effort alone, for Claude Code, Antigravity, and Codex, in the headless form for a run whose print is read and in the interactive form, around a prompt and remaining flags the extension fixes, since today the module only reads and rewrites a line that exists. Verified by `npm test` unit tests in `src/test/lineValues.test.ts` of both forms on each of the three harnesses, each composed line read back by `readLine` to the same three values.
-
----
-
 ## Settings Values For The Two Runs
 
 Add to the Settings window, for each of the two runs the extension owns, the one that assigns a mission's tasks and the one that writes the assignment guideline, a harness, a model, and an effort picked from the enabled Claude Code, Antigravity, and Codex and their **Models and efforts** lists and kept per user, Claude Desktop never offered for either, in any window. While a run's three values are unset it runs under the person's default task assignment as it stands when the run starts, or the shipped Claude Code, `opus`, `high` while that too is unset, the three taken together and never field by field, and once set they replace the default for that run alone. Verified by `npm test` unit tests of the stored values and the fallback and by Settings window and page tests of the two controls, with `USAGE.md` describing them.

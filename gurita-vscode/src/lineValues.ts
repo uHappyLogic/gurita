@@ -52,7 +52,19 @@
 // form read by `readForm`): `claude -p "…"` and `claude "…"`, `agy -p "…"` and `agy -i "…"`,
 // `codex exec '$gurita:…'` and the bare `codex '$gurita:…'`, the trailing `# interactive` mark
 // added or dropped with the form and the prompt, model, effort, bypass flag, and every other word
-// kept as written. This module imports nothing from `vscode`.
+// kept as written. A line is also composed from a harness, a model, and an effort alone
+// (`composeLine`), with no line read, for the runs the extension owns, whose prompt and remaining
+// flags it fixes: on Claude Code, Antigravity, or Codex, never Claude Desktop, in the headless form
+// for a run whose print is read (`claude -p PROMPT --dangerously-skip-permissions --model MODEL
+// --effort EFFORT`, its `agy -p` twin, and `codex exec PROMPT --dangerously-bypass-approvals-and-sandbox
+// -m MODEL -c model_reasoning_effort=EFFORT`, no structured-print flag among them) or in the
+// interactive form (`claude PROMPT …`, `agy -i PROMPT …`, and the bare `codex PROMPT …`, the same
+// bypass, model, and effort words following and the line ending in the `# interactive` mark), the
+// remaining flags written after the effort. The prompt is written as given, nothing in it
+// rewritten, as one shell word: single-quoted on Codex where it holds no single quote, as a Codex
+// prompt stands, and double-quoted otherwise; the model, the effort, and each remaining flag are
+// quoted where they need it, so the shell hands the CLI exactly those words. This module imports
+// nothing from `vscode`.
 
 /** The harnesses a line can run on that are CLIs, each named by the command a line opens with. */
 const CLI_LINE_HARNESSES = ['claude', 'agy', 'codex'] as const;
@@ -66,7 +78,7 @@ export const HARNESSES = [...CLI_LINE_HARNESSES, DESKTOP] as const;
 export type Harness = (typeof HARNESSES)[number];
 
 /** A harness a line can run on that is a CLI, the line carrying its model and effort in its own text. */
-type CliLineHarness = (typeof CLI_LINE_HARNESSES)[number];
+export type CliLineHarness = (typeof CLI_LINE_HARNESSES)[number];
 
 /** The value a line carries: a harness, its model, and its effort, each read from the line's text. */
 export interface LineValues {
@@ -521,14 +533,22 @@ function doubleQuoted(text: string): string {
 }
 
 /**
+ * A prompt, as the shell is to read it, written as one shell word for `harness` with nothing in it
+ * rewritten: single-quoted, double-quoted where it holds a single quote, for `codex`, and
+ * double-quoted for `claude` and `agy`.
+ */
+function quotedPrompt(text: string, harness: CliLineHarness): string {
+  return harness === 'codex' && !text.includes("'") ? `'${text}'` : doubleQuoted(text);
+}
+
+/**
  * A prompt read as the shell reads it, rewritten for `harness`: its skill invoked as `$gurita:` and
  * the prompt single-quoted, double-quoted where it holds a single quote, for `codex`, and invoked
  * as `/gurita:` and double-quoted for `claude` and `agy`.
  */
 function prompt(text: string, harness: CliLineHarness): string {
   const sign = harness === 'codex' ? '$' : '/';
-  const invoked = text.replace(INVOKED, (_match, before: string) => `${before}${sign}gurita:`);
-  return harness === 'codex' && !invoked.includes("'") ? `'${invoked}'` : doubleQuoted(invoked);
+  return quotedPrompt(text.replace(INVOKED, (_match, before: string) => `${before}${sign}gurita:`), harness);
 }
 
 /** The bypass flag of each harness's headless line. */
@@ -803,4 +823,62 @@ export function rewriteForm(line: string, form: LineForm): string | undefined {
   const mark = INTERACTIVE_MARK.exec(changed) as RegExpExecArray;
   const headless = changed.slice(0, mark.index).trimEnd();
   return readForm(headless) === 'headless' ? headless : undefined;
+}
+
+/** The three values a composed line runs under: a CLI harness, named by its command word, its model, and its effort. */
+export interface RunValues {
+  harness: CliLineHarness;
+  model: string;
+  effort: string;
+}
+
+/** The words each CLI harness's line opens with in each form, before its prompt. */
+const OPENING: Readonly<Record<CliLineHarness, Readonly<Record<LineForm, string>>>> = {
+  claude: { headless: 'claude -p', interactive: 'claude' },
+  agy: { headless: 'agy -p', interactive: 'agy -i' },
+  codex: { headless: 'codex exec', interactive: 'codex' },
+};
+
+/**
+ * The line a run the extension owns starts, composed from `values` alone, with no line read: on its
+ * harness, Claude Code (`claude`), Antigravity (`agy`), or Codex (`codex`), in `form`, around the
+ * prompt and the remaining flags the extension fixes. The line opens with the harness's command and
+ * form words (`claude -p`, `agy -p`, `codex exec` headless; `claude`, `agy -i`, the bare `codex`
+ * interactive), then the prompt as one shell word, written as given with nothing in it rewritten
+ * (single-quoted on Codex where it holds no single quote, double-quoted otherwise), the harness's
+ * bypass flag, the model (`--model`, or `-m` on Codex), the effort (`--effort`, or
+ * `-c model_reasoning_effort=<level>` on Codex), and each of `flags` as one shell word, every value
+ * quoted where it needs it; an interactive line ends in the ` # interactive` mark. So the headless
+ * line on Claude Code is `claude -p "PROMPT" --dangerously-skip-permissions --model MODEL
+ * --effort EFFORT`, carrying no structured-print flag of its own, and the interactive one on Codex
+ * `codex 'PROMPT' --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT
+ * # interactive`. Claude Desktop, a harness outside the three, and an empty prompt, model, or effort
+ * are refused.
+ */
+export function composeLine(values: RunValues, form: LineForm, promptText: string, flags: readonly string[] = []): string {
+  const { harness, model, effort } = values;
+  if (!(CLI_LINE_HARNESSES as readonly string[]).includes(harness)) {
+    throw new Error(`A line is composed on Claude Code, Antigravity, or Codex alone, not on ${harness}.`);
+  }
+  if (form !== 'headless' && form !== 'interactive') {
+    throw new Error(`A line is composed headless or interactive, not ${form}.`);
+  }
+  for (const [kind, value] of [
+    ['prompt', promptText],
+    ['model', model],
+    ['effort', effort],
+  ] as const) {
+    if (value === '') {
+      throw new Error(`A line cannot be composed with an empty ${kind}.`);
+    }
+  }
+  const composed = [
+    OPENING[harness][form],
+    quotedPrompt(promptText, harness),
+    BYPASS[harness],
+    `${FLAGS[harness].model} ${quoted(model, '')}`,
+    effortWords(harness, effort),
+    ...flags.map((flag) => quoted(flag, '')),
+  ].join(' ');
+  return form === 'interactive' ? `${composed} # interactive` : composed;
 }

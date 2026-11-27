@@ -1,8 +1,24 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { claudeCodeLine, harnessChoices, readForm, readLine, readPrompt, readSkill, replaceEffort, replaceModel, rewriteForm, rewriteHarness } from '../lineValues';
+import {
+  CliLineHarness,
+  LineForm,
+  RunValues,
+  claudeCodeLine,
+  composeLine,
+  harnessChoices,
+  readForm,
+  readLine,
+  readPrompt,
+  readSkill,
+  replaceEffort,
+  replaceModel,
+  rewriteForm,
+  rewriteHarness,
+} from '../lineValues';
 import { Recipe, isHeadless, parseShippedRecipes } from '../recipes';
 
 const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
@@ -737,4 +753,130 @@ test('a line whose harness cannot be picked, or in neither form, is refused a fo
     assert.strictEqual(rewriteForm(line, 'headless'), undefined, line);
   }
   assert.strictEqual(rewriteForm('codex exec "echo hi" -m gpt-5.5;', 'interactive'), undefined, 'a codex exec line invoking no skill has no bare form');
+});
+
+/** The three values each CLI harness composes a line under in the composition tests, from its shipped lists. */
+const RUN_VALUES: Readonly<Record<CliLineHarness, RunValues>> = {
+  claude: { harness: 'claude', model: 'opus', effort: 'xhigh' },
+  agy: { harness: 'agy', model: 'claude-opus-5-5', effort: 'high' },
+  codex: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' },
+};
+
+/** A prompt of a run the extension owns: plain text, invoking no skill. */
+const RUN_PROMPT = 'Assign each remaining task a harness, a model, and an effort.';
+
+const FORMS: readonly LineForm[] = ['headless', 'interactive'];
+
+test('a line is composed from a harness, a model, and an effort alone in both forms on each CLI, and readLine reads the same three back', () => {
+  const expected: Record<CliLineHarness, Record<LineForm, string>> = {
+    claude: {
+      headless: `claude -p "${RUN_PROMPT}" --dangerously-skip-permissions --model opus --effort xhigh`,
+      interactive: `claude "${RUN_PROMPT}" --dangerously-skip-permissions --model opus --effort xhigh # interactive`,
+    },
+    agy: {
+      headless: `agy -p "${RUN_PROMPT}" --dangerously-skip-permissions --model claude-opus-5-5 --effort high`,
+      interactive: `agy -i "${RUN_PROMPT}" --dangerously-skip-permissions --model claude-opus-5-5 --effort high # interactive`,
+    },
+    codex: {
+      headless: `codex exec '${RUN_PROMPT}' --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high`,
+      interactive: `codex '${RUN_PROMPT}' --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high # interactive`,
+    },
+  };
+  for (const harness of ['claude', 'agy', 'codex'] as const) {
+    for (const form of FORMS) {
+      const line = composeLine(RUN_VALUES[harness], form, RUN_PROMPT);
+      assert.strictEqual(line, expected[harness][form], `${harness} ${form}`);
+      assert.deepStrictEqual(readLine(line), RUN_VALUES[harness], `${harness} ${form} reads back its three values`);
+      assert.strictEqual(/(?:^|\s)#\s*interactive\s*$/.test(line), form === 'interactive', `${harness} ${form} carries the mark with its form`);
+      assert.doesNotMatch(line, /--output-format|--json|stream-json/, 'no structured-print flag is written');
+    }
+  }
+});
+
+test('a composed line writes the remaining flags after its effort, the three values still read back, and a value needing quotes is quoted', () => {
+  for (const harness of ['claude', 'agy', 'codex'] as const) {
+    for (const form of FORMS) {
+      const line = composeLine(RUN_VALUES[harness], form, RUN_PROMPT, ['--add-dir', '/tmp/a dir']);
+      const effort = harness === 'codex' ? '-c model_reasoning_effort=high' : `--effort ${RUN_VALUES[harness].effort}`;
+      assert.ok(line.includes(`${effort} --add-dir "/tmp/a dir"`), line);
+      assert.strictEqual(line.endsWith(form === 'interactive' ? '"/tmp/a dir" # interactive' : '"/tmp/a dir"'), true, line);
+      assert.deepStrictEqual(readLine(line), RUN_VALUES[harness], line);
+    }
+  }
+  const odd: RunValues = { harness: 'claude', model: 'my model', effort: 'very high' };
+  const line = composeLine(odd, 'headless', RUN_PROMPT);
+  assert.strictEqual(line, `claude -p "${RUN_PROMPT}" --dangerously-skip-permissions --model "my model" --effort "very high"`);
+  assert.deepStrictEqual(readLine(line), odd);
+  const codex: RunValues = { harness: 'codex', model: 'gpt 6', effort: 'x y' };
+  assert.deepStrictEqual(readLine(composeLine(codex, 'interactive', RUN_PROMPT)), codex);
+});
+
+test('a composed line hands the CLI exactly its words, the prompt written as given as one word whatever it holds', () => {
+  const prompts = [
+    RUN_PROMPT,
+    'Say "$HOME" and `date` here; a | b & c # not a comment * ?\non a second line, ending in a \\',
+    "It's \"quoted\", $HOME, `date`, a back\\slash, # and ; | & * ? on\ntwo lines",
+    '/gurita:complete-task --mission <path> <Task Title>',
+  ];
+  for (const harness of ['claude', 'agy', 'codex'] as const) {
+    for (const form of FORMS) {
+      for (const prompt of prompts) {
+        const line = composeLine(RUN_VALUES[harness], form, prompt, ['--add-dir', '/tmp/a dir']);
+        const script = `args() { printf '%s\\037' "$@"; }; claude() { args claude "$@"; }; agy() { args agy "$@"; }; codex() { args codex "$@"; }; ${line}`;
+        const argv = execFileSync('/bin/sh', ['-c', script], { encoding: 'utf8' }).split('\x1f').slice(0, -1);
+        const opening = { claude: { headless: ['claude', '-p'], interactive: ['claude'] }, agy: { headless: ['agy', '-p'], interactive: ['agy', '-i'] }, codex: { headless: ['codex', 'exec'], interactive: ['codex'] } }[harness][form];
+        const values = RUN_VALUES[harness];
+        const valueWords =
+          harness === 'codex'
+            ? ['--dangerously-bypass-approvals-and-sandbox', '-m', values.model, '-c', `model_reasoning_effort=${values.effort}`]
+            : ['--dangerously-skip-permissions', '--model', values.model, '--effort', values.effort];
+        assert.deepStrictEqual(argv, [...opening, prompt, ...valueWords, '--add-dir', '/tmp/a dir'], `${harness} ${form}: ${line}`);
+        assert.deepStrictEqual(readLine(line), values, line);
+      }
+    }
+  }
+  assert.ok(composeLine(RUN_VALUES.codex, 'headless', 'no single quote').startsWith("codex exec 'no single quote' "), 'a Codex prompt is single-quoted');
+  assert.ok(composeLine(RUN_VALUES.codex, 'headless', "it's").startsWith('codex exec "it\'s" '), 'double-quoted where it holds a single quote');
+});
+
+test('a composed line whose prompt invokes a skill reads back its form, prompt, and skill, the task line taking the shape the task run gives it', () => {
+  const prompts: Record<CliLineHarness, string> = {
+    claude: '/gurita:complete-task --mission <path> <Task Title>',
+    agy: '/gurita:complete-task --mission <path> <Task Title>',
+    codex: '$gurita:complete-task --mission <path> <Task Title>',
+  };
+  for (const harness of ['claude', 'agy', 'codex'] as const) {
+    for (const form of FORMS) {
+      const line = composeLine(RUN_VALUES[harness], form, prompts[harness]);
+      assert.strictEqual(readForm(line), form, line);
+      assert.strictEqual(readPrompt(line), prompts[harness], line);
+      assert.strictEqual(readSkill(line), 'complete-task', line);
+      assert.strictEqual(isHeadless(line), form === 'headless', line);
+      assert.deepStrictEqual(harnessChoices(line), ['claude', 'agy', 'codex'], line);
+    }
+  }
+  assert.strictEqual(
+    composeLine({ harness: 'claude', model: 'opus', effort: 'high' }, 'headless', prompts.claude),
+    'claude -p "/gurita:complete-task --mission <path> <Task Title>" --dangerously-skip-permissions --model opus --effort high',
+  );
+  assert.strictEqual(
+    composeLine(RUN_VALUES.codex, 'headless', prompts.codex),
+    "codex exec '$gurita:complete-task --mission <path> <Task Title>' --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high",
+  );
+  assert.strictEqual(
+    composeLine(RUN_VALUES.claude, 'headless', '/gurita:x', []).includes('$gurita:'),
+    false,
+    'the prompt is written as given, its skill invocation never rewritten',
+  );
+});
+
+test('a line is composed on none but the three CLIs, and never with an empty prompt, model, or effort', () => {
+  const desktop = { harness: 'claude-desktop', model: 'opus', effort: 'high' } as unknown as RunValues;
+  assert.throws(() => composeLine(desktop, 'interactive', RUN_PROMPT), /Claude Code, Antigravity, or Codex alone, not on claude-desktop/);
+  const other = { harness: 'gemini', model: 'opus', effort: 'high' } as unknown as RunValues;
+  assert.throws(() => composeLine(other, 'headless', RUN_PROMPT), /not on gemini/);
+  assert.throws(() => composeLine(RUN_VALUES.claude, 'headless', ''), /empty prompt/);
+  assert.throws(() => composeLine({ ...RUN_VALUES.agy, model: '' }, 'headless', RUN_PROMPT), /empty model/);
+  assert.throws(() => composeLine({ ...RUN_VALUES.codex, effort: '' }, 'interactive', RUN_PROMPT), /empty effort/);
+  assert.throws(() => composeLine(RUN_VALUES.claude, 'both' as LineForm, RUN_PROMPT), /headless or interactive, not both/);
 });
