@@ -9,8 +9,9 @@ headless retry's included, replaced by a stub, the interactive resume of a stopp
 one that would reopen its session stubbed too, and auto-assign's check of every entry of a canned print, run through
 `runner.main` with the function that would start the assigning line's session stubbed, the only
 processes any of them starts being git, in a repository under
-`tmp_path`, for the commits the resume is judged by, and `/bin/sh` running the notify program a
-resumed Codex session is given, as Codex would run it, with a sample payload.
+`tmp_path`, for the commits the resume is judged by, `/bin/sh` running the notify program a
+resumed Codex session is given, as Codex would run it, with a sample payload, and `/bin/sh` running
+the composed script of a task session whose line is a `printf`, to show its `tee` keeping the print.
 """
 
 import sys

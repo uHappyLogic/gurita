@@ -1,7 +1,7 @@
 // The read of a task's session for its See thinking window (`thinkingWindow.ts`): where a remembered
 // session's transcript stands on this machine, and what the window draws from it, in the window's
 // one common form, a list of entries in the order the session made them (`SessionEntry`), for the
-// two harnesses whose sessions it reads, Claude Code and Codex (`sessionTranscriptFile`,
+// three harnesses whose sessions it reads, Claude Code, Codex, and Antigravity (`sessionTranscriptFile`,
 // `sessionEntries`). A Claude Code session's transcript is
 // `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the
 // directory the session was started in with every character that is not an ASCII letter or digit
@@ -31,6 +31,22 @@
 // out; the model's messages; its tool calls, a function call by its name with its arguments and a
 // custom tool call by its name with its input, shortened; and their outputs, shortened, an output
 // Codex marks unsuccessful marked as an error. Every other record is passed over.
+//
+// Antigravity keeps a conversation in a database of its own whose form nothing else reads, so an
+// Antigravity session's transcript is the `stream-json` print the task run keeps: the runner tees each
+// Antigravity task session's headless print, its one headless retry's appended beneath it, to
+// `~/.gurita/antigravity-prints/<conversation_id>.jsonl` (`antigravityPrintsDirectory`,
+// `antigravityPrintFile`), a directory the extension hands the runner as `--print-dir`. Its events are
+// drawn (`antigravityEntries`, joined by `antigravityJoin`): each `init` event, which opens the first
+// session's print and the retry's, as context naming the model and the directory; the model's
+// messages, gathered from the `text_delta` of each `agent_response` step, the pieces of one step joined
+// into one message, and its thinking the same way from any `thinking_delta`, a print holding no delta
+// drawing the `response` of its `result` event as the message instead; each `tool` step's call by its
+// tool's name with its parameters, shortened, drawn once however many events the step prints, and its
+// output, shortened, an error a step or the `result` event names marked as one. The print holds neither
+// the prompt the session was started with nor, where the model printed none, its thinking, and an
+// interactive resume of the task is not teed, so none of these is drawn. Every other event is passed
+// over.
 //
 // The file is read
 // incrementally (`JsonLinesReader`): each read takes only the bytes written since the last one, a
@@ -454,11 +470,168 @@ export function codexEntries(record: unknown): SessionEntry[] {
   }
 }
 
+/** The directory the task run keeps its Antigravity sessions' prints in, under the home directory `home`, which the extension hands the runner as `--print-dir`. */
+export function antigravityPrintsDirectory(home = os.homedir()): string {
+  return path.join(home, '.gurita', 'antigravity-prints');
+}
+
+/**
+ * The print the task run kept of the Antigravity session `conversationId`, as it stands on this
+ * machine under the home directory `home`: `<conversation_id>.jsonl` in its prints directory;
+ * undefined when none stands there or the id is not one plain file name.
+ */
+export function antigravityPrintFile(conversationId: string, home = os.homedir()): string | undefined {
+  if (!isPlainId(conversationId)) {
+    return undefined;
+  }
+  const file = path.join(antigravityPrintsDirectory(home), `${conversationId}.jsonl`);
+  return isFile(file) ? file : undefined;
+}
+
+/**
+ * One entry of an Antigravity print as one event gives it, before the pieces are joined: a message or
+ * thinking piece carries the `step` it is a delta of, a tool call the `step` it calls in, the context
+ * of an `init` event marks a print's `start`, and the `fallback` message is a `result` event's
+ * response, drawn only where its print gave no message of its own.
+ */
+type AntigravityPiece = SessionEntry & { step?: number; start?: boolean; fallback?: boolean };
+
+/** The error text `value` names, or undefined when it names none. */
+function errorText(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim() !== '') {
+    return value;
+  }
+  if (isRecord(value)) {
+    for (const key of ['message', 'short_error', 'error']) {
+      const text = errorText(value[key]);
+      if (text !== undefined) {
+        return text;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** The entries one event of an Antigravity `stream-json` print gives, as pieces `antigravityJoin` joins: none for an event it does not draw. */
+export function antigravityEntries(record: unknown): SessionEntry[] {
+  if (!isRecord(record)) {
+    return [];
+  }
+  if (record.event === 'init') {
+    const init = isRecord(record.init) ? record.init : {};
+    const facts: Record<string, unknown> = {};
+    if (typeof init.model === 'string') {
+      facts.model = init.model;
+    }
+    if (typeof init.cwd === 'string') {
+      facts.cwd = init.cwd;
+    }
+    const piece: AntigravityPiece = { kind: 'context', ...shorten(inputText(facts)), start: true };
+    return [piece];
+  }
+  if (record.event === 'result') {
+    const result = isRecord(record.result) ? record.result : {};
+    const error = errorText(result.error);
+    if (error !== undefined || (typeof result.status === 'string' && result.status !== 'SUCCESS')) {
+      return [{ kind: 'toolResult', ...shorten(error ?? String(result.status)), error: true }];
+    }
+    if (typeof result.response === 'string' && result.response.trim() !== '') {
+      const piece: AntigravityPiece = { kind: 'message', text: result.response, fallback: true };
+      return [piece];
+    }
+    return [];
+  }
+  if (record.event !== 'step_update' || !isRecord(record.step_update)) {
+    return [];
+  }
+  const update = record.step_update;
+  const step = typeof update.step_index === 'number' ? update.step_index : undefined;
+  const pieces: AntigravityPiece[] = [];
+  if (typeof update.thinking_delta === 'string' && update.thinking_delta !== '') {
+    pieces.push({ kind: 'thinking', text: update.thinking_delta, step });
+  }
+  if (typeof update.text_delta === 'string' && update.text_delta !== '') {
+    pieces.push({ kind: 'message', text: update.text_delta, step });
+  }
+  if (update.step_type === 'tool') {
+    const info = isRecord(update.tool_info) ? update.tool_info : {};
+    const name = typeof info.name === 'string' ? info.name : typeof update.tool_name === 'string' ? update.tool_name : undefined;
+    if (name !== undefined) {
+      pieces.push({ kind: 'toolCall', name, ...shorten(inputText(info.parameters)), step });
+    }
+    const error = errorText(info.error) ?? errorText(update.error);
+    if (error !== undefined) {
+      pieces.push({ kind: 'toolResult', ...shorten(error), error: true });
+    } else if (update.state === 'DONE' && typeof info.output === 'string') {
+      pieces.push({ kind: 'toolResult', ...shorten(info.output), error: false });
+    }
+  } else {
+    const error = errorText(update.error);
+    if (error !== undefined) {
+      pieces.push({ kind: 'toolResult', ...shorten(error), error: true });
+    }
+  }
+  return pieces;
+}
+
+/**
+ * The entries of an Antigravity print, in the window's one common form, from the pieces its events
+ * gave (`antigravityEntries`) in print order: the deltas of one step joined into one message or one
+ * thinking, a step's tool call kept only the first time the step names it, a `result` event's
+ * response kept only where the print it closes gave no message, and a message or thinking of nothing
+ * but white space left out; each print, the first session's or the retry's, opens at its `init`
+ * context, so the steps of one are never taken for the other's.
+ */
+export function antigravityJoin(entries: SessionEntry[]): SessionEntry[] {
+  const joined: SessionEntry[] = [];
+  let calls = new Set<number>();
+  let messaged = false;
+  let last: { kind: 'message' | 'thinking'; step: number | undefined; at: number } | undefined;
+  for (const entry of entries as AntigravityPiece[]) {
+    const { step, start, fallback, ...plain } = entry;
+    if (start === true) {
+      calls = new Set<number>();
+      messaged = false;
+    }
+    if (plain.kind === 'message' && fallback === true) {
+      if (!messaged) {
+        joined.push(plain);
+        messaged = true;
+      }
+      last = undefined;
+      continue;
+    }
+    if (plain.kind === 'message' || plain.kind === 'thinking') {
+      if (last !== undefined && last.kind === plain.kind && last.step === step && step !== undefined) {
+        const before = joined[last.at] as { text: string };
+        before.text += plain.text;
+      } else {
+        joined.push({ ...plain });
+        last = { kind: plain.kind, step, at: joined.length - 1 };
+      }
+      if (plain.kind === 'message') {
+        messaged = true;
+      }
+      continue;
+    }
+    if (plain.kind === 'toolCall' && step !== undefined) {
+      if (calls.has(step)) {
+        continue;
+      }
+      calls.add(step);
+    }
+    joined.push(plain);
+    last = undefined;
+  }
+  return joined.filter((entry) => !((entry.kind === 'message' || entry.kind === 'thinking') && entry.text.trim() === ''));
+}
+
 /**
  * The transcript of the session `sessionId` of the CLI harness `harness`, started in the project
  * root `root`, as it stands on this machine under the home directory `home`: a Claude Code
- * session's (`claudeTranscriptFile`) or a Codex session's rollout file (`codexRolloutFile`);
- * undefined for any other harness or a transcript not standing.
+ * session's (`claudeTranscriptFile`), a Codex session's rollout file (`codexRolloutFile`), or the
+ * print the task run kept of an Antigravity session (`antigravityPrintFile`); undefined for any
+ * other harness or a transcript not standing.
  */
 export function sessionTranscriptFile(root: string, harness: string, sessionId: string, home = os.homedir()): string | undefined {
   if (harness === 'claude') {
@@ -467,17 +640,34 @@ export function sessionTranscriptFile(root: string, harness: string, sessionId: 
   if (harness === 'codex') {
     return codexRolloutFile(sessionId, home);
   }
+  if (harness === 'antigravity') {
+    return antigravityPrintFile(sessionId, home);
+  }
   return undefined;
 }
 
-/** The map from one record of the transcript of a session on `harness` to its entries: Codex's for a Codex session, Claude Code's otherwise. */
+/** The map from one record of the transcript of a session on `harness` to its entries: Codex's for a Codex session, Antigravity's for an Antigravity one, Claude Code's otherwise. */
 export function sessionEntries(harness: string): (record: unknown) => SessionEntry[] {
-  return harness === 'codex' ? codexEntries : claudeEntries;
+  return harness === 'codex' ? codexEntries : harness === 'antigravity' ? antigravityEntries : claudeEntries;
 }
 
-/** The entries the lines of `text`, a whole transcript, give in order, through `map`, a line that is not JSON passed over. */
-export function linesEntries(text: string, map: (record: unknown) => SessionEntry[] = claudeEntries): SessionEntry[] {
-  return text.split('\n').flatMap((line) => lineEntries(line, map));
+/** The join of the entries every record of a transcript of a session on `harness` gave: Antigravity's for an Antigravity session, the entries as they stand otherwise. */
+export function sessionJoin(harness: string): (entries: SessionEntry[]) => SessionEntry[] {
+  return harness === 'antigravity' ? antigravityJoin : keepEntries;
+}
+
+/** The entries as they stand, the join of a transcript whose records each give whole entries. */
+function keepEntries(entries: SessionEntry[]): SessionEntry[] {
+  return entries;
+}
+
+/** The entries the lines of `text`, a whole transcript, give in order, through `map`, then `join`, a line that is not JSON passed over. */
+export function linesEntries(
+  text: string,
+  map: (record: unknown) => SessionEntry[] = claudeEntries,
+  join: (entries: SessionEntry[]) => SessionEntry[] = keepEntries,
+): SessionEntry[] {
+  return join(text.split('\n').flatMap((line) => lineEntries(line, map)));
 }
 
 function lineEntries(line: string, map: (record: unknown) => SessionEntry[]): SessionEntry[] {
@@ -493,10 +683,10 @@ function lineEntries(line: string, map: (record: unknown) => SessionEntry[]): Se
 
 /**
  * An incremental reader of a transcript of one JSON record per line, `file`, each record mapped to
- * its entries by `map`: every `read` gives the entries of the whole file as it stands, reading only
- * the bytes written since the last read, keeping the entries of every line ended by its newline and
- * giving those of a last line not yet ended without keeping them, and reading afresh from the start
- * a file shorter than what was read.
+ * its entries by `map` and the whole file's entries joined by `join`: every `read` gives the entries
+ * of the whole file as it stands, reading only the bytes written since the last read, keeping the
+ * entries of every line ended by its newline and giving those of a last line not yet ended without
+ * keeping them, and reading afresh from the start a file shorter than what was read.
  */
 export class JsonLinesReader {
   private offset = 0;
@@ -506,6 +696,7 @@ export class JsonLinesReader {
   constructor(
     readonly file: string,
     private readonly map: (record: unknown) => SessionEntry[] = claudeEntries,
+    private readonly join: (entries: SessionEntry[]) => SessionEntry[] = keepEntries,
   ) {}
 
   read(): SessionRead {
@@ -540,7 +731,7 @@ export class JsonLinesReader {
         }
         this.rest = joined.subarray(start);
       }
-      return { state: 'read', entries: [...this.kept, ...lineEntries(this.rest.toString('utf8'), this.map)] };
+      return { state: 'read', entries: this.join([...this.kept, ...lineEntries(this.rest.toString('utf8'), this.map)]) };
     } catch (error) {
       return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
     }

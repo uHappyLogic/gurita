@@ -8,6 +8,10 @@ import {
   SHORTENED_CHARACTERS,
   SHORTENED_LINES,
   SessionEntry,
+  antigravityEntries,
+  antigravityJoin,
+  antigravityPrintFile,
+  antigravityPrintsDirectory,
   claudeEntries,
   claudeProjectName,
   claudeTranscriptFile,
@@ -15,12 +19,14 @@ import {
   codexRolloutFile,
   linesEntries,
   sessionEntries,
+  sessionJoin,
   sessionTranscriptFile,
   shorten,
 } from '../sessionTranscript';
-// The read of a task's session for its See thinking window: where a Claude Code session's transcript
-// and a Codex session's rollout file stand, and the entries a transcript in Claude Code's real form
-// and a rollout file in Codex's real form give, read whole and as they grow.
+// The read of a task's session for its See thinking window: where a Claude Code session's transcript,
+// a Codex session's rollout file, and the print the task run kept of an Antigravity session stand, and
+// the entries a transcript in Claude Code's real form, a rollout file in Codex's real form, and a kept
+// print in Antigravity's real `stream-json` form give, read whole and as they grow.
 
 /** A sample transcript in Claude Code's real form: a headless `complete-task` session, its bookkeeping records among its messages. */
 const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
@@ -270,9 +276,9 @@ test("a Codex session's rollout file is found by its thread id in the day direct
   }
   assert.strictEqual(codexRolloutFile(CODEX_THREAD, path.join(home, 'no-home')), undefined);
 
-  // The transcript of a session by its harness: a Codex session's rollout file, a Claude Code session's transcript, and none for Antigravity.
+  // The transcript of a session by its harness: a Codex session's rollout file, a Claude Code session's transcript, and no kept Antigravity print for it.
   assert.strictEqual(sessionTranscriptFile('/p', 'codex', CODEX_THREAD, home), file);
-  assert.strictEqual(sessionTranscriptFile('/p', 'antigravity', CODEX_THREAD, home), undefined);
+  assert.strictEqual(sessionTranscriptFile('/p', 'antigravity', CODEX_THREAD, home), undefined, 'a Codex rollout is no kept Antigravity print');
   assert.strictEqual(sessionTranscriptFile('/p', 'claude', CODEX_THREAD, home), undefined, 'a Codex rollout is no Claude Code transcript');
   assert.strictEqual(sessionEntries('codex'), codexEntries);
   assert.strictEqual(sessionEntries('claude'), claudeEntries);
@@ -290,4 +296,149 @@ test('a rollout file is read as it grows through the incremental reader in its o
   assert.strictEqual((reader.read() as { entries: SessionEntry[] }).entries.length, 6, 'a half-written record gives nothing');
   fs.appendFileSync(file, `${lines[12].slice(30)}\n${lines.slice(13).join('\n')}\n`);
   assert.deepStrictEqual(reader.read(), { state: 'read', entries: linesEntries(fs.readFileSync(CODEX_SAMPLE, 'utf8'), codexEntries) });
+});
+
+/**
+ * A sample of the print the task run keeps of an Antigravity session, in Antigravity's real
+ * `stream-json` form: a real headless `agy -p … --output-format stream-json` session on `agy` 1.5.18
+ * on this machine, its print followed by that of its headless resume by `--conversation`, as the
+ * retry's print is appended beneath the first session's, the directory it ran in replaced.
+ */
+const AGY_CONVERSATION = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
+const AGY_SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${AGY_CONVERSATION}.jsonl`);
+
+/** The command output each `run_command` result of the sample holds, beneath its two time lines. */
+function commandOutput(created: string, completed: string, code: number, output: string): string {
+  return `Created At: ${created}\nCompleted At: ${completed}\nCommand exited with code ${code}.\n\nCommand output:\n${output}`;
+}
+
+/** The entries the Antigravity sample gives, in its order. */
+const AGY_ENTRIES: SessionEntry[] = [
+  { kind: 'context', text: 'model: claude-opus-5-5\ncwd: /home/user/project', omitted: 0 },
+  { kind: 'toolCall', name: 'run_command', text: 'CommandLine: cat note.txt', omitted: 0 },
+  { kind: 'toolResult', text: commandOutput('2026-11-27T13:45:15+01:00', '2026-11-27T13:45:15+01:00', 0, 'hello file'), omitted: 0, error: false },
+  { kind: 'toolCall', name: 'run_command', text: 'CommandLine: cat missing.txt', omitted: 0 },
+  {
+    kind: 'toolResult',
+    text: commandOutput('2026-11-27T13:45:17+01:00', '2026-11-27T13:45:18+01:00', 1, 'cat: missing.txt: No such file or directory'),
+    omitted: 0,
+    error: false,
+  },
+  {
+    kind: 'message',
+    text:
+      '**19 × 21 is larger.**\n\n- 17 × 23 = (20 − 3)(20 + 3) = 400 − 9 = **391**\n- 19 × 21 = (20 − 1)(20 + 1) = 400 − 1 = **399**\n\n' +
+      'So 19 × 21 is bigger by 8. Both pairs average 20, and the pair whose numbers are closer together gives the larger product.\n\n' +
+      'Command results:\n- `cat note.txt` printed `hello file`.\n- `cat missing.txt` failed as expected (exit code 1): `No such file or directory`.\n\nTask completed.\n',
+  },
+  { kind: 'context', text: 'model: claude-opus-5-5\ncwd: /home/user/project', omitted: 0 },
+  { kind: 'toolCall', name: 'run_command', text: 'CommandLine: ls', omitted: 0 },
+  { kind: 'toolResult', text: commandOutput('2026-11-27T13:56:52+01:00', '2026-11-27T13:56:52+01:00', 0, 'note.txt'), omitted: 0, error: false },
+  { kind: 'message', text: 'Task completed.\n' },
+];
+
+/** One `step_update` event of an Antigravity print, as one line. */
+function agyStep(update: Record<string, unknown>): string {
+  return JSON.stringify({ event: 'step_update', step_update: { conversation_id: AGY_CONVERSATION, ...update } });
+}
+
+test("a kept print in Antigravity's real stream-json form gives the whole session in order: each print's opening context, the tool calls with their output, and each step's text deltas joined into one message, every other event passed over", () => {
+  const text = fs.readFileSync(AGY_SAMPLE, 'utf8');
+  const lines = text.split('\n').filter((line) => line !== '');
+  assert.strictEqual(lines.filter((line) => line.startsWith('{"event":"init"')).length, 2, "the sample holds the first session's print and its retry's");
+  assert.ok(lines.filter((line) => line.includes('"text_delta"')).length > 3, 'the sample prints its messages as deltas');
+  assert.deepStrictEqual(linesEntries(text, antigravityEntries, antigravityJoin), AGY_ENTRIES);
+  assert.ok(!linesEntries(text, antigravityEntries, antigravityJoin).some((entry) => entry.kind === 'prompt'), 'the print holds no prompt');
+});
+
+test("an Antigravity print's thinking deltas join into one thinking, a step's tool call is drawn once, a result's response stands in for a print with no delta, and an error the result or a step names is drawn as one", () => {
+  const init = JSON.stringify({ event: 'init', conversation_id: AGY_CONVERSATION, init: { model: 'gemini-3.8-flash-low', cwd: '/p' } });
+  const deltas = [
+    init,
+    agyStep({ step_index: 1, state: 'ACTIVE', step_type: 'agent_response', thinking_delta: 'Reading the ' }),
+    agyStep({ step_index: 1, state: 'ACTIVE', step_type: 'agent_response', thinking_delta: 'task list.' }),
+    agyStep({ step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'On it.' }),
+    agyStep({ step_index: 2, state: 'DONE', step_type: 'tool', tool_name: 'view_file', tool_info: { name: 'view_file', parameters: { AbsolutePath: '/p/a.md' }, output: 'text' } }),
+    agyStep({ step_index: 3, state: 'ACTIVE', step_type: 'agent_response', text_delta: ' ' }),
+    agyStep({ step_index: 4, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'Done.' }),
+  ].join('\n');
+  assert.deepStrictEqual(linesEntries(deltas, antigravityEntries, antigravityJoin), [
+    { kind: 'context', text: 'model: gemini-3.8-flash-low\ncwd: /p', omitted: 0 },
+    { kind: 'thinking', text: 'Reading the task list.' },
+    { kind: 'message', text: 'On it.' },
+    { kind: 'toolCall', name: 'view_file', text: 'AbsolutePath: /p/a.md', omitted: 0 },
+    { kind: 'toolResult', text: 'text', omitted: 0, error: false },
+    { kind: 'message', text: 'Done.' },
+  ], 'a tool step printed only once it is done still draws its call, and a message of white space alone is left out');
+
+  // A print whose responses were printed as no delta draws the result's response; one with deltas does not draw it twice.
+  const bare = [init, JSON.stringify({ event: 'result', result: { conversation_id: AGY_CONVERSATION, status: 'SUCCESS', response: 'Task completed.\n' } })].join('\n');
+  assert.deepStrictEqual(linesEntries(bare, antigravityEntries, antigravityJoin).slice(1), [{ kind: 'message', text: 'Task completed.\n' }]);
+  assert.strictEqual(linesEntries(fs.readFileSync(AGY_SAMPLE, 'utf8'), antigravityEntries, antigravityJoin).filter((entry) => entry.kind === 'message').length, 2);
+
+  // The result event of a real session `agy` 1.5.18 refused, its quota reached.
+  const refused = JSON.stringify({
+    event: 'result',
+    result: {
+      conversation_id: 'ef0b1cb7-e653-4eca-aea6-fb4403d98895',
+      status: 'ERROR',
+      response: '',
+      error: 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h52m56s.',
+      duration_seconds: 0,
+      num_turns: 1,
+      finished_reason: 'error',
+    },
+  });
+  assert.deepStrictEqual(antigravityJoin(antigravityEntries(JSON.parse(refused))), [
+    { kind: 'toolResult', text: 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 1h52m56s.', omitted: 0, error: true },
+  ]);
+  const failed = agyStep({ step_index: 5, state: 'DONE', step_type: 'tool', tool_info: { name: 'run_command', parameters: { CommandLine: 'x' }, error: { message: 'denied' } } });
+  assert.deepStrictEqual(antigravityJoin(antigravityEntries(JSON.parse(failed))), [
+    { kind: 'toolCall', name: 'run_command', text: 'CommandLine: x', omitted: 0 },
+    { kind: 'toolResult', text: 'denied', omitted: 0, error: true },
+  ]);
+  for (const record of [null, 'text', { event: 'step_update' }, { event: 'other' }, { event: 'step_update', step_update: { step_type: 'user_input', state: 'DONE' } }]) {
+    assert.deepStrictEqual(antigravityEntries(record), [], `${JSON.stringify(record)} gives nothing`);
+  }
+});
+
+test("an Antigravity session's transcript is the print the task run kept under the home directory, found by its conversation id alone", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-agy-home-'));
+  assert.strictEqual(antigravityPrintsDirectory(home), path.join(home, '.gurita', 'antigravity-prints'));
+  assert.strictEqual(antigravityPrintFile(AGY_CONVERSATION, home), undefined, 'no print kept yet');
+  fs.mkdirSync(antigravityPrintsDirectory(home), { recursive: true });
+  const file = path.join(antigravityPrintsDirectory(home), `${AGY_CONVERSATION}.jsonl`);
+  fs.copyFileSync(AGY_SAMPLE, file);
+  assert.strictEqual(antigravityPrintFile(AGY_CONVERSATION, home), file);
+  assert.strictEqual(sessionTranscriptFile('/any/root', 'antigravity', AGY_CONVERSATION, home), file, 'the project root plays no part');
+  assert.strictEqual(sessionTranscriptFile('/any/root', 'codex', AGY_CONVERSATION, home), undefined, 'a kept Antigravity print is no Codex rollout');
+  fs.mkdirSync(path.join(antigravityPrintsDirectory(home), 'c-dir.jsonl'));
+  fs.writeFileSync(path.join(antigravityPrintsDirectory(home), '.gurita-print-abc.jsonl'), '');
+  assert.strictEqual(antigravityPrintFile('c-dir', home), undefined, 'a directory is no print');
+  for (const id of ['', '../x', '.gurita-print-abc', 'a/b']) {
+    assert.strictEqual(antigravityPrintFile(id, home), undefined, `${JSON.stringify(id)} finds none`);
+  }
+  assert.strictEqual(sessionEntries('antigravity'), antigravityEntries);
+  assert.strictEqual(sessionJoin('antigravity'), antigravityJoin);
+  const entries: SessionEntry[] = [{ kind: 'message', text: 'a' }];
+  assert.strictEqual(sessionJoin('claude')(entries), entries, 'every other harness keeps its entries as they stand');
+  assert.strictEqual(sessionJoin('codex')(entries), entries);
+});
+
+test('a kept Antigravity print is read as it grows through the incremental reader, its deltas joined as they come and a half-written last event giving nothing until it is whole', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-agy-print-'));
+  const file = path.join(directory, `${AGY_CONVERSATION}.jsonl`);
+  const lines = fs.readFileSync(AGY_SAMPLE, 'utf8').split('\n').filter((line) => line !== '');
+  const reader = new JsonLinesReader(file, antigravityEntries, antigravityJoin);
+  // The first session's print up to its answer's first two deltas.
+  const upTo = lines.findIndex((line) => line.includes('failed as expected (e')) + 1;
+  fs.writeFileSync(file, `${lines.slice(0, upTo).join('\n')}\n`);
+  const first = reader.read() as { state: 'read'; entries: SessionEntry[] };
+  assert.deepStrictEqual(first.entries.map((entry) => entry.kind), ['context', 'toolCall', 'toolResult', 'toolCall', 'toolResult', 'message']);
+  assert.ok((first.entries[5] as { text: string }).text.endsWith('failed as expected (e'), 'the deltas so far, joined');
+  fs.appendFileSync(file, lines[upTo].slice(0, 30));
+  assert.deepStrictEqual(reader.read(), first, 'a half-written event gives nothing');
+  fs.appendFileSync(file, `${lines[upTo].slice(30)}\n${lines.slice(upTo + 1).join('\n')}\n`);
+  assert.deepStrictEqual(reader.read(), { state: 'read', entries: AGY_ENTRIES });
+  assert.deepStrictEqual(reader.read(), { state: 'read', entries: AGY_ENTRIES }, 'a read with nothing new joins the same entries again');
 });

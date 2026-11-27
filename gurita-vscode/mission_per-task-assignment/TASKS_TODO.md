@@ -1,7 +1,2 @@
 # TASKS TODO
 
-## Antigravity Sessions In The See Thinking Window
-
-Antigravity keeps a conversation as a SQLite database of undocumented binary blobs (`~/.gemini/antigravity-cli/conversations/<id>.db`), so an Antigravity task's session is read from the `stream-json` print the runner already tees: the task run keeps each Antigravity task's print, its one headless retry included, in a directory the extension names outside the project, where today it goes to a run-local file removed once the session ends, so it outlives the session and the run. A task whose remembered session ran on Antigravity then gets the same **See thinking** button and window the tasks `Task Run Reports Each Task's Session` and `See Thinking Window For Claude Code Sessions` give the other harnesses, drawn from the kept print's events in the window's one common form and redrawn as the file grows, the window saying that an interactive resume of the task, which is not teed, does not appear. It is verified by runner tests under `gurita-vscode/runner_tests/` that the print outlives the session, extension tests under `src/test/` over sample events in `agy`'s real `stream-json` form, and `gurita-vscode/USAGE.md` describing where the print is kept and what an Antigravity session shows.
-
----

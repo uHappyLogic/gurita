@@ -3,11 +3,11 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { codexEntries, linesEntries } from '../sessionTranscript';
+import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
 // A See thinking window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens for a task's session, the session its page's ready message is answered
-// with, read from a sample transcript in Claude Code's real form and from a sample rollout file in
-// Codex's real form, its redraw by itself whenever the transcript changes, its reveal, and the end of
+// with, read from a sample transcript in Claude Code's real form, from a sample rollout file in
+// Codex's real form, and from a sample kept print in Antigravity's real `stream-json` form, its redraw by itself whenever the transcript changes, its reveal, and the end of
 // its watch once it closes.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
@@ -200,6 +200,34 @@ test("a Codex session's See thinking window is answered with the session read fr
   const whole = (await postedBeyond(panel, 1)) as { read: { entries: { kind: string; text?: string }[] } };
   assert.deepStrictEqual(whole.read.entries, linesEntries(fs.readFileSync(sample, 'utf8'), codexEntries), 'the whole session once it is all written');
   assert.deepStrictEqual(whole.read.entries[whole.read.entries.length - 1], { kind: 'message', text: 'Task completed.' });
+  panel.dispose();
+  assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
+});
+
+test("an Antigravity session's See thinking window is answered with the session read from the print the task run kept in Antigravity's form, and redraws by itself as the print grows, its deltas joined", async () => {
+  const conversation = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
+  const sample = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${conversation}.jsonl`);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-agy-'));
+  const file = path.join(directory, `${conversation}.jsonl`);
+  const lines = fs.readFileSync(sample, 'utf8').split('\n').filter((line) => line !== '');
+  const firstPrint = lines.findIndex((line, index) => index > 0 && line.startsWith('{"event":"init"'));
+  fs.writeFileSync(file, `${lines.slice(0, firstPrint).join('\n')}\n`);
+  const source = { mission: 'pkg/mission_alpha/', title: 'Antigravity Task', harness: 'antigravity' as const, sessionId: conversation, file };
+  thinkingWindow.openThinkingWindow(context, source);
+  const panel = panels[panels.length - 1];
+  assert.strictEqual(panel.title, 'Thinking: Antigravity Task');
+  panel.receive?.({ type: 'ready' });
+  const first = panel.posted[0] as { session: unknown; read: { entries: { kind: string }[] } };
+  assert.deepStrictEqual(first.session, source);
+  const firstEntries = linesEntries(`${lines.slice(0, firstPrint).join('\n')}\n`, antigravityEntries, antigravityJoin);
+  assert.deepStrictEqual(first.read.entries, firstEntries, "the first session's print, in Antigravity's form");
+  assert.strictEqual(first.read.entries.filter((entry) => entry.kind === 'message').length, 1, "its answer's deltas joined into one message");
+
+  await watchStarted();
+  fs.appendFileSync(file, `${lines.slice(firstPrint).join('\n')}\n`);
+  const whole = (await postedBeyond(panel, 1)) as { read: { entries: { kind: string; text?: string }[] } };
+  assert.deepStrictEqual(whole.read.entries, linesEntries(fs.readFileSync(sample, 'utf8'), antigravityEntries, antigravityJoin), "the retry's print appended beneath it");
+  assert.deepStrictEqual(whole.read.entries[whole.read.entries.length - 1], { kind: 'message', text: 'Task completed.\n' });
   panel.dispose();
   assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
 });

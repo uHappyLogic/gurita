@@ -279,7 +279,7 @@ beneath it. No task completed
 yet shows "No task is completed.", and a read that fails shows "The completed tasks could not be
 read." with the tool's error line beneath it. They are read again with the mission's other facts,
 so a task completed while the window is open appears once its commit lands. A remaining or a
-completed task whose Claude Code or Codex session the extension remembers also carries a **See thinking**
+completed task whose session the extension remembers also carries a **See thinking**
 button, which opens that session in a window of its own (see Seeing a task's thinking below). Like the goal, they
 are hidden every time the page loads: they stay shown through every redraw while the page stays
 shown, but whether they are shown is not saved. The introduction shows the mission's title alone, the first `# ` heading of its
@@ -767,7 +767,9 @@ The extension remembers, for each task a task run has run, the session it ran in
 the id the session can be reopened by. Every task run the extension starts is handed
 `--session-file` with the path of a session file of its own, `sessions.json` in a fresh directory
 opening `gurita-sessions-` under the system's temporary directory, outside the project, just before
-its `--pause-file`. The file does not stand when the run starts.
+its `--pause-file`. The file does not stand when the run starts. Just before the session file, the
+run is handed `--print-dir ~/.gurita/antigravity-prints`, the folder in which the runner keeps each
+Antigravity task's headless print (see Seeing a task's thinking below).
 
 - **When a session is reported.** The runner writes the file each time a task's session id is known
   (see The task run below): on Claude Code as soon as it has chosen the UUID, before the session
@@ -783,7 +785,8 @@ its `--pause-file`. The file does not stand when the run starts.
   stopped run, or a paused one, keeps the session of its newest run in place of the earlier one.
   A headless retry and an interactive resume reopen the same session, so they change nothing.
 - **Nothing in the project.** Nothing is written into the project's tree for it, and no commit
-  carries it: no trailer is added to the task's `Task-completion:` commit.
+  carries it: no trailer is added to the task's `Task-completion:` commit. The kept Antigravity
+  prints stand under your home folder, outside every project.
 
 The session file's directory is taken away once the run's terminal closes. A session the runner
 could not write into its file is told in one line in the run's terminal and is not remembered; the
@@ -798,10 +801,10 @@ and did in it, while it runs or after it ended.
 - **Which tasks get it.** A remaining task gets the button, on a line of its own beneath its pick
   control, when a session is remembered for its title on the mission: the task in flight of a task
   run, or a task whose run stopped there. A completed task gets it beneath its **Open commit** link
-  when a session is remembered for its title. The session must have run on Claude Code or Codex. A
-  task with no remembered session gets none, and so does one whose session ran on Antigravity, for
-  now, or whose transcript does not stand on this machine, such as a session run on another
-  computer or a transcript its harness has since cleared away.
+  when a session is remembered for its title, on Claude Code, Codex, or Antigravity. A task with no
+  remembered session gets none, and so does one whose transcript does not stand on this machine,
+  such as a session run on another computer, a transcript its harness has since cleared away, or an
+  Antigravity print you have removed.
 - **Where the transcript is found.** A Claude Code session's transcript is
   `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the project root's path with every
   character that is not a letter or digit written as `-`, as Claude Code names it, so
@@ -809,7 +812,14 @@ and did in it, while it runs or after it ended.
   in every directory of `~/.claude/projects/`. A Codex session's transcript is its rollout file,
   `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<thread_id>.jsonl`, found by the session's
   `thread_id` alone: first in the folder of the day the id was made on and the days either side of
-  it, then in every day folder there. While a task run of the mission goes, the buttons are looked
+  it, then in every day folder there. Antigravity keeps its conversations in a database of its own
+  that nothing else can read, so an Antigravity session's transcript is the headless print the task
+  run kept of it: the runner tees each Antigravity task session's `stream-json` print, as it goes, to
+  `~/.gurita/antigravity-prints/<conversation_id>.jsonl` as well as to the terminal, under a name
+  opening `.gurita-print-` until the print's first event names the conversation, and appends the
+  print of the task's one headless retry beneath it. The print so outlives the session and the run.
+  Neither the runner nor the extension ever removes a kept print: remove that folder's files by hand
+  when you no longer want them, and their tasks lose their buttons. While a task run of the mission goes, the buttons are looked
   at again every second, so the task in flight gets its button as soon as its session is reported
   and its harness has written its transcript, which happens shortly after the session starts.
 - **The window.** A click opens the session in a window of its own in the editor area, its tab
@@ -839,6 +849,18 @@ and did in it, while it runs or after it ended.
   ran. **Result** is the tool's output, or **Error** where Codex marked the call unsuccessful.
   Codex's events repeating these, its token counts, and its other bookkeeping records are not
   shown.
+- **What an Antigravity session shows.** An Antigravity session is drawn in the same form from the
+  print the task run kept, and the window says beneath the session's facts that an interactive
+  resume of the task is not teed, so nothing of it appears: what you did with the task after the run
+  reopened it for you is not in the window. **Context** opens each print, the first session's and the
+  headless retry's, naming the model and the folder the session ran in. **Message** is each of the
+  model's answers, the pieces Antigravity prints as it writes one joined into one message.
+  **Tool call** is each step's call by its tool's name with its parameters, such as `run_command`
+  with its `CommandLine`, drawn once however many events the step prints. **Result** is the tool's
+  output, or **Error** where the session or a step reported an error, such as a quota reached.
+  The print holds no prompt, so none is shown, and **Thinking** only where Antigravity printed the
+  model's thinking, which it usually does not. Its other events, its step and token bookkeeping, are
+  not shown.
 - **Live.** The window redraws by itself whenever the transcript file changes, looking at it a few
   times a second, so the window of a task that is still running follows its session as it goes. It
   opens at the session's end, and while you stay scrolled to the end a redraw keeps you there, so
@@ -1929,7 +1951,7 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--print-dir <dir>] [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
@@ -2115,6 +2137,19 @@ taking the place of its earlier entry at the end. A headless retry and an intera
 the same session by the same id, so they add nothing, and a session that left no id is not written.
 A file that cannot be written is told in one line once the session has ended, and the run goes on.
 A run handed no `--session-file` writes nothing.
+
+To keep each Antigravity task's print beyond its session, hand `--print-dir` a folder outside the
+project, as the extension hands `~/.gurita/antigravity-prints` (see Seeing a task's thinking above);
+the runner makes the folder when it does not stand. Each Antigravity task session's print is
+appended there as the session goes, through the same `tee` that shows it in the terminal, to a
+fresh file opening `.gurita-print-`, renamed to `<conversation_id>.jsonl` as soon as the print's
+first event names the id, before the session file names the session, and the task's headless retry
+appends its print to that same file beneath it. An interactive resume is not teed, so nothing of
+it reaches the file. A session that left no id has its fresh file taken away; every other kept
+print stays, the runner removing none. A folder or file that cannot be written, or a file that
+cannot be renamed, is told in one line once the session has ended, and the run goes on without
+keeping that print. Claude Code and Codex keep their own transcripts, so nothing of theirs is
+written there, and a run handed no `--print-dir` keeps nothing.
 
 The run ends on `Loop finished: no task remains` once no heading is left; with
 `--close-when-finished` that finished run, and a run paused on request, exit without waiting for a

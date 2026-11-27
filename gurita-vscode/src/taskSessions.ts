@@ -11,8 +11,12 @@
 // started again after a stopped run keeps only its newest session, a later report replacing an
 // earlier one. Nothing is written for it into the project's tree, and no commit carries it. The
 // directory is taken away once the run's terminal closes (`remove`). A stored value is read entry by
-// entry, an entry not in form passed over. This module imports nothing from `vscode`: the extension
-// hands it its `workspaceState` as a `WorkspaceStorage`.
+// entry, an entry not in form passed over. Each task run is handed, too, as the runner `loop`'s
+// `--print-dir`, the directory the runner keeps every Antigravity task session's headless print in,
+// `~/.gurita/antigravity-prints/`, outside the project and the same for every run, so a print
+// outlives the session and the run (`withPrintDirectory`, `antigravityPrintsDirectory` in
+// `sessionTranscript.ts`); the extension never removes a print kept there. This module imports
+// nothing from `vscode`: the extension hands it its `workspaceState` as a `WorkspaceStorage`.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -25,6 +29,9 @@ export const SESSION_SIGNAL_PREFIX = 'gurita-sessions-';
 
 /** The runner `loop`'s option handing the path of the session file. */
 export const SESSION_FILE_OPTION = '--session-file';
+
+/** The runner `loop`'s option handing the directory Antigravity task sessions' prints are kept in. */
+export const PRINT_DIR_OPTION = '--print-dir';
 
 /** The `workspaceState` key the remembered task sessions are kept under. */
 export const TASK_SESSIONS_KEY = 'gurita.taskSessions';
@@ -77,6 +84,11 @@ export function sessionReport(prefix = SESSION_SIGNAL_PREFIX): SessionReport {
 /** The runner `loop`'s arguments `args` with `--session-file` naming `file` after them. */
 export function withSessionFile(args: readonly string[], file: string): string[] {
   return [...args, SESSION_FILE_OPTION, file];
+}
+
+/** The runner `loop`'s arguments `args` with `--print-dir` naming `directory` after them. */
+export function withPrintDirectory(args: readonly string[], directory: string): string[] {
+  return [...args, PRINT_DIR_OPTION, directory];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

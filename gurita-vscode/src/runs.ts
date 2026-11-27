@@ -21,7 +21,9 @@
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
 // the default on its command line and nothing in its environment, with `--pause-file` naming the
 // pause-request file of its own (`pause.ts`), made afresh for it outside the project and taken away
-// once its terminal closes, and `--session-file` before it naming a session file of its own
+// once its terminal closes, `--print-dir` before both naming the directory the runner keeps every
+// Antigravity task session's print in, `~/.gurita/antigravity-prints/`, the same for every run and
+// never taken away, and `--session-file` between them naming a session file of its own
 // (`taskSessions.ts`), made and taken away the same way, which the runner writes each time a task's
 // session id is known and the extension reads while the run goes and once more at that close, keeping
 // the latest session per mission path and task title in `workspaceState`. While a mission's held
@@ -80,7 +82,8 @@ import {
 import { buildLine, sessionEnvironment } from './placeholders';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
-import { SessionReport, readReportedSessions, rememberSessions, sessionReport, withSessionFile } from './taskSessions';
+import { antigravityPrintsDirectory } from './sessionTranscript';
+import { SessionReport, readReportedSessions, rememberSessions, sessionReport, withPrintDirectory, withSessionFile } from './taskSessions';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -474,8 +477,10 @@ export function startAssignRun(
  * taking the mission's note over from the run it follows, its terminal named after the action
  * `recipe`. Every assignment reaches the runner on its command line, so the terminal's environment
  * holds no value of the extension's and nothing the extension holds is read once it has started.
- * The runner is handed `--session-file` after `args`, naming the session file of a report made
- * afresh for the run (`sessionReport`), and then `--pause-file`, last, naming the file of a pause
+ * The runner is handed `--print-dir` after `args`, naming the directory Antigravity task sessions'
+ * prints are kept in (`antigravityPrintsDirectory`), which outlives the run, then `--session-file`,
+ * naming the session file of a report made afresh for the run (`sessionReport`), and then
+ * `--pause-file`, last, naming the file of a pause
  * request made afresh for the run (`pauseRequest`), each held as the run's until its terminal closes,
  * when its directory is taken away. The session file is read while the run goes, every
  * `FINISHED_POLL_MS`, and once more when the terminal closes, and each session it reports is
@@ -501,7 +506,7 @@ export function startTaskRun(
     report.remove();
     throw error;
   }
-  const handed = withPauseFile(withSessionFile(args, report.file), pause.file);
+  const handed = withPauseFile(withSessionFile(withPrintDirectory(args, antigravityPrintsDirectory()), report.file), pause.file);
   launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
     sessionReads.set(terminal, readSessions(context, mission, report));

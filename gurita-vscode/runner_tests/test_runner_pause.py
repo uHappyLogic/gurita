@@ -185,7 +185,7 @@ class Headless:
         self.sessions = list(sessions)
         self.calls = []
 
-    def __call__(self, line, values, run_dir):
+    def __call__(self, line, values, run_dir, kept=None):
         assert self.sessions, "the run started a headless session none was scripted for"
         scripted = self.sessions.pop(0)
         title = values["GURITA_TASK_TITLE"]

@@ -7,7 +7,7 @@ Stdlib only, Python 3.9 or later, shipped in the extension's package beside its 
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--close-when-finished]
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -77,7 +77,7 @@ and the re-read heading, and `GURITA_HARNESS`, `GURITA_MODEL`, `GURITA_EFFORT`, 
 a `GURITA_RESUME` the runner was started with is left out, since the session is no resume. The
 runner sets no limit on how long a session may run and waits on its shell for as long as it
 stands, watching nothing of its print meanwhile but, on Antigravity and Codex under
-`--session-file` below, its first event, for the id it names.
+`--session-file` below and on Antigravity under `--print-dir`, its first event, for the id it names.
 
 Each task session leaves an id it can be reopened by, which the run reports beneath the line its
 session ended on as `Task session id: ID`, or `none left`. On Claude Code the runner chooses the
@@ -215,6 +215,20 @@ known again taking the place of its earlier entry at the end; a headless retry a
 resume reopen the session by the same id, so they add nothing. A session that left no id is not
 written. A file that cannot be written is reported in one line once the session has ended, and the
 run goes on. With no `--session-file` nothing is written.
+
+`--print-dir DIR` hands the print directory, outside the project, in which each Antigravity task's
+headless print is kept, so that the print, Antigravity keeping its conversations in a form nothing
+else reads, outlives the session and the run. The runner makes DIR when it does not stand. Each
+Antigravity task session's `tee` appends its print to a file in DIR as well as to the run-local file:
+the first session's goes to a fresh file opening on a dot, `.gurita-print-*.jsonl`, renamed to
+`CONVERSATION_ID.jsonl` as soon as the print's first event names the id, the runner looking for it as
+it does for the session file, and before the session file names it, the `tee` writing on into the
+renamed file; the headless retry's print is appended to that same file beneath it. An interactive
+resume is not teed, so nothing of it reaches the file. A session that left no id has its fresh file
+taken away; every named file is left standing, the runner removing none. A directory or file that
+cannot be written, or a file that cannot be renamed, is reported in one line once the session has
+ended, and the run goes on without keeping that print. Claude Code and Codex keep their own
+transcripts, so nothing of theirs is written to DIR. With no `--print-dir` nothing is kept.
 
 With `--close-when-finished` a run that ends on `Loop finished: no task remains`, or paused on
 request, exits after its report without waiting, while a run that stopped (a task with no
@@ -414,6 +428,12 @@ SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
 ID_POLL_SECONDS = 0.2
 # The prefix of the file the session file is written beside before it is renamed over it.
 SESSION_FILE_PREFIX = ".gurita-sessions-"
+# An Antigravity task's kept print, in the print directory `--print-dir` names: the name it is teed
+# to until its first event names the conversation, opening on a dot, and the ending of the name it
+# then takes, `<conversation_id>.jsonl`, an id that is not one plain file name keeping none.
+KEPT_PRINT_PREFIX = ".gurita-print-"
+KEPT_PRINT_SUFFIX = ".jsonl"
+PLAIN_FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # The mark an entry of the assigning line's print opens with, the four fields its JSON object holds,
 # in the order the result file writes them, and the run-local file the line's own exit status is
 # recorded in.
@@ -544,6 +564,7 @@ def compose_script(
     fixed_lines: str,
     values: Optional[Dict[str, str]] = None,
     checked: bool = True,
+    kept: Optional[str] = None,
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
@@ -551,7 +572,8 @@ def compose_script(
     task's session, whose print the runner reads itself once the session has ended: its line is
     teed as a headless line whatever its text, a headless retry's line naming no skill, no check
     step follows it, and the line's exit status, that of its `tee`, is recorded in the run-local
-    status file instead, so the runner can tell a line an interrupt ended."""
+    status file instead, so the runner can tell a line an interrupt ended. With `kept`, a task
+    session's print is teed, appended, to that file as well, an Antigravity task's kept print."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
     line_status = shlex.quote(os.path.join(run_dir, LINE_STATUS_FILE))
@@ -567,7 +589,10 @@ def compose_script(
             output = shlex.quote(print_file(run_dir, number))
             parts.append("{")
             parts.append(line)
-            parts.append(f"}} | command tee {output}")
+            if kept is not None and not checked:
+                parts.append(f"}} | command tee -a {output} {shlex.quote(kept)}")
+            else:
+                parts.append(f"}} | command tee {output}")
             if checked:
                 parts.append(
                     f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
@@ -1150,17 +1175,17 @@ def ended_by_interrupt(status: int, line_status: Optional[str], caught: bool) ->
     return line_status is not None and line_status.strip() == str(INTERRUPTED_STATUS)
 
 
-def run_task_session(line: str, values: Dict[str, str], run_dir: str) -> SessionPrint:
+def run_task_session(line: str, values: Dict[str, str], run_dir: str, kept: Optional[str] = None) -> SessionPrint:
     """Run one task's headless line, its first session's or its headless retry's, in a fresh shell
     session holding `values` in its environment from its start, a `GURITA_RESUME` the runner was
     started with left out so the session holds one only when `values` gives it, as a retry's do,
-    its print teed unchanged to the terminal and to a file in `run_dir`, waiting on it with no
-    limit for as long as it stands; what the session left there, and whether an interrupt of the
-    run's terminal ended it."""
+    its print teed unchanged to the terminal and to a file in `run_dir`, and appended to `kept` as
+    well when given, waiting on it with no limit for as long as it stands; what the session left in
+    `run_dir`, and whether an interrupt of the run's terminal ended it."""
     environ = dict(os.environ)
     environ.pop(RESUME_VARIABLE, None)
     environ.update(values)
-    script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False)
+    script = compose_script([line], run_dir, FIXED_LINES_FILE, environ, checked=False, kept=kept)
     process = subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
     status, caught = wait_noting_interrupts(process)
     return SessionPrint(
@@ -1190,6 +1215,63 @@ class SessionFile:
             self.sessions = [each for each in self.sessions if each["title"] != title]
             self.sessions.append({"title": title, "harness": harness, "session_id": session_id})
             return write_whole(self.path, {"sessions": self.sessions}, SESSION_FILE_PREFIX, "The session file")
+
+
+class KeptPrints:
+    """The print directory a task run was handed with `--print-dir`, or none: each Antigravity task
+    session's headless print, its one headless retry's included, is teed there besides its run-local
+    file, so it outlives the session and the run, one file per session, `<conversation_id>.jsonl`.
+    The first session's print is teed to a fresh file opening on a dot, the id not yet known, and that
+    file is renamed to the id's name as soon as the print's first event names it, the `tee` writing
+    on into it; the retry's print is appended to the file of the id it reopens. The runner never
+    removes a kept print, but a fresh file whose session left no id is taken away, nothing being able
+    to find it. Each method that can fail gives back the one line reporting the failure, or None, and
+    the run goes on, the print then not kept."""
+
+    def __init__(self, directory: Optional[str]) -> None:
+        self.directory = directory
+
+    def start(self) -> Tuple[Optional[str], Optional[str]]:
+        """A fresh file, standing and empty, for the print of a session whose id is not yet known, the
+        directory made when it does not stand, and the line reporting a failure; no file and no failure
+        when no directory was handed."""
+        if self.directory is None:
+            return None, None
+        try:
+            os.makedirs(self.directory, exist_ok=True)
+            handle, path = tempfile.mkstemp(prefix=KEPT_PRINT_PREFIX, suffix=KEPT_PRINT_SUFFIX, dir=self.directory)
+            os.close(handle)
+        except OSError:
+            return None, f"The print directory {self.directory} could not be written, so this print is not kept."
+        return path, None
+
+    def path_of(self, session_id: str) -> Optional[str]:
+        """The kept print of the session `session_id`, None when no directory was handed or the id is
+        not one plain file name."""
+        if self.directory is None or PLAIN_FILE_NAME.fullmatch(session_id) is None:
+            return None
+        return os.path.join(self.directory, f"{session_id}{KEPT_PRINT_SUFFIX}")
+
+    def name(self, started: str, session_id: str) -> Optional[str]:
+        """Rename the fresh file `started` to the kept print of `session_id`; a file that cannot be so
+        named is taken away and the failure reported."""
+        named = self.path_of(session_id)
+        try:
+            if named is None:
+                raise OSError(session_id)
+            os.replace(started, named)
+        except OSError:
+            self.drop(started)
+            return f"The print of session {session_id} could not be kept in {self.directory}."
+        return None
+
+    @staticmethod
+    def drop(started: str) -> None:
+        """Take away the fresh file `started`, whose session left no id it could be named by."""
+        try:
+            os.remove(started)
+        except OSError:
+            pass
 
 
 def watch_printed_id(harness: str, output: str, found: Callable[[str], None]) -> Callable[[], None]:
@@ -1222,19 +1304,33 @@ def run_task(
     chosen: Assignment,
     fixed: Dict[str, str],
     sessions: Optional[SessionFile] = None,
+    prints: Optional[KeptPrints] = None,
 ) -> TaskEnd:
     """Run one task's headless session under its assignment, in a run directory of its own that is
     removed once the session has ended, and read what the session left. The session's id is reported
     to `sessions` as soon as it is known: on Claude Code when the runner has chosen it, before the
     session starts, and on Antigravity and Codex when the print's first event names it while the
-    session runs, or, read only once the session has ended, then. A session file that cannot be
-    written is reported in one line once the session has ended, and the run goes on."""
+    session runs, or, read only once the session has ended, then. An Antigravity session's print is
+    kept in the directory of `prints` as well, teed to a fresh file there that is renamed to the id's
+    name as soon as the id is known, before it is reported. A session file that cannot be written, or
+    a print that cannot be kept, is reported in one line once the session has ended, and the run goes
+    on."""
     sessions = sessions if sessions is not None else SessionFile(None)
+    prints = prints if prints is not None else KeptPrints(None)
     failures: List[str] = []
     reported: List[str] = []
+    started: Optional[str] = None
+    if chosen.harness == ANTIGRAVITY:
+        started, failure = prints.start()
+        if failure is not None:
+            failures.append(failure)
 
     def found(session_id: str) -> None:
         reported.append(session_id)
+        if started is not None:
+            failure = prints.name(started, session_id)
+            if failure is not None:
+                failures.append(failure)
         failure = sessions.report(title, chosen.harness, session_id)
         if failure is not None:
             failures.append(failure)
@@ -1247,10 +1343,10 @@ def run_task(
     run_dir = tempfile.mkdtemp(prefix="gurita-task-")
     try:
         line = task_line(chosen, chosen_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
-        watching = chosen_id is None and sessions.path is not None
+        watching = chosen_id is None and (sessions.path is not None or started is not None)
         stop = watch_printed_id(chosen.harness, print_file(run_dir, 1), found) if watching else None
         try:
-            left = run_task_session(line, session_values(mission, title, chosen), run_dir)
+            left = run_task_session(line, session_values(mission, title, chosen), run_dir, started)
         finally:
             if stop is not None:
                 stop()
@@ -1259,6 +1355,8 @@ def run_task(
     end = read_task_end(chosen.harness, left, chosen_id, fixed)
     if not reported and end.session_id is not None:
         found(end.session_id)
+    elif not reported and started is not None:
+        prints.drop(started)
     say(failures)
     return end
 
@@ -1275,20 +1373,29 @@ def retry_report(left: SessionPrint, read: Optional[str]) -> List[str]:
     return [f"Headless retry ended early, its shell exiting with status {left.status}"]
 
 
-def retry_task(mission: str, title: str, chosen: Assignment, session_id: str, fixed: Dict[str, str]) -> TaskEnd:
+def retry_task(
+    mission: str,
+    title: str,
+    chosen: Assignment,
+    session_id: str,
+    fixed: Dict[str, str],
+    prints: Optional[KeptPrints] = None,
+) -> TaskEnd:
     """Resume once headless a stopped task's session that ended on no fixed line, right away, by the id
     it left and under the same harness, model, and effort, in a fresh shell session started as the
     task's first one is, in a run directory of its own removed once the session has ended, its
     environment holding the task's record with the resume marked as headless; and read what it left
-    as the first session's print is read. The session it reopened keeps `session_id`, whatever id its
-    print names, so a retry that failed at run time and named none can still be reopened for the
-    person."""
+    as the first session's print is read. An Antigravity retry's print is appended to the kept print
+    of `session_id` in the directory of `prints`, beneath the first session's. The session it reopened
+    keeps `session_id`, whatever id its print names, so a retry that failed at run time and named none
+    can still be reopened for the person."""
     values = session_values(mission, title, chosen)
     values[RESUME_VARIABLE] = BY_HEADLESS
+    kept = prints.path_of(session_id) if prints is not None and chosen.harness == ANTIGRAVITY else None
     run_dir = tempfile.mkdtemp(prefix="gurita-retry-")
     try:
         line = retry_line(chosen, session_id, os.path.join(run_dir, LAST_MESSAGE_FILE))
-        left = run_task_session(line, values, run_dir)
+        left = run_task_session(line, values, run_dir, kept)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     message = session_message(chosen.harness, left)
@@ -1623,11 +1730,13 @@ def run_loop(
     notices: Optional[List[str]] = None,
     pause_file: Optional[str] = None,
     session_file: Optional[str] = None,
+    print_dir: Optional[str] = None,
 ) -> int:
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
     fixed = read_fixed_lines(FIXED_LINES_FILE)
     sessions = SessionFile(session_file)
+    prints = KeptPrints(print_dir)
     completed = 0
     finished = False
     paused = False
@@ -1652,7 +1761,7 @@ def run_loop(
             ending = [f"Loop stopped before running task: {title}", "It has no assignment."]
             break
         reached = current_head()
-        end = run_task(mission, title, chosen, fixed, sessions)
+        end = run_task(mission, title, chosen, fixed, sessions, prints)
         say(end.printed)
         if not end.completed and end.session_id is None:
             ending = [
@@ -1663,7 +1772,7 @@ def run_loop(
             break
         if not end.completed and not end.interrupted and not end.on_fixed_line:
             say(retry_notice(end.session_id))
-            end = retry_task(mission, title, chosen, end.session_id, fixed)
+            end = retry_task(mission, title, chosen, end.session_id, fixed, prints)
             say(end.printed)
         if not end.completed:
             if end.interrupted:
@@ -2049,7 +2158,9 @@ def build_parser() -> argparse.ArgumentParser:
         "with no assignment, and end when no heading remains. With --pause-file, end paused, "
         "before a task, when that file stands as the run is about to start the task, once the "
         "task before it has fully ended, its retry and its resume included. With --session-file, "
-        "write each task's title, harness, and session id into that file as soon as the id is known.",
+        "write each task's title, harness, and session id into that file as soon as the id is known. "
+        "With --print-dir, keep each Antigravity task's headless print, its retry's included, in "
+        "that directory.",
     )
     loop.add_argument("--mission", required=True, metavar="PATH", help="the mission directory")
     loop.add_argument(
@@ -2095,6 +2206,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="the session file: written whole afresh each time a task's session id is known, on "
         "Claude Code when the runner chooses it and on Antigravity and Codex when the print's first "
         "event names it, holding each task's title, harness, and session id reported so far",
+    )
+    loop.add_argument(
+        "--print-dir",
+        metavar="DIR",
+        help="the print directory: each Antigravity task session's stream-json print, its headless "
+        "retry's appended, is teed there too, as CONVERSATION_ID.jsonl, so it outlives the session "
+        "and the run; made when it does not stand",
     )
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
@@ -2169,6 +2287,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.notices,
                 args.pause_file,
                 args.session_file,
+                args.print_dir,
             )
         if args.command == "assign":
             return run_assign(

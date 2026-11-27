@@ -3,12 +3,12 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
-import { codexEntries, linesEntries } from '../sessionTranscript';
+import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
 
 // A See thinking window's page script, compiled as the window loads it after the text renderer, run
 // against the small stand-in for the DOM in `fakePage.ts`, drawing the session read from a sample
-// transcript in Claude Code's real form and from a sample rollout file in Codex's real form, so the
-// drawn page can be walked.
+// transcript in Claude Code's real form, from a sample rollout file in Codex's real form, and from a
+// sample kept print in Antigravity's real `stream-json` form, so the drawn page can be walked.
 
 /** The sample transcript in Claude Code's real form. */
 const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
@@ -98,6 +98,31 @@ test("a Codex session's page draws the harness's name and the rollout file, then
   assert.ok(!labels.includes('Error'), 'no output of the sample is marked unsuccessful');
   assert.ok(!entries.some((entry) => text(entry) === 'ThinkingIts text is not kept in the transcript.'), 'a reasoning item stored encrypted is not drawn at all');
   assert.strictEqual(text(entries[entries.length - 1].children[1]), 'Task completed.');
+});
+
+test("an Antigravity session's page draws the harness's name and the kept print, the line saying an interactive resume of the task does not appear, then its session in the window's one common form", () => {
+  const conversation = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
+  const sample = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${conversation}.jsonl`);
+  const session = { ...SESSION, harness: 'antigravity', sessionId: conversation, file: `/home/user/.gurita/antigravity-prints/${conversation}.jsonl` };
+  const page = loadScript('thinking.js');
+  page.send({ type: 'thinking', session, read: { state: 'read', entries: linesEntries(fs.readFileSync(sample, 'utf8'), antigravityEntries, antigravityJoin) } });
+  assert.strictEqual(text(parts(page, 'thinking-facts')[0]), `Antigravity · session ${conversation} · ${session.file}`);
+  assert.deepStrictEqual(parts(page, 'thinking-note').map(text), [
+    'This is the headless print the task run kept. An interactive resume of the task is not teed, so it does not appear here.',
+  ]);
+  const entries = parts(page, 'entry');
+  assert.deepStrictEqual(
+    entries.map((entry) => text(entry.children[0])),
+    ['Context', 'Tool call run_command', 'Result', 'Tool call run_command', 'Result', 'Message', 'Context', 'Tool call run_command', 'Result', 'Message'],
+  );
+  // The joined message through the text renderer: its bold, its list, and its code.
+  const message = entries[5].children[1] as FakeElement;
+  assert.ok(message.all().some((each) => each.tagName === 'ul'), 'its list shows as one');
+  assert.ok(message.all().some((each) => each.tagName === 'code' && each.textContent === 'cat note.txt'));
+  assert.strictEqual(text(entries[entries.length - 1].children[1]), 'Task completed.');
+  // A Claude Code or Codex session's page draws no such line.
+  page.send(answer());
+  assert.deepStrictEqual(parts(page, 'thinking-note'), []);
 });
 
 test("each answer redraws the whole session, a session holding nothing yet draws the line saying so, and a transcript that could not be read its failure line with the cause", () => {

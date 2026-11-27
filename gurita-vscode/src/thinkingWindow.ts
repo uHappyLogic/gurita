@@ -6,8 +6,8 @@
 // text renderer and then its page script (`src/webview/thinking.ts`), which posts a ready message on
 // every load; the extension answers each one with the whole session as its transcript stands, read
 // through the window's own incremental reader (`JsonLinesReader` in `sessionTranscript.ts`), which
-// reads the transcript in its harness's form, a Claude Code transcript or a Codex rollout file
-// (`sessionEntries`), in the window's one common form, with the task's title, its mission, the session's harness and id, and
+// reads the transcript in its harness's form, a Claude Code transcript, a Codex rollout file, or
+// the print the task run kept of an Antigravity session (`sessionEntries`, `sessionJoin`), in the window's one common form, with the task's title, its mission, the session's harness and id, and
 // the transcript's path. The window redraws by itself whenever the transcript changes: the file is
 // watched by its size and modification time every `TRANSCRIPT_WATCH_MS` from the window's opening
 // until it closes, and each change posts the session afresh, so the window of a task still running
@@ -19,7 +19,7 @@ import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import type { CliHarnessKey } from './harnessCheck';
 import { pageShell, webviewOptions } from './pane';
-import { JsonLinesReader, SessionRead, sessionEntries } from './sessionTranscript';
+import { JsonLinesReader, SessionRead, sessionEntries, sessionJoin } from './sessionTranscript';
 
 /** The view type of every See thinking window. */
 export const THINKING_VIEW_TYPE = 'gurita.thinking';
@@ -83,7 +83,7 @@ export function openThinkingWindow(context: vscode.ExtensionContext, source: Thi
   }
   const title = `${THINKING_TITLE_PREFIX}${source.title}`;
   const panel = vscode.window.createWebviewPanel(THINKING_VIEW_TYPE, title, vscode.ViewColumn.Active, webviewOptions(context));
-  const win: ThinkingWindow = { panel, source: { ...source }, reader: new JsonLinesReader(source.file, sessionEntries(source.harness)) };
+  const win: ThinkingWindow = { panel, source: { ...source }, reader: new JsonLinesReader(source.file, sessionEntries(source.harness), sessionJoin(source.harness)) };
   windows.set(source.file, win);
   // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor, as
   // the mission windows' is.

@@ -208,7 +208,7 @@ class Sessions:
         self.prints = prints or {}
         self.calls = []
 
-    def __call__(self, line, values, run_dir):
+    def __call__(self, line, values, run_dir, kept=None):
         assert os.path.isdir(run_dir)
         self.calls.append((line.replace(run_dir, RUN_DIR), values, run_dir))
         completed = self.results.pop(0)
@@ -618,7 +618,7 @@ def test_the_top_heading_is_re_read_before_each_task(runner, capsys, monkeypatch
     (mission / "TASKS_TODO.md").write_text(task_list("Write the README", "Add the Parser"), encoding="utf-8")
     sessions = Sessions(runner, mission, [True, False])
 
-    def reorder_then_complete(line, values, run_dir):
+    def reorder_then_complete(line, values, run_dir, kept=None):
         result = sessions(line, values, run_dir)
         if len(sessions.calls) == 1:
             path = mission / "TASKS_TODO.md"
@@ -911,7 +911,7 @@ def test_each_session_runs_in_a_run_directory_of_its_own_removed_once_it_ended(r
     seen = []
     sessions = Sessions(runner, mission, [True, True])
 
-    def session(line, values, run_dir):
+    def session(line, values, run_dir, kept=None):
         seen.append((line, run_dir))
         return sessions(line, values, run_dir)
 

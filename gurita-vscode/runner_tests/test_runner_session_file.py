@@ -138,7 +138,7 @@ class Sessions:
         self.while_running = []
         self.lines = []
 
-    def __call__(self, line, values, run_dir):
+    def __call__(self, line, values, run_dir, kept=None):
         self.lines.append(line)
         self.at_start.append(read_sessions(self.session_file))
         left, completes, first, waited_id = self.script.pop(0)

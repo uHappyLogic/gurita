@@ -319,7 +319,7 @@ class Headless:
         self.run_dirs = []
         self.firsts = 0
 
-    def __call__(self, line, values, run_dir):
+    def __call__(self, line, values, run_dir, kept=None):
         assert os.path.isdir(run_dir)
         self.calls.append((line, values))
         self.run_dirs.append(run_dir)

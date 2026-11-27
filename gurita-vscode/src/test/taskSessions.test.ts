@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  PRINT_DIR_OPTION,
   SESSION_FILE_OPTION,
   SESSION_SIGNAL_PREFIX,
   TASK_SESSIONS_KEY,
@@ -13,13 +14,16 @@ import {
   sessionReport,
   storedTaskSessions,
   taskSession,
+  withPrintDirectory,
   withReportedSessions,
   withSessionFile,
 } from '../taskSessions';
+import { antigravityPrintsDirectory } from '../sessionTranscript';
 
 // The sessions of the task run's tasks: the session file the runner `loop` is handed as
-// `--session-file` and writes each time a task's session id is known, and the store in
-// `workspaceState` keeping the latest session per mission path and task title.
+// `--session-file` and writes each time a task's session id is known, the print directory it is
+// handed as `--print-dir`, and the store in `workspaceState` keeping the latest session per mission
+// path and task title.
 
 const MISSION = 'pkg/mission_alpha/';
 
@@ -73,6 +77,14 @@ test("the runner loop's arguments carry --session-file naming the file after the
   assert.strictEqual(SESSION_FILE_OPTION, '--session-file');
   const args = ['loop', '--mission', MISSION, '--default', 'claude', 'opus', 'high'];
   assert.deepStrictEqual(withSessionFile(args, '/tmp/gurita-sessions-x/sessions.json'), [...args, '--session-file', '/tmp/gurita-sessions-x/sessions.json']);
+});
+
+test("the runner loop's arguments carry --print-dir naming the directory Antigravity prints are kept in, under the home directory, outside the project", () => {
+  assert.strictEqual(PRINT_DIR_OPTION, '--print-dir');
+  const args = ['loop', '--mission', MISSION, '--default', 'claude', 'opus', 'high'];
+  assert.deepStrictEqual(withPrintDirectory(args, '/home/user/.gurita/antigravity-prints'), [...args, '--print-dir', '/home/user/.gurita/antigravity-prints']);
+  assert.strictEqual(antigravityPrintsDirectory('/home/user'), path.join('/home/user', '.gurita', 'antigravity-prints'));
+  assert.strictEqual(antigravityPrintsDirectory(), path.join(os.homedir(), '.gurita', 'antigravity-prints'));
 });
 
 test("a session file's entries are read in order, each one not in form passed over, and text that is not the file's object holds none", () => {

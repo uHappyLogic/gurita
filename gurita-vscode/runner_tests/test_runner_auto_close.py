@@ -113,7 +113,7 @@ def sessions(runner, monkeypatch, mission, results):
     left at once with no commit made, and the runner's git reads read nothing."""
     results = list(results)
 
-    def session(line, values, run_dir):
+    def session(line, values, run_dir, kept=None):
         completed = results.pop(0)
         if completed:
             path = mission / "TASKS_TODO.md"

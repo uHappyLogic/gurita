@@ -23,8 +23,8 @@
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
 // answer did not post for the window's mission opening nothing; the titles of the remaining and
 // completed tasks whose rows draw a See thinking button, each a task with a session remembered for
-// its title on the mission (`taskSessions.ts`) that ran on Claude Code or Codex and whose transcript,
-// a Codex session's its rollout file, stands on this machine (`thinkingSources`), a click opening that session's See thinking window
+// its title on the mission (`taskSessions.ts`) whose transcript, a Codex session's its rollout file
+// and an Antigravity session's the print the task run kept, stands on this machine (`thinkingSources`), a click opening that session's See thinking window
 // (`thinkingWindow.ts`) whether or not a run is going, a title the latest answer drew no button for
 // opening nothing, and, while the mission's run is going, the buttons looked at afresh every
 // `THINKING_POLL_MS`, so the task in flight gets its button once its session is reported and its
@@ -1685,10 +1685,10 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
  * The session each task of the mission at `mission`, in the project at `root`, opens from its See
  * thinking button, by the task's title, the remaining tasks `tasks` holds in the task list's order
  * and then the completed tasks `completed` holds, each title once: a task whose title has a session
- * remembered in `sessions` on the mission, on Claude Code or Codex, whose transcript, a Codex
- * session's its rollout file, stands on this machine (`sessionTranscriptFile`). A task with no
- * remembered session, a session on another harness, or no transcript standing opens none, and a
- * part that did not read gives none.
+ * remembered in `sessions` on the mission whose transcript, a Codex session's its rollout file and an
+ * Antigravity session's the print the task run kept, stands on this machine
+ * (`sessionTranscriptFile`). A task with no remembered session or no transcript standing opens none,
+ * and a part that did not read gives none.
  */
 export function thinkingSources(sessions: TaskSessions, root: string, mission: string, tasks: TaskPart, completed: CompletedRead | undefined): Map<string, ThinkingSource> {
   const titles = [
@@ -2739,7 +2739,8 @@ function nonce(): string {
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
  * draws one. A task's See thinking button stands on a line of its own beneath its heading. A See
  * thinking window sets the task's title as a heading with the session's harness, id, and transcript
- * path beneath it, and the session's entries one beneath the other, each with a line down its left
+ * path beneath it, an Antigravity session's line saying its interactive resume does not appear muted and in italics beneath
+ * that, and the session's entries one beneath the other, each with a line down its left
  * edge, its label above it, the thinking muted and in italics, a message's line in the link colour,
  * an error's in the error colour, and context, a tool call, or a result as wrapping preformatted text
  * in the editor's font, the line saying what was left out of it muted beneath it. On a question card,
@@ -2883,6 +2884,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .finished-summary .summary-text p, .finished-summary .summary-text ul { margin: 0.3em 0; }
   .thinking-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
   .thinking-facts { margin: 0 0 1em; opacity: 0.85; overflow-wrap: anywhere; }
+  .thinking-note { margin: -0.6em 0 1em; font-style: italic; opacity: 0.85; }
   .entries { list-style: none; margin: 0; padding: 0; }
   .entries .entry { margin: 0 0 0.8em; padding-left: 0.8em; border-left: 2px solid var(--vscode-panel-border); }
   .entries .entry-label { margin: 0 0 0.2em; font-weight: 600; font-size: 0.9em; opacity: 0.85; }

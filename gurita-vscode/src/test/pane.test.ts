@@ -10,7 +10,7 @@ import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignP
 import { AUTO_ASSIGN_SKIPPED, NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
 import { buildLine } from '../placeholders';
 import { TASK_SESSIONS_KEY, storedTaskSessions, taskSession } from '../taskSessions';
-import { codexEntries, linesEntries } from '../sessionTranscript';
+import { antigravityEntries, antigravityJoin, antigravityPrintsDirectory, codexEntries, linesEntries } from '../sessionTranscript';
 import { parseShippedRecipes } from '../recipes';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
@@ -520,10 +520,12 @@ function close(viewType: string): void {
 }
 
 /**
- * A task run's runner arguments `args` without the `--session-file` and the `--pause-file` it is
- * handed last, in that order, asserting each option names a file of the run's own, `sessions.json`
- * in a directory opening `gurita-sessions-` and `pause` in one opening `gurita-pause-`, each under
- * the system's temporary directory, outside the project, and neither standing as the run starts.
+ * A task run's runner arguments `args` without the `--print-dir`, the `--session-file`, and the
+ * `--pause-file` it is handed last, in that order, asserting the first names the directory Antigravity
+ * task sessions' prints are kept in, `~/.gurita/antigravity-prints`, outside the project, and each
+ * other a file of the run's own, `sessions.json` in a directory opening `gurita-sessions-` and `pause`
+ * in one opening `gurita-pause-`, each under the system's temporary directory, outside the project,
+ * and neither standing as the run starts.
  */
 function withoutPauseFile(args: readonly string[]): string[] {
   assert.strictEqual(args[args.length - 2], '--pause-file', 'the task run is handed its pause-request file last');
@@ -538,7 +540,9 @@ function withoutPauseFile(args: readonly string[]): string[] {
   assert.ok(path.basename(path.dirname(sessions)).startsWith('gurita-sessions-'), `${sessions} stands in a directory of its own`);
   assert.strictEqual(path.dirname(path.dirname(sessions)), os.tmpdir(), `${sessions} stands under the temporary directory`);
   assert.strictEqual(fs.existsSync(sessions), false, 'no session is reported as the run starts');
-  return args.slice(0, -4);
+  assert.strictEqual(args[args.length - 6], '--print-dir', 'the task run is handed its print directory just before the session file');
+  assert.strictEqual(args[args.length - 5], antigravityPrintsDirectory(), 'the prints are kept under the home directory, the same for every run');
+  return args.slice(0, -6);
 }
 
 function git(cwd: string, ...args: string[]): void {
@@ -3852,6 +3856,108 @@ test("a mission's page is posted a See thinking button for each task with a sess
     for (const listener of [...closeListeners]) {
       listener(run);
     }
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
+const AGY_THINKING_MISSION = 'pkg/mission_thinking_antigravity/';
+
+/** The conversation id of the sample kept print in Antigravity's real `stream-json` form, and the file. */
+const SAMPLE_CONVERSATION = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
+const SAMPLE_AGY_PRINT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${SAMPLE_CONVERSATION}.jsonl`);
+
+test("a mission's page is posted a See thinking button for each task with a session remembered on Antigravity whose print the task run kept stands on this machine, a click opening the session's window read from that print in Antigravity's form, and the Antigravity task in flight getting its button once its print is kept in the directory the run was handed", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(AGY_THINKING_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    const remaining = { 'Antigravity Task': 'One.', 'Missing Print': 'Two.', 'Antigravity Live': 'Three.' };
+    writeTasks(root, AGY_THINKING_MISSION, { 'Done Antigravity': 'Done.', ...remaining });
+    writeTasks(root, AGY_THINKING_MISSION, remaining);
+    fs.appendFileSync(path.join(root, AGY_THINKING_MISSION, 'requirements.md'), '\n');
+    git(root, 'commit', '-q', '-am', 'Task-completion: Done Antigravity\n\n- A criterion');
+    // The prints the task run kept, under the home directory, outside the project.
+    const prints = path.join(fakeHome, '.gurita', 'antigravity-prints');
+    fs.mkdirSync(prints, { recursive: true });
+    const kept = path.join(prints, `${SAMPLE_CONVERSATION}.jsonl`);
+    fs.copyFileSync(SAMPLE_AGY_PRINT, kept);
+    fs.copyFileSync(SAMPLE_AGY_PRINT, path.join(prints, 'conversation-done.jsonl'));
+    // A print still under the fresh name it takes before its id is known finds nothing.
+    fs.copyFileSync(SAMPLE_AGY_PRINT, path.join(prints, '.gurita-print-x1.jsonl'));
+    await context.workspaceState.update(TASK_SESSIONS_KEY, {
+      [AGY_THINKING_MISSION]: {
+        'Antigravity Task': { harness: 'antigravity', sessionId: SAMPLE_CONVERSATION },
+        'Missing Print': { harness: 'antigravity', sessionId: '.gurita-print-x1' },
+        'Done Antigravity': { harness: 'antigravity', sessionId: 'conversation-done' },
+      },
+    });
+    const page = await pageAfter({ type: 'refresh' }, AGY_THINKING_MISSION);
+    assert.deepStrictEqual(page.thinking, ['Antigravity Task', 'Done Antigravity'], 'an Antigravity task whose kept print stands, remaining or completed, and no other');
+
+    const count = panels.length;
+    sendFrom(AGY_THINKING_MISSION, { type: 'seeThinking', mission: AGY_THINKING_MISSION, title: 'Antigravity Task' });
+    assert.strictEqual(panels.length, count + 1, 'the click opens one window');
+    const opened = panels[panels.length - 1];
+    assert.strictEqual(opened.title, 'Thinking: Antigravity Task');
+    opened.receive?.({ type: 'ready' });
+    const answered = opened.posts.find((message) => message.type === 'thinking') as { session: Record<string, unknown>; read: { state: string; entries: { kind: string; text?: string }[] } };
+    assert.deepStrictEqual(answered.session, { mission: AGY_THINKING_MISSION, title: 'Antigravity Task', harness: 'antigravity', sessionId: SAMPLE_CONVERSATION, file: kept });
+    assert.strictEqual(answered.read.state, 'read');
+    assert.deepStrictEqual(answered.read.entries, linesEntries(fs.readFileSync(SAMPLE_AGY_PRINT, 'utf8'), antigravityEntries, antigravityJoin), "the session read in Antigravity's form");
+    assert.deepStrictEqual(answered.read.entries[answered.read.entries.length - 1], { kind: 'message', text: 'Task completed.\n' });
+    const before = panels.length;
+    for (const title of ['Missing Print', 'Antigravity Live']) {
+      sendFrom(AGY_THINKING_MISSION, { type: 'seeThinking', mission: AGY_THINKING_MISSION, title });
+    }
+    assert.strictEqual(panels.length, before, 'a title the page drew no button for opens nothing');
+    for (const each of panels.slice(count)) {
+      each.dispose?.();
+    }
+
+    // The task run's Antigravity task in flight: reported before its print is kept, it gets its button once the print stands in the directory the run was handed.
+    const run = (() => {
+      const created0 = created.length;
+      send({ type: 'runRecipe', mission: AGY_THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
+      return created[created.length - 1];
+    })();
+    withoutPauseFile(run.args);
+    const handedPrints = run.args[run.args.length - 5];
+    assert.strictEqual(handedPrints, prints, 'the run keeps its prints where the buttons look for them');
+    const sessionFile = run.args[run.args.length - 3];
+    pane.postRunning();
+    fs.writeFileSync(sessionFile, sessionFileText([['Antigravity Live', 'antigravity', 'conversation-live']]));
+    await untilStored(() => taskSession(storedTaskSessions(context.workspaceState), AGY_THINKING_MISSION, 'Antigravity Live')?.sessionId === 'conversation-live', 'the session is remembered');
+    const from = windowOf.get(AGY_THINKING_MISSION)?.posts.length ?? 0;
+    await new Promise((resolve) => setTimeout(resolve, pane.THINKING_POLL_MS * 1.5));
+    const latest = windowOf
+      .get(AGY_THINKING_MISSION)
+      ?.posts.filter((message) => message.type === 'page')
+      .map((message) => (message.mission as { thinking: string[] }).thinking)
+      .pop();
+    assert.ok(!(latest ?? []).includes('Antigravity Live'), 'no button while its print is not kept');
+    fs.writeFileSync(path.join(handedPrints, 'conversation-live.jsonl'), fs.readFileSync(SAMPLE_AGY_PRINT, 'utf8').split('\n').slice(0, 3).join('\n'));
+    const live = await pageWhere(AGY_THINKING_MISSION, from, (each) => (each.thinking as string[]).includes('Antigravity Live'));
+    assert.deepStrictEqual(live.thinking, ['Antigravity Task', 'Antigravity Live', 'Done Antigravity']);
+    for (const listener of [...closeListeners]) {
+      listener(run);
+    }
+    assert.ok(fs.existsSync(path.join(handedPrints, 'conversation-live.jsonl')), "the kept print outlives the run's close");
     assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
   } finally {
     process.env.HOME = home;
