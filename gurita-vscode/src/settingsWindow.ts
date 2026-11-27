@@ -190,7 +190,7 @@ import {
 import { autoCloseFinishedRuns, runnerFile } from './runs';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
-import { assignmentsChanged, desktopOfferedHere, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
+import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
 import {
   CLAUDE_SCOPES,
   PLUGIN_ACTIONS,
@@ -355,7 +355,10 @@ export function startHarnessCheck(context: vscode.ExtensionContext): void {
  */
 export function registerSettingsWindow(context: vscode.ExtensionContext): void {
   registerPluginRuns(context, (run, status) => void pluginRunEnded(context, run, status));
-  registerGuidelineRuns(context, () => void postGuidelineRun());
+  registerGuidelineRuns(context, () => {
+    void postGuidelineRun();
+    void guidelineChanged(context);
+  });
   context.subscriptions.push(
     vscode.commands.registerCommand(SETTINGS_COMMAND, () => openSettings(context)),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {

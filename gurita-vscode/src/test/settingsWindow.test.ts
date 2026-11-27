@@ -1472,12 +1472,23 @@ test('a second guideline start is refused while one is going, its terminal revea
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(guidelineRun.guidelineRunGoing() !== undefined, "another terminal's close leaves the run going");
 
+  const missionWindow = panels.find((each) => each.viewType === MISSION_VIEW_TYPE && each.dispose !== undefined);
+  assert.ok(missionWindow !== undefined, "the mission's window an earlier test opened stands open");
+  const missionFrom = missionWindow.posted.length;
   from = window.posted.length;
   closeTerminal(going, 0);
-  await until(() => guidelineNotes(window, from).length > 0 && guidelineStates(window, from).length > 0, 'the end is posted');
+  await until(
+    () => guidelineNotes(window, from).length > 0 && guidelineStates(window, from).length > 0 && postedOf(missionWindow, 'page', missionFrom).length > 0,
+    'the end is posted',
+  );
   assert.deepStrictEqual(guidelineNotes(window, from), [null], 'the window is posted that no guideline run is going');
   assert.deepStrictEqual(guidelineStates(window, from), [{ state: 'read', stands: false }], 'and whether the guideline stands, read afresh');
   assert.strictEqual(guidelineRun.guidelineRunGoing(), undefined, "the run's note is cleared");
+  assert.deepStrictEqual(
+    (postedOf(missionWindow, 'page', missionFrom)[0].mission as { autoAssign?: unknown }).autoAssign,
+    { guideline: false },
+    "the mission's window is posted its page afresh, its Auto-assign button following whether the guideline stands",
+  );
 });
 
 test('once the guideline stands an Update click hands every saved pick while no commit has touched it, and after one only the picks made later than its committer date, a removed one none of them', async () => {

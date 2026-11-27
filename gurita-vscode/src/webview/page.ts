@@ -28,13 +28,18 @@
 // chooses and posts, is filled purple, and no block is filled when the extension chose none; the
 // diagram is display only, its blocks no buttons, gating nothing. Below
 // it stand the recipe buttons, then the page's row of mission-wide actions, the New task and Ask in
-// mission context buttons, each posting the page's mission, drawn on every mission page whichever
-// pane is shown and at every step, and then two
+// mission context buttons, each with its dropdown, and the Auto-assign button, which has none and
+// carries no count, each posting the page's mission, drawn on every mission page whichever
+// pane is shown and at every step, Auto-assign drawn disabled while the extension posts that no
+// `task_assignment_guideline.md` stands in the project root, its hover text then saying so, and then two
 // panes behind one row of two headers directly beneath it, Open questions and Tasks, of
 // equal width and together filling the window's whole width, with only the selected pane's content
 // beneath them: the question view in Open questions, and in Tasks two parts, each under a heading of
 // its own, first the remaining tasks, each remaining task's heading with its brief beneath it, the
-// brief drawn by the text renderer, all drawn from the parse the extension posts, and between the
+// brief drawn by the text renderer, all drawn from the parse the extension posts, beneath the part's
+// heading and above the tasks, while the extension posts what the mission's last Auto-assign run
+// gave, one notice of it: how many of the remaining tasks it took, or that it took nothing and why,
+// then each task it left as it was with the reason, every value drawn as text; and between the
 // heading and the brief the task's assignment line, as the extension posts it before anything runs:
 // the harness, the model, and the effort that apply now, such as `Claude Code · opus · high`, then
 // the source that gave them, `by pick`, `by auto-assign`, or `by default`, and for a pick made for
@@ -127,7 +132,7 @@
 // a file that did not read is replaced by that file's notice alone. While a chain started for the
 // mission is running, as the extension posts when a run starts, when its terminal closes, and with
 // every redraw, the page draws every action button on it disabled, its recipe buttons,
-// its question card's buttons, and its New task and Ask in mission context buttons, its
+// its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, its
 // workflow diagram's filled block pulses, and the run indicator beneath the diagram shows its one
 // line, that the mission is waiting for its run's terminal to close. The indicator is drawn on
 // every page, kept out of sight while no run is going, so its space is reserved whether or not it
@@ -274,6 +279,35 @@ declare function acquireVsCodeApi(): VsCodeApi;
     buttons?: FixedButtons;
     /** What each alternative's answer-with-alternative button on its question cards runs, each with a dropdown of its own. */
     alternativeButtons?: AlternativeButtonEntry[];
+    /** Whether its Auto-assign button is enabled, the guideline standing, and its last run's outcome; the button is drawn disabled when absent. */
+    autoAssign?: AutoAssignPart;
+  }
+
+  /** One task the last Auto-assign run left as it was, with the reason. */
+  interface LeftTask {
+    title: string;
+    reason: string;
+  }
+
+  /**
+   * What the mission's last Auto-assign run gave: how many of the remaining tasks it was handed it
+   * took, each task it left with the reason, and why it took nothing when it took nothing for a cause.
+   */
+  interface AutoAssignOutcome {
+    taken: number;
+    total: number;
+    left: LeftTask[];
+    failure?: string;
+  }
+
+  /**
+   * The Auto-assign button's state and its last run's outcome: whether `task_assignment_guideline.md`
+   * stands in the project root, the button drawn disabled while it does not, and the outcome of the
+   * mission's last run, no notice drawn while it is absent.
+   */
+  interface AutoAssignPart {
+    guideline: boolean;
+    outcome?: AutoAssignOutcome;
   }
 
   /** The scope gate's answer: free, held by the missions it printed, or not checked, with what it printed instead. */
@@ -440,6 +474,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The hover text of the task run's button, `Execute tasks` on its shipped variant, which runs no line of its own. */
   const TASK_RUN_HOVER =
     'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now';
+  /** The label of the button in the row of mission-wide actions that starts Auto-assign's run, which carries no count. */
+  const AUTO_ASSIGN_LABEL = 'Auto-assign';
+  /** The Auto-assign button's hover text while the guideline stands, and while it does not. */
+  const AUTO_ASSIGN_HOVER =
+    "Assign every remaining task a harness, a model, and an effort by a headless run following task_assignment_guideline.md, keeping as each task's result every entry that passes its check";
+  const AUTO_ASSIGN_NO_GUIDELINE_HOVER =
+    'No task_assignment_guideline.md stands in the project root, so there is nothing for Auto-assign to follow: write it from the Settings window first';
+  /** The line above the tasks the last Auto-assign run left, each of which kept its assignment. */
+  const AUTO_ASSIGN_LEFT_LINE = 'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:';
 
   const vscode = acquireVsCodeApi();
   const root = document.getElementById('root') as HTMLElement;
@@ -1005,7 +1048,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The page's row of mission-wide actions, New task and Ask in mission context, each with its
-   * dropdown beside it, drawn above the pane headers whichever pane is shown.
+   * dropdown beside it, then Auto-assign, which runs no recipe and has none, drawn above the pane
+   * headers whichever pane is shown.
    */
   function drawMissionActions(mission: Mission, busy: boolean): HTMLElement {
     const row = element('div', undefined, 'controls mission-actions');
@@ -1016,7 +1060,51 @@ declare function acquireVsCodeApi(): VsCodeApi;
         ),
       );
     }
+    row.append(buttonEntry(autoAssignButton(mission, busy), undefined));
     return row;
+  }
+
+  /**
+   * The Auto-assign button: its label alone, carrying no count, its click posting the page's
+   * mission, drawn disabled while no `task_assignment_guideline.md` stands in the project root, as
+   * the extension posts it, its hover text then saying so, and while a run for the mission is going.
+   */
+  function autoAssignButton(mission: Mission, busy: boolean): HTMLButtonElement {
+    const guideline = mission.autoAssign?.guideline === true;
+    const node = action(AUTO_ASSIGN_LABEL, 'action', busy || !guideline, () => vscode.postMessage({ type: 'autoAssign', mission: mission.path }));
+    node.title = guideline ? AUTO_ASSIGN_HOVER : AUTO_ASSIGN_NO_GUIDELINE_HOVER;
+    node.dataset.focus = 'auto-assign';
+    return node;
+  }
+
+  /**
+   * The notice of what the mission's last Auto-assign run gave, as the extension posts it: how many
+   * of the remaining tasks it took, or that it took nothing and why, then each task it left as it
+   * was with the reason, every value drawn as text; none while no run's outcome is posted.
+   */
+  function drawAutoAssignOutcome(mission: Mission): HTMLElement | undefined {
+    const outcome = mission.autoAssign?.outcome;
+    if (outcome === undefined) {
+      return undefined;
+    }
+    const notice = element('div', undefined, 'notice auto-assign-outcome');
+    notice.setAttribute('role', 'status');
+    const summary =
+      outcome.failure !== undefined
+        ? `The last Auto-assign run took nothing: ${outcome.failure.replace(/\.$/, '')}.`
+        : `The last Auto-assign run took ${outcome.taken} of ${outcome.total} remaining task${outcome.total === 1 ? '' : 's'}.`;
+    notice.append(element('p', summary, 'auto-assign-summary'));
+    if (outcome.left.length > 0) {
+      notice.append(element('p', AUTO_ASSIGN_LEFT_LINE));
+      const list = element('ul', undefined, 'auto-assign-left');
+      for (const left of outcome.left) {
+        const item = element('li');
+        item.append(element('span', left.title, 'left-title'), element('span', left.reason, 'left-reason'));
+        list.append(item);
+      }
+      notice.append(list);
+    }
+    return notice;
   }
 
   /**
@@ -1040,13 +1128,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * The Tasks pane's first part: the remaining tasks under their heading, each with its assignment
    * line between its heading and its brief when the extension posts one for it, and beneath the line
    * its pick control when the extension posts what a pick offers, or the task list's notice; the
-   * line saying the assignments could not be read, with the cause beneath it, stands above the tasks
-   * when their read failed.
+   * notice of the last Auto-assign run's outcome stands directly beneath the heading while one is
+   * posted, and the line saying the assignments could not be read, with the cause beneath it, stands
+   * above the tasks when their read failed.
    */
   function drawRemainingTasks(mission: Mission): HTMLElement {
     const section = element('section', undefined, 'task-part remaining-tasks');
     section.setAttribute('aria-label', REMAINING_HEADING);
     section.append(element('h3', REMAINING_HEADING, 'task-part-heading'));
+    const outcome = drawAutoAssignOutcome(mission);
+    if (outcome !== undefined) {
+      section.append(outcome);
+    }
     const part = mission.tasks;
     if (part.state === 'failed') {
       section.append(drawNotice(part.notice));

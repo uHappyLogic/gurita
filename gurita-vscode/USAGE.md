@@ -252,7 +252,7 @@ the page itself draws no Settings control. Its page opens on an introduction, th
 workflow diagram under a heading of its own, **Workflow**, marking where it starts, the recipe
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
 and the recipe's one line of description to its right (see The recipes a page lists), the row of mission-wide actions, **New task** and **Ask in mission context**, each
-with its dropdown, and directly beneath that row two panes behind one row of two headers, **Open questions**, holding the question view
+with its dropdown, and then **Auto-assign**, which has none (see Auto-assign below), and directly beneath that row two panes behind one row of two headers, **Open questions**, holding the question view
 parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in two parts, each
 under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
 tasks of `TASKS_TODO.md` in the list's order, each task's `##` heading with its brief, the
@@ -291,7 +291,7 @@ links, headings, and numbered lists show as plain text. The goal is hidden every
 loads: it stays shown through every redraw while the page stays shown, but whether it is shown is
 not saved, so opening the window again, showing it again after it was hidden, or the failure
 state or the notice below standing in between, hides it afresh. The row of mission-wide actions stands above the headers rather than inside either pane, so
-**New task** and **Ask in mission context** are drawn on every mission page whichever pane is
+**New task**, **Ask in mission context**, and **Auto-assign** are drawn on every mission page whichever pane is
 shown and whatever step the diagram fills. The two
 headers are of equal width and together fill the window's whole width, and only the selected
 pane's content is shown beneath them. A page opens on **Tasks** when git holds at least
@@ -327,7 +327,10 @@ mission's task list through `submit-task` inside that same conversation, so ther
 submit button. **Ask in mission context** runs the `ask-in-mission-context` recipe for the page's
 mission: you type your question before the run starts, an empty question being refused, and an
 interactive session opens on the answer, drawn from the mission's goal, decisions, task lists,
-and live deliverables, and stays open for follow-up questions, editing nothing. The question view shows one fully opened card per question, one at a time under a
+and live deliverables, and stays open for follow-up questions, editing nothing. **Auto-assign**
+assigns the mission's remaining tasks by a model run following the project's assignment guideline
+and keeps each assignment that passes its check, and stays disabled while no
+`task_assignment_guideline.md` stands in the project root (see Auto-assign below). The question view shows one fully opened card per question, one at a time under a
 position counter such as `3 / 12`: **Previous** and **Next**, or the left and right arrow keys,
 move between the cards, **First**, before **Previous**, jumps straight back to the first card,
 and a dependency on a card links to the named question's card. Each card
@@ -352,7 +355,7 @@ Every push button a mission window draws has one look: the theme's primary butto
 one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
+**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
 **Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
 again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
@@ -378,7 +381,7 @@ runs no line of its own and says in its hover text what it starts (see Execute t
 run below). While a run started for a mission is going, until its
 terminal closes, that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
-**New task**, and **Ask in mission context**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
+**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
 indicator says that the mission is waiting for its run's terminal to close. The indicator's space
 is kept on the page whether or not a run is going, so its showing and hiding moves none of the
 page's content. The recipe dropdowns
@@ -445,7 +448,8 @@ effort it runs under now, on one line between its heading and its brief, such as
 `Claude Code · opus · high`, followed by the source that gave them:
 
 - `by pick`: a pick saved for the task by hand (see Picking a task's assignment below).
-- `by auto-assign`: the result the last auto-assign run kept for the task.
+- `by auto-assign`: the result the last auto-assign run kept for the task (see Auto-assign
+  below).
 - `by default`: your default task assignment from the Settings window (see Default task
   assignment below), or the shipped Claude Code, `opus`, `high` while you have set none.
 
@@ -471,7 +475,8 @@ storage, for you on this machine alone, and nothing is written into the project'
 Nothing checks a model against an effort: any combination the lists hold is shown as it is. What
 a task's line names when you click **Execute tasks** is what the task run runs that task under
 (see Execute tasks and the task run below). The
-list is drawn afresh at once whenever a pick or a kept result is saved or removed, whenever you
+list is drawn afresh at once whenever a pick or a kept result is saved or removed, an Auto-assign
+run's results among them, whenever you
 pick the default, enable or disable a harness, or add or remove a model or an effort in the
 Settings window, and with the mission's other facts on every re-read, a commit included. When the
 default, the harness switches, or the model and effort lists cannot be read, as when
@@ -526,6 +531,86 @@ are removed one task at a time: nothing removes the picks of a whole mission.
 Neither a pick nor **Remove pick** starts a run, so both stay enabled while a run of the mission
 is going. Picks belong to the workspace's storage on this machine alone. Nothing is written into the project's tree or into
 `~/.gurita/variants.json` for them.
+
+### Auto-assign
+
+**Auto-assign**, the last button in a mission page's row of mission-wide actions, assigns that
+page's mission's remaining tasks a harness, a model, and an effort each, by a model run that
+follows the project's assignment guideline, and keeps each assignment that passes its check as
+that task's auto-assign result. It acts on that page's mission alone and shows its name alone,
+with no count and no dropdown beside it. It is drawn disabled while no
+`task_assignment_guideline.md` stands in the project root, its hover text then saying so (the
+Settings window writes the guideline with you, see Task assignment guideline below), and while a
+run of the mission is going, as every action button is. Whether the guideline stands is read
+afresh each time the page is drawn, and every mission window is drawn again when the Settings
+window's guideline run ends.
+
+A click starts the run at once, with nothing to type. As it starts, the extension reads the
+remaining tasks, the text of `task_assignment_guideline.md`, and the harnesses you have enabled
+under **Harnesses**, Claude Code, Antigravity, and Codex, with their model and effort lists from
+**Models and efforts**, Claude Desktop never among them, and builds the run:
+
+- **The line.** One headless line, composed from the **Auto-assign** run's three values as they
+  stand when it starts (see Auto-assign and guideline runs below), in its harness's headless form:
+  `claude -p PROMPT --dangerously-skip-permissions --model MODEL --effort EFFORT`, its
+  `agy -p PROMPT …` twin, or `codex exec PROMPT --dangerously-bypass-approvals-and-sandbox -m MODEL
+  -c model_reasoning_effort=EFFORT`. PROMPT is the extension's own assigning prompt, the bundled
+  `assign_prompt.md`, filled with the guideline's text, the remaining tasks' titles and briefs, and
+  the enabled harnesses with their lists, and written quoted as one shell word. Neither the line
+  nor the prompt is yours to edit.
+- **The run.** The bundled runner's `assign` command, started with `python3` as the terminal's own
+  process at the project root, as every run is, and held as the mission's run until its terminal
+  closes. Everything reaches it on its command line, nothing in the terminal's environment: the
+  line, one `--title` per remaining task in the task list's order, one `--harness` per enabled
+  harness with a `--model HARNESS MODEL` and an `--effort HARNESS EFFORT` per entry of its lists,
+  and `--result-file`, naming `result.json` in a directory of the extension's own, made afresh
+  under the system's temporary directory with a name opening `gurita-assign-`, so nothing is
+  written into the project. For two tasks with Claude Code and Codex enabled, a click starts the
+  same run as
+
+  ```
+  python3 runner.py assign --line LINE --title 'Add The Parser' --title 'Write The Docs' --harness claude --harness codex --model claude fable --model claude opus --model codex gpt-6-luna --effort claude xhigh --effort claude high --effort codex high --result-file /tmp/gurita-assign-a1b2c3/result.json
+  ```
+
+  with `--close-when-finished` after `assign` while `gurita.autoCloseFinishedRuns` is on.
+
+The runner runs the line in its shell session, its print shown in the terminal as it comes, and
+checks every entry of the print on its own: a line opening with `Task assignment:` and one JSON
+object naming a task's title, a harness, a model, and an effort, the title one of the remaining
+tasks, the harness one you have enabled, and the model and the effort in that harness's lists.
+Once the line has ended it writes the result file whole and prints its end, such as
+`Auto-assign took 2 of 3 remaining tasks`, with one line for each task taken or left and each entry
+refused.
+
+The extension reads the result file as soon as it stands, while the terminal still shows that
+end, or at the latest when the terminal closes, as a chain's finished file is read (see The
+finished file below), and then removes its directory:
+
+- **Every passing entry is kept.** Each task the run took has the harness, the model, and the
+  effort its entry named written into the workspace's storage as its kept auto-assign result,
+  replacing an earlier one, for the brief the run was handed: once that brief changes, the result
+  no longer applies (see The remaining tasks' assignments above). Its row shows `by auto-assign` at
+  once, unless a pick of yours stands over it, and no pick is touched.
+- **A task left keeps what it had.** A task whose entry failed its check, that more than one entry
+  named, or that the print left out is left as it was, keeping its pick, its earlier kept result,
+  or the default.
+- **Nothing taken.** A line that failed, exiting with a status other than 0 or cut off before its
+  end, takes nothing, as does a print holding no readable entry, a result file not in the runner's
+  form, and a run whose terminal closed before the file was written. Every task then keeps what it
+  had.
+
+The mission's page then says what the run gave, in a notice directly beneath the **Remaining
+tasks** heading: `The last Auto-assign run took 1 of 3 remaining tasks.`, or
+`The last Auto-assign run took nothing:` and why, then, under
+`Left as they were, each keeping its pick, its earlier auto-assign result, or the default:`, each
+task left with its reason, such as `the print holds no entry for it`. The notice is kept for the
+rest of the extension's session and drawn with every page until the mission's next Auto-assign run
+replaces it. A click that cannot start its run, the task list not read or holding no task, the
+guideline gone since the page was drawn, or the run's values, the harnesses' lists, or the prompt
+not read, starts nothing and shows one error notification,
+`Auto-assign of <path> was not started: <cause>`. Auto-assign starts no task run, and **Execute
+tasks** starts no auto-assign: a kept result is simply what its task's row reads, and so what the
+next task run is handed.
 
 ### Execute tasks and the task run
 
@@ -921,12 +1006,14 @@ and every project of yours, and nothing is written into a project's tree. An ent
 form, for example naming `claude-desktop` or lacking its effort, is never filled in from the
 default: the window says the run's values could not be read, with the cause beneath it, and draws
 no dropdown for that run, the other run drawn as it reads. The guideline run itself is started from
-**Task assignment guideline**, below.
+**Task assignment guideline**, below, and the Auto-assign run from a mission page's **Auto-assign**
+(see Auto-assign above).
 
 ### Task assignment guideline
 
 The guideline Auto-assign follows is one file, `task_assignment_guideline.md`, directly in the
-project root, committed with the project and shared by everyone who works on it. Under **Task
+project root, committed with the project and shared by everyone who works on it; a mission page's
+**Auto-assign** stays disabled until it stands. Under **Task
 assignment guideline** the window says whether that file stands in the project root and draws one
 control that starts the run writing it with you: **Write the guideline** while no such file stands,
 and **Update the guideline** once one does. The control is drawn disabled while no folder is open,
@@ -962,7 +1049,9 @@ are. Its own process is the bundled `runner.py`, started with `python3` at the p
 as a chain's interactive line and you answer the session in the terminal. The session reads the
 picks it is handed and the completed tasks' `Task-completion:` commits, asks you what each kind of
 work should run under, writes `task_assignment_guideline.md`, and commits that one file once you
-agree; the extension itself writes nothing into the project. `--close-when-finished` is passed
+agree; the extension itself writes nothing into the project. When the run's terminal closes, every
+mission window is drawn again too, so its **Auto-assign** follows whether the guideline now
+stands. `--close-when-finished` is passed
 while `gurita.autoCloseFinishedRuns` is on (see Closing a finished run's terminal), so the terminal
 closes by itself once you leave the session.
 
@@ -1608,8 +1697,9 @@ in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 
 Every run is the bundled `runner.py`, started with `python3` as the run terminal's own process at
 the project root. A recipe's run is its `chain` command, and so is the Settings window's guideline
-run, a chain of its one interactive line (see Task assignment guideline above), and **Execute
-tasks** starts its `loop` command, the task run (see The task run below). A line sent to Claude Desktop never reaches it: a variant of that one line is no
+run, a chain of its one interactive line (see Task assignment guideline above), **Execute
+tasks** starts its `loop` command, the task run (see The task run below), and **Auto-assign** its
+`assign` command, auto-assign's check (see Auto-assign above). A line sent to Claude Desktop never reaches it: a variant of that one line is no
 run at all, and a chain ending in one hands the runner its earlier lines alone (see Sending an
 action to Claude Desktop below). It composes the chain into one script and runs it in one shell session, using
 the shell `$SHELL` names as an interactive shell (so it reads `~/.zshrc` or `~/.bashrc`), or
@@ -1793,14 +1883,15 @@ one waits.
 
 The user setting `gurita.autoCloseFinishedRuns`, on unless you turn it off, closes a run's
 terminal by itself once the run finishes: a chain that ran all its lines, the guideline run once
-you leave its session among them, or a task run that ended
-on `Loop finished: no task remains`, prints its report and exits without waiting, so the terminal
+you leave its session among them, a task run that ended
+on `Loop finished: no task remains`, or an Auto-assign run that took every remaining task, prints its report and exits without waiting, so the terminal
 closes and the mission's page is usable again at once. A
-run that stopped, a chain that stopped or ended early or a task run that stopped at a task, still prints
+run that stopped, a chain that stopped or ended early, a task run that stopped at a task, or an
+Auto-assign run that left a task or took nothing, still prints
 `Press any key to close this terminal.` and waits for a keypress, so you can read why. With the
 setting off, every run waits for a keypress, finished or stopped, and its terminal closes once you
 dismiss it. The setting is read each time a run starts, and the extension passes it to the runner
-as the option `--close-when-finished` of its `chain` and `loop` commands.
+as the option `--close-when-finished` of its `chain`, `loop`, and `assign` commands.
 
 ### The finished file
 
@@ -1814,7 +1905,9 @@ extension learns the lines finished without waiting for the terminal to close. A
 stopped or ended early writes nothing, and without the option no file is written. A file that
 cannot be written is reported in one line beneath the report,
 `The finished file <FILE> could not be written: <reason>`, and the extension, finding no file,
-sends nothing. No other run is passed the option.
+sends nothing. No other run is passed the option; an Auto-assign run's result file, which its
+`assign` command takes as `--result-file`, is looked for in the same way, while the run goes and
+once more when its terminal closes (see Auto-assign above).
 
 ## Sending an action to Claude Desktop
 

@@ -91,7 +91,23 @@
 // can be taken, to one runner `loop` started as a terminal's own process at the project root as
 // every run is (`startTaskRun` in `runs.ts`), on its command line, so nothing the extension holds
 // is read after the start, a pick changed meanwhile counting for no running run, and no auto-assign
-// starts with it; a project or own variant joining that recipe runs its lines as a chain. The
+// starts with it; a project or own variant joining that recipe runs its lines as a chain. A click on
+// the Auto-assign button of a mission page's row of mission-wide actions, posted with the page as
+// enabled only while `task_assignment_guideline.md` stands in the project root, read afresh at every
+// answer, starts Auto-assign's run for that page's mission (`autoAssign.ts`): its one headless line
+// composed from the Auto-assign run's three values and the bundled assigning prompt filled with the
+// guideline's text, the remaining tasks, and the enabled CLI harnesses with their lists, started as
+// the runner's `assign` command, a terminal's own process at the project root held as every run is
+// (`startAssignRun` in `runs.ts`), handed that line, the remaining titles, the harnesses with their
+// lists, and a result file in a directory of the extension's own outside the project. That file is
+// read as soon as it stands, or at the latest when the terminal closes, as a chain's finished file
+// is, and every task it took is written into `workspaceState` as its kept auto-assign result,
+// replacing an earlier one, hashed against the brief the run was handed, each task it left keeping
+// its pick, its earlier kept result, or the default; a file not in the runner's form, or none written
+// by the close, takes nothing. What the mission's last run of the session gave, how many tasks it
+// took and each task it left with the reason, or why it took nothing, is kept in memory and posted
+// with the page, and every shown window is posted afresh once it is kept; the guideline run's end in
+// the Settings window posts them afresh too (`guidelineChanged`), so the button follows the file. The
 // buttons outside the chains, untouched by the step, each run a variant of the recipe of its fixed
 // name, its shipped variants and those an own recipe of the same name adds, the variant store laid
 // over them, picked as the recipe list's are: each is posted with the page, offering in the
@@ -130,7 +146,7 @@
 // `<Short Title>. <note>`, an empty one leaves the line as if it held no note, and Escape starts
 // nothing. While a chain started for a mission is running, from its start until its terminal
 // closes, that mission's page draws every action button on it disabled, its recipe buttons, its
-// question card's buttons, and its New task and Ask in mission context buttons, pulses its
+// question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, pulses its
 // workflow diagram's filled block, and shows beneath the diagram the run indicator, saying that the
 // mission is waiting for its run's terminal to close, whose space is reserved while no run is
 // going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
@@ -184,7 +200,9 @@
 // fallback. Every re-read the session keeps, a full one or a burst's, is told to the
 // side-bar view's tree (`missionTree.ts`), which redraws its rows from it.
 
+import * as fs from 'node:fs';
 import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { MissionDocuments, TaskPart, readMissionDocuments } from './documents';
 import { LiveMission, LiveRead, gitDirectories, projectRoot, readLive } from './live';
@@ -227,13 +245,30 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startTaskRun } from './runs';
+import { refuseWhileRunning, runningMissions, showRunTerminal, startAction, startAssignRun, startTaskRun } from './runs';
 import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
-import { makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
+import { keepResult, makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
+import { ASSIGN_PROMPT_FILE, HandedHarness, enabledHarnesses, fillAssignPrompt, readAssignPrompt } from './assignPrompt';
+import {
+  AUTO_ASSIGN_ACTION,
+  AutoAssignOutcome,
+  LeftTask,
+  NO_RESULT_FILE,
+  ResultSignal,
+  autoAssignArguments,
+  autoAssignLine,
+  autoAssignResults,
+  noResultOutcome,
+  readAutoAssignResult,
+  resultSignal,
+} from './autoAssign';
+import { GUIDELINE_FILE } from './guidelinePrompt';
+import { guidelineStands } from './guidelineRun';
+import { readRunAssignment } from './runAssignments';
 import { Assignment, readDefaultAssignment } from './defaultAssignment';
 import {
   AssignmentFacts,
@@ -281,7 +316,8 @@ type PageMessage =
   | { type: 'selectButtonVariant'; button: FixedButton; mission: string; variant: string }
   | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
   | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
-  | { type: 'removePick'; mission: string; title: string };
+  | { type: 'removePick'; mission: string; title: string }
+  | { type: 'autoAssign'; mission: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -314,6 +350,30 @@ export type PostedAssignment = TaskAssignment & { carriesPick: boolean };
 export type AssignmentPart =
   | { state: 'read'; tasks: PostedAssignment[]; offer: PickOffer[]; defaultAssignment: Assignment }
   | { state: 'failed'; cause: string };
+
+/**
+ * What the last Auto-assign run of a mission gave, as its page draws it above the remaining tasks:
+ * how many of the remaining tasks it was handed it took, each task it left as it was with the
+ * reason, in the task list's order, and, when it took nothing for its line failing, its result file
+ * not being in form, or its run writing none, why.
+ */
+export interface PostedOutcome {
+  taken: number;
+  total: number;
+  left: LeftTask[];
+  failure?: string;
+}
+
+/**
+ * What a mission page's Auto-assign button and the notice of its last run draw: whether
+ * `task_assignment_guideline.md` stands in the project root, the button drawn disabled while it does
+ * not, and what the mission's last Auto-assign run of the extension's session gave, left out while
+ * none has run.
+ */
+export interface AutoAssignPart {
+  guideline: boolean;
+  outcome?: PostedOutcome;
+}
 
 /** One of the nine buttons and rows outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
@@ -371,13 +431,15 @@ interface AlternativeButtonEntry {
 /**
  * A mission as a window's page draws it: its documents, its diagram, what would stop a run of it,
  * its completed tasks, its remaining tasks' assignments, left out while its task list does not
- * read, its recipe list, and its fixed-name buttons.
+ * read, its Auto-assign button's state and its last run's outcome, its recipe list, and its
+ * fixed-name buttons.
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
   MissionWorkflow & {
     stops: MissionStops;
     completed: CompletedRead;
     assignments?: AssignmentPart;
+    autoAssign: AutoAssignPart;
     recipes: RecipePart;
     buttons: FixedButtons;
     alternativeButtons: AlternativeButtonEntry[];
@@ -420,7 +482,8 @@ type WindowMessage =
  * question view showed, each with its alternatives' ids, the answer-with-alternative button each
  * of those alternatives drew, by Short Title and Alternative Id, the hashes of the completed
  * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
- * control, and those of the tasks among them carrying a pick, whose rows drew its remove control.
+ * control, those of the tasks among them carrying a pick, whose rows drew its remove control, and
+ * whether its Auto-assign button was drawn enabled, the guideline standing.
  */
 interface Posted {
   root: string;
@@ -432,6 +495,7 @@ interface Posted {
   commits: Set<string>;
   pickable: Set<string>;
   carrying: Set<string>;
+  autoAssign: boolean;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -467,6 +531,12 @@ interface Current {
 /** Every open mission window, by its mission's path. */
 const windows = new Map<string, MissionWindow>();
 let current: Current | undefined;
+
+/**
+ * What each mission's last Auto-assign run gave, by its path, kept in memory for the extension's
+ * session from the moment its result was read until the mission's next run's is.
+ */
+const autoAssignOutcomes = new Map<string, AutoAssignOutcome>();
 
 /** The cause the latest live read failed with, kept while the failure stands so an edit can post it again. */
 let failure: string | undefined;
@@ -622,6 +692,7 @@ function endSession(): void {
   unwatch();
   current = undefined;
   failure = undefined;
+  autoAssignOutcomes.clear();
   for (const each of windows.values()) {
     each.posted = undefined;
   }
@@ -803,6 +874,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         void pickTask(context, win, message.mission, message.title, message.kind, message.value);
       } else if (message?.type === 'removePick') {
         void removePick(context, win, message.mission, message.title);
+      } else if (message?.type === 'autoAssign') {
+        runAutoAssign(context, win, message.mission);
       }
     },
     undefined,
@@ -1466,6 +1539,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     stops: shown.stops.get(mission.path) as MissionStops,
     completed: shown.completed.get(mission.path) as CompletedRead,
     ...withAssignments(missionAssignments(context, mission.path, documents.tasks, shown.settings, shown.completions.get(mission.path))),
+    autoAssign: autoAssignPart(shown.root, mission.path),
     recipes: missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, remembered),
     buttons: fixed.entries,
     alternativeButtons: perAlternative.entries,
@@ -1486,8 +1560,31 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     commits: new Set(page.completed?.state === 'read' ? page.completed.tasks.map((task) => task.hash) : []),
     pickable: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.map((task) => task.title) : []),
     carrying: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.filter((task) => task.carriesPick).map((task) => task.title) : []),
+    autoAssign: page.autoAssign.guideline,
   };
   return { type: 'page', mission: page, running: runningMissions() };
+}
+
+/**
+ * What the Auto-assign button of the page of the mission at `mission`, in the project at `root`,
+ * and the notice of its last run draw: whether `task_assignment_guideline.md` stands in the project
+ * root, read afresh, and what the mission's last Auto-assign run of the session gave, if one has.
+ */
+function autoAssignPart(root: string, mission: string): AutoAssignPart {
+  const outcome = autoAssignOutcomes.get(mission);
+  return {
+    guideline: guidelineStands(root),
+    ...(outcome === undefined
+      ? {}
+      : {
+          outcome: {
+            taken: outcome.taken.length,
+            total: outcome.total,
+            left: outcome.left.map((each) => ({ title: each.title, reason: each.reason })),
+            ...(outcome.failure === undefined ? {} : { failure: outcome.failure }),
+          },
+        }),
+  };
 }
 
 /**
@@ -1631,6 +1728,131 @@ function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mis
   }
   const facts = assignmentFacts(context, settings, current.completions.get(mission));
   startTaskRun(context, root, mission, recipe, taskRunArguments(mission, taskRunHanding(mission, tasks.remaining, facts)));
+}
+
+/** The error notification an Auto-assign click that started nothing shows, for the mission at `mission`, with the cause. */
+export function autoAssignNotStarted(mission: string, cause: string): string {
+  return `Auto-assign of ${mission} was not started: ${cause}`;
+}
+
+/** The error notification shown when the results an Auto-assign run of the mission at `mission` took could not be kept, with the cause. */
+export function autoAssignNotKept(mission: string, cause: string): string {
+  return `The results Auto-assign of ${mission} took could not be kept: ${cause}`;
+}
+
+/**
+ * Starts the Auto-assign run of the mission window `win`'s mission, as its page's Auto-assign button
+ * posts it for the mission at `mission`, unless a run for that mission is going: the remaining tasks
+ * as the session's live read holds them, the text of `task_assignment_guideline.md` in the project
+ * root, read now, and the enabled CLI harnesses with their model and effort lists, read afresh
+ * (`enabledHarnesses`), fill the bundled assigning prompt, its line is composed headless from the
+ * Auto-assign run's three values as they stand now (`readRunAssignment`, `autoAssignLine`), and the
+ * runner's `assign` is started as a terminal's own process at the project root (`startAssignRun`),
+ * handed that line, the remaining titles, the harnesses with their lists, and a result file of the
+ * extension's own outside the project (`autoAssignArguments`, `resultSignal`). That file is read as
+ * soon as it stands, or at the latest when the run's terminal closes (`keepAutoAssignOutcome`). A
+ * mission the window does not show, or a page whose latest answer drew the button disabled, no
+ * guideline standing, starts nothing; a task list that does not read or holds no task, a guideline
+ * no longer standing, and values, settings, or a prompt that cannot be read start nothing and are
+ * told in an error notification.
+ */
+function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mission: unknown): void {
+  const posted = postedFor(win, mission);
+  if (posted === undefined || !posted.autoAssign) {
+    return;
+  }
+  if (refuseWhileRunning(posted.mission)) {
+    return;
+  }
+  const fail = (cause: string): void => {
+    void vscode.window.showErrorMessage(autoAssignNotStarted(posted.mission, cause));
+  };
+  const tasks = current?.documents.get(posted.mission)?.tasks;
+  if (tasks === undefined || tasks.state !== 'read') {
+    fail('its task list could not be read.');
+    return;
+  }
+  if (tasks.remaining.length === 0) {
+    fail('no task remains.');
+    return;
+  }
+  if (!guidelineStands(posted.root)) {
+    fail(`no ${GUIDELINE_FILE} stands in the project root.`);
+    return;
+  }
+  const remaining = tasks.remaining.map((task) => ({ title: task.title, brief: task.brief }));
+  let handed: HandedHarness[];
+  let args: string[];
+  let signal: ResultSignal | undefined;
+  try {
+    const guideline = fs.readFileSync(path.join(posted.root, GUIDELINE_FILE), 'utf8');
+    const settings = readAssignmentSettings(context, posted.root);
+    if (settings.state === 'failed') {
+      throw new Error(`the harnesses and their lists could not be read: ${settings.cause}`);
+    }
+    handed = enabledHarnesses(settings.states, settings.lists);
+    const values = readRunAssignment(variantStoreFile(os.homedir()), 'assign').assignment;
+    const prompt = fillAssignPrompt(readAssignPrompt(context.asAbsolutePath(ASSIGN_PROMPT_FILE)), { guideline, tasks: remaining, harnesses: handed });
+    const line = autoAssignLine(values, prompt);
+    signal = resultSignal();
+    args = autoAssignArguments(line, remaining.map((task) => task.title), handed, signal.file);
+  } catch (error) {
+    signal?.remove();
+    fail(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  const result = signal;
+  const titles = remaining.map((task) => task.title);
+  const briefs = new Map(remaining.map((task) => [task.title, task.brief]));
+  const settle = (stood: boolean): void => {
+    let outcome: AutoAssignOutcome;
+    try {
+      outcome = stood ? readAutoAssignResult(result.read(), titles, handed) : noResultOutcome(titles, NO_RESULT_FILE);
+    } catch (error) {
+      outcome = noResultOutcome(titles, `its result file could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    result.remove();
+    void keepAutoAssignOutcome(context, posted.mission, outcome, briefs);
+  };
+  if (!startAssignRun(context, posted.root, posted.mission, AUTO_ASSIGN_ACTION, args, () => result.stands(), settle)) {
+    result.remove();
+  }
+}
+
+/**
+ * Keeps what the Auto-assign run of the mission at `mission` gave, `outcome`: every task it took
+ * gets its entry's harness, model, and effort written into `workspaceState` as its kept auto-assign
+ * result, replacing an earlier one, hashed against the brief `briefs` holds for it, the brief the run
+ * was handed, while every task it left keeps its pick, its earlier kept result, or the default, none
+ * of them touched. The outcome is then kept as the mission's last run's, and every shown mission
+ * window is posted its page again, the Remaining tasks list's assignments and the notice of what the
+ * run left following at once. A result that cannot be written is told in an error notification.
+ */
+async function keepAutoAssignOutcome(
+  context: vscode.ExtensionContext,
+  mission: string,
+  outcome: AutoAssignOutcome,
+  briefs: ReadonlyMap<string, string>,
+): Promise<void> {
+  try {
+    for (const { title, result } of autoAssignResults(outcome, briefs)) {
+      await keepResult(context.workspaceState, mission, title, result);
+    }
+  } catch (error) {
+    void vscode.window.showErrorMessage(autoAssignNotKept(mission, error instanceof Error ? error.message : String(error)));
+  }
+  autoAssignOutcomes.set(mission, outcome);
+  await assignmentsChanged(context);
+}
+
+/**
+ * Tells every mission window that whether `task_assignment_guideline.md` stands in the project root
+ * may have changed, as the Settings window's guideline run ends: every shown window is posted its
+ * answer again, the guideline's state read afresh, so its Auto-assign button follows at once; a
+ * hidden window draws it from its next ready message.
+ */
+export async function guidelineChanged(context: vscode.ExtensionContext): Promise<void> {
+  await Promise.all(shownWindows().map((each) => postAnswer(context, each)));
 }
 
 /**
@@ -2148,7 +2370,9 @@ function nonce(): string {
  * alike, takes one look in one shared rule: the theme's primary button colour, its hover colour,
  * and a 1px outline in the contrast border colour, else the foreground colour, so it stands out
  * against both the page and its own fill. The two pane headers and the dependency links keep looks
- * of their own. In the Settings window each variant
+ * of their own. The notice of a mission's last Auto-assign run stands beneath the Remaining tasks
+ * heading with the notice's bordered left edge, each task it left on a line of its own with its
+ * reason beside its title. In the Settings window each variant
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
@@ -2288,6 +2512,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-assignment .assignment-unassigned { font-weight: 600; color: var(--vscode-errorForeground); }
   .task-list .task-pick { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; margin: 0.2em 0 0.3em; }
   .task-pick .pick-label { opacity: 0.8; }
+  .auto-assign-outcome { margin: 0 0 0.8em; }
+  .auto-assign-outcome p, .auto-assign-outcome ul { margin: 0.2em 0; }
+  .auto-assign-outcome ul { padding-left: 1.2em; }
+  .auto-assign-left .left-reason { margin-left: 0.6em; opacity: 0.8; }
   .task-list .task-brief p, .task-list .task-brief ul, .task-list .task-bar p, .task-list .task-bar ul { margin: 0.3em 0; }
   .task-part + .task-part { margin-top: 1em; }
   .finished-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }

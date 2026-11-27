@@ -38,6 +38,7 @@ function mission(missionPath: string, title: string, workflow: Record<string, un
       })),
     },
     tasks: { state: 'read', remaining: [{ title: 'First Task', brief: 'Build the `first` part.' }] },
+    autoAssign: { guideline: true },
   };
 }
 
@@ -96,10 +97,10 @@ function named(page: Page, text: string): FakeElement {
 
 type PaneName = 'questions' | 'tasks';
 
-/** The page's action buttons with each pane shown: its recipe buttons, its question card's buttons, New task, and Ask in mission context. */
+/** The page's action buttons with each pane shown: its recipe buttons, its question card's buttons, New task, Ask in mission context, and Auto-assign. */
 const ACTIONS: Record<PaneName, string[]> = {
-  questions: ['review', 'complete', 'New task', 'Ask in mission context', 'Discuss', 'Answer', 'Answer with this alternative'],
-  tasks: ['review', 'complete', 'New task', 'Ask in mission context'],
+  questions: ['review', 'complete', 'New task', 'Ask in mission context', 'Auto-assign', 'Discuss', 'Answer', 'Answer with this alternative'],
+  tasks: ['review', 'complete', 'New task', 'Ask in mission context', 'Auto-assign'],
 };
 
 /** The buttons that stay enabled whatever runs, with each pane shown. */
@@ -2128,11 +2129,11 @@ test("the Tasks pane's two part headings and the completed tasks' head line carr
 });
 
 /** The buttons of the page's row of mission-wide actions, in order. */
-const MISSION_ACTIONS = ['New task', 'Ask in mission context'];
+const MISSION_ACTIONS = ['New task', 'Ask in mission context', 'Auto-assign'];
 
 /**
- * Asserts the row of mission-wide actions, New task and then Ask in mission context, each with its
- * dropdown, stands directly above the pane headers, and that neither button stands inside a pane.
+ * Asserts the row of mission-wide actions, New task, Ask in mission context, and then Auto-assign,
+ * stands directly above the pane headers, and that none of its buttons stands inside a pane.
  */
 function assertMissionActionsAbovePanes(page: Page): void {
   const panes = page.root.all().filter((each) => each.has('panes'));
@@ -2145,7 +2146,7 @@ function assertMissionActionsAbovePanes(page: Page): void {
   assert.deepStrictEqual(
     row.all().filter((each) => each.tagName === 'button').map(shownName),
     MISSION_ACTIONS,
-    'the row holds New task and Ask in mission context, in that order',
+    'the row holds New task, Ask in mission context, and Auto-assign, in that order',
   );
   for (const label of MISSION_ACTIONS) {
     const node = named(page, label);
@@ -2157,7 +2158,7 @@ function assertMissionActionsAbovePanes(page: Page): void {
   }
 }
 
-test('the row of mission-wide actions, New task and Ask in mission context, stands above the pane headers at every step with either pane shown, and not inside a pane', () => {
+test('the row of mission-wide actions, New task, Ask in mission context, and Auto-assign, stands above the pane headers at every step with either pane shown, and not inside a pane', () => {
   for (const step of ['define', 'first-review', 'additional-review', 'derive', 'execute', 'follow-up', 'finish', undefined]) {
     const page = loadPage();
     page.send(pageOf(mission(ALPHA, 'Alpha', step === undefined ? {} : { step })));
@@ -2175,9 +2176,11 @@ test('the row of mission-wide actions, New task and Ask in mission context, stan
     assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'taskButton', mission: ALPHA }]);
     named(page, 'Ask in mission context').click();
     assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'askButton', mission: ALPHA }]);
+    named(page, 'Auto-assign').click();
+    assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'autoAssign', mission: ALPHA }]);
   }
 
-  // A page that opens on Open questions draws it too, and a run for the mission disables both buttons with either pane shown.
+  // A page that opens on Open questions draws it too, and a run for the mission disables every button of the row with either pane shown.
   const page = loadPage();
   page.send(liveWith('questions', [ALPHA]));
   eachPane(page, () => {
@@ -2193,6 +2196,164 @@ test('the row of mission-wide actions, New task and Ask in mission context, stan
       assert.strictEqual(named(page, label).disabled, false);
     }
   });
+});
+
+/**
+ * Alpha's page message, open on its Tasks pane, with `autoAssign` as its Auto-assign part, none
+ * when undefined, `running` the paths of the missions with a running runner, and `remaining` its
+ * remaining tasks when given.
+ */
+function autoAssignPage(autoAssign: unknown, running: string[] = [], remaining?: unknown[]): unknown {
+  const built = { ...(mission(ALPHA, 'Alpha', { step: 'execute', defaultPane: 'tasks' }) as Record<string, unknown>) };
+  delete built.autoAssign;
+  return pageOf(
+    {
+      ...built,
+      ...(autoAssign === undefined ? {} : { autoAssign }),
+      ...(remaining === undefined ? {} : { tasks: { state: 'read', remaining } }),
+    },
+    running,
+  );
+}
+
+/** The page's row of mission-wide actions. */
+function missionActionRow(page: Page): FakeElement {
+  const found = page.root.all().filter((each) => each.has('mission-actions'));
+  assert.strictEqual(found.length, 1);
+  return found[0];
+}
+
+test('the Auto-assign button stands last in the row of mission-wide actions, its label alone with no count and no dropdown beside it, enabled while the guideline stands and disabled, its hover saying why, while none stands or none is posted, and while a run goes', () => {
+  const page = loadPage();
+  page.send(autoAssignPage({ guideline: true }));
+  const row = missionActionRow(page);
+  const inRow = row.all().filter((each) => each.tagName === 'button');
+  assert.deepStrictEqual(inRow.map(shownName), ['New task', 'Ask in mission context', 'Auto-assign'], 'Auto-assign stands last in the row');
+  const button = named(page, 'Auto-assign');
+  assert.strictEqual(inRow[2], button);
+  assert.strictEqual(button.textContent, 'Auto-assign', 'its label alone, carrying no count');
+  assert.deepStrictEqual(
+    button.children.filter((child): child is FakeElement => child instanceof FakeElement),
+    [],
+    'no variant name or count is drawn on it',
+  );
+  assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the row');
+  assert.strictEqual(dropdownBeside(page, 'Auto-assign'), undefined, 'no dropdown stands beside it');
+  assert.deepStrictEqual(entryOf(page, button).children, [button], 'its entry holds the button alone');
+  assert.strictEqual(button.disabled, false, 'enabled while the guideline stands');
+  assert.match(button.title, /following task_assignment_guideline\.md/);
+  const count = page.posted.length;
+  button.click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'autoAssign', mission: ALPHA }], 'a click posts the page\'s mission alone');
+
+  for (const part of [{ guideline: false }, undefined]) {
+    page.send(autoAssignPage(part));
+    const off = named(page, 'Auto-assign');
+    assert.strictEqual(off.disabled, true, `disabled while ${part === undefined ? 'nothing is posted' : 'no guideline stands'}`);
+    assert.match(off.title, /^No task_assignment_guideline\.md stands in the project root/, 'its hover says why');
+    assert.strictEqual(off.textContent, 'Auto-assign');
+    assert.strictEqual(named(page, 'New task').disabled, false, 'New task stays enabled');
+    assert.strictEqual(named(page, 'Ask in mission context').disabled, false, 'and Ask in mission context');
+  }
+
+  page.send(autoAssignPage({ guideline: true }, [ALPHA]));
+  assert.strictEqual(named(page, 'Auto-assign').disabled, true, 'disabled while a run of the mission goes');
+  page.send({ type: 'running', missions: [] });
+  assert.strictEqual(named(page, 'Auto-assign').disabled, false, 'and enabled again once its terminal closes');
+  page.send({ type: 'running', missions: [BETA] });
+  assert.strictEqual(named(page, 'Auto-assign').disabled, false, "another mission's run leaves it enabled");
+});
+
+const AUTO_REMAINING = [
+  { title: 'Parse The Input', brief: 'Read the input.' },
+  { title: 'Write The Docs', brief: 'Document it.' },
+  { title: 'Ship It', brief: 'Release it.' },
+];
+
+/** The notice of the last Auto-assign run's outcome the page draws, if any. */
+function outcomeNotice(page: Page): FakeElement | undefined {
+  const found = page.root.all().filter((each) => each.has('auto-assign-outcome'));
+  assert.ok(found.length <= 1);
+  return found[0];
+}
+
+/** The lines the outcome notice draws: its paragraphs, then each left task as its title and its reason. */
+function outcomeLines(notice: FakeElement): string[] {
+  return notice.all().flatMap((each) => {
+    if (each.tagName === 'p') {
+      return [each.textContent];
+    }
+    if (each.tagName === 'li') {
+      return [each.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => child.textContent).join(' | ')];
+    }
+    return [];
+  });
+}
+
+test("the notice of the last Auto-assign run's outcome stands beneath the Remaining tasks heading, above the tasks: what it took in full, in part, or not at all, and each task it left with the reason", () => {
+  const page = loadPage();
+  page.send(autoAssignPage({ guideline: true }, [], AUTO_REMAINING));
+  assert.strictEqual(outcomeNotice(page), undefined, 'no notice while no outcome is posted');
+
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 3, total: 3, left: [] } }, [], AUTO_REMAINING));
+  let notice = outcomeNotice(page) as FakeElement;
+  assert.ok(notice !== undefined);
+  assert.ok(notice.has('notice'), "it carries the notice's look");
+  assert.deepStrictEqual(outcomeLines(notice), ['The last Auto-assign run took 3 of 3 remaining tasks.'], 'taken in full: no task is left');
+  const part = page.root.all().find((each) => each.has('remaining-tasks')) as FakeElement;
+  const shape = (part.children as FakeElement[]).map((each) => (each.has('auto-assign-outcome') ? 'notice' : each.tagName));
+  assert.deepStrictEqual(shape, ['h3', 'notice', 'ol'], 'the notice stands beneath the heading and above the tasks');
+
+  const left = [
+    { title: 'Write The Docs', reason: 'its entry names the harness "codex", not one of the enabled harnesses (claude)' },
+    { title: 'Ship It', reason: 'the print holds no entry for it' },
+  ];
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 1, total: 3, left } }, [], AUTO_REMAINING));
+  notice = outcomeNotice(page) as FakeElement;
+  assert.deepStrictEqual(outcomeLines(notice), [
+    'The last Auto-assign run took 1 of 3 remaining tasks.',
+    'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:',
+    'Write The Docs | its entry names the harness "codex", not one of the enabled harnesses (claude)',
+    'Ship It | the print holds no entry for it',
+  ], 'taken in part: each task left, with its reason');
+
+  const failed = AUTO_REMAINING.map((task) => ({ title: task.title, reason: 'the assigning line exited with status 1' }));
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 0, total: 3, left: failed, failure: 'the assigning line exited with status 1' } }, [], AUTO_REMAINING));
+  assert.deepStrictEqual(outcomeLines(outcomeNotice(page) as FakeElement), [
+    'The last Auto-assign run took nothing: the assigning line exited with status 1.',
+    'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:',
+    'Parse The Input | the assigning line exited with status 1',
+    'Write The Docs | the assigning line exited with status 1',
+    'Ship It | the assigning line exited with status 1',
+  ], 'taken not at all: why, and every task left');
+
+  const unreadable = AUTO_REMAINING.map((task) => ({ title: task.title, reason: 'the print holds no readable entry' }));
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 0, total: 3, left: unreadable } }, [], AUTO_REMAINING));
+  assert.strictEqual(outcomeLines(outcomeNotice(page) as FakeElement)[0], 'The last Auto-assign run took 0 of 3 remaining tasks.', 'a print holding no readable entry took none');
+
+  // Every value is drawn as text, and the notice stays while a run goes.
+  const marked = [{ title: '<b>Bold</b> Task', reason: '<i>a reason</i>' }];
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 0, total: 1, left: marked } }, [ALPHA], [{ title: '<b>Bold</b> Task', brief: '' }]));
+  notice = outcomeNotice(page) as FakeElement;
+  assert.deepStrictEqual(outcomeLines(notice), [
+    'The last Auto-assign run took 0 of 1 remaining task.',
+    'Left as they were, each keeping its pick, its earlier auto-assign result, or the default:',
+    '<b>Bold</b> Task | <i>a reason</i>',
+  ]);
+  assert.ok(!notice.all().some((each) => each.tagName === 'b' || each.tagName === 'i'), 'no markup is drawn');
+
+  // The notice stands under the heading whichever way the tasks read.
+  page.send(autoAssignPage({ guideline: true, outcome: { taken: 3, total: 3, left: [] } }, [], []));
+  assert.ok(outcomeNotice(page) !== undefined, 'drawn above "No task remains." too');
+  named(page, 'Open questions').click();
+  assert.strictEqual(outcomeNotice(page), undefined, 'the notice belongs to the Tasks pane alone');
+});
+
+test("the notice of the last Auto-assign run's outcome carries its stylesheet rules", () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  for (const selector of ['.auto-assign-outcome', '.auto-assign-outcome ul', '.auto-assign-left .left-reason']) {
+    assert.ok(selectors.includes(selector), `the stylesheet holds ${selector}`);
+  }
 });
 
 test('a page opens on the default pane the extension posts, Open questions when none is posted', () => {
@@ -2485,6 +2646,7 @@ test('every push button a mission window draws carries one class of the one shar
     'Answer with this alternative',
     'New task',
     'Ask in mission context',
+    'Auto-assign',
     'Show completed tasks',
     'First',
     'Previous',

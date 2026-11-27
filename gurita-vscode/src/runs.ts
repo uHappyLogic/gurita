@@ -19,7 +19,13 @@
 // with no task remaining, exits after its report and its terminal closes by itself; a run that
 // stopped still waits for a keypress. The task run, which the `Execute tasks` button starts
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
-// the default on its command line and nothing in its environment.
+// the default on its command line and nothing in its environment. Auto-assign's run, which the
+// Auto-assign button starts (`startAssignRun`), is the runner's `assign` command, handed its
+// composed line, the remaining titles, the enabled harnesses with their lists, and a result file of
+// the extension's own on its command line and nothing in its environment, held and posted as every
+// run is; its result file is looked for while the run goes and once more when its terminal closes,
+// exactly as a chain's finished file is (`watchFile`), and its starter told once, as soon as the
+// file stands or at the latest at that close.
 // An action whose variant ends in a line opening with `claude-desktop` does not run that line:
 // `startAction`, through which every action that starts a chain goes, sends it to Claude Desktop
 // instead (`desktop.ts`), its prompt built with the typed values written in and carried in the
@@ -275,30 +281,74 @@ export async function startAction(
     finished.remove();
     return;
   }
+  // Sends the last line once the finished file stands; at the terminal's close the run is over
+  // either way, so the signal is taken away whether or not it stands.
+  watchFile(
+    terminal,
+    () => finished.finished(),
+    (ready) => {
+      finished.remove();
+      if (ready) {
+        void send();
+      }
+    },
+    closed,
+  );
+}
+
+/**
+ * Looks, while the run of `terminal` goes, every `FINISHED_POLL_MS`, for the file `stands` tells of,
+ * and once more when the terminal closes, calling `settle` exactly once, with whether the file
+ * stood: as soon as it stands, or, at the latest, at the close, when it is called with false if the
+ * file still does not stand. `closed`, when given, is called at the close after that look. Both a
+ * chain's finished file and an assigning run's result file are read this way.
+ */
+function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (stood: boolean) => void, closed?: () => void): void {
   let settled = false;
-  // Sends the last line once the finished file stands; at the terminal's close, `closing`, the run
-  // is over either way, so the signal is taken away whether or not it stands.
-  const settle = (closing: boolean): void => {
+  const look = (closing: boolean): void => {
     if (settled) {
       return;
     }
-    const ready = finished.finished();
-    if (!ready && !closing) {
+    const stood = stands();
+    if (!stood && !closing) {
       return;
     }
     settled = true;
     clearInterval(timer);
-    finished.remove();
-    if (ready) {
-      void send();
-    }
+    settle(stood);
   };
-  const timer = setInterval(() => settle(false), FINISHED_POLL_MS);
+  const timer = setInterval(() => look(false), FINISHED_POLL_MS);
   timer.unref?.();
   closers.set(terminal, () => {
-    settle(true);
+    look(true);
     closed?.();
   });
+}
+
+/**
+ * Starts the assigning run of Auto-assign for the mission at `mission` as the runner's `assign`
+ * command, `args` being that command and its arguments as `autoAssignArguments` gives them, unless a
+ * run for that mission is running: one runner, a terminal's own process at `root`, the project root,
+ * held and posted as every run is until its terminal closes, its terminal named after the action
+ * `recipe`, its environment holding no value of the extension's. While it goes the result file
+ * `stands` tells of is looked for as a chain's finished file is, and `settle` is called exactly once,
+ * with whether it stood: as soon as it stands, or at the latest when the terminal closes. Returns
+ * whether the run started.
+ */
+export function startAssignRun(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  recipe: string,
+  args: readonly string[],
+  stands: () => boolean,
+  settle: (stood: boolean) => void,
+): boolean {
+  if (refuseWhileRunning(mission)) {
+    return false;
+  }
+  watchFile(launch(root, mission, recipe, [runnerFile(context), ...args], {}), stands, settle);
+  return true;
 }
 
 /**

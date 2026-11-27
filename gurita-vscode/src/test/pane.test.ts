@@ -5,7 +5,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
-import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
+import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
+import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
+import { NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
+import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -3394,6 +3397,235 @@ test("a click on Execute tasks starts nothing and says why while the mission's t
     assert.strictEqual(created.length, count, 'no run starts');
     assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(mission, 'its task list could not be read.')]);
   } finally {
+    process.env.HOME = home;
+  }
+});
+
+const AUTO_MISSION = 'pkg/mission_auto_assign/';
+
+/** The remaining tasks of the Auto-assign tests, by title, each with its brief. */
+const AUTO_BRIEFS: Record<string, string> = {
+  'Parse The Input': 'Read the input.',
+  'Write The Docs': 'Document it.',
+  'Ship It': 'Release it.',
+};
+
+/** The guideline of the Auto-assign tests, as `task_assignment_guideline.md` holds it. */
+const AUTO_GUIDELINE = '# Task assignment guideline\n\n## Parser work\n\n- Tasks: tasks that add or change a parser\n- Demands: care over many cases\n- Harness: claude\n- Model: opus\n- Effort: xhigh\n';
+
+/** A result file in the form the runner's `assign` writes it: the entries taken, the tasks left with their reasons, and why the line failed, or null. */
+function assignResult(taken: [string, string, string, string][], left: [string, string][], lineFailure: string | null = null): string {
+  const document = {
+    taken: taken.map(([title, harness, model, effort]) => ({ title, harness, model, effort })),
+    left: left.map(([title, reason]) => ({ title, reason })),
+    refused: [],
+    line_failure: lineFailure,
+  };
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+/** Waits until the window of `mission` has been posted, beyond its first `from` messages, a page `check` holds for, and returns its mission. */
+async function pageWhere(mission: string, from: number, check: (page: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const found = windowOf.get(mission)?.posts.slice(from).filter((message) => message.type === 'page').map((message) => message.mission as Record<string, unknown>).find(check);
+    if (found !== undefined) {
+      return found;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail(`no page holding what was waited for was posted to the window of ${mission}`);
+}
+
+/** The kept auto-assign results `workspaceState` holds for the mission at `mission`. */
+function keptOf(mission: string): Record<string, unknown> {
+  return ((workspaceState.get(KEPT_RESULTS_KEY) ?? {}) as Record<string, Record<string, unknown>>)[mission] ?? {};
+}
+
+test("Auto-assign is posted disabled while no task_assignment_guideline.md stands, and once one stands a click starts one runner assign at the project root, handed the composed headless line, every remaining title, the enabled harnesses with their lists, and a result file outside the project; the file read in full, in part, not at all, and never written each keeps every passing entry and shows the tasks left", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(AUTO_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    const shipped = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+    const promptFile = path.join(__dirname, '..', '..', 'assign_prompt.md');
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', shipped);
+    packaged.set('bundled/assign_prompt.md', promptFile);
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    // The Auto-assign run's own three values, and Antigravity disabled, so it is handed Claude Code and Codex alone.
+    fs.writeFileSync(store, JSON.stringify({ runAssignments: { assign: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' } }, harnesses: { antigravity: { enabled: false } } }));
+    writeTasks(root, AUTO_MISSION, AUTO_BRIEFS);
+    const titles = Object.keys(AUTO_BRIEFS);
+    const RUNNER = context.asAbsolutePath('runner.py');
+
+    // No guideline stands: the button is posted disabled, and a click that still reaches the extension starts nothing.
+    let page = await pageAfter({ type: 'refresh' }, AUTO_MISSION);
+    assert.deepStrictEqual(page.autoAssign, { guideline: false }, 'posted with no guideline standing and no run kept');
+    const count = created.length;
+    notifications.length = 0;
+    send({ type: 'autoAssign', mission: AUTO_MISSION });
+    assert.strictEqual(created.length, count, 'a click on the button drawn disabled starts nothing');
+    assert.deepStrictEqual(notifications, []);
+
+    fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Add the task assignment guideline');
+    page = await pageAfter({ type: 'refresh' }, AUTO_MISSION);
+    assert.deepStrictEqual(page.autoAssign, { guideline: true }, 'posted enabled once the guideline stands');
+
+    // What each task stands on before the first run: a pick, an earlier kept result, and the default.
+    const storage = context.workspaceState;
+    const replaced = { harness: 'claude', model: 'opus', effort: 'high', source: 'default' } as const;
+    await savePick(storage, AUTO_MISSION, makeSavedPick({ title: 'Parse The Input', brief: AUTO_BRIEFS['Parse The Input'] }, { harness: 'claude', model: 'fable', effort: 'xhigh' }, replaced, new Date()));
+    await keepResult(storage, AUTO_MISSION, 'Write The Docs', makeKeptResult({ harness: 'claude', model: 'sonnet', effort: 'medium' }, AUTO_BRIEFS['Write The Docs']));
+    const picks = JSON.stringify(workspaceState.get(SAVED_PICKS_KEY));
+
+    /** Clicks Auto-assign and returns the run's terminal and the result file it was handed. */
+    const click = (): { run: StubTerminal; file: string } => {
+      const before = created.length;
+      notifications.length = 0;
+      send({ type: 'autoAssign', mission: AUTO_MISSION });
+      assert.strictEqual(created.length, before + 1, 'a click starts one runner');
+      assert.deepStrictEqual(notifications, []);
+      const run = created[created.length - 1];
+      return { run, file: run.args[run.args.length - 1] };
+    };
+    /** Closes the run's terminal, as the person or the runner's own exit does. */
+    const close = (run: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(run);
+      }
+    };
+
+    // The first run: the arguments a click builds.
+    const first = click();
+    assert.strictEqual(first.run.name, `Gurita: Auto-assign (${AUTO_MISSION})`);
+    assert.strictEqual(first.run.cwd, root, 'started at the project root, as every run is');
+    assert.deepStrictEqual(first.run.env, {}, 'every value reaches the runner on its command line, none in its environment');
+    const handed = enabledHarnesses(readHarnessStates(store), readHarnessLists(shipped, path.join(files, 'recipes.md'), store, path.join(root, 'gurita_recipes.md')));
+    assert.deepStrictEqual(handed.map((each) => each.harness), ['claude', 'codex'], 'the enabled CLI harnesses alone');
+    const prompt = fillAssignPrompt(readAssignPrompt(promptFile), { guideline: AUTO_GUIDELINE, tasks: titles.map((title) => ({ title, brief: AUTO_BRIEFS[title] })), harnesses: handed });
+    const line = autoAssignLine({ harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, prompt);
+    assert.ok(line.startsWith("codex exec '") || line.startsWith('codex exec "'), 'the headless form on the Auto-assign run\'s harness');
+    assert.ok(line.endsWith('--dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high'), "with the run's own model and effort");
+    assert.ok(prompt.includes('- Demands: care over many cases') && prompt.includes('"title": "Ship It"'), 'its prompt filled with the guideline and the remaining tasks');
+    assert.deepStrictEqual(
+      first.run.args,
+      [RUNNER, 'assign', '--close-when-finished', ...autoAssignArguments(line, titles, handed, first.file).slice(1)],
+      "the runner's assign is handed the line, every remaining title in order, each enabled harness with its whole lists, and the result file, the auto-close option set as for every run",
+    );
+    assert.ok(first.run.args.includes('--title') && first.run.args.filter((arg) => arg === '--harness').length === 2);
+    assert.strictEqual(path.basename(first.file), 'result.json');
+    assert.ok(!first.file.startsWith(root), 'the result file stands outside the project');
+    assert.ok(fs.existsSync(path.dirname(first.file)) && !fs.existsSync(first.file), "in a directory of the extension's own, not yet written");
+    assert.deepStrictEqual(runs.runningMissions().filter((each) => each === AUTO_MISSION), [AUTO_MISSION], "held as the mission's run");
+    send({ type: 'autoAssign', mission: AUTO_MISSION });
+    assert.strictEqual(created.filter((each) => each.name === first.run.name).length, 1, 'a second click while the run goes starts nothing');
+    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+
+    // Taken in full, read as soon as the file stands, before the terminal closes: every entry is kept, an earlier result replaced, the pick left standing over its result.
+    let from = openWindow(AUTO_MISSION).posts.length;
+    fs.writeFileSync(first.file, assignResult([
+      ['Parse The Input', 'claude', 'opus', 'xhigh'],
+      ['Write The Docs', 'codex', 'gpt-6-luna', 'high'],
+      ['Ship It', 'claude', 'sonnet', 'medium'],
+    ], []));
+    page = await pageWhere(AUTO_MISSION, from, (each) => (each.autoAssign as { outcome?: unknown }).outcome !== undefined);
+    assert.deepStrictEqual(page.autoAssign, { guideline: true, outcome: { taken: 3, total: 3, left: [] } }, 'the page is told the run took every task');
+    assert.deepStrictEqual(keptOf(AUTO_MISSION), {
+      'Parse The Input': { harness: 'claude', model: 'opus', effort: 'xhigh', briefHash: briefHash(AUTO_BRIEFS['Parse The Input']) },
+      'Write The Docs': { harness: 'codex', model: 'gpt-6-luna', effort: 'high', briefHash: briefHash(AUTO_BRIEFS['Write The Docs']) },
+      'Ship It': { harness: 'claude', model: 'sonnet', effort: 'medium', briefHash: briefHash(AUTO_BRIEFS['Ship It']) },
+    }, "each taken task's entry is kept as its result in workspaceState, hashed against its brief, the earlier result replaced");
+    assert.deepStrictEqual(assignmentRows(page), [
+      'Parse The Input: claude fable xhigh by pick',
+      'Write The Docs: codex gpt-6-luna high by auto-assign',
+      'Ship It: claude sonnet medium by auto-assign',
+    ], 'the rows follow at once, a pick still standing over its kept result');
+    assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), picks, 'no pick is touched');
+    assert.strictEqual(fs.existsSync(path.dirname(first.file)), false, "the result file's directory is removed once read");
+    assert.ok(runs.runningMissions().includes(AUTO_MISSION), 'read while the run is still held, its terminal open');
+    close(first.run);
+    assert.ok(!runs.runningMissions().includes(AUTO_MISSION));
+
+    // Taken in part: the passing entry replaces that task's result, and each task left keeps what it had, the left ones and why shown.
+    const second = click();
+    assert.notStrictEqual(second.file, first.file, 'each run is handed a result file of its own');
+    from = openWindow(AUTO_MISSION).posts.length;
+    const leftInPart: [string, string][] = [
+      ['Parse The Input', 'its entry names the model "gpt-9", not in the model list of claude'],
+      ['Ship It', 'the print holds no entry for it'],
+    ];
+    fs.writeFileSync(second.file, assignResult([['Write The Docs', 'claude', 'opus', 'high']], leftInPart));
+    page = await pageWhere(AUTO_MISSION, from, (each) => (each.autoAssign as { outcome?: { taken: number } }).outcome?.taken === 1);
+    assert.deepStrictEqual(page.autoAssign, {
+      guideline: true,
+      outcome: { taken: 1, total: 3, left: leftInPart.map(([title, reason]) => ({ title, reason })) },
+    }, 'the page is told which tasks were left and why');
+    assert.deepStrictEqual(keptOf(AUTO_MISSION), {
+      'Parse The Input': { harness: 'claude', model: 'opus', effort: 'xhigh', briefHash: briefHash(AUTO_BRIEFS['Parse The Input']) },
+      'Write The Docs': { harness: 'claude', model: 'opus', effort: 'high', briefHash: briefHash(AUTO_BRIEFS['Write The Docs']) },
+      'Ship It': { harness: 'claude', model: 'sonnet', effort: 'medium', briefHash: briefHash(AUTO_BRIEFS['Ship It']) },
+    }, 'the taken task is replaced, each left task keeping its earlier result');
+    assert.deepStrictEqual(assignmentRows(page), [
+      'Parse The Input: claude fable xhigh by pick',
+      'Write The Docs: claude opus high by auto-assign',
+      'Ship It: claude sonnet medium by auto-assign',
+    ], 'a left task keeps its pick or its earlier kept result');
+    close(second.run);
+
+    // Taken not at all: a failed line takes nothing, every task kept as it was, the failure and the tasks shown.
+    const kept = JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY));
+    const third = click();
+    from = openWindow(AUTO_MISSION).posts.length;
+    const failure = 'the assigning line exited with status 1';
+    fs.writeFileSync(third.file, assignResult([], titles.map((title): [string, string] => [title, failure]), failure));
+    page = await pageWhere(AUTO_MISSION, from, (each) => (each.autoAssign as { outcome?: { failure?: string } }).outcome?.failure === failure);
+    assert.deepStrictEqual(page.autoAssign, {
+      guideline: true,
+      outcome: { taken: 0, total: 3, left: titles.map((title) => ({ title, reason: failure })), failure },
+    });
+    assert.strictEqual(JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY)), kept, 'nothing is kept');
+    close(third.run);
+
+    // A run whose terminal closed with no file standing took nothing, and says so.
+    const fourth = click();
+    from = openWindow(AUTO_MISSION).posts.length;
+    close(fourth.run);
+    page = await pageWhere(AUTO_MISSION, from, (each) => (each.autoAssign as { outcome?: { failure?: string } }).outcome?.failure === NO_RESULT_FILE);
+    assert.deepStrictEqual((page.autoAssign as { outcome: unknown }).outcome, { taken: 0, total: 3, left: titles.map((title) => ({ title, reason: NO_RESULT_FILE })), failure: NO_RESULT_FILE });
+    assert.strictEqual(JSON.stringify(workspaceState.get(KEPT_RESULTS_KEY)), kept, 'nothing is kept');
+    assert.strictEqual(fs.existsSync(path.dirname(fourth.file)), false, 'the directory is removed at the close');
+    assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), picks, 'no pick was ever touched');
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+
+    // A guideline gone since the page was posted, and a task list holding no task, start nothing and say why.
+    fs.rmSync(path.join(root, 'task_assignment_guideline.md'));
+    const before = created.length;
+    notifications.length = 0;
+    send({ type: 'autoAssign', mission: AUTO_MISSION });
+    assert.strictEqual(created.length, before);
+    assert.deepStrictEqual(notifications, [pane.autoAssignNotStarted(AUTO_MISSION, 'no task_assignment_guideline.md stands in the project root.')]);
+    fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
+    writeTasks(root, AUTO_MISSION, {});
+    page = await pageAfter({ type: 'refresh' }, AUTO_MISSION);
+    assert.deepStrictEqual((page.tasks as { remaining: unknown[] }).remaining, []);
+    notifications.length = 0;
+    send({ type: 'autoAssign', mission: AUTO_MISSION });
+    assert.strictEqual(created.length, before);
+    assert.deepStrictEqual(notifications, [pane.autoAssignNotStarted(AUTO_MISSION, 'no task remains.')]);
+  } finally {
+    workspaceState.delete(SAVED_PICKS_KEY);
+    workspaceState.delete(KEPT_RESULTS_KEY);
     process.env.HOME = home;
   }
 });
