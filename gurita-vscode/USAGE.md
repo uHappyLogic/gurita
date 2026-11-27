@@ -278,7 +278,9 @@ called, and a commit git cannot read shows "The commit could not be read." with 
 beneath it. No task completed
 yet shows "No task is completed.", and a read that fails shows "The completed tasks could not be
 read." with the tool's error line beneath it. They are read again with the mission's other facts,
-so a task completed while the window is open appears once its commit lands. Like the goal, they
+so a task completed while the window is open appears once its commit lands. A remaining or a
+completed task whose Claude Code session the extension remembers also carries a **See thinking**
+button, which opens that session in a window of its own (see Seeing a task's thinking below). Like the goal, they
 are hidden every time the page loads: they stay shown through every redraw while the page stays
 shown, but whether they are shown is not saved. The introduction shows the mission's title alone, the first `# ` heading of its
 `requirements.md`, with one **Show goal** button beside it that shows the whole goal beneath the
@@ -355,7 +357,7 @@ Every push button a mission window draws has one look: the theme's primary butto
 one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, and **First**, **Previous**, and **Next**, and in the Settings
+**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, every **See thinking**, and **First**, **Previous**, and **Next**, and in the Settings
 window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
 **Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
 again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
@@ -389,7 +391,7 @@ task run below). The indicator's space
 is kept on the page whether or not a run is going, so its showing and hiding moves none of the
 page's content. The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **See thinking** button (see Seeing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
@@ -786,6 +788,51 @@ its `--pause-file`. The file does not stand when the run starts.
 The session file's directory is taken away once the run's terminal closes. A session the runner
 could not write into its file is told in one line in the run's terminal and is not remembered; the
 run goes on.
+
+### Seeing a task's thinking
+
+A task whose session the extension remembers (see Each task's session above) gets a **See
+thinking** button in the mission window's **Tasks** pane, so you can read what the model thought
+and did in it, while it runs or after it ended.
+
+- **Which tasks get it.** A remaining task gets the button, on a line of its own beneath its pick
+  control, when a session is remembered for its title on the mission: the task in flight of a task
+  run, or a task whose run stopped there. A completed task gets it beneath its **Open commit** link
+  when a session is remembered for its title. A task with no remembered session gets none, and so
+  does one whose session ran on Antigravity or Codex, for now, or whose transcript does not stand on
+  this machine, such as a session run on another computer or a transcript Claude Code has since
+  cleared away.
+- **Where the transcript is found.** A Claude Code session's transcript is
+  `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` the project root's path with every
+  character that is not a letter or digit written as `-`, as Claude Code names it, so
+  `/Users/you/work/app` gives `-Users-you-work-app`; a transcript not under that name is looked for
+  in every directory of `~/.claude/projects/`. While a task run of the mission goes, the buttons are
+  looked at again every second, so the task in flight gets its button as soon as its session is
+  reported and Claude Code has written its transcript, which happens shortly after the session
+  starts.
+- **The window.** A click opens the session in a window of its own in the editor area, its tab
+  titled `Thinking: <Task Title>` with a light-bulb icon; a second click on the same session brings
+  that window forward rather than opening another. The window shows the task's title, the harness,
+  the session id, and the transcript's path, and then the whole session in order, one entry beneath
+  the other, each under its label: **Prompt**, the line the session was started with, a slash
+  command shown as typed; **Context**, what Claude Code added on its own, such as the skill's text;
+  **Thinking**, the model's thinking, muted, or the line `Its text is not kept in the transcript.`
+  where Claude Code stored only a signature of it; **Message**, each message of the model's; **Tool
+  call** with the tool's name and its input; and **Result**, the tool's result, or **Error** where
+  the tool reported one. The prompt, the thinking, and the messages are drawn with the extension's
+  text renderer, so their paragraphs, `- ` lists, and text between backticks show as such. Context,
+  tool input, and results are shown as plain preformatted text, shortened to their first 12 lines
+  and at most 1,200 characters, with a line saying how many characters were left out. Claude Code's
+  own bookkeeping records in the transcript are not shown.
+- **Live.** The window redraws by itself whenever the transcript file changes, looking at it a few
+  times a second, so the window of a task that is still running follows its session as it goes. It
+  opens at the session's end, and while you stay scrolled to the end a redraw keeps you there, so
+  new entries come into view by themselves; scroll up and it stays where you are. A transcript
+  removed while the window is open shows "The session's transcript could not be read." with the
+  cause beneath it.
+- **Nothing started, nothing written.** The button and the window start no run, so the button
+  stays enabled while a run is going, and the window offers no control. The window reads the
+  transcript only, writes nothing anywhere, and is not reopened after a window reload or a restart.
 
 ## The Settings window
 

@@ -3629,6 +3629,129 @@ test("a task run's session file is read while the run goes and at its terminal's
   }
 });
 
+const THINKING_MISSION = 'pkg/mission_thinking/';
+
+/** The sample transcript in Claude Code's real form. */
+const SAMPLE_TRANSCRIPT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
+
+test("a mission's page is posted a See thinking button for each remaining and completed task with a session remembered on Claude Code whose transcript stands on this machine and for no other task, a click opening the session's own window in the editor area, and the task in flight of a running task run getting its button once its transcript is written", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  try {
+    const root = project(THINKING_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    // Six tasks derived, the first then completed, five remaining.
+    const remaining = { 'Claude Task': 'One.', 'Elsewhere Task': 'Two.', 'Missing Transcript': 'Three.', 'Codex Task': 'Four.', 'No Session': 'Five.' };
+    writeTasks(root, THINKING_MISSION, { 'Done Task': 'Done.', ...remaining });
+    writeTasks(root, THINKING_MISSION, remaining);
+    fs.appendFileSync(path.join(root, THINKING_MISSION, 'requirements.md'), '\n');
+    git(root, 'commit', '-q', '-am', 'Task-completion: Done Task\n\n- A criterion');
+    // The transcripts standing: under the project's own name, one in another project directory, and one named after the Codex session.
+    const projects = path.join(fakeHome, '.claude', 'projects');
+    const own = path.join(projects, root.replace(/[^A-Za-z0-9]/g, '-'));
+    fs.mkdirSync(own, { recursive: true });
+    fs.mkdirSync(path.join(projects, '-somewhere-else'), { recursive: true });
+    for (const file of [path.join(own, 'session-claude.jsonl'), path.join(own, 'session-done.jsonl'), path.join(own, 'thread-codex.jsonl'), path.join(projects, '-somewhere-else', 'session-elsewhere.jsonl')]) {
+      fs.copyFileSync(SAMPLE_TRANSCRIPT, file);
+    }
+    await context.workspaceState.update(TASK_SESSIONS_KEY, {
+      [THINKING_MISSION]: {
+        'Claude Task': { harness: 'claude', sessionId: 'session-claude' },
+        'Elsewhere Task': { harness: 'claude', sessionId: 'session-elsewhere' },
+        'Missing Transcript': { harness: 'claude', sessionId: 'session-missing' },
+        'Codex Task': { harness: 'codex', sessionId: 'thread-codex' },
+        'Done Task': { harness: 'claude', sessionId: 'session-done' },
+        'Dropped Task': { harness: 'claude', sessionId: 'session-claude' },
+      },
+      'pkg/mission_other/': { 'No Session': { harness: 'claude', sessionId: 'session-claude' } },
+    });
+    const page = await pageAfter({ type: 'refresh' }, THINKING_MISSION);
+    assert.deepStrictEqual(
+      (page.completed as { tasks: { title: string }[] }).tasks.map((task) => task.title),
+      ['Done Task'],
+      'the mission holds a completed task',
+    );
+    assert.deepStrictEqual(page.thinking, ['Claude Task', 'Elsewhere Task', 'Done Task'], 'the remaining tasks first, then the completed ones, each title once');
+
+    // A click opens the session's own window, answered with the session from its transcript.
+    const count = panels.length;
+    sendFrom(THINKING_MISSION, { type: 'seeThinking', mission: THINKING_MISSION, title: 'Claude Task' });
+    assert.strictEqual(panels.length, count + 1, 'the click opens one window');
+    const opened = panels[panels.length - 1];
+    assert.strictEqual(opened.viewType, 'gurita.thinking');
+    assert.strictEqual(opened.title, 'Thinking: Claude Task');
+    assert.strictEqual((opened.iconPath as StubThemeIcon).id, 'lightbulb');
+    opened.receive?.({ type: 'ready' });
+    const answered = opened.posts.find((message) => message.type === 'thinking') as { session: Record<string, unknown>; read: { state: string; entries: unknown[] } };
+    assert.deepStrictEqual(answered.session, {
+      mission: THINKING_MISSION,
+      title: 'Claude Task',
+      harness: 'claude',
+      sessionId: 'session-claude',
+      file: path.join(own, 'session-claude.jsonl'),
+    });
+    assert.strictEqual(answered.read.state, 'read');
+    assert.strictEqual(answered.read.entries.length, 14);
+    sendFrom(THINKING_MISSION, { type: 'seeThinking', mission: THINKING_MISSION, title: 'Claude Task' });
+    assert.strictEqual(panels.length, count + 1, 'a second click reveals the window open');
+    assert.strictEqual(opened.reveals, 1);
+    sendFrom(THINKING_MISSION, { type: 'seeThinking', mission: THINKING_MISSION, title: 'Elsewhere Task' });
+    assert.strictEqual(panels[panels.length - 1].title, 'Thinking: Elsewhere Task');
+    const before = panels.length;
+    for (const title of ['Missing Transcript', 'Codex Task', 'No Session', 'Dropped Task', 42]) {
+      sendFrom(THINKING_MISSION, { type: 'seeThinking', mission: THINKING_MISSION, title });
+    }
+    sendFrom(THINKING_MISSION, { type: 'seeThinking', mission: 'pkg/mission_other/', title: 'Claude Task' });
+    assert.strictEqual(panels.length, before, 'a title the page drew no button for, or another mission, opens nothing');
+    for (const each of panels.slice(count)) {
+      each.dispose?.();
+    }
+
+    // The task run's task in flight: reported before its transcript stands, it gets its button once the transcript is written.
+    const run = (() => {
+      const created0 = created.length;
+      send({ type: 'runRecipe', mission: THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
+      return created[created.length - 1];
+    })();
+    withoutPauseFile(run.args);
+    const sessionFile = run.args[run.args.length - 3];
+    // As the extension's run listener does once a run starts.
+    pane.postRunning();
+    fs.writeFileSync(sessionFile, sessionFileText([['No Session', 'claude', 'session-live']]));
+    await untilStored(() => taskSession(storedTaskSessions(context.workspaceState), THINKING_MISSION, 'No Session')?.sessionId === 'session-live', 'the session is remembered');
+    const from = windowOf.get(THINKING_MISSION)?.posts.length ?? 0;
+    await new Promise((resolve) => setTimeout(resolve, pane.THINKING_POLL_MS * 1.5));
+    const latest = windowOf
+      .get(THINKING_MISSION)
+      ?.posts.filter((message) => message.type === 'page')
+      .map((message) => (message.mission as { thinking: string[] }).thinking)
+      .pop();
+    assert.ok(!(latest ?? []).includes('No Session'), 'no button while its transcript does not stand');
+    fs.copyFileSync(SAMPLE_TRANSCRIPT, path.join(own, 'session-live.jsonl'));
+    const live = await pageWhere(THINKING_MISSION, from, (each) => (each.thinking as string[]).includes('No Session'));
+    assert.deepStrictEqual(live.thinking, ['Claude Task', 'Elsewhere Task', 'No Session', 'Done Task']);
+    for (const listener of [...closeListeners]) {
+      listener(run);
+    }
+    assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
 const AUTO_MISSION = 'pkg/mission_auto_assign/';
 
 /** The remaining tasks of the Auto-assign tests, by title, each with its brief. */

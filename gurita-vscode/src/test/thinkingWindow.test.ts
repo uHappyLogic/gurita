@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { linesEntries } from '../sessionTranscript';
+// A See thinking window, against a stub of the `vscode` module standing in for the editor: the
+// webview panel it opens for a task's session, the session its page's ready message is answered
+// with, read from a sample transcript in Claude Code's real form, its redraw by itself whenever the
+// transcript changes, its reveal, and the end of its watch once it closes.
+const Module = require('node:module') as {
+  _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+};
+
+const disposable = { dispose(): void {} };
+
+/** A webview panel the stub's editor created: its view type, title, icon, page shell, reveals, posts, and the listener its page's messages reach. */
+interface StubPanel {
+  viewType: string;
+  title: string;
+  iconPath?: { id: string };
+  html: string;
+  reveals: number;
+  posted: Record<string, unknown>[];
+  receive?: (message: unknown) => void;
+  dispose(): void;
+}
+const panels: StubPanel[] = [];
+
+const stub = {
+  Uri: {
+    joinPath: (base: { path: string }, ...segments: string[]) => ({ path: [base.path, ...segments].join('/') }),
+  },
+  ViewColumn: { Active: -1 },
+  ThemeIcon: class {
+    constructor(readonly id: string) {}
+  },
+  workspace: {
+    getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }),
+  },
+  window: {
+    createWebviewPanel(viewType: string, title: string): unknown {
+      let disposed: (() => void) | undefined;
+      const record: StubPanel = {
+        viewType,
+        title,
+        html: '',
+        reveals: 0,
+        posted: [],
+        dispose(): void {
+          const listener = disposed;
+          disposed = undefined;
+          listener?.();
+        },
+      };
+      panels.push(record);
+      return {
+        set iconPath(icon: { id: string }) {
+          record.iconPath = icon;
+        },
+        reveal(): void {
+          record.reveals++;
+        },
+        webview: {
+          set html(html: string) {
+            record.html = html;
+          },
+          cspSource: 'stub-csp',
+          asWebviewUri: (uri: { path: string }) => ({ toString: () => `webview:${uri.path}` }),
+          onDidReceiveMessage: (listener: (message: unknown) => void) => {
+            record.receive = listener;
+            return disposable;
+          },
+          postMessage: (message: unknown) => {
+            record.posted.push(JSON.parse(JSON.stringify(message)));
+            return Promise.resolve(true);
+          },
+        },
+        onDidDispose: (listener: () => void) => {
+          disposed = listener;
+          return disposable;
+        },
+      };
+    },
+  },
+};
+
+const load = Module._load;
+Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
+const thinkingWindow = require('../thinkingWindow') as typeof import('../thinkingWindow');
+Module._load = load;
+
+const context = {
+  subscriptions: [] as unknown[],
+  extensionUri: { path: '/extension' },
+} as unknown as import('vscode').ExtensionContext;
+
+/** The sample transcript in Claude Code's real form. */
+const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
+
+/** Waits until `panel` has been posted more than `count` messages, and returns the last; fails after five seconds. */
+async function postedBeyond(panel: StubPanel, count: number): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + 5000;
+  while (panel.posted.length <= count) {
+    assert.ok(Date.now() < deadline, 'the window was posted afresh');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return panel.posted[panel.posted.length - 1];
+}
+
+test("a See thinking window opens in the editor area for a task's session, is answered on its page's ready message with the whole session as its transcript stands, and is revealed rather than opened twice", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-'));
+  const file = path.join(directory, '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
+  fs.copyFileSync(SAMPLE, file);
+  const source = { mission: 'pkg/mission_alpha/', title: 'Parse The Input', harness: 'claude' as const, sessionId: '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21', file };
+  thinkingWindow.openThinkingWindow(context, source);
+  const panel = panels[panels.length - 1];
+  assert.strictEqual(panel.viewType, thinkingWindow.THINKING_VIEW_TYPE);
+  assert.strictEqual(panel.title, 'Thinking: Parse The Input');
+  assert.strictEqual(panel.iconPath?.id, thinkingWindow.THINKING_WINDOW_ICON);
+  assert.match(panel.html, /webview:\/extension\/out\/webview\/text\.js[\s\S]*webview:\/extension\/out\/webview\/thinking\.js/, 'the page shell loads the text renderer, then the page script');
+  assert.deepStrictEqual(panel.posted, [], 'nothing is posted before the page is ready');
+  panel.receive?.({ type: 'ready' });
+  assert.deepStrictEqual(panel.posted, [{ type: 'thinking', session: source, read: { state: 'read', entries: linesEntries(fs.readFileSync(SAMPLE, 'utf8')) } }]);
+
+  thinkingWindow.openThinkingWindow(context, source);
+  assert.strictEqual(panels[panels.length - 1], panel, 'a second open opens no second window');
+  assert.strictEqual(panel.reveals, 1);
+  panel.receive?.({ type: 'other' });
+  assert.strictEqual(panel.posted.length, 1, 'the page posts nothing else the window answers');
+  panel.dispose();
+  assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
+});
+
+test('a See thinking window redraws by itself whenever its transcript changes, so a running session is followed live, until it closes', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-'));
+  const file = path.join(directory, 'session-live.jsonl');
+  const lines = fs.readFileSync(SAMPLE, 'utf8').split('\n').filter((line) => line !== '');
+  fs.writeFileSync(file, `${lines.slice(0, 8).join('\n')}\n`);
+  thinkingWindow.openThinkingWindow(context, { mission: 'pkg/mission_alpha/', title: 'Live Task', harness: 'claude', sessionId: 'session-live', file });
+  const panel = panels[panels.length - 1];
+  panel.receive?.({ type: 'ready' });
+  const first = panel.posted[0] as { read: { entries: { kind: string }[] } };
+  assert.deepStrictEqual(
+    first.read.entries.map((entry) => entry.kind),
+    ['prompt', 'context', 'thinking'],
+    'the session as it stands at the opening',
+  );
+
+  // The session goes on: a change to the file posts the whole session afresh, with no ready message.
+  fs.appendFileSync(file, `${lines.slice(8, 12).join('\n')}\n`);
+  const second = (await postedBeyond(panel, 1)) as { read: { entries: { kind: string }[] } };
+  assert.deepStrictEqual(second.read.entries.map((entry) => entry.kind), ['prompt', 'context', 'thinking', 'thinking', 'message', 'toolCall', 'toolResult']);
+  fs.appendFileSync(file, `${lines.slice(12).join('\n')}\n`);
+  const third = (await postedBeyond(panel, panel.posted.length)) as { read: { entries: unknown[] } };
+  assert.deepStrictEqual(third.read.entries, linesEntries(fs.readFileSync(SAMPLE, 'utf8')), 'the whole session once it is all written');
+
+  // A transcript taken away posts its cause; once the window is closed, a change posts nothing.
+  fs.rmSync(file);
+  const gone = (await postedBeyond(panel, panel.posted.length)) as { read: { state: string } };
+  assert.strictEqual(gone.read.state, 'failed');
+  panel.dispose();
+  const count = panel.posted.length;
+  fs.writeFileSync(file, `${lines.join('\n')}\n`);
+  await new Promise((resolve) => setTimeout(resolve, thinkingWindow.TRANSCRIPT_WATCH_MS * 4));
+  assert.strictEqual(panel.posted.length, count, 'a closed window is watched no longer');
+});

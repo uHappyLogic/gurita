@@ -21,7 +21,14 @@
 // the remaining tasks, each with a link to its commit, whose click opens that commit, as
 // `git show <hash>` prints it, as a read-only text document with the diff language in an editor tab
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
-// answer did not post for the window's mission opening nothing; each remaining task's assignment,
+// answer did not post for the window's mission opening nothing; the titles of the remaining and
+// completed tasks whose rows draw a See thinking button, each a task with a session remembered for
+// its title on the mission (`taskSessions.ts`) that ran on Claude Code and whose transcript stands on
+// this machine (`thinkingSources`), a click opening that session's See thinking window
+// (`thinkingWindow.ts`) whether or not a run is going, a title the latest answer drew no button for
+// opening nothing, and, while the mission's run is going, the buttons looked at afresh every
+// `THINKING_POLL_MS`, so the task in flight gets its button once its session is reported and its
+// transcript written; each remaining task's assignment,
 // which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
 // `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
 // that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
@@ -317,6 +324,9 @@ import {
   taskRunHanding,
 } from './taskAssignments';
 import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
+import { TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
+import { claudeTranscriptFile } from './sessionTranscript';
+import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
@@ -354,7 +364,8 @@ type PageMessage =
   | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
   | { type: 'removePick'; mission: string; title: string }
   | { type: 'autoAssign'; mission: string }
-  | { type: 'pauseExecution'; mission: string; pause: boolean };
+  | { type: 'pauseExecution'; mission: string; pause: boolean }
+  | { type: 'seeThinking'; mission: string; title: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -470,8 +481,9 @@ interface AlternativeButtonEntry {
 /**
  * A mission as a window's page draws it: its documents, its diagram, what would stop a run of it,
  * its completed tasks, its remaining tasks' assignments, left out while its task list does not
- * read, its Auto-assign button's state and its last run's outcome, its recipe list, and its
- * fixed-name buttons.
+ * read, its Auto-assign button's state and its last run's outcome, its recipe list, its
+ * fixed-name buttons, and the titles of the remaining and completed tasks whose rows draw a See
+ * thinking button.
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
   MissionWorkflow & {
@@ -482,6 +494,7 @@ type PageMission = { path: string; state: string; title: string } & MissionDocum
     recipes: RecipePart;
     buttons: FixedButtons;
     alternativeButtons: AlternativeButtonEntry[];
+    thinking: string[];
   };
 
 /** A message the extension posts to a mission window's page. */
@@ -529,8 +542,9 @@ type WindowMessage =
  * question view showed, each with its alternatives' ids, the answer-with-alternative button each
  * of those alternatives drew, by Short Title and Alternative Id, the hashes of the completed
  * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
- * control, those of the tasks among them carrying a pick, whose rows drew its remove control, and
- * whether its Auto-assign button was drawn enabled, the guideline standing.
+ * control, those of the tasks among them carrying a pick, whose rows drew its remove control,
+ * whether its Auto-assign button was drawn enabled, the guideline standing, and the session each
+ * task whose row drew a See thinking button opens, by the task's title.
  */
 interface Posted {
   root: string;
@@ -543,6 +557,7 @@ interface Posted {
   pickable: Set<string>;
   carrying: Set<string>;
   autoAssign: boolean;
+  thinking: Map<string, ThinkingSource>;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -740,6 +755,8 @@ function endSession(): void {
   current = undefined;
   failure = undefined;
   autoAssignOutcomes.clear();
+  clearInterval(thinkingTimer);
+  thinkingTimer = undefined;
   for (const each of windows.values()) {
     each.posted = undefined;
   }
@@ -759,6 +776,7 @@ export function postRunning(): void {
   for (const each of windows.values()) {
     void post(each.panel, { type: 'running', missions, taskRuns, pausing });
   }
+  watchThinking();
 }
 
 /** The scope of the mission at `mission`, the directory holding its own directory, `.` for one standing at the root. */
@@ -929,6 +947,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         runAutoAssign(context, win, message.mission);
       } else if (message?.type === 'pauseExecution') {
         pauseExecution(win, message.mission, message.pause);
+      } else if (message?.type === 'seeThinking') {
+        openPostedThinking(context, win, message.mission, message.title);
       }
     },
     undefined,
@@ -1585,17 +1605,20 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   const remembered = missionSelections(selections, mission.path);
   const fixed = fixedButtons(shown.recipes, PAGE_BUTTONS, remembered);
   const perAlternative = alternativeButtons(shown.recipes, mission.path, documents, chosen);
+  const completed = shown.completed.get(mission.path) as CompletedRead;
+  const thinking = thinkingSources(storedTaskSessions(context.workspaceState), shown.root, mission.path, documents.tasks, completed);
   const page: PageMission = {
     ...mission,
     ...documents,
     ...workflow,
     stops: shown.stops.get(mission.path) as MissionStops,
-    completed: shown.completed.get(mission.path) as CompletedRead,
+    completed,
     ...withAssignments(missionAssignments(context, mission.path, documents.tasks, shown.settings, shown.completions.get(mission.path))),
     autoAssign: autoAssignPart(shown.root, mission.path),
     recipes: missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, remembered),
     buttons: fixed.entries,
     alternativeButtons: perAlternative.entries,
+    thinking: [...thinking.keys()],
   };
   const questions = new Map<string, Set<string>>();
   if (page.questions.state === 'read') {
@@ -1614,7 +1637,10 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     pickable: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.map((task) => task.title) : []),
     carrying: new Set(page.assignments?.state === 'read' ? page.assignments.tasks.filter((task) => task.carriesPick).map((task) => task.title) : []),
     autoAssign: page.autoAssign.guideline,
+    thinking,
   };
+  thinkingContext = context;
+  watchThinking();
   return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions() };
 }
 
@@ -1653,6 +1679,95 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
     return;
   }
   void openCommit(posted.root, hash);
+}
+
+/**
+ * The session each task of the mission at `mission`, in the project at `root`, opens from its See
+ * thinking button, by the task's title, the remaining tasks `tasks` holds in the task list's order
+ * and then the completed tasks `completed` holds, each title once: a task whose title has a session
+ * remembered in `sessions` on the mission, on Claude Code, whose transcript stands on this machine
+ * (`claudeTranscriptFile`). A task with no remembered session, a session on another harness, or no
+ * transcript standing opens none, and a part that did not read gives none.
+ */
+export function thinkingSources(sessions: TaskSessions, root: string, mission: string, tasks: TaskPart, completed: CompletedRead | undefined): Map<string, ThinkingSource> {
+  const titles = [
+    ...(tasks.state === 'read' ? tasks.remaining.map((task) => task.title) : []),
+    ...(completed?.state === 'read' ? completed.tasks.map((task) => task.title) : []),
+  ];
+  const sources = new Map<string, ThinkingSource>();
+  for (const title of titles) {
+    const session = sources.has(title) ? undefined : taskSession(sessions, mission, title);
+    if (session === undefined || session.harness !== 'claude') {
+      continue;
+    }
+    const file = claudeTranscriptFile(root, session.sessionId);
+    if (file !== undefined) {
+      sources.set(title, { mission, title, harness: session.harness, sessionId: session.sessionId, file });
+    }
+  }
+  return sources;
+}
+
+/**
+ * Opens the See thinking window of the task titled `title` the latest answer drew a See thinking
+ * button for on the page of the mission window `win`, for the mission at `mission`, or reveals it,
+ * whether or not a run is going, since it starts nothing. A mission the window does not show, or a
+ * title the latest answer drew no button for, opens nothing.
+ */
+function openPostedThinking(context: vscode.ExtensionContext, win: MissionWindow, mission: unknown, title: unknown): void {
+  const source = typeof title === 'string' ? postedFor(win, mission)?.thinking.get(title) : undefined;
+  if (source !== undefined) {
+    openThinkingWindow(context, source);
+  }
+}
+
+/** How often, in milliseconds, the See thinking buttons of a running mission's shown window are looked at afresh. */
+export const THINKING_POLL_MS = 1000;
+
+/** The extension's context as the latest answer was posted with, which the look at the See thinking buttons posts with. */
+let thinkingContext: vscode.ExtensionContext | undefined;
+
+/** The timer of the look at the See thinking buttons, standing while a mission has a running runner. */
+let thinkingTimer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * Starts, while any mission has a running runner and none is going, the look at the See thinking
+ * buttons: every `THINKING_POLL_MS`, each shown window of a mission with a running runner whose
+ * latest answer drew its buttons for other tasks or other sessions than `thinkingSources` gives now,
+ * a session reported or a transcript written since, is posted its answer again, so the task in
+ * flight gets its button while it runs. The look stops once no mission has a running runner.
+ */
+function watchThinking(): void {
+  if (thinkingTimer !== undefined || thinkingContext === undefined || runningMissions().length === 0) {
+    return;
+  }
+  const context = thinkingContext;
+  thinkingTimer = setInterval(() => {
+    const running = runningMissions();
+    if (running.length === 0) {
+      clearInterval(thinkingTimer);
+      thinkingTimer = undefined;
+      return;
+    }
+    const shown = current;
+    if (shown === undefined) {
+      return;
+    }
+    const sessions = storedTaskSessions(context.workspaceState);
+    for (const win of shownWindows()) {
+      const documents = shown.documents.get(win.mission);
+      if (win.posted === undefined || documents === undefined || !running.includes(win.mission)) {
+        continue;
+      }
+      const now = thinkingSources(sessions, shown.root, win.mission, documents.tasks, shown.completed.get(win.mission));
+      const before = win.posted.thinking;
+      const same = now.size === before.size && [...now].every(([title, source]) => before.get(title)?.file === source.file);
+      if (!same) {
+        void postWindow(context, win);
+      }
+    }
+  }, THINKING_POLL_MS);
+  thinkingTimer.unref?.();
 }
 
 /**
@@ -2584,7 +2699,7 @@ function nonce(): string {
 /**
  * The page shell `webview.html` is set to once, titled `title`: the stylesheet the mission windows,
  * the Settings window, and the input panel share and the page's scripts, `scripts`, loaded in
- * order: a mission window's the text renderer (`text.js`) and then its page script, the Settings
+ * order: a mission window's, a finished mission's window's, and a See thinking window's the text renderer (`text.js`) and then its page script, the Settings
  * window's and the input panel's their page script alone; a mission window's root element carrying its mission's path `mission` as a data
  * attribute, which its page keeps in its saved state. The stylesheet centers the workflow diagram's row of blocks horizontally in the window,
  * as wide as the row itself and never wrapping or scrolling sideways, and under the `vertical` class
@@ -2621,7 +2736,13 @@ function nonce(): string {
  * control on one wrapping row. A finished mission's window sets its
  * title as a heading with its path and finish date beneath it, and its Summary and Completed tasks
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
- * draws one. On a question card, in the goal, in a task's brief or bar, and on a finished mission's
+ * draws one. A task's See thinking button stands on a line of its own beneath its heading. A See
+ * thinking window sets the task's title as a heading with the session's harness, id, and transcript
+ * path beneath it, and the session's entries one beneath the other, each with a line down its left
+ * edge, its label above it, the thinking muted and in italics, a message's line in the link colour,
+ * an error's in the error colour, and context, a tool call, or a result as wrapping preformatted text
+ * in the editor's font, the line saying what was left out of it muted beneath it. On a question card,
+ * in the goal, in a task's brief or bar, on a finished mission's window, and on a See thinking
  * window a stretch of text the text renderer draws as code is set
  * in the editor's font on the theme's code-block background. The input panel sets its prompt above
  * a textarea as wide as the page, in the editor's font and the theme's input colours, its refusal
@@ -2726,7 +2847,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3em; }
   .card .slot { margin: 0; padding: 0.5em 0 0; border-top: 1px solid var(--vscode-panel-border); margin-top: 0.5em; }
   .card .slot h5 { margin-bottom: 0.2em; }
-  .card code, .introduction code, .tasks code, .finished code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
+  .card code, .introduction code, .tasks code, .finished code, .thinking code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
   .card .question-text { box-sizing: border-box; height: 9em; overflow-y: auto; border-top: none; margin-top: 0; }
   .alternative { margin: 0.4em 0 0; padding: 0; }
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
@@ -2759,6 +2880,20 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .finished-actions { margin-bottom: 1em; }
   .finished-part + .finished-part { margin-top: 1em; }
   .finished-summary .summary-text p, .finished-summary .summary-text ul { margin: 0.3em 0; }
+  .thinking-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
+  .thinking-facts { margin: 0 0 1em; opacity: 0.85; overflow-wrap: anywhere; }
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entries .entry { margin: 0 0 0.8em; padding-left: 0.8em; border-left: 2px solid var(--vscode-panel-border); }
+  .entries .entry-label { margin: 0 0 0.2em; font-weight: 600; font-size: 0.9em; opacity: 0.85; }
+  .entries .entry-body p, .entries .entry-body ul { margin: 0.3em 0; }
+  .entries .entry-thinking { border-left-color: var(--vscode-descriptionForeground); }
+  .entries .entry-thinking .entry-body { font-style: italic; opacity: 0.85; }
+  .entries .entry-message { border-left-color: var(--vscode-textLink-foreground); }
+  .entries .entry-error { border-left-color: var(--vscode-errorForeground); }
+  .entries .entry-error .entry-label { color: var(--vscode-errorForeground); }
+  .entries pre.entry-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family); font-size: 0.9em; }
+  .entries .entry-omitted, .entries .entry-none { margin: 0.2em 0 0; font-style: italic; opacity: 0.7; }
+  .task-list .task-thinking { margin: 0.2em 0; }
   .task-part-heading { margin: 0 0 0.5em; font-size: 1.05em; }
   .task-part-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.8em; margin: 0 0 0.5em; }
   .task-part-head .task-part-heading { margin: 0; }

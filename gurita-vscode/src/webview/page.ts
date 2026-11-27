@@ -67,7 +67,12 @@
 // task the extension posts as carrying a pick has a Remove pick control beside its dropdowns, which
 // posts the mission and the task's title, and the extension deletes that task's pick and posts the
 // page again; nothing removes the picks of a whole mission. Neither control starts a run, so both
-// stay enabled while one is going; and beneath them
+// stay enabled while one is going. A remaining task the extension posts among the tasks whose rows
+// draw a See thinking button, a task with a session the extension remembers on Claude Code whose
+// transcript stands on this machine, has that button on a line of its own beneath its pick control,
+// a completed task so posted beneath its commit link, and every other task none; a click posts the
+// mission and the task's title, and the extension opens the task's session in a See thinking window
+// of its own, so the button, starting no run, stays enabled while one is going; and beneath them
 // the completed tasks behind one Show completed tasks control beside their heading, hidden by
 // default, which shows them, newest first as the missions tool's `tasks <path> --with-body` prints
 // them and the extension posts them, each its title, beneath it a link to its commit, naming the
@@ -157,7 +162,7 @@
 // completes tasks, and one while `requirements.md` or `open_questions.xml` holds an uncommitted
 // change, the `git status --porcelain` lines beneath it, which stops the answer sweep. The recipe dropdowns and the fixed-name buttons' dropdowns, the question view's
 // first, previous, and next buttons and dependency links, the
-// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
+// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, every See thinking button, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
 // pane is shown. The page draws no Settings control and nothing from the harness check: the
 // settings live in the Settings window of their own, drawn by its own script (`settings.ts`), and a
 // disabled harness reaches the page only as the recipe lists and fixed-name buttons the extension
@@ -294,6 +299,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     alternativeButtons?: AlternativeButtonEntry[];
     /** Whether its Auto-assign button is enabled, the guideline standing, and its last run's outcome; the button is drawn disabled when absent. */
     autoAssign?: AutoAssignPart;
+    /** The titles of the remaining and completed tasks whose rows draw a See thinking button; none draws one when absent. */
+    thinking?: string[];
   }
 
   /** One task the last Auto-assign run left as it was, with the reason. */
@@ -480,6 +487,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The words before a completed task's commit hash on its commit link, and the link's hover text. */
   const COMMIT_LINK_PREFIX = 'Open commit ';
   const COMMIT_LINK_HOVER = "Open this task's commit, its verified bar and its whole patch, in an editor tab";
+  /** The label of a task's See thinking button, and its hover text. */
+  const SEE_THINKING = 'See thinking';
+  const SEE_THINKING_HOVER = "Open this task's session in a window of its own: the model's thinking, its messages, and its tool calls, following the session live while it runs";
   /** The heading of the page's group of own recipes, drawn below the shipped recipes, which have none, and the project's. */
   const OWN_GROUP_HEADING = 'Your actions';
   /** The heading of the page's group of project recipes, drawn directly below the shipped recipes and above the own group. */
@@ -1229,6 +1239,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
             below.push(control);
           }
         }
+        const thinking = thinkingButton(mission, task.title, `thinking-${index}`);
+        if (thinking !== undefined) {
+          below.push(thinking);
+        }
         list.append(taskItem(task.title, task.brief, 'task', 'task-brief', ...below));
       });
       section.append(list);
@@ -1370,9 +1384,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
         section.append(element('p', NO_COMPLETED_LINE));
       } else {
         const list = element('ol', undefined, 'task-list completed-list');
-        for (const task of part.tasks) {
-          list.append(taskItem(task.title, task.bar, 'task completed-task', 'task-bar', commitLink(mission.path, task.hash)));
-        }
+        part.tasks.forEach((task, index) => {
+          const below = [commitLink(mission.path, task.hash)];
+          const thinking = thinkingButton(mission, task.title, `completed-thinking-${index}`);
+          if (thinking !== undefined) {
+            below.push(thinking);
+          }
+          list.append(taskItem(task.title, task.bar, 'task completed-task', 'task-bar', ...below));
+        });
         section.append(list);
       }
     }
@@ -1405,6 +1424,24 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const link = button(`${COMMIT_LINK_PREFIX}${hash}`, 'link commit-link', () => vscode.postMessage({ type: 'openCommit', mission, hash }));
     link.title = COMMIT_LINK_HOVER;
     line.append(link);
+    return line;
+  }
+
+  /**
+   * The See thinking button of the task titled `title` on `mission`'s page, on a line of its own, when
+   * the extension posts the title among those whose rows draw one, and none otherwise: a click posts
+   * the mission and the title, and the extension opens that task's session in a window of its own.
+   * It stays enabled while a run is going, since it starts nothing.
+   */
+  function thinkingButton(mission: Mission, title: string, focus: string): HTMLElement | undefined {
+    if (!Array.isArray(mission.thinking) || !mission.thinking.includes(title)) {
+      return undefined;
+    }
+    const line = element('p', undefined, 'task-thinking');
+    const node = button(SEE_THINKING, 'control see-thinking', () => vscode.postMessage({ type: 'seeThinking', mission: mission.path, title }));
+    node.title = SEE_THINKING_HOVER;
+    node.dataset.focus = focus;
+    line.append(node);
     return line;
   }
 

@@ -2092,6 +2092,79 @@ test("the completed task's commit line carries its stylesheet rule", () => {
   assert.ok(selectors.includes('button.link'), "the link takes the page's link looks");
 });
 
+/** Alpha's page with two remaining tasks and the completed tasks `COMPLETED`, the titles `thinking` posted as those whose rows draw a See thinking button, left out when undefined. */
+function thinkingPage(thinking: string[] | undefined, running: string[] = []): unknown {
+  return pageOf(
+    {
+      ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+      tasks: { state: 'read', remaining: [{ title: 'First Task', brief: 'Build the first part.' }, { title: 'Second Task', brief: 'Build the second part.' }] },
+      completed: COMPLETED,
+      ...(thinking === undefined ? {} : { thinking }),
+    },
+    running,
+  );
+}
+
+/** The titles of the tasks of the Tasks pane whose rows draw a See thinking button, remaining and completed, in the order drawn. */
+function thinkingRows(page: Page): string[] {
+  return page.root
+    .all()
+    .filter((each) => each.tagName === 'li' && each.has('task'))
+    .filter((item) => item.all().some((each) => each.has('see-thinking')))
+    .map((item) => (item.children[0] as FakeElement).textContent);
+}
+
+test('a remaining or a completed task the extension posts among the titles with a session gets a See thinking button, every other task none, and a page posted none draws none', () => {
+  for (const [thinking, expected] of [
+    [['Second Task', 'Done Task'], ['Second Task', 'Done Task']],
+    [['First Task'], ['First Task']],
+    [['Bare Done Task', 'Gone Task'], ['Bare Done Task']],
+    [[], []],
+    [undefined, []],
+  ] as [string[] | undefined, string[]][]) {
+    const page = loadPage();
+    page.send(thinkingPage(thinking));
+    named(page, 'Tasks').click();
+    completedToggle(page).click();
+    assert.deepStrictEqual(thinkingRows(page), expected, `${JSON.stringify(thinking)} posted`);
+  }
+  const page = loadPage();
+  page.send(thinkingPage(['Second Task', 'Done Task']));
+  named(page, 'Tasks').click();
+  completedToggle(page).click();
+  const items = page.root.all().filter((each) => each.tagName === 'li' && each.has('task'));
+  assert.deepStrictEqual(
+    (items[1].children as FakeElement[]).map((each) => each.className),
+    ['task-title', 'task-thinking', 'task-brief'],
+    "a remaining task's button stands on a line of its own beneath its heading, above its brief",
+  );
+  assert.deepStrictEqual(
+    (items[2].children as FakeElement[]).map((each) => each.className),
+    ['task-title', 'task-commit', 'task-thinking', 'task-bar'],
+    "a completed task's button stands beneath its commit link",
+  );
+});
+
+test('a See thinking button posts the page\'s mission and its task\'s title when clicked, and stays enabled while a run is going', () => {
+  const page = loadPage();
+  page.send(thinkingPage(['Second Task', 'Done Task'], [ALPHA]));
+  named(page, 'Tasks').click();
+  completedToggle(page).click();
+  const seen = page.root.all().filter((each) => each.has('see-thinking'));
+  assert.deepStrictEqual(seen.map((each) => [each.tagName, each.textContent, each.disabled]), [
+    ['button', 'See thinking', false],
+    ['button', 'See thinking', false],
+  ]);
+  assert.match(seen[0].title, /thinking/);
+  seen[1].click();
+  seen[0].click();
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'seeThinking', mission: ALPHA, title: 'Done Task' },
+    { type: 'seeThinking', mission: ALPHA, title: 'Second Task' },
+  ]);
+  assert.ok(stylesheetRules().some((rule) => rule.selectors.includes('.task-list .task-thinking')), "the button's line carries its stylesheet rule");
+});
+
 test('shown completed tasks draw the line saying none is completed, or the failure line with the cause, and none when nothing is posted', () => {
   for (const [completed, expected] of [
     [{ state: 'read', tasks: [] }, [['p', 'No task is completed.']]],

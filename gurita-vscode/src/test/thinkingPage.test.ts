@@ -1,0 +1,111 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
+import { linesEntries } from '../sessionTranscript';
+
+// A See thinking window's page script, compiled as the window loads it after the text renderer, run
+// against the small stand-in for the DOM in `fakePage.ts`, drawing the session read from a sample
+// transcript in Claude Code's real form, so the drawn page can be walked.
+
+/** The sample transcript in Claude Code's real form. */
+const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
+
+const SESSION = {
+  mission: 'pkg/mission_alpha/',
+  title: 'Parse The Input',
+  harness: 'claude',
+  sessionId: '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21',
+  file: '/home/user/.claude/projects/-home-user-project/3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl',
+};
+
+/** The answer the extension posts for the sample session. */
+function answer(read: unknown = { state: 'read', entries: linesEntries(fs.readFileSync(SAMPLE, 'utf8')) }): unknown {
+  return { type: 'thinking', session: SESSION, read };
+}
+
+/** The elements of `page` carrying the class `name`. */
+function parts(page: Page, name: string): FakeElement[] {
+  return page.root.all().filter((each) => each.has(name));
+}
+
+/** The text an element shows, its text nodes and its children's text joined. */
+function text(node: FakeElement | FakeText): string {
+  return node instanceof FakeText ? node.textContent : node.children.length > 0 ? node.children.map(text).join('') : node.textContent;
+}
+
+test('the page posts ready on loading and draws one reading line until the first answer, ignoring any other message', () => {
+  const page = loadScript('thinking.js');
+  assert.deepStrictEqual(page.posted, [{ type: 'ready' }]);
+  assert.deepStrictEqual(page.root.children.map(text), ["Reading the task's session…"]);
+  page.send({ type: 'other' });
+  page.send({ type: 'thinking', session: null, read: null });
+  assert.deepStrictEqual(page.root.children.map(text), ["Reading the task's session…"]);
+});
+
+test("the page draws the task's title, the session's harness, id, and transcript, then the whole session in order, each entry under its label, the prompt, thinking, and messages through the text renderer, and context, tool calls, and results as shortened preformatted text", () => {
+  const page = loadScript('thinking.js');
+  page.send(answer());
+  const head = parts(page, 'thinking-head')[0];
+  assert.strictEqual(text(head.children[0]), 'Parse The Input');
+  assert.strictEqual(text(parts(page, 'thinking-facts')[0]), `Claude Code · session ${SESSION.sessionId} · ${SESSION.file}`);
+
+  const entries = parts(page, 'entry');
+  assert.deepStrictEqual(
+    entries.map((entry) => text(entry.children[0])),
+    ['Prompt', 'Context', 'Thinking', 'Thinking', 'Message', 'Tool call Bash', 'Result', 'Tool call Read', 'Error', 'Tool call ToolSearch', 'Result', 'Tool call Bash', 'Result', 'Message'],
+    'every entry in the order the session made it, a result the tool marked as an error labelled so',
+  );
+  assert.strictEqual(text(entries[0].children[1]), '/gurita:complete-task --mission pkg/mission_alpha/ Parse The Input');
+
+  // The thinking through the text renderer: a paragraph with code, and a list.
+  const thinking = entries[2].children[1] as FakeElement;
+  assert.deepStrictEqual((thinking.children as FakeElement[]).map((block) => block.tagName), ['p', 'ul']);
+  assert.ok(thinking.all().some((each) => each.tagName === 'code' && each.textContent === 'requirements.md'), 'a stretch between backticks shows as code');
+  assert.strictEqual(text(entries[3].children[1]), 'Its text is not kept in the transcript.', 'a thinking block the transcript keeps no text of says so');
+  assert.ok(entries[4].all().some((each) => each.tagName === 'code' && each.textContent === 'pkg/mission_alpha/'));
+
+  // A tool call by its tool's name, with its input; its result shortened, the characters left out told beneath it.
+  assert.ok(entries[5].all().some((each) => each.tagName === 'code' && each.textContent === 'Bash'));
+  assert.strictEqual(text(entries[5].children[1]), 'command: cat pkg/mission_alpha/TASKS_TODO.md\ndescription: Read the task list');
+  const result = entries[6];
+  assert.strictEqual(result.children[1].constructor, FakeElement);
+  assert.strictEqual((result.children[1] as FakeElement).tagName, 'pre');
+  assert.strictEqual(text(result.children[1]).split('\n').length, 12);
+  assert.match(text(result.children[2]), /^… [0-9,]+ more characters not shown$/);
+  assert.match(text(entries[1].children[2]), /more characters not shown/, 'the context the harness added is shortened too');
+  assert.ok(entries[8].has('entry-error'));
+  assert.strictEqual(entries[7].children.length, 2, 'a text kept whole tells nothing left out');
+});
+
+test("each answer redraws the whole session, a session holding nothing yet draws the line saying so, and a transcript that could not be read its failure line with the cause", () => {
+  const page = loadScript('thinking.js');
+  page.send(answer({ state: 'read', entries: [{ kind: 'message', text: 'First.' }] }));
+  assert.strictEqual(parts(page, 'entry').length, 1);
+  page.send(answer());
+  assert.strictEqual(parts(page, 'entry').length, 14, 'a later answer redraws the whole session');
+  page.send(answer({ state: 'read', entries: [] }));
+  assert.deepStrictEqual(parts(page, 'thinking-empty').map(text), ['The session holds nothing yet.']);
+  page.send(answer({ state: 'failed', cause: 'ENOENT: no such file' }));
+  const notice = parts(page, 'notice')[0];
+  assert.deepStrictEqual(notice.children.map(text), ["The session's transcript could not be read.", 'ENOENT: no such file']);
+  assert.strictEqual(parts(page, 'entry').length, 0);
+});
+
+test('every value is drawn as text, never as markup', () => {
+  const page = loadScript('thinking.js');
+  page.send(answer({ state: 'read', entries: [{ kind: 'toolResult', text: '<img src=x onerror=alert(1)>', omitted: 0, error: false }, { kind: 'message', text: '<b>bold</b>' }] }));
+  const entries = parts(page, 'entry');
+  assert.strictEqual(text(entries[0].children[1]), '<img src=x onerror=alert(1)>');
+  assert.strictEqual(text(entries[1].children[1]), '<b>bold</b>');
+  assert.ok(!page.root.all().some((each) => each.tagName === 'img' || each.tagName === 'b'));
+});
+
+test("the stylesheet sets a See thinking window's entries, its thinking muted and its preformatted text wrapping, and its code as the other windows' code", () => {
+  const rules = stylesheetRules();
+  const rule = (selector: string) => rules.find((each) => each.selectors.includes(selector))?.declarations;
+  assert.strictEqual(rule('.entries pre.entry-text')?.get('white-space'), 'pre-wrap');
+  assert.ok(rule('.entries .entry-thinking .entry-body')?.has('opacity'));
+  assert.ok(rule('.thinking code')?.has('background'));
+});
