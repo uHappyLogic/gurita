@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Auto-Assign Prompt Owned By The Extension
-
-Add the prompt of the model run that assigns a mission's tasks as a file under `gurita-vscode/` that `scripts/bundle.js` copies into `bundled/`, with the function that fills it at run time with the guideline's text, the remaining tasks, and the person's enabled harnesses with their model and effort lists, the run reading no pick and no completed task itself and naming no guideline version. The prompt has the run name for each task a harness, a model, and an effort, the guideline's preferred values whenever the person has all three enabled and listed and otherwise the nearest values that person has to the stated demand, and print one entry per task in the form the runner's `assign` command reads. Verified by `npm test` unit tests of the fill, by the package build carrying the bundled file, and by a `gurita-vscode/runner_tests/` test in which the entry the prompt gives as its example passes the `assign` command's check.
-
----
-
 ## Auto-Assign Button Keeps Checked Results
 
 Add **Auto-assign** as a button in a mission page's row of mission-wide actions, acting on that page's mission, carrying no count, and disabled while no `task_assignment_guideline.md` stands in the project root: a click composes the headless line from the assigning run's three values and the filled prompt and starts the runner's `assign` command as a terminal's own process at the project root, handing it that line, the remaining titles, the enabled harnesses with their lists, and a result file the extension names. The extension reads that file when it stands or when the terminal closes, as `chain --finished-file` is read today, and writes every passing entry into `workspaceState` as its task's kept result, replacing an earlier one, each left task keeping its pick, its earlier kept result, or the default, and the mission window says which tasks were left and why. Verified by pane and page tests of the disabled and enabled button, the arguments a click builds, a result file taken in full, in part, and not at all, and the left tasks shown, with `USAGE.md` describing the action.

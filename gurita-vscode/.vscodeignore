@@ -10,6 +10,7 @@ package-lock.json
 scripts/**
 shipped_recipes.md
 guideline_prompt.md
+assign_prompt.md
 runner_tests/**
 **/__pycache__/**
 BUILDING.md

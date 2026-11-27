@@ -9,11 +9,13 @@ that would start the line's session, `run_assign_session`, replaced by a stub re
 print and the line's recorded exit status, `subprocess.Popen` refused outright, and the keypress
 wait replaced by a recorder; the session function itself is driven with `subprocess.Popen`
 replaced by a stand-in that records what it was started with and leaves the run-local files a
-real session would."""
+real session would. The example entry the extension's assigning prompt, `assign_prompt.md`, gives
+the run is checked the same way, as the one print of a stubbed session."""
 
 import json
 import os
 import shlex
+from pathlib import Path
 
 import pytest
 
@@ -28,6 +30,19 @@ ENABLED = [
     "--harness", "codex",
     "--model", "codex", "gpt-6-luna",
     "--effort", "codex", "high",
+]  # fmt: skip
+# The prompt of the run that assigns a mission's tasks, the extension's own file beside the runner.
+ASSIGN_PROMPT = Path(__file__).resolve().parent.parent / "assign_prompt.md"
+# Claude Code's model and effort lists as the extension ships them (`SHIPPED_LISTS` in
+# `src/harnessSettings.ts`).
+SHIPPED_CLAUDE = [
+    "--harness", "claude",
+    "--model", "claude", "fable",
+    "--model", "claude", "opus",
+    "--model", "claude", "sonnet",
+    "--effort", "claude", "xhigh",
+    "--effort", "claude", "high",
+    "--effort", "claude", "medium",
 ]  # fmt: skip
 
 
@@ -528,6 +543,22 @@ def test_the_docstring_s_example_entry_passes_the_check_and_states_the_result_fi
     for field in ('"taken"', '"left"', '"refused"', '"line_failure"'):
         assert field in doc
     assert "runner.py assign --line LINE" in doc
+
+
+def test_the_assigning_prompt_s_example_entry_passes_the_assign_command_s_check(runner, capsys, monkeypatch, tmp_path, waits):
+    template = ASSIGN_PROMPT.read_text(encoding="utf-8")
+    (example,) = [line.strip() for line in template.splitlines() if line.strip().startswith(runner.ENTRY_MARK)]
+    named = json.loads(example[len(runner.ENTRY_MARK):])
+    status, out, err, document, session = run_assign(
+        runner, capsys, monkeypatch, tmp_path, example + "\n", [*titles(named["title"]), *SHIPPED_CLAUDE]
+    )
+    assert status == 0
+    assert err == ""
+    assert document == {"taken": [named], "left": [], "refused": [], "line_failure": None}
+    assert end_lines(out)[:2] == [
+        "Auto-assign took 1 of 1 remaining task",
+        f"Task taken: {named['title']} — {named['harness']}, {named['model']}, {named['effort']}",
+    ]
 
 
 def test_the_help_names_the_assign_command_and_its_flags(runner, capsys):
