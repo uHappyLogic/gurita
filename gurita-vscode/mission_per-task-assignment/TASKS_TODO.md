@@ -1,2 +1,7 @@
 # TASKS TODO
 
+## Guideline Run Reads Completed Tasks Only
+
+The run that writes or updates `task_assignment_guideline.md` learns only from the completed tasks' `Task-completion:` commits, by the maintainer's direction of 2026-11-27: the saved picks are no longer handed to it, so the `{{SAVED_PICKS}}` placeholder and the saved-picks section leave `gurita-vscode/guideline_prompt.md` and the pick handling leaves `src/guidelinePrompt.ts`, `src/guidelineRun.ts`, and the Settings window's start of the run, with their tests and the picks-handed part of `USAGE.md`, while saved picks stay stored as they are, `replaced` included. The prompt reads each commit's `Gurita-Harness:`, `Gurita-Model:`, and `Gurita-Effort:` as a record of what the task ran under and gives `Gurita-Source:` no weight, the commit tool still writing `Gurita-Source:` and `Gurita-Resume:` as today, an update asks only about kinds that are new or whose tasks completed since the file last changed ran under values other than the kind's preferred ones, and the Goal and the decisions of `requirements.md` that name picks as an input (Standing guideline or histories, Writing the learned text, Home of the two prompts, Removing a saved pick, Moment a pick records, Contents of a saved pick) are revised to match. It is verified by the filled prompt holding no pick and no pick placeholder, the run starting without reading the pick store or the guideline's commit date, and `npm test` passing.
+
+---
