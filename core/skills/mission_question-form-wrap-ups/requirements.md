@@ -64,5 +64,9 @@ Every wrap-up form of the four conversation skills carries approval as its first
 
 `discuss-mission-goal` asks for approval of the refined goal and the placement in one question form shown after both proposals. Step 5 presents the `**Proposed mission goal:**` and goes straight on to the placement without inviting an adjustment. Step 6 presents the `**Proposed placement:**`, and the one form then asks for approval of the pair, approval as the first option and the free-text input taking a change to either. A change is applied and both proposals are shown again, the placement re-derived when the goal moved, and the same form is asked again. Approval invokes `/define-mission-goal --at <scope> <refined goal>`.
 
+### Goal change and answer approved in one form
+
+When a `discuss-open-question` discussion concludes both that the mission's goal must change and that the question is answered, the skill shows the proposed revised goal and the answer together, naming the embedded alternative's `id` when the answer is one, and asks once through the host's question form. One approval invokes `/modify-mission-goal` with the revised goal and then `/answer-open-question` with the answer, the answer invoked only once the goal revision has ended on `Goal revised.` or `Goal unchanged — the revision matched the existing goal.` and not after its `Goal revision stopped` stop. A change to either proposal goes through the form's free-text input, and the skill then shows the one form again. No form is shown once the revision has run.
+
 ## Out of Scope
 
