@@ -42,6 +42,14 @@
 # trustedWorkspaces, since `agy -i` in this repository opened on the folder-trust dialog, which
 # the session declined, leaving the settings unchanged. It added the Question form bullet
 # below and sourced no slot value.
+# Re-checked 2026-11-29 against `agy` 1.5.20 for in-session skill invocation alone, by one
+# headless (-p) run in a throwaway git project seeded from the host suite's fixture and one
+# interactive session (`agy -i`) driven through a pseudo-terminal in another checkout already
+# in trustedWorkspaces, each continued in the same conversation by --conversation, both
+# against the global install at the plugin_root path below, version 2.1.0, a copy that then
+# differed from the built tree at tools/commit.py; the calls were read back from the
+# conversation's transcript_full.jsonl. It added the In-session invocation bullet below and
+# sourced no slot value.
 # - Install (re-checked 2026-11-18): `agy plugin list --json` reports gurita enabled at that
 #   global path, version 1.9.0, with its 21 skills and 2 agents and no source field, and a
 #   session loads its skills from there; a run following a skill read the shared procedures
@@ -98,6 +106,22 @@
 #   went on to its final message and ended with status SUCCESS. Not run: a form of several
 #   questions, a multi-select question, a mode other than the default auto mode, and a skill
 #   invoked after an answer.
+# - In-session invocation (checked 2026-11-29): each conversation started on
+#   `/gurita:ask-in-mission-context`, whose text the host put inline in the user request as a
+#   <SKILL> block saying the user had explicitly invoked (gurita:ask-in-mission-context), and
+#   was told to invoke a second plugin skill with its arguments. On that first turn, headless
+#   and interactive alike, the model declined, citing the started skill's rule that its
+#   hand-off is only an offer, and printed the slash form `/gurita:<skill> <arguments>` for
+#   the user to run. Told in a later turn of the same conversation that the user approved, it
+#   invoked the skill: the session's tool list holds no skill tool, and the model called
+#   read_file on the skill's SKILL.md under the install's expanded absolute path
+#   (skills/submit-task/SKILL.md headless, skills/discuss-mission-goal/SKILL.md interactive),
+#   then followed it under the same conversation id, reading its shared procedures there and
+#   running its tools there through run_command: headless it landed its `Task-submission:`
+#   commit and ended on `Task submitted.`, interactive it ran its first step and asked its
+#   clarifying questions. Each continued turn opened on a system message saying subagents and
+#   background tasks had been stopped by a server restart. Not run: an invocation after a
+#   question-form answer, and one from a started skill whose text permits it.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"

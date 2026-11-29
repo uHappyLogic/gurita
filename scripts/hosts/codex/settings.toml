@@ -49,6 +49,15 @@
 # asking for a proposal line and then one question with two options put through this host's
 # own form; the tool calls and results were read back from the session's rollout file. No
 # update dialog appeared. It added the Question form bullet below and sourced no slot value.
+# Re-checked 2026-11-29 against `codex` (codex-cli 0.172.0, the version both sessions'
+# rollout files gave) for in-session skill invocation alone, by one `codex exec --json
+# --dangerously-bypass-approvals-and-sandbox` run in a throwaway git project seeded from the
+# host suite's fixture, its stdin closed, since exec otherwise waits reading more input from
+# it, and one interactive session in this repository driven through a pseudo-terminal,
+# started with --dangerously-bypass-approvals-and-sandbox in Default mode, both against the
+# gurita@gurita install's cache copy, version 2.1.0, which then differed from the built tree
+# at tools/commit.py; the calls were read back from each session's rollout file. It added
+# the In-session invocation bullet below and sourced no slot value.
 # - Sending a follow-up to a finished subagent: spawn_agent returns the agent's canonical task
 #   name; followup_task addressed to that name starts a new turn on the finished agent, which
 #   did the follow-up with its context intact and delivered a new final message, even after
@@ -88,6 +97,22 @@
 #   question in plain chat, and the run ended with exit 0. Not run: a form of several
 #   questions, a note added to one of the two given options, and a skill invoked after an
 #   answer.
+# - In-session invocation (checked 2026-11-29): the session's developer instructions list
+#   each skill as `<namespaced name>: <description> (file: <root>/<skill>/SKILL.md)` under a
+#   skill roots table naming the cache copy's skills directory, and the prompt
+#   `$gurita:ask-in-mission-context <arguments>` put that skill's text into the user turn as a
+#   <skill> block holding its namespaced name and the absolute path of its SKILL.md. Told to
+#   invoke a second plugin skill with its arguments, headless in the same prompt and
+#   interactive in the next turn as an approval, the model did so with no skill tool, none
+#   being offered: it read the skill's SKILL.md through a shell command (`cat`), then followed
+#   it in the same session, running its tools through shell commands. Headless it read the
+#   cache copy's skills/submit-task/SKILL.md, the path the list gives, landed its
+#   `Task-submission:` commit, and ended on `Task submitted.`. Interactive, where shell
+#   commands went through the exec tool's exec_command, it read
+#   core/skills/discuss-mission-goal/SKILL.md, the unrendered source in this checkout, and the
+#   shared procedures and tools there rather than the cache copy's, then ran its first step
+#   and asked its clarifying questions. Not run: an invocation after a question-form answer,
+#   an interactive run outside a checkout of this plugin, and Plan mode.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"

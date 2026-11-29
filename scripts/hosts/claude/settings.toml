@@ -40,6 +40,12 @@
 # headless (-p) run, each on one prompt asking for a proposal line and then one question with
 # two options put through this host's own form; the tool calls and results were read back from
 # the session's transcript. It added the Question form bullet below and sourced no slot value.
+# Re-checked 2026-11-29 against `claude` 2.1.332 for in-session skill invocation alone, by
+# one headless (-p) run in a throwaway git project seeded from the host suite's fixture and
+# one interactive session in this repository driven through a pseudo-terminal, started with
+# --dangerously-skip-permissions, both against the directory-marketplace install on this
+# checkout's hosts/claude, labelled 2.1.0; the calls were read back from each session's
+# transcript. It added the In-session invocation bullet below and sourced no slot value.
 # - Install (re-checked 2026-11-18): `claude plugin list --json` reports gurita@gurita enabled
 #   at user scope with no projectPath, read from this checkout's hosts/claude, its
 #   readFromFolder, through the directory marketplace named gurita. Runs in throwaway git
@@ -116,6 +122,23 @@
 #   had no such tool, put the question in plain chat, and the run ended there with exit 0. Not
 #   run: a form of several questions, a multiSelect question, and a skill invoked after an
 #   answer.
+# - In-session invocation (checked 2026-11-29): each session started on
+#   `/gurita:ask-in-mission-context`, its transcript opening on the command-name message and
+#   the skill's text as a meta message headed `Base directory for this skill:`, and was then
+#   told to invoke a second plugin skill with its arguments, headless in the same prompt and
+#   interactive in the next turn as an approval. The model called the Skill tool, listed in
+#   the session's tools beside the plugin's skills under their gurita:-namespaced names, with
+#   skill set to the namespaced name (gurita:submit-task headless, gurita:discuss-mission-goal
+#   interactive) and args holding the arguments as written after the skill name, a
+#   `--mission <path>` included. The result read `Launching skill: <namespaced name>`, the
+#   skill's text followed as a meta message headed `Base directory for this skill:`, and the
+#   second skill ran under the same session id: headless it ran the scope gate and the
+#   task-list tool, landed its `Task-submission:` commit, and ended on `Task submitted.`;
+#   interactive it ran its first step and asked its clarifying questions. An interactive
+#   session started from inside another session inherits a marker that turns transcript
+#   saving off, so this one ran with CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1; one started
+#   without --dangerously-skip-permissions stopped on a permission prompt. Not run: an
+#   invocation after a question-form answer, and a second skill the model chose unnamed.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"
