@@ -680,7 +680,7 @@ def test_any_line_read_but_task_completed_reopens_the_session(
     assert status == 1
     assert len(sessions.calls) == 1
     assert reopened == [runner.resume_line(runner.Assignment("claude", "opus", "high", "default"), "session-1")]
-    assert reopened[0].startswith("claude --resume session-1 --model opus --effort high --settings ")
+    assert reopened[0].startswith("claude --resume session-1 --dangerously-skip-permissions --model opus --effort high --settings ")
     assert out.endswith(
         f"Task session ended on: {NO_MATCH}\nTask session id: session-1\n"
         + reopened_and_left("Add the Parser", "session-1")

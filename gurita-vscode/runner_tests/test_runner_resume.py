@@ -10,7 +10,8 @@ failed at run time goes to the person, as a session ending on a fixed line other
 `Task completed.` does at once, and no session is retried twice. Going to the person, the runner
 reopens that same session as
 an interactive one by the id it left (`claude --resume <uuid>`, `agy --conversation <id>`, or
-`codex resume <thread_id>`, under the task's model and effort), as a foreground child of the run's
+`codex resume <thread_id>`, under the task's model and effort and with the permission flag its
+headless line carries, `--dangerously-skip-permissions` or `--dangerously-bypass-approvals-and-sandbox`), as a foreground child of the run's
 own terminal the way a chain runs an interactive line, its environment holding the task's record
 with `GURITA_RESUME` set to `person` and `GURITA_TURN_MARKER` naming a marker file in the session's
 own run directory, a temporary directory outside the project removed once the session has ended.
@@ -111,9 +112,9 @@ HOOK_COMMANDS = (TURN_MARK_COMMAND, AGY_TURN_MARK_COMMAND, CODEX_TURN_MARK_COMMA
 HOOK_DIR = "<hook dir>"
 # The interactive line reopening the first task session of a run on each harness.
 RESUME_LINES = {
-    "claude": f"claude --resume session-1 --model opus --effort high --settings '{TURN_END_SETTINGS}'",
-    "antigravity": f"agy --conversation conversation-1 --model claude-opus-5-5 --effort high --add-dir {HOOK_DIR}",
-    "codex": f"codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
+    "claude": f"claude --resume session-1 --dangerously-skip-permissions --model opus --effort high --settings '{TURN_END_SETTINGS}'",
+    "antigravity": f"agy --conversation conversation-1 --dangerously-skip-permissions --model claude-opus-5-5 --effort high --add-dir {HOOK_DIR}",
+    "codex": f"codex resume thread-1 --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
 }
 # The harnesses whose resume line gives the session an end-of-turn sign: every one of the three.
 HOOKED = ("claude", "antigravity", "codex")
@@ -709,7 +710,7 @@ def test_the_reopened_session_holds_the_task_record_with_the_resume_marked_as_th
     ((_, values),) = headless.calls
     assert values == record
     ((line, values),) = resumed.calls
-    assert line == f"codex resume thread-1 -m gpt-6-luna -c model_reasoning_effort=xhigh -c '{CODEX_NOTIFY}'"
+    assert line == f"codex resume thread-1 --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=xhigh -c '{CODEX_NOTIFY}'"
     marker = values.pop("GURITA_TURN_MARKER")
     assert values == {**record, "GURITA_RESUME": "person"}
     assert os.path.basename(marker) == "turn-ends.txt"
@@ -1731,37 +1732,37 @@ def test_a_retry_line_naming_no_skill_is_teed_in_its_session_as_a_task_s_first_l
             ("claude", "opus", "xhigh"),
             "S-1",
             None,
-            f"claude --resume S-1 --model opus --effort xhigh --settings '{TURN_END_SETTINGS}'",
+            f"claude --resume S-1 --dangerously-skip-permissions --model opus --effort xhigh --settings '{TURN_END_SETTINGS}'",
         ),
         (
             ("antigravity", "claude-opus-5-5", "high"),
             "c-1",
             "/tmp/gurita-resume-x/turn-hook",
-            "agy --conversation c-1 --model claude-opus-5-5 --effort high --add-dir /tmp/gurita-resume-x/turn-hook",
+            "agy --conversation c-1 --dangerously-skip-permissions --model claude-opus-5-5 --effort high --add-dir /tmp/gurita-resume-x/turn-hook",
         ),
         (
             ("codex", "gpt-6-luna", "high"),
             "t-1",
             None,
-            f"codex resume t-1 -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
+            f"codex resume t-1 --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c model_reasoning_effort=high -c '{CODEX_NOTIFY}'",
         ),
         (
             ("claude", "a b", "it's"),
             "an id",
             None,
-            f"claude --resume 'an id' --model 'a b' --effort 'it'\"'\"'s' --settings '{TURN_END_SETTINGS}'",
+            f"claude --resume 'an id' --dangerously-skip-permissions --model 'a b' --effort 'it'\"'\"'s' --settings '{TURN_END_SETTINGS}'",
         ),
         (
             ("antigravity", "a b", "it's"),
             "c 1",
             "/tmp/a run/turn-hook",
-            "agy --conversation 'c 1' --model 'a b' --effort 'it'\"'\"'s' --add-dir '/tmp/a run/turn-hook'",
+            "agy --conversation 'c 1' --dangerously-skip-permissions --model 'a b' --effort 'it'\"'\"'s' --add-dir '/tmp/a run/turn-hook'",
         ),
         (
             ("codex", "gpt 6", "x y"),
             "t 1",
             None,
-            f"codex resume 't 1' -m 'gpt 6' -c 'model_reasoning_effort=x y' -c '{CODEX_NOTIFY}'",
+            f"codex resume 't 1' --dangerously-bypass-approvals-and-sandbox -m 'gpt 6' -c 'model_reasoning_effort=x y' -c '{CODEX_NOTIFY}'",
         ),
     ],
 )
@@ -1802,7 +1803,18 @@ def test_a_codex_resume_line_sets_for_that_session_a_notify_program_that_only_ap
 ):
     line = runner.resume_line(runner.Assignment("codex", "gpt-6-luna", "high", "pick"), "t-1")
     words = shlex.split(line)
-    assert words == ["codex", "resume", "t-1", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=high", "-c", CODEX_NOTIFY]
+    assert words == [
+        "codex",
+        "resume",
+        "t-1",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-m",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=high",
+        "-c",
+        CODEX_NOTIFY,
+    ]
     assert runner.turn_end_notify() == CODEX_NOTIFY
     assert notify_program(line) == ["/bin/sh", "-c", CODEX_TURN_MARK_COMMAND, "gurita-turn-end"]
     assert injected_hook(line) == CODEX_TURN_MARK_COMMAND == runner.CODEX_TURN_MARK_COMMAND
@@ -1954,7 +1966,7 @@ def test_the_reopened_session_runs_in_a_run_directory_of_its_own_naming_its_mark
     ((line, values),) = seen
     run_dir, name = os.path.split(values["GURITA_TURN_MARKER"])
     hook_dir = os.path.join(run_dir, "turn-hook")
-    assert line == f"agy --conversation c-1 --model claude-opus-5-5 --effort high --add-dir {shlex.quote(hook_dir)}"
+    assert line == f"agy --conversation c-1 --dangerously-skip-permissions --model claude-opus-5-5 --effort high --add-dir {shlex.quote(hook_dir)}"
     assert values["GURITA_RESUME"] == "person" and values["GURITA_SOURCE"] == "default"
     assert name == "turn-ends.txt" and os.path.basename(run_dir).startswith("gurita-resume-")
     assert not os.path.exists(run_dir)

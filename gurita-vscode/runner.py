@@ -131,11 +131,12 @@ A session that goes to the person, one that ended on a fixed line other than `Ta
 headless retry that did not end on it, or an interrupted session opened at the question, is reopened
 for the person as an interactive one by the id the task's first session left, as a foreground child
 of the run's own terminal the way a chain runs an interactive line, under the task's model and
-effort:
+effort and the permission flag the task's headless line carries, so the person's session asks for
+no approval its headless sessions never asked for:
 
-    claude --resume ID --model MODEL --effort EFFORT --settings JSON
-    agy --conversation ID --model MODEL --effort EFFORT --add-dir DIR
-    codex resume ID -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY
+    claude --resume ID --dangerously-skip-permissions --model MODEL --effort EFFORT --settings JSON
+    agy --conversation ID --dangerously-skip-permissions --model MODEL --effort EFFORT --add-dir DIR
+    codex resume ID --dangerously-bypass-approvals-and-sandbox -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY
 
 After the line's step marker the session's shell replaces itself with the line (`exec`), so the
 process the runner started is the CLI instance itself. Its environment holds the task's record with
@@ -387,6 +388,13 @@ RETRY_PROMPT = (
 )
 # Each harness's interactive line reopening a task's session, before the session's id.
 RESUME_LINE_HEADS = {CLAUDE: "claude --resume", ANTIGRAVITY: "agy --conversation", CODEX: "codex resume"}
+# The flag each harness's resume line carries after the session's id: the one its headless task
+# line carries, so the person's session runs with the permissions the task's headless sessions had.
+RESUME_BYPASS_FLAGS = {
+    CLAUDE: "--dangerously-skip-permissions",
+    ANTIGRAVITY: "--dangerously-skip-permissions",
+    CODEX: "--dangerously-bypass-approvals-and-sandbox",
+}
 # The variable naming, in a reopened session's environment, the marker file its end-of-turn hook
 # appends one line to, and that file's name in the session's own run directory. The plugin's commit
 # tool reads no such variable, so it never reaches a commit.
@@ -1474,14 +1482,18 @@ def turn_end_notify() -> str:
 
 def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = None) -> str:
     """The interactive line that reopens a task's session by its id, under the task's model and
-    effort so the record its commits carry stays true, every value shell-quoted:
-    `claude --resume ID --model MODEL --effort EFFORT --settings JSON`, its `--settings` carrying
-    the session's end-of-turn hook, `agy --conversation ID --model MODEL --effort EFFORT --add-dir
-    DIR`, its `--add-dir` adding `hook_dir`, the directory whose hooks file carries the session's
-    end-of-turn hook, or `codex resume ID -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY`, its
-    second `-c` setting the session's end-of-turn `notify` program, with no
-    `--dangerously-bypass-hook-trust`."""
-    head = f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
+    effort so the record its commits carry stays true and with the permission flag its headless
+    line carries, every value shell-quoted: `claude --resume ID --dangerously-skip-permissions
+    --model MODEL --effort EFFORT --settings JSON`, its `--settings` carrying the session's
+    end-of-turn hook, `agy --conversation ID --dangerously-skip-permissions --model MODEL --effort
+    EFFORT --add-dir DIR`, its `--add-dir` adding `hook_dir`, the directory whose hooks file carries
+    the session's end-of-turn hook, or `codex resume ID --dangerously-bypass-approvals-and-sandbox
+    -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY`, its second `-c` setting the session's
+    end-of-turn `notify` program, with no `--dangerously-bypass-hook-trust`."""
+    head = (
+        f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
+        f" {RESUME_BYPASS_FLAGS[chosen.harness]}"
+    )
     model = shlex.quote(chosen.model)
     if chosen.harness == CODEX:
         effort = shlex.quote("model_reasoning_effort=" + chosen.effort)
@@ -2239,7 +2251,8 @@ def build_parser() -> argparse.ArgumentParser:
         "the terminal, once its process is gone, whether to open it interactively "
         f"({OPEN_ANSWER}) or to stop the run ({STOP_ANSWER}), a second interrupt at the question "
         "meaning stop. Otherwise, or once opening is answered, reopen the session interactively "
-        "by its id for the person, with GURITA_RESUME=person and GURITA_TURN_MARKER naming the "
+        "by its id for the person, under the same permission flag, with GURITA_RESUME=person and "
+        "GURITA_TURN_MARKER naming the "
         "marker file the "
         "session's end-of-turn hook appends a line to (on Claude Code a Stop hook passed in a "
         "--settings JSON for that session alone, on Antigravity a Stop hook in the "

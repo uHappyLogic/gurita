@@ -2044,12 +2044,14 @@ next task; one that ended on a fixed stop line, on none, or that failed when it 
 that could not resume the session, goes to you, as a session that ended on a fixed line other than
 `Task completed.`, the no-op line included, does at once. No session is retried twice. Going to
 you, the session is reopened as an interactive session in the same terminal, by the id the task's
-first session left and under the task's model and effort:
+first session left, under the task's model and effort, and with the permission flag the task's
+headless line carries, so the session asks you for no approval its headless sessions never asked
+for:
 
 ```
-claude --resume <uuid> --model <model> --effort <effort> --settings '<hook JSON>'
-agy --conversation <id> --model <model> --effort <effort> --add-dir <hook dir>
-codex resume <thread_id> -m <model> -c model_reasoning_effort=<effort> -c '<notify program>'
+claude --resume <uuid> --dangerously-skip-permissions --model <model> --effort <effort> --settings '<hook JSON>'
+agy --conversation <id> --dangerously-skip-permissions --model <model> --effort <effort> --add-dir <hook dir>
+codex resume <thread_id> --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort> -c '<notify program>'
 ```
 
 Its environment holds the task's record with `GURITA_RESUME` set to `person`, a headless retry
