@@ -88,5 +88,9 @@ The mission leaves the extension's code as it stands: `runStartingRow` in `gurit
 
 A conversation skill that reaches its wrap-up in a headless run invokes nothing and adds no console line: it prints its proposal and ends there, so no fixed line is added for this ending. In the extension's runner a print with no fixed line stops the chain, and its last non-blank line is reported as the line read.
 
+### Remedies in stops
+
+Naming no follow-up step removes from a stop only the naming of a skill, a command, and a re-run. Each remedy is kept as a statement of what must change in the project, worded with no skill name, no slash or `$` invocation, no shell command, and no re-run: `derive-tasks` and `finish-mission` close their block saying the listed questions must be answered (or the remaining tasks completed or moved to another mission), the answer sweep says the listed changes must be committed or discarded, `recommend-all-open-questions` says a skipped block needs a fresh alternative set because a bare re-run picks nothing for it, `submit-task` says the issue must be clarified into a task-sized one or is an open design decision, and `define-mission-goal` says git or a Python 3.9+ `python3` must be present.
+
 ## Out of Scope
 
