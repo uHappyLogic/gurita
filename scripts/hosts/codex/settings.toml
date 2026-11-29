@@ -42,6 +42,13 @@
 # dispatching session writing no file and running no command of its own; the handed-over
 # prompt again went uncompared, the dispatch count and agent read from the session files, and
 # the bullets below, none of which names the plugin, stand as checked on 2026-10-13.
+# Re-checked 2026-11-29 against `codex` (codex-cli 0.172.0, the version the interactive
+# session's header also gave, while its rollout file's cli_version field read 0.163.0) for the
+# question form alone, by one session driving an interactive session through a pseudo-terminal
+# in this repository, a trusted project, and one `codex exec --json` run, each on one prompt
+# asking for a proposal line and then one question with two options put through this host's
+# own form; the tool calls and results were read back from the session's rollout file. No
+# update dialog appeared. It added the Question form bullet below and sourced no slot value.
 # - Sending a follow-up to a finished subagent: spawn_agent returns the agent's canonical task
 #   name; followup_task addressed to that name starts a new turn on the finished agent, which
 #   did the follow-up with its context intact and delivered a new final message, even after
@@ -59,6 +66,28 @@
 #   since a finished agent holds no slot (with agents.max_threads = 2, a third concurrent spawn
 #   was refused with "agent thread limit reached", while new spawns after two agents finished
 #   were accepted); and no single wait_agent call waits on every agent of a set.
+# - Question form (checked 2026-11-29): in Default mode, the collaboration mode an interactive
+#   session opens in, the model called request_user_input_async with a questions array of one
+#   entry holding title and options as plain strings. The call returned {"accepted":true} at
+#   once and the turn ended; the terminal printed the title after a `?` and the options as
+#   plain bullets that take no selection (the arrow and Tab keys changed nothing), so the
+#   answer could only be typed as an ordinary chat message, which reached the model as one,
+#   with no result of the call beyond the acceptance. The mode's instructions tell the model to
+#   use request_user_input only when the turn lists it. In Plan mode, reached with Shift+Tab,
+#   which also changed the model's effort, the model called request_user_input with a
+#   questions array of one entry holding header, id, question, and options, each a label and a
+#   description, the header, id, and descriptions the model's own. The form opened as
+#   `Question 1/1 (1 unanswered)` and listed the two options numbered, each beside its
+#   description, then a third row of the host's own, `None of the above`, over the footer
+#   `tab to add notes | enter to submit answer | esc to interrupt`, Tab opening a notes line
+#   for free text. An option returned {"answers":{"<id>":{"answers":["<label>"]}}}; the third
+#   row with a note returned the answers ["None of the above","user_note: <text>"]; Esc
+#   returned `aborted by user after <n>s` and interrupted the turn. Plan mode's instructions
+#   forbid editing or writing files while the mode lasts; no write was attempted there.
+#   Non-interactive (exec), the model called no input tool, said it had no form, put the
+#   question in plain chat, and the run ended with exit 0. Not run: a form of several
+#   questions, a note added to one of the two given options, and a skill invoked after an
+#   answer.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"

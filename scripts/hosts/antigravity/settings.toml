@@ -33,7 +33,15 @@
 # dispatched by bare name through invoke_subagent, landed the files only their write and
 # shell tools produce, no file of the cairn copy being read during the run. It rewrote the
 # Install and Dispatch bullets below from that run; the other points stand as their dated
-# sentences give them.
+# sentences give them. Re-checked 2026-11-29 against `agy` 1.5.20, to which the CLI updated
+# itself from 1.5.19 when first started that day, for the question form alone, by one session
+# driving an interactive session (`agy -i`) through a pseudo-terminal and one headless (-p)
+# run, each on one prompt asking for a proposal line and then one question with two options
+# put through this host's own form; the tool calls and results were read back from the
+# conversation's transcript_full.jsonl. Both ran in another checkout already listed in
+# trustedWorkspaces, since `agy -i` in this repository opened on the folder-trust dialog, which
+# the session declined, leaving the settings unchanged. It added the Question form bullet
+# below and sourced no slot value.
 # - Install (re-checked 2026-11-18): `agy plugin list --json` reports gurita enabled at that
 #   global path, version 1.9.0, with its 21 skills and 2 agents and no source field, and a
 #   session loads its skills from there; a run following a skill read the shared procedures
@@ -78,6 +86,18 @@
 # - Context file: the workspace root AGENTS.md (and GEMINI.md) loaded as workspace rules and
 #   CLAUDE.md did not, with no file read by the model. Carried forward from 2026-10-13: /init
 #   is no command of this host, a print run passing it to the model as plain text.
+# - Question form (checked 2026-11-29): the model called ask_question with a questions array
+#   of one entry holding question, options as plain strings, and is_multi_select. The form
+#   opened as `Question 1/1: <question>` and listed the two options numbered, then a third row
+#   of the host's own, `Write-in...`, which on enter opens a `Your answer:` line taking free
+#   text (enter Submit, esc Back), over the footer `↑/↓ Navigate · enter Select · esc Skip`.
+#   The result opens with `Created At:` and `Completed At:` lines and then gives the answer on
+#   one line: `A1: <option>` for an option, `A1: <text>` for a write-in, and `A1: User Skipped`
+#   for Esc, after which the turn went on and the model replied. Headless, the run's tool list
+#   still held ask_question: the call returned at once with `A1: User Skipped`, and the run
+#   went on to its final message and ended with status SUCCESS. Not run: a form of several
+#   questions, a multi-select question, a mode other than the default auto mode, and a skill
+#   invoked after an answer.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"

@@ -34,7 +34,12 @@
 # prompt alone, landed the files only their write and shell tools produce, their dispatching
 # session writing no file and running no command of its own. It rewrote the Install and
 # Dispatch bullets below from that run; the other points stand as checked on 2026-10-18 and
-# carried forward from 2026-10-13.
+# carried forward from 2026-10-13. Re-checked 2026-11-29 against `claude` 2.1.332 for the
+# question form alone, by one session driving two interactive sessions through a
+# pseudo-terminal, one started bare and one with --dangerously-skip-permissions, and one
+# headless (-p) run, each on one prompt asking for a proposal line and then one question with
+# two options put through this host's own form; the tool calls and results were read back from
+# the session's transcript. It added the Question form bullet below and sourced no slot value.
 # - Install (re-checked 2026-11-18): `claude plugin list --json` reports gurita@gurita enabled
 #   at user scope with no projectPath, read from this checkout's hosts/claude, its
 #   readFromFolder, through the directory marketplace named gurita. Runs in throwaway git
@@ -94,6 +99,23 @@
 #   returning at once, and the resumed agent's ending wakes the session again.
 # - Context file (carried forward from 2026-10-13): the session loads the workspace root
 #   CLAUDE.md as project instructions.
+# - Question form (checked 2026-11-29): the model called AskUserQuestion with a questions
+#   array of one entry holding question, header, multiSelect, and options, each option a label
+#   and a description; the header and the descriptions were the model's own, the tool's schema
+#   requiring both. The form listed the two options numbered, each over its description, then a
+#   third row of the host's own, `Type something.`, into which free text is typed in place,
+#   then `Chat about this` beneath a rule, over the footer `Enter to select · ↑/↓ to navigate ·
+#   Esc to cancel`, the same with and without --dangerously-skip-permissions. Choosing an option
+#   returned `Your questions have been answered: "<question>"="<label>". You can now continue
+#   with these answers in mind.`; free text returned `The user answered:
+#   "<question>"="<text>".` followed by a sentence telling the model to read the answer
+#   carefully, since it may ask for changes or that the model not proceed; `Chat about this`
+#   returned the call as an error saying the user wants to clarify the questions, with no
+#   answer provided; Esc returned it as rejected and interrupted the turn, the model saying
+#   nothing further. Headless, the run's tool list held no AskUserQuestion: the model said it
+#   had no such tool, put the question in plain chat, and the run ended there with exit 0. Not
+#   run: a form of several questions, a multiSelect question, and a skill invoked after an
+#   answer.
 
 # The plugin name that fills every {{NAME}} slot in the templates beside this file.
 plugin_name = "gurita"
