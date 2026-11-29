@@ -80,5 +80,9 @@ Each host's question form is checked before `derive-tasks` runs, so every host's
 
 The mission adds no automated check of the new behaviour. It is verified by the hands-on checks the mission runs and by the checks that already exist: the build's `slot-declaration` and `unfilled-placeholder` checks on any new form slot, `--check` drift, `tests/test_fixed_console_lines.py` on any line the change adds to or edits in `tests/fixed_console_lines.tsv`, and the knowledge-tree test. No module is added to `tests/` or `host_tests/`, and no trigger set changes.
 
+### Extension changed in its reference text only
+
+The mission leaves the extension's code as it stands: `runStartingRow` in `gurita-vscode/src/pane.ts` keeps noting the live missions only when the button is `defineMission`, so a New mission run that defines a mission in its own session opens no window by itself. The mission's row appears through the existing re-read (the watcher's burst, or the re-read made once the run's terminal closes) and is opened with a click. The mission touches the extension only in `gurita-vscode/USAGE.md`, whose "The rows that start a mission" passage and "one window that opens by itself" sentence are reworded so that a New mission conversation is said to define the mission itself on approval, while the automatic opening stays described as a Define mission run's alone.
+
 ## Out of Scope
 
