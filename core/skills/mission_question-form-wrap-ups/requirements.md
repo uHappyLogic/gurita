@@ -52,5 +52,9 @@ A conversation skill's wrap-up tells the runner how to invoke the approved skill
 
 `review-mission-requirements` prints no convergence verdict line: `Requirements converged — ready for task derivation.` is dropped, and a converged pass prints `Requirements reviewed.` (or its no-op line) with an empty still-open list, the empty list itself being the signal of convergence. Its report step is trimmed so that neither the converged nor the not-ready branch names a next step: no "ready for `/derive-tasks`" wording and no answering-then-re-running the review. The same change removes the line's `verdict`-kind row from `tests/fixed_console_lines.tsv`, its quotes in `docs/workflow.md` and `docs/skill-reference.md` and in the extension's runner tests, and the clause of the report rule in `core/skills/README.md` saying the review prints its convergence line when `list` prints nothing.
 
+### Host without a question form
+
+On a host whose hands-on check finds no question form an ordinary interactive session can show, the wrap-up asks its question in plain chat, and that question is the host's value of the form-wording slot. It keeps the form's shape: the proposal shown, approval as the first choice, and changes invited as a free reply. An approving reply invokes the target skill in the same session, as a form's approval would. The fallback is fixed per host in its definition, so the other hosts' trees carry only their form wording, and no host-neutral text in `core/` mentions a missing form or branches on one. An asynchronous request such as `request_user_input_async` counts as a form only once a check has seen it offered and answered in an ordinary session, at which point the host has a form and this fallback does not apply to it.
+
 ## Out of Scope
 
