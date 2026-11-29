@@ -1,1 +1,41 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Host without a question form">
+    <question>Each wrap-up of the four conversation skills (`discuss-mission-goal`, `discuss-new-task`, `discuss-open-question`, `ask-in-mission-context`) is to ask through the host&apos;s own question form, worded from that host&apos;s hands-on check. When a host&apos;s check finds no question form an ordinary interactive session can show (a Codex session recorded in the extension&apos;s fixtures describes `request_user_input` as available only in Plan mode), what does a wrap-up do on that host in place of the form?</question>
+  </open-question>
+  <open-question id="Headless run at wrap-up">
+    <question>The four conversation skills (`discuss-mission-goal`, `discuss-new-task`, `discuss-open-question`, `ask-in-mission-context`) can be run headless (`claude -p`, `agy -p`, `codex exec`), and the extension lets a recipe&apos;s last line be rewritten to that form, where nobody can answer a question form and the extension&apos;s runner reads the run&apos;s outcome from its fixed console line. What does a conversation skill do when it reaches its wrap-up in a headless run?</question>
+  </open-question>
+  <open-question id="Further form options">
+    <question>The goal fixes two parts of each wrap-up form of the four conversation skills: approval as the first option and the form&apos;s free-text input for changes. Does the form carry any further option, such as an explicit decline that ends the conversation with nothing invoked, or are those two the whole form?</question>
+  </open-question>
+  <open-question id="Goal and placement approval">
+    <question>`discuss-mission-goal` ends on two proposals, the refined goal and the placement, and today invites an adjustment of each in turn before suggesting `/define-mission-goal`. Once it asks through the host&apos;s question form, are the two approved in one form shown after both proposals, or in two forms, the goal&apos;s answered before the placement is proposed?</question>
+  </open-question>
+  <open-question id="Goal change with answer">
+    <question>A `discuss-open-question` discussion can conclude both that the mission&apos;s goal must change and that the question is answered, and today `/modify-mission-goal` then runs first and `/answer-open-question` second. Once the skill asks through the host&apos;s question form and invokes on approval, does one approval cover both invocations when both apply, or does each get a form of its own, the answer&apos;s shown after the goal revision has run?</question>
+  </open-question>
+  <open-question id="In-session skill invocation">
+    <question>On approval a conversation skill is to invoke another skill in the same session. `core/` writes every skill as `/&lt;skill&gt;`, the hosts invoke one differently (`/gurita:&lt;skill&gt;` in Claude Code and Antigravity, `$gurita:&lt;skill&gt;` in Codex), no slot words how a running session invokes a skill, and no hands-on check records one skill invoked from inside another&apos;s session. How does a conversation skill&apos;s text tell the runner to make that invocation: through a new per-host slot worded from each host&apos;s hands-on check, or in one host-neutral wording used in every host tree?</question>
+  </open-question>
+  <open-question id="Unattended skill set">
+    <question>The goal has the skills that run unattended name no follow-up step in their reports or stops, and no file lists which skills those are. The recipe files mark each line headless or `# interactive` and ship `recommend-all-open-questions` as an interactive line, `answer-open-question-with-recommendation` and `answer-open-question-with-alternative` end by staying available for follow-up questions, and `modify-mission-goal` confirms an ambiguous revision with the user. Which skills does the rule cover: every skill but the four conversation skills and `capture-mission-principle-updates`, or a narrower set?</question>
+  </open-question>
+  <open-question id="Remedies in stops">
+    <question>Several stops of the skills that run unattended state a remedy below their fixed line: `derive-tasks` and `finish-mission` print `Run /answer-open-question for each one, then re-run /derive-tasks.` (or `/finish-mission.`), `recommend-all-open-questions` gives a `strip`-then-re-run remedy for each skipped block, the answer sweep says to commit or discard the changes and re-run it, and `submit-task` suggests `/discuss-new-task` for a too-vague issue. Does naming no follow-up step remove such a remedy whole, so that a stop states only what it found, or remove only the naming of a skill and of a re-run while the stop still says what must change?</question>
+  </open-question>
+  <open-question id="Convergence report wording">
+    <question>`review-mission-requirements` prints the fixed verdict line `Requirements converged — ready for task derivation.`, a row of `tests/fixed_console_lines.tsv` that `docs/workflow.md` and `docs/skill-reference.md` quote, and its report step calls converged requirements ready for `/derive-tasks` and names answering, then re-running the review, as the next loop step otherwise. Under the rule that a skill running unattended names no follow-up step in its report, does the review&apos;s convergence report change, the verdict line&apos;s text included, or stand as it is?</question>
+  </open-question>
+  <open-question id="Mid-run init suggestion">
+    <question>`derive-tasks` (step 3) and the shared starting-state procedure (step 2) suggest that the user run `/init` when the context file lacks project context, then carry on with the run, so the suggestion stands in neither a report nor a stop. Does the rule that skills running unattended name no follow-up step in their reports or stops remove that suggestion, or does it stay?</question>
+  </open-question>
+  <open-question id="Hands-on check of forms">
+    <question>The goal takes each host&apos;s wording of the wrap-up question form from that host&apos;s own hands-on check, and every hands-on check recorded so far in the three host definitions ran headless (`claude -p`, `agy -p`, `codex exec`), where no form can be answered. How is each host&apos;s form checked within this mission: by a task that drives an interactive session of the host&apos;s CLI itself, or by the maintainer running the session by hand and supplying what was observed?</question>
+  </open-question>
+  <open-question id="Checking the new behaviour">
+    <question>No test reads the wrap-up of a conversation skill (`discuss-mission-goal`, `discuss-new-task`, `discuss-open-question`, `ask-in-mission-context`), and the on-demand host suite drives no conversation skill and no question to the user. Does this mission add an automated check of the new behaviour, for example a host-suite test of what a headless run does at a wrap-up or a test that no unattended skill&apos;s stop names a skill, or is the change verified by the hands-on checks and the existing checks alone?</question>
+  </open-question>
+  <open-question id="Extension after New mission">
+    <question>The VS Code extension&apos;s **New mission** row runs `discuss-mission-goal` and its **Define mission** row runs `define-mission-goal`, and only a Define mission run opens the window of the mission it defined once its terminal closes. Once a New mission conversation defines the mission itself in the same session, does this mission change the extension so that such a run opens the new mission&apos;s window as well, or does it touch the extension only in its reference text, `gurita-vscode/USAGE.md`?</question>
+  </open-question>
+</open-questions>
