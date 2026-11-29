@@ -5,9 +5,9 @@ description: Clarify a rough or ambiguous issue into one or more well-defined, t
 
 # discuss-new-task
 
-Facilitates a short, focused conversation that turns a half-formed issue — the kind that surfaces mid-flight — into a description concrete enough to become a task. This skill is the conversational front-end for `/submit-task`: it clarifies just enough, then proposes the handoff. It never creates or edits any files, including the task list — producing the task(s) is `submit-task`'s job.
+Facilitates a short, focused conversation that turns a half-formed issue — the kind that surfaces mid-flight — into a description concrete enough to become a task. This skill is the conversational front-end for `/submit-task`: it clarifies just enough, shows the task-sized description(s) it proposes, asks for approval, and on approval invokes `/submit-task` itself in the same session. The skill itself never creates or edits any files, including the task list — producing the task(s) is `submit-task`'s job.
 
-Most issues are a single task. But some are a bigger chunk of work that only makes sense as **several** tasks — the user may flag this up front ("this might be a few entries"), or it may become apparent mid-discussion that one "issue" is really two or three independent pieces. When that happens, this skill helps draw the boundaries and produces an ordered set of task-sized descriptions, then hands each off in turn.
+Most issues are a single task. But some are a bigger chunk of work that only makes sense as **several** tasks — the user may flag this up front ("this might be a few entries"), or it may become apparent mid-discussion that one "issue" is really two or three independent pieces. When that happens, this skill helps draw the boundaries and produces an ordered set of task-sized descriptions, approved together as one breakdown and then submitted one at a time, in order.
 
 The bar to clear is **conceptual clarity**, not full design detail. For each task that comes out of the discussion, three things must be unambiguous:
 
@@ -70,7 +70,7 @@ If relevant project files are named or implied by the issue, read them too. Conc
 Before asking anything, check two things:
 
 - **Already covered?** If pending tasks in `TASKS_TODO.md` or completed tasks the `tasks` call listed already address this, say so and name them instead of starting a discussion. For a larger chunk, part of it may already be tracked — point out what's covered and focus the discussion on the genuinely new remainder.
-- **Already clear?** If the issue is *already* conceptually clear and is plainly a single task (affected system, desired behavior, and verification all evident), skip straight to step 5 and propose the handoff. Don't ask questions for their own sake.
+- **Already clear?** If the issue is *already* conceptually clear and is plainly a single task (affected system, desired behavior, and verification all evident), skip straight to step 5 and propose it. Don't ask questions for their own sake.
 
 ### 3. Size the work: one task or several?
 
@@ -108,23 +108,25 @@ Continue the conversation: after each answer, either ask the next question that 
 
 Reach for `/discuss-open-question` instead if the ambiguity is really an open design decision about the mission's direction (a trade-off to deliberate and record in `requirements.md`), not a concrete issue to queue up.
 
-### 5. Propose the handoff
+### 5. Propose, ask for approval, and submit
 
 When the readiness checks are satisfied, synthesize what you've learned into refined, self-contained issue description(s) — each at the high level `submit-task` expects as input, **not** a fleshed-out task. Naming the affected system, the desired behavior, and how to verify it is enough.
 
-**If it's a single task**, propose one handoff:
+**If it's a single task**, show the one description:
 
 **Refined issue:**
 > <2–4 sentences naming the affected system, the desired behavior, and how to verify it.>
 
-Then offer to invoke `/submit-task "<refined issue>"`.
-
-**If it's several tasks**, present the ordered list for sign-off before submitting anything:
+**If it's several tasks**, show the ordered list, prerequisites first:
 
 **Proposed tasks (in order):**
 1. **<short title>** — <1–3 sentence high-level description: system, desired behavior, verification.>
 2. **<short title>** — <...>
 
-Confirm the breakdown reads right — number, ordering, and scope of the pieces. On the user's confirmation, invoke `/submit-task "<description>"` **once per task, in dependency order (prerequisites first)**. After all are submitted, give a one-line summary of what was added.
+Right after the proposal, ask one question for its approval — for several tasks the breakdown as a whole: number, ordering, and scope of the pieces — offering two choices in this order: first the approval, labelled like `Approve and submit`, then the decline, `Stop here, invoke nothing`. A change to the wording, the ordering, or the split comes as free text, never as a third choice. Ask it in plain text as the close of your reply, calling no user-input tool, and end your turn there: the question, then the two choices as a numbered list in their order, then one line inviting any other reply as a change to what is proposed. The user's next message is the answer: a reply choosing the first choice is the approval, one choosing the second the decline, and any other reply the change it asks for.
 
-In either case, if the user wants to adjust wording, ordering, or the split, incorporate the change and re-offer before handing off.
+- **Approval** — invoke `/submit-task --mission <path> <issue description>`, `<path>` the mission path this run was given, exactly as step 0 resolved it, and `<issue description>` the approved description: once for a single task, and for several tasks **once per task, in dependency order (prerequisites first)**, each invocation ended before the next begins. Invoke it yourself by reading, through a shell command, the `SKILL.md` file the session's skill list gives for `gurita:<skill>`, the skill `/<skill>` names, then following that text in this same session as the skill invoked with the arguments written after its name, running its tools through shell commands. Once the last one has ended, close with a one-line summary of what was added, and ask nothing about what comes after.
+- **Decline** — end the conversation there, invoking nothing and writing nothing. A breakdown is refused whole: none of its tasks is submitted.
+- **A change** — incorporate it, then show the proposal again, as the one `**Refined issue:**` or the ordered `**Proposed tasks (in order):**`, whichever it now is, and ask the same question again.
+
+A headless run, with no one to answer, ends once the proposal is printed: nothing is invoked, and no line is added after it.
