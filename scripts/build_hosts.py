@@ -47,6 +47,11 @@ element by element in order, with what yaml.safe_load reads from the rendered fr
 host that declares none holds the empty table {}. The build adds no key itself: the keys
 reach the agents through core/ and the slots, and this setting only checks that they arrived.
 
+A directory under core/ whose name opens with "mission_", at any depth and the top level
+included, is a mission's directory: the repository's own working record of work whose core
+lies there, not runtime. Nothing under one is rendered into a host tree, read by a check, or
+counted as a slot's use, and one at the top level is no directory the [layout] must map.
+
 With no host argument every discovered host is built; one or more host names build only
 those. Each selected host is rendered from core/ into a temporary directory and the whole
 render is run through the check set below before anything under hosts/ is touched. The
@@ -117,6 +122,9 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CORE_DIR = REPO_ROOT / "core"
+# The opening of a mission directory's name, as the missions tool's discovery pattern has it.
+# Such a directory under core/ is no runtime: see core_files.
+MISSION_DIR_PREFIX = "mission_"
 DEFINITIONS_DIR = REPO_ROOT / "scripts" / "hosts"
 HOSTS_DIR = REPO_ROOT / "hosts"
 VERSION_FILE = REPO_ROOT / "VERSION"
@@ -233,12 +241,23 @@ def walk_files(root):
     return sorted(paths)
 
 
+def core_files():
+    """Relative POSIX paths of every runtime file under core/: walk_files(CORE_DIR) without
+    the files under a mission's directory, at any depth."""
+    return [
+        path for path in walk_files(CORE_DIR)
+        if not any(part.startswith(MISSION_DIR_PREFIX) for part in path.split("/")[:-1])
+    ]
+
+
 def core_top_level_dirs():
     if not CORE_DIR.is_dir():
         raise BuildError("core/ not found at the repository root")
     dirs = []
     for entry in sorted(CORE_DIR.iterdir()):
         if entry.is_dir():
+            if entry.name.startswith(MISSION_DIR_PREFIX):
+                continue
             dirs.append(entry.name)
         else:
             raise BuildError(
@@ -500,7 +519,7 @@ def render_host(defn, version, dest):
             )
         files[out_rel] = (data, origin)
 
-    for core_rel in walk_files(CORE_DIR):
+    for core_rel in core_files():
         if is_excluded(core_rel, defn.exclude):
             continue
         top, _, rest = core_rel.partition("/")
@@ -554,7 +573,7 @@ def host_name_pattern(name):
 def check_core_names_no_host(host_names):
     failures = []
     patterns = [(name, host_name_pattern(name)) for name in host_names]
-    for core_rel in walk_files(CORE_DIR):
+    for core_rel in core_files():
         text = decode_text((CORE_DIR / core_rel).read_bytes())
         if text is None:
             continue
@@ -567,7 +586,7 @@ def check_core_names_no_host(host_names):
 
 def check_core_carries_no_old_word():
     failures = []
-    for core_rel in walk_files(CORE_DIR):
+    for core_rel in core_files():
         # Python's bytecode cache, written beside core/tools by any import of a tool and
         # ignored by git, keeps a retired module's name until it is cleared; it is not core/.
         if PYCACHE_DIR in core_rel.split("/"):
@@ -588,7 +607,7 @@ def check_core_carries_no_old_word():
 def check_slot_declarations(definitions):
     """Every declared slot is used somewhere in core/, and every host declares the same set."""
     used = set()
-    for core_rel in walk_files(CORE_DIR):
+    for core_rel in core_files():
         text = decode_text((CORE_DIR / core_rel).read_bytes())
         if text is not None:
             used.update(SLOT_PLACEHOLDER_RE.findall(text))

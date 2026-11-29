@@ -3,7 +3,8 @@ definition: inline and file-backed slot values both land in the rendered tree, a
 value in the build's substitution order (slots filled first, then {{PLUGIN_ROOT}}, then the
 prose drop patterns, then frontmatter-key stripping), the banner under assets/ copied byte
 for byte to the tree root beside the README, its collision with a template at that path
-refused, and the three refusals the loader raises for a bad file-backed [slots] entry. The build imports tomllib and PyYAML, so the
+refused, a mission directory under core/ left out of the render, the core/ checks, and the
+layout, and the three refusals the loader raises for a bad file-backed [slots] entry. The build imports tomllib and PyYAML, so the
 module is skipped below Python 3.11: the floor run reports it skipped, the pinned run never
 does. main's orchestration and the check set are not exercised here."""
 
@@ -157,6 +158,40 @@ def test_render_refuses_template_at_banner_path(build, fixture_repo):
     assert "the template banner.svg" in message
     assert "the banner assets/banner.svg" in message
     assert "hosts/demo/banner.svg" in message
+
+
+def test_mission_directories_under_core_are_neither_rendered_nor_checked(build, fixture_repo):
+    """A mission may stand where its work's core is, under core/ included. Its prose names a
+    host, an unfilled placeholder, a slot nothing else uses, and the old word, each of which
+    would fail a check or reach the tree if the build read the directory as runtime."""
+    prose = "On acme the {{UNDECLARED}} and {{ONLY_HERE}} slots replace the milestone wording.\n"
+    core = build.CORE_DIR
+    write(core / "skills" / "mission_demo-work" / "requirements.md", prose)
+    write(core / "skills" / "demo" / "mission_nested" / "TASKS_TODO.md", prose)
+    write(core / "mission_top-level" / "requirements.md", prose)
+    # A file, not a directory, whose name opens the same way is still runtime.
+    write(core / "shared" / "mission_notes.md", "Kept.\n")
+
+    assert build.core_top_level_dirs() == ["shared", "skills"]
+    assert build.core_files() == ["shared/guide.md", "shared/mission_notes.md", "skills/demo/SKILL.md"]
+    assert build.check_core_names_no_host(["acme"]) == []
+    assert build.check_core_carries_no_old_word() == []
+
+    defn = build.load_definition(build.DEFINITIONS_DIR / HOST, build.core_top_level_dirs())
+    defn.slots["ONLY_HERE"] = "declared, and used only in a mission's prose"
+    failures = build.check_slot_declarations([defn])
+    assert [detail for _path, _check, detail in failures] == [
+        'slots.ONLY_HERE appears nowhere in core/ as "{{ONLY_HERE}}"'
+    ]
+    del defn.slots["ONLY_HERE"]
+
+    dest = fixture_repo / "rendered"
+    origins = build.render_host(defn, VERSION, dest)
+    assert sorted(origins) == [
+        "LICENSE", "README.md", "banner.svg",
+        "shared/guide.md", "shared/mission_notes.md", "skills/demo/SKILL.md",
+    ]
+    assert build.walk_files(dest) == sorted(origins)
 
 
 def write_definition(tmp_path, slot_entry, files=()):

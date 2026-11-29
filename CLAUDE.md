@@ -44,7 +44,7 @@ The host-neutral runtime layer, rendered into every host tree: `skills/<name>/SK
 
 #### Rules
 
-- **No file stands at the top level of `core/`.** The build stops with exit 2 on one, and renders every file under the four directories into every host tree. Reason: everything here is runtime the build copies, so a folder-level document has no place that stays out of the host trees. Retired forms: a `core/README.md`.
+- **No file stands at the top level of `core/`.** The build stops with exit 2 on one, and renders every file under the four directories into every host tree, missions left out. Reason: everything here is runtime the build copies, so a folder-level document has no place that stays out of the host trees. Retired forms: a `core/README.md`.
 
 #### Pointers
 
@@ -52,6 +52,7 @@ The host-neutral runtime layer, rendered into every host tree: `skills/<name>/SK
 - → `core/shared/README.md` — Mission resolution, the scope gate, the starting state, the analytical core, reconciliation, and task altitude. Read it before changing a shared procedure.
 - → `core/skills/README.md` — The skills' rules: committing, literal shell calls, fixed console lines, the answer paths, and each skill's own limits. Read it before changing a skill.
 - → `core/agents/README.md` — The two dispatched agents' prompts and return contracts. Read it before changing an agent or the skill dispatching it.
+- → `scripts/README.md#rules` — Why a mission here is unrendered and unchecked. Read it before changing the build's walk.
 
 ### hosts/
 
