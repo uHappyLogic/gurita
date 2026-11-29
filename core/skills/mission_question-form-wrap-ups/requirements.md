@@ -68,5 +68,9 @@ Every wrap-up form of the four conversation skills carries approval as its first
 
 When a `discuss-open-question` discussion concludes both that the mission's goal must change and that the question is answered, the skill shows the proposed revised goal and the answer together, naming the embedded alternative's `id` when the answer is one, and asks once through the host's question form. One approval invokes `/modify-mission-goal` with the revised goal and then `/answer-open-question` with the answer, the answer invoked only once the goal revision has ended on `Goal revised.` or `Goal unchanged — the revision matched the existing goal.` and not after its `Goal revision stopped` stop. A change to either proposal goes through the form's free-text input, and the skill then shows the one form again. No form is shown once the revision has run.
 
+### Skills the no-follow-up rule covers
+
+The rule that a skill names no follow-up step in its reports or stops covers every skill but the four conversation skills and `capture-mission-principle-updates`, stated as that one exclusion criterion rather than a list, so a new skill falls under it by default. It covers the seventeen others, `recommend-all-open-questions`, `answer-open-question`, `answer-open-question-with-recommendation`, `answer-open-question-with-alternative`, `modify-mission-goal`, `submit-task`, and `define-mission-goal` among them. Only follow-ups named in reports and stops go: the two answer skills' closing "Then stay available" sentences and `modify-mission-goal`'s confirmation of an ambiguous revision stay, since neither names a follow-up step.
+
 ## Out of Scope
 
