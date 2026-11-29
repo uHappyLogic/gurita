@@ -48,5 +48,9 @@ No other live mission overlaps `core/skills/`. Of the five finished missions the
 
 A conversation skill's wrap-up tells the runner how to invoke the approved skill in the same session through a new per-host slot, declared by all three host definitions and used in each of the four conversation skills' wrap-ups. The slot's value is the whole sentence giving that instruction, worded through the host's own identifiers: its skill tool or invocation syntax and the namespaced name it takes. Each host's value is written from that host's own hands-on check of one skill invoked from inside another's session, and the check is recorded in the dated block heading that host's `settings.toml`. Any rule the slot adds goes into `scripts/README.md` within its budget.
 
+### Review report without a verdict line
+
+`review-mission-requirements` prints no convergence verdict line: `Requirements converged — ready for task derivation.` is dropped, and a converged pass prints `Requirements reviewed.` (or its no-op line) with an empty still-open list, the empty list itself being the signal of convergence. Its report step is trimmed so that neither the converged nor the not-ready branch names a next step: no "ready for `/derive-tasks`" wording and no answering-then-re-running the review. The same change removes the line's `verdict`-kind row from `tests/fixed_console_lines.tsv`, its quotes in `docs/workflow.md` and `docs/skill-reference.md` and in the extension's runner tests, and the clause of the report rule in `core/skills/README.md` saying the review prints its convergence line when `list` prints nothing.
+
 ## Out of Scope
 
