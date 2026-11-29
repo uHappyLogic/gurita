@@ -76,5 +76,9 @@ The rule that a skill names no follow-up step in its reports or stops covers eve
 
 Each host's question form is checked before `derive-tasks` runs, so every host's finding lands before a brief is written and the task list holds no check. A session drives each host's interactive CLI through a pseudo-terminal and records what it can read: the form's options, the selection an answer makes, and the tool-call record. The maintainer runs by hand only the points the scripted session could not settle or should not touch, such as how the form reads to a person, a mode the form needs, or a dialog whose confirmation would change the installation. The combined findings go into Relevant starting state and into the dated block heading each host's `settings.toml`.
 
+### No new automated check
+
+The mission adds no automated check of the new behaviour. It is verified by the hands-on checks the mission runs and by the checks that already exist: the build's `slot-declaration` and `unfilled-placeholder` checks on any new form slot, `--check` drift, `tests/test_fixed_console_lines.py` on any line the change adds to or edits in `tests/fixed_console_lines.tsv`, and the knowledge-tree test. No module is added to `tests/` or `host_tests/`, and no trigger set changes.
+
 ## Out of Scope
 
