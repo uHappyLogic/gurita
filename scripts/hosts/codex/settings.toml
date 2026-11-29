@@ -48,7 +48,8 @@
 # in this repository, a trusted project, and one `codex exec --json` run, each on one prompt
 # asking for a proposal line and then one question with two options put through this host's
 # own form; the tool calls and results were read back from the session's rollout file. No
-# update dialog appeared. It added the Question form bullet below and sourced no slot value.
+# update dialog appeared. It added the Question form bullet below, from which
+# WRAP_UP_QUESTION is written as a plain-chat question, Default mode showing no form.
 # Re-checked 2026-11-29 against `codex` (codex-cli 0.172.0, the version both sessions'
 # rollout files gave) for in-session skill invocation alone, by one `codex exec --json
 # --dangerously-bypass-approvals-and-sandbox` run in a throwaway git project seeded from the
@@ -57,7 +58,7 @@
 # started with --dangerously-bypass-approvals-and-sandbox in Default mode, both against the
 # gurita@gurita install's cache copy, version 2.1.0, which then differed from the built tree
 # at tools/commit.py; the calls were read back from each session's rollout file. It added
-# the In-session invocation bullet below and sourced no slot value.
+# the In-session invocation bullet below, from which WRAP_UP_INVOCATION is written.
 # - Sending a follow-up to a finished subagent: spawn_agent returns the agent's canonical task
 #   name; followup_task addressed to that name starts a new turn on the finished agent, which
 #   did the follow-up with its context intact and delivered a new final message, even after
@@ -221,3 +222,15 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # Codex runs each agent as its default subagent, which reads the agent file as instructions
 # rather than frontmatter and already has the session's tools, so the value is empty.
 AGENT_WRITE_TOOLS = { file = "slots/AGENT_WRITE_TOOLS.md" }
+# WRAP_UP_QUESTION: the sentences of a conversation skill's wrap-up telling the runner how to
+# ask the one approval question whose two choices the skill has just named, and how the
+# answer, a change given as free text included, comes back.
+# Codex shows no question form in the collaboration mode an interactive session opens in, and
+# the one mode that shows one forbids writing files, so the value asks in plain chat in the
+# form's shape: the two choices numbered, any other reply a change, the next message the answer.
+WRAP_UP_QUESTION = { file = "slots/WRAP_UP_QUESTION.md" }
+# WRAP_UP_INVOCATION: the sentence of a conversation skill's wrap-up telling the runner how to
+# invoke the approved skill, written in its slash form with its arguments, in the same session.
+# Codex offers a session no skill tool and lists each skill with the path of its SKILL.md, so
+# the value has the runner read that file through a shell command and follow it there.
+WRAP_UP_INVOCATION = { file = "slots/WRAP_UP_INVOCATION.md" }

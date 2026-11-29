@@ -5,7 +5,7 @@ description: Analyze an overall goal description and ask clarifying questions to
 
 # discuss-mission-goal
 
-Facilitates a structured conversation to sharpen a vague or incomplete mission goal into a clear, actionable statement ready for `/define-mission-goal`. The output is a refined goal description and the one directory the mission is placed at — not a document yet: this skill is purely conversational and creates no files, and both proposals are the user's to confirm.
+Facilitates a structured conversation to sharpen a vague or incomplete mission goal into a clear, actionable statement ready for `/define-mission-goal`. The output is a refined goal description and the one directory the mission is placed at, both the user's to approve: this skill itself writes no file, and once the user approves the pair it invokes `/define-mission-goal` in the same session, which creates the mission.
 
 ## Usage
 
@@ -85,7 +85,7 @@ When the conversation reaches a natural close, present a refined goal statement:
 **Proposed mission goal:**
 > <one to three sentences that could go directly into the `## Goal` section of requirements.md>
 
-Invite the user to adjust the wording, then go on to the placement.
+Go straight on to the placement, inviting no adjustment here: step 7 asks for approval of the goal and the placement together.
 
 ### 6. Propose the placement
 
@@ -93,4 +93,12 @@ From the refined goal, name the one directory that holds the core of the work �
 
 **Proposed placement:** `<scope>`, the directory's path relative to the workspace root.
 
-Invite the user to adjust it. Once both the goal and the placement are confirmed, suggest invoking `/define-mission-goal --at <scope> <refined goal>` to create the mission; the definition takes the placement as given.
+### 7. Ask for approval and define the mission
+
+Right after the two proposals, ask one question for approval of the pair, the refined goal and the placement together, offering two choices in this order: first the approval, labelled like `Approve and define the mission`, then the decline, `Stop here, invoke nothing`. A change to either proposal comes as free text, never as a third choice. Ask it through the `ask_question` tool, with one entry in its `questions` array: the question as its `question`, the two choices as its `options`, plain strings in their order, and `is_multi_select` false. Add no option for a change: the form puts its own `Write-in...` row beneath the options, and what the user writes there comes back as their answer, to be read as the change it asks for. The answer comes back on one line, `A1:` followed by the choice taken or the text written; `A1: User Skipped` means no one answered, as in a headless run, and is taken as the decline.
+
+- **Approval** — invoke `/define-mission-goal --at <scope> <refined goal>`, `<scope>` the approved placement and `<refined goal>` the approved goal. Invoke it yourself by reading, with `read_file`, the file `skills/<skill>/SKILL.md` for `/<skill>` under this plugin's install root, `~/.gemini/config/plugins/gurita`, the path written absolute with the home directory expanded, then following that text in this same session as the skill invoked with the arguments written after its name, reading its shared procedures and running its tools under the same install through `run_command`. The definition takes the placement as given. Ask nothing about what comes after it: its own report ends the conversation.
+- **Decline** — end the conversation there, invoking nothing and writing nothing.
+- **A change** — apply it to the goal, the placement, or both, then show both proposals again as steps 5 and 6 present them, re-deriving the placement by step 6 whenever the goal moved, and ask the same question again.
+
+A headless run, with no one to answer, ends once the two proposals are printed: nothing is invoked, and no line is added after them.

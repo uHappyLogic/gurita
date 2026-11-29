@@ -1,0 +1,1 @@
+Invoke it yourself through the `Skill` tool, with `skill` set to its name under this plugin's namespace, `gurita:<skill>` for `/<skill>`, and `args` holding the arguments exactly as written after the skill's name, then follow the skill's text the result brings, in this same session.

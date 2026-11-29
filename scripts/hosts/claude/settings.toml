@@ -39,13 +39,15 @@
 # pseudo-terminal, one started bare and one with --dangerously-skip-permissions, and one
 # headless (-p) run, each on one prompt asking for a proposal line and then one question with
 # two options put through this host's own form; the tool calls and results were read back from
-# the session's transcript. It added the Question form bullet below and sourced no slot value.
+# the session's transcript. It added the Question form bullet below, from which
+# WRAP_UP_QUESTION is written.
 # Re-checked 2026-11-29 against `claude` 2.1.332 for in-session skill invocation alone, by
 # one headless (-p) run in a throwaway git project seeded from the host suite's fixture and
 # one interactive session in this repository driven through a pseudo-terminal, started with
 # --dangerously-skip-permissions, both against the directory-marketplace install on this
 # checkout's hosts/claude, labelled 2.1.0; the calls were read back from each session's
-# transcript. It added the In-session invocation bullet below and sourced no slot value.
+# transcript. It added the In-session invocation bullet below, from which WRAP_UP_INVOCATION
+# is written.
 # - Install (re-checked 2026-11-18): `claude plugin list --json` reports gurita@gurita enabled
 #   at user scope with no projectPath, read from this checkout's hosts/claude, its
 #   readFromFolder, through the directory marketplace named gurita. Runs in throwaway git
@@ -240,3 +242,15 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # Claude Code gives a plugin agent the session's file-writing and shell tools without any
 # frontmatter key, so the value is empty.
 AGENT_WRITE_TOOLS = { file = "slots/AGENT_WRITE_TOOLS.md" }
+# WRAP_UP_QUESTION: the sentences of a conversation skill's wrap-up telling the runner how to
+# ask the one approval question whose two choices the skill has just named, and how the
+# answer, a change given as free text included, comes back.
+# Claude Code's AskUserQuestion tool shows the options as a form with a free-text row of its
+# own beneath them, so the value puts the two choices as its options and adds none for a
+# change; a headless run is offered no such tool, so there no question is asked.
+WRAP_UP_QUESTION = { file = "slots/WRAP_UP_QUESTION.md" }
+# WRAP_UP_INVOCATION: the sentence of a conversation skill's wrap-up telling the runner how to
+# invoke the approved skill, written in its slash form with its arguments, in the same session.
+# Claude Code's Skill tool takes the plugin-namespaced skill name and the arguments and brings
+# the skill's text into the session, so the value names that tool and its two fields.
+WRAP_UP_INVOCATION = { file = "slots/WRAP_UP_INVOCATION.md" }

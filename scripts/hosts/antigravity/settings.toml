@@ -41,15 +41,15 @@
 # conversation's transcript_full.jsonl. Both ran in another checkout already listed in
 # trustedWorkspaces, since `agy -i` in this repository opened on the folder-trust dialog, which
 # the session declined, leaving the settings unchanged. It added the Question form bullet
-# below and sourced no slot value.
+# below, from which WRAP_UP_QUESTION is written.
 # Re-checked 2026-11-29 against `agy` 1.5.20 for in-session skill invocation alone, by one
 # headless (-p) run in a throwaway git project seeded from the host suite's fixture and one
 # interactive session (`agy -i`) driven through a pseudo-terminal in another checkout already
 # in trustedWorkspaces, each continued in the same conversation by --conversation, both
 # against the global install at the plugin_root path below, version 2.1.0, a copy that then
 # differed from the built tree at tools/commit.py; the calls were read back from the
-# conversation's transcript_full.jsonl. It added the In-session invocation bullet below and
-# sourced no slot value.
+# conversation's transcript_full.jsonl. It added the In-session invocation bullet below, from
+# which WRAP_UP_INVOCATION is written.
 # - Install (re-checked 2026-11-18): `agy plugin list --json` reports gurita enabled at that
 #   global path, version 1.9.0, with its 21 skills and 2 agents and no source field, and a
 #   session loads its skills from there; a run following a skill read the shared procedures
@@ -234,3 +234,16 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # so the value is the list define_subagent writes for a write-enabled subagent, its reading
 # and messaging tools included, which leaves the agents holding the set such a subagent does.
 AGENT_WRITE_TOOLS = { file = "slots/AGENT_WRITE_TOOLS.md" }
+# WRAP_UP_QUESTION: the sentences of a conversation skill's wrap-up telling the runner how to
+# ask the one approval question whose two choices the skill has just named, and how the
+# answer, a change given as free text included, comes back.
+# Antigravity's ask_question tool shows the options as a form with a write-in row of its own
+# beneath them, so the value puts the two choices as its options and adds none for a change;
+# an unanswered form returns as skipped, a headless run's at once, so a skip is the decline.
+WRAP_UP_QUESTION = { file = "slots/WRAP_UP_QUESTION.md" }
+# WRAP_UP_INVOCATION: the sentence of a conversation skill's wrap-up telling the runner how to
+# invoke the approved skill, written in its slash form with its arguments, in the same session.
+# Antigravity offers a session no skill tool, so the value has the runner read the skill's
+# SKILL.md under the install with read_file, which takes only an absolute path, and follow it
+# there, running its tools through run_command.
+WRAP_UP_INVOCATION = { file = "slots/WRAP_UP_INVOCATION.md" }

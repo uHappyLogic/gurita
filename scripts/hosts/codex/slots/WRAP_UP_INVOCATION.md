@@ -1,0 +1,1 @@
+Invoke it yourself by reading, through a shell command, the `SKILL.md` file the session's skill list gives for `gurita:<skill>`, the skill `/<skill>` names, then following that text in this same session as the skill invoked with the arguments written after its name, running its tools through shell commands.
