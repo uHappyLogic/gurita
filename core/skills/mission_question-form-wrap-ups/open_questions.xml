@@ -118,6 +118,31 @@
   </open-question>
   <open-question id="Mid-run init suggestion">
     <question>`derive-tasks` (step 3) and the shared starting-state procedure (step 2) suggest that the user run `/init` when the context file lacks project context, then carry on with the run, so the suggestion stands in neither a report nor a stop. Does the rule that skills running unattended name no follow-up step in their reports or stops remove that suggestion, or does it stay?</question>
+    <alternative id="Keep as it stands">
+      The rule is read as reaching reports and stops only, so the mid-run suggestion stays word for word in `derive-tasks` step 3 (&quot;suggest the user run `/init` first, then proceed&quot;) and in step 2 of `core/shared/starting-state-procedure.md`, which `specify-mission-starting-state`, `submit-task`, and `derive-tasks` all follow. The run still carries on afterwards.
+      <advantage>Nothing changes in either file, the rendered host trees, or any node. The rule keeps the narrow reach the goal gives it (&quot;in their reports or stops&quot;), and a user watching an interactive run is still told why the run&apos;s grounding is thin.</advantage>
+      <drawback>An unattended run keeps naming a follow-up step, which goes against what the rule is for. The step also often reaches nobody: in the shipped recipes `derive-tasks` and `specify-mission-starting-state` are headless `claude -p` lines, where only the final message is printed and the extension&apos;s runner reads only the fixed line. `/init` is also host-specific. The Antigravity definition records &quot;/init is no command of this host&quot;, so the suggestion is wrong in that host tree.</drawback>
+    </alternative>
+    <alternative id="Remove the suggestion whole">
+      Both sentences are cut back to reading the context file and going on with whatever it and the project reveal. The run says nothing about a thin context file, and nothing replaces the sentence in the run or in its report.
+      <advantage>It is the smallest change consistent with the rule. It removes the one `/init` mention in `core/` that names a step outside the pipeline, together with the Antigravity mismatch. `docs/workflow.md` and `docs/ways-of-using.md` already tell the user to run `/init` once per project before any mission work, so the pages still give the advice.</advantage>
+      <drawback>Nothing in any run tells the user that the starting state or task list came from a context file with no project context. A thin result then has no stated cause, and the user learns about the gap only by noticing the weak output.</drawback>
+    </alternative>
+    <alternative id="State the finding mid-run">
+      The sentence stays at the same point in both files but only states what was found: the context file holds no domain context or working conventions, so the run grounds itself in the project alone. It names no `/init`, no command, and no re-run.
+      <advantage>It follows the rule&apos;s line between a finding and a follow-up step. It keeps the explanation for an interactive reader and is host-neutral, so it is correct on Antigravity too.</advantage>
+      <drawback>Mid-run text in a headless run (`claude -p`, `codex exec`) shows up in no final output, so in the recipes&apos; usual form the finding reaches nobody, just as the suggestion does today. Both files still have to change, and the hosts must be rebuilt, mainly for interactive runs.</drawback>
+    </alternative>
+    <alternative id="Finding as a report advisory">
+      The mid-run suggestion is removed. Instead, the report of each skill that reached it (`derive-tasks`, `specify-mission-starting-state`, `submit-task`) adds, below its fixed line, an advisory stating only the finding: the context file held no project context. It names no `/init` and no next step. The fixed line itself stays unchanged and gains no row in `tests/fixed_console_lines.tsv`.
+      <advantage>The finding lands in the final message, the one part of a headless run that anyone reads, without naming a follow-up step. It is also host-neutral.</advantage>
+      <drawback>The &quot;Reports are terse and open on a fixed line&quot; rule in `core/skills/README.md` allows only git-absent, decision-critical advisories beside the line. That rule would have to be widened, in a node that is already at 11,999 of its 12,000 bytes. The procedure would also have to carry the finding through to three skills&apos; report steps, including each of `specify-mission-starting-state`&apos;s three endings.</drawback>
+    </alternative>
+    <alternative id="Keep it, worded per host">
+      The suggestion stays and still names a step, but `/init` becomes a new `{{SLOT_NAME}}` placeholder that every host definition declares. Each value would be written from that host&apos;s hands-on check: Claude Code&apos;s and Codex&apos;s own `/init`, and for Antigravity, which has no such command, whatever its check shows will enrich `AGENTS.md`.
+      <advantage>It keeps the advice actionable and fixes the existing inaccuracy on Antigravity, so every host tree tells its users something true.</advantage>
+      <drawback>Unattended runs still name a follow-up step, so it holds only if the rule is read as not reaching mid-run text, and in headless runs it still reaches nobody. It also adds a tenth slot that all three definitions must declare, plus a hands-on check per host, and the slot rules live in `scripts/README.md` at 11,564 of 12,000 bytes. All this for one sentence that sits outside the mission&apos;s wrap-up work.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Hands-on check of forms">
     <question>The goal takes each host&apos;s wording of the wrap-up question form from that host&apos;s own hands-on check, and every hands-on check recorded so far in the three host definitions ran headless (`claude -p`, `agy -p`, `codex exec`), where no form can be answered. How is each host&apos;s form checked within this mission: by a task that drives an interactive session of the host&apos;s CLI itself, or by the maintainer running the session by hand and supplying what was observed?</question>
