@@ -44,5 +44,9 @@ No other live mission overlaps `core/skills/`. Of the five finished missions the
 
 ## Decisions
 
+### In-session skill invocation
+
+A conversation skill's wrap-up tells the runner how to invoke the approved skill in the same session through a new per-host slot, declared by all three host definitions and used in each of the four conversation skills' wrap-ups. The slot's value is the whole sentence giving that instruction, worded through the host's own identifiers: its skill tool or invocation syntax and the namespaced name it takes. Each host's value is written from that host's own hands-on check of one skill invoked from inside another's session, and the check is recorded in the dated block heading that host's `settings.toml`. Any rule the slot adds goes into `scripts/README.md` within its budget.
+
 ## Out of Scope
 
