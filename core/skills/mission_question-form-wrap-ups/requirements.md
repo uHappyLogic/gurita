@@ -60,5 +60,9 @@ On a host whose hands-on check finds no question form an ordinary interactive se
 
 Every wrap-up form of the four conversation skills carries approval as its first option, one explicit decline option second (worded like "Stop here, invoke nothing"), and the free-text input for changes, the same on every host. Choosing decline ends the conversation with nothing invoked and nothing written. In `discuss-open-question` this is the deferring end its step 4 already allows, and in `discuss-new-task` it refuses the whole breakdown.
 
+### Goal and placement approved in one form
+
+`discuss-mission-goal` asks for approval of the refined goal and the placement in one question form shown after both proposals. Step 5 presents the `**Proposed mission goal:**` and goes straight on to the placement without inviting an adjustment. Step 6 presents the `**Proposed placement:**`, and the one form then asks for approval of the pair, approval as the first option and the free-text input taking a change to either. A change is applied and both proposals are shown again, the placement re-derived when the goal moved, and the same form is asked again. Approval invokes `/define-mission-goal --at <scope> <refined goal>`.
+
 ## Out of Scope
 
