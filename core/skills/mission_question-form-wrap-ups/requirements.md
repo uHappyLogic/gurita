@@ -92,5 +92,9 @@ A conversation skill that reaches its wrap-up in a headless run invokes nothing 
 
 Naming no follow-up step removes from a stop only the naming of a skill, a command, and a re-run. Each remedy is kept as a statement of what must change in the project, worded with no skill name, no slash or `$` invocation, no shell command, and no re-run: `derive-tasks` and `finish-mission` close their block saying the listed questions must be answered (or the remaining tasks completed or moved to another mission), the answer sweep says the listed changes must be committed or discarded, `recommend-all-open-questions` says a skipped block needs a fresh alternative set because a bare re-run picks nothing for it, `submit-task` says the issue must be clarified into a task-sized one or is an open design decision, and `define-mission-goal` says git or a Python 3.9+ `python3` must be present.
 
+### Mid-run init suggestion
+
+The suggestion to run `/init` is removed whole from `derive-tasks` step 3 and from the shared starting-state procedure's step 2: both sentences are cut back to reading the context file and going on with whatever it and the project reveal. The run says nothing about a thin context file, and nothing replaces the sentence in the run or in its report.
+
 ## Out of Scope
 
