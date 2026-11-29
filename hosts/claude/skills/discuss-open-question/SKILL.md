@@ -78,10 +78,29 @@ After the opening, invite the user to push back, ask follow-up questions, or nar
 - The user reaches a decision, **or**
 - The user explicitly decides to defer further
 
-### 5. On decision
+### 5. Propose, ask for approval, and record
 
-When the user lands on an answer, offer to invoke `/answer-open-question` with that answer to record it. Do not edit either document yourself — that is `answer-open-question`'s responsibility. When the answer is one of the block's embedded `<alternative>` elements, say which `id` it is, so the recorded decision can be matched to that option; a marked departure is recorded as the literal answer it is.
+When the user lands on an answer, show it as the proposal. Do not edit either document yourself — recording is `answer-open-question`'s responsibility, and this skill invokes it only on approval:
 
-If the deliberation instead reveals that the mission **goal itself** needs to change — not just this question, but the objective the question hangs off — surface that explicitly and offer to invoke `/modify-mission-goal` with the proposed revised goal. Still do not edit anything yourself; the user confirms the wording and that skill performs the write.
+**Proposed answer:**
+> <the answer as it would be recorded.>
 
-The two offers are not exclusive: a discussion can both resolve the question and conclude the goal must shift. When both apply, run `/modify-mission-goal` **first**, then `/answer-open-question`, so the answer is recorded — and its implications cascaded — against the revised goal rather than a stale one.
+When the answer is one of the block's embedded `<alternative>` elements, name its `id` in the proposed answer, so the recorded decision can be matched to that option; a marked departure is shown, and recorded, as the literal answer it is.
+
+If the deliberation instead reveals that the mission **goal itself** needs to change — not just this question, but the objective the question hangs off — surface that explicitly and show the revised goal you propose. Still do not edit anything yourself; `modify-mission-goal` performs the write, on approval:
+
+**Proposed revised goal:**
+> <the complete goal statement that would replace the mission's `## Goal`.>
+
+The two are not exclusive: a discussion can both resolve the question and conclude the goal must shift. When both apply, show them together, the `**Proposed revised goal:**` first and the `**Proposed answer:**` beneath it, and ask once for the pair.
+
+Right after what is proposed, ask one question for its approval — the pair as a whole when both are shown — offering two choices in this order: first the approval, labelled like `Approve and record the answer` (`Approve and revise the goal` for a goal change alone, `Approve and record both` for the pair), then the decline, `Stop here, invoke nothing`. A change to the answer or to the revised goal comes as free text, never as a third choice. Ask it through the `AskUserQuestion` tool, with one entry in its `questions` array: the question as its `question`, a short `header` of your own, `multiSelect` false, and the two choices as its `options`, in their order, each a `label` with a one-line `description` of your own. Add no option for a change: the form puts its own `Type something.` row beneath the options, and what the user types there comes back as their answer, to be read as the change it asks for. When the call comes back saying the user wants to clarify the question, talk it over in prose, then ask it again. A headless run's tools hold no `AskUserQuestion`, and there no question is asked.
+
+- **Approval** — invoke the skill that records what was approved, written as below, `<path>` the mission path this run was given, exactly as step 0 resolved it. Invoke it yourself through the `Skill` tool, with `skill` set to its name under this plugin's namespace, `gurita:<skill>` for `/<skill>`, and `args` holding the arguments exactly as written after the skill's name, then follow the skill's text the result brings, in this same session. Ask nothing about what comes after: the report of the last skill invoked ends the conversation.
+  - **An answer** — `/answer-open-question --mission <path> <Short Title>. <answer text>`, `<Short Title>` the block's `id` as step 1's `locate` printed it and `<answer text>` the approved answer.
+  - **A revised goal** — `/modify-mission-goal --mission <path> <new or revised goal text>`, `<new or revised goal text>` the approved revised goal.
+  - **Both** — `/modify-mission-goal` **first**, then `/answer-open-question`, each written as above and invoked the same way, so the answer is recorded — and its implications cascaded — against the revised goal rather than a stale one. Invoke the answer only once the goal revision has ended on `Goal revised.` or `Goal unchanged — the revision matched the existing goal.`; after its `Goal revision stopped` stop invoke nothing more, that stop's report ending the conversation. The one approval covers both: ask no question between the two, and none once the revision has run.
+- **Decline** — the deferring end step 4 allows: end the conversation there, invoking nothing and writing nothing, the question left open.
+- **A change** — apply it to the answer, the revised goal, or both, then show what is proposed again, the pair together when both stand, and ask the same question again.
+
+A headless run, with no one to answer, ends once the proposal is printed: nothing is invoked, and no line is added after it.
