@@ -56,5 +56,9 @@ A conversation skill's wrap-up tells the runner how to invoke the approved skill
 
 On a host whose hands-on check finds no question form an ordinary interactive session can show, the wrap-up asks its question in plain chat, and that question is the host's value of the form-wording slot. It keeps the form's shape: the proposal shown, approval as the first choice, and changes invited as a free reply. An approving reply invokes the target skill in the same session, as a form's approval would. The fallback is fixed per host in its definition, so the other hosts' trees carry only their form wording, and no host-neutral text in `core/` mentions a missing form or branches on one. An asynchronous request such as `request_user_input_async` counts as a form only once a check has seen it offered and answered in an ordinary session, at which point the host has a form and this fallback does not apply to it.
 
+### Options of a wrap-up form
+
+Every wrap-up form of the four conversation skills carries approval as its first option, one explicit decline option second (worded like "Stop here, invoke nothing"), and the free-text input for changes, the same on every host. Choosing decline ends the conversation with nothing invoked and nothing written. In `discuss-open-question` this is the deferring end its step 4 already allows, and in `discuss-new-task` it refuses the whole breakdown.
+
 ## Out of Scope
 
