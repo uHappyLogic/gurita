@@ -72,5 +72,9 @@ When a `discuss-open-question` discussion concludes both that the mission's goal
 
 The rule that a skill names no follow-up step in its reports or stops covers every skill but the four conversation skills and `capture-mission-principle-updates`, stated as that one exclusion criterion rather than a list, so a new skill falls under it by default. It covers the seventeen others, `recommend-all-open-questions`, `answer-open-question`, `answer-open-question-with-recommendation`, `answer-open-question-with-alternative`, `modify-mission-goal`, `submit-task`, and `define-mission-goal` among them. Only follow-ups named in reports and stops go: the two answer skills' closing "Then stay available" sentences and `modify-mission-goal`'s confirmation of an ambiguous revision stay, since neither names a follow-up step.
 
+### Hands-on check of the question forms
+
+Each host's question form is checked before `derive-tasks` runs, so every host's finding lands before a brief is written and the task list holds no check. A session drives each host's interactive CLI through a pseudo-terminal and records what it can read: the form's options, the selection an answer makes, and the tool-call record. The maintainer runs by hand only the points the scripted session could not settle or should not touch, such as how the form reads to a person, a mode the form needs, or a dialog whose confirmation would change the installation. The combined findings go into Relevant starting state and into the dated block heading each host's `settings.toml`.
+
 ## Out of Scope
 
