@@ -84,5 +84,9 @@ The mission adds no automated check of the new behaviour. It is verified by the 
 
 The mission leaves the extension's code as it stands: `runStartingRow` in `gurita-vscode/src/pane.ts` keeps noting the live missions only when the button is `defineMission`, so a New mission run that defines a mission in its own session opens no window by itself. The mission's row appears through the existing re-read (the watcher's burst, or the re-read made once the run's terminal closes) and is opened with a click. The mission touches the extension only in `gurita-vscode/USAGE.md`, whose "The rows that start a mission" passage and "one window that opens by itself" sentence are reworded so that a New mission conversation is said to define the mission itself on approval, while the automatic opening stays described as a Define mission run's alone.
 
+### Headless run at a wrap-up
+
+A conversation skill that reaches its wrap-up in a headless run invokes nothing and adds no console line: it prints its proposal and ends there, so no fixed line is added for this ending. In the extension's runner a print with no fixed line stops the chain, and its last non-blank line is reported as the line read.
+
 ## Out of Scope
 
