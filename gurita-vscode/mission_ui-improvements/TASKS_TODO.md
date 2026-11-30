@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Gap-Check The Alternatives Pass In Chains
-
-After a checked `provide-alternatives-to-all-open-questions` chain line ends on a success or no-op line, have `runner.py`'s check step read the mission's `open_questions.xml` itself with the standard library, the path taken from the line's `--mission` argument, and count any `<open-question>` block holding no `<alternative>` as a failed check, so the line gets its one retry (draft entry 3). A gap still standing after the retry stops the chain exactly as a stop line does: the run reports `Chain stopped at recipe line N of M` with the questions still lacking alternatives as what the line ended on, no later line runs, the terminal waits for a keypress, and the runner exits 1; only this skill's line is gap-checked, in every recipe and on every harness, and nothing under `core/` or in `tests/fixed_console_lines.tsv` changes. Verified by runner tests covering a gap the retry closes, a gap left after it, and a pass leaving none on `Alternatives embedded.` and on a no-op line, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Write A Run End Signal File
 
 Give the runner's `chain`, `loop`, and `assign` commands one new end signal in the form `--finished-file`, `--result-file`, and `--session-file` already take: a file named on the command line that the runner writes, whole and at once, on every end, finished or stopped, before its report and before `Press any key to close this terminal.`, holding the outcome and, for a stopped chain, the recipe line's number of the total and that line's skill. It is the channel through which the extension's status area and run-end notifications of this mission learn how a run ended without waiting for its terminal to close. Verified by runner tests reading the file after a finished and a stopped run of each command and after a run handed no such option, with both pytest runs passing and the runner section of `gurita-vscode/USAGE.md` describing the option.

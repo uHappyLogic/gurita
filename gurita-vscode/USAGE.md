@@ -1926,7 +1926,10 @@ Each line is one of three kinds, read from its text:
   lines of the verdict kind, such as the review's convergence line, never count. A line that
   ended on a stop line, or whose print holds no success, no-op, or stop line, has stopped: it is
   run once more by itself, exactly as written, and the chain stops only when that second run
-  stops too (see A headless line that stopped below).
+  stops too (see A headless line that stopped below). One headless line is checked beyond its
+  fixed line, the alternatives pass: one that ends on a success or no-op line while an open
+  question of its mission still has no alternatives counts as stopped as well (see The
+  alternatives pass's gap check below).
 - **Interactive** when it ends in a `# interactive` comment: it runs in the terminal as written.
 - **A shell step** otherwise: it runs as written.
 
@@ -2015,6 +2018,34 @@ line's second run ends the chain there too, reported as stopped or as ended earl
 has it, and no later line runs. Only a chain's headless lines are retried this way:
 an interactive line and a shell step run once, and the task run retries a task's session by its
 own rule (see The task run below).
+
+### The alternatives pass's gap check
+
+`provide-alternatives-to-all-open-questions` ends on `Alternatives embedded.` once at least one
+question got its set, listing any questions it left bare only as an advisory beneath that line,
+and on `No alternatives embedded — every dispatched question was skipped.` when none did; either
+would let the chain go on to the interactive recommendation pass, which then stops on the
+questions still lacking alternatives. So a chain's line invoking that skill, in any recipe, in
+the `claude`, `agy`, or `codex` form, has one more check: when it ends on a success or no-op line,
+the runner reads the mission's `open_questions.xml` itself, the mission being the path the line's
+`--mission` names, and counts the line as stopped when any open question there holds no
+alternative. The advisory the skill prints is not read; the document is. A line that leaves no
+such question, such as one ending on `No alternatives embedded — the document holds no
+questions.`, goes on as before, and a document that cannot be read counts as a gap.
+
+A gap is handled exactly as a stop: the line is run once more (see A headless line that stopped
+above), and when the gap still stands after that second run the chain stops at that line, no later
+line runs, the terminal waits for a keypress, and the runner exits 1. The report names the
+questions still lacking alternatives as what the line ended on:
+
+```
+Chain stopped at recipe line 3 of 4: claude -p "/gurita:provide-alternatives-to-all-open-questions ...
+Run ended on: 2 open questions still lack alternatives: "Rollout order", "Cache policy"
+The line was run twice, its first run ending on: 2 open questions still lack alternatives: "Rollout order", "Cache policy"
+```
+
+Every other headless line is read by its fixed line alone, and the check changes nothing in the
+plugin: the skill's own lines and what it prints are as before.
 
 ### The task run
 

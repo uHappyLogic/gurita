@@ -34,6 +34,16 @@ line is passed over. A line whose print's line read is a success or no-op line l
 on; any other has stopped, on a stop line or on a print holding no such line, an empty print
 included, whose last non-blank line is reported as the line read.
 
+One headless line is checked beyond its fixed line: the alternatives pass, a line invoking
+`gurita:provide-alternatives-to-all-open-questions` in any recipe and any harness's form. Its check
+step is handed the mission path the line names, the token after `--mission` in the word holding the
+invocation, the line's session-variable references taken as their values (`--alternatives-of
+PATH`), and when the line ends on a success or no-op line the check reads that mission's
+`open_questions.xml` with the standard library: an `<open-question>` holding no `<alternative>`,
+or a document that cannot be read, makes the line count as stopped all the same, its line read
+being the gap, such as `2 open questions still lack alternatives: "A", "B"`. The advisory the skill
+prints beneath its line is not read, and every other headless line is read by its fixed line alone.
+
 A headless line that stopped is run once more, right away, exactly as the recipe wrote it, so in a
 fresh session and never by resuming the stopped one: the runner reads nothing of the line's
 harness, flags, or session and adds nothing to it. The retry stands inside the one composed script,
@@ -337,6 +347,7 @@ import tempfile
 import threading
 import time
 import uuid
+import xml.etree.ElementTree as ElementTree
 from datetime import datetime, timezone
 from functools import partial
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
@@ -367,6 +378,14 @@ STOP = "stop"
 # the exit status by which that check tells the composed script to run the line's second copy.
 RETRY = "retry"
 RETRY_STATUS = 75
+# The one chain line whose continuing line is checked against the mission's documents as well: the
+# alternatives pass, told by its skill's invocation in any harness's form, its mission's question
+# document, and the elements a question with alternatives holds.
+ALTERNATIVES_PASS = re.compile(r"[/$]gurita:provide-alternatives-to-all-open-questions(?![A-Za-z0-9_-])")
+MISSION_FLAG = "--mission"
+QUESTIONS_FILE = "open_questions.xml"
+QUESTION_ELEMENT = "open-question"
+ALTERNATIVE_ELEMENT = "alternative"
 
 TASK_LIST_NAME = "TASKS_TODO.md"
 TASK_HEADING = "## "
@@ -555,6 +574,56 @@ def verdict(message: str, fixed: Dict[str, str]) -> Tuple[bool, Optional[str]]:
     return False, last_line(message)
 
 
+def alternatives_mission(line: str, values: Dict[str, str]) -> Optional[str]:
+    """The mission path an alternatives-pass line names, None for any other line.
+
+    The line's session-variable references are taken as their values in `values`, its words
+    split as the shell splits them, and the path is the token after `--mission` in the word
+    holding the skill's invocation, the flag counting only right after the invocation, as the
+    plugin reads it; an alternatives pass whose words do not split or that names no path gives
+    the empty string."""
+    if not ALTERNATIVES_PASS.search(line):
+        return None
+    try:
+        words = shlex.split(show_session_values(line, values), comments=True)
+    except ValueError:
+        return ""
+    for word in words:
+        found = ALTERNATIVES_PASS.search(word)
+        if found is None:
+            continue
+        tokens = word[found.end():].split()
+        if len(tokens) > 1 and tokens[0] == MISSION_FLAG:
+            return tokens[1]
+    return ""
+
+
+def alternatives_gap(mission: str) -> Optional[str]:
+    """What the alternatives pass of `mission` left undone: the open questions of its
+    `open_questions.xml` holding no alternative, or the document not being readable, as one line;
+    None when every open question holds one, or the document holds none."""
+    if not mission:
+        return "The line names no mission whose open questions could be checked for alternatives"
+    path = os.path.join(mission, QUESTIONS_FILE)
+    try:
+        document = ElementTree.parse(path).getroot()
+    except OSError as error:
+        return f"{path} could not be read to check its questions for alternatives: {error.strerror}"
+    except ElementTree.ParseError as error:
+        return f"{path} could not be read to check its questions for alternatives: {error}"
+    bare = [
+        " ".join((question.get("id") or "").split())
+        for question in document.iter(QUESTION_ELEMENT)
+        if question.find(ALTERNATIVE_ELEMENT) is None
+    ]
+    if not bare:
+        return None
+    named = ", ".join(f'"{title}"' for title in bare)
+    if len(bare) == 1:
+        return f"1 open question still lacks alternatives: {named}"
+    return f"{len(bare)} open questions still lack alternatives: {named}"
+
+
 def session_shell(environ: Dict[str, str]) -> List[str]:
     """The argv prefix of the session shell, before its `-c SCRIPT`."""
     shell = environ.get("SHELL", "")
@@ -661,6 +730,9 @@ def compose_script(
                     f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
                     f" --verdicts {verdicts} --line {number}"
                 )
+                mission = alternatives_mission(line, values or {})
+                if mission is not None:
+                    checking += f" --alternatives-of {shlex.quote(mission)}"
                 parts.append(f'{checking} --first-run "$?" || {{')
                 parts.append(f'[ "$?" -eq {RETRY_STATUS} ] || exit 1')
                 parts.append(f"printf '%s\\n' {shlex.quote(retry_marker(number, total, line, values))}")
@@ -887,13 +959,22 @@ def run_chain(lines: List[str], close_when_finished: bool = False, finished_file
     return 0 if finished else 1
 
 
-def run_check(fixed_lines: str, output: str, verdicts: str, number: int, first_run: Optional[int] = None) -> int:
+def run_check(
+    fixed_lines: str,
+    output: str,
+    verdicts: str,
+    number: int,
+    first_run: Optional[int] = None,
+    alternatives_of: Optional[str] = None,
+) -> int:
     """The check step: record the verdict on one headless line's print; exit 1 to stop the chain.
 
     With `first_run`, the exit status the `tee` group of the line's first run ended with, a
     stopping print is recorded as retried and the step exits with `RETRY_STATUS`, on which the
     composed script runs the line once more, unless that status says an interrupt ended the line,
-    which stops the chain as a line's second run does."""
+    which stops the chain as a line's second run does. With `alternatives_of`, the mission path an
+    alternatives pass names, a print ending on a success or no-op line stops all the same while an
+    open question of that mission holds no alternative, the gap recorded as the line read."""
     try:
         fixed = read_fixed_lines(fixed_lines)
     except RunnerError:
@@ -904,6 +985,10 @@ def run_check(fixed_lines: str, output: str, verdicts: str, number: int, first_r
     except OSError:
         message = ""
     goes_on, line = verdict(message, fixed)
+    if goes_on and alternatives_of is not None:
+        gap = alternatives_gap(alternatives_of)
+        if gap is not None:
+            goes_on, line = False, gap
     if goes_on:
         outcome, status = CONTINUE, 0
     elif first_run is None or first_run == INTERRUPTED_STATUS:
@@ -2268,7 +2353,10 @@ def build_parser() -> argparse.ArgumentParser:
         "last success, no-op, or stop fixed line is not a success or no-op line, or whose print "
         "holds none, has stopped: it is run once more as written, in a fresh session, unless an "
         "interrupt ended it, and the chain stops when that second run stops too. No line is run "
-        "a third time.",
+        "a third time. The alternatives pass, a line invoking "
+        "provide-alternatives-to-all-open-questions, has stopped as well when it ends on a success "
+        "or no-op line while an open question of the mission its --mission names holds no "
+        "alternative.",
     )
     add_close_when_finished(chain, "the chain ran all its lines")
     chain.add_argument(
@@ -2284,7 +2372,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Read the last success, no-op, or stop fixed line of one headless line's "
         "print, record the verdict, and exit 1 unless the line is a success or no-op fixed line. "
         "With --first-run a stopping print exits 75 instead, the line recorded as retried, for "
-        "the chain's script to run it once more.",
+        "the chain's script to run it once more. With --alternatives-of a success or no-op line "
+        "stops all the same while an open question of that mission holds no alternative.",
     )
     check.add_argument("--fixed-lines", required=True, metavar="FILE")
     check.add_argument("--output", required=True, metavar="FILE")
@@ -2297,6 +2386,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="the print is that of the line's first run, whose tee group ended with exit status "
         "STATUS: a stopping print exits 75 for the line to be run once more, or 1 when STATUS is "
         "130, an interrupt having ended the line",
+    )
+    check.add_argument(
+        "--alternatives-of",
+        metavar="MISSION",
+        help="the line is the alternatives pass of the mission at MISSION: a success or no-op "
+        "line stops all the same, its gap recorded as the line read, while an <open-question> "
+        "of MISSION/open_questions.xml holds no <alternative> or the document cannot be read",
     )
     loop = commands.add_parser(
         "loop",
@@ -2487,7 +2583,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.result_file,
                 args.close_when_finished,
             )
-        return run_check(args.fixed_lines, args.output, args.verdicts, args.line, args.first_run)
+        return run_check(
+            args.fixed_lines, args.output, args.verdicts, args.line, args.first_run, args.alternatives_of
+        )
     except RunnerError as error:
         sys.stderr.write(f"Error: {error}\n")
         return 1
