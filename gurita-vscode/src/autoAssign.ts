@@ -1,4 +1,4 @@
-// Auto-assign, the button in a mission page's row of mission-wide actions that assigns the mission's
+// Auto-assign, the button among a mission page's mission-wide actions that assigns the mission's
 // remaining tasks by a model run, and what the extension keeps of that run's checked result. A click
 // composes the run's one headless line from the Auto-assign run's three values (`runAssignments.ts`)
 // and the filled assigning prompt (`assignPrompt.ts`), in the headless form `composeLine` in

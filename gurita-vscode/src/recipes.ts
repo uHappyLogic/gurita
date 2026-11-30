@@ -825,8 +825,8 @@ export function selectedChoice(entry: PageRecipe): PageVariantChoice {
  * The fixed names of the recipes the buttons outside the chains run, each the bare name of the
  * skill its one line invokes: two on a question's card, one on each alternative on that card,
  * the two mission-starting rows and the bootstrap offer row of the side-bar view, the new-task
- * and ask-in-mission-context buttons in a mission page's row of mission-wide actions above its pane
- * headers, and the Capture principles button on a finished mission's window.
+ * and ask-in-mission-context buttons among a mission page's mission-wide actions in its Actions
+ * list, and the Capture principles button on a finished mission's window.
  */
 export const BUTTON_RECIPES = {
   discussQuestion: 'discuss-open-question',

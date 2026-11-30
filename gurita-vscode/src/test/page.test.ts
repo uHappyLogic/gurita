@@ -228,6 +228,16 @@ function recipeGroups(page: Page): string[] {
   return section.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent);
 }
 
+/** Whether `row` of the Actions list is one of the four mission-wide actions' rows rather than a recipe's. */
+function isMissionRow(row: FakeElement): boolean {
+  return row.has('run-controls') || row.has('mission-action');
+}
+
+/** The rows of a list of the Actions list that are a recipe's, the mission-wide actions' rows left out. */
+function recipeRowsOf(list: FakeElement): FakeElement[] {
+  return (list.children as FakeElement[]).filter((row) => !isMissionRow(row));
+}
+
 /** One variant a recipe's dropdown offers, as the extension posts it. */
 interface Choice {
   name: string;
@@ -307,7 +317,7 @@ test("each mission's page draws its shipped recipes under Actions with no headin
   assert.deepStrictEqual(
     section.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) =>
       child.has('recipe-list')
-        ? child.children.map((row) => shownName(((row as FakeElement).children[0] as FakeElement).children[0] as FakeElement))
+        ? recipeRowsOf(child).map((row) => shownName((row.children[0] as FakeElement).children[0] as FakeElement))
         : child.textContent,
     ),
     ['Actions', ['Approve picks and review again', 'Derive tasks', 'Derive tasks (Antigravity)'], 'Your actions', ['Mine everywhere']],
@@ -348,7 +358,7 @@ test('the project recipes stand under Project actions, directly below the shippe
   assert.deepStrictEqual(
     section.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) =>
       child.has('recipe-list')
-        ? child.children.map((row) => shownName(((row as FakeElement).children[0] as FakeElement).children[0] as FakeElement))
+        ? recipeRowsOf(child).map((row) => shownName((row.children[0] as FakeElement).children[0] as FakeElement))
         : child.textContent,
     ),
     ['Actions', ['Derive tasks'], 'Project actions', ['Project review'], 'Your actions', ['Mine']],
@@ -446,7 +456,7 @@ test('each action is drawn on a row of its own, its one line of description to t
   );
   const section = page.root.all().find((each) => each.has('recipes')) as FakeElement;
   const lists = section.children.filter((child): child is FakeElement => child instanceof FakeElement && child.has('recipe-list'));
-  const rows = lists.flatMap((list) => list.children as FakeElement[]);
+  const rows = lists.flatMap(recipeRowsOf);
   assert.strictEqual(rows.length, 3, 'one row per action');
   assert.ok(rows.every((row) => row.tagName === 'div' && row.has('recipe-row')), 'every action stands on a row of its own');
   const shape = rows.map((row) =>
@@ -530,7 +540,8 @@ function recipeEntries(page: Page): { shown: FakeElement; dropdown: FakeElement 
   assert.ok(section !== undefined, 'no recipe section');
   return section
     .all()
-    .filter((each) => each.has('recipe-entry'))
+    .filter((each) => each.has('recipe-row') && !isMissionRow(each))
+    .flatMap((row) => (row.children as FakeElement[]).filter((each) => each.has('recipe-entry')))
     .map((entry) => {
       const children = entry.children.filter((child): child is FakeElement => child instanceof FakeElement);
       return { shown: children[0], dropdown: children.find((child) => child.tagName === 'select') };
@@ -740,10 +751,13 @@ test('no dropdown stands beside a fixed-name button posted with nothing, and the
     for (const select of selects) {
       assert.strictEqual(select.disabled, false);
     }
-    for (const text of ['Discuss', 'Answer', 'Answer with this alternative', 'New task', 'Ask in mission context']) {
+    for (const text of ['Discuss', 'Answer', 'Answer with this alternative']) {
       if (buttons(page).some((each) => shownName(each) === text)) {
         assert.ok(!section.all().includes(named(page, text)), `${text} stands outside the recipe list`);
       }
+    }
+    for (const text of ['New task', 'Ask in mission context']) {
+      assert.strictEqual(dropdownBeside(page, text), undefined, `no dropdown stands beside ${text}, posted with nothing`);
     }
   });
 });
@@ -2237,48 +2251,97 @@ test("the Tasks pane's two part headings and the completed tasks' head line carr
   }
 });
 
-/** The buttons of the page's row of mission-wide actions, in order. */
+/** The buttons of the mission-wide actions' rows of the Actions list, in order. */
+const MISSION_ROWS = ['Pause execution', 'New task', 'Ask in mission context', 'Auto-assign'];
+
+/** The buttons of the mission-wide actions a run of the mission disables, in order. */
 const MISSION_ACTIONS = ['New task', 'Ask in mission context', 'Auto-assign'];
 
+/** The fixed notes drawn to the right of New task, Ask in mission context, and Auto-assign while the guideline stands, and Auto-assign's while none stands. */
+const NEW_TASK_NOTE = "Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.";
+const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.";
+const AUTO_ASSIGN_NOTE = 'Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.';
+const AUTO_ASSIGN_NO_GUIDELINE_NOTE =
+  'Disabled: no task_assignment_guideline.md stands in the project root to follow; write it from the Settings window first.';
+
+/** The page's Actions section. */
+function actionsSection(page: Page): FakeElement {
+  const found = page.root.all().filter((each) => each.has('recipes'));
+  assert.strictEqual(found.length, 1);
+  return found[0];
+}
+
+/** The four rows of the mission-wide actions in the Actions list, in order. */
+function missionRows(page: Page): FakeElement[] {
+  const rows = actionsSection(page).all().filter((each) => each.has('recipe-row') && isMissionRow(each));
+  assert.strictEqual(rows.length, 4, 'the Actions list draws four rows of mission-wide actions');
+  return rows;
+}
+
+/** The row of the mission-wide action whose button is labelled `label`. */
+function missionRow(page: Page, label: string): FakeElement {
+  const row = missionRows(page).find((each) => each.all().some((child) => child.tagName === 'button' && shownName(child) === label));
+  assert.ok(row !== undefined, `a row holds ${label}`);
+  return row;
+}
+
+/** What a mission-wide action's row holds, in order: its entry's parts, then its note or its pending line with the text. */
+function rowShape(row: FakeElement): unknown[] {
+  return (row.children as FakeElement[]).map((child) =>
+    child.has('recipe-entry')
+      ? ['entry', (child.children as FakeElement[]).map((part) => (part.tagName === 'select' ? 'dropdown' : `button ${shownName(part)}`))]
+      : [child.has('recipe-description') ? 'note' : child.has('pause-pending') ? 'pending' : child.tagName, child.textContent],
+  );
+}
+
 /**
- * Asserts the row of mission-wide actions, New task, Ask in mission context, and then Auto-assign,
- * stands directly above the pane headers, and that none of its buttons stands inside a pane.
+ * Asserts the four rows of the mission-wide actions stand in the Actions list's un-headed list, in
+ * order, directly beneath the shipped recipe rows `shipped` and above any headed group, each a row
+ * of the recipe rows' design; that the old row of mission-wide actions and the separate pause row
+ * are gone; and that the pane section opens on its headers.
  */
-function assertMissionActionsAbovePanes(page: Page): void {
+function assertMissionRows(page: Page, shipped: string[]): void {
+  const section = actionsSection(page);
+  const lists = (section.children as FakeElement[]).filter((child) => child.has('recipe-list'));
+  assert.ok(lists.length >= 1);
+  const main = lists[0];
+  const shown = (main.children as FakeElement[]).map((row) =>
+    shownName((row.children[0] as FakeElement).children[0] as FakeElement),
+  );
+  assert.deepStrictEqual(shown, [...shipped, ...MISSION_ROWS], "the four rows stand beneath the step's shipped recipe rows, in order");
+  const headed = (section.children as FakeElement[]).findIndex((child) => child.tagName === 'h4');
+  assert.ok(headed === -1 || headed > (section.children as FakeElement[]).indexOf(main), 'and above the project and own groups');
+  for (const row of missionRows(page)) {
+    assert.ok(main.children.includes(row));
+    assert.ok(row.tagName === 'div' && row.has('recipe-row'), 'each in the recipe rows\' design');
+    assert.ok(!row.has('controls'));
+  }
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('mission-actions')), [], 'the controls mission-actions row is gone');
   const panes = page.root.all().filter((each) => each.has('panes'));
   assert.strictEqual(panes.length, 1);
-  const rows = panes[0].children as FakeElement[];
-  const headers = rows.findIndex((each) => each.has('pane-tabs'));
-  assert.ok(headers > 0, 'a row stands above the pane headers');
-  const row = rows[headers - 1];
-  assert.ok(row.has('mission-actions'), 'the row directly above the headers is the row of mission-wide actions');
-  assert.deepStrictEqual(
-    row.all().filter((each) => each.tagName === 'button').map(shownName),
-    MISSION_ACTIONS,
-    'the row holds New task, Ask in mission context, and Auto-assign, in that order',
-  );
-  for (const label of MISSION_ACTIONS) {
-    const node = named(page, label);
-    assert.ok(row.all().includes(node), `${label} stands in that row`);
+  assert.ok((panes[0].children[0] as FakeElement).has('pane-tabs'), 'the pane section opens on its headers');
+  for (const label of MISSION_ROWS) {
+    const node = buttons(page).find((each) => shownName(each) === label || (label === 'Pause execution' && shownName(each) === 'Cancel pause'));
+    assert.ok(node !== undefined);
     for (const pane of page.root.all().filter((each) => each.has('pane'))) {
       assert.ok(!pane.all().includes(node), `${label} stands in no pane`);
-      assert.ok(!pane.all().some((each) => each.textContent === label), `no pane draws ${label}`);
     }
   }
 }
 
-test('the row of mission-wide actions, New task, Ask in mission context, and Auto-assign, stands above the pane headers at every step with either pane shown, and not inside a pane', () => {
+test('the four mission-wide actions each stand on a row of their own in the Actions list, beneath the step\'s recipe rows, at every step with either pane shown, and not inside a pane', () => {
   for (const step of ['define', 'first-review', 'additional-review', 'derive', 'execute', 'follow-up', 'finish', undefined]) {
     const page = loadPage();
     page.send(pageOf(mission(ALPHA, 'Alpha', step === undefined ? {} : { step })));
+    const shipped = recipeNames(page);
     assert.strictEqual(shownPane(page), 'questions');
-    assertMissionActionsAbovePanes(page);
+    assertMissionRows(page, shipped);
     for (const label of MISSION_ACTIONS) {
       assert.strictEqual(named(page, label).disabled, false);
     }
     named(page, 'Tasks').click();
     assert.strictEqual(shownPane(page), 'tasks');
-    assertMissionActionsAbovePanes(page);
+    assertMissionRows(page, shipped);
     assert.ok(texts(page).includes('First Task'));
     named(page, 'Open questions').click();
     named(page, 'New task').click();
@@ -2289,22 +2352,98 @@ test('the row of mission-wide actions, New task, Ask in mission context, and Aut
     assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'autoAssign', mission: ALPHA }]);
   }
 
-  // A page that opens on Open questions draws it too, and a run for the mission disables every button of the row with either pane shown.
+  // A run for the mission disables every button of the three rows with either pane shown.
   const page = loadPage();
   page.send(liveWith('questions', [ALPHA]));
   eachPane(page, () => {
-    assertMissionActionsAbovePanes(page);
+    assertMissionRows(page, recipeNames(page));
     for (const label of MISSION_ACTIONS) {
       assert.strictEqual(named(page, label).disabled, true);
     }
   });
   page.send(liveWith('questions'));
   eachPane(page, () => {
-    assertMissionActionsAbovePanes(page);
     for (const label of MISSION_ACTIONS) {
       assert.strictEqual(named(page, label).disabled, false);
     }
   });
+});
+
+test('the mission-wide rows stand beneath the shipped recipe rows and above the project and own groups, with no shipped recipe listed, and beneath the notice when the recipe list could not be read', () => {
+  const page = loadPage();
+  page.send(
+    pageOf(
+      mission(ALPHA, 'Alpha', {
+        step: 'derive',
+        recipes: {
+          state: 'read',
+          recipes: [
+            runnable('Derive tasks', 'shipped', ['echo shipped <path>']),
+            runnable('Project review', 'project', ['echo project <path>'], [{ name: 'default', own: false, project: true }]),
+            runnable('Mine', 'own', ['echo own <path>']),
+          ],
+        },
+      }),
+    ),
+  );
+  assertMissionRows(page, ['Derive tasks']);
+  assert.deepStrictEqual(recipeGroups(page), ['Project actions', 'Your actions']);
+
+  const own = loadPage();
+  own.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [runnable('Mine', 'own', ['echo <path>'])] } })));
+  assertMissionRows(own, []);
+
+  const failed = loadPage();
+  failed.send(pageOf(mission(ALPHA, 'Alpha', { recipes: { state: 'failed', cause: 'Error: bad recipe file' } })));
+  const section = actionsSection(failed);
+  const parts = section.children as FakeElement[];
+  assert.ok(parts[1].has('notice'), 'the notice stands first under Actions');
+  assert.ok(parts[2].has('recipe-list'), 'the mission-wide rows beneath it');
+  assert.deepStrictEqual(
+    (parts[2].children as FakeElement[]).map((row) => shownName((row.children[0] as FakeElement).children[0] as FakeElement)),
+    MISSION_ROWS,
+  );
+});
+
+test('each mission-wide row holds its button, its dropdown where it has one, and its fixed note to the right, Auto-assign\'s note saying why it is disabled while no guideline stands', () => {
+  const offered = (name: string): unknown => ({ state: 'offered', lines: [`claude "/gurita:${name}"`], variants: [{ name: 'default', own: false }], selected: 0 });
+  const page = loadPage();
+  page.send(
+    pageOf({
+      ...(mission(ALPHA, 'Alpha', { step: 'execute' }) as Record<string, unknown>),
+      buttons: { discussTask: offered('discuss-new-task'), askMission: offered('ask-in-mission-context') },
+      autoAssign: { guideline: true },
+    }),
+  );
+  eachPane(page, () => {
+    assert.deepStrictEqual(missionRows(page).map(rowShape), [
+      [['entry', ['button Pause execution']], ['note', 'Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.']],
+      [['entry', ['button New task', 'dropdown']], ['note', NEW_TASK_NOTE]],
+      [['entry', ['button Ask in mission context', 'dropdown']], ['note', ASK_MISSION_NOTE]],
+      [['entry', ['button Auto-assign']], ['note', AUTO_ASSIGN_NOTE]],
+    ]);
+    for (const row of missionRows(page)) {
+      const note = (row.children as FakeElement[])[1];
+      assert.strictEqual(note.tagName, 'span');
+      assert.ok(note.has('recipe-description'), "each note is drawn like a recipe's description");
+    }
+  });
+
+  for (const part of [{ guideline: false }, undefined]) {
+    const built = { ...(mission(ALPHA, 'Alpha', { step: 'execute' }) as Record<string, unknown>) };
+    delete built.autoAssign;
+    page.send(pageOf({ ...built, ...(part === undefined ? {} : { autoAssign: part }) }));
+    assert.deepStrictEqual(rowShape(missionRow(page, 'Auto-assign')), [['entry', ['button Auto-assign']], ['note', AUTO_ASSIGN_NO_GUIDELINE_NOTE]], 'the note says why it is disabled');
+    assert.strictEqual(named(page, 'Auto-assign').disabled, true);
+  }
+
+  // A pending pause takes the pause row's note away, its pending line standing in its place.
+  page.send(pausePage([ALPHA], [ALPHA], [ALPHA]));
+  assert.deepStrictEqual(rowShape(missionRow(page, 'Cancel pause')), [
+    ['entry', ['button Cancel pause']],
+    ['pending', 'A pause is requested: the task run ends once its current task has finished, before the next one starts.'],
+  ]);
+  assert.strictEqual(rowShape(missionRow(page, 'New task'))[1] !== undefined, true, 'the other rows keep their notes');
 });
 
 /**
@@ -2325,28 +2464,21 @@ function autoAssignPage(autoAssign: unknown, running: string[] = [], remaining?:
   );
 }
 
-/** The page's row of mission-wide actions. */
-function missionActionRow(page: Page): FakeElement {
-  const found = page.root.all().filter((each) => each.has('mission-actions'));
-  assert.strictEqual(found.length, 1);
-  return found[0];
-}
-
-test('the Auto-assign button stands last in the row of mission-wide actions, its label alone with no count and no dropdown beside it, enabled while the guideline stands and disabled, its hover saying why, while none stands or none is posted, and while a run goes', () => {
+test('the Auto-assign button stands on the last of the mission-wide rows, its label alone with no count and no dropdown beside it, enabled while the guideline stands and disabled, its hover saying why, while none stands or none is posted, and while a run goes', () => {
   const page = loadPage();
   page.send(autoAssignPage({ guideline: true }));
-  const row = missionActionRow(page);
-  const inRow = row.all().filter((each) => each.tagName === 'button');
-  assert.deepStrictEqual(inRow.map(shownName), ['New task', 'Ask in mission context', 'Auto-assign'], 'Auto-assign stands last in the row');
+  const rows = missionRows(page);
+  const inRows = rows.flatMap((row) => row.all().filter((each) => each.tagName === 'button'));
+  assert.deepStrictEqual(inRows.map(shownName), MISSION_ROWS, 'Auto-assign stands on the last row');
   const button = named(page, 'Auto-assign');
-  assert.strictEqual(inRow[2], button);
+  assert.strictEqual(inRows[3], button);
   assert.strictEqual(button.textContent, 'Auto-assign', 'its label alone, carrying no count');
   assert.deepStrictEqual(
     button.children.filter((child): child is FakeElement => child instanceof FakeElement),
     [],
     'no variant name or count is drawn on it',
   );
-  assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the row');
+  assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the action rows');
   assert.strictEqual(dropdownBeside(page, 'Auto-assign'), undefined, 'no dropdown stands beside it');
   assert.deepStrictEqual(entryOf(page, button).children, [button], 'its entry holds the button alone');
   assert.strictEqual(button.disabled, false, 'enabled while the guideline stands');
@@ -2414,30 +2546,21 @@ function explanationLine(page: Page): FakeElement | undefined {
 
 const PAUSE_EXPLANATION = 'Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.';
 
-test("the Pause execution button stands alone, with no dropdown, in a row of its own between the recipe buttons and the pane section's row of mission-wide actions, at every step with either pane shown", () => {
+test("the Pause execution button stands alone, with no dropdown, on the first of the mission-wide rows in the Actions list, directly beneath the step's recipe rows, at every step with either pane shown", () => {
   for (const step of ['define', 'derive', 'execute', 'finish', undefined]) {
     const page = loadPage();
     page.send(pageOf(mission(ALPHA, 'Alpha', step === undefined ? {} : { step })));
+    const shipped = recipeNames(page);
     eachPane(page, () => {
       const row = runControls(page);
-      const drawn = page.root.all().find((each) => each.has('page'));
-      assert.ok(drawn !== undefined);
-      const parts = drawn.children.filter((child): child is FakeElement => child instanceof FakeElement);
-      const place = parts.indexOf(row);
-      assert.ok(place > 0, 'the row is a part of the page itself');
-      assert.ok(parts[place - 1].has('recipes'), 'it stands directly beneath the recipe buttons');
-      assert.ok(parts[place + 1].has('panes'), 'and directly above the pane section, whose first row is the row of mission-wide actions');
-      assert.ok(row.has('controls'));
+      assert.strictEqual(missionRows(page)[0], row, 'the pause row is the first of the mission-wide rows');
+      assertMissionRows(page, shipped);
+      assert.ok(row.has('recipe-row'), "it is drawn in the recipe rows' design");
       const button = pauseButton(page);
       assert.strictEqual(shownName(button), 'Pause execution');
       assert.strictEqual(button.textContent, 'Pause execution', 'its label alone');
       assert.strictEqual(dropdownBeside(page, 'Pause execution'), undefined, 'no dropdown stands beside it');
       assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the action rows');
-      assert.deepStrictEqual(
-        missionActionRow(page).all().filter((each) => each.tagName === 'button').map(shownName),
-        ['New task', 'Ask in mission context', 'Auto-assign'],
-        'the row of mission-wide actions keeps its three buttons',
-      );
     });
   }
 });
@@ -2565,9 +2688,9 @@ test("the row of the task run's controls shows the pause button's one line of ex
   assertExplained(page, IDLE_HOVER, "the run's terminal closed, the explanation stays");
 });
 
-test("the stylesheet lays the row of the task run's controls out and draws its pending line", () => {
+test("the stylesheet lays the mission-wide rows out like the recipe rows and draws the pause row's pending line", () => {
   const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
-  for (const selector of ['.controls', '.run-controls', '.run-controls .pause-pending']) {
+  for (const selector of ['.recipe-row', '.recipe-description', '.run-controls .pause-pending']) {
     assert.ok(selectors.includes(selector), `the stylesheet holds ${selector}`);
   }
 });

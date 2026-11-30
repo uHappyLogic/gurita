@@ -263,8 +263,8 @@ every state of the window, on the mission's page, the failure state, and the not
 the page itself draws no Settings control. Its page opens on an introduction, then holds the
 workflow diagram under a heading of its own, **Workflow**, marking where it starts, the recipe
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
-and the recipe's one line of description to its right (see The recipes a page lists), a row of its own holding **Pause execution** alone with its one line of explanation to its right (see Pausing the task run below), the row of mission-wide actions, **New task** and **Ask in mission context**, each
-with its dropdown, and then **Auto-assign**, which has none (see Auto-assign below), and directly beneath that row two panes behind one row of two headers, **Open questions**, holding the question view
+and the recipe's one line of description to its right (see The recipes a page lists), beneath the shipped recipes' rows the four mission-wide actions, each on a row of its own in the same design, its button, its dropdown where it has one, and its note to its right: **Pause execution**, which has no dropdown (see Pausing the task run below), **New task** and **Ask in mission context**, each
+with its dropdown, and **Auto-assign**, which has none (see Auto-assign below), then the project's and your own recipes under their headings, and directly beneath the **Actions** list two panes behind one row of two headers, **Open questions**, holding the question view
 parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in two parts, each
 under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
 tasks of `TASKS_TODO.md` in the list's order, each task's `##` heading with its brief, the
@@ -314,9 +314,15 @@ consecutive `- ` lines as a bulleted list, and text between two backticks as cod
 links, headings, and numbered lists show as plain text. The goal is hidden every time the page
 loads: it stays shown through every redraw while the page stays shown, but whether it is shown is
 not saved, so opening the window again, showing it again after it was hidden, or the failure
-state or the notice below standing in between, hides it afresh. The row of mission-wide actions stands above the headers rather than inside either pane, so
-**New task**, **Ask in mission context**, and **Auto-assign** are drawn on every mission page whichever pane is
-shown and whatever step the diagram fills. The two
+state or the notice below standing in between, hides it afresh. The mission-wide actions stand in the **Actions** list rather than inside either pane, so
+**Pause execution**, **New task**, **Ask in mission context**, and **Auto-assign** are drawn on every mission page whichever pane is
+shown and whatever step the diagram fills, and on a page whose recipe list could not be read
+too, their four rows then standing beneath that list's notice. Each note is fixed text the page
+carries: **New task**'s reads
+`Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.`,
+**Ask in mission context**'s
+`Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.`,
+and **Pause execution**'s and **Auto-assign**'s are given under Pausing the task run and Auto-assign below. The two
 headers are of equal width and together fill the window's whole width, and only the selected
 pane's content is shown beneath them. A page opens on **Tasks** when git holds at least
 one `Requirements-review:` commit for the mission (the count the workflow diagram reads) and no
@@ -561,13 +567,17 @@ is going. Picks belong to the workspace's storage on this machine alone. Nothing
 
 ### Auto-assign
 
-**Auto-assign**, the last button in a mission page's row of mission-wide actions, assigns that
+**Auto-assign**, the last of the mission-wide actions in a mission page's **Actions** list, assigns that
 page's mission's remaining tasks a harness, a model, and an effort each, by a model run that
 follows the project's assignment guideline, and keeps each assignment that passes its check as
 that task's auto-assign result. It acts on that page's mission alone and shows its name alone,
-with no count and no dropdown beside it. It is drawn disabled while no
-`task_assignment_guideline.md` stands in the project root, its hover text then saying so (the
-Settings window writes the guideline with you, see Task assignment guideline below), and while a
+with no count and no dropdown beside it. To its right stands its note,
+`Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.`
+It is drawn disabled while no
+`task_assignment_guideline.md` stands in the project root, its hover text then saying so and its
+note reading
+`Disabled: no task_assignment_guideline.md stands in the project root to follow; write it from the Settings window first.`
+(the Settings window writes the guideline with you, see Task assignment guideline below), and while a
 run of the mission is going, as every action button is. Whether the guideline stands is read
 afresh each time the page is drawn, and every mission window is drawn again when the Settings
 window's guideline run ends.
@@ -754,10 +764,10 @@ of your own, or click **Complete tasks** once it has ended.
 ### Pausing the task run
 
 **Pause execution** stops a mission's task run from its page once the task in flight has finished,
-without interrupting that task. It stands in a row of its own between the recipe buttons and the
-row of mission-wide actions, on every mission page at every step, its label alone with no dropdown.
-To its right stands one line of explanation, drawn like a recipe's description, whether or not a
-run is going:
+without interrupting that task. It stands on the first of the four mission-wide actions' rows in
+the **Actions** list, directly beneath the shipped recipes' rows, on every mission page at every
+step, its label alone with no dropdown. To its right stands its note, drawn like a recipe's
+description, whether or not a run is going:
 `Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.`
 It is enabled only while that mission's task run is going: the one **Complete tasks** starts, or the
 task run **Derive and complete tasks** ends in. It is disabled while no run is going, during the
@@ -769,13 +779,13 @@ of its own, `pause` in a fresh directory opening `gurita-pause-` under the syste
 directory, outside the project. The file does not stand when the run starts.
 
 - **Asking for a pause.** A click writes that file. The button then reads **Cancel pause**, and in
-  place of the explanation a line beside it says `A pause is requested: the task run ends once its current task has finished, before the next one starts.`
+  place of the note a line beside it says `A pause is requested: the task run ends once its current task has finished, before the next one starts.`
 - **What the run does.** The runner checks the file each time it is about to start a task, so the
   task in flight runs to its end first, its headless retry and its interactive resume included.
   It then ends on `Loop paused on request before task: <Task Title>` (see The task run below).
   A run with no task left finishes as it always does.
 - **Withdrawing it.** A click on **Cancel pause** removes the file, so the run goes on to its next
-  task, and the button reads **Pause execution** again, its explanation back beside it.
+  task, and the button reads **Pause execution** again, its note back beside it.
 - **Until the terminal closes.** The page shows the pause pending until the run's terminal closes,
   and the file's directory is then taken away. With `gurita.autoCloseFinishedRuns` on, a run paused
   on request closes its terminal by itself, as a finished one does. Click **Complete tasks** again to
@@ -1656,7 +1666,8 @@ with none standing on its row alone, while the button's hover text still shows t
 variant's lines. First come the shipped
 recipes, one button each in the shipped file's order, with no heading of their own; a project or
 own recipe carrying a shipped recipe's name joins that recipe's button rather than adding one.
-Directly below them, under **Project actions**, come the recipes of the project's recipe file that
+Beneath them, still under no heading of their own, stand the four mission-wide actions' rows
+(see The mission windows above). Directly below those, under **Project actions**, come the recipes of the project's recipe file that
 carry no shipped recipe's name, in that file's order, the heading drawn only when at least one of
 them fits the step the diagram fills. Then, under **Your actions**, come your own recipes that
 carry no shipped or project recipe's name, in your file's order, with the recipes only your stored
@@ -1700,8 +1711,8 @@ recipe by its fixed name are never listed on the page; those buttons carry their
 
 Five buttons on a mission's page run a recipe by its fixed name, whatever the step: **Discuss**
 and **Answer** on the question card, **Answer with this alternative** on each of its
-alternatives, and **New task** and **Ask in mission context** in the row of mission-wide actions
-above the pane headers. The two rows that start a mission, **New mission** and **Define
+alternatives, and **New task** and **Ask in mission context** among the mission-wide actions in
+the **Actions** list. The two rows that start a mission, **New mission** and **Define
 mission**, and the bootstrap offer row run theirs from the side-bar view (see The rows that
 start a mission and The bootstrap offer row above), and **Capture principles** on a finished
 mission's window runs its own (see The Finished missions row above). The five, and **Capture

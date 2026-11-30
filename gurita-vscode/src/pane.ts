@@ -117,7 +117,7 @@
 // the task run, told in an error notification, and one that took only some goes on, its own end and
 // the page naming the tasks left. A chain that stopped leads to nothing more, and a project, own, or
 // stored variant of that recipe runs its lines as a chain alone. A click on
-// the Auto-assign button of a mission page's row of mission-wide actions, posted with the page as
+// the Auto-assign button among a mission page's mission-wide actions, posted with the page as
 // enabled only while `task_assignment_guideline.md` stands in the project root, read afresh at every
 // answer, starts Auto-assign's run for that page's mission (`autoAssign.ts`): its one headless line
 // composed from the Auto-assign run's three values and the bundled assigning prompt filled with the
@@ -156,7 +156,7 @@
 // run
 // through the same run path: on a question's card the discuss and answer buttons, on an
 // alternative on that card the answer-with-alternative button,
-// and on a mission's page, in its row of mission-wide actions above the pane headers, the new-task
+// and on a mission's page, among its mission-wide actions in the Actions list, the new-task
 // and ask-in-mission-context buttons. The
 // Short Title and the Alternative Id come from the card clicked, the answer text, the goal, and
 // the issue description each from the input panel (`inputPanel.ts`), an editor tab holding one
@@ -2335,10 +2335,10 @@ const QUESTION_BUTTONS: Record<QuestionButton, { typed: string[] }> = {
   answerQuestion: { typed: ['answer text'] },
 };
 
-/** A button of a mission page's row of mission-wide actions. */
+/** A button among a mission page's mission-wide actions. */
 type MissionAction = 'discussTask' | 'askMission';
 
-/** The placeholder values each button of a mission page's row of mission-wide actions has typed, in the order it asks for them. */
+/** The placeholder values each button among a mission page's mission-wide actions has typed, in the order it asks for them. */
 const MISSION_ACTIONS: Record<MissionAction, { typed: string[] }> = {
   discussTask: { typed: ['issue description'] },
   askMission: { typed: ['question'] },
@@ -2529,7 +2529,7 @@ function runAlternativeButton(
 }
 
 /**
- * Runs the button `button` of the row of mission-wide actions on the page of the mission window
+ * Runs the button `button` among the mission-wide actions on the page of the mission window
  * `win`, New task or Ask in mission context, as the latest answer posted it to the window: the
  * value it has typed, the issue description, asked for in the input panel, or the question, asked
  * for in an input box, either refusing an empty entry, the mission's path from the page, the lines
@@ -2823,8 +2823,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .workflow.vertical .arrow { align-self: center; transform: rotate(90deg); }
   .run-indicator { margin: 0 0 0.5em; text-align: center; font-style: italic; color: var(--vscode-descriptionForeground); }
   .run-indicator.idle { visibility: hidden; }
-  .run-controls { align-items: center; gap: 0.8em; }
-  .run-controls .pause-pending { margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
+  .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }
   .stop-notice p, .stop-notice ul, .stop-notice pre { margin: 0.2em 0; }
@@ -2937,6 +2936,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-part-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.8em; margin: 0 0 0.5em; }
   .task-part-head .task-part-heading { margin: 0; }
   .recipes h4 { margin: 0.8em 0 0.3em; }
+  .recipes .notice + .recipe-list { margin-top: 0.5em; }
   .recipe-list { display: flex; flex-direction: column; align-items: stretch; gap: 0.4em; }
   .recipe-row { display: flex; align-items: center; gap: 0.8em; }
   .recipe-description { flex: 1 1 auto; min-width: 0; opacity: 0.85; }

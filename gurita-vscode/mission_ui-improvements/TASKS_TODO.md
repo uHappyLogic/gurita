@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Move Mission-Wide Buttons Into The Actions List
-
-On the mission page, give each of `Pause execution`, `New task`, `Ask in mission context`, and `Auto-assign` a row of its own beneath the step's recipe rows in the Actions list, in the recipe rows' design: its button, its dropdown where it has one (`New task` and `Ask in mission context`), and a note to its right, completing the button-plus-note-per-row design of draft entry 6. The three new notes are fixed text the page carries, `Pause execution` keeps its pending-pause line in place of its note, `Auto-assign`'s note says why it is disabled while no `task_assignment_guideline.md` stands, and the `controls mission-actions` row in `src/webview/page.ts` goes. Verified by page tests pinning the four rows, their notes, and the pending-pause line, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Correct The Review Round And Running Stage
 
 Correct the step choice of `src/workflow.ts` so a mission's first review round is behind it once git holds one `Requirements-review: <path>` commit, a question lacking alternatives or a pick then filling `additional review round`, and so that while a run the extension started goes the diagram fills the block the running recipe's `Stage:` line declares, kept in memory beside the run's terminal, the review commit count alone deciding once no run goes (draft entry 7). `nextStep` otherwise stays as it stands for a started mission: a review round is filled while a question lacks alternatives or a pick whatever its tasks, every question picked fills `derive tasks`, an open question outranks a remaining task, and `follow up tasks` is never filled. Verified by workflow tests pinning each case, the diagram, the page's recipe list, and the side-bar row's step all following the one choice, with `npm test` passing and `gurita-vscode/USAGE.md` following.

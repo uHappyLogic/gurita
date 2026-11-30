@@ -27,22 +27,24 @@
 // such as "additional review round 2". The block of the step to run next, which the extension
 // chooses and posts, is filled purple, and no block is filled when the extension chose none; the
 // diagram is display only, its blocks no buttons, gating nothing. Below
-// it stand the recipe buttons, then the row of the task run's controls, holding the Pause execution
-// button alone, with no dropdown, drawn on every mission page whichever pane is shown and at every
-// step, enabled only while the extension posts the mission's running runner as a task run, the one
+// it stands the Actions list: the shipped recipe buttons, each on a row of its own, then beneath
+// them, in the same design, a row of its own for each of the four mission-wide actions, each its
+// button, its dropdown where it has one, and its note to its right, drawn on every mission page
+// whichever pane is shown and at every step, then the project's and your own recipes under their
+// headings. First the Pause execution button, with no dropdown, enabled only while the extension
+// posts the mission's running runner as a task run, the one
 // `Complete tasks` starts or the one `Derive and complete tasks` ends in, and disabled during that
 // chain's earlier lines and its Auto-assign step, during every other run, and while no run is going:
 // its click posts the page's mission to ask for a pause, the extension writing the pause-request
 // file the run's runner was handed, and while the extension posts a pause pending it reads Cancel
 // pause, its click posting the withdrawal, and a line beside it says the pause is requested, until
-// the run's terminal closes, the button's one line of explanation, drawn to its right like a
-// recipe's description and saying what a pause does and that the task in flight is never
-// interrupted, standing there at every step while no pause is pending; then the page's row of mission-wide actions, the New task and Ask in
-// mission context buttons, each with its dropdown, and the Auto-assign button, which has none and
-// carries no count, each posting the page's mission, drawn on every mission page whichever
-// pane is shown and at every step, Auto-assign drawn disabled while the extension posts that no
-// `task_assignment_guideline.md` stands in the project root, its hover text then saying so, and then two
-// panes behind one row of two headers directly beneath it, Open questions and Tasks, of
+// the run's terminal closes, in place of its note, which says what a pause does and that the task
+// in flight is never interrupted; then the New task and Ask in mission context buttons, each with
+// its dropdown and a fixed note, and the Auto-assign button, which has none and carries no count,
+// each posting the page's mission, Auto-assign drawn disabled while the extension posts that no
+// `task_assignment_guideline.md` stands in the project root, its hover text and its note then
+// saying so; and then two
+// panes behind one row of two headers beneath the Actions list, Open questions and Tasks, of
 // equal width and together filling the window's whole width, with only the selected pane's content
 // beneath them: the question view in Open questions, and in Tasks two parts, each under a heading of
 // its own, first the remaining tasks, each remaining task's heading with its brief beneath it, the
@@ -519,13 +521,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the hover text of the variant that ends in the task run says beneath its lines. */
   const ENDS_IN_TASK_RUN_HOVER =
     'Then, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows';
-  /** The label of the button in the row of mission-wide actions that starts Auto-assign's run, which carries no count. */
+  /** The label of the mission-wide action button that starts Auto-assign's run, which carries no count. */
   const AUTO_ASSIGN_LABEL = 'Auto-assign';
   /** The Auto-assign button's hover text while the guideline stands, and while it does not. */
   const AUTO_ASSIGN_HOVER =
     "Assign every remaining task a harness, a model, and an effort by a headless run following task_assignment_guideline.md, keeping as each task's result every entry that passes its check";
   const AUTO_ASSIGN_NO_GUIDELINE_HOVER =
     'No task_assignment_guideline.md stands in the project root, so there is nothing for Auto-assign to follow: write it from the Settings window first';
+  /** The note drawn to the right of New task. */
+  const NEW_TASK_NOTE = "Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.";
+  /** The note drawn to the right of Ask in mission context. */
+  const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.";
+  /** The note drawn to the right of Auto-assign while the guideline stands, and the one saying why it is disabled while none stands. */
+  const AUTO_ASSIGN_NOTE =
+    'Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.';
+  const AUTO_ASSIGN_NO_GUIDELINE_NOTE =
+    'Disabled: no task_assignment_guideline.md stands in the project root to follow; write it from the Settings window first.';
   /** The label of the button that asks for a pause of the mission's task run, and the one it reads while a pause is pending. */
   const PAUSE_LABEL = 'Pause execution';
   const CANCEL_PAUSE_LABEL = 'Cancel pause';
@@ -1104,31 +1115,42 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The buttons of the page's row of mission-wide actions, in order, each with its fixed-name
-   * button, its label, the hover text it shows while its recipe cannot be read, and the message
-   * type its click posts.
+   * The mission-wide actions with a dropdown, in order, each with its fixed-name button, its label,
+   * the hover text it shows while its recipe cannot be read, the message type its click posts, and
+   * the fixed note drawn to its right.
    */
-  const MISSION_ACTIONS: [FixedButton, string, string, string][] = [
-    ['discussTask', 'New task', 'Type an issue and open an interactive discussion of it into tasks for this mission', 'taskButton'],
-    ['askMission', 'Ask in mission context', 'Type a question and open an interactive session answering it in the context of this mission', 'askButton'],
+  const MISSION_ACTIONS: [FixedButton, string, string, string, string][] = [
+    ['discussTask', 'New task', 'Type an issue and open an interactive discussion of it into tasks for this mission', 'taskButton', NEW_TASK_NOTE],
+    ['askMission', 'Ask in mission context', 'Type a question and open an interactive session answering it in the context of this mission', 'askButton', ASK_MISSION_NOTE],
   ];
 
   /**
-   * The page's row of mission-wide actions, New task and Ask in mission context, each with its
-   * dropdown beside it, then Auto-assign, which runs no recipe and has none, drawn above the pane
-   * headers whichever pane is shown.
+   * The rows of the mission-wide actions in the Actions list, beneath the step's shipped recipe
+   * rows and in their design, each a row of its own: Pause execution, its label alone with no
+   * dropdown, then New task and Ask in mission context, each with its dropdown beside it, then
+   * Auto-assign, which runs no recipe and has none, each with its note to its right, drawn
+   * whichever pane is shown and at every step.
    */
-  function drawMissionActions(mission: Mission, busy: boolean): HTMLElement {
-    const row = element('div', undefined, 'controls mission-actions');
-    for (const [key, label, hover, type] of MISSION_ACTIONS) {
+  function missionActionRows(mission: Mission, busy: boolean): HTMLElement[] {
+    const rows = [drawRunControls(mission)];
+    for (const [key, label, hover, type, note] of MISSION_ACTIONS) {
+      const row = element('div', undefined, 'recipe-row mission-action');
       row.append(
         fixedEntry(key, mission.buttons?.[key], label, hover, 'action', busy, mission.path, (variant) =>
           vscode.postMessage({ type, mission: mission.path, variant }),
         ),
+        element('span', note, 'recipe-description mission-action-note'),
       );
+      rows.push(row);
     }
-    row.append(buttonEntry(autoAssignButton(mission, busy), undefined));
-    return row;
+    const guideline = mission.autoAssign?.guideline === true;
+    const row = element('div', undefined, 'recipe-row mission-action');
+    row.append(
+      buttonEntry(autoAssignButton(mission, busy), undefined),
+      element('span', guideline ? AUTO_ASSIGN_NOTE : AUTO_ASSIGN_NO_GUIDELINE_NOTE, 'recipe-description mission-action-note'),
+    );
+    rows.push(row);
+    return rows;
   }
 
   /**
@@ -1145,11 +1167,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The page's row of the task run's controls, between the recipe buttons and the row of
-   * mission-wide actions, holding the pause button alone, its label alone with no dropdown, and to
-   * its right one line of explanation, drawn like a recipe's description, saying what a pause does
-   * and that the task in flight is never interrupted, shown at every step whether a run goes or
-   * not, or, while a pause is pending, the line saying so in its place. The button is enabled only while the
+   * The row of the task run's controls, the first row of the mission-wide actions in the Actions
+   * list, holding the pause button alone, its label alone with no dropdown, and to its right its
+   * note, one line drawn like a recipe's description saying what a pause does and that the task in
+   * flight is never interrupted, shown at every step whether a run goes or not, or, while a pause
+   * is pending, the line saying so in its place. The button is enabled only while the
    * extension posts the mission's running runner as a task run, the one `Complete tasks` starts or
    * the one `Derive and complete tasks` ends in, and drawn disabled during that chain's earlier
    * lines and its Auto-assign step, during every other run, and while no run is going. It reads
@@ -1159,7 +1181,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * run's terminal closes and the extension posts the run gone.
    */
   function drawRunControls(mission: Mission): HTMLElement {
-    const row = element('div', undefined, 'controls run-controls');
+    const row = element('div', undefined, 'recipe-row run-controls');
     const going = taskRuns.has(mission.path);
     const pending = going && pausing.has(mission.path);
     const node = action(pending ? CANCEL_PAUSE_LABEL : PAUSE_LABEL, 'action', !going, () =>
@@ -1527,7 +1549,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     draw();
   }
 
-  /** The recipe buttons of the mission's page, drawn from the recipe list posted with the mission. */
+  /**
+   * The Actions list of the mission's page: the recipe buttons, drawn from the recipe list posted
+   * with the mission, the shipped recipes first, then beneath them the rows of the mission-wide
+   * actions, then the project's recipes and your own, each group under its heading. When the recipe
+   * list could not be read, its notice stands in place of the recipes, the mission-wide rows beneath it.
+   */
   function drawRecipes(mission: Mission, busy: boolean): HTMLElement {
     const view = element('section', undefined, 'recipes');
     view.append(element('h3', 'Actions'));
@@ -1536,15 +1563,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', RECIPE_FAILURE_LINE), element('pre', recipes.cause));
-      view.append(box);
+      const list = element('div', undefined, 'recipe-list');
+      list.append(...missionActionRows(mission, busy));
+      view.append(box, list);
       return view;
     }
     const shipped = recipes.recipes.filter((recipe) => recipe.group !== 'own' && recipe.group !== 'project');
     const project = recipes.recipes.filter((recipe) => recipe.group === 'project');
     const own = recipes.recipes.filter((recipe) => recipe.group === 'own');
-    if (shipped.length > 0) {
-      view.append(recipeList(mission, shipped, busy));
-    }
+    const main = recipeList(mission, shipped, busy);
+    main.append(...missionActionRows(mission, busy));
+    view.append(main);
     if (project.length > 0) {
       view.append(element('h4', PROJECT_GROUP_HEADING), recipeList(mission, project, busy));
     }
@@ -1662,9 +1691,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The two panes: the row of mission-wide actions, then one row of two headers of equal width, Open
-   * questions and Tasks, directly beneath it, and beneath them the selected pane's
-   * content alone. The headers stay enabled while a chain runs.
+   * The two panes: one row of two headers of equal width, Open questions and Tasks, and beneath
+   * them the selected pane's content alone. The headers stay enabled while a chain runs.
    */
   function drawPanes(mission: Mission, busy: boolean): HTMLElement {
     const panes = element('section', undefined, 'panes');
@@ -1679,7 +1707,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       tab.dataset.focus = `pane-${pane}`;
       headers.append(tab);
     }
-    panes.append(drawMissionActions(mission, busy), headers, shown === 'tasks' ? drawTasks(mission) : drawQuestions(mission, busy));
+    panes.append(headers, shown === 'tasks' ? drawTasks(mission) : drawQuestions(mission, busy));
     return panes;
   }
 
@@ -1692,7 +1720,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (stops !== undefined) {
       page.append(stops);
     }
-    page.append(drawRecipes(mission, busy), drawRunControls(mission), drawPanes(mission, busy));
+    page.append(drawRecipes(mission, busy), drawPanes(mission, busy));
     return page;
   }
 
