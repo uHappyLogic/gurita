@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## User Pages Follow The New Wrap-Ups
-
-Bring `docs/skill-reference.md` and `docs/workflow.md` in line with the changed skills wherever they describe a hand-over or a stop's pointer: the entries of `discuss-mission-goal`, `discuss-open-question`, `discuss-new-task`, and `ask-in-mission-context` say that the skill shows what it proposes, asks for approval, and on approval runs the next skill in the same conversation, in place of "it suggests the `/define-mission-goal --at <scope> <refined goal>` line to run", "it offers `/answer-open-question`", "it hands each description to `/submit-task`", and "it names the skill for it, but does none of that skill's work"; `submit-task`'s entry no longer says a refusal points at the better tool; and `docs/workflow.md` follows under "Deciding by hand" and in its follow-up phase. The pages stay user content, naming no host's question tool and no slot wording, and no heading is renamed, since other files link the anchors. Verified by each reworded passage matching the skill's own text under `core/skills/`, the `## Fixed console lines` section still true of the stops' remedies and of the conversation skills' lines, and both pytest runs passing.
-
----
-
 ## Extension Reference Follows New Mission Approval
 
 Reword in `gurita-vscode/USAGE.md` the "The rows that start a mission" passage and the "one window that opens by itself" sentence so that a **New mission** conversation is said to define the mission itself on approval, its row appearing through the existing re-read (the watcher's burst, or the re-read made once the run's terminal closes) and opened with a click, while the automatic opening stays described as a **Define mission** run's alone. The extension's code stays as it stands, `runStartingRow` in `gurita-vscode/src/pane.ts` still noting the live missions only when the button is `defineMission`, and no release of the extension is made. Verified by the reworded text matching that code and the changed `discuss-mission-goal`, the change touching no file under `gurita-vscode/` but `USAGE.md`, and the extension's `npm test` passing.
