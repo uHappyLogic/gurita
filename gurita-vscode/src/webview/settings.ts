@@ -60,7 +60,11 @@
 // no row carries its toggle onto a second line. Under Models and efforts the window draws each harness's model list and its
 // one effort list: each entry with its remove control, and each list
 // with its add control, each posted to the extension, which asks for an added entry in VS Code's
-// own input box, writes the change, and posts the lists again. Under Default task assignment the
+// own input box, writes the change, and posts the lists again. The block of a harness that cannot
+// run at all, its CLI not found by the check or the user having disabled it, is dimmed, with one
+// line beneath its name saying which, both when both hold: only its name, its list labels, and its
+// values are dimmed, its remove and add controls staying at full strength and working. A failing
+// plugin check, a copy not installed, disabled, unreadable, or outdated, dims nothing. Under Default task assignment the
 // window draws the person's default as three dropdowns, its harness, its model, and its effort,
 // with a note while the default the extension ships stands, the person having set none: the
 // harness dropdown offers the enabled Claude Code, Antigravity, and Codex, never Claude Desktop
@@ -349,6 +353,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the window says of the model and effort lists beneath their heading. */
   const LISTS_LINE = "The models and efforts each harness's dropdowns offer, kept for all your projects.";
   const LISTS_FAILURE_LINE = 'The model and effort lists could not be read.';
+  /** What a dimmed models and efforts block says of a harness the user disabled under Harnesses. */
+  const DISABLED_HARNESS_CAUSE = 'disabled under Harnesses';
+  /** What a dimmed models and efforts block says, opening its one line on why the harness cannot run. */
+  const CANNOT_RUN_LINE = 'Cannot run';
   /** What a chip's small remove control shows. */
   const CHIP_REMOVE_MARK = '×';
   const NO_ENTRY_LINE = 'No entry';
@@ -917,9 +925,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
+   * Why the harness `key`, named `cli` on the command line, cannot run at all, as the extension last
+   * posted its check and its enabled state: disabled by the user under Harnesses, its CLI not found,
+   * or both; undefined while it can run or nothing says it cannot. A failing plugin check, a copy not
+   * installed, disabled, unreadable, or outdated, is no such cause.
+   */
+  function cannotRun(key: string): { causes: ('disabled' | 'cli')[]; line: string } | undefined {
+    const settings = harnessSettings;
+    const check = harnessCheck;
+    const outcome = check?.state === 'checked' ? check.harnesses.find((each) => each.key === key) : undefined;
+    const causes: ('disabled' | 'cli')[] = [];
+    const reasons: string[] = [];
+    if (settings?.state === 'read' && settings.enabled[key] === false) {
+      causes.push('disabled');
+      reasons.push(DISABLED_HARNESS_CAUSE);
+    }
+    if (outcome?.failed === 'cli') {
+      causes.push('cli');
+      reasons.push(`${FAILED_CHECKS.cli}, the runner's shell finds no ${outcome.cli} command`);
+    }
+    return causes.length === 0 ? undefined : { causes, line: `${CANNOT_RUN_LINE}: ${reasons.join(', and ')}.` };
+  }
+
+  /**
    * The window's part of model and effort lists: the line saying what it holds, then the cause they could not be read, or for
    * each harness its model list and its effort list, each entry a chip holding its value and a small remove control, and
-   * each list followed by its one add control.
+   * each list followed by its one add control. The block of a harness that cannot run at all, its CLI not found or the
+   * user having disabled it, is dimmed and opens beneath its name on one line saying which: only its labels and its
+   * values are dimmed, its remove and add controls drawn at full strength and working as in every other block.
    */
   function drawLists(): HTMLElement {
     const [part, body] = openSection('harness-values', LISTS_HEADING, LISTS_LINE);
@@ -939,9 +972,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
       if (lists === undefined) {
         continue;
       }
-      const harness = element('div', undefined, 'harness-lists');
+      const blocked = cannotRun(key);
+      const harness = element('div', undefined, blocked === undefined ? 'harness-lists' : 'harness-lists dimmed');
       harness.dataset.harness = key;
       harness.append(element('h5', name));
+      if (blocked !== undefined) {
+        harness.dataset.cannotRun = blocked.causes.join(' ');
+        harness.append(element('p', blocked.line, 'harness-cannot-run'));
+      }
       for (const [kind, label, addLabel] of LISTS) {
         const entries = kind === 'model' ? lists.models : lists.efforts;
         const row = element('div', undefined, 'value-list');

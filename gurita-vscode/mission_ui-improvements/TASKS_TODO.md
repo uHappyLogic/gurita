@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Dim A Harness That Cannot Run
-
-In the Settings window, dim the models and efforts block of a harness that cannot run at all, its CLI not found or the user having disabled it, with one line in the block saying which (draft entry 25). Only the model and effort values and the block's labels are dimmed, the remove and add controls staying at full strength and working, and a failing plugin check (copy not installed, disabled, unreadable, or outdated) dims nothing, the variant cards and the mission page staying as today. Verified by settings page tests pinning a block dimmed for each of the two causes and one left undimmed under a failing plugin check, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Give The Buttons A Hierarchy
 
 Give the push buttons a hierarchy in place of their one look (draft entry 26): on a mission page exactly one button is primary, the first recipe in the page's list order (the shipped file's order, then the project's recipes, then your own) that declares the step the diagram fills, and none when no listed recipe declares it or the diagram fills no block. Every other push button that is not destructive is secondary, on the mission page and in the Settings window, which has no primary button at all, and the destructive ones (`Delete`, `Reset`) are styled apart, the small `×` remove control on each model and effort chip under **Models and efforts** keeping its own unfilled look. Verified by page and settings tests pinning each button's rank at each filled step, with `npm test` passing and `gurita-vscode/USAGE.md` following, its statement that every push button has one look reversed.

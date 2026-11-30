@@ -3094,6 +3094,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .value-list button.chip-remove:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
   .value-list button.chip-remove:focus-visible { outline: 1px solid var(--vscode-focusBorder); opacity: 1; }
   .value-list li.value-empty { opacity: 0.7; }
+  .harness-lists .harness-cannot-run { margin: 0 0 0.2em; color: var(--vscode-descriptionForeground); }
+  .harness-lists.dimmed h5, .harness-lists.dimmed .value-label, .harness-lists.dimmed .value-name, .harness-lists.dimmed li.value-empty { opacity: 0.45; }
   .default-assignment .assignment-note { margin: 0.2em 0; opacity: 0.8; }
   .default-assignment .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
   .default-assignment .assignment-label { opacity: 0.8; }

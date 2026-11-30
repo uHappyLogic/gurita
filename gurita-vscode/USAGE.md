@@ -1434,6 +1434,19 @@ still holds it. Adding a removed entry back takes it out of the removals, and re
 you added takes it out of the additions. No recipe file is written. When the
 lists cannot be read, the window says so with the cause beneath it.
 
+The block of a harness that cannot run at all is dimmed: one whose CLI the harness check did not
+find, or one you disabled under **Harnesses**. Beneath the harness's name the block then says
+which on one line, `Cannot run: disabled under Harnesses.` or `Cannot run: CLI not found, the
+runner's shell finds no codex command.` (naming that harness's command), the two joined with `, and` when both hold. Only the
+block's labels (the harness's name and **Models** and **Efforts**) and its values are dimmed: the
+small **×** remove controls and **Add model** and **Add effort** stay at full strength and work as
+in any other block, so you can still shape the lists of a harness you mean to install or enable
+again. The dimming follows the check and your switch as each is posted: a check that finds the
+CLI, or enabling the harness, takes it away. A failing plugin check dims nothing, whether the
+harness's Gurita copy is not installed, disabled, unreadable, or older than the packaged one,
+since the harness itself can still run; the variant cards under **Variants** and the mission pages
+are drawn as before whatever a harness's state.
+
 ### Default task assignment
 
 Under **Default task assignment** the window holds your default: the harness, the model, and the

@@ -1120,6 +1120,119 @@ test('lists that could not be read are named in the window, with no list drawn',
   assert.deepStrictEqual(listRows(page), []);
 });
 
+/** Each models and efforts block the window draws: its key, whether it is dimmed, the causes it names, and its one cannot-run line. */
+function dimmedBlocks(page: Page): [string, boolean, string | undefined, string[]][] {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  return view
+    .all()
+    .filter((each) => each.has('harness-lists'))
+    .map((each) => [
+      each.dataset.harness as string,
+      each.has('dimmed'),
+      each.dataset.cannotRun,
+      each.all().filter((line) => line.has('harness-cannot-run')).map((line) => line.textContent),
+    ]);
+}
+
+/** The models and efforts block of the harness `key`. */
+function listBlock(page: Page, key: string): FakeElement {
+  const found = page.root.all().find((each) => each.has('harness-lists') && each.dataset.harness === key);
+  assert.ok(found !== undefined, `no block ${key}`);
+  return found;
+}
+
+test('the models and efforts block of a harness whose CLI the check did not find is dimmed, its one line saying so', () => {
+  const page = loadSettings();
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: true }));
+  page.send(harnessListsMessage(LISTS));
+  sendOutcomes(page, { installed: '2.0.0' }, { failed: 'version', installed: '1.9.0' }, { failed: 'cli' });
+  assert.deepStrictEqual(dimmedBlocks(page), [
+    ['claude', false, undefined, []],
+    ['antigravity', false, undefined, []],
+    ['codex', true, 'cli', ["Cannot run: CLI not found, the runner's shell finds no codex command."]],
+  ]);
+  const block = listBlock(page, 'codex');
+  assert.strictEqual(block.children[1].textContent, "Cannot run: CLI not found, the runner's shell finds no codex command.", 'the line stands beneath the name');
+});
+
+test("the models and efforts block of a harness the user disabled is dimmed, its one line saying so, both causes named when both hold", () => {
+  const page = loadSettings();
+  page.send(harnessListsMessage(LISTS));
+  page.send(harnessSettings({ claude: false, antigravity: true, codex: true }));
+  assert.deepStrictEqual(dimmedBlocks(page), [
+    ['claude', true, 'disabled', ['Cannot run: disabled under Harnesses.']],
+    ['antigravity', false, undefined, []],
+    ['codex', false, undefined, []],
+  ], 'before any check is posted, the disabled harness alone is dimmed');
+  sendOutcomes(page, { installed: '2.0.0' }, { installed: '2.0.0' }, { failed: 'cli' });
+  page.send(harnessSettings({ claude: false, antigravity: true, codex: false }));
+  assert.deepStrictEqual(dimmedBlocks(page), [
+    ['claude', true, 'disabled', ['Cannot run: disabled under Harnesses.']],
+    ['antigravity', false, undefined, []],
+    ['codex', true, 'disabled cli', ["Cannot run: disabled under Harnesses, and CLI not found, the runner's shell finds no codex command."]],
+  ]);
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: true }));
+  sendOutcomes(page, { installed: '2.0.0' }, { installed: '2.0.0' }, { installed: '2.0.0' });
+  assert.deepStrictEqual(
+    dimmedBlocks(page).map(([key, dimmed]) => [key, dimmed]),
+    [['claude', false], ['antigravity', false], ['codex', false]],
+    'enabling the harness and a check finding its CLI take the dimming away',
+  );
+});
+
+test('a failing plugin check dims no models and efforts block, a copy not installed, disabled, unreadable, or outdated alike', () => {
+  const page = loadSettings();
+  page.send(harnessSettings({ claude: true, antigravity: true, codex: true }));
+  page.send(harnessListsMessage(LISTS));
+  for (const [claude, antigravity, codex] of [
+    [{ failed: 'plugin' }, { failed: 'plugin', disabled: true }, { failed: 'version', installed: '1.9.0' }],
+    [{ failed: 'plugin', scopes: ['user'], disabled: true }, { failed: 'plugin', detail: 'the plugin listing could not be read' }, { failed: 'plugin' }],
+  ]) {
+    sendOutcomes(page, claude, antigravity, codex);
+    assert.deepStrictEqual(dimmedBlocks(page), [
+      ['claude', false, undefined, []],
+      ['antigravity', false, undefined, []],
+      ['codex', false, undefined, []],
+    ]);
+  }
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  assert.deepStrictEqual(view.all().filter((each) => each.has('dimmed')), [], 'nothing on the window is dimmed');
+});
+
+test('a dimmed block dims only its labels and values, its remove and add controls at full strength and working', () => {
+  const page = loadSettings();
+  page.send(harnessListsMessage(LISTS));
+  page.send(harnessSettings({ claude: false, antigravity: true, codex: true }));
+  const block = listBlock(page, 'claude');
+  for (const control of block.all().filter((each) => each.tagName === 'button')) {
+    assert.strictEqual(control.disabled, false, `${control.textContent} stays enabled`);
+  }
+  const count = page.posted.length;
+  focused(page, 'remove-model-claude-opus').click();
+  focused(page, 'add-effort-claude').click();
+  assert.deepStrictEqual(page.posted.slice(count), [
+    { type: 'removeHarnessValue', harness: 'claude', kind: 'model', value: 'opus' },
+    { type: 'addHarnessValue', harness: 'claude', kind: 'effort' },
+  ]);
+  const rules = stylesheetRules();
+  const dimming = rules.filter((rule) => rule.selectors.some((selector) => selector.includes('.harness-lists.dimmed')));
+  const dimmed = dimming.flatMap((rule) => rule.selectors);
+  for (const selector of ['.harness-lists.dimmed h5', '.harness-lists.dimmed .value-label', '.harness-lists.dimmed .value-name']) {
+    assert.ok(dimmed.includes(selector), `${selector} is dimmed`);
+  }
+  assert.ok(dimming.every((rule) => rule.declarations.has('opacity')), 'the dimming is an opacity');
+  assert.ok(
+    !dimmed.some(
+      (selector) =>
+        ['button', 'chip-remove', '.action', 'harness-cannot-run'].some((part) => selector.includes(part)) ||
+        ['.harness-lists.dimmed', 'li.chip', '.value-list', 'ul'].some((whole) => selector === whole || selector.endsWith(` ${whole}`)),
+    ),
+    'no dimming rule reaches a control, a whole chip, the whole block, or the line saying why',
+  );
+});
+
 /** The default task assignment as the extension posts it. */
 function defaultMessage(assignment: { harness: string; model: string; effort: string; set: boolean }): unknown {
   return { type: 'defaultAssignment', assignment: { state: 'read', ...assignment } };
