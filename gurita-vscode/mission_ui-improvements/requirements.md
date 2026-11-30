@@ -120,6 +120,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **An optional block is marked only once the page no longer offers it.** An optional block keeps the look of a step to come while the page still offers it, and is marked only once the filled block lies past the point where it is offered. `additional review round` is marked from `execute tasks` on, drawn with the check when two or more review commits stand and as skipped otherwise; `follow up tasks`, offered whenever `finish` is filled, the diagram ending at `finish`, is never marked. No new git read is made.
 
+- **A First run counts as made once its starting-state line is done.** A `First run` counts as made once its first line, the starting state, ended on a success or no-op line, the one line the Approve chain does not also carry. One that stopped on that line leaves `First run` listed and is run again whole; one that stopped on any later line is gone from the list, its rest left to `Approve all standing recommendations and review again`, whose review, alternatives, and recommendation lines cover exactly what remained.
+
 ### The Settings window
 
 - **Recipes stand in one flat alphabetical list.** Under **Variants** every recipe, whatever file or store it comes from, stands in one alphabetical list sorted case-insensitively, with no grouping by source. Each recipe's variants keep today's order: shipped, the project's, your own, stored, the Deleted entries last.
