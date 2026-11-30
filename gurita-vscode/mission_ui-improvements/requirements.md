@@ -130,5 +130,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The notification shows only while the page is not active or the window is not focused.** A run's end is notified when, at that moment, the mission's window is not the active editor or the VS Code window is not focused (`vscode.window.state.focused` is false). It is held back only when the user is plausibly looking at the mission page.
 
+- **The notification comes when the runner's work ends, by a signal file.** It is shown the moment the runner's work ends, before any keypress wait. The runner gets one new end signal in the form `--finished-file`, `--result-file`, and `--session-file` already take: a file named on its command line that it writes, whole and at once, on every end, finished or stopped, with the outcome in it, before its report and before `Press any key to close this terminal.` The extension looks for the file with the polling it already runs for a chain's finished file (`watchFile` in `runs.ts`) and shows the notification once the file stands. The terminal's later close adds no second notification, and a run whose terminal is closed before the file stands, such as one the person kills mid-run, gets none.
+
 ## Out of Scope
 
