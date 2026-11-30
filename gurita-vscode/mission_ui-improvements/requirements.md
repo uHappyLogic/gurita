@@ -96,5 +96,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **Each action button reads a short outcome verb phrase.** The six buttons, in today's order from `First run` to `Finish mission`, read `Review requirements`, `Approve picks and review again`, `Derive tasks`, `Derive and complete tasks`, `Complete tasks`, and `Finish mission`: each a verb phrase of two to four words naming what the run produces, in the plugin's own vocabulary, a task being completed, as in `complete-task` and its `Task-completion:` commit, rather than executed. The chain's full sequence, the starting-state exploration, the recording of standing recommendations before deriving, and the auto-assign step move into the note beside the button.
 
+- **The four mission-wide buttons join the Actions list.** Each of `Pause execution`, `New task`, `Ask in mission context`, and `Auto-assign` gets a row of its own beneath the step's recipe rows, in the same design: its button, its dropdown where it has one (`New task` and `Ask in mission context`), and a note to its right. The three new notes are fixed text the page carries, as `Pause execution`'s explanation already is; `Pause execution` keeps its pending-pause line in place of its note, and `Auto-assign`'s note can say why it is disabled while no `task_assignment_guideline.md` stands. The `controls mission-actions` row in `src/webview/page.ts` goes.
+
 ## Out of Scope
 
