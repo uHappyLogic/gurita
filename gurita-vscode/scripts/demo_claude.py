@@ -9,7 +9,9 @@ ignores), carries out a scripted version of the four skills of the shipped `Revi
 the seeded sample mission, from the project root the run starts in, and ends its print on the
 skill's fixed console line, so the runner's check reads the line a real run would end on:
 
-- `specify-mission-starting-state` prints its progress and `Starting state recorded.`;
+- `specify-mission-starting-state` adds one paragraph to the mission's `## Relevant starting
+  state` and commits it under `Starting-state: <path>`, the commit the extension reads as the
+  run's first line made;
 - `review-mission-requirements` adds one question through the plugin's open-question tool and
   commits it under `Requirements-review: <path>`;
 - `provide-alternatives-to-all-open-questions` embeds a prepared alternative set into every
@@ -43,6 +45,11 @@ VERSION_FILE = os.path.join(CHECKOUT, "VERSION")
 PROMPT = re.compile(r"^/gurita:([a-z-]+)\s+--mission\s+(\S+)")
 
 PAUSE = 0.9
+
+STARTING_STATE = (
+    "No Python interpreter older than 3.9 is in use on the machines the ledger targets, and no "
+    "existing expense data has to be imported: the first entry starts an empty file."
+)
 
 ADDED_QUESTION = (
     "Category naming",
@@ -125,6 +132,13 @@ def say(text, pause=PAUSE):
 def starting_state(mission):
     say("Reading the project and the missions record.")
     say("Exploring the scope for what the goal reaches.")
+    requirements = os.path.join(mission, "requirements.md")
+    with open(requirements, encoding="utf-8") as handle:
+        text = handle.read()
+    text = text.replace("\n\n## Decisions\n", "\n\n" + STARTING_STATE + "\n\n## Decisions\n", 1)
+    with open(requirements, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    commit(f"Starting-state: {mission}", requirements)
     say("Starting state recorded.", 0)
 
 

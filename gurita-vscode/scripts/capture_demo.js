@@ -19,13 +19,13 @@
 //    check reads Claude Code's Gurita copy as installed and up to date;
 // 4. launches VS Code on the project with a throwaway profile (its own user data directory and
 //    home directory, so neither the person's settings nor their `~/.gurita` files are read), its
-//    viewport fixed at 1280 by 800 through the DevTools protocol, which the script also drives
-//    the session through;
+//    viewport fixed at 1440 by 900 through the DevTools protocol, which the script also drives
+//    the session through, and its side bar dragged out to SIDEBAR_WIDTH;
 // 5. opens the Gurita view from the activity bar, opens the sample mission's window from its row
 //    in the side-bar view, and starts the `Review requirements` recipe from the mission's page, a drawn
 //    pointer moving to each control before it is clicked, then waits for the run's terminal to
 //    open and, the run finished, to close by itself, as `gurita.autoCloseFinishedRuns` closes it,
-//    so the page redraws on the run's outcome;
+//    so the page redraws on the run's outcome, and closes the notification the run's end raised;
 // 6. captures a frame of the window throughout and assembles the frames, each held as long as it
 //    stood on screen, into one looping GIF with `ffmpeg`, refusing a result over MAX_BYTES;
 // 7. saves three full-resolution stills of the window, the drawn pointer hidden: the side-bar
@@ -69,12 +69,14 @@ const VSCODE_BINARY = path.join(VSCODE_APP, 'Contents', 'MacOS', 'Code');
 const VSCODE_CLI = path.join(VSCODE_APP, 'Contents', 'Resources', 'app', 'bin', 'code');
 const SYSTEM_PATH = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 
-const VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 2 };
+const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
 const GIF_WIDTH = 1024;
 const RECIPE = 'Review requirements';
 const FINISHED_STEP = 'derive tasks';
 const TERMINAL = '.terminal-wrapper .xterm';
 const SETTINGS_ACTION = 'Settings';
+/** The side bar's width in CSS pixels, wide enough for every row's description. */
+const SIDEBAR_WIDTH = 350;
 
 /** The throwaway profile's settings: no chat, no welcome page, no update or telemetry, and a terminal drawn into the DOM, so its text can be read. */
 const SETTINGS = {
@@ -463,10 +465,10 @@ function filledStep(protocol) {
   })()`);
 }
 
-/** How many questions on the mission's page show both their alternatives and their pick, or null when none shows. */
+/** How many questions on the mission's page show both their alternatives and their pick, the recommended alternative marked, or null when none shows. */
 function annotatedQuestions(protocol) {
   return inWebview(protocol, `(() => {
-    const cards = [...page.querySelectorAll('article.card')].filter((card) => card.querySelector('.alternative.picked'));
+    const cards = [...page.querySelectorAll('article.card')].filter((card) => card.querySelector('.alternative.recommended'));
     return cards.length > 0 ? cards.length : null;
   })()`);
 }
@@ -478,6 +480,45 @@ function settingsChecked(protocol) {
     if (!harnesses || harnesses.querySelector('.checking')) return null;
     return harnesses.querySelectorAll('.harness-status').length > 0 ? true : null;
   })()`);
+}
+
+/**
+ * Drags the side bar's edge out to SIDEBAR_WIDTH before the recording starts, so the side-bar
+ * view's rows show their descriptions whole rather than cut off at the default width.
+ */
+async function widenSideBar(protocol, session) {
+  await until('the side bar', () => session.centreOf('.part.sidebar', '() => true'));
+  const edge = await session.evaluate(`(() => {
+    const box = document.querySelector('.part.sidebar').getBoundingClientRect();
+    return { x: Math.round(box.right), y: Math.round(box.y + box.height / 2), to: Math.round(box.x + ${SIDEBAR_WIDTH}) };
+  })()`);
+  const mouse = (type, x) => protocol.send('Input.dispatchMouseEvent', { type, x, y: edge.y, button: 'left', clickCount: 1 }, session.page);
+  await mouse('mouseMoved', edge.x);
+  await mouse('mousePressed', edge.x);
+  for (let step = 1; step <= 10; step += 1) {
+    await mouse('mouseMoved', Math.round(edge.x + ((edge.to - edge.x) * step) / 10));
+    await sleep(30);
+  }
+  await mouse('mouseReleased', edge.to);
+  await sleep(500);
+}
+
+/**
+ * Closes the notification the finished run raised, its toast standing over the bottom right of
+ * the window, with the drawn pointer, so the stills show the page beneath it; waits a few seconds
+ * for it and goes on without a click when none stands.
+ */
+async function dismissRunEndToast(session) {
+  const close = await until('the run-end notification', async () =>
+    (await session.centreOf('.notifications-toasts .notification-toast .codicon-notifications-clear', '() => true')) ?? null,
+  5000).catch((error) => {
+    if (error instanceof Failure) return null;
+    throw error;
+  });
+  if (close) {
+    await session.click(close);
+    await sleep(600);
+  }
 }
 
 /** Launches VS Code on the project and returns the child process and its DevTools port. */
@@ -539,6 +580,7 @@ async function drive(dirs, port, mission) {
     const activity = await until('the Gurita activity-bar entry', () =>
       session.centreOf('.activitybar .action-item', '(node) => node.querySelector("a")?.getAttribute("aria-label") === "Gurita"'),
     );
+    await widenSideBar(protocol, session);
     await session.evaluate(CURSOR_SCRIPT);
     await sleep(1500);
 
@@ -568,6 +610,7 @@ async function drive(dirs, port, mission) {
       return step === FINISHED_STEP ? step : null;
     });
     await until("the questions' alternatives and picks on the mission's page", () => annotatedQuestions(protocol));
+    await dismissRunEndToast(session);
     await session.pointTo({ x: Math.round(VIEWPORT.width * 0.62), y: Math.round(VIEWPORT.height * 0.45) });
     await sleep(1500);
     await session.still('mission');

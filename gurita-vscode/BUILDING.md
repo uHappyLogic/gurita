@@ -89,14 +89,18 @@ build writes is committed.
   (source "$HOME/.nvm/nvm.sh" && nvm use 22 && node gurita-vscode/scripts/capture_demo.js)
   ```
 
-  It builds and installs the package into a throwaway VS Code profile, seeds a sample project from
+  It builds and installs the package into a throwaway VS Code profile, its window 1440 by 900 and
+  its side bar widened so every row's description shows whole, seeds a sample project from
   `tests/fixtures/host_project/`, opens its mission from the side-bar view, and runs the
   `Review requirements` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
   `PATH`, so no model session starts and the harness check finds Claude Code's Gurita copy up to
-  date. It saves the side-bar still once the mission row shows and the mission-page still once the
-  page has filled `derive tasks` with the questions' alternatives and picks drawn, and after the
-  recording opens the Settings window and saves its still once the harness check has finished. The
-  four files are written together, only when every step succeeded. The GIF and the stills are kept
+  date; the stand-in commits each line's work under the subject the real skill uses, the
+  `Starting-state:` and `Requirements-review:` commits the page's diagram reads among them. It saves
+  the side-bar still once the mission row shows and, once the run's notification is closed, the
+  mission-page still once the page has filled `derive tasks` with the questions' alternatives and
+  picks drawn, the status area saying the run finished, and after the recording opens the Settings
+  window and saves its still once the harness check has finished. The four files are written
+  together, only when every step succeeded. The GIF and the stills are kept
   out of the VSIX: `npm run package` passes `--baseImagesUrl`, so the packaged README points at the
   copies on GitHub.
 - A change to the shipped recipes is made in `gurita-vscode/shipped_recipes.md`, the file

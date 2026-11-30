@@ -7,7 +7,7 @@ Gurita plugin installed in them; it does not replace the plugin.
 
 ## The side-bar view
 
-![The Gurita side-bar view: Bootstrap the workflow, New mission, and Define mission above a live mission's row and the Finished missions row](media/sidebar-view.png)
+![The Gurita side-bar view: Bootstrap the workflow, New mission, and Define mission, each described by its variant's model and effort, above a live mission's row with its short step name and its question and task counts, and the Finished missions row](media/sidebar-view.png)
 
 The **Missions** view, behind the Gurita entry in the activity bar, is where you start: it lists
 every live mission with its next workflow step and its counts of open questions and remaining
@@ -16,7 +16,7 @@ bootstrap while the project lacks it, and keeps the finished missions one row aw
 
 ## A mission page
 
-![A mission's page: its workflow diagram with derive tasks filled, the actions that fit that step, and the question view on its first open question with its pick and alternatives](media/mission-page.png)
+![A mission's page: the directory it will hold beneath its title, its workflow diagram with derive tasks filled, the status area saying how the last run ended, the Actions list with the step's one primary button and the mission-wide actions, each with its note, and the question view on its first open question with its recommended alternative first](media/mission-page.png)
 
 A click on a mission's row opens its page, where the work on that mission is done: the workflow
 diagram fills the step to run next, the actions that fit that step run their recipes in a
@@ -32,7 +32,7 @@ guideline, and then starts that same task run.
 
 ## The Settings window
 
-![The Gurita Settings window: the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, each harness's models and efforts, and the default task assignment's harness, model, and effort dropdowns](media/settings-window.png)
+![The Gurita Settings window: the links to its collapsible sections, the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, and each harness's models and efforts as chips, the blocks of the harnesses that cannot run dimmed](media/settings-window.png)
 
 The Settings window, behind the gear in the view's title bar, is where you set up how runs are
 made: it checks that each harness has the Gurita plugin installed and up to date and installs or
@@ -42,7 +42,7 @@ effort.
 
 ## See it run
 
-![A sample mission opened from the Gurita side-bar view, and its Review requirements recipe running in a terminal while the mission's page follows it](media/demo.gif)
+![A sample mission opened from the Gurita side-bar view, and its Review requirements recipe running in a terminal while the mission's status area follows it, until the page reports the run finished and fills derive tasks](media/demo.gif)
 
 The extension runs only on macOS, Linux, or through Remote-WSL. On native Windows it shows one
 message saying so and leaves its view, windows, and runner inert; in a Remote-WSL window it runs
