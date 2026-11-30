@@ -2,6 +2,26 @@
 
 Each entry is the notes of that version's [GitHub release](https://github.com/uHappyLogic/gurita/releases), verbatim, newest first, each prepended by `/release-plugin` in its `Release: <VERSION>` commit.
 
+## 2.2.0 — 2026-11-30
+
+### Question-form wrap-ups
+
+- The four conversation skills (`discuss-mission-goal`, `discuss-new-task`, `discuss-open-question`, `ask-in-mission-context`) now end by showing their proposal and asking once for approval, with approval first, a decline second, and free text for changes, and on approval they invoke the target skill in the same session.
+- The approval question and the in-session invocation are worded for each host: `AskUserQuestion` and the `Skill` tool on Claude Code, `ask_question` and `read_file` on Antigravity, and plain chat with the skill's `SKILL.md` on Codex.
+- `discuss-mission-goal` asks for the goal and its placement in one form, and `discuss-open-question` asks for a goal change and an answer in one form, running the answer only after the goal revision succeeds.
+- Every other skill except `capture-mission-principle-updates` no longer names a follow-up step in its reports or stops; each remedy states what must change in the project.
+- `review-mission-requirements` no longer prints a convergence verdict line; its empty still-open list is the signal.
+- `derive-tasks` and the starting-state procedure no longer suggest running `/init` mid-run.
+
+### Project-defined knowledge placement
+
+- A project's context file may now state where lasting knowledge is recorded and what to read before working in an area, and the skills follow it. A context file stating no such directions behaves as before.
+- The starting-state and completion procedures, `derive-tasks`, `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` read the documents the context file directs them to for the area they work in, right after reading the context file itself.
+- Task completion lets directed documents fix acceptance-bar criteria up front, reads them again before an edit first reaches a new area, and writes lasting knowledge into them with the change when the project directs that timing.
+- `/finish-mission` records each lasting change where the context file directs, follows the project's rules for those documents, commits every edited path in the one finish commit, and reports a change no stated place fits instead of writing it.
+
+**Full Changelog**: https://github.com/uHappyLogic/gurita/compare/2.1.0...2.2.0
+
 ## 2.1.0 — 2026-11-26
 
 ### README knowledge tree
