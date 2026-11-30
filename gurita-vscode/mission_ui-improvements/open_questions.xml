@@ -28,6 +28,21 @@
   </open-question>
   <open-question id="Held directory before start">
     <question>Gurita for VS Code is to make a mission say which directory it holds. A mission holds its scope only once started, that is once tasks were entered in its task list; a mission that is only defined holds nothing yet. What does a mission that is defined and not yet started show: nothing, or the directory it will hold once started, worded apart from a hold in force?</question>
+    <alternative id="Nothing until started">
+      A mission that is only defined says nothing about a held directory. The statement appears where the mission says which directory it holds only once the mission is started, when `missions.py live` first reads it `started`, and it stays until the mission is finished.
+      <advantage>What is shown matches the plugin&apos;s own rule exactly, since `missions.py gate` treats a defined mission as holding nothing. Only one wording is needed, the display has one state to test, and no user can take a hold that does not yet exist for a real one.</advantage>
+      <drawback>The user learns which directory a mission will lock only when entering its tasks starts it. That is the moment its hold begins to stop runs of other missions in an equal, containing, or nested scope. Until then nothing on the defined mission warns that starting it will have that effect.</drawback>
+    </alternative>
+    <alternative id="Prospective directory worded apart">
+      A defined mission shows the directory it will hold, the directory its `mission_&lt;slug&gt;/` stands in, worded as a future hold (for example `Will hold gurita-vscode/ once started`). The wording and look differ from the hold in force a started mission shows (for example `Holds gurita-vscode/`), and the statement switches when `missions.py live` first reads the mission `started`.
+      <advantage>The directory is known from the mission&apos;s path from the moment it is defined, so the user sees before starting which scope the mission will lock. The wording keeps it clear that no hold is in force yet. Showing it needs no new read beyond the path and the `started`/`defined` state the extension already reads.</advantage>
+      <drawback>There are two wordings and two looks to define, test, and describe in `USAGE.md`. A user who skims the page can still read the future form as a lock already in force, especially where it stands near the existing notice about another started mission holding this scope.</drawback>
+    </alternative>
+    <alternative id="Prospective directory with overlaps">
+      A defined mission shows the directory it will hold, worded apart from a hold in force as in the option above. It also names the other live missions it would hold against once started: those whose scope equals, contains, or lies under its own, read with `missions.py live &lt;path&gt;` (for example `Will hold gurita-vscode/ once started, against mission_x/`). A started mission shows its hold in force.
+      <advantage>Before starting, the user sees what starting the mission would block as well as which directory it locks. That is the practical point of knowing the hold early. The data comes from a query the bundled missions tool already offers.</advantage>
+      <drawback>Every redraw of a defined mission needs one more tool read, and every overlapping mission&apos;s state needs more text, so the statement grows and changes as other missions are defined or finished. It also does more than the question asks for, which is to say which directory a mission holds. How much room it gets depends on where the held directory is displayed, a separate question.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Action button names">
     <question>On a mission page of Gurita for VS Code the buttons under Actions are named `First run`, `Approve all standing recommendations and review again`, `Prepare tasks`, `Prepare and Execute tasks`, `Execute tasks`, and `Finish mission`, each with a description line to its right. They are to be reworded to be more intuitive and descriptive, with whatever longer explanation remains moved into the note beside the button. What does each of the six buttons read?</question>
