@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Status message lifetime">
-    <question>A mission page of Gurita for VS Code is to show, in its one status area, what the mission&apos;s last run did, such as `Answered: Data file format → CSV`. How long does such a message stand: until the mission&apos;s next run starts, until the user dismisses it, or for a fixed time, and is it still there after the mission&apos;s window is closed and opened again or the editor is restarted?</question>
-    <recommendation option="Until next run, session memory">It is the rule Auto-assign&apos;s result notice already follows, kept in memory by mission path until the mission&apos;s next run, so there is no new store to prune and nothing new for a user to learn, and a run that ends while its window is closed still shows its result when the window opens; a message stored across restarts could describe a state that work outside the extension has since changed.</recommendation>
-    <alternative id="Until next run, session memory">
-      The message stands until the mission&apos;s next run starts, which clears it. The extension host keeps it in memory by mission path for the extension&apos;s session and posts it with every page, so it is still there when the mission&apos;s window is closed and opened again, but a restart of the editor drops it.
-      <advantage>It follows the precedent the page already sets: Auto-assign&apos;s result notice is kept in memory by mission path (`autoAssignOutcomes` in `pane.ts`) for the extension&apos;s session until the mission&apos;s next Auto-assign run, so no new store and no new rule for users to learn, and a run that ends while its window is closed still shows its result when the window is opened.</advantage>
-      <drawback>A restart of the editor, or a window reload after a long unattended run, loses what that run did, while the page restored through the `WebviewPanelSerializer` gives no sign that a result was there.</drawback>
-    </alternative>
-    <alternative id="Until next run, kept across restart">
-      The message stands until the mission&apos;s next run starts, which clears it, and is written into the project&apos;s `workspaceState` by mission path, so it survives the window being closed and opened again and a restart of the editor, and is dropped once the mission is finished.
-      <advantage>What the last run did is always readable on the page until something new happens, including after the editor was restarted or reloaded following a long unattended run.</advantage>
-      <drawback>It adds a stored key beside the variant selections, picks, kept auto-assign results, and task sessions, which must be pruned for finished missions, and a message kept for days can describe a state that work outside the extension (a run in a terminal of its own, a pull, a branch switch) has since changed.</drawback>
-    </alternative>
-    <alternative id="Kept through next run">
-      The message stands while the mission&apos;s next run goes, beside the line naming that run, and is replaced only when that run ends with a result of its own; it is kept in the extension host&apos;s memory for the session, so it survives the window being closed and opened again but not a restart.
-      <advantage>The user can still read what the previous run did while deciding about, or watching, the one now going, and the status area never goes blank between two runs.</advantage>
-      <drawback>A run that ends reporting nothing, or one that stops, leaves the older message standing, where it reads as the outcome of the latest run, and the status area must hold two things at once while a run goes.</drawback>
-    </alternative>
-    <alternative id="Until dismissed">
-      The message carries a dismiss control and stands until the user dismisses it or the mission&apos;s next run starts, kept in the project&apos;s `workspaceState` so it survives the window being closed and opened again and a restart of the editor.
-      <advantage>No result is ever lost to a timer, a restart, or a window closed during the run: the user decides when they have read it.</advantage>
-      <drawback>It adds a control and a click to a page whose status area is meant to be the one standard path for telling the user things, and a user who never dismisses sees the message linger until the next run, with the same stored-key and staleness costs as any message kept across restarts.</drawback>
-    </alternative>
-    <alternative id="Fixed time">
-      The message stands for a fixed time after the run ends (on the order of 10 to 30 seconds) and then fades, held only by the page while it is shown; closing the window or restarting the editor drops it, as the time has usually run out by then anyway.
-      <advantage>The status area returns to a clean state by itself, like a transient toast, with nothing to store, prune, or dismiss.</advantage>
-      <drawback>Runs here are long and often unattended (a First run, a task run), so the run usually ends while the user is elsewhere and the message is gone before they look, and a timed fade is hard to read for a user who needs more time.</drawback>
-    </alternative>
-    <alternative id="Page memory only">
-      The message stands until the mission&apos;s next run starts and is held only by the mission&apos;s page, saved with the page&apos;s `setState`, so it lasts while the window stays open, even across a restart that restores the window, but is gone once the window is closed; a run ending while its window is closed leaves no message.
-      <advantage>It needs no store and no map in the extension host: the page alone owns the message, as it owns its question position today.</advantage>
-      <drawback>A run that ends while its window is closed, or whose window the user closes before reading, shows nothing at all, which is exactly when a user returning to the mission most needs to know what the run did.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Notices and status area">
     <question>A mission page of Gurita for VS Code is to get one status area as its standard path for telling the user things, in the place that today holds the line saying a run is going. The page shows two other kinds of message today: up to two notices beneath that line naming what would stop a run (the scope held by another started mission, an uncommitted change in the mission&apos;s documents), and Auto-assign&apos;s result notice beneath the Remaining tasks heading. Do these move into the status area, or does it hold only the run in progress and what the last run did?</question>
     <recommendation option="Run messages only">A stop notice is a standing condition cleared by a re-read and Auto-assign&apos;s notice is per-task detail beside the rows it explains, so neither fits an area whose entries are a run&apos;s events with one lifetime; keeping both out leaves the status area one short line that is easy to spot, and no behaviour `USAGE.md` describes for them changes.</recommendation>
