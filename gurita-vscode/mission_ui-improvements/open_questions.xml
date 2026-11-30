@@ -1,1 +1,122 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Advantage and drawback form">
+    <question>On a question card of Gurita for VS Code, each alternative&apos;s advantages and drawbacks are one bulleted list in the document&apos;s order, every item opening with the literal `Advantage: ` or `Drawback: ` and all of them drawn alike. They are to be highlighted or formatted for easy reading. What form does that take: the one list kept in its order with each item&apos;s kind marked by colour, a label, or an icon, or the items regrouped into an advantages group and a drawbacks group, stacked or side by side?</question>
+  </open-question>
+  <open-question id="Alternative list layout">
+    <question>On a question card of Gurita for VS Code every alternative is drawn in full, one beneath another in the document&apos;s order: its head line, its text, and its advantages and drawbacks. The whole alternative section is to be improved for quick readability, beyond formatting the advantages and drawbacks and marking the recommended alternative. Does every alternative stay drawn in full, or are the alternatives folded to their head lines and opened on demand, and if folded, which ones start open?</question>
+  </open-question>
+  <open-question id="New mission window trigger">
+    <question>Gurita for VS Code opens a mission&apos;s window by itself only after a Define mission run, by comparing the live missions before the run with those after its terminal closes. It is to open the window once a new mission&apos;s creation is detected, a mission a New mission conversation defines on approval included; that conversation&apos;s terminal can stay open long after the mission is defined. Which new missions open a window by themselves, and when: only those a run of the extension defines or any mission that appears in the project (made in a terminal outside the extension, or arriving with a pull or a branch switch), and as soon as the mission appears or once the defining run&apos;s terminal closes?</question>
+  </open-question>
+  <open-question id="Chain retry form">
+    <question>The runner of Gurita for VS Code is to retry once, automatically, any headless chain line that stops, where today a stop line or a print holding no fixed line ends the chain. The task run&apos;s one existing retry resumes, headless, a task session that ended on no fixed line. In what form is a chain line retried: the same line run again in a fresh session, or the stopped session resumed with a prompt to go on?</question>
+  </open-question>
+  <open-question id="Gap-checked chain lines">
+    <question>The runner of Gurita for VS Code is to check a headless chain line that reports success for gaps, such as `provide-alternatives-to-all-open-questions` printing `Alternatives embedded.` while leaving some questions without alternatives. Which lines are checked, and what counts as a gap for each: the alternatives pass alone, or also others, such as the answer sweep leaving a question that carries a recommendation unanswered, and is a no-op line that leaves the same gap, such as `No alternatives embedded — every dispatched question was skipped.`, checked as well?</question>
+  </open-question>
+  <open-question id="Gap check home">
+    <question>The runner of Gurita for VS Code is to find the gaps a headless chain line leaves behind while reporting success, such as the alternatives pass leaving some questions without alternatives, which the skill today lists as an advisory beneath its success line `Alternatives embedded.`. Where is a gap found: by the runner reading the mission&apos;s documents after the line ends, by the runner reading the advisory the skill already prints, or by the plugin&apos;s skill reporting a partial pass on a fixed line of its own, which changes `core/` and `tests/fixed_console_lines.tsv`?</question>
+  </open-question>
+  <open-question id="Gap left after retry">
+    <question>The runner of Gurita for VS Code is to retry a headless chain line once when the line reports success but leaves a gap, such as the alternatives pass leaving some questions without alternatives. When the retry ends and the gap still stands, does the chain stop there as it does on a stop line, or go on to its next line with the gap reported?</question>
+  </open-question>
+  <open-question id="Partly run First run">
+    <question>Gurita for VS Code is to offer the `First run` action only while no First run was made for the mission before. `First run` is a chain of four lines: the starting state, the review, the alternatives pass, and the interactive recommendation pass. Does a First run that stopped partway count as made, so that the action is gone and the rest is left to `Approve all standing recommendations and review again`, or is `First run` offered again until one ran all its lines?</question>
+  </open-question>
+  <open-question id="Held directory display place">
+    <question>A mission of Gurita holds its scope, the directory its `mission_&lt;slug&gt;/` directory stands in, from the time it is started until it is finished, against every other mission whose scope equals, contains, or lies under it. Gurita for VS Code is to make a mission say which directory it holds; today a mission page only shows a notice while another started mission holds its scope, and the mission&apos;s own path stands in its side-bar row&apos;s hover text. Where is the held directory stated: on the mission page, and in which part of it, on the side-bar row, or also by the plugin itself in what it prints or writes for a mission?</question>
+  </open-question>
+  <open-question id="Held directory before start">
+    <question>Gurita for VS Code is to make a mission say which directory it holds. A mission holds its scope only once started, that is once tasks were entered in its task list; a mission that is only defined holds nothing yet. What does a mission that is defined and not yet started show: nothing, or the directory it will hold once started, worded apart from a hold in force?</question>
+  </open-question>
+  <open-question id="Action button names">
+    <question>On a mission page of Gurita for VS Code the buttons under Actions are named `First run`, `Approve all standing recommendations and review again`, `Prepare tasks`, `Prepare and Execute tasks`, `Execute tasks`, and `Finish mission`, each with a description line to its right. They are to be reworded to be more intuitive and descriptive, with whatever longer explanation remains moved into the note beside the button. What does each of the six buttons read?</question>
+  </open-question>
+  <open-question id="Mission-wide action rows">
+    <question>On a mission page of Gurita for VS Code the buttons under Actions are to follow one design, a button with an explanation note per row. Beneath the Actions list stand four more buttons: `Pause execution` in a row of its own with a fixed explanation, and `New task`, `Ask in mission context`, and `Auto-assign` side by side in one row with no note. Do these four join the design, each in a row of its own with a note, or stay as they are?</question>
+  </open-question>
+  <open-question id="Reworded name carrier">
+    <question>On a mission page of Gurita for VS Code an action&apos;s button reads the name of its recipe, the `###` heading in `gurita-vscode/shipped_recipes.md`, and that name also keys the user&apos;s stored variants in `~/.gurita/variants.json`, picked defaults, and remembered variant selections, and names the recipe in the Settings window and in a run&apos;s terminal. The buttons are to be reworded. Are they reworded by renaming the shipped recipes, and what then happens to the state a user stored under the old names, or by a button label of its own that leaves each recipe&apos;s name unchanged?</question>
+  </open-question>
+  <open-question id="First round evidence">
+    <question>Gurita for VS Code fills the workflow diagram&apos;s `first review round` block while a question lacks alternatives or a pick and git holds at most one `Requirements-review:` commit for the mission, and the `additional review round` block from the second such commit on. A review pass that changes nothing leaves no commit, and during a second round the first block stays filled until that round&apos;s review commit lands, so the diagram shows the first round while an additional one is in progress. By what evidence is a mission&apos;s first review round told to be behind it: the first review commit, another commit of the first chain such as `Starting-state:`, alternatives or picks standing in the question document, or a record the extension keeps of the runs it started?</question>
+  </open-question>
+  <open-question id="Step for late questions">
+    <question>Gurita for VS Code chooses the workflow diagram&apos;s step from the mission&apos;s documents, an open question outranking a remaining task: whenever a question lacks alternatives or a pick the diagram fills a review round, on a started mission whose tasks were derived or partly completed too, and the `follow up tasks` block is never filled. The wrong step choices are to be evaluated and fixed. Which step does a started mission show while a question is open: a review round as today, or the step its tasks put it at, with the open question shown some other way?</question>
+  </open-question>
+  <open-question id="Alphabetical order scope">
+    <question>The Settings window of Gurita for VS Code lists under Variants every recipe in the order the mission pages list them (the shipped file&apos;s order, then the project&apos;s, the user&apos;s own, and the stored ones), each with its variants. Variants is to be ordered alphabetically. What is ordered alphabetically: the recipes, the variants within each recipe, or both, and do the groups (shipped, project, own, stored) still come one after another?</question>
+  </open-question>
+  <open-question id="Pick block fate">
+    <question>On a question card of Gurita for VS Code the recommendation stands in a block of its own between the question text and the alternatives, reading `Pick: &lt;id&gt;` with the pick&apos;s rationale, or `No pick yet`. The recommended alternative is to carry a badge in the alternatives list and be listed first. What becomes of the separate pick block: does it stay as it is, shrink to the rationale alone, or go, with the rationale drawn inside the recommended alternative and `No pick yet` shown some other way?</question>
+  </open-question>
+  <open-question id="Question area height bound">
+    <question>On a question card of Gurita for VS Code the question text stands in an area of one fixed height, 9em, which scrolls when the text is longer. The height is to become the smallest one that holds every open question of the mission, so that the cards keep one height while stepping through them. Is that height capped, the area scrolling for a question longer than the cap, or does it always grow to hold the longest open question in full?</question>
+  </open-question>
+  <open-question id="Status area run results">
+    <question>A mission page of Gurita for VS Code is to say what a run just did in one status area, the place that today holds only the line saying the mission waits for its run&apos;s terminal to close, starting with what was just answered (e.g. `Answered: Data file format → CSV`). Beyond answered questions, which results of a run does the status area report in this mission: questions a review raised or removed, alternatives and recommendations embedded, tasks derived, tasks completed, a chain that stopped and the line it stopped on, or none of these yet?</question>
+  </open-question>
+  <open-question id="Answered line source">
+    <question>A mission page of Gurita for VS Code is to say what a run just answered, as in `Answered: Data file format → CSV`: the question&apos;s Short Title and a short form of its answer. An answered question leaves `open_questions.xml`, and its commit, `Recommendation-answer: &lt;Short Title&gt;`, `Alternative-answer: &lt;Short Title&gt;`, or `Manual-answer: &lt;Short Title&gt;`, carries the recorded decision as its body, which opens with the taken alternative&apos;s id for the first two and is free text for a typed answer. From what does the page read the question and the short form of its answer: the question document as the extension read it before the run compared with after, the answer commits the run made, or a new record the plugin&apos;s answer skills write?</question>
+  </open-question>
+  <open-question id="Status message lifetime">
+    <question>A mission page of Gurita for VS Code is to show, in its one status area, what the mission&apos;s last run did, such as `Answered: Data file format → CSV`. How long does such a message stand: until the mission&apos;s next run starts, until the user dismisses it, or for a fixed time, and is it still there after the mission&apos;s window is closed and opened again or the editor is restarted?</question>
+  </open-question>
+  <open-question id="Notices and status area">
+    <question>A mission page of Gurita for VS Code is to get one status area as its standard path for telling the user things, in the place that today holds the line saying a run is going. The page shows two other kinds of message today: up to two notices beneath that line naming what would stop a run (the scope held by another started mission, an uncommitted change in the mission&apos;s documents), and Auto-assign&apos;s result notice beneath the Remaining tasks heading. Do these move into the status area, or does it hold only the run in progress and what the last run did?</question>
+  </open-question>
+  <open-question id="Status area placement">
+    <question>A mission page of Gurita for VS Code stacks its title, the workflow diagram, a centred italic line saying a run is going, the notices, the Actions list, and the two panes, and the page scrolls. That line&apos;s place is to become the page&apos;s one status area and to be made easier to spot. Where does the status area stand, and does it stay in view while the page scrolls: where the line stands today beneath the diagram, at the top of the page, or pinned to an edge of the window?</question>
+  </open-question>
+  <open-question id="Skipped optional steps">
+    <question>The workflow diagram of Gurita for VS Code is to show the steps already passed, for example muted with a check. Two of its seven blocks are optional, `additional review round` and `follow up tasks`, and `define` and `follow up tasks` are never the chosen step. How is an optional block drawn once the mission is past it without having run it: with the check of a passed step, as skipped, or as a step still to come is drawn?</question>
+  </open-question>
+  <open-question id="Task run status line">
+    <question>While a run goes, the status area of a mission page of Gurita for VS Code is to name the run: its recipe, its variant, and the time elapsed. The task run is not a chain of one variant: the extension composes it from each remaining task&apos;s own assignment, and `Prepare and Execute tasks` runs a chain, then Auto-assign, then the task run, each a runner process of its own. What does the status area name while a task run goes: the recipe and the time since the run&apos;s start only, or also the task in flight with its place among the tasks and its own elapsed time?</question>
+  </open-question>
+  <open-question id="Run-end notification condition">
+    <question>Gurita for VS Code is to show a notification when a mission&apos;s run ends, saying whether it finished or stopped and offering an `Open mission` action, at least while the mission&apos;s window is not the active editor. Is the notification shown for every run&apos;s end, or only while the mission&apos;s window is not the active editor or the VS Code window is not focused?</question>
+  </open-question>
+  <open-question id="Stopped run notice moment">
+    <question>Gurita for VS Code is to notify when a run ends, saying whether it finished or stopped. The extension learns that a run ended only when its terminal closes, and a run that stopped keeps its terminal open until a key is pressed in it, as does a finished run while the setting `gurita.autoCloseFinishedRuns` is off. When is the notification shown for such a run: at the moment the runner&apos;s work ends, which needs a signal from the runner before its terminal closes, or only once the terminal is closed?</question>
+  </open-question>
+  <open-question id="Notified run kinds">
+    <question>Gurita for VS Code is to notify when a run ends, saying whether it finished or stopped, with an `Open mission` action. The extension starts several kinds of run: a recipe&apos;s chain, the task run, Auto-assign, the runs a question card&apos;s buttons start (a typed answer, an answer with an alternative, a discussion), the conversations New task and Ask in mission context, and the New mission and Define mission runs, which belong to no mission. Which kinds end with a notification?</question>
+  </open-question>
+  <open-question id="Untimed tasks in total">
+    <question>The Tasks pane of Gurita for VS Code is to open on a progress summary such as `3 of 11 done · 1h 42m spent`, the time summed from the completed tasks&apos; `Gurita-Duration:` commit trailers. A completed task whose commit carries no such trailer, for example one made outside the extension&apos;s task run, has no time. How does the summary read when some or all completed tasks carry no time: the sum of the timed ones as if complete, the sum marked as partial, or no time at all?</question>
+  </open-question>
+  <open-question id="Mission row compact form">
+    <question>In the side-bar view of Gurita for VS Code a mission row is a native tree row: one icon, which spins while the mission&apos;s run goes, the title as its label, and a description such as `Derive tasks · 3 questions · 2 tasks`, which a side bar of normal width cuts off. The row is to fit that width, by a compact description or by moving the step into a per-step icon, and is also to show when the mission waits on the user apart from when it is idle. With one icon and one description per row, where does each of the step, the two counts, the running state, and the waiting state go?</question>
+  </open-question>
+  <open-question id="Starting row description form">
+    <question>In the side-bar view of Gurita for VS Code each of the two rows that start a mission shows its selected variant&apos;s harness, model, and effort as its description, such as `Claude Code · sonnet · medium`, which a side bar of normal width cuts off. The description is to fit that width. What compact form does it take: shortened names for all three, fewer of the three with the rest in the hover text, or no description at all?</question>
+  </open-question>
+  <open-question id="Waiting-on-user conditions">
+    <question>In the side-bar view of Gurita for VS Code a mission row is to show when the mission waits on the user (e.g. picks to approve, a stopped run) apart from when it is merely idle, and the activity-bar entry is to carry a badge counting the missions that wait. Every mission with no run going needs a click for its next step. Which states count as waiting on the user and which as merely idle: recommendations standing to be approved, questions lacking a recommendation, tasks derived and not yet run, a run that stopped, and a mission ready to finish?</question>
+  </open-question>
+  <open-question id="Stopped run waiting span">
+    <question>In the side-bar view of Gurita for VS Code a mission whose run stopped is to show as waiting on the user and to count in the activity-bar badge. The extension holds a run only in memory until its terminal closes and keeps no record of how a run ended. Until when does a mission count as waiting because its run stopped: until the stopped run&apos;s terminal is closed, until the mission&apos;s window is next shown, or until the next run is started for it, and does the state outlive a restart of the editor?</question>
+  </open-question>
+  <open-question id="Settings collapse memory">
+    <question>The Settings window of Gurita for VS Code is to get collapsible sections, with Variants collapsed per recipe by default. When the user expands or collapses a section or a recipe, is that state remembered the next time the window opens, or does every opening start from the defaults?</question>
+  </open-question>
+  <open-question id="Variants filter result">
+    <question>The Settings window of Gurita for VS Code is to get a filter box over Variants, filtering by recipe name, harness, or model, in a list whose recipes are collapsed by default. When the typed text matches the harness or model of some variants of a recipe, what does the list show: only the matching variants, or every variant of a recipe holding a match, and are the recipes shown expanded while the filter holds text?</question>
+  </open-question>
+  <open-question id="Install wording beside Update">
+    <question>In the Settings window of Gurita for VS Code a harness row offers `Install` and `Update`, and Claude Code is offered `Install` beside `Update` while any of its three scopes holds no copy of the plugin, on a harness whose every check passes too. `Install` is to be worded for what it does when it stands beside `Update`. What does the control read there?</question>
+  </open-question>
+  <open-question id="Dimmed block editing">
+    <question>In the Settings window of Gurita for VS Code the models and efforts block of a harness whose CLI is not found is to be drawn dimmed, with one line saying why. Can the user still add and remove models and efforts in a dimmed block, or is it read-only until the harness can be used?</question>
+  </open-question>
+  <open-question id="Dimming extent">
+    <question>The Settings window of Gurita for VS Code is to dim what cannot be used, the stated case being the models and efforts block of a harness whose CLI is not found. What else counts as unusable and is dimmed: a harness the user disabled, a harness whose plugin copy is missing or outdated, a variant whose lines run an unusable harness, and such a variant&apos;s action button on a mission page, or the stated case alone?</question>
+  </open-question>
+  <open-question id="Primary among step recipes">
+    <question>A mission page of Gurita for VS Code is to draw the action of the step to run next as its primary button and the others as secondary. A step can list several actions: `Prepare tasks` and `Prepare and Execute tasks` both declare the step `derive tasks`, a project&apos;s or a user&apos;s own recipe can declare any step, and a recipe declaring none is listed at every step. Which button is primary when the step lists several actions, and is any primary when no step could be chosen?</question>
+  </open-question>
+  <open-question id="Hierarchy without a step">
+    <question>Gurita for VS Code is to give its push buttons a hierarchy: the action of the step to run next primary, the others secondary, and the destructive ones (`Delete`, `Remove`, `Reset`) styled apart. Many buttons stand where no step decides: a question card&apos;s answer and discussion buttons, the Tasks pane&apos;s controls, and the Settings window&apos;s `Duplicate`, `Rename`, `Make default`, `Install`, `Update`, and add controls. Are all of these secondary, or does any of them count as primary, such as the answer button of the recommended alternative?</question>
+  </open-question>
+</open-questions>
