@@ -112,14 +112,19 @@ above the mission rows.
   **Define mission**, then the scope in VS Code's own input box, as a mission page's buttons ask
   for theirs, and starts the run, which belongs to no mission, at the project root. **Cancel** or
   closing the panel's tab, like Escape in the box, starts nothing.
-- When a **Define mission** run's terminal closes, the live missions are re-read, and the window
-  of the mission the run defined, the one that re-read lists beyond the missions live when the run
-  started, opens by itself, as a click on its new row would open it. A run that defined no mission
-  opens nothing, and so does a re-read that fails.
-- A **New mission** run opens no window by itself, also when its conversation defined a mission:
-  the automatic opening is a **Define mission** run's alone. The mission's row appears through the
-  re-reads made anyway, the one that follows the burst of file changes the definition makes or
-  the one made once the run's terminal closes, and a click on that row opens its window.
+- Both rows open the window of the mission their run defines by itself, as a click on its new row
+  would open it. Each run notes the live missions when it starts, and the window opens on the first
+  full re-read, made while the run's terminal is still open, that lists a live mission the run did
+  not find at its start: the re-read the file and git watchers make as the definition's
+  `requirements.md` appears or its commit lands. A **New mission** conversation's mission therefore
+  opens as soon as the conversation defines it on your approval, and a **Define mission** run's as
+  soon as its definition lands, before its terminal closes. The window opens once: closed, it is not opened again by a later
+  re-read. A run that defined no mission opens nothing, and so does a re-read that fails; a re-read
+  still under way when the terminal closes counts as made while it was open, so the re-read that
+  replaces it opens the window.
+- A mission made in a terminal outside the extension, or arriving with a pull or a branch switch,
+  never opens a window by itself: its row appears through the next re-read, and a click on that
+  row opens its window.
 - An inline icon action on the row, **Choose Variant**, also offered in the row's context menu,
   opens a QuickPick of the recipe's variants, each by its name with its harness, model, and effort
   beside it in full, as the hover text names them, and the one selected marked. Picking one changes the remembered selection, kept once
@@ -283,9 +288,10 @@ with its title and described by its path, and opens the picked one's window, or 
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
 is no other entry point: there is no status bar item or keybinding, and the one window that opens
-by itself is the window of the mission a **Define mission** run defined, once its terminal closes;
-the mission a **New mission** conversation defines on approval gets its row through the next
-re-read and its window with a click on that row. The windows survive a
+by itself is the window of the mission a **New mission** conversation or a **Define mission** run
+defined, on the first re-read that lists it while that run's terminal is open (see The rows that
+start a mission above); a mission made any other way gets its row through the next re-read and
+its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
 and tab position it held, its page redrawn from a fresh read of the live missions and its
 question view where you left it, and a window that comes back for a mission whose window is
@@ -2599,8 +2605,8 @@ Desktop's own settings.
 
 The send is fire-and-forget: no run is tracked for the session Claude Desktop opens. A variant of
 one line holds no run at all: the mission's page keeps its action buttons enabled, a second click
-sends the action again, the live missions are not re-read for it, and a **Define mission** row's
-send opens no window by itself, since no terminal closes. A click is still refused, as any is,
+sends the action again, the live missions are not re-read for it, and a **New mission** or
+**Define mission** row's send opens no window by itself, since no terminal of its run is open. A click is still refused, as any is,
 while a terminal run of that mission is going. After a send that went out VS Code shows nothing;
 Claude Desktop coming to the front is the sign. A failed send is told only from the outcome of the
 `open` call itself, with no check made beforehand, in one error notification,

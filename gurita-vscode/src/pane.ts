@@ -221,9 +221,12 @@
 // between editors, read from the panel's view-state change, that run's terminal is brought
 // forward without taking the focus, and the `Show terminal` control of the page's status area
 // brings it forward on a click, the focus going to it. When a run's terminal
-// closes the live missions are re-read and the fresh parse posted to every shown window; when the
-// run was a Define mission run and that re-read lists a mission the live read did not list when the
-// run started, the window of that mission opens by itself, as a click on its row would open it.
+// closes the live missions are re-read and the fresh parse posted to every shown window. While the
+// terminal of a New mission or Define mission run is open, the first full re-read that lists a
+// mission the live read did not list when the run started, the one the file or git watcher prompts
+// as the definition lands, opens that mission's window by itself, as a click on its row would open
+// it; a re-read started once the terminal closed opens nothing for the run, unless it is the one
+// kept in place of a re-read still under way at the close.
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
@@ -665,10 +668,21 @@ const readListeners: (() => void)[] = [];
 const startingListeners: (() => void)[] = [];
 
 /**
- * The paths each Define mission run whose terminal has closed found live when it started, waiting
- * for the next full re-read to keep, which opens the window of every mission it lists beyond them.
+ * One run of the two defining rows, New mission's or Define mission's: the paths of the live
+ * missions it found when it started, each mission whose window it opened since added, and whether
+ * its terminal closed while a full re-read started before the close was still under way.
  */
-const closedDefines: ReadonlySet<string>[] = [];
+interface DefiningRun {
+  found: Set<string>;
+  closing: boolean;
+}
+
+/**
+ * The defining runs whose terminal is open, or closed while a full re-read started before the close
+ * was under way, which the next full re-read kept stands in for: every full re-read the session
+ * keeps opens the window of each live mission it lists that one of them did not find.
+ */
+const definingRuns = new Set<DefiningRun>();
 
 /** What the side-bar view's mission-starting rows and bootstrap offer row last drew, which a row's click runs. */
 let drawnOffers: Record<MissionButton, StartingOffer> | undefined;
@@ -1429,10 +1443,12 @@ function liveSelections(context: vscode.ExtensionContext, live: readonly LiveMis
  * and what the remaining tasks' assignments are read against, keeps the fresh parse, or the failure state the live read gives, and
  * posts it to every mission window while it is shown, each its own mission's page, the notice that
  * its mission is no longer live, or the failure state. Only the latest re-read started keeps and
- * posts its answer.
+ * posts its answer, opening first the window of each live mission a defining run waiting when it
+ * started did not find.
  */
 async function answer(context: vscode.ExtensionContext): Promise<void> {
   const sequence = ++reads;
+  const defining = [...definingRuns];
   let defined: string[] = [];
   try {
     const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -1451,7 +1467,8 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       if (sequence !== reads || queue === undefined) {
         return;
       }
-      defined = definedMissions(read.missions, closedDefines.splice(0));
+      defined = definedMissions(read.missions, defining.filter((run) => definingRuns.has(run)));
+      dropClosedDefiningRuns();
       watch(read.root);
       current = {
         root: read.root,
@@ -1467,7 +1484,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       failure = undefined;
       retitleWindows(read.missions);
     } else {
-      closedDefines.length = 0;
+      dropClosedDefiningRuns();
       current = undefined;
       failure = read.cause;
     }
@@ -1485,12 +1502,40 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
 }
 
 /**
- * The paths of the live missions `live` that a Define mission run whose terminal closed did not find
- * live when it started, each listed once in the order printed, out of what each such run found,
- * `before`: none when no such run is waiting or none of them defined a mission.
+ * The paths of the live missions `live` that one of the defining runs `runs` did not find, each
+ * listed once in the order printed and added to what every such run found, so each mission's window
+ * opens once: none when no defining run is waiting or none of them made a mission.
  */
-function definedMissions(live: readonly LiveMission[], before: readonly ReadonlySet<string>[]): string[] {
-  return live.map((mission) => mission.path).filter((path) => before.some((found) => !found.has(path)));
+function definedMissions(live: readonly LiveMission[], runs: readonly DefiningRun[]): string[] {
+  const defined = live.map((mission) => mission.path).filter((path) => runs.some((run) => !run.found.has(path)));
+  for (const run of runs) {
+    for (const path of defined) {
+      run.found.add(path);
+    }
+  }
+  return defined;
+}
+
+/** Drops every defining run whose terminal closed, once the full re-read that stood in for its last has settled. */
+function dropClosedDefiningRuns(): void {
+  for (const run of [...definingRuns]) {
+    if (run.closing) {
+      definingRuns.delete(run);
+    }
+  }
+}
+
+/**
+ * Ends the defining run `run` at its terminal's close: dropped at once when no full re-read is under
+ * way, and otherwise kept for the next full re-read the session keeps, which stands in for the one
+ * started while the terminal was open.
+ */
+function closeDefiningRun(run: DefiningRun): void {
+  if (reads === settled) {
+    definingRuns.delete(run);
+  } else {
+    run.closing = true;
+  }
 }
 
 /**
@@ -2758,10 +2803,12 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
  * typed into the input panel, and for Define mission then the scope, typed into an input box, and
  * for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed or a box dismissed with
- * Escape starts nothing. A Define mission run started while a successful live read stands notes the
- * missions that read lists, and once its terminal closes, the next full re-read the session keeps
- * opens the window of each live mission it lists beyond them, the one the run defined; a run that
- * defined none, or a re-read that fails, opens nothing.
+ * Escape starts nothing. A New mission or Define mission run started in a terminal while a
+ * successful live read stands notes the missions that read lists, and every full re-read the session
+ * keeps while its terminal is open opens the window of each live mission it lists beyond them, once,
+ * the one the run defined; a run that defined none, a re-read that fails, and a re-read started
+ * once the terminal closed open nothing, unless it is the one kept in place of a re-read still under
+ * way at the close.
  */
 export async function runStartingRow(context: vscode.ExtensionContext, button: MissionButton): Promise<void> {
   const spec = MISSION_BUTTONS[button];
@@ -2779,8 +2826,12 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
     return;
   }
   const root = await startingRoot();
-  const before = button === 'defineMission' && current !== undefined ? new Set(current.live.map((mission) => mission.path)) : undefined;
-  await startAction(context, root, undefined, offer.recipe, variant.lines, typed, before === undefined ? undefined : () => void closedDefines.push(before));
+  const defining: DefiningRun | undefined =
+    button !== 'bootstrap' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
+  const started = await startAction(context, root, undefined, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
+  if (defining !== undefined && started) {
+    definingRuns.add(defining);
+  }
 }
 
 /**

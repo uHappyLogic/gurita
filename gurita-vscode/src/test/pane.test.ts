@@ -470,6 +470,25 @@ function closeWindow(mission: string): void {
   dispose();
 }
 
+/** The terminal names of the runs the two mission-starting rows start, New mission's and Define mission's. */
+const STARTING_TERMINALS = new Set(['Gurita: discuss-mission-goal', 'Gurita: define-mission-goal']);
+
+/**
+ * Closes, as the editor does, the terminal of every New mission and Define mission run started so
+ * far, so no defining run a test started outlives it and opens a later test's mission window by
+ * itself. With no run listener registered yet, one that calls nothing at a run's end is registered.
+ */
+function closeStartingRuns(): void {
+  if (closeListeners.length === 0) {
+    runs.registerRuns(context, { started: () => {}, ended: () => {} });
+  }
+  for (const terminal of created.filter((each) => STARTING_TERMINALS.has(each.name))) {
+    for (const listener of [...closeListeners]) {
+      listener(terminal);
+    }
+  }
+}
+
 /** The messages only the Settings window's page posts: its check-again control and its edits. */
 const SETTINGS_MESSAGES = new Set([
   'checkHarnesses',
@@ -1383,6 +1402,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     }
     assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), ['Gurita: discuss-mission-goal']);
     assert.match(created[created.length - 1].args.join(' '), /^\S+ chain --close-when-finished -- agy /);
+    closeStartingRuns();
 
     from = posted.length;
     send({ type: 'setHarnessEnabled', harness: 'agy', enabled: false });
@@ -1681,6 +1701,7 @@ test('the settings view lists every recipe with its variants and carries out eac
     assert.deepStrictEqual(variantRows(recipes)[3], ['discuss-mission-goal', true, ['default (shipped) *'], ['default (own)']]);
     assert.deepStrictEqual(stored().defaults, [{ recipe: 'Review requirements', name: 'Antigravity', origin: 'shipped' }], 'deleting the picked default drops its pick');
     assert.match(await discussGoal(), / chain --close-when-finished -- agy /, 'the button falls back to the first listed variant');
+    closeStartingRuns();
 
     // A dismissed box, a message naming no listed variant, or no variant in form writes and posts nothing.
     const before = fs.readFileSync(store, 'utf8');
@@ -5161,6 +5182,7 @@ test('the answer text, the goal, and the issue description are asked for in one 
     run = await ask(defineMission, [CANCEL_PANEL, 'pkg']);
     assert.deepStrictEqual(run.boxes, [], 'a goal panel cancelled asks for no scope');
     assert.strictEqual(run.terminal, undefined);
+    closeStartingRuns();
 
     // The discussion note stays in an input box, and opens no panel.
     run = await ask(() => send({ type: 'questionButton', button: 'discussQuestion', mission: NOTED, question: 'Pane Layout', variant: 'default' }), ['A note']);
@@ -5205,11 +5227,19 @@ test('the answer text, the goal, and the issue description are asked for in one 
   }
 });
 
-/** Missions no earlier test holds: one live before any Define mission run, and the one such a run defines. */
+/**
+ * Missions no earlier test holds: one live before any defining run, the one a Define mission run
+ * defines, the one a New mission conversation defines, one made with no defining run going, one made
+ * once a defining run's terminal closed, and one listed first by a re-read under way at a close.
+ */
 const BEFORE_DEFINE = 'pkg/mission_before_define/';
 const DEFINED = 'pkg/mission_defined/';
+const CONVERSED = 'pkg/mission_conversed/';
+const OUTSIDE = 'pkg/mission_outside/';
+const AFTER_CLOSE = 'pkg/mission_after_close/';
+const RACED = 'pkg/mission_raced/';
 
-test("a Define mission run's terminal closing opens the window of the one mission the re-read lists beyond those live when the run started, and nothing when the run defined none", async () => {
+test("the window of a mission a New mission or Define mission run made opens on the first full re-read listing it while the run's terminal is open, once, and no other mission's window opens by itself", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
@@ -5229,51 +5259,106 @@ test("a Define mission run's terminal closing opens the window of the one missio
 
     /** The mission windows the extension created beyond its first `from`. */
     const missionPanelsFrom = (from: number) => panels.slice(from).filter((each) => each.viewType === pane.MISSION_VIEW_TYPE);
-    /** Starts a Define mission run, with a goal and a scope typed, and returns its terminal. */
-    const define = async (): Promise<StubTerminal> => {
+    /** Runs the starting row `button`, typing the goal and, for Define mission, the scope, and returns its terminal. */
+    const start = async (button: 'discussGoal' | 'defineMission'): Promise<StubTerminal> => {
       const count = created.length;
       typedValues.length = 0;
-      typedValues.push('Define one more.', 'pkg');
-      void pane.runStartingRow(context, 'defineMission');
+      typedValues.push(...(button === 'defineMission' ? ['Define one more.', 'pkg'] : ['Talk one through.']));
+      void pane.runStartingRow(context, button);
       for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       typedValues.length = 0;
-      assert.strictEqual(created.length, count + 1, 'the Define mission row starts one run');
+      assert.strictEqual(created.length, count + 1, 'the row starts one run');
       return created[created.length - 1];
     };
-    /** Closes `terminal` as the editor does, and waits until the re-read it starts has posted the window of `BEFORE_DEFINE` its page. */
-    const closeAndReread = async (terminal: StubTerminal): Promise<void> => {
-      const from = windowOf.get(BEFORE_DEFINE)?.posts.length ?? 0;
+    /** Makes the mission `mission` titled `title` and commits its definition, as a defining run does. */
+    const make = (mission: string, title: string): void => {
+      fs.mkdirSync(path.join(root, mission), { recursive: true });
+      fs.writeFileSync(path.join(root, mission, 'requirements.md'), `# ${title}\n\n## Goal\n\nA goal.\n`);
+      fs.writeFileSync(path.join(root, mission, 'open_questions.xml'), '<open-questions/>\n');
+      fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), '# TASKS TODO\n');
+      git(root, 'add', '.');
+      git(root, 'commit', '-q', '-m', `Mission-definition: ${mission}`);
+    };
+    /** Closes `terminal` as the editor does. */
+    const closeTerminalOf = (terminal: StubTerminal): void => {
       for (const listener of [...closeListeners]) {
         listener(terminal);
       }
+    };
+    /** Closes `terminal` and waits until the re-read it starts has posted the window of `BEFORE_DEFINE` its page. */
+    const closeAndReread = async (terminal: StubTerminal): Promise<void> => {
+      const from = windowOf.get(BEFORE_DEFINE)?.posts.length ?? 0;
+      closeTerminalOf(terminal);
       await windowPosted(BEFORE_DEFINE, 'page', from);
     };
 
-    // A run that defines a mission: its window opens by itself once the terminal closes, and not before.
-    let terminal = await define();
-    fs.mkdirSync(path.join(root, DEFINED), { recursive: true });
-    fs.writeFileSync(path.join(root, DEFINED, 'requirements.md'), '# Defined mission\n\n## Goal\n\nDefine one more.\n');
-    fs.writeFileSync(path.join(root, DEFINED, 'open_questions.xml'), '<open-questions/>\n');
-    fs.writeFileSync(path.join(root, DEFINED, 'TASKS_TODO.md'), '# TASKS TODO\n');
-    git(root, 'add', '.');
-    git(root, 'commit', '-q', '-m', `Mission-definition: ${DEFINED}`);
-    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
-    assert.ok(!pane.openMissionWindows().includes(DEFINED), 'a re-read while the run is going opens nothing');
+    // A Define mission run: its mission's window opens on the first re-read listing it, the terminal still open.
+    let terminal = await start('defineMission');
     let panelCount = panels.length;
-    await closeAndReread(terminal);
-    const opened = missionPanelsFrom(panelCount);
-    assert.strictEqual(opened.length, 1, 'one mission window opens');
+    make(DEFINED, 'Defined mission');
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
+    let opened = missionPanelsFrom(panelCount);
+    assert.strictEqual(opened.length, 1, 'one mission window opens while the run goes');
     assert.strictEqual(opened[0].title, 'Defined mission', "titled with the new mission's title");
     assert.ok(pane.openMissionWindows().includes(DEFINED), 'and it is the window of the mission the run defined');
     assert.ok(opened[0].active, 'as the active editor');
-
-    // A run that defines no mission opens nothing.
-    terminal = await define();
+    // Once only: a window closed is not opened again by a later re-read, while the run goes or at its close.
+    const dispose = opened[0].dispose;
+    assert.ok(dispose !== undefined);
+    opened[0].dispose = undefined;
+    opened[0].receive = undefined;
+    dispose();
+    assert.ok(!pane.openMissionWindows().includes(DEFINED), 'the window is closed');
     panelCount = panels.length;
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
+    await closeAndReread(terminal);
+    assert.deepStrictEqual(missionPanelsFrom(panelCount), [], 'the window opens once');
+
+    // A New mission conversation that defines its mission opens its window the same way.
+    terminal = await start('discussGoal');
+    panelCount = panels.length;
+    make(CONVERSED, 'Conversed mission');
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
+    opened = missionPanelsFrom(panelCount);
+    assert.strictEqual(opened.length, 1, "a New mission conversation's mission opens its window while the conversation goes");
+    assert.strictEqual(opened[0].title, 'Conversed mission');
+    assert.ok(pane.openMissionWindows().includes(CONVERSED));
+    await closeAndReread(terminal);
+
+    // A mission no defining run made opens nothing: one made with no run going, and one made once a run's terminal closed.
+    panelCount = panels.length;
+    make(OUTSIDE, 'Outside mission');
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
+    terminal = await start('defineMission');
+    await closeAndReread(terminal);
+    make(AFTER_CLOSE, 'After close mission');
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
+    assert.deepStrictEqual(missionPanelsFrom(panelCount), [], 'no window opens for a mission no defining run made');
+    assert.ok(!pane.openMissionWindows().includes(OUTSIDE) && !pane.openMissionWindows().includes(AFTER_CLOSE));
+
+    // A defining run that made no mission opens nothing, while it goes or at its close.
+    terminal = await start('discussGoal');
+    panelCount = panels.length;
+    await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
     await closeAndReread(terminal);
     assert.deepStrictEqual(missionPanelsFrom(panelCount), [], 'a run that created no mission opens no window');
+
+    // A re-read started while the terminal was open and still under way at its close: the re-read kept in its place opens the window.
+    terminal = await start('defineMission');
+    panelCount = panels.length;
+    make(RACED, 'Raced mission');
+    const from = windowOf.get(BEFORE_DEFINE)?.posts.length ?? 0;
+    send({ type: 'refresh' });
+    closeTerminalOf(terminal);
+    await windowPosted(BEFORE_DEFINE, 'page', from);
+    for (let attempt = 0; attempt < 200 && !pane.openMissionWindows().includes(RACED); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    opened = missionPanelsFrom(panelCount);
+    assert.strictEqual(opened.length, 1, 'the mission the run made opens its window');
+    assert.ok(pane.openMissionWindows().includes(RACED));
   } finally {
     process.env.HOME = home;
   }

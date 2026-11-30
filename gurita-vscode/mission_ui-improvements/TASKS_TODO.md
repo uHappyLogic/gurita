@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open A Window For A Newly Defined Mission
-
-Open a mission's window by itself for a mission made by either of the extension's two defining runs, a **New mission** conversation or a **Define mission** run, each noting the live missions when it starts: the window opens on the first full re-read, made while that run's terminal is still open, that lists a live mission the run did not find at its start (draft entry 2). A mission made in a terminal outside the extension, or arriving with a pull or a branch switch, never opens a window by itself. Verified by tests pinning the opening for both runs and its absence for a mission no defining run made, with `npm test` passing and `gurita-vscode/USAGE.md` following, its two statements that the automatic opening is a **Define mission** run's alone reversed.
-
----
-
 ## Show The Directory A Mission Holds
 
 Name the directory a mission holds, computed by the extension as the parent of the mission's path, on an always-shown line beneath the title in the mission page's introduction and on a new line of the side-bar row's hover text (draft entry 5). A started mission states the hold in force, for example `Holds gurita-vscode/`, and a defined one a future hold in a wording and look apart, for example `Will hold gurita-vscode/ once started`, switching when `missions.py live` first reads the mission `started`; the row's label and description stay as they are and nothing under `core/` changes. Verified by page and row tests pinning both statements, with `npm test` passing and `gurita-vscode/USAGE.md` following.

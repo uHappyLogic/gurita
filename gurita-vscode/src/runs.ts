@@ -634,6 +634,7 @@ export function bringRunTerminal(mission: string): boolean {
  * starts at `root`, the project root, or where the terminal starts by default when undefined.
  * `closed`, when given, is called once the run's terminal closes, ahead of the `ended` listener.
  * `variant`, when given, is the name of the variant the click ran, noted beside the run's terminal.
+ * Returns whether a run started, its terminal created.
  */
 export function startChain(
   context: vscode.ExtensionContext,
@@ -644,11 +645,12 @@ export function startChain(
   values: Readonly<Record<string, string>>,
   closed?: () => void,
   variant?: string,
-): void {
+): boolean {
   const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant);
   if (terminal !== undefined && closed !== undefined) {
     closers.set(terminal, closed);
   }
+  return terminal !== undefined;
 }
 
 /**
@@ -752,6 +754,8 @@ export function desktopPromptTooLong(recipe: string, length: number): string {
  * Desktop. The promise settles once a one-line variant's send is known, a failed send shown in one
  * error notification carrying the cause the opener reported, and at once for a chain, whose later
  * send is shown the same way. A run it starts is noted with the variant named `variant` when given.
+ * The promise tells whether a run started, its terminal created, so `closed` will be called at its
+ * close: never for a one-line variant sent to Claude Desktop.
  */
 export async function startAction(
   context: vscode.ExtensionContext,
@@ -762,22 +766,20 @@ export async function startAction(
   values: Readonly<Record<string, string>>,
   closed?: () => void,
   variant?: string,
-): Promise<void> {
+): Promise<boolean> {
   const line = desktopLine(lines);
   if (line === undefined) {
-    startChain(context, root, mission, recipe, lines, values, closed, variant);
-    return;
+    return startChain(context, root, mission, recipe, lines, values, closed, variant);
   }
   if (mission !== undefined && refuseWhileRunning(mission)) {
-    return;
+    return false;
   }
   const earlier = lines.slice(0, -1);
   const prompt = desktopPrompt(line, values);
   const fallback = desktopFallbackLine(line);
   if (tooLongForDesktop(prompt) && fallback !== undefined) {
     void vscode.window.showInformationMessage(desktopPromptTooLong(recipe, prompt.length));
-    startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant);
-    return;
+    return startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant);
   }
   const send = async (): Promise<void> => {
     const cause = await openDesktopLink(desktopLink(prompt, root));
@@ -787,19 +789,19 @@ export async function startAction(
   };
   if (earlier.length === 0) {
     await send();
-    return;
+    return false;
   }
   let finished: FinishedSignal;
   try {
     finished = finishedSignal();
   } catch (error) {
     void vscode.window.showErrorMessage(desktopSendFailed(recipe, error instanceof Error ? error.message : String(error)));
-    return;
+    return false;
   }
   const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant);
   if (terminal === undefined) {
     finished.remove();
-    return;
+    return false;
   }
   if (closed !== undefined) {
     closers.set(terminal, closed);
@@ -816,6 +818,7 @@ export async function startAction(
       }
     },
   );
+  return true;
 }
 
 /**
