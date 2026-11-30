@@ -651,6 +651,31 @@
   </open-question>
   <open-question id="Install wording beside Update">
     <question>In the Settings window of Gurita for VS Code a harness row offers `Install` and `Update`, and Claude Code is offered `Install` beside `Update` while any of its three scopes holds no copy of the plugin, on a harness whose every check passes too. `Install` is to be worded for what it does when it stands beside `Update`. What does the control read there?</question>
+    <alternative id="Fixed another-scope label">
+      Beside Update, Claude Code&apos;s control reads one fixed text, `Install at another scope…`, its ellipsis marking that VS Code&apos;s scope quick pick follows. Its hover text names the free scopes as `drawInstall` does today, and the pick is unchanged. Where Install stands alone (no copy at any scope, or Antigravity and Codex) it still reads `Install`.
+      <advantage>One stable label says what the click does: it adds a copy at a scope Update does not reach, rather than installing a plugin the check line just said is installed. It stays the same whichever scopes are free, so `settings.ts` gains one constant beside `INSTALL_LABEL` and the tests check one fixed string.</advantage>
+      <drawback>It does not say which scope it means. A user sees the free scopes only in the hover text or after the pick opens. The label is about three times as long as `Install` on a harness row entry 24 wants kept from wrapping its toggle onto a second line.</drawback>
+    </alternative>
+    <alternative id="Label naming free scopes">
+      Beside Update, the label names the scopes on offer, taken from `installScopes`: `Install at local` when only one scope is free, which starts the install at once with no pick, and `Install at project or local…` when two are free, which opens the quick pick as today. Where Install stands alone it still reads `Install`.
+      <advantage>The label says exactly what the click will do, down to the scope. A single free scope also skips the quick pick and its extra step. Because at least one scope is held whenever Update is offered, the label never lists more than two scopes.</advantage>
+      <drawback>The label&apos;s text and width change with the harness state, so the row&apos;s width moves from one check to the next, which works against entry 24&apos;s unwrapped row. It also needs more test cases than one fixed string, and dropping the pick for one free scope loses that pick&apos;s line saying where an install at that scope is recorded, unless the hover text carries it.</drawback>
+    </alternative>
+    <alternative id="One control per scope">
+      Beside Update, the single Install control and its quick pick are replaced by one control for each free scope: `Install at project` and `Install at local` (at most two, since a scope is held whenever Update is offered). Each starts its install at once, its hover text carrying the line saying where an install there is recorded. Where Install stands alone it stays one `Install` control with the pick.
+      <advantage>Every control is literal and needs one click: there is no pick to open or dismiss, and the words on the button are the whole action. Updated and added scopes show side by side on the row.</advantage>
+      <drawback>It adds up to two buttons to a row that entry 24 asks to keep on one line, beside status icons and a toggle. It also splits Claude Code&apos;s install into two shapes, per-scope buttons beside Update and a pick when it stands alone, which `USAGE.md`&apos;s description of a single Install with a quick pick has to explain.</drawback>
+    </alternative>
+    <alternative id="Add scope verb">
+      Beside Update, the control drops the word Install for a short verb of its own, `Add scope…`, which opens the same quick pick. Its hover text says it installs the Gurita plugin at one of the named free scopes. Where Install stands alone it still reads `Install`.
+      <advantage>It is about as short as `Install`, so the row does not get wider. It no longer suggests that the plugin is missing on a harness whose every check passes, and the different verb shows that this click is not the first-time install.</advantage>
+      <drawback>`Scope` is Claude Code&apos;s own term, and the label does not say what is added or that a new plugin copy is installed. A user who does not know Claude Code&apos;s settings scopes has to hover or open the pick to learn the click installs anything.</drawback>
+    </alternative>
+    <alternative id="Ellipsis on Install only">
+      The label stays `Install` with only an ellipsis added, `Install…`, marking that a choice follows, as VS Code&apos;s convention does. It reads the same beside Update and alone on Claude Code, where a pick always follows. The hover text is reworded to say it installs at a scope that holds no copy yet.
+      <advantage>It is the smallest change: the button keeps its width and its one wording for every Claude Code state. It relies on a VS Code convention users already know, and the tests and `USAGE.md` need hardly any change.</advantage>
+      <drawback>The visible word still says Install on a harness whose every check passes, so the confusion entry 24 names stays everywhere except in the hover text. It may not count as carrying out that entry&apos;s wording at all.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Dimmed block editing">
     <question>In the Settings window of Gurita for VS Code the models and efforts block of a harness whose CLI is not found is to be drawn dimmed, with one line saying why. Can the user still add and remove models and efforts in a dimmed block, or is it read-only until the harness can be used?</question>
