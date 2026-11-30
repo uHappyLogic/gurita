@@ -934,7 +934,7 @@ test("a card drawn from backticked text shows each backticked stretch as code, i
   assert.ok(question !== undefined);
   assert.strictEqual(question.tagName, 'p', 'the question stays one paragraph');
   assert.deepStrictEqual(inlineShape(question), ['Should ', { code: 'src/pane.ts' }, ' run ', { code: 'git log' }, '?\n\n- not a list']);
-  const rationale = all.find((each) => each.has('pick'))?.children.find((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'p');
+  const rationale = all.find((each) => each.has('rationale'));
   assert.ok(rationale !== undefined);
   assert.deepStrictEqual(inlineShape(rationale), ['It keeps ', { code: 'execFile' }, '.']);
   const alternative = all.find((each) => each.has('alternative'));
@@ -1044,7 +1044,7 @@ function alternativeDropdowns(page: Page): FakeElement[] {
   return page.root.all().filter((each) => each.tagName === 'select' && each.getAttribute('aria-label') === 'The variant of Answer with this alternative');
 }
 
-test("each alternative's id stands alone on its head line, with its button and dropdown on a row of their own beneath it, above its text, the label on one line", () => {
+test("each alternative's id stands on its head line, the recommended one's beside its badge, with its button and dropdown on a row of their own beneath it, above its text, the label on one line", () => {
   const page = loadPage();
   const offered = {
     state: 'offered',
@@ -1060,16 +1060,16 @@ test("each alternative's id stands alone on its head line, with its button and d
   page.send(liveButtons({ answerWithAlternative: offered }, [], () => built));
   const drawn = page.root.all().filter((each) => each.has('alternative'));
   assert.strictEqual(drawn.length, 2);
-  for (const [index, [id, heading]] of [['keep', 'keep'], ['drop', 'drop (picked)']].entries()) {
+  for (const [index, [id, heading]] of ([['drop', [['h6', 'drop'], ['span', 'Recommended']]], ['keep', [['h6', 'keep']]]] as const).entries()) {
     const entry = drawn[index];
     const parts = entry.children.filter((child): child is FakeElement => child instanceof FakeElement);
     assert.deepStrictEqual(
       parts.map((part) => (part.has('alternative-head') ? 'head' : part.has('alternative-actions') ? 'row' : part.tagName)),
-      ['head', 'row', 'p'],
-      'the head line, then the button row, then the text',
+      id === 'drop' ? ['head', 'row', 'p', 'p'] : ['head', 'row', 'p'],
+      'the head line, then the button row, then the text, then the rationale on the recommended one',
     );
     const [head, row, text] = parts;
-    assert.deepStrictEqual(head.children.map((child) => [(child as FakeElement).tagName, child.textContent]), [['h6', heading]], `${id}'s head line holds its id alone`);
+    assert.deepStrictEqual(head.children.map((child) => [(child as FakeElement).tagName, child.textContent]), heading, `${id}'s head line holds its id, and its badge when recommended`);
     assert.strictEqual(text.children.map((child) => child.textContent).join(''), id === 'keep' ? 'Keep it.' : 'Drop it.');
     assert.strictEqual(row.children.length, 1, 'the row holds one entry');
     const item = row.children[0] as FakeElement;
@@ -1089,6 +1089,99 @@ test("each alternative's id stands alone on its head line, with its button and d
   const beneath = rules.findIndex((rule) => rule.selectors.includes('button.action .recipe-variant-name'));
   assert.strictEqual(rules[beneath].declarations.get('display'), 'block');
   assert.ok(rules.indexOf(inline) > beneath, "the row's rule comes after the block rule it overrides");
+});
+
+/** A card whose question carries three alternatives, first, second, and third, and the pick `recommendation`, drawn on the Open questions pane. */
+function threeAlternatives(recommendation: { option: string; rationale: string } | undefined): Page {
+  const page = loadPage();
+  const built = mission(ALPHA, 'Alpha') as { questions: { questions: Record<string, unknown>[] } };
+  built.questions.questions[0].alternatives = [
+    { id: 'first', text: 'The first.', advantages: ['Quick.'], drawbacks: ['Thin.'] },
+    { id: 'second', text: 'The second.', advantages: ['Solid.'], drawbacks: ['Slow.'] },
+    { id: 'third', text: 'The third.', advantages: [], drawbacks: [] },
+  ];
+  if (recommendation === undefined) {
+    delete built.questions.questions[0].recommendation;
+  } else {
+    built.questions.questions[0].recommendation = recommendation;
+  }
+  page.send(pageOf(built));
+  named(page, 'Open questions').click();
+  return page;
+}
+
+/** The card shown, as the class or tag of each child, its slots named by their heading. */
+function cardSlots(page: Page): string[] {
+  const card = page.root.all().find((each) => each.has('card'));
+  assert.ok(card !== undefined, 'a card is drawn');
+  return (card.children as FakeElement[]).map((child) =>
+    child.has('card-head') ? 'head' : child.has('question-text') ? 'question' : `${child.className}: ${(child.children[0] as FakeElement).textContent}`,
+  );
+}
+
+/** Each alternative drawn, as its id and whether it carries the Recommended badge. */
+function alternativeHeads(page: Page): [string, boolean][] {
+  return page.root
+    .all()
+    .filter((each) => each.has('alternative'))
+    .map((entry) => {
+      const head = entry.children.find((child): child is FakeElement => child instanceof FakeElement && child.has('alternative-head'));
+      assert.ok(head !== undefined);
+      const badge = head.children.find((child): child is FakeElement => child instanceof FakeElement && child.has('badge'));
+      if (badge !== undefined) {
+        assert.strictEqual(badge.textContent, 'Recommended', 'the badge reads Recommended');
+        assert.ok(entry.has('recommended'), 'the badged alternative carries the class recommended');
+      }
+      return [(head.children[0] as FakeElement).textContent, badge !== undefined];
+    });
+}
+
+test('with a pick the recommended alternative is badged and listed first, its rationale beneath its text and above its advantages and drawbacks, and no pick block stands', () => {
+  const page = threeAlternatives({ option: 'second', rationale: 'It holds `up`.' });
+  assert.deepStrictEqual(cardSlots(page), ['head', 'question', 'slot: Alternatives'], 'no pick block stands between the question and the alternatives');
+  assert.deepStrictEqual(alternativeHeads(page), [['second', true], ['first', false], ['third', false]], 'the recommended one first, the others in the document order');
+  const entry = page.root.all().find((each) => each.has('recommended'));
+  assert.ok(entry !== undefined);
+  const parts = (entry.children as FakeElement[]).map((part) =>
+    part.has('alternative-head') ? 'head' : part.has('alternative-actions') ? 'row' : part.has('rationale') ? 'rationale' : part.tagName,
+  );
+  assert.deepStrictEqual(parts, ['head', 'row', 'p', 'rationale', 'ul'], 'the text, then the rationale, then the advantages and drawbacks');
+  const rationale = entry.children[3] as FakeElement;
+  assert.strictEqual(rationale.tagName, 'p');
+  assert.deepStrictEqual(inlineShape(rationale), ['It holds ', { code: 'up' }, '.'], 'the rationale is drawn by the text renderer');
+  assert.strictEqual(page.root.all().filter((each) => each.has('rationale')).length, 1, 'only the recommended alternative carries the rationale');
+  assert.ok(!texts(page).some((text) => text.includes('(picked)') || text.startsWith('Pick:') || text === 'No pick yet'), 'no other mark of the pick is drawn');
+  const rules = stylesheetRules();
+  for (const selector of ['.alternative-head .badge', '.alternative p.rationale']) {
+    assert.ok(rules.some((rule) => rule.selectors.includes(selector)), `the stylesheet holds a rule for ${selector}`);
+  }
+});
+
+test('the pick of the first alternative keeps the document order, badged on the first', () => {
+  const page = threeAlternatives({ option: 'first', rationale: 'Quick wins.' });
+  assert.deepStrictEqual(alternativeHeads(page), [['first', true], ['second', false], ['third', false]]);
+});
+
+test('with no pick the card holds a one-line No pick yet slot and the alternatives in the document order, none badged', () => {
+  const page = threeAlternatives(undefined);
+  assert.deepStrictEqual(cardSlots(page), ['head', 'question', 'slot pick: No pick yet', 'slot: Alternatives']);
+  const slot = page.root.all().find((each) => each.has('pick'));
+  assert.ok(slot !== undefined);
+  assert.strictEqual(slot.children.length, 1, 'the slot holds its one line alone');
+  assert.deepStrictEqual(alternativeHeads(page), [['first', false], ['second', false], ['third', false]]);
+  assert.strictEqual(page.root.all().filter((each) => each.has('rationale')).length, 0, 'no rationale is drawn');
+});
+
+test('with a pick naming no alternative of the question the slot holds the stray-pick warning and its rationale, the alternatives in the document order, none badged', () => {
+  const page = threeAlternatives({ option: 'fourth', rationale: 'Gone `away`.' });
+  assert.deepStrictEqual(cardSlots(page), ['head', 'question', 'slot pick stray: Pick: fourth (names no alternative of this question)', 'slot: Alternatives']);
+  const slot = page.root.all().find((each) => each.has('pick'));
+  assert.ok(slot !== undefined);
+  const rationale = slot.children[1] as FakeElement;
+  assert.strictEqual(rationale.tagName, 'p');
+  assert.deepStrictEqual(inlineShape(rationale), ['Gone ', { code: 'away' }, '.'], 'the rationale stands in the warning slot');
+  assert.deepStrictEqual(alternativeHeads(page), [['first', false], ['second', false], ['third', false]]);
+  assert.strictEqual(page.root.all().filter((each) => each.has('rationale')).length, 0, 'no alternative carries the rationale');
 });
 
 test('a dropdown beside each fixed-name button offers its variants and stands on the one selected, its pick, the label, and a click following it', () => {

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Mark And List First The Recommended Alternative
-
-On a question card, mark the alternative the pick names with a `Recommended` badge and list it first, drawing the pick's rationale inside it, beneath its text and above its advantages and drawbacks (draft entry 9). The separate pick block goes while a pick stands, its slot kept only for a one-line `No pick yet` while the question has no pick and for the stray-pick warning while the pick names no alternative of the question. Verified by page tests pinning the card with a pick, with none, and with a stray pick, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Size The Question Area To The Longest Question
 
 Give the question card's text area the height of the mission's longest open question as drawn at the window's current width, measured in the page script and recomputed when the window is resized or the question set changes, in place of the one fixed height that leaves a blank gap under a short question, so the cards still keep one height (draft entry 10). No question ever scrolls inside the area, and the `overflow-y: auto` of `.card .question-text` in `pane.ts` goes. Verified by page tests pinning the height taken from the longest question and its recomputation on a resize and on a changed question set, with `npm test` passing and `gurita-vscode/USAGE.md` following.

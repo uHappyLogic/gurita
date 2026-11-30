@@ -153,10 +153,13 @@
 // left and right arrow keys, the first button before them jumping straight back to the first
 // card, and a dependency link on a card jumps to the named question's card.
 // Each card stacks flat, non-indented slots: its Short Title with the discuss and answer
-// buttons, the question text in an area of fixed height, so the pick
-// starts at the same height on every card, then the pick and its rationale, then the
-// alternatives, each with its id alone on its head line and, on a row of its own beneath it
-// and above its text, its answer-with-alternative button, the dependencies, and the
+// buttons, the question text in an area of fixed height, so what follows it
+// starts at the same height on every card, then a one-line `No pick yet` while the question
+// has no pick, or the stray-pick warning with its rationale while the pick names no alternative
+// of the question, then the alternatives, the one the pick names listed first under a
+// `Recommended` badge on its head line with the pick's rationale beneath its text, the others in
+// the document's order, each with its id on its head line and, on a row of its own beneath it
+// and above its text, its answer-with-alternative button, then the dependencies, and the
 // principles. Each button posts the Short Title and the Alternative Id of the card clicked; the
 // extension asks for any typed value in VS Code's own input box, the discuss button's optional
 // discussion note included. Every message the extension
@@ -505,6 +508,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['discussQuestion', 'Discuss', 'Type an optional note and open an interactive discussion of this question'],
     ['answerQuestion', 'Answer', 'Record an answer you type as the decision'],
   ];
+  /** The badge on the alternative a question's pick names, listed first on its card, and its hover text. */
+  const RECOMMENDED_BADGE = 'Recommended';
+  const RECOMMENDED_HOVER = "The question's pick: its rationale stands beneath the alternative's text";
+  /** The one line a card's pick slot holds while its question has no pick. */
+  const NO_PICK = 'No pick yet';
   /** The hover text of a block the diagram has passed, drawn muted with a check. */
   const PASSED_HINT = 'A step already passed';
   /** The hover text of the additional review round once passed with no round beyond the first, drawn muted with no check. */
@@ -1195,10 +1203,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One question's card, fully opened: flat, non-indented slots stacked as the Short Title with
-   * the card's buttons, the question text in its area of fixed height, the pick and its rationale,
-   * the alternatives, the dependencies, and the principles. Each alternative's id stands alone on
-   * its head line, with its answer-with-alternative button and dropdown on a row of their own
-   * beneath it, above its text. Its advantages and drawbacks are one list in the tool's order,
+   * the card's buttons, the question text in its area of fixed height, a pick slot only while
+   * no badge can carry the pick (`No pick yet` with no pick, the stray-pick warning and its
+   * rationale with a pick naming no alternative), the alternatives, the dependencies, and the
+   * principles. The alternative the pick names is listed first, a `Recommended` badge beside its
+   * id and the pick's rationale beneath its text, above its advantages and drawbacks, and the
+   * others follow in the document's order. Each alternative's id stands on its head line, with
+   * its answer-with-alternative button and dropdown on a row of their own beneath it, above its
+   * text. Its advantages and drawbacks are one list in the tool's order,
    * each item opening on its bold `Advantage` or `Drawback` word and coloured by its kind, and
    * every alternative is drawn in full, set apart from the one above it. The question, the pick's
    * rationale, and each alternative's text, advantages, and drawbacks are drawn by the text
@@ -1226,29 +1238,45 @@ declare function acquireVsCodeApi(): VsCodeApi;
     body.append(inline('p', question.question, 'slot question-text'));
 
     const pick = question.recommendation;
-    const box = element('div', undefined, 'slot pick');
-    if (pick !== undefined) {
-      const named = question.alternatives.some((alternative) => alternative.id === pick.option);
-      box.append(element('h5', named ? `Pick: ${pick.option}` : `Pick: ${pick.option} (names no alternative of this question)`));
+    const recommended = pick === undefined ? -1 : question.alternatives.findIndex((alternative) => alternative.id === pick.option);
+    if (pick === undefined) {
+      const box = element('div', undefined, 'slot pick');
+      box.append(element('h5', NO_PICK));
+      body.append(box);
+    } else if (recommended === -1) {
+      const box = element('div', undefined, 'slot pick stray');
+      box.append(element('h5', `Pick: ${pick.option} (names no alternative of this question)`));
       box.append(inline('p', pick.rationale));
-    } else {
-      box.append(element('h5', 'No pick yet'));
+      body.append(box);
     }
-    body.append(box);
 
     if (question.alternatives.length > 0) {
       const part = element('div', undefined, 'slot');
       part.append(element('h5', 'Alternatives'));
-      for (const [index, alternative] of question.alternatives.entries()) {
-        const picked = pick !== undefined && alternative.id === pick.option;
-        const entry = element('div', undefined, picked ? 'alternative picked' : 'alternative');
+      // The recommended alternative is listed first, the others after it in the document's order;
+      // each keeps its place in the document as the focus key of its dropdown.
+      const order = [...question.alternatives.entries()];
+      if (recommended > 0) {
+        order.unshift(...order.splice(recommended, 1));
+      }
+      for (const [index, alternative] of order) {
+        const isRecommended = index === recommended;
+        const entry = element('div', undefined, isRecommended ? 'alternative recommended' : 'alternative');
         const line = element('div', undefined, 'alternative-head');
-        line.append(element('h6', picked ? `${alternative.id} (picked)` : alternative.id));
+        line.append(element('h6', alternative.id));
+        if (isRecommended) {
+          const badge = element('span', RECOMMENDED_BADGE, 'badge');
+          badge.title = RECOMMENDED_HOVER;
+          line.append(badge);
+        }
         const row = element('div', undefined, 'alternative-actions');
         row.append(alternativeEntry(mission, question, alternative, index, busy));
         entry.append(line, row);
         if (alternative.text !== '') {
           entry.append(inline('p', alternative.text));
+        }
+        if (isRecommended && pick !== undefined) {
+          entry.append(inline('p', pick.rationale, 'rationale'));
         }
         const points = element('ul', undefined, 'points');
         for (const advantage of alternative.advantages) {

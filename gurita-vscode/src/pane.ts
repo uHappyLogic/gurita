@@ -3095,7 +3095,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .alternative { margin: 0.4em 0 0; padding: 0; }
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
   .alternative-actions { display: flex; align-items: center; margin: 0.25em 0 0.2em; }
-  .alternative.picked h6 { color: var(--vscode-textLink-foreground); }
+  .alternative.recommended h6 { color: var(--vscode-textLink-foreground); }
+  .alternative-head .badge { font-size: 0.85em; padding: 0 0.5em; border-radius: 1em; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); white-space: nowrap; }
+  .alternative p.rationale { margin-top: 0.35em; padding-left: 0.6em; border-left: 3px solid var(--vscode-textLink-foreground); font-style: italic; }
   .alternative + .alternative { margin-top: 0.7em; padding-top: 0.6em; border-top: 1px dashed var(--vscode-panel-border); }
   .alternative ul.points { margin-top: 0.35em; }
   .alternative li.advantage, .alternative li.drawback { margin: 0.2em 0 0; padding-left: 0.6em; border-left: 3px solid transparent; }

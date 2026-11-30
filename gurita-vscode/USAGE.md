@@ -444,10 +444,17 @@ and keeps each assignment that passes its check, and stays disabled while no
 position counter such as `3 / 12`: **Previous** and **Next**, or the left and right arrow keys,
 move between the cards, **First**, before **Previous**, jumps straight back to the first card,
 and a dependency on a card links to the named question's card. Each card
-stacks the question text in an area of fixed height, so the pick starts at the same height on
-every card, then the pick and its rationale, the alternatives, the dependencies, and the
-principles, and carries **Discuss** and **Answer** buttons and an **Answer with this
-alternative** button on each alternative. Each alternative's id stands alone on its head line,
+stacks the question text in an area of fixed height, so what follows it starts at the same
+height on every card, then the alternatives, the dependencies, and the principles, and carries
+**Discuss** and **Answer** buttons and an **Answer with this alternative** button on each
+alternative. The alternative the question's pick names is listed first, a `Recommended` badge
+beside its id, and the pick's rationale stands inside it, beneath its text and above its
+advantages and drawbacks; the other alternatives follow in the order the question file holds
+them. Between the question and the alternatives a line of its own stands only while no badge
+can carry the pick: `No pick yet` while the question has no pick, and, while the pick names no
+alternative of the question, the warning `Pick: <id> (names no alternative of this question)`
+with its rationale beneath it, the alternatives then keeping the file's order with none badged.
+Each alternative's id stands on its head line,
 and directly beneath it, above the alternative's text, a row of its own holds that
 alternative's **Answer with this alternative** button, its label reading the title and then the
 selected variant's name on one line, with its variant dropdown beside it. Beneath the text,
