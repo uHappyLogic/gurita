@@ -122,6 +122,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **Collapse state is kept for the window's life.** The state of each section and each recipe is saved with the webview's `setState`, beside the fixed state the page already saves to name the Settings window, and read back with `getState` on every load. It survives hiding and showing the tab and a restart or window reload that restores the open window; a window that is closed and opened again starts from the defaults.
 
+- **The filter shows the matching variants, expanded.** While the filter holds text, a recipe whose name matches is listed with all its variants, and a recipe matched only through the harness or model of some of its variants (any of a variant's lines counting) is listed with those variants alone. Every listed recipe is drawn expanded, recipes with no match are hidden, and clearing the box returns every recipe to the collapse state it held before the text was typed.
+
 ### The status area
 
 - **The answered line is read from the run's answer commits.** The extension notes the repository's HEAD when a run starts and, once it ends, reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, as it already reads `Task-completion:` subjects from `git log`. The Short Title is the rest of the subject; the short form of the answer is the alternative id that opens the body before its ` — ` for the first two, and for a typed answer the opening of the free-text body, cut to its first sentence or a fixed length. The question document is not compared before and after the run, and the plugin's answer skills write no new record.
