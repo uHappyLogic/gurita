@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Organize The Settings Window Sections
-
-In the Settings window, list every recipe under **Variants** in one flat alphabetical list sorted case-insensitively, whatever file or store it comes from and with no grouping by source, each recipe's variants keeping today's order (shipped, the project's, your own, stored, the Deleted entries last), so a recipe is found at once (draft entry 8). Every one of the six sections opens on a line saying what it holds, the three that have none today included, and the sections are set apart visually. Verified by settings page tests pinning the recipe order and each section's line, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add Navigation And Collapsing To Settings
 
 Give the Settings window a sticky row of anchors to its sections and make every section collapsible, with **Variants** collapsed per recipe by default (draft entry 21). The state of each section and each recipe is saved with the webview's `setState`, beside the fixed state the page already saves, and read back with `getState` on every load, so it survives hiding and showing the tab and a restart or reload that restores the open window, while a window closed and opened again starts from the defaults. Verified by settings page tests pinning the anchors, the defaults, and the state read back, with `npm test` passing and `gurita-vscode/USAGE.md` following.

@@ -2941,7 +2941,9 @@ function nonce(): string {
  * against both the page and its own fill. The two pane headers and the dependency links keep looks
  * of their own. The notice of a mission's last Auto-assign run stands beneath the Remaining tasks
  * heading with the notice's bordered left edge, each task it left on a line of its own with its
- * reason beside its title. In the Settings window each variant
+ * reason beside its title. In the Settings window each of the six sections is a bordered block of
+ * its own with space between it and the next, its heading larger than the headings inside it and
+ * the line saying what it holds muted beneath that heading, and each variant
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
@@ -3041,7 +3043,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   button.recipe:disabled, button.action:disabled, button.control:disabled { opacity: 0.5; cursor: default; }
   button.action { white-space: nowrap; }
   .settings { margin-top: 1em; }
-  .settings h4 { margin: 0.8em 0 0.3em; }
+  .settings h4 { margin: 0.6em 0 0.3em; font-size: 1.15em; }
+  .settings .settings-section { border: 1px solid var(--vscode-panel-border); border-radius: 4px; margin: 1.2em 0; padding: 0.2em 1em 0.8em; }
+  .settings .section-line { margin: 0.2em 0 0.7em; opacity: 0.8; }
   .harness-list { list-style: none; margin: 0 0 0.5em; padding: 0; }
   .harness-list li { display: flex; flex-wrap: wrap; gap: 0.8em; padding: 0.2em 0; }
   .harness-list .harness-name { font-weight: 600; min-width: 8em; }

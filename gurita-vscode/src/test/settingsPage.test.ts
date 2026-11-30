@@ -1357,13 +1357,15 @@ function variantEditRows(page: Page): [string, [string[], string[]][]][] {
     ]);
 }
 
-test('the window lists every recipe the extension posts with its variants, each with its edit controls, and a deleted one with its reset alone', () => {
+test('the window lists every recipe the extension posts, in alphabetical order, with its variants in the order posted, each with its edit controls, and a deleted one with its reset alone', () => {
   const page = loadSettings();
   assert.ok(texts(page).includes('Variants'));
   assert.deepStrictEqual(variantEditRows(page), [], 'nothing is drawn before the extension posts the variants');
   page.send(VARIANTS);
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
+    ['discuss-mission-goal', [[['default', 'shipped', 'Default'], edits]]],
+    ['Mine everywhere', [[['default', 'yours', 'Default'], edits]]],
     [
       'Review requirements',
       [
@@ -1374,8 +1376,6 @@ test('the window lists every recipe the extension posts with its variants, each 
         [['Claude Code', 'shipped', 'Deleted'], ['Reset']],
       ],
     ],
-    ['discuss-mission-goal', [[['default', 'shipped', 'Default'], edits]]],
-    ['Mine everywhere', [[['default', 'yours', 'Default'], edits]]],
   ]);
   assert.ok(
     texts(page).includes('Run by a button outside the action list, which runs this default until another variant is selected beside it.'),
@@ -1420,7 +1420,7 @@ test('each variant control posts its edit, naming the variant as listed, and the
     { type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'stored' } },
     { type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Claude Code', origin: 'shipped' } },
   ]);
-  assert.strictEqual(variantEditRows(page)[0][1].length, 5, 'nothing changes until the extension posts it');
+  assert.strictEqual(variantEditRows(page).find(([name]) => name === 'Review requirements')?.[1].length, 5, 'nothing changes until the extension posts it');
   page.send({
     type: 'variants',
     variants: { state: 'read', recipes: [{ ...VARIANTS.variants.recipes[0], variants: VARIANTS.variants.recipes[0].variants.slice(1), hidden: [] }] },
@@ -1453,6 +1453,7 @@ test("a project variant is marked as the project's, a stored copy of one and a h
   });
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
+    ['Ours', [[['default', "the project's", 'Default'], edits]]],
     [
       'Review requirements',
       [
@@ -1463,7 +1464,6 @@ test("a project variant is marked as the project's, a stored copy of one and a h
         [['slow', "the project's", 'Deleted'], ['Reset']],
       ],
     ],
-    ['Ours', [[['default', "the project's", 'Default'], edits]]],
   ]);
   const count = page.posted.length;
   for (const key of ['default-0-1', 'delete-0-1', 'reset-0-hidden-0']) {
@@ -1767,12 +1767,12 @@ test("a line posted with its form lists each harness together with its form, bot
   });
   const six = ['Claude Code', 'Claude Code interactive', 'Antigravity', 'Antigravity interactive', 'Codex', 'Codex interactive'];
   assert.deepStrictEqual(lineRows(page).map((row) => row[1][0]), [
+    ['line-harness', [...six, 'Claude Desktop interactive'], 'Claude Code interactive'],
     ['line-harness', ['Claude Code', 'Antigravity', 'Codex'], 'Claude Code'],
     ['line-harness', six, 'Claude Code interactive'],
     ['line-harness', ['Claude Code', 'Claude Code interactive', 'Antigravity', 'Codex'], 'Claude Code interactive'],
     ['line-harness', six, 'Antigravity'],
-    ['line-harness', [...six, 'Claude Desktop interactive'], 'Claude Code interactive'],
-  ], "the six entries on a last line, the three headless ones on an earlier line, an earlier interactive line's own entry drawn in its place, and Claude Desktop last as its one interactive entry");
+  ], "the six entries on a last line, the three headless ones on an earlier line, an earlier interactive line's own entry drawn in its place, and Claude Desktop last as its one interactive entry, Complete tasks listed first");
   const count = page.posted.length;
   focused(page, 'line-harness-0-0-1').change('antigravity interactive');
   focused(page, 'line-harness-0-0-1').change('claude headless');
@@ -2117,4 +2117,220 @@ test('each variant under Variants, the deleted ones included, is drawn as a card
       assert.deepStrictEqual(rule.selectors, ['.variant-list li.variant-card'], 'the card has one rule of its own');
     }
   }
+});
+
+/** One recipe as the extension posts it, named `name` in the group `group`, holding the variants `variants` and the hidden `hidden`. */
+function postedRecipe(
+  name: string,
+  group: string,
+  variants: [string, string][] = [['default', group]],
+  hidden: { name: string; origin: string }[] = [],
+): unknown {
+  return {
+    name,
+    group,
+    fixed: false,
+    variants: variants.map(([variant, origin], index) => ({ name: variant, origin, lines: ['echo <path>'], isDefault: index === 0 })),
+    hidden,
+  };
+}
+
+test('under Variants every recipe stands in one flat alphabetical list sorted case-insensitively, whatever it comes from and with no grouping by source, its variants in the order posted with the Deleted entries last', () => {
+  const page = loadSettings();
+  page.send({
+    type: 'variants',
+    variants: {
+      state: 'read',
+      recipes: [
+        postedRecipe('Review requirements', 'shipped', [['default', 'shipped'], ['team', 'project'], ['mine', 'own'], ['custom 1', 'stored'], ['Antigravity', 'stored']], [
+          { name: 'Zed', origin: 'shipped' },
+          { name: 'Alpha', origin: 'own' },
+        ]),
+        postedRecipe('Finish mission', 'shipped'),
+        postedRecipe('discuss-new-task', 'shipped'),
+        postedRecipe('zebra checks', 'project'),
+        postedRecipe('Ask the team', 'project'),
+        postedRecipe('my own chain', 'own'),
+        postedRecipe('Derive tasks', 'own'),
+        postedRecipe('Batch of stored variants', 'own', [['kept', 'stored']]),
+        postedRecipe('answer-open-question', 'shipped'),
+      ],
+    },
+  });
+  assert.deepStrictEqual(
+    variantEditRows(page).map(([name]) => name),
+    [
+      'answer-open-question',
+      'Ask the team',
+      'Batch of stored variants',
+      'Derive tasks',
+      'discuss-new-task',
+      'Finish mission',
+      'my own chain',
+      'Review requirements',
+      'zebra checks',
+    ],
+    'shipped, project, own, and stored-only recipes stand in one list by name, a capital and its small letter sorting together',
+  );
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  const part = view.all().filter((each) => each.has('variant-edits'));
+  assert.strictEqual(part.length, 1);
+  const children = part[0].children.filter((child): child is FakeElement => child instanceof FakeElement);
+  assert.deepStrictEqual(
+    children.map((child) => (child.has('variant-recipe') ? 'recipe' : child.tagName)),
+    ['h4', 'p', ...Array.from({ length: 9 }, () => 'recipe')],
+    'the recipes stand directly beneath the heading and its line, with no group heading or block between them',
+  );
+  assert.deepStrictEqual(
+    part[0].all().filter((each) => ['h4', 'h5'].includes(each.tagName)).map((each) => each.textContent),
+    ['Variants', 'answer-open-question', 'Ask the team', 'Batch of stored variants', 'Derive tasks', 'discuss-new-task', 'Finish mission', 'my own chain', 'Review requirements', 'zebra checks'],
+    'no heading names a source',
+  );
+  assert.deepStrictEqual(
+    variantEditRows(page).find(([name]) => name === 'Review requirements')?.[1].map(([shown]) => shown),
+    [
+      ['default', 'shipped', 'Default'],
+      ['team', "the project's"],
+      ['mine', 'yours'],
+      ['custom 1', 'stored'],
+      ['Antigravity', 'stored'],
+      ['Zed', 'shipped', 'Deleted'],
+      ['Alpha', 'yours', 'Deleted'],
+    ],
+    "a recipe's variants keep the order posted, shipped, the project's, your own, then stored, with the Deleted entries last, none of them sorted",
+  );
+
+  const count = page.posted.length;
+  focused(page, 'variant-rename-1-0').click();
+  focused(page, 'variant-rename-8-0').click();
+  assert.deepStrictEqual(
+    page.posted.slice(count),
+    [
+      { type: 'renameVariant', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' } },
+      { type: 'renameVariant', recipe: 'answer-open-question', variant: { name: 'default', origin: 'shipped' } },
+    ],
+    "a control's focus key names its recipe by its place in what the extension posted, wherever the list draws it",
+  );
+
+  page.send({
+    type: 'variants',
+    variants: { state: 'read', recipes: [postedRecipe('review', 'own'), postedRecipe('Beta', 'shipped'), postedRecipe('Review', 'shipped'), postedRecipe('alpha', 'project')] },
+  });
+  assert.deepStrictEqual(
+    variantEditRows(page).map(([name]) => name),
+    ['alpha', 'Beta', 'review', 'Review'],
+    'two names differing only in case keep the order posted',
+  );
+});
+
+/** Each of the window's six sections: its own class, its heading, and the line it opens on. */
+const SECTIONS: [string, string, string][] = [
+  ['harnesses', 'Harnesses', 'The harnesses a line can run on: what the check found of each, its Gurita plugin, and whether its variants are offered.'],
+  ['harness-values', 'Models and efforts', "The models and efforts each harness's dropdowns offer, kept for all your projects."],
+  ['default-assignment', 'Default task assignment', 'The harness, model, and effort a task runs under when nothing else assigns it, kept for all your projects.'],
+  ['run-assignments', 'Auto-assign and guideline runs', 'The harness, model, and effort each run the extension owns starts under, kept for all your projects.'],
+  [
+    'guideline',
+    'Task assignment guideline',
+    "Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run's values.",
+  ],
+  ['variant-edits', 'Variants', 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.'],
+];
+
+/** Each section the window draws, in its order: its own class, then the tag, class, and text of its first two children. */
+function sectionOpenings(page: Page): [string, [string, string, string][]][] {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  return view
+    .children.filter((child): child is FakeElement => child instanceof FakeElement && child.has('settings-section'))
+    .map((each) => [
+      each.className.split(' ').filter((name) => name !== 'settings-section').join(' '),
+      each.children
+        .filter((child): child is FakeElement => child instanceof FakeElement)
+        .slice(0, 2)
+        .map((child): [string, string, string] => [child.tagName, child.className, child.textContent]),
+    ]);
+}
+
+test('every one of the six sections opens, directly beneath its heading, on a line saying what it holds, before anything is posted, once everything is, and when its read failed', () => {
+  const opened: [string, [string, string, string][]][] = SECTIONS.map(([name, heading, line]) => [
+    name,
+    [
+      ['h4', '', heading],
+      ['p', 'section-line', line],
+    ],
+  ]);
+  const page = loadSettings();
+  assert.deepStrictEqual(sectionOpenings(page), opened, 'before the extension posts anything');
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  assert.deepStrictEqual(
+    view.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => (child.has('settings-section') ? 'section' : child.tagName)),
+    ['h3', 'section', 'section', 'section', 'section', 'section', 'section'],
+    'the window holds its heading and the six sections, nothing standing between them',
+  );
+  assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 6, 'one such line a section');
+
+  page.send(CHECKED);
+  page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
+  page.send(harnessListsMessage(LISTS));
+  page.send(defaultMessage({ harness: 'claude', model: 'opus', effort: 'high', set: false }));
+  page.send(runsMessage(
+    { harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
+    { harness: 'codex', model: 'gpt-5.5', effort: 'high', source: 'run' },
+  ));
+  page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
+  page.send(VARIANTS);
+  assert.deepStrictEqual(sectionOpenings(page), opened, 'once every part is posted');
+  const drawn = settingsView(page);
+  assert.ok(drawn !== undefined);
+  assert.strictEqual(drawn.all().filter((each) => each.has('section-line')).length, 6, 'no line is drawn twice');
+  for (const [, , line] of SECTIONS) {
+    assert.strictEqual(texts(page).filter((text) => text === line).length, 1, `${line} stands once`);
+  }
+
+  const cause = 'The variant store /home/x/.gurita/variants.json is not JSON.';
+  page.send({ type: 'harnessCheck', check: { state: 'failed', cause } });
+  page.send({ type: 'harnessSettings', settings: { state: 'failed', cause } });
+  page.send({ type: 'harnessLists', lists: { state: 'failed', cause } });
+  page.send({ type: 'defaultAssignment', assignment: { state: 'failed', cause } });
+  page.send({ type: 'runAssignments', runs: [{ run: 'assign', state: 'failed', cause }, { run: 'guideline', state: 'failed', cause }] });
+  page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
+  page.send({ type: 'variants', variants: { state: 'failed', cause } });
+  assert.deepStrictEqual(sectionOpenings(page), opened, 'when every read failed, the line standing above the cause');
+});
+
+test('the six sections are set apart: each a block of the one shared class, which the stylesheet borders and spaces from the next', () => {
+  const page = loadSettings();
+  page.send(VARIANTS);
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  const blocks = view.all().filter((each) => each.has('settings-section'));
+  assert.deepStrictEqual(
+    blocks.map((each) => [each.tagName, each.className]),
+    SECTIONS.map(([name]) => ['div', `${name} settings-section`]),
+    'each section is one block carrying its own class and the shared one',
+  );
+  assert.ok(blocks.every((each) => each.all().every((inner) => inner === each || !inner.has('settings-section'))), 'no section stands inside another');
+
+  const rules = stylesheetRules();
+  const ruleOf = (selector: string): Map<string, string> => {
+    const found = rules.filter((rule) => rule.selectors.includes(selector));
+    assert.strictEqual(found.length, 1, `one rule selects ${selector}`);
+    return found[0].declarations;
+  };
+  const section = ruleOf('.settings .settings-section');
+  assert.match(section.get('border') ?? '', /^[1-9]\d*px solid var\(--vscode-[a-zA-Z-]+\)$/, 'a solid border in a theme colour around each section');
+  const margin = (section.get('margin') ?? '').split(/\s+/);
+  assert.ok(Number.parseFloat(margin[0]) > 0, 'space between one section and the next');
+  const padding = (section.get('padding') ?? '').split(/\s+/);
+  assert.ok(padding.length >= 2 && Number.parseFloat(padding[1]) > 0, 'the section keeps its content off its border');
+  for (const rule of rules) {
+    if (rule.selectors.some((selector) => selector.includes('settings-section'))) {
+      assert.deepStrictEqual(rule.selectors, ['.settings .settings-section'], 'the section block has one rule of its own');
+    }
+  }
+  const line = ruleOf('.settings .section-line');
+  assert.ok(Number.parseFloat(line.get('opacity') ?? '1') < 1, "a section's line is muted beneath its heading");
 });

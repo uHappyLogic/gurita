@@ -1145,9 +1145,28 @@ harness check. Like the mission windows it survives a restart or a window reload
 open it comes back in the editor group and tab position it held, redrawn from fresh reads, and a
 second one coming back while it is already open is closed.
 
-The window's parts stand one beneath the other under their headings: **Harnesses**, **Models and
-efforts**, **Default task assignment**, **Auto-assign and guideline runs**, **Task assignment
-guideline**, and **Variants**. Under
+The window's six sections stand one beneath the other under their headings: **Harnesses**, **Models
+and efforts**, **Default task assignment**, **Auto-assign and guideline runs**, **Task assignment
+guideline**, and **Variants**. Each is set apart from the others as a bordered block of its own,
+with space between one block and the next and its heading larger than the headings inside it. Each
+opens, directly beneath its heading, on one fixed line saying what it holds, shown whatever the
+section's state, before its values are read and when they could not be read included:
+
+- **Harnesses**: `The harnesses a line can run on: what the check found of each, its Gurita plugin,
+  and whether its variants are offered.`
+- **Models and efforts**: `The models and efforts each harness's dropdowns offer, kept for all your
+  projects.`
+- **Default task assignment**: `The harness, model, and effort a task runs under when nothing else
+  assigns it, kept for all your projects.`
+- **Auto-assign and guideline runs**: `The harness, model, and effort each run the extension owns
+  starts under, kept for all your projects.`
+- **Task assignment guideline**: `Writes task_assignment_guideline.md, the guideline Auto-assign
+  follows, in the project root with you, in an interactive session in a terminal under the
+  Assignment guideline run's values.`
+- **Variants**: `Every action recipe in alphabetical order, each with its variants: where a variant
+  comes from, which is the default, and its lines.`
+
+Under
 **Variants** each recipe is headed
 by its name. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
 card of its own: indented under the heading, with a vertical line down its left edge and space
@@ -1538,8 +1557,14 @@ and starts nothing.
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
 opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names,
-and the recipes and variants of the project's recipe file and of your own recipe file, in the
-order the mission pages list them, with the recipes only your stored variants make up last. A
+and the recipes and variants of the project's recipe file and of your own recipe file, and the
+recipes only your stored variants make up. They stand in one flat alphabetical list, sorted by name
+with a capital and its small letter counting as one, whatever file or store a recipe comes from and
+with no grouping by source, so `discuss-new-task` stands between `Derive tasks` and
+`Finish mission`; the mission pages keep their own order, the shipped file's, then the project's
+recipes, then your own. Within a recipe the variants are not sorted: they keep their order, the
+shipped ones, the project's, your own, then the stored ones, a stored copy in the place of the
+variant it stands in for, with the **Deleted** entries last. A
 recipe whose one line completes one task, holding `<Task Title>`, is listed here as any recipe is,
 its line offered every harness entry a one-line variant gets, and neither a recipe's stage nor a
 disabled harness leaves anything out. The

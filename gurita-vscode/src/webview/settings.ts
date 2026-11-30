@@ -4,7 +4,10 @@
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
 // Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, Task
 // assignment guideline, and Variants, each drawn from what the extension last posted for it and
-// redrawn whenever it posts it again.
+// redrawn whenever it posts it again. Each of the six is a block of its own, set apart from the
+// others by the one class they share, and opens, directly beneath its heading, on one fixed line
+// saying what it holds, drawn in every state, before anything is posted and when a read failed
+// included.
 //
 // Under Harnesses the window lists Claude Code, Antigravity, Codex, and Claude Desktop, the last
 // only while the extension posts it offered, the window being a local macOS one; elsewhere it gets
@@ -76,7 +79,9 @@
 // going, which the part then names, its terminal showing it, until the extension posts that none is.
 // Under Variants the window draws
 // every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
-// recipes and variants of the own recipe file: each variant
+// recipes and variants of the own recipe file, in one flat alphabetical list sorted
+// case-insensitively by name, whatever file or store a recipe comes from and with no grouping by
+// source, each recipe's variants in the order posted, the deleted ones last: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
 // and Make default controls, a stored variant the extension posts with the variant it was made
 // from also its Reset control, which returns its lines to that variant's and keeps its name, and
@@ -289,18 +294,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SAVED_STATE = { window: 'settings' };
   const CHECK_AGAIN_LABEL = 'Check again';
   const HARNESSES_HEADING = 'Harnesses';
+  /** What the window says of the harnesses beneath their heading. */
+  const HARNESSES_LINE = 'The harnesses a line can run on: what the check found of each, its Gurita plugin, and whether its variants are offered.';
   const CHECKING_LINE = 'Checking the harnesses…';
   /** What the window says of the run going beside where it runs. */
   const RUN_TERMINAL_NOTE = 'Its terminal shows the run.';
   const CHECK_FAILURE_LINE = 'The harness check could not be run.';
   const SETTINGS_FAILURE_LINE = 'The harness settings could not be read.';
   const LISTS_HEADING = 'Models and efforts';
+  /** What the window says of the model and effort lists beneath their heading. */
+  const LISTS_LINE = "The models and efforts each harness's dropdowns offer, kept for all your projects.";
   const LISTS_FAILURE_LINE = 'The model and effort lists could not be read.';
   const REMOVE_LABEL = 'Remove';
   const NO_ENTRY_LINE = 'No entry';
   const DEFAULT_HEADING = 'Default task assignment';
   const DEFAULT_FAILURE_LINE = 'The default task assignment could not be read.';
-  /** What the window says of the default task assignment above its dropdowns. */
+  /** What the window says of the default task assignment beneath its heading. */
   const DEFAULT_LINE = 'The harness, model, and effort a task runs under when nothing else assigns it, kept for all your projects.';
   /** What the window says while the default the extension ships stands. */
   const SHIPPED_DEFAULT_LINE = 'The default the extension ships stands until you pick another.';
@@ -311,7 +320,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['effort', 'Effort'],
   ];
   const RUNS_HEADING = 'Auto-assign and guideline runs';
-  /** What the window says of the two runs' values above them. */
+  /** What the window says of the two runs' values beneath their heading. */
   const RUNS_LINE = 'The harness, model, and effort each run the extension owns starts under, kept for all your projects.';
   /** Each run's name and what the window says it does, by its key, in the window's order. */
   const RUNS: [RunKey, string, string][] = [
@@ -323,7 +332,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the window says while a run's values are unset and the default the extension ships stands. */
   const RUN_FOLLOWS_SHIPPED_LINE = 'Runs under the default the extension ships until you set your default or pick its own values.';
   const GUIDELINE_HEADING = 'Task assignment guideline';
-  /** What the window says of the guideline part above its control. */
+  /** What the window says of the guideline part beneath its heading. */
   const GUIDELINE_LINE =
     'Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run\'s values.';
   /** What the window says while no guideline stands in the project root. */
@@ -336,6 +345,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const WRITE_GUIDELINE_LABEL = 'Write the guideline';
   const UPDATE_GUIDELINE_LABEL = 'Update the guideline';
   const VARIANTS_HEADING = 'Variants';
+  /** What the window says of the variants beneath their heading. */
+  const VARIANTS_LINE = 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
   const DUPLICATE_LABEL = 'Duplicate';
   const RENAME_LABEL = 'Rename';
@@ -432,6 +443,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
     node.type = 'button';
     node.addEventListener('click', onClick);
     return node;
+  }
+
+  /**
+   * One of the window's six sections, opened: a block of its own class `name` and of the one class
+   * every section shares, which sets the sections apart, holding its heading and, directly beneath
+   * it, the line saying what the section holds, drawn in every state of the section.
+   */
+  function openSection(name: string, heading: string, line: string): HTMLElement {
+    const part = element('div', undefined, `${name} settings-section`);
+    part.append(element('h4', heading), element('p', line, 'section-line'));
+    return part;
   }
 
   /**
@@ -612,15 +634,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The window's harness part: that the check runs or could not be run, then each harness
+   * The window's harness part: the line saying what it holds, that the check runs or could not be run, then each harness
    * with what its checks gave, when they gave anything, its Install and Update controls where offered,
    * and whether it is enabled, with its enable or disable control, the install or update run going,
    * when one is, and the check-again control, disabled while a check runs or a run is going, as the
    * Install and Update controls are while a run is going.
    */
   function drawHarnesses(): HTMLElement {
-    const part = element('div', undefined, 'harnesses');
-    part.append(element('h4', HARNESSES_HEADING));
+    const part = openSection('harnesses', HARNESSES_HEADING, HARNESSES_LINE);
     const check = harnessCheck;
     if (check === undefined || check.state === 'running') {
       part.append(element('p', CHECKING_LINE, 'checking'));
@@ -694,13 +715,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The window's part of model and effort lists: the cause they could not be read, or for
+   * The window's part of model and effort lists: the line saying what it holds, then the cause they could not be read, or for
    * each harness its model list and its effort list, each entry
    * with its remove control and each list with its add control.
    */
   function drawLists(): HTMLElement {
-    const part = element('div', undefined, 'harness-values');
-    part.append(element('h4', LISTS_HEADING));
+    const part = openSection('harness-values', LISTS_HEADING, LISTS_LINE);
     const read = harnessLists;
     if (read === undefined) {
       return part;
@@ -798,13 +818,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The window's part of the default task assignment: the cause it could not be read, or what it
-   * is for, a note while the shipped one stands, and its harness, model, and effort dropdowns, the
+   * The window's part of the default task assignment: what it is for, then the cause it could not
+   * be read, or a note while the shipped one stands, and its harness, model, and effort dropdowns, the
    * model and effort ones drawn disabled with a note while the default's harness is disabled.
    */
   function drawDefault(): HTMLElement {
-    const part = element('div', undefined, 'default-assignment');
-    part.append(element('h4', DEFAULT_HEADING));
+    const part = openSection('default-assignment', DEFAULT_HEADING, DEFAULT_LINE);
     const read = defaultRead;
     if (read === undefined) {
       return part;
@@ -816,7 +835,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
       part.append(box);
       return part;
     }
-    part.append(element('p', DEFAULT_LINE, 'assignment-note'));
     if (!read.set) {
       part.append(element('p', SHIPPED_DEFAULT_LINE, 'assignment-note assignment-shipped'));
     }
@@ -871,13 +889,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * and effort ones drawn disabled with a note while the harness it stands on is disabled.
    */
   function drawRuns(): HTMLElement {
-    const part = element('div', undefined, 'run-assignments');
-    part.append(element('h4', RUNS_HEADING));
+    const part = openSection('run-assignments', RUNS_HEADING, RUNS_LINE);
     const read = runsRead;
     if (read === undefined) {
       return part;
     }
-    part.append(element('p', RUNS_LINE, 'assignment-note'));
     for (const [run, name, line] of RUNS) {
       const values = read.find((each) => each.run === run);
       if (values === undefined) {
@@ -921,8 +937,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * open, and while a guideline run is going, which the part then names, its terminal showing it.
    */
   function drawGuideline(): HTMLElement {
-    const part = element('div', undefined, 'guideline');
-    part.append(element('h4', GUIDELINE_HEADING), element('p', GUIDELINE_LINE, 'guideline-note'));
+    const part = openSection('guideline', GUIDELINE_HEADING, GUIDELINE_LINE);
     const state = guidelineState;
     if (state !== undefined) {
       const line = state.state === 'noFolder' ? GUIDELINE_NO_FOLDER_LINE : state.stands ? GUIDELINE_STANDS_LINE : GUIDELINE_ABSENT_LINE;
@@ -1135,9 +1150,25 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return list;
   }
 
+  /** Orders recipe names alphabetically, a capital and its small letter counting as one. */
+  const NAME_ORDER = new Intl.Collator('en', { sensitivity: 'accent' });
+
+  /**
+   * The posted recipes in the order the window lists them: one flat alphabetical list by name,
+   * sorted case-insensitively, whatever file or store a recipe comes from and with no grouping by
+   * source, two names differing only in case keeping the order posted. Each recipe comes with its
+   * place in what the extension posted, which its controls' focus keys name it by, so a key names
+   * the same recipe wherever the list draws it.
+   */
+  function alphabetical(recipes: readonly SettingsRecipe[]): [SettingsRecipe, number][] {
+    return recipes
+      .map((recipe, posted): [SettingsRecipe, number] => [recipe, posted])
+      .sort(([a, first], [b, second]) => NAME_ORDER.compare(a.name, b.name) || first - second);
+  }
+
   /**
    * The window's part of variant edits: the cause the variants could not be read, or each
-   * recipe with its variants, each named with where it comes from and whether it is the default,
+   * recipe, in one alphabetical list, with its variants in the order posted, each named with where it comes from and whether it is the default,
    * and its duplicate, rename, delete, and default controls, a stored variant's reset control too,
    * returning its lines to those of the variant it was made from, and
    * after them each variant a hiding record hides, with its reset control. Beneath each listed
@@ -1145,8 +1176,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * what the extension posts.
    */
   function drawVariants(): HTMLElement {
-    const part = element('div', undefined, 'variant-edits');
-    part.append(element('h4', VARIANTS_HEADING));
+    const part = openSection('variant-edits', VARIANTS_HEADING, VARIANTS_LINE);
     const read = variantsRead;
     if (read === undefined) {
       return part;
@@ -1158,7 +1188,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       part.append(box);
       return part;
     }
-    read.recipes.forEach((recipe, recipeIndex) => {
+    for (const [recipe, recipeIndex] of alphabetical(read.recipes)) {
       const block = element('div', undefined, 'variant-recipe');
       block.dataset.recipe = recipe.name;
       block.append(element('h5', recipe.name));
@@ -1180,7 +1210,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       });
       block.append(list);
       part.append(block);
-    });
+    }
     return part;
   }
 
