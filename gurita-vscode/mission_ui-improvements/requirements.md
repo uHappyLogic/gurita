@@ -86,5 +86,9 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A gap still standing after the retry stops the chain.** When the one retry ends and the gap still stands, the runner treats the line exactly as a stop line: the shell exits, the run reports `Chain stopped at recipe line N of M` with the gap, such as the questions still lacking alternatives, as what the line ended on, no later line runs, the terminal waits for a keypress, and the runner exits 1, so the run counts as stopped wherever the extension reads how a run ended.
 
+### The held directory
+
+- **The held directory stands on the page's title line and in the row's hover text.** The mission page's introduction gains an always-shown line beneath the title naming the directory the mission holds, and the side-bar row's hover text, which already carries the mission's title and path, gains a line naming the same directory. The extension computes the directory as the parent of the mission's path; the row's label and description stay as they are, and nothing under `core/` changes.
+
 ## Out of Scope
 
