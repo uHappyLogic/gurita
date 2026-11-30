@@ -679,6 +679,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
+  /**
+   * One advantage or drawback of an alternative, as a list item of the class `kind`: its word
+   * `label` in bold, then its text as the text renderer's inline part draws it. The stylesheet
+   * colours the label and a left border by the class, one theme colour for an advantage and a
+   * warning-like chart colour, never the error colour, for a drawback, while the kept word carries
+   * the kind wherever the colour does not.
+   */
+  function point(kind: 'advantage' | 'drawback', label: string, text: string): HTMLLIElement {
+    const item = element('li', undefined, kind);
+    item.append(element('strong', label, 'point-label'), document.createTextNode(' '), ...renderInline(text));
+    return item;
+  }
+
   function button(text: string, className: string, onClick: () => void): HTMLButtonElement {
     const node = element('button', text, className);
     node.type = 'button';
@@ -1185,9 +1198,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * the card's buttons, the question text in its area of fixed height, the pick and its rationale,
    * the alternatives, the dependencies, and the principles. Each alternative's id stands alone on
    * its head line, with its answer-with-alternative button and dropdown on a row of their own
-   * beneath it, above its text. The question, the pick's rationale, and each alternative's text,
-   * advantages, and drawbacks are drawn by the text renderer's inline part, so a stretch between
-   * backticks shows as code and every other character as written.
+   * beneath it, above its text. Its advantages and drawbacks are one list in the tool's order,
+   * each item opening on its bold `Advantage` or `Drawback` word and coloured by its kind, and
+   * every alternative is drawn in full, set apart from the one above it. The question, the pick's
+   * rationale, and each alternative's text, advantages, and drawbacks are drawn by the text
+   * renderer's inline part, so a stretch between backticks shows as code and every other
+   * character as written.
    */
   function drawCard(mission: Mission, question: Question, questions: Question[], busy: boolean): HTMLElement {
     const body = element('article', undefined, 'card');
@@ -1234,12 +1250,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
         if (alternative.text !== '') {
           entry.append(inline('p', alternative.text));
         }
-        const points = element('ul');
+        const points = element('ul', undefined, 'points');
         for (const advantage of alternative.advantages) {
-          points.append(inline('li', `Advantage: ${advantage}`, 'advantage'));
+          points.append(point('advantage', 'Advantage', advantage));
         }
         for (const drawback of alternative.drawbacks) {
-          points.append(inline('li', `Drawback: ${drawback}`, 'drawback'));
+          points.append(point('drawback', 'Drawback', drawback));
         }
         if (points.childElementCount > 0) {
           entry.append(points);

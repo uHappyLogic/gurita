@@ -910,6 +910,15 @@ function inlineShape(node: FakeElement): (string | { code: string })[] {
   });
 }
 
+/** An advantage or drawback item as plain shapes: its bold label's word, then the shapes of the rest as `inlineShape` gives them. */
+function pointShape(node: FakeElement): (string | { code: string })[] {
+  const [label, ...rest] = node.children;
+  assert.ok(label instanceof FakeElement && label.tagName === 'strong' && label.has('point-label'), 'the item opens on its bold label');
+  const after = new FakeElement('li');
+  after.append(...rest);
+  return [label.textContent, ...inlineShape(after)];
+}
+
 test("a card drawn from backticked text shows each backticked stretch as code, in its question, rationale, and alternative's text, advantages, and drawbacks", () => {
   const page = loadPage();
   const built = mission(ALPHA, 'Alpha') as { questions: { questions: Record<string, unknown>[] } };
@@ -935,11 +944,77 @@ test("a card drawn from backticked text shows each backticked stretch as code, i
   const advantage = all.find((each) => each.has('advantage'));
   const drawback = all.find((each) => each.has('drawback'));
   assert.ok(advantage !== undefined && drawback !== undefined);
-  assert.deepStrictEqual(inlineShape(advantage), ['Advantage: No ', { code: '--flag' }, ' added.']);
-  assert.deepStrictEqual(inlineShape(drawback), ['Drawback: Stays **slow** and `a'], 'every other construct stays as written');
+  assert.deepStrictEqual(pointShape(advantage), ['Advantage', ' ', 'No ', { code: '--flag' }, ' added.']);
+  assert.deepStrictEqual(pointShape(drawback), ['Drawback', ' ', 'Stays **slow** and `a'], 'every other construct stays as written');
   const codes = all.filter((each) => each.tagName === 'code');
   assert.strictEqual(codes.length, 5);
   assert.ok(stylesheetRules().some((rule) => rule.selectors.includes('.card code')), 'the stylesheet draws code on the card');
+});
+
+test("each alternative's advantages and drawbacks are one list in the tool's order, each item a bold Advantage or Drawback label coloured by its kind, and every alternative is drawn in full, set apart from the one above it", () => {
+  const page = loadPage();
+  const built = mission(ALPHA, 'Alpha') as { questions: { questions: Record<string, unknown>[] } };
+  built.questions.questions[0].alternatives = [
+    { id: 'keep', text: 'Keep it.', advantages: ['Known.', 'Cheap.'], drawbacks: ['Slow.'] },
+    { id: 'drop', text: 'Drop it.', advantages: ['Less code.'], drawbacks: ['Users lose it.', 'Docs change.'] },
+    { id: 'bare', text: 'Leave it.', advantages: [], drawbacks: [] },
+  ];
+  page.send(pageOf(built));
+  named(page, 'Open questions').click();
+  const drawn = page.root.all().filter((each) => each.has('alternative'));
+  assert.strictEqual(drawn.length, 3, 'every alternative is drawn');
+  const lists = drawn.map((entry) => entry.children.filter((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'ul'));
+  assert.deepStrictEqual(lists.map((each) => each.length), [1, 1, 0], 'one list per alternative holding any point, none for an alternative with none');
+  const items = lists.map((each) => (each[0]?.children ?? []) as FakeElement[]);
+  assert.deepStrictEqual(
+    items.map((each) => each.map((item) => [item.tagName, item.className, ...pointShape(item)])),
+    [
+      [
+        ['li', 'advantage', 'Advantage', ' ', 'Known.'],
+        ['li', 'advantage', 'Advantage', ' ', 'Cheap.'],
+        ['li', 'drawback', 'Drawback', ' ', 'Slow.'],
+      ],
+      [
+        ['li', 'advantage', 'Advantage', ' ', 'Less code.'],
+        ['li', 'drawback', 'Drawback', ' ', 'Users lose it.'],
+        ['li', 'drawback', 'Drawback', ' ', 'Docs change.'],
+      ],
+      [],
+    ],
+    "the items keep the tool's order, every advantage then every drawback, each opening on its bold word",
+  );
+  for (const entry of drawn) {
+    assert.ok(
+      !entry.all().some((each) => each.tagName === 'details' || each.tagName === 'summary' || each.getAttribute('aria-expanded') !== undefined),
+      'no alternative carries a fold control',
+    );
+  }
+  const rules = stylesheetRules();
+  const rule = (selector: string): Map<string, string> => {
+    const found = rules.filter((each) => each.selectors.includes(selector));
+    assert.ok(found.length > 0, `the stylesheet holds a rule for ${selector}`);
+    return new Map(found.flatMap((each) => [...each.declarations]));
+  };
+  const colour = (value: string | undefined): string => {
+    const found = /var\((--vscode-[\w-]+)\)/.exec(value ?? '');
+    assert.ok(found !== null, `${value} is a theme colour`);
+    return found[1];
+  };
+  const advantage = colour(rule('.alternative li.advantage').get('border-left-color'));
+  const drawback = colour(rule('.alternative li.drawback').get('border-left-color'));
+  assert.notStrictEqual(advantage, drawback, 'advantages and drawbacks take two colours');
+  assert.strictEqual(colour(rule('.alternative li.advantage .point-label').get('color')), advantage, 'the advantage label takes its border colour');
+  assert.strictEqual(colour(rule('.alternative li.drawback .point-label').get('color')), drawback, 'the drawback label takes its border colour');
+  assert.match(drawback, /^--vscode-(charts-(orange|yellow)|editorWarning-foreground)$/, 'a drawback takes a warning or chart colour');
+  for (const value of [advantage, drawback]) {
+    assert.ok(!/error/i.test(value), `${value} is not the error colour`);
+  }
+  for (const kind of ['advantage', 'drawback']) {
+    assert.match(rule(`.alternative li.${kind}`).get('border-left') ?? '', /^3px solid/, `each ${kind} draws a left border`);
+  }
+  assert.strictEqual(rule('.alternative li .point-label').get('font-weight'), 'bold', 'the label is bold');
+  const between = rule('.alternative + .alternative');
+  assert.ok(between.has('border-top') && between.has('margin-top') && between.has('padding-top'), 'each alternative is spaced and set apart from the one above it');
 });
 
 /** A live mission whose question view's first card carries two alternatives, keep and drop. */

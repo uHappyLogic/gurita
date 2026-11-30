@@ -3096,6 +3096,14 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
   .alternative-actions { display: flex; align-items: center; margin: 0.25em 0 0.2em; }
   .alternative.picked h6 { color: var(--vscode-textLink-foreground); }
+  .alternative + .alternative { margin-top: 0.7em; padding-top: 0.6em; border-top: 1px dashed var(--vscode-panel-border); }
+  .alternative ul.points { margin-top: 0.35em; }
+  .alternative li.advantage, .alternative li.drawback { margin: 0.2em 0 0; padding-left: 0.6em; border-left: 3px solid transparent; }
+  .alternative li.advantage { border-left-color: var(--vscode-charts-green); }
+  .alternative li.drawback { border-left-color: var(--vscode-charts-orange); }
+  .alternative li .point-label { font-weight: bold; }
+  .alternative li.advantage .point-label { color: var(--vscode-charts-green); }
+  .alternative li.drawback .point-label { color: var(--vscode-charts-orange); }
   .panes { margin-top: 1em; }
   .pane-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-bottom: 1px solid var(--vscode-panel-border); }
   .pane-tabs button { min-width: 0; background: none; color: var(--vscode-foreground); border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0.4em 0.8em; cursor: pointer; font: inherit; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

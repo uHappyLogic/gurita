@@ -450,7 +450,14 @@ principles, and carries **Discuss** and **Answer** buttons and an **Answer with 
 alternative** button on each alternative. Each alternative's id stands alone on its head line,
 and directly beneath it, above the alternative's text, a row of its own holds that
 alternative's **Answer with this alternative** button, its label reading the title and then the
-selected variant's name on one line, with its variant dropdown beside it. The question, the pick's rationale, and each
+selected variant's name on one line, with its variant dropdown beside it. Beneath the text,
+the alternative's advantages and drawbacks stand as one list in the order the question file
+holds them, every advantage and then every drawback, each item opening on its bold `Advantage`
+or `Drawback` word and coloured by its kind: the word and a left border take the theme's green
+chart colour for an advantage and its orange chart colour for a drawback, never the error
+colour, so a drawback does not read as a fault, and the kept word still tells the two apart
+where the colours do not. Every alternative is drawn in full, with nothing to fold, each set
+apart from the one above it by a gap and a dashed rule. The question, the pick's rationale, and each
 alternative's text, advantages, and drawbacks are drawn by the extension's own small text
 renderer: text between two backticks, such as a file name or a command, shows as code in the
 editor's font with no backticks around it, and nothing else is read as markup: emphasis, links,

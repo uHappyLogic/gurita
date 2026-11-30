@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Colour-Code Advantages And Drawbacks
-
-On a question card, keep each alternative's advantages and drawbacks one list in the tool's order, every item keeping its `Advantage` or `Drawback` word as a bold label and coloured by its kind, the label or a left border drawn in one theme colour for advantages and another for drawbacks, a warning or chart colour and never the error colour, so the alternatives read quickly (draft entry 1). Every alternative stays drawn in full, stacked as `drawCard` in `src/webview/page.ts` draws them today with no fold control, and spacing and separation are drawn between the alternative blocks. Verified by page tests pinning the items' markup and the stylesheet's rules for the `advantage` and `drawback` classes, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Mark And List First The Recommended Alternative
 
 On a question card, mark the alternative the pick names with a `Recommended` badge and list it first, drawing the pick's rationale inside it, beneath its text and above its advantages and drawbacks (draft entry 9). The separate pick block goes while a pick stands, its slot kept only for a one-line `No pick yet` while the question has no pick and for the stray-pick warning while the pick names no alternative of the question. Verified by page tests pinning the card with a pick, with none, and with a stray pick, with `npm test` passing and `gurita-vscode/USAGE.md` following.
