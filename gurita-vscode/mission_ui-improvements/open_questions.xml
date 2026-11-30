@@ -642,6 +642,31 @@
   </open-question>
   <open-question id="Status area placement">
     <question>A mission page of Gurita for VS Code stacks its title, the workflow diagram, a centred italic line saying a run is going, the notices, the Actions list, and the two panes, and the page scrolls. That line&apos;s place is to become the page&apos;s one status area and to be made easier to spot. Where does the status area stand, and does it stay in view while the page scrolls: where the line stands today beneath the diagram, at the top of the page, or pinned to an edge of the window?</question>
+    <alternative id="Beneath the diagram, scrolling">
+      The status area takes the run indicator&apos;s place exactly: beneath the workflow diagram and above the notices and the Actions list, in the page&apos;s normal flow, scrolling away with the page like everything else. Its space stays reserved while it has nothing to show, as the indicator&apos;s is today (`.run-indicator.idle` in `pane.ts`), so a run starting or ending moves no content; making it easier to spot is left to its styling alone.
+      <advantage>The smallest change: the layout, the reserved-space rule, and the `page.ts` and `USAGE.md` passages describing the indicator&apos;s place all hold, and the status stays right beside the diagram whose filled block pulses for the same run.</advantage>
+      <drawback>It is out of sight whenever the page is scrolled down to the Open questions or Tasks pane, which is exactly where the user is looking when a run answers a question or completes a task, so the user must scroll up to read what the run did or to reach its Show terminal control.</drawback>
+    </alternative>
+    <alternative id="Beneath the diagram, sticky">
+      The status area stands beneath the workflow diagram in the page&apos;s flow, as the indicator does today, but is made sticky to the top edge (`position: sticky; top: 0` with an opaque background): while the page is scrolled to its top it sits in its present place, and once the user scrolls past it, it stays pinned at the top of the window over the content scrolling beneath it.
+      <advantage>It keeps today&apos;s place beside the diagram on an unscrolled page while staying in view from anywhere on the page, so a result such as `Answered: Data file format → CSV` and the Show terminal control are seen while the user works in the panes lower down.</advantage>
+      <drawback>Once stuck it permanently takes a band of the window&apos;s height over the panes and hides what scrolls under it, which needs a background and a separating edge drawn to suit every theme; a reserved but empty idle area would stick as a blank band, so the area must either collapse while idle, moving content as a run starts or ends, or keep that band.</drawback>
+    </alternative>
+    <alternative id="Head of the page, scrolling">
+      The status area moves to the head of the page, above or directly beneath the title and before the workflow diagram, in the page&apos;s normal flow, and scrolls away with the page; its space stays reserved while it has nothing to show.
+      <advantage>It is the first thing read when a mission window opens or the page stands at its top, ahead of the diagram and the actions, with no change to how the page scrolls and nothing ever overlaying the content.</advantage>
+      <drawback>It is as far out of sight as today&apos;s place once the page is scrolled to the panes, so it gains no visibility while the user works below, and it is separated from the diagram that shows the same run by its pulse.</drawback>
+    </alternative>
+    <alternative id="Pinned to the top edge">
+      The status area is a bar fixed to the top edge of the mission window, above the title, standing outside the scrolling content so that it is in view at every scroll position from the moment the page loads; the rest of the page scrolls beneath it.
+      <advantage>It is always visible, in one fixed place on every mission page, at the spot the eye reaches first, so neither a run in progress nor what the last run did can be missed wherever the user is on the page.</advantage>
+      <drawback>It takes a fixed slice of the window&apos;s height at all times, idle included, which a mission window in a split or short editor group can ill spare, and it stands above even the title, so an idle bar must either show an empty or placeholder state or collapse and shift the whole page as a run starts or ends.</drawback>
+    </alternative>
+    <alternative id="Pinned to the bottom edge">
+      The status area is a bar fixed to the bottom edge of the mission window, outside the scrolling content, in view at every scroll position, like a status bar of the page; the content gets bottom padding so its end is never hidden behind the bar.
+      <advantage>It is always in view without pushing the title, diagram, or actions down, and the bottom edge is the conventional place for status in an editor, so it costs no space at the top where the page&apos;s own reading starts.</advantage>
+      <drawback>It stands far from the diagram and the Actions list it reports on, the eye reaching the page&apos;s top first, and it sits directly above VS Code&apos;s own status bar and the panel holding the run&apos;s terminal, so it can be read as part of the editor&apos;s chrome rather than the page and is easily overlooked there.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Skipped optional steps">
     <question>The workflow diagram of Gurita for VS Code is to show the steps already passed, for example muted with a check. Two of its seven blocks are optional, `additional review round` and `follow up tasks`, and `define` and `follow up tasks` are never the chosen step. How is an optional block drawn once the mission is past it without having run it: with the check of a passed step, as skipped, or as a step still to come is drawn?</question>
