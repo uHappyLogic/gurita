@@ -112,6 +112,31 @@
   </open-question>
   <open-question id="Question area height bound">
     <question>On a question card of Gurita for VS Code the question text stands in an area of one fixed height, 9em, which scrolls when the text is longer. The height is to become the smallest one that holds every open question of the mission, so that the cards keep one height while stepping through them. Is that height capped, the area scrolling for a question longer than the cap, or does it always grow to hold the longest open question in full?</question>
+    <alternative id="No cap">
+      The question area always takes the height of the longest open question of the mission as drawn at the window&apos;s current width, measured in the page script and recomputed when the window is resized or the question set changes; no question ever scrolls inside it, and the `overflow-y: auto` of `.card .question-text` in `pane.ts` goes.
+      <advantage>Every question is read in full with no scrollbar inside the card, and the cards keep one height through the whole set without exception, which is exactly what entry 10 of the draft asks for.</advantage>
+      <drawback>One long question, or a narrow window that wraps every question into many lines, makes every card that tall, pushing the pick and the alternatives of every short question down below a large blank gap — the very gap entry 10 sets out to remove — with no bound on how far.</drawback>
+    </alternative>
+    <alternative id="Fixed cap at 9em">
+      The question area takes the height of the longest open question, but never more than a fixed height in em, today&apos;s 9em or near it; a question longer than the cap scrolls inside the area as every long question does today, and all cards share the one capped height.
+      <advantage>No card ever grows taller than it is today, so the change only removes the blank gap under short questions, the pick and alternatives stay at a predictable place, and the existing scrolling behaviour and its `USAGE.md` description carry over for long questions.</advantage>
+      <drawback>A question longer than the cap still hides part of its text behind a scrollbar inside the card, the same reading cost today&apos;s fixed area carries, and the em cap does not adapt to a tall window where there would be room to show it.</drawback>
+    </alternative>
+    <alternative id="Window-relative cap">
+      The question area takes the height of the longest open question, but never more than a share of the mission window&apos;s height (for example a third of the viewport, in `vh`); a question longer than that scrolls inside the area, and all cards share the one capped height, recomputed when the window is resized.
+      <advantage>The cap adapts to the editor: in a tall window long questions are shown in full, while in a short one the alternatives stay reachable without scrolling the page past a towering question area.</advantage>
+      <drawback>The cards&apos; height, and whether a given question scrolls, change with the size of the editor group, so the same mission looks different from one layout to the next, and the screenshots and `USAGE.md` can only describe the rule, not a height.</drawback>
+    </alternative>
+    <alternative id="Cap with outliers in full">
+      The cards share the height of the longest open question up to a cap (fixed in em or a share of the window), and a question longer than the cap is not scrolled: its own card&apos;s question area grows to hold it in full, so only the cards of those outlying questions are taller than the rest.
+      <advantage>No question text is ever behind a scrollbar, while one unusually long question no longer forces a tall, mostly blank area onto every other card.</advantage>
+      <drawback>The card height jumps when stepping onto and off an outlying question, giving up the uniform height entry 10 asks for exactly on the questions where it matters, and the page script must both measure the set and tell outliers apart.</drawback>
+    </alternative>
+    <alternative id="Cap with Show more">
+      The cards share the height of the longest open question up to a cap (fixed in em or a share of the window), and a question longer than the cap is clipped at the cap with a `Show more` control that opens the area to the question&apos;s full height on demand and closes it again; nothing scrolls inside the area.
+      <advantage>The cards keep one height while stepping through them, and the full text of a long question is one click away without a nested scrollbar, the user deciding when the layout may grow.</advantage>
+      <drawback>It adds a control and an open-or-closed state per card that the page script must draw, keep across re-renders, and test, and the clipped text is not read at all unless the user notices the control and clicks it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Status area run results">
     <question>A mission page of Gurita for VS Code is to say what a run just did in one status area, the place that today holds only the line saying the mission waits for its run&apos;s terminal to close, starting with what was just answered (e.g. `Answered: Data file format → CSV`). Beyond answered questions, which results of a run does the status area report in this mission: questions a review raised or removed, alternatives and recommendations embedded, tasks derived, tasks completed, a chain that stopped and the line it stopped on, or none of these yet?</question>
