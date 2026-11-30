@@ -84,5 +84,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The runner finds a gap in the mission's documents.** After a checked headless line ends on a success or no-op line, `runner.py`'s check step reads the mission's documents, taking the path from the line's `--mission` argument, and finds the gap there: for the alternatives pass, any `<open-question>` block of `open_questions.xml` holding no `<alternative>`. The runner reads the XML itself with the standard library, or through a copy of `open_questions.py` that `scripts/bundle.js` adds to `bundled/` beside `missions.py`. The advisory the skill prints is not read, and the gap check changes nothing under `core/` or in `tests/fixed_console_lines.tsv`.
 
+- **A gap still standing after the retry stops the chain.** When the one retry ends and the gap still stands, the runner treats the line exactly as a stop line: the shell exits, the run reports `Chain stopped at recipe line N of M` with the gap, such as the questions still lacking alternatives, as what the line ended on, no later line runs, the terminal waits for a keypress, and the runner exits 1, so the run counts as stopped wherever the extension reads how a run ended.
+
 ## Out of Scope
 
