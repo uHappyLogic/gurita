@@ -120,5 +120,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The status area holds run messages only.** It holds only the run in progress and what the last run did, and no other message moves into it. The two stop notices (the scope held by another started mission, the uncommitted change in `requirements.md` or `open_questions.xml`) stay beneath it as their own bordered column, and Auto-assign's result notice stays beneath the **Remaining tasks** heading, kept for the session until the next Auto-assign run replaces it, as today.
 
+- **The status area stands beneath the diagram and sticks to the top.** It stands beneath the workflow diagram in the page's flow, where the indicator stands today, and is made sticky to the top edge (`position: sticky; top: 0` with an opaque background): while the page is scrolled to its top it sits in its present place, and once the user scrolls past it, it stays pinned at the top of the window over the content scrolling beneath it.
+
 ## Out of Scope
 
