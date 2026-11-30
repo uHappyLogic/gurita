@@ -1,6 +1,31 @@
 <open-questions>
   <open-question id="Advantage and drawback form">
     <question>On a question card of Gurita for VS Code, each alternative&apos;s advantages and drawbacks are one bulleted list in the document&apos;s order, every item opening with the literal `Advantage: ` or `Drawback: ` and all of them drawn alike. They are to be highlighted or formatted for easy reading. What form does that take: the one list kept in its order with each item&apos;s kind marked by colour, a label, or an icon, or the items regrouped into an advantages group and a drawbacks group, stacked or side by side?</question>
+    <alternative id="Bold label column">
+      Keep each alternative&apos;s one list in the order the open-question tool already writes it (every advantage, then every drawback), drop the bullets, and set the kind apart as a label: `Advantage` and `Drawback` drawn bold, or as a small neutral tag, in a hanging column of their own so every item&apos;s text starts at the same indent beside it. No colour and no icon mark the kind.
+      <advantage>Reads the same under every colour theme, high-contrast ones included, and to a screen reader, because the kind is a word; it needs only a stylesheet rule for the `advantage` and `drawback` classes the items already carry, so the card&apos;s height and structure stay as they are.</advantage>
+      <drawback>The two kinds still look alike at a glance: telling them apart means reading the label, so scanning several alternatives for their drawbacks is only slightly faster than today.</drawback>
+    </alternative>
+    <alternative id="Colour-coded label">
+      Keep the one list in the tool&apos;s order, keep the `Advantage` and `Drawback` word on each item as a bold label, and colour each item by its kind, the label or a left border drawn in a theme colour for advantages and another for drawbacks.
+      <advantage>The kinds part at a glance by colour while the word keeps them readable without colour, for colour-blind readers and in high-contrast themes, at little more cost than a stylesheet rule.</advantage>
+      <drawback>VS Code&apos;s theme offers no colour meaning good or bad as such, so one must be borrowed, such as a test-passed or chart green and `errorForeground` or a warning colour; a drawback drawn in the error colour reads as a fault in the plugin&apos;s output, and how far the two colours stand apart varies from theme to theme.</drawback>
+    </alternative>
+    <alternative id="Kind icon">
+      Keep the one list in the tool&apos;s order, replace each item&apos;s bullet and its literal `Advantage: ` or `Drawback: ` prefix with an icon of its kind, such as a plus and a minus or a check and a cross, coloured by kind, with the word kept only as accessible text for screen readers.
+      <advantage>The most compact form: each item loses its prefix word, so its text starts at once, and the kind is read by shape and colour without reading anything.</advantage>
+      <drawback>A mission page&apos;s webview loads no codicon font today, so the icon is either a Unicode glyph whose look depends on the editor&apos;s font or a codicon font bundled into the package as a new dependency of a build with no bundler; and with the visible word gone, a reader must learn what each icon stands for.</drawback>
+    </alternative>
+    <alternative id="Stacked headed groups">
+      Regroup each alternative&apos;s points into two blocks stacked one beneath the other, an `Advantages` block and then a `Drawbacks` block, each under a small heading of its own and holding its items as a list with the literal prefix dropped; a kind with no item draws no block.
+      <advantage>Each kind is named once instead of on every item, and a reader looking only for drawbacks jumps straight to their block; the form holds equally well for one point of each kind or several.</advantage>
+      <drawback>The plugin&apos;s alternatives procedure gives each alternative one key advantage and one key drawback, so the usual alternative gains two headings for two lines, roughly doubling the height of its points and lengthening every card the pane steps through.</drawback>
+    </alternative>
+    <alternative id="Side-by-side columns">
+      Regroup each alternative&apos;s points into two columns drawn side by side, advantages on the left and drawbacks on the right, each under a small heading with the literal prefix dropped, falling back to one column stacked beneath the other when the mission window is too narrow.
+      <advantage>An alternative&apos;s case for and against are seen together in one row, which suits comparing them, and with one point of each kind the points take about the height of the longer one alone, shorter than today&apos;s list.</advantage>
+      <drawback>A mission window&apos;s width varies with the editor layout, so a narrow-width fallback must be built and tested, and two columns of prose sentences are narrow enough to wrap into tall, uneven blocks, making the longer point harder to read than in one full-width line.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Alternative list layout">
     <question>On a question card of Gurita for VS Code every alternative is drawn in full, one beneath another in the document&apos;s order: its head line, its text, and its advantages and drawbacks. The whole alternative section is to be improved for quick readability, beyond formatting the advantages and drawbacks and marking the recommended alternative. Does every alternative stay drawn in full, or are the alternatives folded to their head lines and opened on demand, and if folded, which ones start open?</question>
