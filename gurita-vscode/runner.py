@@ -6,9 +6,9 @@ print it checks.
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
-    runner.py chain [--close-when-finished] [--finished-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--close-when-finished]
-    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--close-when-finished]
+    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] -- LINE...
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--close-when-finished]
+    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
 interactive when it ends in a `# interactive` comment, headless when it otherwise holds a
@@ -332,6 +332,26 @@ entry refused (`Entry refused: ENTRY — REASON`), and a result file that cannot
 reported in one line beneath, and it waits for a keypress. With `--close-when-finished` a run that
 took every task and wrote its file exits after its end without waiting, while any other still
 waits.
+
+`--end-file FILE`, which each of the three commands takes, hands the path of an end file, through
+which the extension learns how a run ended without waiting for its terminal to close. On every end of
+the run, finished or stopped, a refusal before anything runs included, the runner writes FILE whole
+at once, a file written beside it and renamed over it, so a reader that finds FILE standing reads
+all of it, once the run's work is over and before its report, so before any
+`Press any key to close this terminal.`, and after the finished file and the result file it writes
+on that end. FILE holds one JSON object, UTF-8 and indented, of four fields:
+
+    {"outcome": OUTCOME, "line": N or null, "total": M or null, "skill": SKILL or null}
+
+`outcome` is `finished` for a run that exits 0, a chain that ran all its lines, a task run that ends
+on `Loop finished: no task remains`, or an assign run that took every task and wrote its result
+file, and `stopped` for every other end, the runner then exiting 1: a chain that stopped or ended
+early, a task run paused on request or stopped at a task, an assign run that left a task or took
+nothing, and a refusal. For a chain that stopped or ended early, `line` is the number of the recipe
+line its report names, `total` the number of its lines, and `skill` the skill that line invokes,
+its name after `gurita:` (`/gurita:` or `$gurita:`), or null for a line invoking none; every other
+end holds the three as null. A file that cannot be written is reported in one line beneath the
+report, or, for a refusal, beneath its `Error:` line. With no `--end-file` nothing is written.
 """
 
 import argparse
@@ -381,6 +401,12 @@ RETRY_STATUS = 75
 # The one chain line whose continuing line is checked against the mission's documents as well: the
 # alternatives pass, told by its skill's invocation in any harness's form, its mission's question
 # document, and the elements a question with alternatives holds.
+# A line's skill invocation, its name captured, the skill an end file names for a chain's stopped line.
+SKILL_INVOCATION = re.compile(r"[/$]gurita:([A-Za-z0-9_-]+)")
+# The two outcomes an end file holds, and the prefix of the file written beside it.
+FINISHED_OUTCOME = "finished"
+STOPPED_OUTCOME = "stopped"
+END_FILE_PREFIX = ".gurita-end-"
 ALTERNATIVES_PASS = re.compile(r"[/$]gurita:provide-alternatives-to-all-open-questions(?![A-Za-z0-9_-])")
 MISSION_FLAG = "--mission"
 QUESTIONS_FILE = "open_questions.xml"
@@ -937,7 +963,65 @@ def write_finished_file(path: str) -> Optional[str]:
     return None
 
 
-def run_chain(lines: List[str], close_when_finished: bool = False, finished_file: Optional[str] = None) -> int:
+def line_skill(line: str) -> Optional[str]:
+    """The name of the skill a line invokes, after `gurita:`, or None for a line invoking none."""
+    found = SKILL_INVOCATION.search(line)
+    return found.group(1) if found else None
+
+
+def chain_stopped_at(lines: List[str], run_dir: str) -> Optional[int]:
+    """The number of the recipe line a chain's report names as where it stopped or ended early, or
+    None for a chain that ran all its lines, read as `report` reads the run's records."""
+    records = read_verdicts(run_dir)
+    if records and records[-1][1] == STOP:
+        return records[-1][0]
+    progress = read_progress(run_dir)
+    if progress == END_MARK:
+        return None
+    if progress and progress.isdigit() and 1 <= int(progress) <= len(lines):
+        return int(progress)
+    return 1 if lines else None
+
+
+def end_document(
+    finished: bool, line: Optional[int] = None, total: Optional[int] = None, skill: Optional[str] = None
+) -> Dict[str, object]:
+    """The JSON object the end file holds."""
+    return {
+        "outcome": FINISHED_OUTCOME if finished else STOPPED_OUTCOME,
+        "line": line,
+        "total": total,
+        "skill": skill,
+    }
+
+
+def write_end_file(path: Optional[str], document: Dict[str, object]) -> List[str]:
+    """Write the end file at `path` whole at once, a file written beside it and renamed over it, so
+    a reader that finds it standing reads all of it; the line reporting a failure, as a list of at
+    most one line, and nothing at all with no path."""
+    if path is None:
+        return []
+    failure = write_whole(path, document, END_FILE_PREFIX, "The end file")
+    return [] if failure is None else [failure]
+
+
+def chain_end(lines: List[str], run_dir: str, finished: bool) -> Dict[str, object]:
+    """The end file's object for a chain: for one that stopped or ended early, the recipe line its
+    report names, the number of its lines, and that line's skill."""
+    if finished:
+        return end_document(True)
+    number = chain_stopped_at(lines, run_dir)
+    if number is None:
+        return end_document(False)
+    return end_document(False, number, len(lines), line_skill(lines[number - 1]))
+
+
+def run_chain(
+    lines: List[str],
+    close_when_finished: bool = False,
+    finished_file: Optional[str] = None,
+    end_file: Optional[str] = None,
+) -> int:
     fixed_lines = FIXED_LINES_FILE
     if any(line_kind(line) == HEADLESS for line in lines):
         read_fixed_lines(fixed_lines)
@@ -947,12 +1031,14 @@ def run_chain(lines: List[str], close_when_finished: bool = False, finished_file
         process = subprocess.Popen(session_shell(dict(os.environ)) + ["-c", script])
         status = wait_for_shell(process)
         printed, finished = report(lines, run_dir, status)
+        ended = chain_end(lines, run_dir, finished)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     if finished and finished_file is not None:
         failure = write_finished_file(finished_file)
         if failure is not None:
             printed.append(failure)
+    printed += write_end_file(end_file, ended)
     sys.stdout.write("\n" + "\n".join(printed) + "\n")
     sys.stdout.flush()
     close_or_wait(finished, close_when_finished)
@@ -2010,6 +2096,7 @@ def run_loop(
     pause_file: Optional[str] = None,
     session_file: Optional[str] = None,
     print_dir: Optional[str] = None,
+    end_file: Optional[str] = None,
 ) -> int:
     run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
@@ -2049,7 +2136,8 @@ def run_loop(
             ending = stopped
             break
         completed += 1
-    say(["", *ending, f"Tasks completed: {completed}", run_took_line(run_started), *(notices or [])])
+    failure = write_end_file(end_file, end_document(finished))
+    say(["", *ending, f"Tasks completed: {completed}", run_took_line(run_started), *(notices or []), *failure])
     close_or_wait(finished or paused, close_when_finished)
     return 0 if finished else 1
 
@@ -2308,6 +2396,7 @@ def run_assign(
     efforts: List[List[str]],
     result_file: str,
     close_when_finished: bool = False,
+    end_file: Optional[str] = None,
 ) -> int:
     if not line.strip():
         raise RunnerError("the assigning line is blank")
@@ -2320,13 +2409,25 @@ def run_assign(
         shutil.rmtree(run_dir, ignore_errors=True)
     checked = check_entries(left.output, remaining, lists, assign_line_failure(left))
     failure = write_result_file(result_file, checked)
+    finished = failure is None and checked.line_failure is None and not checked.left
+    ended = write_end_file(end_file, end_document(finished))
     printed = assign_report(checked, len(remaining))
     if failure is not None:
         printed.append(failure)
-    say(["", *printed])
-    finished = failure is None and checked.line_failure is None and not checked.left
+    say(["", *printed, *ended])
     close_or_wait(finished, close_when_finished)
     return 0 if finished else 1
+
+
+def add_end_file(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--end-file",
+        metavar="FILE",
+        help="the end file: written whole at once on every end of the run, finished or stopped, a "
+        "refusal included, before its report and any keypress wait, holding the outcome (finished "
+        "or stopped) and, for a chain that stopped or ended early, its recipe line's number, the "
+        "number of its lines, and that line's skill",
+    )
 
 
 def add_close_when_finished(parser: argparse.ArgumentParser, ended: str) -> None:
@@ -2365,6 +2466,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="write FILE, empty, once the chain ran all its lines, before its report; "
         "a chain that stopped or ended early writes nothing",
     )
+    add_end_file(chain)
     chain.add_argument("lines", nargs="+", metavar="LINE")
     check = commands.add_parser(
         "check",
@@ -2498,6 +2600,7 @@ def build_parser() -> argparse.ArgumentParser:
         "retry's appended, is teed there too, as CONVERSATION_ID.jsonl, so it outlives the session "
         "and the run; made when it does not stand",
     )
+    add_end_file(loop)
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",
@@ -2554,6 +2657,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="the file the entries taken and the tasks left are written to, once the line has ended",
     )
+    add_end_file(assign)
     return parser
 
 
@@ -2561,7 +2665,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "chain":
-            return run_chain(args.lines, args.close_when_finished, args.finished_file)
+            return run_chain(args.lines, args.close_when_finished, args.finished_file, args.end_file)
         if args.command == "loop":
             return run_loop(
                 args.mission,
@@ -2572,6 +2676,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.pause_file,
                 args.session_file,
                 args.print_dir,
+                args.end_file,
             )
         if args.command == "assign":
             return run_assign(
@@ -2582,12 +2687,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.efforts,
                 args.result_file,
                 args.close_when_finished,
+                args.end_file,
             )
         return run_check(
             args.fixed_lines, args.output, args.verdicts, args.line, args.first_run, args.alternatives_of
         )
     except RunnerError as error:
-        sys.stderr.write(f"Error: {error}\n")
+        failure = write_end_file(getattr(args, "end_file", None), end_document(False))
+        sys.stderr.write("".join(f"{line}\n" for line in [f"Error: {error}", *failure]))
         return 1
 
 

@@ -2057,7 +2057,7 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--print-dir <dir>] [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--print-dir <dir>] [--end-file <file>] [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
@@ -2324,6 +2324,38 @@ cannot be written is reported in one line beneath the report,
 sends nothing and starts nothing more. No other run is passed the option; an Auto-assign run's result file, which its
 `assign` command takes as `--result-file`, is looked for in the same way, while the run goes and
 once more when its terminal closes (see Auto-assign above).
+
+### The end file
+
+Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the option
+`--end-file FILE`, through which the extension can learn how a run ended without waiting for its
+terminal to close. On every end of the run, finished or stopped, the runner writes FILE once its
+work is over, before it prints its report and so before any `Press any key to close this
+terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
+it writes on that end. A run refused before anything runs, such as a task run handed a blank model,
+writes it too, before its `Error:` line. FILE is written whole at once, a file written beside it and
+renamed over it, so a reader that finds it standing reads all of it, and holds one JSON object:
+
+```
+{
+  "outcome": "stopped",
+  "line": 3,
+  "total": 4,
+  "skill": "provide-alternatives-to-all-open-questions"
+}
+```
+
+`outcome` is `finished` for a run whose runner exits 0: a chain that ran all its lines, a task run
+that ended on `Loop finished: no task remains`, or an Auto-assign run that took every remaining
+task and wrote its result file. Every other end is `stopped`, the runner exiting 1: a chain that
+stopped or ended early, a task run paused on request or stopped at a task, an Auto-assign run that
+left a task or took nothing, and a refused run. For a chain that stopped or ended early, `line` is
+the number of the recipe line its report names, as in `Chain stopped at recipe line 3 of 4`,
+`total` the number of its lines, and `skill` the skill that line invokes, its name after `gurita:`,
+or `null` for a shell step or any line invoking none; every other end holds the three as `null`. A
+file that cannot be written is reported in one line beneath the report, or beneath the `Error:`
+line of a refused run, `The end file <FILE> could not be written: <reason>`, and a run handed no
+`--end-file` writes nothing.
 
 ## Sending an action to Claude Desktop
 

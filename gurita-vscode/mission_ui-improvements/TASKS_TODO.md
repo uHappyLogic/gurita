@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Write A Run End Signal File
-
-Give the runner's `chain`, `loop`, and `assign` commands one new end signal in the form `--finished-file`, `--result-file`, and `--session-file` already take: a file named on the command line that the runner writes, whole and at once, on every end, finished or stopped, before its report and before `Press any key to close this terminal.`, holding the outcome and, for a stopped chain, the recipe line's number of the total and that line's skill. It is the channel through which the extension's status area and run-end notifications of this mission learn how a run ended without waiting for its terminal to close. Verified by runner tests reading the file after a finished and a stopped run of each command and after a run handed no such option, with both pytest runs passing and the runner section of `gurita-vscode/USAGE.md` describing the option.
-
----
-
 ## Rename The Shipped Action Recipes
 
 Rename the six shipped recipes of `gurita-vscode/shipped_recipes.md`, in today's order from `First run` to `Finish mission`, to `Review requirements`, `Approve picks and review again`, `Derive tasks`, `Derive and complete tasks`, `Complete tasks`, and `Finish mission`, the `TASK_RUN_RECIPE` and `PREPARE_AND_EXECUTE_RECIPE` constants in `recipes.ts` taking the new names, and restate in each recipe's `Description:` note what the short name leaves out: the chain's full sequence, the starting-state exploration, the recording of standing recommendations before deriving, and the auto-assign step (draft entry 6). No alias, no button label apart from the recipe's name, and no migration is added, and `gurita-vscode/USAGE.md` states per renamed recipe that nothing stored or selected under the old name is carried over and that what the user keeps is moved by hand in the Settings window, as it already does for `Requirements iteration`. Verified by `npm test` passing with every source, test, script, and document under `gurita-vscode/` naming a recipe by its new name, the old names standing only in those `USAGE.md` statements.
