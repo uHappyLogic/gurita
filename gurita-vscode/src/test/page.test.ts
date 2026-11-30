@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { FakeElement, Page, loadScript, stylesheetRules } from './fakePage';
+import { FakeElement, Measure, Page, loadScript, stylesheetRules } from './fakePage';
 
 // A mission window's page script, compiled as each mission window loads it, run against the small
 // stand-in for the DOM in `fakePage.ts`, so the drawn page can be walked.
 
 /**
  * Loads the compiled page script into a fresh page, as a mission window does each time it is shown,
- * its elements laid out to the widths `measure` gives.
+ * its elements laid out to the sizes `measure` gives.
  */
-function loadPage(measure?: (element: FakeElement) => number): Page {
+function loadPage(measure?: Measure): Page {
   return loadScript('page.js', measure);
 }
 
@@ -1089,6 +1089,109 @@ test("each alternative's id stands on its head line, the recommended one's besid
   const beneath = rules.findIndex((rule) => rule.selectors.includes('button.action .recipe-variant-name'));
   assert.strictEqual(rules[beneath].declarations.get('display'), 'block');
   assert.ok(rules.indexOf(inline) > beneath, "the row's rule comes after the block rule it overrides");
+});
+
+/** The width a character takes and the height a line takes in the stand-in layout of a question area. */
+const CHAR_WIDTH = 8;
+const LINE_HEIGHT = 18.4;
+
+/**
+ * A page whose question area is laid out in a pane `pane.width` wide: the area wraps its text at
+ * `CHAR_WIDTH` per character into lines `LINE_HEIGHT` high, or takes the height set on it when one
+ * is, as the browser's layout does; every other element takes no size.
+ */
+function questionPage(pane: { width: number }): Page {
+  return loadPage((element) => {
+    if (!element.has('question-text')) {
+      return 0;
+    }
+    if (element.style.height !== undefined && element.style.height !== '') {
+      return { width: pane.width, height: Number.parseFloat(element.style.height) };
+    }
+    const lines = Math.max(1, Math.ceil((renderedText(element).length * CHAR_WIDTH) / pane.width));
+    return { width: pane.width, height: lines * LINE_HEIGHT };
+  });
+}
+
+/** Alpha's page with one open question per text in `texts`, each titled by its place. */
+function questionsPage(texts: string[]): unknown {
+  const built = mission(ALPHA, 'Alpha') as { questions: { questions: Record<string, unknown>[] } };
+  const [template] = built.questions.questions;
+  built.questions.questions = texts.map((question, index) => ({ ...template, id: `Question ${index + 1}`, question }));
+  return pageOf(built);
+}
+
+/** The question area of the card shown. */
+function questionArea(page: Page): FakeElement {
+  const found = page.root.all().filter((each) => each.has('question-text'));
+  assert.strictEqual(found.length, 1, 'one question area is drawn');
+  return found[0];
+}
+
+const SHORT_QUESTION = 'Is it `on`?';
+const MEDIUM_QUESTION = 'M'.repeat(90);
+const LONG_QUESTION = 'L'.repeat(190);
+
+test("the question area takes the height of the mission's longest question at the window's width, on every card", () => {
+  const pane = { width: 400 };
+  const page = questionPage(pane);
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
+  named(page, 'Open questions').click();
+  // 190 characters at 50 a line wrap to 4 lines of 18.4, 73.6 rounded up.
+  for (const [index, text] of [SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION].entries()) {
+    const area = questionArea(page);
+    assert.strictEqual(area.style.height, '74px', `card ${index + 1} takes the longest question's height`);
+    assert.strictEqual(renderedText(area), text.replace(/`/g, ''), `card ${index + 1} shows its own question`);
+    if (index === 0) {
+      assert.deepStrictEqual(inlineShape(area), ['Is it ', { code: 'on' }, '?'], 'the shown question keeps its rendered code');
+    }
+    page.key('ArrowRight');
+  }
+});
+
+test('the question area is sized again to the longest question whenever the window is resized', () => {
+  const pane = { width: 400 };
+  const page = questionPage(pane);
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
+  named(page, 'Open questions').click();
+  for (const [width, height] of [
+    [200, '148px'], // 190 characters at 25 a line: 8 lines.
+    [1000, '37px'], // at 125 a line: 2 lines.
+    [2000, '19px'], // the longest fits one line, as every other does.
+    [400, '74px'],
+  ] as [number, string][]) {
+    pane.width = width;
+    page.resize();
+    assert.strictEqual(questionArea(page).style.height, height, `at ${width}`);
+    assert.strictEqual(renderedText(questionArea(page)), 'Is it on?', `the shown question stays shown at ${width}`);
+  }
+});
+
+test('the question area is sized again to the longest question whenever the question set changes', () => {
+  const pane = { width: 400 };
+  const page = questionPage(pane);
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
+  named(page, 'Open questions').click();
+  assert.strictEqual(questionArea(page).style.height, '74px');
+  page.send(questionsPage([SHORT_QUESTION, MEDIUM_QUESTION]));
+  assert.strictEqual(questionArea(page).style.height, '37px', 'the longest question answered, the area shrinks to the next longest: 2 lines');
+  page.send(questionsPage([SHORT_QUESTION, MEDIUM_QUESTION, 'X'.repeat(400)]));
+  assert.strictEqual(questionArea(page).style.height, '148px', 'a longer question added, the area grows to it: 8 lines');
+  page.send(questionsPage([SHORT_QUESTION]));
+  assert.strictEqual(questionArea(page).style.height, '19px', 'one question left, the area takes its height');
+  assert.strictEqual(renderedText(questionArea(page)), 'Is it on?');
+});
+
+test('an area the window has not laid out is given no height, and the stylesheet gives the area none and no scrolling', () => {
+  const page = loadPage();
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION]));
+  named(page, 'Open questions').click();
+  assert.strictEqual(questionArea(page).style.height, '', 'measured at no height, the area takes its own');
+  const rules = stylesheetRules().filter((rule) => rule.selectors.some((selector) => selector.includes('question-text')));
+  assert.deepStrictEqual(rules.map((rule) => rule.selectors), [['.card .question-text']]);
+  for (const property of ['height', 'max-height', 'min-height', 'overflow', 'overflow-y']) {
+    assert.ok(!rules[0].declarations.has(property), `.card .question-text sets no ${property}`);
+  }
 });
 
 /** A card whose question carries three alternatives, first, second, and third, and the pick `recommendation`, drawn on the Open questions pane. */

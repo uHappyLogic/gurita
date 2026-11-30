@@ -444,8 +444,11 @@ and keeps each assignment that passes its check, and stays disabled while no
 position counter such as `3 / 12`: **Previous** and **Next**, or the left and right arrow keys,
 move between the cards, **First**, before **Previous**, jumps straight back to the first card,
 and a dependency on a card links to the named question's card. Each card
-stacks the question text in an area of fixed height, so what follows it starts at the same
-height on every card, then the alternatives, the dependencies, and the principles, and carries
+stacks the question text in an area as tall as the mission's longest open question drawn at
+the window's current width, so what follows it starts at the same height on every card and no
+question is cut off or scrolls inside it: the area is measured again whenever the window is
+resized and whenever the open questions change, so it shrinks once the longest question is
+answered and grows when a longer one is added, then the alternatives, the dependencies, and the principles, and carries
 **Discuss** and **Answer** buttons and an **Answer with this alternative** button on each
 alternative. The alternative the question's pick names is listed first, a `Recommended` badge
 beside its id, and the pick's rationale stands inside it, beneath its text and above its

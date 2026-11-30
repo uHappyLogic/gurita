@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Size The Question Area To The Longest Question
-
-Give the question card's text area the height of the mission's longest open question as drawn at the window's current width, measured in the page script and recomputed when the window is resized or the question set changes, in place of the one fixed height that leaves a blank gap under a short question, so the cards still keep one height (draft entry 10). No question ever scrolls inside the area, and the `overflow-y: auto` of `.card .question-text` in `pane.ts` goes. Verified by page tests pinning the height taken from the longest question and its recomputation on a resize and on a changed question set, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Show Counts In The Pane Headers
 
 Make the mission page's two pane headers carry their counts, such as `Open questions (4)` and `Tasks (3 remaining)`, so the other pane's state is visible without switching to it (draft entry 11). Verified by page tests pinning both headers as the counts change, with `npm test` passing and `gurita-vscode/USAGE.md` following.

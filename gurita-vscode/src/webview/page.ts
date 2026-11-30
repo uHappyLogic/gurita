@@ -153,8 +153,10 @@
 // left and right arrow keys, the first button before them jumping straight back to the first
 // card, and a dependency link on a card jumps to the named question's card.
 // Each card stacks flat, non-indented slots: its Short Title with the discuss and answer
-// buttons, the question text in an area of fixed height, so what follows it
-// starts at the same height on every card, then a one-line `No pick yet` while the question
+// buttons, the question text in an area as tall as the mission's longest open question drawn at
+// the window's current width, measured by the page and measured again on every redraw and every
+// change of the window's width, so what follows it starts at the same height on every card and no
+// question scrolls inside it, then a one-line `No pick yet` while the question
 // has no pick, or the stray-pick warning with its rationale while the pick names no alternative
 // of the question, then the alternatives, the one the pick names listed first under a
 // `Recommended` badge on its head line with the pick's rationale beneath its text, the others in
@@ -646,6 +648,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let card: HTMLElement | undefined;
   /** The workflow diagram drawn on the page and its line of blocks, so it can be laid out again whenever the window's width changes. */
   let diagram: { section: HTMLElement; flow: HTMLElement } | undefined;
+  /**
+   * The question area of the card drawn on the page, the text of every open question of its mission,
+   * and the text of the question shown, so the area can be sized again to the longest of them
+   * whenever the window's width changes.
+   */
+  let questionArea: { area: HTMLElement; texts: string[]; shown: string } | undefined;
   /**
    * The pane header the person clicked and the mission it was clicked on, held while the page stays
    * shown and never saved, so the failure state, the notice, or a fresh page opens on the default.
@@ -1202,8 +1210,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
+   * Sizes the drawn card's question area to the longest open question of its mission as drawn at
+   * the window's current width: the area takes each question's text in turn with no height of its
+   * own, its laid-out height is measured, and the shown question's text is put back with the
+   * tallest height measured set on the area, so every card's area is that height, what follows it
+   * starts at the same place on every card, and no question is cut off or scrolls inside it. The
+   * measuring and the sizing both land before the page is painted. An area measured with no height
+   * at all, the window not laid out, is left to take its own text's height.
+   */
+  function fitQuestion(): void {
+    if (questionArea === undefined) {
+      return;
+    }
+    const { area, texts, shown } = questionArea;
+    area.style.height = '';
+    let tallest = 0;
+    for (const text of texts) {
+      area.replaceChildren(...renderInline(text));
+      tallest = Math.max(tallest, area.getBoundingClientRect().height);
+    }
+    area.replaceChildren(...renderInline(shown));
+    if (tallest > 0) {
+      area.style.height = `${Math.ceil(tallest)}px`;
+    }
+  }
+
+  /**
    * One question's card, fully opened: flat, non-indented slots stacked as the Short Title with
-   * the card's buttons, the question text in its area of fixed height, a pick slot only while
+   * the card's buttons, the question text in its area sized to the mission's longest question, a pick slot only while
    * no badge can carry the pick (`No pick yet` with no pick, the stray-pick warning and its
    * rationale with a pick naming no alternative), the alternatives, the dependencies, and the
    * principles. The alternative the pick names is listed first, a `Recommended` badge beside its
@@ -1235,7 +1269,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     head.append(title, actions);
     body.append(head);
 
-    body.append(inline('p', question.question, 'slot question-text'));
+    const area = inline('p', question.question, 'slot question-text');
+    questionArea = { area, texts: questions.map((each) => each.question), shown: question.question };
+    body.append(area);
 
     const pick = question.recommendation;
     const recommended = pick === undefined ? -1 : question.alternatives.findIndex((alternative) => alternative.id === pick.option);
@@ -2017,10 +2053,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     card = undefined;
     diagram = undefined;
+    questionArea = undefined;
     timers = [];
     root.replaceChildren(drawPage(shownMission));
     keepTicking();
     fitWorkflow();
+    fitQuestion();
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
       const again = root.querySelector<HTMLButtonElement>(`[data-focus="${focused}"]`);
@@ -2034,6 +2072,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function drawFailure(cause: string): void {
     diagram = undefined;
     card = undefined;
+    questionArea = undefined;
     const failure = element('section', undefined, 'failure');
     failure.setAttribute('role', 'alert');
     failure.append(element('p', FAILURE_LINE), element('pre', cause));
@@ -2046,6 +2085,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function drawNotLive(): void {
     diagram = undefined;
     card = undefined;
+    questionArea = undefined;
     const notice = element('section', undefined, 'not-live');
     notice.setAttribute('role', 'status');
     notice.append(element('p', NOT_LIVE_LINE));
@@ -2111,8 +2151,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
     step(event.key === 'ArrowLeft' ? -1 : 1);
   });
 
-  /** Every change of the window's width lays the workflow diagram out again, as a row or as a stack. */
-  window.addEventListener('resize', fitWorkflow);
+  /**
+   * Every change of the window's width lays the workflow diagram out again, as a row or as a stack,
+   * and sizes the question area again to the longest question as drawn at the new width.
+   */
+  window.addEventListener('resize', () => {
+    fitWorkflow();
+    fitQuestion();
+  });
 
   save();
   vscode.postMessage({ type: 'ready' });

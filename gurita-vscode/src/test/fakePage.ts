@@ -12,6 +12,9 @@ export class FakeText {
   constructor(public textContent: string) {}
 }
 
+/** The stand-in layout of an element: its width alone, its height then 0, or its width and height. */
+export type Measure = (element: FakeElement) => number | { width: number; height: number };
+
 export class FakeElement {
   textContent = '';
   className = '';
@@ -26,10 +29,13 @@ export class FakeElement {
   children: (FakeElement | FakeText)[] = [];
   private readonly listeners = new Map<string, ((event: unknown) => void)[]>();
 
-  /** `measure` gives the element's laid-out width, as the test's stand-in for the browser's layout. */
+  /**
+   * `measure` gives the element's laid-out size, as the test's stand-in for the browser's layout: a
+   * number as its width, its height then 0, or its width and height.
+   */
   constructor(
     readonly tagName: string,
-    private readonly measure: (element: FakeElement) => number = () => 0,
+    private readonly measure: Measure = () => 0,
   ) {}
 
   /** The class list, kept in `className` as the page script's `element` sets it. */
@@ -46,8 +52,9 @@ export class FakeElement {
     };
   }
 
-  getBoundingClientRect(): { width: number } {
-    return { width: this.measure(this) };
+  getBoundingClientRect(): { width: number; height: number } {
+    const size = this.measure(this);
+    return typeof size === 'number' ? { width: size, height: 0 } : size;
   }
 
   setAttribute(name: string, value: string): void {
@@ -153,10 +160,10 @@ function loadedBefore(script: string): string[] {
  * Loads the compiled page script `script`, by its file name under `out/webview`, into a fresh page,
  * after the scripts the page shell loads ahead of it,
  * as the pane or the Settings window does each time it is shown, its elements laid out to the
- * widths `measure` gives, its root element carrying the data attributes and `getState` giving the
+ * sizes `measure` gives, its root element carrying the data attributes and `getState` giving the
  * state `loaded` names.
  */
-export function loadScript(script: string, measure?: (element: FakeElement) => number, loaded: PageLoad = {}): Page {
+export function loadScript(script: string, measure?: Measure, loaded: PageLoad = {}): Page {
   const root = new FakeElement('div', measure);
   Object.assign(root.dataset, loaded.dataset ?? {});
   const posted: unknown[] = [];

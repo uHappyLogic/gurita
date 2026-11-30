@@ -3091,7 +3091,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .card .slot { margin: 0; padding: 0.5em 0 0; border-top: 1px solid var(--vscode-panel-border); margin-top: 0.5em; }
   .card .slot h5 { margin-bottom: 0.2em; }
   .card code, .introduction code, .tasks code, .finished code, .thinking code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
-  .card .question-text { box-sizing: border-box; height: 9em; overflow-y: auto; border-top: none; margin-top: 0; }
+  .card .question-text { box-sizing: border-box; border-top: none; margin-top: 0; }
   .alternative { margin: 0.4em 0 0; padding: 0; }
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
   .alternative-actions { display: flex; align-items: center; margin: 0.25em 0 0.2em; }
