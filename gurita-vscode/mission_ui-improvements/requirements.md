@@ -118,5 +118,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A status message stands until the mission's next run, in session memory.** The message saying what the last run did stands until the mission's next run starts, which clears it. The extension host keeps it in memory by mission path for the extension's session and posts it with every page, so it is still there when the mission's window is closed and opened again, and a restart of the editor drops it.
 
+- **The status area holds run messages only.** It holds only the run in progress and what the last run did, and no other message moves into it. The two stop notices (the scope held by another started mission, the uncommitted change in `requirements.md` or `open_questions.xml`) stay beneath it as their own bordered column, and Auto-assign's result notice stays beneath the **Remaining tasks** heading, kept for the session until the next Auto-assign run replaces it, as today.
+
 ## Out of Scope
 
