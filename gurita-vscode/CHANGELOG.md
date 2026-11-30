@@ -2,6 +2,12 @@
 
 The release notes of Gurita for VS Code, one entry per version published to the Visual Studio Marketplace and Open VSX, newest first.
 
+## 0.5.1 — 2026-11-30
+
+### Changes since gurita-vscode-0.5.0
+
+- Nothing in the extension itself changes. 0.5.0 was tagged but never published, because two of the extension's own tests failed on its publish run. This version fixes those tests, so it is the first published version to carry everything listed under 0.5.0.
+
 ## 0.5.0 — 2026-11-30
 
 ### UI improvements
