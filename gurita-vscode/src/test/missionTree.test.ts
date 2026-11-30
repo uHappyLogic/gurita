@@ -77,7 +77,12 @@ interface StubProvider {
   getChildren(element?: unknown): unknown[];
 }
 /** Every tree view the extension created, by the view id it named, with the view object it was given. */
-const treeViews: { id: string; provider: StubProvider; view: { message?: string; dispose(): void } }[] = [];
+/** The badge a tree view carries, as the extension sets it. */
+interface StubBadge {
+  value: number;
+  tooltip: string;
+}
+const treeViews: { id: string; provider: StubProvider; view: { message?: string; badge?: StubBadge; dispose(): void } }[] = [];
 
 class StubTreeItem {
   id?: string;
@@ -216,7 +221,7 @@ const stub = {
     },
     registerWebviewPanelSerializer: () => disposable,
     createTreeView(id: string, options: { treeDataProvider: StubProvider }) {
-      const view: { message?: string; dispose(): void } = { ...disposable, message: undefined };
+      const view: { message?: string; badge?: StubBadge; dispose(): void } = { ...disposable, message: undefined };
       treeViews.push({ id, provider: options.treeDataProvider, view });
       return view;
     },
@@ -1252,4 +1257,98 @@ test('the bootstrap offer row stands beneath the plugin notice row, whatever har
   assert.strictEqual(bootstrapRow()?.description, 'sonnet · medium');
   await contextFiles({ claude: BOOTSTRAPPED });
   assert.strictEqual(bootstrapRow(), undefined);
+});
+
+const EPSILON = 'svc/mission_epsilon/';
+
+/** A question document whose one question carries its alternatives and a pick, a recommendation standing to be approved. */
+const PICKED =
+  '<open-questions>\n' +
+  '  <open-question id="Pane Layout">\n    <question>Which layout?</question>\n' +
+  '    <recommendation option="Tabs">Familiar.</recommendation>\n' +
+  '    <alternative id="Tabs">Tabs.<advantage>Known.</advantage></alternative>\n' +
+  '    <alternative id="Split">Split.<drawback>Cramped.</drawback></alternative>\n' +
+  '  </open-question>\n</open-questions>\n';
+
+/** Refreshes the view and waits until `condition` holds. */
+async function refreshUntil(condition: () => boolean, what: string): Promise<void> {
+  commands.get(missionTree.REFRESH_COMMAND)?.();
+  await until(condition, what);
+}
+
+/** The end file the runner of `terminal` was handed with `--end-file`. */
+function endFileOf(terminal: StubTerminal): string {
+  const args = terminal.options.shellArgs ?? [];
+  const at = args.indexOf('--end-file');
+  assert.ok(at >= 0 && at + 1 < args.length, 'the run of a mission is handed its end file');
+  return args[at + 1];
+}
+
+test("a mission whose recommendations stand to be approved shows the bell and the view's badge counts it, an uncommitted change in its files or a going run making it no longer wait", async () => {
+  assert.strictEqual(view.badge, undefined, 'no badge stands while no mission waits');
+  for (const label of MISSION_LABELS) {
+    assert.strictEqual(item(label).iconPath?.id, missionTree.MISSION_ICON, `${label} is idle`);
+  }
+  commit(root, `Mission-definition: ${EPSILON}`, {
+    [`${EPSILON}requirements.md`]: '# Epsilon mission\n\n## Goal\n\nA goal.\n',
+    [`${EPSILON}open_questions.xml`]: PICKED,
+    [`${EPSILON}TASKS_TODO.md`]: '# TASKS TODO\n',
+  });
+  await refreshUntil(() => items().some((each) => each.label === 'Epsilon mission'), "the waiting mission's row is drawn");
+  const epsilon = item('Epsilon mission');
+  assert.strictEqual(epsilon.description, 'Derive · 1 Q · 0 T', 'every open question picked fills derive tasks with a question still open');
+  assert.strictEqual(epsilon.iconPath?.id, missionTree.WAITING_ICON);
+  assert.strictEqual(missionTree.WAITING_ICON, 'bell-dot');
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+  for (const label of MISSION_LABELS) {
+    assert.strictEqual(item(label).iconPath?.id, missionTree.MISSION_ICON, `${label} stays idle`);
+  }
+
+  const requirements = path.join(root, EPSILON, 'requirements.md');
+  fs.appendFileSync(requirements, '\nAn edit not yet committed.\n');
+  await refreshUntil(() => item('Epsilon mission').iconPath?.id === missionTree.MISSION_ICON, 'an uncommitted change makes the mission idle');
+  assert.strictEqual(view.badge, undefined, 'the badge goes with the last waiting mission');
+  git(root, 'checkout', '--', `${EPSILON}requirements.md`);
+  await refreshUntil(() => item('Epsilon mission').iconPath?.id === missionTree.WAITING_ICON, 'the change undone, the mission waits again');
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+
+  runs.startChain(context, root, EPSILON, 'review', ['echo review'], { path: EPSILON });
+  assert.strictEqual(item('Epsilon mission').iconPath?.id, missionTree.RUNNING_ICON, 'a going run spins the icon in place of the bell');
+  assert.strictEqual(view.badge, undefined, 'and the mission is not counted while its run goes');
+  assert.ok(closeTerminal !== undefined);
+  closeTerminal(terminals[terminals.length - 1]);
+  await until(() => item('Epsilon mission').iconPath?.id === missionTree.WAITING_ICON, "the run's end gives the bell back");
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+});
+
+test('a run that stopped keeps its mission waiting from its end signal until its terminal closes, while a finished run leaves it idle', async () => {
+  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON);
+  assert.ok(closeTerminal !== undefined);
+
+  runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA });
+  const stopped = terminals[terminals.length - 1];
+  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.RUNNING_ICON);
+  fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}');
+  await until(() => item('Beta mission').iconPath?.id === missionTree.WAITING_ICON, 'the stopped run makes its mission wait at its end signal');
+  assert.deepStrictEqual(runs.stoppedMissions(), [BETA]);
+  assert.deepStrictEqual(view.badge, { value: 2, tooltip: '2 missions wait on you' }, 'the badge counts both waiting missions');
+  assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 2 T', 'the description is left as it is');
+  closeTerminal(stopped);
+  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON, "the terminal's close ends the waiting");
+  assert.deepStrictEqual(runs.stoppedMissions(), []);
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+
+  runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA });
+  const finished = terminals[terminals.length - 1];
+  fs.writeFileSync(endFileOf(finished), '{"outcome": "finished", "line": null, "total": null, "skill": null}');
+  await until(() => !runs.runningMissions().includes(BETA), 'the finished run is released at its end signal');
+  assert.deepStrictEqual(runs.waitingMissions(), [BETA], 'its terminal still waits for its keypress');
+  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON, 'a finished run leaves its mission idle');
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+  closeTerminal(finished);
+
+  git(root, 'rm', '-q', '-r', EPSILON);
+  git(root, 'commit', '-q', '-m', `Mission-finish: ${EPSILON}`);
+  await refreshUntil(() => !items().some((each) => each.label === 'Epsilon mission'), "the finished mission's row goes");
+  assert.strictEqual(view.badge, undefined);
 });

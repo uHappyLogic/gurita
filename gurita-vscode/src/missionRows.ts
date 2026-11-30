@@ -1,8 +1,9 @@
 // What the side-bar view's row of one live mission shows, out of the session's live read: its
 // label, the mission's title; its description, the next workflow step's short name followed by the
 // counts of its open questions and its remaining tasks in a compact form such as
-// `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; whether its run is
-// going, which its icon shows; and its tooltip, the mission's title and path with all five facts
+// `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; its state, which its
+// icon shows: running while its run is going, waiting while it waits on the user
+// (`missionWaits`), and idle otherwise; and its tooltip, the mission's title and path with all five facts
 // spelled out in full beneath them, the step under its full name, giving whatever the description
 // shortens. Each
 // step or count that could not be read is replaced, on its own, by the one fixed placeholder in
@@ -13,6 +14,48 @@
 import { DocumentNotice, MissionDocuments } from './documents';
 import { LiveMission } from './live';
 import { MissionWorkflow, WorkflowStep } from './workflow';
+
+/**
+ * What a mission's row shows of its state: `running` while its run is going, `waiting` while it
+ * waits on the user, and `idle` otherwise.
+ */
+export type RowState = 'idle' | 'running' | 'waiting';
+
+/** What the extension's in-memory note of a mission's run, and its last read stops, say of it. */
+export interface RowRun {
+  /** Whether the mission's run is going. */
+  running: boolean;
+  /** Whether the mission's last run stopped and its terminal is still open. */
+  stopped?: boolean;
+  /** Whether git shows an uncommitted change in the mission's `open_questions.xml` or `requirements.md`. */
+  changed?: boolean;
+}
+
+/**
+ * Whether the mission waits on the user, out of its documents `documents` as read, the workflow its
+ * row draws `workflow`, and its run `run`. It waits in exactly two states, both only while no run of
+ * it is going: a run that stopped, from the moment it stops until its terminal is closed; and
+ * recommendations standing to be approved, every open question carrying a pick, the step being
+ * `derive` with questions still open, while every one of its documents reads and none of its
+ * mission files holds an uncommitted change, a mission no run can start for being merely idle.
+ * Every other state is idle.
+ */
+export function missionWaits(documents: MissionDocuments, workflow: MissionWorkflow, run: RowRun): boolean {
+  if (run.running) {
+    return false;
+  }
+  if (run.stopped === true) {
+    return true;
+  }
+  return (
+    workflow.step === 'derive' &&
+    documents.introduction.state === 'read' &&
+    documents.questions.state === 'read' &&
+    documents.questions.questions.length > 0 &&
+    documents.tasks.state === 'read' &&
+    run.changed !== true
+  );
+}
 
 /** The one placeholder standing in the slot of a step or count that could not be read. */
 export const UNREAD = '?';
@@ -63,6 +106,8 @@ export interface MissionRow {
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
+  /** What its icon shows: running, waiting on the user, or idle. */
+  state: RowState;
 }
 
 /** The cause a notice names: the file with its path, and whether it is missing or does not parse. */
@@ -90,9 +135,14 @@ export function stepCause(documents: MissionDocuments): string {
 
 /**
  * The row of the live mission `mission`, its documents `documents` and what its workflow draws
- * `workflow` as the session's live read holds them, and `running` whether its run is going.
+ * `workflow` as the session's live read holds them, and `run` whether its run is going, as a bare
+ * boolean, or that with whether its last run stopped and whether its mission files hold an
+ * uncommitted change, from which its state follows (`missionWaits`).
  */
-export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, running: boolean): MissionRow {
+export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun): MissionRow {
+  const facts: RowRun = typeof run === 'boolean' ? { running: run } : run;
+  const running = facts.running;
+  const state: RowState = running ? 'running' : missionWaits(documents, workflow, facts) ? 'waiting' : 'idle';
   const step = workflow.step === undefined ? undefined : STEP_NAMES[workflow.step];
   const fullStep = workflow.step === undefined ? undefined : STEP_FULL_NAMES[workflow.step];
   const questions = documents.questions.state === 'read' ? documents.questions.questions.length : undefined;
@@ -113,5 +163,5 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
     `Run: ${running ? 'going' : 'not going'}`,
   ].join('\n');
 
-  return { path: mission.path, label: mission.title, description, tooltip, running };
+  return { path: mission.path, label: mission.title, description, tooltip, running, state };
 }

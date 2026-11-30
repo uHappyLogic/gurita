@@ -517,6 +517,16 @@ export function waitingMissions(): string[] {
 }
 
 /**
+ * The paths of the missions whose last run stopped and whose terminal is still open, sorted: each
+ * waits on the user from the moment its run stops, at its end signal, until that terminal closes,
+ * by the keypress the runner waits for or by the user disposing of it, held only in this in-memory
+ * note. A run that finished and whose terminal still waits is left out.
+ */
+export function stoppedMissions(): string[] {
+  return running.waitingMissions().filter((mission) => lastRuns.get(mission)?.outcome === 'stopped');
+}
+
+/**
  * The workflow step noted beside the running runner of the mission at `mission`, the one the recipe
  * its run was started as declares by its `Stage:` line, or undefined while it has none or that
  * recipe declares none.

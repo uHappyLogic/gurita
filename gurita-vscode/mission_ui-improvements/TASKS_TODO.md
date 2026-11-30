@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show Waiting Missions In The Side Bar
-
-Give a mission row an icon of its own, such as `bell-dot`, while the mission waits on the user, apart from the steady mission icon while idle and `loading~spin` while its run goes, and give the `gurita.missions` view a badge counting the missions that wait (draft entry 19). A mission waits in exactly two states: recommendations standing to be approved, every open question carrying a pick at the `derive tasks` step with questions still open, and a run that stopped, from the moment it stops until its terminal is closed, held only in the extension's in-memory note; every other state is merely idle, a mission no run can start for included. Verified by tree tests pinning the icon and the badge count in each waiting and idle state, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add A Context Menu To Mission Rows
 
 Give the side-bar view's mission rows a context menu of four actions, open the mission's `requirements.md`, open its `TASKS_TODO.md`, reveal the mission in the Explorer, and copy the mission's path, where today only the rows that start a mission have one (draft entry 20). The rows gain a `contextValue` and the manifest's `view/item/context` menu their entries. Verified by tests pinning each command against the `vscode` stub and the manifest's entries, with `npm test` passing and `gurita-vscode/USAGE.md` following.

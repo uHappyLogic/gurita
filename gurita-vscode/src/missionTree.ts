@@ -10,7 +10,11 @@
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
 // the five facts spelled out in full beside the mission's path, and its icon a spinning
-// `ThemeIcon` while the mission's run is going and a steady mission icon otherwise. A click on a
+// `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, as
+// `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
+// mission files, and whether its last run stopped with its terminal still open
+// (`stoppedMissions`), and a steady mission icon otherwise. The view's badge counts the missions
+// that wait, and is taken away while none does. A click on a
 // mission row does nothing beyond running the open-mission command with the mission's path, which
 // opens that mission's own window in the editor area (`pane.ts`), or reveals it when one is already
 // open. The Command Palette offers the same command as Gurita: Open Mission…, run there with no
@@ -86,7 +90,7 @@ import {
   startLiveRead,
   startingOffers,
 } from './pane';
-import { runningMissions } from './runs';
+import { runningMissions, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROWS, StartingButton, StartingRow, startingRow } from './startingRows';
@@ -114,8 +118,22 @@ export const MISSIONS_VIEW = 'gurita.missions';
 /** The icon of a mission row while the mission's run is going. */
 export const RUNNING_ICON = 'loading~spin';
 
-/** The icon of a mission row while no run of the mission is going. */
+/** The icon of a mission row while the mission is idle: no run of it going and nothing waiting on the user. */
 export const MISSION_ICON = 'rocket';
+
+/** The icon of a mission row while the mission waits on the user. */
+export const WAITING_ICON = 'bell-dot';
+
+/** The hover text of the view's badge, counting the missions that wait on the user. */
+export function waitingBadgeTooltip(count: number): string {
+  return count === 1 ? '1 mission waits on you' : `${count} missions wait on you`;
+}
+
+/** The view's badge counting the missions that wait on the user among `rows`, undefined while none does. */
+export function waitingBadge(rows: readonly MissionRow[]): vscode.ViewBadge | undefined {
+  const count = rows.filter((row) => row.state === 'waiting').length;
+  return count === 0 ? undefined : { value: count, tooltip: waitingBadgeTooltip(count) };
+}
 
 /**
  * The refresh command, Gurita: Refresh Missions, which the Command Palette offers and the view's
@@ -288,14 +306,25 @@ export interface MissionTree {
   redraw(): void;
 }
 
-/** The rows of the session's live read as it stands: one per live mission, none until it reads. */
+/**
+ * The rows of the session's live read as it stands: one per live mission, none until it reads, each
+ * with whether its run is going, whether its last run stopped with its terminal still open, and
+ * whether its mission files hold an uncommitted change.
+ */
 export function missionRows(): MissionRow[] {
   const read = sessionRead();
   if (read.state !== 'read') {
     return [];
   }
   const running = new Set(runningMissions());
-  return read.missions.map(({ mission, documents, workflow }) => missionRow(mission, documents, workflow, running.has(mission.path)));
+  const stopped = new Set(stoppedMissions());
+  return read.missions.map(({ mission, documents, workflow, stops }) =>
+    missionRow(mission, documents, workflow, {
+      running: running.has(mission.path),
+      stopped: stopped.has(mission.path),
+      changed: (stops?.changes?.length ?? 0) > 0,
+    }),
+  );
 }
 
 /**
@@ -341,7 +370,7 @@ export function rowItem(row: MissionRow): vscode.TreeItem {
   item.id = row.path;
   item.description = row.description;
   item.tooltip = row.tooltip;
-  item.iconPath = new vscode.ThemeIcon(row.running ? RUNNING_ICON : MISSION_ICON);
+  item.iconPath = new vscode.ThemeIcon(row.state === 'running' ? RUNNING_ICON : row.state === 'waiting' ? WAITING_ICON : MISSION_ICON);
   item.command = { command: OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [row.path] };
   return item;
 }
@@ -450,6 +479,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
   const view = vscode.window.createTreeView(MISSIONS_VIEW, { treeDataProvider: provider });
   const redraw = (): void => {
     view.message = viewMessage();
+    view.badge = waitingBadge(missionRows());
     changed.fire();
   };
   context.subscriptions.push(

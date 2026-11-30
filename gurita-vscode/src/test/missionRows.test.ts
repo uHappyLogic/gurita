@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { MissionDocuments, documentFacts } from '../documents';
 import { LiveMission } from '../live';
-import { GIT_READ_FAILED, STEP_FULL_NAMES, STEP_NAMES, UNREAD, missionRow } from '../missionRows';
+import { GIT_READ_FAILED, STEP_FULL_NAMES, STEP_NAMES, UNREAD, missionRow, missionWaits } from '../missionRows';
 import { Question } from '../questions';
 import { RemainingTask } from '../tasks';
 import { MissionWorkflow } from '../workflow';
@@ -128,4 +128,75 @@ test("every step is described under its short name and spelled out under its ful
     assert.strictEqual(row.description, description);
     assert.strictEqual(row.tooltip.split('\n')[2], line);
   }
+});
+
+test('a mission whose every open question carries a pick, at the derive tasks step, waits on the user, unless a run of it goes', () => {
+  const read = documents({ state: 'read', questions: [question('A'), question('B')] }, { state: 'read', remaining: [] });
+  const derive: MissionWorkflow = { step: 'derive', defaultPane: 'questions' };
+  const row = missionRow(MISSION, read, derive, { running: false, stopped: false, changed: false });
+  assert.strictEqual(row.state, 'waiting');
+  assert.strictEqual(row.running, false);
+  assert.strictEqual(row.description, 'Derive · 2 Q · 0 T', 'the description is left as it is');
+  assert.strictEqual(missionRow(MISSION, read, derive, false).state, 'waiting', 'a bare running flag reads the same');
+  const going = missionRow(MISSION, read, derive, { running: true, stopped: false, changed: false });
+  assert.strictEqual(going.state, 'running', 'a going run outranks the waiting');
+  assert.strictEqual(missionWaits(read, derive, { running: true }), false);
+});
+
+test('a mission whose last run stopped while its terminal stays open waits on the user whatever its step, and is idle once a run of it goes', () => {
+  const read = documents({ state: 'read', questions: [question('A')] }, { state: 'read', remaining: [task('One')] });
+  const steps: MissionWorkflow['step'][] = ['first-review', 'additional-review', 'derive', 'execute', 'finish', undefined];
+  for (const step of steps) {
+    const workflow: MissionWorkflow = { step, defaultPane: 'questions' };
+    assert.strictEqual(missionRow(MISSION, read, workflow, { running: false, stopped: true }).state, 'waiting', `stopped at ${String(step)}`);
+    assert.strictEqual(missionRow(MISSION, read, workflow, { running: true, stopped: true }).state, 'running', `running at ${String(step)}`);
+  }
+  const unread = documents(QUESTIONS_MISSING, TASKS_UNPARSABLE);
+  assert.strictEqual(
+    missionRow(MISSION, unread, { defaultPane: 'questions' }, { running: false, stopped: true, changed: true }).state,
+    'waiting',
+    'a stopped run waits however its documents read',
+  );
+});
+
+test('every other state is merely idle: questions lacking alternatives or a pick, tasks to run, a mission ready to derive with no question open or to finish, and a mission no run can start for', () => {
+  const twoQuestions = documents({ state: 'read', questions: [question('A'), question('B')] }, { state: 'read', remaining: [task('One')] });
+  const noQuestion = documents({ state: 'read', questions: [] }, { state: 'read', remaining: [] });
+  const noQuestionWithTasks = documents({ state: 'read', questions: [] }, { state: 'read', remaining: [task('One')] });
+  const idle: [string, MissionDocuments, MissionWorkflow, { running: boolean; stopped?: boolean; changed?: boolean }][] = [
+    ['a newly defined mission awaiting its first review', twoQuestions, { step: 'first-review', defaultPane: 'questions' }, { running: false }],
+    ['questions lacking alternatives or a pick after a review', twoQuestions, { step: 'additional-review', defaultPane: 'questions' }, { running: false }],
+    ['a defined mission ready to derive tasks with no question open', noQuestion, { step: 'derive', defaultPane: 'questions' }, { running: false }],
+    ['tasks derived and not yet run', noQuestionWithTasks, { step: 'execute', defaultPane: 'tasks' }, { running: false }],
+    ['a mission ready to finish', noQuestion, { step: 'finish', defaultPane: 'tasks' }, { running: false }],
+    ['a step that could not be chosen', twoQuestions, { defaultPane: 'questions' }, { running: false }],
+    [
+      'standing picks beside an uncommitted change in the mission files',
+      twoQuestions,
+      { step: 'derive', defaultPane: 'questions' },
+      { running: false, changed: true },
+    ],
+    [
+      'standing picks beside a task list that does not parse',
+      documents({ state: 'read', questions: [question('A')] }, TASKS_UNPARSABLE),
+      { step: 'derive', defaultPane: 'questions' },
+      { running: false },
+    ],
+    [
+      'standing picks beside a requirements.md that does not read',
+      {
+        ...twoQuestions,
+        introduction: { state: 'failed', notice: { file: 'lib/mission_alpha/requirements.md', reason: 'missing' } },
+      },
+      { step: 'derive', defaultPane: 'questions' },
+      { running: false },
+    ],
+    ['a run that finished, its terminal still open', twoQuestions, { step: 'execute', defaultPane: 'tasks' }, { running: false, stopped: false }],
+  ];
+  for (const [what, read, workflow, run] of idle) {
+    assert.strictEqual(missionRow(MISSION, read, workflow, run).state, 'idle', what);
+    assert.strictEqual(missionWaits(read, workflow, run), false, what);
+  }
+  const questionsMissing = documents(QUESTIONS_MISSING, { state: 'read', remaining: [] });
+  assert.strictEqual(missionRow(MISSION, questionsMissing, { defaultPane: 'questions' }, false).state, 'idle', 'a question document that does not read');
 });

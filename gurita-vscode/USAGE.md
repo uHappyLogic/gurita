@@ -149,8 +149,25 @@ Command Palette.
   `Approve picks and review again`, and from the run's end the step its documents and review
   commits choose.
 - Its icon spins while a run started for the mission is going, until the run ends at its end
-  file, or its terminal closes should that come first (see When a run ends below), and is a
-  steady mission icon otherwise.
+  file, or its terminal closes should that come first (see When a run ends below). While no run
+  of it goes and the mission waits on you, the icon is a bell with a dot (`bell-dot`), and
+  otherwise, the mission merely idle, it is a steady mission icon.
+- A mission waits on you in exactly two states. One is recommendations standing to be approved:
+  every open question carries a pick, so the step is **Derive tasks** with questions still open.
+  The other is a run that stopped, from the moment it stops, at its end file, until its terminal
+  is closed, by the keypress the runner waits for or by you closing it; this is held only in the
+  extension's memory beside the run's terminal, so it ends with the terminal and never outlives a
+  restart of the editor. A run that finished leaves its mission idle, even while its terminal
+  waits for a keypress. Every other state is merely idle: questions lacking alternatives or a
+  pick (a newly defined mission awaiting its first review included), tasks derived and not yet
+  run, a defined mission ready to derive tasks with no question open, and a mission ready to
+  finish. A mission no run can start for until you act on it is idle too, its picks standing or
+  not: one whose `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md` does not read,
+  shown by the row's `?` placeholders, and one whose `requirements.md` or `open_questions.xml`
+  holds an uncommitted change, shown by the page's notice.
+- The view carries a badge counting the missions that wait on you, on its title and on the
+  activity-bar icon, its hover text such as `2 missions wait on you`; with none waiting it
+  carries no badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
   and whether a run is going.

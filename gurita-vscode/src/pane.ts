@@ -681,6 +681,8 @@ export interface SessionMission {
   mission: LiveMission;
   documents: MissionDocuments;
   workflow: MissionWorkflow;
+  /** What would stop a run of it, as last read, left out while not read. */
+  stops?: MissionStops;
 }
 
 /** The session's live read: not yet settled, the live missions in the order printed, or the failure's cause. */
@@ -701,6 +703,7 @@ export function sessionRead(): SessionRead {
         mission,
         documents: shown.documents.get(mission.path) as MissionDocuments,
         workflow: drawnWorkflow(shown, mission.path),
+        stops: shown.stops.get(mission.path),
       })),
     };
   }
