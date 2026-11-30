@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Mark Passed Steps In The Workflow Diagram
-
-Draw the steps the workflow diagram has already passed, the blocks before the filled one, muted with a check, so progress reads at a glance and not only the step to run next (draft entry 13). An optional block keeps the look of a step to come while the page still offers it: `additional review round` is marked only from `execute tasks` on, with the check when two or more review commits stand and as skipped otherwise, `follow up tasks` is never marked, and no new git read is made. Verified by page tests pinning every block's look for each filled step, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Name The Run In A Status Area
 
 Turn the run indicator beneath the workflow diagram into the mission page's one status area, reworked visually so it is easy to spot: while a run goes its headline names the run's recipe, its variant, and the clock since the action's start, adds during a task run the title of the task in flight, taken from the session file's last report, and carries a `Show terminal` control bringing the run's terminal forward (draft entries 12, 14, and 15). The headline sticks to the top edge once scrolled past (`position: sticky; top: 0` with an opaque background), the area holds run messages only, the two stop notices staying beneath it as their own bordered column and Auto-assign's result notice beneath the **Remaining tasks** heading, and the extension keeps the recipe, variant, and start time in memory beside the run's terminal. Verified by tests pinning the posted run line and the control's effect, with `npm test` passing and `gurita-vscode/USAGE.md` following, its statement that no control brings the terminal forward reversed.

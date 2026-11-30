@@ -344,7 +344,13 @@ and its fill, and the diagram goes back to the row once the window is wide enoug
 wrapping or scrolling sideways. The additional review round reads plain while git holds at most
 one `Requirements-review:` commit for the mission and then carries the count of those beyond the
 first: **additional review round 1** at two, **2** at three, and so on. The block of the step to
-run next is filled purple. A mission's first review round is behind it once git holds one
+run next is filled purple, and the steps the diagram has already passed, the required blocks
+before the filled one, are drawn muted with a check, so the mission's progress reads at a glance.
+An optional block keeps the look of a step to come while the page still offers it:
+**additional review round** is marked only once **execute tasks** or a later block is filled,
+with the check when two or more `Requirements-review:` commits stand and muted and struck
+through, as skipped, otherwise, and **follow up tasks** is never marked. This marking reads
+nothing beyond what the diagram already reads. A mission's first review round is behind it once git holds one
 `Requirements-review:` commit for it, so **first review round** is filled for a defined mission
 with no open question, no task, and no review commit, and while a question lacks alternatives or
 a pick and no review commit stands; **additional review round** while a question lacks

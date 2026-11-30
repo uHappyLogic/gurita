@@ -2794,7 +2794,8 @@ function nonce(): string {
  * the page script sets when that row would overflow the window, it stacks the same blocks in a
  * centered column of equal width joined by the arrows turned downward, a block's name breaking onto
  * a second line only when the window is narrower than the block itself; the dashed, solid, filled, and pulsing
- * block rules hold in both layouts. The run indicator beneath the diagram keeps its space while it
+ * block rules hold in both layouts, as do those of a passed block, muted in the description colour
+ * with a check before its name, and of a skipped one, muted and struck through with no check. The run indicator beneath the diagram keeps its space while it
  * is out of sight, hidden under its `idle` class by `visibility` rather than taken out of the
  * layout, so its showing and hiding moves nothing on the page. The notices of what would stop a
  * run, beneath it, stand in one column, each with the notice's bordered left edge, the holders' paths
@@ -2870,6 +2871,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .workflow .block.next { background: #9333ea; border-color: #9333ea; color: #ffffff; }
   .workflow .block.next.optional { border-color: #ffffff; }
   .workflow .block.next.running { animation: running-pulse 1.6s ease-in-out infinite; }
+  .workflow .block.passed, .workflow .block.skipped { color: var(--vscode-descriptionForeground); opacity: 0.7; }
+  .workflow .block.passed::before { content: '\\2713\\00a0'; }
+  .workflow .block.skipped { text-decoration: line-through; }
   @keyframes running-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
   .workflow .arrow { opacity: 0.7; }
   .workflow.vertical .flow { flex-direction: column; align-items: stretch; gap: 0.2em; max-width: 100%; }

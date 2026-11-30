@@ -1461,6 +1461,59 @@ test('the additional review round reads plain without a count and carries the po
   }
 });
 
+/** Each block's look, in flow order: `filled`, `passed`, `skipped`, or `to come`. */
+function looks(page: Page): string[] {
+  return blocks(page).map((each) => {
+    const kinds = ['next', 'passed', 'skipped'].filter((kind) => each.has(kind));
+    assert.ok(kinds.length <= 1, `${each.textContent} carries one look at most`);
+    return kinds[0] === 'next' ? 'filled' : kinds[0] ?? 'to come';
+  });
+}
+
+test('the blocks before the filled one are drawn as passed, an optional one only once the page no longer offers it', () => {
+  const C = 'to come';
+  const cases: [Record<string, unknown>, string[]][] = [
+    [{ step: 'first-review' }, ['passed', 'filled', C, C, C, C, C]],
+    [{ step: 'additional-review' }, ['passed', 'passed', 'filled', C, C, C, C]],
+    [{ step: 'additional-review', additionalRounds: 2 }, ['passed', 'passed', 'filled', C, C, C, C]],
+    [{ step: 'derive' }, ['passed', 'passed', C, 'filled', C, C, C]],
+    [{ step: 'derive', additionalRounds: 1 }, ['passed', 'passed', C, 'filled', C, C, C]],
+    [{ step: 'execute' }, ['passed', 'passed', 'skipped', 'passed', 'filled', C, C]],
+    [{ step: 'execute', additionalRounds: 1 }, ['passed', 'passed', 'passed', 'passed', 'filled', C, C]],
+    [{ step: 'finish' }, ['passed', 'passed', 'skipped', 'passed', 'passed', C, 'filled']],
+    [{ step: 'finish', additionalRounds: 3 }, ['passed', 'passed', 'passed', 'passed', 'passed', C, 'filled']],
+    [{}, [C, C, C, C, C, C, C]],
+    [{ additionalRounds: 2 }, [C, C, C, C, C, C, C]],
+  ];
+  for (const [workflow, expected] of cases) {
+    assert.deepStrictEqual(looks(diagramPage(workflow)), expected, JSON.stringify(workflow));
+    assert.deepStrictEqual(looks(diagramPage(workflow, [ALPHA])), expected, `${JSON.stringify(workflow)} while a run goes`);
+  }
+});
+
+test('a passed block keeps its name, its border, and says it is passed, and a skipped one says it is skipped', () => {
+  const drawn = blocks(diagramPage({ step: 'finish' }));
+  assert.deepStrictEqual(drawn.map((each) => each.textContent), SEVEN, 'no block changes its name');
+  assert.strictEqual(drawn[0].title, 'A step already passed');
+  assert.strictEqual(drawn[2].title, 'An optional step skipped. An optional step');
+  assert.strictEqual(drawn[2].has('optional'), true, 'the skipped block keeps its dashed border');
+  assert.strictEqual(drawn[5].title, 'An optional step', 'follow up tasks says nothing of a passing');
+  assert.strictEqual(drawn[0].getAttribute('aria-current'), undefined);
+  const counted = blocks(diagramPage({ step: 'execute', additionalRounds: 2 }))[2];
+  assert.strictEqual(counted.textContent, 'additional review round 2');
+  assert.strictEqual(counted.title, 'A step already passed. An optional step');
+});
+
+test('the stylesheet mutes a passed block with a check and a skipped one with none', () => {
+  const rules = stylesheetRules();
+  const muted = rules.find((rule) => rule.selectors.includes('.workflow .block.passed') && rule.selectors.includes('.workflow .block.skipped'));
+  assert.ok(muted !== undefined, 'one rule mutes both looks');
+  assert.strictEqual(muted.declarations.get('color'), 'var(--vscode-descriptionForeground)');
+  const check = rules.filter((rule) => rule.selectors.some((selector) => selector.includes('::before')));
+  assert.deepStrictEqual(check.map((rule) => rule.selectors), [['.workflow .block.passed::before']], 'only a passed block draws the check');
+  assert.ok((check[0].declarations.get('content') ?? '').includes('2713'), 'the check mark');
+});
+
 /** The width the diagram's row takes in the stand-in layout, whatever the pane's width. */
 const ROW_WIDTH = 800;
 

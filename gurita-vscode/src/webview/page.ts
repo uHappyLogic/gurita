@@ -25,7 +25,12 @@
 // sideways. The additional review round reads plain while git holds at most one review commit for
 // the mission and then carries the count of those beyond the first, as the extension posts it,
 // such as "additional review round 2". The block of the step to run next, which the extension
-// chooses and posts, is filled purple, and no block is filled when the extension chose none; the
+// chooses and posts, is filled purple, and no block is filled when the extension chose none. The
+// required blocks before the filled one are drawn as passed, muted with a check; an optional block
+// keeps the look of a step to come while the page still offers it, so the additional review round
+// is marked only from execute tasks on, passed with the check once git holds two or more review
+// commits and skipped, muted with no check, otherwise, and follow up tasks is never marked, all of
+// it drawn from what the extension posts with no read of its own. The
 // diagram is display only, its blocks no buttons, gating nothing. Below
 // it stands the Actions list: the shipped recipe buttons, each on a row of its own, then beneath
 // them, in the same design, a row of its own for each of the four mission-wide actions, each its
@@ -449,6 +454,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['discussQuestion', 'Discuss', 'Type an optional note and open an interactive discussion of this question'],
     ['answerQuestion', 'Answer', 'Record an answer you type as the decision'],
   ];
+  /** The hover text of a block the diagram has passed, drawn muted with a check. */
+  const PASSED_HINT = 'A step already passed';
+  /** The hover text of the additional review round once passed with no round beyond the first, drawn muted with no check. */
+  const SKIPPED_HINT = 'An optional step skipped';
   /** The workflow diagram's seven blocks in flow order, each with its step, its name, and whether it is optional. */
   const WORKFLOW_BLOCKS: [WorkflowStep, string, boolean][] = [
     ['define', 'define', false],
@@ -867,7 +876,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The workflow diagram under its heading: its seven blocks in one line joined by arrows, the optional ones dashed,
    * the additional review round carrying `rounds` when given. The block of `step` is filled, and
-   * pulses while `busy`, a chain started for the mission running; every block is display only.
+   * pulses while `busy`, a chain started for the mission running, and the blocks before it are
+   * drawn as passed or skipped as `passedLook` says; every block is display only.
    * The line is drawn as a horizontal row, and `fitWorkflow` turns it into a vertical stack once
    * the page is laid out, when the row would overflow the window.
    */
@@ -884,13 +894,24 @@ declare function acquireVsCodeApi(): VsCodeApi;
         flow.append(arrow);
       }
       const label = each === 'additional-review' && rounds !== undefined ? `${name} ${rounds}` : name;
-      const kinds = ['block', ...(optional ? ['optional'] : []), ...(each === step ? (busy ? ['next', 'running'] : ['next']) : [])];
+      const behind = passedLook(each, step, rounds);
+      const kinds = [
+        'block',
+        ...(optional ? ['optional'] : []),
+        ...(each === step ? (busy ? ['next', 'running'] : ['next']) : []),
+        ...(behind === undefined ? [] : [behind]),
+      ];
       const block = element('div', label, kinds.join(' '));
       block.setAttribute('role', 'listitem');
       const hints: string[] = [];
       if (each === step) {
         block.setAttribute('aria-current', 'step');
         hints.push(busy ? 'The step to run next; a chain is running for this mission' : 'The step to run next');
+      }
+      if (behind === 'passed') {
+        hints.push(PASSED_HINT);
+      } else if (behind === 'skipped') {
+        hints.push(SKIPPED_HINT);
       }
       if (optional) {
         hints.push('An optional step');
@@ -903,6 +924,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
     section.append(flow);
     diagram = { section, flow };
     return section;
+  }
+
+  /**
+   * How the block of `each` is drawn behind the filled block of `step`, `rounds` the review commits
+   * beyond the first: `passed`, muted with a check, for a required block before the filled one;
+   * for the additional review round, only once `step` is execute tasks or later, `passed` while
+   * git holds two or more review commits (`rounds` posted) and `skipped` otherwise; undefined for
+   * the filled block, every block after it, every block while none is filled, the additional
+   * review round while the page still offers it, and follow up tasks always, so those keep the
+   * look of a step to come. Drawn from what is posted alone, with no read of its own.
+   */
+  function passedLook(each: WorkflowStep, step: WorkflowStep | undefined, rounds: number | undefined): 'passed' | 'skipped' | undefined {
+    if (step === undefined) {
+      return undefined;
+    }
+    const order = WORKFLOW_BLOCKS.map(([block]) => block);
+    const at = order.indexOf(step);
+    const index = order.indexOf(each);
+    if (index >= at || each === 'follow-up') {
+      return undefined;
+    }
+    if (each === 'additional-review') {
+      if (at < order.indexOf('execute')) {
+        return undefined;
+      }
+      return rounds !== undefined ? 'passed' : 'skipped';
+    }
+    return 'passed';
   }
 
   /**
