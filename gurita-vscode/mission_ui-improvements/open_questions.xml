@@ -557,6 +557,36 @@
   </open-question>
   <open-question id="Stopped run waiting span">
     <question>In the side-bar view of Gurita for VS Code a mission whose run stopped is to show as waiting on the user and to count in the activity-bar badge. The extension holds a run only in memory until its terminal closes and keeps no record of how a run ended. Until when does a mission count as waiting because its run stopped: until the stopped run&apos;s terminal is closed, until the mission&apos;s window is next shown, or until the next run is started for it, and does the state outlive a restart of the editor?</question>
+    <alternative id="Until terminal closed">
+      The mission counts as waiting from the moment its run stops until the stopped run&apos;s terminal is closed by the keypress the runner waits for or by the user disposing of it; the state lives only in the extension&apos;s in-memory note of the run beside its terminal, so it ends with the terminal and never outlives a restart of the editor.
+      <advantage>No new record is kept: the waiting state stands exactly while the runner&apos;s stop report stands open to be read in its terminal, and closing that terminal, the one act that already ends a run for the extension, clears it.</advantage>
+      <drawback>The extension learns of a run&apos;s end only when its terminal closes and today counts a run as going (spinning icon, disabled buttons) until then, so this works only if the stop is known before the close, which depends on the axis the sibling Stopped run notice moment owns, the runner&apos;s signal before its terminal closes; and a keypress that merely dismisses the terminal clears the badge though nothing about the stop was acted on.</drawback>
+    </alternative>
+    <alternative id="Until window shown, in memory">
+      The stop is read when the run&apos;s terminal closes, from the terminal&apos;s exit status (the runner exits 1 for a run that did not finish), and the mission counts as waiting from then until its window is next shown as the active editor, a window already active at that moment clearing it at once; the state is held in memory only and is gone after a restart of the editor.
+      <advantage>It behaves like an unread mark: the badge counts stops the user has not yet looked at and clears the moment they look, without any new store to keep or prune.</advantage>
+      <drawback>Looking is not acting, so a mission whose stop was glanced at falls back to idle while its stop is still unresolved, and a stop seen by no one before the editor restarts is lost, the mission then showing as merely idle.</drawback>
+    </alternative>
+    <alternative id="Until window shown, stored">
+      As Until window shown, in memory, with the stop read from the exit status when the terminal closes and cleared when the mission&apos;s window is next shown, but the mark is written per mission path into the project&apos;s `workspaceState`, beside the variant selections and task sessions kept there, so an unseen stop still counts after a restart of the editor.
+      <advantage>No stop goes unnoticed: one that ended while the user was away or just before the editor closed still shows and still counts in the badge on the next start, until its mission is looked at.</advantage>
+      <drawback>It adds a store that must be pruned of missions finished or removed outside the extension, and it still clears on looking rather than on acting, so a seen but unresolved stop shows as idle.</drawback>
+    </alternative>
+    <alternative id="Until next run, in memory">
+      The stop is read from the exit status when the terminal closes, and the mission counts as waiting from then until the next run is started for it, whatever its recipe; viewing the window clears nothing, and the state is held in memory only, so a restart of the editor clears it.
+      <advantage>The waiting state tracks the work rather than the attention: it stands until the user does something about the stop by starting a run, so a stop looked at and left alone keeps counting.</advantage>
+      <drawback>A stop the user resolves outside the extension&apos;s runs (by hand in the documents or in a terminal of their own) keeps the mission waiting until the editor restarts, and a restart drops a stop nobody acted on, so the state is both sticky and fragile.</drawback>
+    </alternative>
+    <alternative id="Until next run, stored">
+      The stop is read from the exit status when the terminal closes and the mission counts as waiting until the next run is started for it, the mark written per mission path into the project&apos;s `workspaceState` so it outlives a restart of the editor and is dropped when the mission no longer stands among the live missions.
+      <advantage>It is the most faithful record that the mission&apos;s last run ended in a stop: the badge stays true across restarts until the user acts on the stop through the extension, and a finished mission drops out by itself.</advantage>
+      <drawback>A stop resolved outside the extension&apos;s runs keeps the mission waiting indefinitely, across restarts, with no way to clear it short of starting a run, and the extension takes on its first persisted record of how a run ended, a store to keep in step with the git log it otherwise reads.</drawback>
+    </alternative>
+    <alternative id="Until dismissed or next run">
+      The stop is read from the exit status when the terminal closes and the mission counts as waiting until either the next run is started for it or the user dismisses the stop with a control of its own (on the mission page beside the stop, or on the mission row&apos;s context menu), the mark written per mission path into the project&apos;s `workspaceState` so it outlives a restart of the editor.
+      <advantage>The user decides when a stop is dealt with: it survives restarts and inattention like a stored mark, yet a stop resolved by hand outside the extension&apos;s runs can be cleared at once instead of lingering.</advantage>
+      <drawback>It adds a dismiss control and a mission-row `contextValue` or page element that do not exist today, plus a persisted store to prune, for what is only a badge, and an undismissed stop on a mission the user has moved past still counts until they remember to clear it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Settings collapse memory">
     <question>The Settings window of Gurita for VS Code is to get collapsible sections, with Variants collapsed per recipe by default. When the user expands or collapses a section or a recipe, is that state remembered the next time the window opens, or does every opening start from the defaults?</question>
