@@ -108,6 +108,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A started mission with an open question still shows a review round.** `nextStep` in `src/workflow.ts` stays as it stands for a started mission: while a question lacks alternatives or a pick the diagram fills a review round whatever its tasks, every question picked fills `derive tasks`, an open question outranks a remaining task, and `follow up tasks` is never filled. Only the round within the review step is corrected.
 
+- **An optional block is marked only once the page no longer offers it.** An optional block keeps the look of a step to come while the page still offers it, and is marked only once the filled block lies past the point where it is offered. `additional review round` is marked from `execute tasks` on, drawn with the check when two or more review commits stand and as skipped otherwise; `follow up tasks`, offered whenever `finish` is filled, the diagram ending at `finish`, is never marked. No new git read is made.
+
 ### The Settings window
 
 - **Recipes stand in one flat alphabetical list.** Under **Variants** every recipe, whatever file or store it comes from, stands in one alphabetical list sorted case-insensitively, with no grouping by source. Each recipe's variants keep today's order: shipped, the project's, your own, stored, the Deleted entries last.
