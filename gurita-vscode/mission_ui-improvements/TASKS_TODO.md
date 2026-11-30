@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Treat A Run As Ended At Its Signal
-
-Hand every run the extension starts for a mission the runner's end-signal file, look for it with the polling `watchFile` in `runs.ts` already runs, and show the run as ended on the page the moment the file stands: the run's clock stops, the diagram stops pulsing and falls back to the step the review commit count decides, and every action button is enabled while the run's terminal still waits on its keypress, a finished run with `gurita.autoCloseFinishedRuns` off included. The in-memory note is split in two, the mission released from its held run at the signal while the terminal stays noted until it closes, and a new run of that mission started meanwhile disposes of that terminal first. Verified by tests pinning the page's posts at the signal, at the terminal's close, and at a new run over a waiting terminal, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Report The Last Run In The Status Area
 
 Once a run has ended, have the status area say what it did (draft entry 12): a sticky headline saying whether the run finished or stopped, for a stopped chain the recipe line's number of the total and that line's skill, with a count of the questions it answered, such as `Finished · answered 12 questions`, and directly beneath it, in the page's normal flow, every `Answered:` line in full, such as `Answered: Data file format → CSV`. The extension notes the repository's HEAD when a run starts and reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, the Short Title being the rest of the subject and the short answer the alternative id opening the body before its ` — `, or for a typed answer the body's opening cut to its first sentence or a fixed length; the message is kept in memory by mission path, posted with every page, and cleared when the mission's next run starts. Verified by tests pinning the commit read and the message across a window closed and opened again and a next run, with `npm test` passing and `gurita-vscode/USAGE.md` following.

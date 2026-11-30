@@ -2,8 +2,8 @@
 // process, created with `shellPath` `python3`, `shellArgs` the runner file's path and its
 // arguments, and `isTransient`, at the project root, the values its lines reference set only in
 // the terminal's environment as their `GURITA_*` session variables. The only state held is an
-// in-memory note of which mission has a running runner, held from the run's start until its
-// terminal closes, with beside its terminal the workflow step the recipe the run was started as
+// in-memory note of which mission has a running runner, held from the run's start until its end,
+// with beside its terminal the workflow step the recipe the run was started as
 // declares by its `Stage:` line (`runningStage`), looked up by the action's name when the run
 // starts (`RunListeners.stage`) and left out when the recipe declares none: a run following
 // another is noted with the step of the action it is itself started as, so the Auto-assign step of
@@ -23,9 +23,27 @@
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
 // forward without taking the focus. A run a mission-starting row
-// starts belongs to no mission and is refused for none. The extension learns that a run ended
-// when its terminal closes, and then re-reads the live missions; a Define mission run's starter is
-// told of that close first, so the re-read can open the window of the mission the run defined.
+// starts belongs to no mission and is refused for none. Every run started for a mission is handed
+// the runner's `--end-file`, naming a file of the extension's own (`endSignal`), made afresh under
+// the system's temporary directory, which the runner writes on every end, finished or stopped,
+// before its report and before any wait for a keypress; the extension looks for it with the
+// polling a chain's finished file is looked for with (`watchFile`), and the moment it stands the
+// run has ended (`endRun`): the mission is released from its held run, its step, its note, its task
+// in flight, and its pause request going, every open window is posted the running missions and its
+// page afresh, the live missions are re-read, and the page draws the run ended, its clock stopped,
+// its diagram no longer pulsing and filling the step the review commit count decides, and every
+// action button enabled, while the run's terminal, which may still wait for a keypress, stays
+// noted apart as the mission's waiting terminal until it closes. The note is split so: held for
+// the run, waiting for the terminal. Any file or run a run's own end decides on, a chain's finished
+// file or Auto-assign's result file, is looked at first and what it leads to is done, so a run
+// following the chain takes the mission's note over before the chain is released and the mission
+// is never drawn idle between them. A new run of a mission started while its waiting terminal is
+// still open disposes of that terminal first, ending the waiting, and then starts. A run's end is
+// otherwise its terminal's close, which ends the waiting too: a run that ended without the file
+// standing (one the person killed, or one whose file's directory could not be made, which starts
+// without the option), and a run belonging to no mission, which is handed none. At that close the
+// extension re-reads the live missions again; a Define mission run's starter is told of that close
+// first, so the re-read can open the window of the mission the run defined.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -34,11 +52,11 @@
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
 // the default on its command line and nothing in its environment, with `--pause-file` naming the
 // pause-request file of its own (`pause.ts`), made afresh for it outside the project and taken away
-// once its terminal closes, `--print-dir` before both naming the directory the runner keeps every
+// once the run ends, `--print-dir` before both naming the directory the runner keeps every
 // Antigravity task session's print in, `~/.gurita/antigravity-prints/`, the same for every run and
 // never taken away, and `--session-file` between them naming a session file of its own
 // (`taskSessions.ts`), made and taken away the same way, which the runner writes each time a task's
-// session id is known and the extension reads while the run goes and once more at that close, keeping
+// session id is known and the extension reads while the run goes and once more at that end, keeping
 // the latest session per mission path and task title in `workspaceState`. While a mission's held
 // run is a task run (`taskRunMissions`), that mission's page draws its Pause execution button enabled; a click writes the file and a second,
 // on Cancel pause, removes it (`setPause`), and a pause is pending while the file stands
@@ -55,14 +73,14 @@
 // run and then the task run, each a runner process of its own. A run so started follows the one
 // before it (`follows`): it is refused only while another run holds the mission, and it takes the
 // mission's note over from the run it follows, which may still be waiting for a keypress, so the
-// mission stays held from the chain's start to the task run's close and never runs two runners'
+// mission stays held from the chain's start to the task run's end and never runs two runners'
 // steps at once; a run it took over from no longer clears the note when its terminal closes.
 // An action whose variant ends in a line opening with `claude-desktop` does not run that line:
 // `startAction`, through which every action that starts a chain goes, sends it to Claude Desktop
 // instead (`desktop.ts`), its prompt built with the typed values written in and carried in the
 // `claude://code/new` link with the project root as `folder`, passed to `open`. A variant of that
 // one line is sent at once and starts no run. A chain runs its earlier lines first as an ordinary
-// tracked run, held and posted like any other until its terminal closes, the runner started with
+// tracked run, held and posted like any other until it ends, the runner started with
 // `--finished-file` naming a file of the extension's own (`finishedSignal`), which it writes only
 // when the earlier lines all finished; the extension looks for that file while the run goes and
 // sends the last line as soon as it stands, without waiting for the terminal to close, and looks
@@ -79,6 +97,9 @@
 // every run's are, and one notice tells the person the prompt was too long for Claude Desktop. No
 // line handed to the runner opens with `claude-desktop`.
 
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import {
   DESKTOP_PROMPT_LIMIT,
@@ -110,6 +131,43 @@ export const AUTO_CLOSE_SETTING = 'autoCloseFinishedRuns';
 
 /** The runner's option that makes a finished run exit without waiting for a keypress. */
 export const CLOSE_WHEN_FINISHED = '--close-when-finished';
+
+/** The runner's option naming the file it writes on every end of its run, finished or stopped. */
+export const END_FILE = '--end-file';
+
+/** The name an end signal's directory opens with. */
+export const END_SIGNAL_PREFIX = 'gurita-end-';
+
+/**
+ * The file the runner writes, through its `--end-file`, whole and at once on every end of a run,
+ * finished or stopped, before its report and before any wait for a keypress: `file` stands in a
+ * directory of its own made afresh under the system's temporary directory, `ended` tells whether it
+ * stands now, and `remove` takes the directory away.
+ */
+export interface EndSignal {
+  file: string;
+  ended(): boolean;
+  remove(): void;
+}
+
+/** A new end signal, its directory made under the system's temporary directory with a name opening `gurita-end-`, its file not yet written. */
+export function endSignal(): EndSignal {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), END_SIGNAL_PREFIX));
+  const file = path.join(directory, 'end');
+  return {
+    file,
+    ended: () => fs.existsSync(file),
+    remove: () => fs.rmSync(directory, { recursive: true, force: true }),
+  };
+}
+
+/**
+ * The runner's argument list `args` (its file, its command, then the command's arguments) with
+ * `--end-file` naming `file` written directly after the command, the rest unchanged.
+ */
+export function withEndFile(args: readonly string[], file: string): string[] {
+  return [...args.slice(0, 2), END_FILE, file, ...args.slice(2)];
+}
 
 /**
  * The runner's argument list `args` (its file, its command, then the command's arguments) with
@@ -160,16 +218,23 @@ const notes = new WeakMap<vscode.Terminal, RunNote>();
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
-/** The pause request of each task run, by its terminal, held until that terminal closes. */
+/**
+ * Each file watch of a run, by its terminal (`watchFile`): what looks for its file once more, now,
+ * `closing` false, or at the terminal's close, `closing` true, and resolves once what its file
+ * stood for, or did not, was done.
+ */
+const watches = new Map<vscode.Terminal, ((closing: boolean) => Promise<void>)[]>();
+
+/** The pause request of each task run, by its terminal, held until the run ends. */
 const pauses = new Map<vscode.Terminal, PauseRequest>();
 
-/** What stops the reading of each task run's session file, by its terminal, after a last read, called when that terminal closes. */
+/** What stops the reading of each task run's session file, by its terminal, after a last read, called when the run ends. */
 const sessionReads = new Map<vscode.Terminal, () => void>();
 
 /**
  * The task in flight of each mission's task run as its session file last reported it, by the
- * mission's path, held in memory only, from the session file's first report until the run's
- * terminal closes, and never stored.
+ * mission's path, held in memory only, from the session file's first report until the run ends,
+ * and never stored.
  */
 const inFlight = new Map<string, TaskInFlight>();
 
@@ -178,11 +243,14 @@ export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
   return inFlight.get(mission);
 }
 
-/** What the extension does when a run starts and when one's terminal closes, and the step a run's recipe declares. */
+/** What the extension does when a run starts and when one ends, and the step a run's recipe declares. */
 export interface RunListeners {
   /** Called once a run's terminal is created, its note already held. */
   started: () => void;
-  /** Called once a run's terminal closed, its note already cleared. */
+  /**
+   * Called once a mission's run ended at its end signal, its mission already released, and once a
+   * run's terminal closed, its note, its waiting included, already cleared.
+   */
   ended: () => void;
   /**
    * The workflow step the recipe named `recipe` declares by its `Stage:` line, undefined when it
@@ -195,31 +263,83 @@ export interface RunListeners {
 let listeners: RunListeners | undefined;
 
 /**
- * Registers the listener that clears a run's note when its terminal closes, then calls what that
- * run's starter asked to be called on its close, and then `ended`; `started` is called after every
- * run starts.
+ * Registers the listener that ends a run when its terminal closes (`closeRun`); `started` is called
+ * after every run starts, and `ended` after every end, at a run's end signal and at its terminal's
+ * close.
  */
 export function registerRuns(context: vscode.ExtensionContext, on: RunListeners): void {
   listeners = on;
-  context.subscriptions.push(
-    vscode.window.onDidCloseTerminal((terminal) => {
-      const closed = closers.get(terminal);
-      closers.delete(terminal);
-      pauses.get(terminal)?.remove();
-      pauses.delete(terminal);
-      sessionReads.get(terminal)?.();
-      sessionReads.delete(terminal);
-      if (running.close(terminal)) {
-        closed?.();
-        listeners?.ended();
-      }
-    }),
-  );
+  context.subscriptions.push(vscode.window.onDidCloseTerminal((terminal) => closeRun(terminal)));
+}
+
+/**
+ * Ends what the run of `terminal` still holds as its terminal closes: every file watch of the run
+ * looks one last time, its pause request and session file are let go, and, when it held a note, a
+ * mission's run, its waiting, or a mission-starting run, the note is cleared, what the run's starter
+ * asked to be called on its close is called, and then `ended`. A run whose note a run following it
+ * took over holds none, so its close calls neither.
+ */
+function closeRun(terminal: vscode.Terminal): void {
+  const looks = watches.get(terminal) ?? [];
+  watches.delete(terminal);
+  for (const look of looks) {
+    void look(true);
+  }
+  const closed = closers.get(terminal);
+  closers.delete(terminal);
+  stopTaskRun(terminal);
+  if (running.close(terminal)) {
+    closed?.();
+    listeners?.ended();
+  }
+}
+
+/** Lets go the pause request and, after a last read, the session file of the task run of `terminal`, when it is one. */
+function stopTaskRun(terminal: vscode.Terminal): void {
+  pauses.get(terminal)?.remove();
+  pauses.delete(terminal);
+  sessionReads.get(terminal)?.();
+  sessionReads.delete(terminal);
+}
+
+/**
+ * Ends the run of `terminal` at its end signal: once every other file watch of the run looked at its
+ * file and did what it stood for, a run following it taking the mission's note over, the mission
+ * whose run it still holds is released (`RunningRuns.release`), its terminal noted as waiting, the
+ * run's pause request and session file are let go, and `ended` is called. A run that holds no
+ * mission's run by then, taken over or closed, changes nothing.
+ */
+async function endRun(terminal: vscode.Terminal): Promise<void> {
+  await Promise.all((watches.get(terminal) ?? []).map((look) => look(false)));
+  if (running.release(terminal) === undefined) {
+    return;
+  }
+  stopTaskRun(terminal);
+  listeners?.ended();
+}
+
+/**
+ * Disposes of the terminal of the mission at `mission` that waits after its run's end signal, when
+ * it has one other than `follows`, ending its run as its close does, before a new run of that
+ * mission starts.
+ */
+function disposeWaiting(mission: string, follows?: vscode.Terminal): void {
+  const waiting = running.waiting(mission);
+  if (waiting === undefined || waiting === follows) {
+    return;
+  }
+  closeRun(waiting);
+  waiting.dispose();
 }
 
 /** The paths of the missions with a running runner, sorted. */
 export function runningMissions(): string[] {
   return running.missions();
+}
+
+/** The paths of the missions whose run ended at its end signal while its terminal is still open, sorted. */
+export function waitingMissions(): string[] {
+  return running.waitingMissions();
 }
 
 /**
@@ -494,6 +614,9 @@ export async function startAction(
     finished.remove();
     return;
   }
+  if (closed !== undefined) {
+    closers.set(terminal, closed);
+  }
   // Sends the last line once the finished file stands; at the terminal's close the run is over
   // either way, so the signal is taken away whether or not it stands.
   watchFile(
@@ -505,7 +628,6 @@ export async function startAction(
         void send();
       }
     },
-    closed,
   );
 }
 
@@ -513,30 +635,32 @@ export async function startAction(
  * Looks, while the run of `terminal` goes, every `FINISHED_POLL_MS`, for the file `stands` tells of,
  * and once more when the terminal closes, calling `settle` exactly once, with whether the file
  * stood: as soon as it stands, or, at the latest, at the close, when it is called with false if the
- * file still does not stand. `closed`, when given, is called at the close after that look. Both a
- * chain's finished file and an assigning run's result file are read this way. A run whose note a
- * run following it took over makes no such close, its file having been read before that run started.
+ * file still does not stand. A chain's finished file, an assigning run's result file, and every
+ * mission run's end file are read this way. The look is kept as one of the run's watches, so the
+ * run's end signal can have it look at once (`endRun`), waiting on what `settle` gives back, a
+ * promise for work it started, before the run is released.
  */
-function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (stood: boolean) => void, closed?: () => void): void {
-  let settled = false;
-  const look = (closing: boolean): void => {
-    if (settled) {
-      return;
+function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (stood: boolean) => unknown): void {
+  let settled: Promise<void> | undefined;
+  const look = (closing: boolean): Promise<void> => {
+    if (settled !== undefined) {
+      return settled;
     }
     const stood = stands();
     if (!stood && !closing) {
-      return;
+      return Promise.resolve();
     }
-    settled = true;
+    settled = Promise.resolve();
     clearInterval(timer);
-    settle(stood);
+    settled = Promise.resolve(settle(stood)).then(
+      () => undefined,
+      () => undefined,
+    );
+    return settled;
   };
-  const timer = setInterval(() => look(false), FINISHED_POLL_MS);
+  const timer = setInterval(() => void look(false), FINISHED_POLL_MS);
   timer.unref?.();
-  closers.set(terminal, () => {
-    look(true);
-    closed?.();
-  });
+  watches.set(terminal, [...(watches.get(terminal) ?? []), look]);
 }
 
 /**
@@ -544,11 +668,13 @@ function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (st
  * command, `args` being that command and its arguments as `autoAssignArguments` gives them, unless a
  * run for that mission other than the one of `follows`, the run it follows when given, is running:
  * one runner, a terminal's own process at `root`, the project root, held and posted as every run is
- * until its terminal closes, taking the mission's note over from the run it follows, its terminal
+ * until it ends, taking the mission's note over from the run it follows, its terminal
  * named after the action `recipe`, its environment holding no value of the extension's. While it
  * goes the result file `stands` tells of is looked for as a chain's finished file is, and `settle`
  * is called exactly once, with whether it stood: as soon as it stands, or at the latest when the
- * terminal closes. A run following another keeps that run's note, its action, variant, and start.
+ * terminal closes, the run's end signal waiting on the promise it gives back, when it gives one, so
+ * a run that work starts following this one takes the mission's note over before it is released. A
+ * run following another keeps that run's note, its action, variant, and start.
  * Returns the run's terminal, or undefined when it did not start.
  */
 export function startAssignRun(
@@ -558,7 +684,7 @@ export function startAssignRun(
   recipe: string,
   args: readonly string[],
   stands: () => boolean,
-  settle: (stood: boolean) => void,
+  settle: (stood: boolean) => unknown,
   follows?: vscode.Terminal,
 ): vscode.Terminal | undefined {
   if (refuseWhileRunning(mission, follows)) {
@@ -573,7 +699,7 @@ export function startAssignRun(
  * Starts the task run for the mission at `mission` as the runner's `loop` command, `args` being that
  * command and its arguments as `taskRunArguments` gives them, unless a run for that mission other
  * than the one of `follows`, the run it follows when given, is running: one runner, a terminal's own
- * process at `root`, the project root, held and posted as every run is until its terminal closes,
+ * process at `root`, the project root, held and posted as every run is until it ends,
  * taking the mission's note over from the run it follows, its terminal named after the action
  * `recipe`. Every assignment reaches the runner on its command line, so the terminal's environment
  * holds no value of the extension's and nothing the extension holds is read once it has started.
@@ -581,12 +707,12 @@ export function startAssignRun(
  * prints are kept in (`antigravityPrintsDirectory`), which outlives the run, then `--session-file`,
  * naming the session file of a report made afresh for the run (`sessionReport`), and then
  * `--pause-file`, last, naming the file of a pause
- * request made afresh for the run (`pauseRequest`), each held as the run's until its terminal closes,
- * when its directory is taken away. The session file is read while the run goes, every
- * `FINISHED_POLL_MS`, and once more when the terminal closes, and each session it reports is
+ * request made afresh for the run (`pauseRequest`), each held as the run's until it ends, when its
+ * directory is taken away. The session file is read while the run goes, every
+ * `FINISHED_POLL_MS`, and once more when the run ends, and each session it reports is
  * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`), the
  * task reported last held in memory as the run's task in flight (`missionTaskInFlight`) until the
- * terminal closes. The run is noted with the variant named `variant` when given, and a run following
+ * run ends. The run is noted with the variant named `variant` when given, and a run following
  * another keeps that run's note, its action, variant, and start. Returns whether the run started; a
  * directory that cannot be made starts nothing and throws.
  */
@@ -667,6 +793,11 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * the note of the run of `follows`, when given and noted, and otherwise the action `recipe`, the
  * variant named `variant` when given, and the moment now. Calls `held` with it, when given, before
  * the `started` listener is told, so what it notes is posted with the run's start, and shows it.
+ * A run of a mission first disposes of that mission's waiting terminal, unless it is the one of
+ * `follows` (`disposeWaiting`), and is handed `--end-file` naming a new end signal's file, looked
+ * for as a chain's finished file is (`watchFile`), the run ended at once when it stands (`endRun`)
+ * and the signal's directory taken away once it was looked for the last time; a directory that
+ * cannot be made starts the run without the option, its end then being its terminal's close.
  */
 function launch(
   root: string | undefined,
@@ -677,10 +808,19 @@ function launch(
   held?: (terminal: vscode.Terminal) => void,
   about: { variant?: string; follows?: vscode.Terminal } = {},
 ): vscode.Terminal {
+  let end: EndSignal | undefined;
+  if (mission !== undefined) {
+    disposeWaiting(mission, about.follows);
+    try {
+      end = endSignal();
+    } catch {
+      end = undefined;
+    }
+  }
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
     shellPath: PYTHON,
-    shellArgs: runnerArguments(args, autoCloseFinishedRuns()),
+    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file), autoCloseFinishedRuns()),
     cwd: root,
     env,
     isTransient: true,
@@ -689,6 +829,17 @@ function launch(
   if (mission !== undefined) {
     const followed = about.follows === undefined ? undefined : notes.get(about.follows);
     notes.set(terminal, followed ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
+  }
+  if (end !== undefined) {
+    const signal = end;
+    watchFile(
+      terminal,
+      () => signal.ended(),
+      (ended) => {
+        signal.remove();
+        return ended ? endRun(terminal) : undefined;
+      },
+    );
   }
   held?.(terminal);
   terminal.show();

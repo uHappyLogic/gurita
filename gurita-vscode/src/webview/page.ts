@@ -43,7 +43,7 @@
 // its click posts the page's mission to ask for a pause, the extension writing the pause-request
 // file the run's runner was handed, and while the extension posts a pause pending it reads Cancel
 // pause, its click posting the withdrawal, and a line beside it says the pause is requested, until
-// the run's terminal closes, in place of its note, which says what a pause does and that the task
+// the run ends, in place of its note, which says what a pause does and that the task
 // in flight is never interrupted; then the New task and Ask in mission context buttons, each with
 // its dropdown and a fixed note, and the Auto-assign button, which has none and carries no count,
 // each posting the page's mission, Auto-assign drawn disabled while the extension posts that no
@@ -162,7 +162,7 @@
 // and read back with `getState` when the page is re-created, and when a run removes the question
 // shown the view stays at the same place in the list, clamped to its last card. A part drawn from
 // a file that did not read is replaced by that file's notice alone. While a chain started for the
-// mission is running, as the extension posts when a run starts, when its terminal closes, and with
+// mission is running, as the extension posts when a run starts, when it ends, and with
 // every redraw, the page draws every action button on it disabled, its recipe buttons,
 // its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, the
 // Pause execution button alone enabled while the run is a task run, its
@@ -1279,7 +1279,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * Pause execution, its click posting the page's mission with `pause` true, so the extension writes
    * the run's pause-request file, and, while the extension posts a pause pending, Cancel pause, its
    * click posting `pause` false, so the extension removes it; the pending pause is shown until the
-   * run's terminal closes and the extension posts the run gone.
+   * run ends and the extension posts the run gone.
    */
   function drawRunControls(mission: Mission): HTMLElement {
     const row = element('div', undefined, 'recipe-row run-controls');

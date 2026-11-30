@@ -142,8 +142,9 @@ Command Palette.
   recipe's `Stage:` line declares, such as **Additional review round** throughout a run of
   `Approve picks and review again`, and from the run's end the step its documents and review
   commits choose.
-- Its icon spins while a run started for the mission is going, until the run's terminal
-  closes, and is a steady mission icon otherwise.
+- Its icon spins while a run started for the mission is going, until the run ends at its end
+  file, or its terminal closes should that come first (see When a run ends below), and is a
+  steady mission icon otherwise.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step, the number of open questions, the number of remaining tasks, and whether a run is
   going.
@@ -279,7 +280,8 @@ shows its heading, that line, and its pick control alone). While the mission's t
 task in flight, the one its session file last reported (see Each task's session below), shows a
 live timer beside its title, such as `12m 34s`, ticking each second from the moment the run
 reached the task, that entry's `started`; it is held in memory only while the run goes, never
-stored, and is gone once the run's terminal closes, and every other remaining task shows no time.
+stored, and is gone once the run ends (see When a run ends below), and every other remaining task
+shows no time.
 Beneath it, **Completed
 tasks** holds the mission's completed tasks behind one **Show completed tasks** button beside its
 heading, hidden by default, which shows them and turns into **Hide completed tasks**, which hides
@@ -370,7 +372,7 @@ recipe declares no step, such as a question card's answer, leaves the choice abo
 each run of `Derive and complete tasks` fills the step of the action it is started as: its chain
 **derive tasks**, its Auto-assign step none, and its task run **execute tasks**, as
 `Complete tasks` declares. Once no run goes, the choice above alone decides, from the moment the
-run's terminal closes. The diagram is display only: its blocks are not buttons
+run ends (see When a run ends below), its terminal perhaps still waiting for a keypress. The diagram is display only: its blocks are not buttons
 and gate nothing. **New task** runs the `discuss-new-task` recipe for the page's mission: you
 type the issue in the input panel, and an interactive conversation clarifies it into tasks and adds them to the
 mission's task list through `submit-task` inside that same conversation, so there is no separate
@@ -430,7 +432,7 @@ placeholders included, before you click, but for **Complete tasks** on its shipp
 runs no line of its own and says in its hover text what it starts (see Complete tasks and the task
 run below), while **Derive and complete tasks** on its shipped variant adds beneath its lines what
 follows them (see Derive and complete tasks below). While a run started for a mission is going, until its
-terminal closes, that mission's page shows it: every action button on the page (the recipe
+end (see When a run ends below), that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
 **New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram the
 status area names the run, as described below. **Pause execution** is
@@ -442,6 +444,32 @@ mission's window stay enabled, and the page is drawn this way again whenever it 
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
 is shown.
+
+**When a run ends.** A run ends for the page the moment the runner says so, not when its terminal
+closes. Every run the extension starts for a mission, every recipe chain, the task run,
+Auto-assign's run, and the runs of the question card, **New task**, and **Ask in mission context**,
+is handed the runner's `--end-file` (see The end file below), naming a file `end` in a directory of
+the extension's own, made afresh under the system's temporary directory with a name opening
+`gurita-end-`. The extension looks for that file five times a second while the run goes, and once
+more when its terminal closes, and the moment it stands, finished or stopped, the page shows the
+run ended: the status area's clock stops and its headline goes, the workflow diagram stops pulsing
+and fills the step the mission's documents and review commits choose, and every action button is
+enabled again, while the run's terminal may still wait for a keypress so you can read its report.
+That holds for a stopped run and for a finished one alike, a finished run with
+`gurita.autoCloseFinishedRuns` off included. The live missions are re-read at once, and the file's
+directory is taken away. The extension's note of the run is so split in two: the mission is
+released from its run at the signal, while its terminal stays noted, in memory only, as the
+mission's waiting terminal until it closes, by the keypress the runner waits for or by your
+closing it. Start a new run of that mission while that terminal still waits and the extension
+first closes it for you, ending the waiting, and then starts the new run in a terminal of its own.
+A chain whose run is followed by another, as **Derive and complete tasks** is followed by its
+Auto-assign step and its task run, is not drawn ended between them: the run that follows takes the
+mission over before the one it follows is released, so the page shows the action running from the
+click until the task run's own end file stands. A run whose terminal is closed before its file
+stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
+could not be made, which is started without the option. A run that belongs to no live mission,
+**New mission** and **Define mission** among them, is handed no end file and ends when its
+terminal closes.
 
 Beneath the workflow diagram stands the mission page's status area, the one place the page holds
 messages about a run, and nothing else moves into it. While a run started for the mission goes,
@@ -481,8 +509,8 @@ holds an uncommitted change, staged, unstaged, or untracked:
 `requirements.md or open_questions.xml holds an uncommitted change, so the answer sweep would stop.`
 Beneath it stand the `git status --porcelain` lines of those two files, the same lines the answer
 sweep's guard prints when it stops; commit or discard the changes and the notice goes. Both
-conditions are read with the mission's other facts on every re-read, after a run's terminal
-closes, on a change to a mission document, on a commit, pull, or branch switch, and on
+conditions are read with the mission's other facts on every re-read, after a run's end and its
+terminal's close, on a change to a mission document, on a commit, pull, or branch switch, and on
 **Refresh**; a git read that fails shows no changes notice. The notices are display only and
 disable nothing: a run started while one shows stops as the plugin stops it.
 
@@ -492,8 +520,8 @@ reach the window by a click on its row in the side-bar view, a click on its edit
 keyboard navigation between editors, and when a click on its row opens it afresh. To bring it
 forward with the focus, click **Show terminal** in the page's status area.
 
-The live missions are re-read by themselves after each run, once the run's terminal closes,
-and on changes to any mission's `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md`. Git
+The live missions are re-read by themselves after each run, at its end file (see When a run ends
+above) and again once its terminal closes, and on changes to any mission's `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md`. Git
 state is watched beside them: in the repository's git directory, as
 `git rev-parse --absolute-git-dir` gives it, the extension watches `HEAD`, `packed-refs`, and the branch refs
 under `refs/heads/` (a linked worktree's `HEAD` in its own git directory and its branch refs in the
@@ -768,7 +796,9 @@ process of its own in a terminal of its own:
   stands over it.
 
 Each run follows the one before it and takes the mission's place as its run, so the page stays
-drawn as running from the click until the task run's terminal closes, and the runner runs the
+drawn as running from the click until the task run's end file stands (see When a run ends above),
+the run that follows taking the mission over before the one it follows is released at its own end
+file, and the runner runs the
 chain, the assigning line, or the task run, never two of them at once. The terminal of the run it
 followed may still stand, waiting for a keypress, while `gurita.autoCloseFinishedRuns` is off or
 after an Auto-assign run that left a task; close it once you have read it.
@@ -829,13 +859,14 @@ directory, outside the project. The file does not stand when the run starts.
   A run with no task left finishes as it always does.
 - **Withdrawing it.** A click on **Cancel pause** removes the file, so the run goes on to its next
   task, and the button reads **Pause execution** again, its note back beside it.
-- **Until the terminal closes.** The page shows the pause pending until the run's terminal closes,
-  and the file's directory is then taken away. With `gurita.autoCloseFinishedRuns` on, a run paused
+- **Until the run ends.** The page shows the pause pending until the run ends, at its end file
+  (see When a run ends above) or at its terminal's close should that come first, and the file's
+  directory is then taken away. With `gurita.autoCloseFinishedRuns` on, a run paused
   on request closes its terminal by itself, as a finished one does. Click **Complete tasks** again to
   go on with the tasks that remain.
 
-The page draws the button and the pending pause afresh after every click, whenever a run starts or
-its terminal closes, and with every redraw. A file that cannot be written or removed is told in one
+The page draws the button and the pending pause afresh after every click, whenever a run starts,
+ends, or its terminal closes, and with every redraw. A file that cannot be written or removed is told in one
 error notification, `The pause of the task run of <path> could not be requested: <cause>` (or
 `withdrawn`), and a task run whose pause-request or session-file directory cannot be made is not
 started, `The task run of <path> was not started: its pause request or session file could not be made: <cause>`.
@@ -859,9 +890,10 @@ Antigravity task's headless print (see Seeing a task's thinking below).
   `GURITA_STARTED`, from which its commit's `Gurita-Duration:` is counted (see The task run below).
   The entry the file lists last is the task in flight, and its `started` is what that task's live
   timer in **Remaining tasks** counts from; the extension holds it in memory only, while the run
-  goes, lets it go when the run's terminal closes, and never keeps it with the session.
+  goes, lets it go when the run ends, and never keeps it with the session.
 - **Where it is kept.** The extension reads the file while the run goes, five times a second, and
-  once more when the run's terminal closes, and keeps each reported session in VS Code's storage
+  once more when the run ends, at its end file or at its terminal's close should that come first,
+  and keeps each reported session in VS Code's storage
   for the open workspace (the extension's `workspaceState`), under a key of its own,
   `gurita.taskSessions`, as a map from mission path and task title to the session's harness and
   id. It belongs to you on this machine, and survives the run's end, a window reload, and a
@@ -874,7 +906,7 @@ Antigravity task's headless print (see Seeing a task's thinking below).
   `Gurita-Duration:` comes from the sessions' own `GURITA_STARTED`, not from this file. The kept
   Antigravity prints stand under your home folder, outside every project.
 
-The session file's directory is taken away once the run's terminal closes. A session the runner
+The session file's directory is taken away once the run ends. A session the runner
 could not write into its file is told in one line in the run's terminal and is not remembered; the
 run goes on.
 
@@ -2384,7 +2416,8 @@ The user setting `gurita.autoCloseFinishedRuns`, on unless you turn it off, clos
 terminal by itself once the run finishes: a chain that ran all its lines, the guideline run once
 you leave its session among them, a task run that ended
 on `Loop finished: no task remains` or paused on request, or an Auto-assign run that took every remaining task, prints its report and exits without waiting, so the terminal
-closes and the mission's page is usable again at once. A
+closes by itself. The mission's page is usable again at the run's end file in either case (see When
+a run ends above), a terminal still waiting for its keypress included. A
 run that stopped, a chain that stopped or ended early, a task run that stopped at a task, or an
 Auto-assign run that left a task or took nothing, still prints
 `Press any key to close this terminal.` and waits for a keypress, so you can read why. With the
@@ -2414,7 +2447,8 @@ once more when its terminal closes (see Auto-assign above).
 
 Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the option
 `--end-file FILE`, through which the extension can learn how a run ended without waiting for its
-terminal to close. On every end of the run, finished or stopped, the runner writes FILE once its
+terminal to close; the extension hands it to every run it starts for a mission and shows the run
+ended the moment the file stands (see When a run ends above). On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
 it writes on that end. A run refused before anything runs, such as a task run handed a blank model,
@@ -2489,13 +2523,14 @@ nothing; nothing runs in its place.
 A chain whose last line opens with `claude-desktop`, such as a `custom N` of `Review requirements` or of
 `Derive tasks` made from its last line's harness dropdown, runs its earlier lines first, as an
 ordinary run in a terminal of its own: the runner is handed those lines alone, never the Desktop
-word, the run is tracked until its terminal closes, the mission's page drawing every action button
-disabled meanwhile as for any run, and the live missions are re-read once the terminal closes. The
+word, the run is tracked until it ends (see When a run ends above), the mission's page drawing
+every action button disabled meanwhile as for any run, and the live missions are re-read at its end
+and once the terminal closes. The
 extension passes the runner `--finished-file` naming a file of its own (see The finished file
 above), looks for that file every 200 milliseconds while the run goes, and looks once more when the
 terminal closes. As soon as the file stands, the earlier lines having all finished, the last line is
 sent to Claude Desktop as above, its prompt the one built at the click, while the terminal still
-stands and the run is still tracked. With `gurita.autoCloseFinishedRuns` on, the runner exits
+stands; the runner's end file, which it writes just after, then ends the run. With `gurita.autoCloseFinishedRuns` on, the runner exits
 without waiting once those lines finished, so the terminal may close first; the look made at its
 close then sends the line. Either way the line is sent exactly once, and the file's directory is
 taken away once the extension has looked for the last time.
@@ -2508,7 +2543,7 @@ taken away once the extension has looked for the last time.
   the last line rewritten for Claude Code, with no finished file.
 - A send that fails after the earlier lines finished shows the one error notification above, for
   example `The action "Derive tasks" could not be sent to Claude Desktop: <cause>`, and nothing
-  runs in its place; the run stays tracked until its terminal closes. The same notification, with
+  runs in its place; the run ends as any does, at its end file. The same notification, with
   nothing started, is shown when the extension cannot make the finished file's directory.
 - A click on such a chain is refused while a run of its mission is going, as any click is.
 
@@ -2519,7 +2554,7 @@ string's length, in UTF-16 code units, so a character outside the Basic Multilin
 emoji for instance, counts as two. At the click the extension measures the prompt of the line it
 would send, its values written in, the same way: a prompt of up to 14,336 characters is sent as
 above, and one past that is not sent to Claude Desktop at all. The action runs in a VS Code terminal
-instead, without asking, as an ordinary run tracked until its terminal closes, its values set in the
+instead, without asking, as an ordinary run tracked until it ends, its values set in the
 terminal's environment as for any run, and one information notice says why:
 `The prompt of the action "<action>" is too long for Claude Desktop (<length> characters, past its limit of 14,336), so it runs in a terminal instead.`
 The terminal runs the line the extension builds from the Desktop line before the run starts, its

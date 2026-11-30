@@ -35,7 +35,7 @@
 // transcript written; the task in flight of the mission's task run, while one goes, the task its
 // session file reported last when it is among the remaining tasks, with the moment the run reached
 // it (`missionTaskInFlight` in `runs.ts`), from which its row's live timer ticks, looked at afresh
-// with the See thinking buttons and posted no longer once the run's terminal closes; each remaining task's assignment,
+// with the See thinking buttons and posted no longer once the run ends; each remaining task's assignment,
 // which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
 // `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
 // that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
@@ -182,7 +182,7 @@
 // adds during a task run the title of the task in flight, and carries a `Show terminal` control,
 // whose click brings the run's terminal forward and gives it the focus (`bringRunTerminal`), the
 // headline's space reserved while no run is going, so its showing moves nothing on the page, while
-// its two pane headers and every other mission's window stay enabled. A run's start and its terminal's close post every shown window its page afresh from the
+// its two pane headers and every other mission's window stay enabled. A run's start, its end at its end file, and its terminal's close post every shown window its page afresh from the
 // session's live read (`postPages`), so the block the running recipe declares is filled, and its
 // recipes listed, from the run's start, and the step the documents and the review commits choose
 // is back from its end. The one exception is the page's Pause execution button, posted with the page and the
@@ -192,7 +192,7 @@
 // was handed as `--pause-file`, its runner ending the run before its next task while the file stands,
 // and Cancel pause, which the button reads while a pause is pending (`pausingMissions`), removes it,
 // each click posting every open window the running missions afresh; a pause stays pending on the
-// page until the run's terminal closes, when the file's directory is taken away. The settings live in
+// page until the run ends, when the file's directory is taken away. The settings live in
 // the Settings window of their own (`settingsWindow.ts`), not on a mission's page: a variant with
 // at least one line on a harness the window disabled is left
 // out of the list a page is posted, so out of its recipe's dropdown and refused on a click as any
@@ -209,8 +209,8 @@
 // dropdowns and labels show it at once.
 // The
 // extension posts the
-// paths of the missions with a running runner to every open window when a run starts and when its
-// terminal closes, and with every redraw, so a hidden window shown again draws them too; a click
+// paths of the missions with a running runner to every open window when a run starts, when it ends,
+// when its terminal closes, and with every redraw, so a hidden window shown again draws them too; a click
 // that still reaches the extension for such a mission is refused as before. Each time a mission's
 // window becomes the active editor while that mission's run is going, whether opened afresh by a
 // click on its row, revealed by one, or reached through its editor tab or keyboard navigation
@@ -835,7 +835,7 @@ export function postRunning(): void {
 
 /**
  * Posts every shown mission window its answer afresh from the session's live read, reading nothing,
- * as a run's start and its terminal's close do: the page of a mission whose run started fills the
+ * as a run's start, its end, and its terminal's close do: the page of a mission whose run started fills the
  * block the running recipe declares and lists that step's recipes at once, and the page of one whose
  * run ended goes back to the step its documents and review commits chose. A hidden window draws it
  * from its next ready message.
@@ -2226,7 +2226,8 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
  * and a result file of the extension's own outside the project (`autoAssignArguments`,
  * `resultSignal`). That file is read as soon as it stands, or at the latest when the run's terminal
  * closes, and kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with the
- * outcome, whether its results could be written, and the run's terminal. Returns the cause the run
+ * outcome, whether its results could be written, and the run's terminal, the run's end signal
+ * releasing the mission only once that call is made, so the task run it starts follows it unbroken. Returns the cause the run
  * could not be started, values, settings, a guideline, or a prompt that cannot be read among them,
  * or undefined once it started or a run holding the mission refused it.
  */
@@ -2262,7 +2263,7 @@ function startMissionAutoAssign(
   const titles = remaining.map((task) => task.title);
   const briefs = new Map(remaining.map((task) => [task.title, task.brief]));
   let run: vscode.Terminal | undefined;
-  const settle = (stood: boolean): void => {
+  const settle = (stood: boolean): Promise<void> => {
     let outcome: AutoAssignOutcome;
     try {
       outcome = stood ? readAutoAssignResult(result.read(), titles, handed) : noResultOutcome(titles, NO_RESULT_FILE);
@@ -2270,7 +2271,7 @@ function startMissionAutoAssign(
       outcome = noResultOutcome(titles, `its result file could not be read: ${error instanceof Error ? error.message : String(error)}`);
     }
     result.remove();
-    void keepAutoAssignOutcome(context, mission, outcome, briefs).then((written) => {
+    return keepAutoAssignOutcome(context, mission, outcome, briefs).then((written) => {
       if (kept !== undefined && run !== undefined) {
         kept(outcome, written, run);
       }

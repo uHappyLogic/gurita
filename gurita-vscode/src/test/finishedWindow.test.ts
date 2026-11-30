@@ -46,6 +46,28 @@ interface StubTerminal {
   env?: Record<string, string>;
   shows: (boolean | undefined)[];
   show(preserveFocus?: boolean): void;
+  /** The end file the runner was handed, taken out of `args`, for a run of a mission. */
+  endFile?: string;
+}
+
+/**
+ * The runner arguments `args` the stub's editor was handed without the `--end-file` the extension
+ * hands every run of a mission directly after the command and its `--close-when-finished`, and that
+ * file, asserting it is `end` in a directory of its own opening `gurita-end-` under the system's
+ * temporary directory, not yet written as the run starts; `args` unchanged and no file when there is none.
+ */
+function takeEndFile(args: readonly string[]): { args: string[]; endFile?: string } {
+  const at = args.indexOf('--end-file');
+  if (at < 0) {
+    return { args: [...args] };
+  }
+  assert.ok(at === 2 || (at === 3 && args[2] === '--close-when-finished'), 'the end file is handed directly after the command');
+  const file = args[at + 1];
+  assert.strictEqual(path.basename(file), 'end');
+  assert.ok(path.basename(path.dirname(file)).startsWith('gurita-end-'), `${file} stands in a directory of its own`);
+  assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
+  assert.strictEqual(fs.existsSync(file), false, 'the run has not ended as it starts');
+  return { args: [...args.slice(0, at), ...args.slice(at + 2)], endFile: file };
 }
 const terminals: StubTerminal[] = [];
 const errors: string[] = [];
@@ -142,10 +164,12 @@ const stub = {
       return Promise.resolve(undefined);
     },
     createTerminal(options: { name: string; cwd?: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
+      const handed = takeEndFile(options.shellArgs ?? []);
       const terminal: StubTerminal = {
         name: options.name,
         cwd: options.cwd,
-        args: [...(options.shellArgs ?? [])],
+        args: handed.args,
+        endFile: handed.endFile,
         env: options.env === undefined ? undefined : { ...options.env },
         shows: [],
         show(preserveFocus?: boolean): void {

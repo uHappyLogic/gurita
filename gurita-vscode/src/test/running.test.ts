@@ -62,3 +62,31 @@ test("a run that takes a mission's note over replaces the step with its own, or 
   assert.strictEqual(runs.close('task terminal'), true);
   assert.deepStrictEqual(runs.missions(), []);
 });
+
+test("a mission's run released at its end signal is held no longer, its step going, while its terminal stays noted as waiting until it closes", () => {
+  const runs = new RunningRuns<string>();
+  runs.hold('mission_beta/', 'beta terminal', 'first-review');
+  runs.hold('lib/mission_alpha/', 'alpha terminal');
+  assert.strictEqual(runs.release('beta terminal'), 'mission_beta/');
+  assert.deepStrictEqual(runs.missions(), ['lib/mission_alpha/']);
+  assert.strictEqual(runs.terminal('mission_beta/'), undefined);
+  assert.strictEqual(runs.stage('mission_beta/'), undefined);
+  assert.strictEqual(runs.waiting('mission_beta/'), 'beta terminal');
+  assert.deepStrictEqual(runs.waitingMissions(), ['mission_beta/']);
+  assert.strictEqual(runs.release('beta terminal'), undefined, 'a terminal holding no run releases nothing');
+  assert.strictEqual(runs.release('unknown terminal'), undefined);
+  assert.strictEqual(runs.close('beta terminal'), true, 'the waiting terminal is noted until it closes');
+  assert.deepStrictEqual(runs.waitingMissions(), []);
+  assert.strictEqual(runs.close('beta terminal'), false);
+  assert.strictEqual(runs.terminal('lib/mission_alpha/'), 'alpha terminal', 'other missions unaffected');
+});
+
+test('a run that took the note over leaves the run it follows nothing to release', () => {
+  const runs = new RunningRuns<string>();
+  runs.hold('mission_beta/', 'chain terminal');
+  runs.hold('mission_beta/', 'task terminal');
+  assert.strictEqual(runs.release('chain terminal'), undefined);
+  assert.deepStrictEqual(runs.waitingMissions(), []);
+  assert.deepStrictEqual(runs.missions(), ['mission_beta/']);
+  assert.strictEqual(runs.close('chain terminal'), false);
+});

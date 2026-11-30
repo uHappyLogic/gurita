@@ -31,6 +31,30 @@ interface StubTerminal {
   env?: Record<string, string>;
   /** The directory the terminal's process starts in. */
   cwd?: string;
+  /** The end file the runner was handed, taken out of `args`, for a run of a mission. */
+  endFile?: string;
+  /** How many times the terminal was disposed of. */
+  disposed?: number;
+}
+
+/**
+ * The runner arguments `args` the stub's editor was handed without the `--end-file` the extension
+ * hands every run of a mission directly after the command and its `--close-when-finished`, and that
+ * file, asserting it is `end` in a directory of its own opening `gurita-end-` under the system's
+ * temporary directory, not yet written as the run starts; `args` unchanged and no file when there is none.
+ */
+function takeEndFile(args: readonly string[]): { args: string[]; endFile?: string } {
+  const at = args.indexOf('--end-file');
+  if (at < 0) {
+    return { args: [...args] };
+  }
+  assert.ok(at === 2 || (at === 3 && args[2] === '--close-when-finished'), 'the end file is handed directly after the command');
+  const file = args[at + 1];
+  assert.strictEqual(path.basename(file), 'end');
+  assert.ok(path.basename(path.dirname(file)).startsWith('gurita-end-'), `${file} stands in a directory of its own`);
+  assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
+  assert.strictEqual(fs.existsSync(file), false, 'the run has not ended as it starts');
+  return { args: [...args.slice(0, at), ...args.slice(at + 2)], endFile: file };
 }
 
 const created: StubTerminal[] = [];
@@ -300,14 +324,20 @@ const stub = {
       return panel;
     },
     createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string>; cwd?: string }): StubTerminal & { show(preserveFocus?: boolean): void } {
+      const handed = takeEndFile(options.shellArgs ?? []);
       const terminal = {
         name: options.name,
-        args: [...(options.shellArgs ?? [])],
+        args: handed.args,
+        endFile: handed.endFile,
         env: options.env === undefined ? undefined : { ...options.env },
         cwd: options.cwd,
         shows: [] as (boolean | undefined)[],
+        disposed: 0,
         show(preserveFocus?: boolean): void {
           terminal.shows.push(preserveFocus);
+        },
+        dispose(): void {
+          terminal.disposed += 1;
         },
       };
       created.push(terminal);
@@ -2697,6 +2727,120 @@ test("while a run the extension started goes, its mission's page fills the block
     assert.deepStrictEqual(names(after), ['Approve picks and review again', 'Mixed review']);
     const reread = await next(STAGED_FRESH, () => send({ type: 'refresh' }));
     assert.strictEqual(reread.mission.step, 'additional-review', 'and the re-read keeps it');
+  } finally {
+    // The listeners the later tests register while none stands, so they run as they would have.
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    process.env.HOME = home;
+  }
+});
+
+/** The mission whose run the end-signal test ends at its signal, a question open and no review commit standing. */
+const SIGNALLED = 'pkg/mission_signalled/';
+
+test("a run is shown ended on its page the moment its end file stands, the terminal still open, posted again at the terminal's close, and a new run of the mission over that waiting terminal disposes of it first", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  // As the extension's activation registers them: a run's start and end post the running missions
+  // and every shown page afresh, and a mission's run is noted with the step its recipe declares.
+  runs.registerRuns(context, {
+    started: () => {
+      pane.postRunning();
+      pane.postPages(context);
+    },
+    ended: () => {
+      pane.postRunning();
+      pane.postPages(context);
+      pane.refreshMissions(context);
+    },
+    stage: pane.recipeStage,
+  });
+  try {
+    const root = project(SIGNALLED);
+    fs.writeFileSync(path.join(root, SIGNALLED, 'open_questions.xml'), ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Open-question: Pane Layout');
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), STAGED_SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
+    type Posted = { mission: { step?: string }; running: string[]; runs: { mission: string }[] };
+    await pageAfter({ type: 'refresh' }, SIGNALLED);
+    const next = async (act: () => void): Promise<Posted> => {
+      const at = openWindow(SIGNALLED).posts.length;
+      act();
+      return (await windowPosted(SIGNALLED, 'page', at)) as unknown as Posted;
+    };
+    const closeTerminal = (terminal: StubTerminal) => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+
+    // The run starts held: its page drawn running, the running recipe's block filled, its note posted.
+    const started = await next(() => send({ type: 'runRecipe', mission: SIGNALLED, recipe: 'Approve picks and review again', variant: 'default' }));
+    const first = created[created.length - 1];
+    assert.strictEqual(first.name, `Gurita: Approve picks and review again (${SIGNALLED})`);
+    assert.ok(first.endFile !== undefined, 'the run of a mission is handed its end file');
+    assert.ok(!first.args.includes('--close-when-finished'), 'the auto-close setting is off, so the terminal will wait for a keypress');
+    assert.ok(started.running.includes(SIGNALLED));
+    assert.strictEqual(started.mission.step, 'additional-review');
+    assert.deepStrictEqual(started.runs.filter((note) => note.mission === SIGNALLED).length, 1, 'its note is posted');
+
+    // The runner writes its end file, finished, and waits for a keypress: the page shows the run ended at once.
+    const signalled = await next(() => fs.writeFileSync(first.endFile as string, '{"outcome": "finished", "line": null, "total": null, "skill": null}'));
+    assert.ok(!signalled.running.includes(SIGNALLED), 'the mission is released at the signal, every action button enabled');
+    assert.ok(!signalled.runs.some((note) => note.mission === SIGNALLED), "the run's note goes, so the status area's clock stops");
+    assert.strictEqual(signalled.mission.step, 'first-review', 'the diagram stops pulsing and falls back to the step the review commit count decides');
+    assert.strictEqual(first.disposed, 0, 'the terminal is left open, waiting for its keypress');
+    assert.deepStrictEqual(runs.waitingMissions(), [SIGNALLED], 'and noted apart as waiting');
+    assert.ok(!runs.runningMissions().includes(SIGNALLED));
+    for (let attempt = 0; attempt < 400 && fs.existsSync(path.dirname(first.endFile as string)); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.strictEqual(fs.existsSync(path.dirname(first.endFile as string)), false, "the end file's directory is taken away once read");
+
+    // The keypress closes the terminal: the waiting ends, and the page is posted again, still ended.
+    const closed = await next(() => closeTerminal(first));
+    assert.ok(!closed.running.includes(SIGNALLED));
+    assert.ok(!closed.runs.some((note) => note.mission === SIGNALLED));
+    assert.strictEqual(closed.mission.step, 'first-review');
+    assert.deepStrictEqual(runs.waitingMissions(), [], 'the terminal is noted no longer');
+
+    // A second run ends at its signal, and a new run is started while its terminal still waits.
+    await next(() => send({ type: 'runRecipe', mission: SIGNALLED, recipe: 'Review requirements', variant: 'default' }));
+    const second = created[created.length - 1];
+    await next(() => fs.writeFileSync(second.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}'));
+    assert.deepStrictEqual(runs.waitingMissions(), [SIGNALLED]);
+    const at = openWindow(SIGNALLED).posts.length;
+    send({ type: 'runRecipe', mission: SIGNALLED, recipe: 'Approve picks and review again', variant: 'default' });
+    const third = created[created.length - 1];
+    assert.notStrictEqual(third, second, 'the new run starts, not refused');
+    assert.strictEqual(second.disposed, 1, 'the waiting terminal is disposed of first');
+    assert.deepStrictEqual(runs.waitingMissions(), [], 'ending the waiting');
+    const running = (openWindow(SIGNALLED).posts.slice(at) as { type: string; missions?: string[] }[]).filter((message) => message.type === 'running');
+    assert.deepStrictEqual(
+      running.map((message) => message.missions?.includes(SIGNALLED)),
+      [false, true],
+      "the running missions are posted at the waiting run's end, the mission released, and then at the new run's start, the mission held",
+    );
+    const pages = (openWindow(SIGNALLED).posts.slice(at) as unknown as (Posted & { type: string })[]).filter((message) => message.type === 'page');
+    assert.deepStrictEqual(
+      pages.map((message) => [message.running.includes(SIGNALLED), message.mission.step]),
+      [
+        [false, 'first-review'],
+        [true, 'additional-review'],
+      ],
+      "and the page likewise: ended with the old terminal, then running the new run's recipe",
+    );
+    // The editor's own close event for the disposed terminal comes later and changes nothing.
+    const after = openWindow(SIGNALLED).posts.length;
+    closeTerminal(second);
+    assert.ok(runs.runningMissions().includes(SIGNALLED), 'the new run stays held');
+    assert.strictEqual(openWindow(SIGNALLED).posts.length, after, 'nothing is posted for a terminal already ended');
+    closeTerminal(third);
+    assert.ok(!runs.runningMissions().includes(SIGNALLED));
   } finally {
     // The listeners the later tests register while none stands, so they run as they would have.
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
