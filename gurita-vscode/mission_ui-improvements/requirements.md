@@ -104,5 +104,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The first review commit puts the first round behind, and a running recipe's stage decides while its run goes.** A mission's first review round is behind it once git holds one `Requirements-review: <path>` commit for the mission. While a run the extension started goes, the diagram instead fills the block the running recipe's `Stage:` line declares, which the extension keeps in memory beside the run's terminal; once no run goes, the review commit count alone decides.
 
+- **A started mission with an open question still shows a review round.** `nextStep` in `src/workflow.ts` stays as it stands for a started mission: while a question lacks alternatives or a pick the diagram fills a review round whatever its tasks, every question picked fills `derive tasks`, an open question outranks a remaining task, and `follow up tasks` is never filled. Only the round within the review step is corrected.
+
 ## Out of Scope
 
