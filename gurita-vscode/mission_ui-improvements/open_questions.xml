@@ -27,4 +27,13 @@
       <drawback>The card head, already holding the title and the Discuss and Answer buttons, gets crowded and may wrap in a narrow window, and with a pick the id is again named twice, in the tag and on the badge.</drawback>
     </alternative>
   </open-question>
+  <open-question id="First run made evidence">
+    <question>Gurita for VS Code is to stop listing the `First run` action once a First run&apos;s first line, the starting state, ended on a success or no-op line, even when that run stopped on a later line before any `Requirements-review: &lt;path&gt;` commit landed. The extension keeps no record of which recipes ran for a mission or of how far a chain got, and the review commit count cannot tell a run that stopped on its review line from no run at all. By what evidence does the extension know that the starting-state line was done, such as a `Starting-state: &lt;path&gt;` commit in git or a record of its own that outlives the run&apos;s terminal, and does a starting state specified outside a First run count as a First run made?</question>
+  </open-question>
+  <open-question id="Page during stopped terminal">
+    <question>In Gurita for VS Code a run that stopped leaves its terminal open on `Press any key to close this terminal.`, and the runner is to signal the run&apos;s end by a file written before that wait. Today a mission page treats its run as going until the terminal closes: the action buttons are disabled and the indicator shows a run in progress. Between a stopped run&apos;s end signal and the closing of its terminal, does the mission page already show the run as ended, its status area saying how the run stopped and what it answered, the run&apos;s clock stopped, and the action buttons enabled, or does it keep showing a run in progress until the terminal is closed?</question>
+  </open-question>
+  <open-question id="Many answers in status area">
+    <question>The status area of a mission page of Gurita for VS Code is to say what the last run answered, one entry per answer commit in the form `Answered: &lt;Short Title&gt; → &lt;answer&gt;`, and it stays pinned to the top of the window over the content scrolling beneath it. One run, such as the chain that records every standing recommendation, can answer many questions at once. How does the status area show the answers of a run that answered many questions: every one listed in full, a count with the list opened on demand, a list cut at a fixed number, or some other form?</question>
+  </open-question>
 </open-questions>
