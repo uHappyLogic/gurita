@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report The Last Run In The Status Area
-
-Once a run has ended, have the status area say what it did (draft entry 12): a sticky headline saying whether the run finished or stopped, for a stopped chain the recipe line's number of the total and that line's skill, with a count of the questions it answered, such as `Finished · answered 12 questions`, and directly beneath it, in the page's normal flow, every `Answered:` line in full, such as `Answered: Data file format → CSV`. The extension notes the repository's HEAD when a run starts and reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, the Short Title being the rest of the subject and the short answer the alternative id opening the body before its ` — `, or for a typed answer the body's opening cut to its first sentence or a fixed length; the message is kept in memory by mission path, posted with every page, and cleared when the mission's next run starts. Verified by tests pinning the commit read and the message across a window closed and opened again and a next run, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Notify When A Mission Run Ends
 
 Show a notification the moment a run's end-signal file stands, saying whether the run finished or stopped and offering an `Open mission` action, whenever at that moment the mission's window is not the active editor or the VS Code window is not focused (`vscode.window.state.focused` is false), so the page no longer has to be watched (draft entry 16). Every run of a mission holding a headless line notifies, every recipe chain, the task run, Auto-assign, `Derive and complete tasks` once, at its end or at the step that stopped, and the question card's typed answer and answer with an alternative, while the runs of one interactive line alone, **New mission**, **Define mission**, and the runs belonging to no live mission notify nothing; the terminal's later close adds no second notification, and a run whose terminal is closed before the file stands gets none. Verified by tests against the `vscode` stub pinning when the notification shows, its text, and its action, with `npm test` passing and `gurita-vscode/USAGE.md` following.

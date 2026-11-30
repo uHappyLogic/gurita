@@ -172,10 +172,16 @@
 // each second, out of the run's note the extension posts with the running missions, during a task
 // run the title of the task in flight, as the extension posts it for the row's live timer, and a
 // `Show terminal` control, enabled while the run goes, whose click posts the mission and the
-// extension brings the run's terminal forward and gives it the focus. The headline sticks to the
+// extension brings the run's terminal forward and gives it the focus. Once no run goes and the
+// extension posts what the mission's last run did, until its next run starts, the headline says it:
+// `Finished` or `Stopped`, for a chain that stopped the recipe line it stopped on of all its lines
+// and that line's skill, and how many questions it answered, such as
+// `Finished · answered 12 questions`, with every `Answered: <Short Title> → <answer>` line in full
+// beneath the status area, in the page's normal flow. The headline sticks to the
 // top edge of the window once the page is scrolled past it, over an opaque background, and is drawn
-// on every page, kept out of sight while no run is going, so its space is reserved whether or not it
-// shows and a run starting or ending moves none of the page's content. Beneath the status area stand
+// on every page, kept out of sight while no run is going and no last run is posted, so its space is
+// reserved whether or not it shows and a run starting or ending moves none of the page's content;
+// the list of answers does not stick and scrolls away with the content. Beneath the status area stand
 // the notices of what would stop a run before it is started, as the extension posts them with the
 // mission, each drawn only while its condition holds and nothing drawn while neither does: one while
 // the scope gate is not free, another started mission holding the scope or the gate not checked, the
@@ -420,10 +426,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[] }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[] };
+    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] };
 
   /** The note of a mission's running run: the action it was started as, the variant the click ran where it ran one, and the moment the action started, in whole seconds since the Unix epoch. */
   interface RunNote {
@@ -431,6 +437,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
     recipe: string;
     variant?: string;
     started: number;
+  }
+
+  /**
+   * What the last run of a mission did, as the extension posts it once the run has ended and until
+   * the mission's next run starts: whether it finished or stopped, for a chain that stopped the
+   * recipe line it stopped on, the number of its lines, and that line's skill, and the questions it
+   * answered, oldest first, each its Short Title and the short form of its answer, left out when git
+   * could not be read.
+   */
+  interface LastRun {
+    mission: string;
+    outcome: 'finished' | 'stopped';
+    line?: number;
+    total?: number;
+    skill?: string;
+    answered?: { title: string; answer: string }[];
   }
 
   /** Where a mission's question view stands: the Short Title shown and its place in the list. */
@@ -461,6 +483,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SHOW_TERMINAL = 'Show terminal';
   /** The word before the title of a task run's task in flight on the status area's headline. */
   const TASK_WORD = 'Task:';
+  /** The word opening the status area's headline once the last run ended, by how it ended. */
+  const ENDED_WORDS: Record<LastRun['outcome'], string> = { finished: 'Finished', stopped: 'Stopped' };
+  /** The word opening each line of the list of what the last run answered. */
+  const ANSWERED_WORD = 'Answered:';
   /** The name the headline gives a run the extension posted no note for. */
   const UNNAMED_RUN = 'A run';
   /** The heading of the notices of what would stop a run, drawn only while at least one holds. */
@@ -599,6 +625,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let pausing = new Set<string>();
   /** The note of each mission's running run, by the mission's path, which its status area names. */
   let runs = new Map<string, RunNote>();
+  /** What the last run of each mission did, by the mission's path, which its status area reports once no run goes. */
+  let lastRuns = new Map<string, LastRun>();
   /** What the window last drew from the extension's answer: nothing yet, its mission's page, the failure state, or the no-longer-live notice. */
   let drawn: 'nothing' | 'page' | 'failure' | 'notLive' = 'nothing';
   /** The card drawn on the page, so a dependency link can scroll to the card it jumped to. */
@@ -984,16 +1012,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * timer, the title of the task in flight while the mission's task run has one among its remaining
    * tasks, the one whose row draws the live timer (`taskInFlight`), and the
    * `Show terminal` control, whose click posts the mission so the extension brings the run's
-   * terminal forward. The headline is drawn on every page whether or not a run is going, so its
-   * space is always reserved, kept out of sight and out of the accessibility tree under the `idle`
-   * class while no run goes, a run going or ending moving none of the page's content.
+   * terminal forward. Once no run goes and `last` tells what the mission's last run did, the
+   * headline says it under the `ended` class (`drawEnded`). The headline is drawn on every page
+   * whether or not a run is going, so its space is always reserved, kept out of sight and out of the
+   * accessibility tree under the `idle` class while no run goes and no last run is posted, a run
+   * going or ending moving none of the page's content.
    */
-  function drawStatusArea(mission: Mission, busy: boolean, run: RunNote | undefined): HTMLElement {
+  function drawStatusArea(mission: Mission, busy: boolean, run: RunNote | undefined, last?: LastRun): HTMLElement {
     const area = element('section', undefined, 'status-area');
     area.setAttribute('aria-label', 'Run status');
-    const headline = element('div', undefined, busy ? 'status-headline' : 'status-headline idle');
+    const ended = !busy && last !== undefined;
+    const headline = element('div', undefined, busy ? 'status-headline' : ended ? `status-headline ended ${last.outcome}` : 'status-headline idle');
     headline.setAttribute('role', 'status');
-    headline.setAttribute('aria-hidden', String(!busy));
+    headline.setAttribute('aria-hidden', String(!busy && !ended));
     if (busy) {
       headline.append(element('span', RUNNING_WORD, 'status-state'), element('span', run?.recipe ?? UNNAMED_RUN, 'status-recipe'));
       if (run?.variant !== undefined) {
@@ -1012,11 +1043,74 @@ declare function acquireVsCodeApi(): VsCodeApi;
       show.title = "Bring this run's terminal forward";
       show.dataset.focus = 'show-terminal';
       headline.append(show);
+    } else if (ended) {
+      drawEnded(headline, last);
     } else {
       headline.append(element('span', RUNNING_WORD, 'status-state'));
     }
     area.append(headline);
     return area;
+  }
+
+  /** `count` questions, in words, as the headline counts what a run answered. */
+  function questionCount(count: number): string {
+    return count === 0 ? 'no questions' : count === 1 ? '1 question' : `${count} questions`;
+  }
+
+  /**
+   * Fills `headline` with what the mission's last run `last` did, its parts set apart by a `·` drawn
+   * out of the accessibility tree: `Finished` or `Stopped`; for a chain that stopped, the recipe
+   * line it stopped on as `line N of M` and that line's skill, where it invokes one; and, when the
+   * answers could be read, the count of the questions it answered, such as `answered 12 questions`.
+   */
+  function drawEnded(headline: HTMLElement, last: LastRun): void {
+    const parts: HTMLElement[] = [element('span', ENDED_WORDS[last.outcome] ?? ENDED_WORDS.stopped, 'status-state')];
+    if (last.outcome === 'stopped' && isCount(last.line) && isCount(last.total)) {
+      const line = element('span', `line ${last.line} of ${last.total}`, 'status-line');
+      line.title = 'The recipe line the chain stopped on, of all its lines';
+      parts.push(line);
+      if (typeof last.skill === 'string' && last.skill !== '') {
+        const skill = element('code', last.skill, 'status-skill');
+        skill.title = 'The skill that line invokes';
+        parts.push(skill);
+      }
+    }
+    if (Array.isArray(last.answered)) {
+      parts.push(element('span', `answered ${questionCount(last.answered.length)}`, 'status-answered'));
+    }
+    parts.forEach((part, index) => {
+      if (index > 0) {
+        const separator = element('span', '·', 'status-separator');
+        separator.setAttribute('aria-hidden', 'true');
+        headline.append(separator);
+      }
+      headline.append(part);
+    });
+  }
+
+  /** Whether `value` is a whole number of at least 1. */
+  function isCount(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+  }
+
+  /**
+   * The list of what the mission's last run `last` answered, drawn directly beneath the status area
+   * in the page's normal flow, so it scrolls away with the content while the headline sticks: one
+   * line per question, oldest first, `Answered: <Short Title> → <answer>`, each in full. Undefined
+   * while the run answered nothing or its answers could not be read.
+   */
+  function drawAnswered(last: LastRun): HTMLElement | undefined {
+    if (!Array.isArray(last.answered) || last.answered.length === 0) {
+      return undefined;
+    }
+    const list = element('ul', undefined, 'status-answers');
+    list.setAttribute('aria-label', 'Questions the last run answered');
+    for (const each of last.answered) {
+      const item = element('li', undefined, 'status-answer');
+      item.append(element('span', ANSWERED_WORD, 'answered-word'), document.createTextNode(` ${each.title} → ${each.answer}`));
+      list.append(item);
+    }
+    return list;
   }
 
   /**
@@ -1829,7 +1923,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const page = element('section', undefined, 'page');
     page.setAttribute('aria-label', mission.title);
     const busy = running.has(mission.path);
-    page.append(drawIntroduction(mission), drawWorkflow(mission.step, mission.additionalRounds, busy), drawStatusArea(mission, busy, runs.get(mission.path)));
+    const last = busy ? undefined : lastRuns.get(mission.path);
+    page.append(drawIntroduction(mission), drawWorkflow(mission.step, mission.additionalRounds, busy), drawStatusArea(mission, busy, runs.get(mission.path), last));
+    const answered = last === undefined ? undefined : drawAnswered(last);
+    if (answered !== undefined) {
+      page.append(answered);
+    }
     const stops = drawStops(mission.stops);
     if (stops !== undefined) {
       page.append(stops);
@@ -1910,6 +2009,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       taskRuns = new Set(message.taskRuns ?? []);
       pausing = new Set(message.pausing ?? []);
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
+      lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
       drawn = 'page';
       draw();
     } else if (message.type === 'liveFailure') {
@@ -1929,6 +2029,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       taskRuns = new Set(message.taskRuns ?? []);
       pausing = new Set(message.pausing ?? []);
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
+      lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
       draw();
     }
   });

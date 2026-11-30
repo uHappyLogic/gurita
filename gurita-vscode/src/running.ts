@@ -69,6 +69,16 @@ export class RunningRuns<Terminal, Stage = string> {
     return cleared;
   }
 
+  /** The path of the mission whose run `terminal` holds, or undefined when it holds none, a run following it having taken the note over, or its run released or closed. */
+  mission(terminal: Terminal): string | undefined {
+    for (const [mission, held] of this.byMission) {
+      if (held.terminal === terminal) {
+        return mission;
+      }
+    }
+    return undefined;
+  }
+
   /** The terminal of the running runner of the mission at `mission`, or undefined when it has none. */
   terminal(mission: string): Terminal | undefined {
     return this.byMission.get(mission)?.terminal;

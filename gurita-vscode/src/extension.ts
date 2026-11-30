@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
+import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows } from './pane';
 import { registerRuns } from './runs';
@@ -39,6 +40,7 @@ export function activate(context: vscode.ExtensionContext): void {
       refreshMissions(context);
     },
     stage: recipeStage,
+    history: gitRunHistory,
   });
 }
 

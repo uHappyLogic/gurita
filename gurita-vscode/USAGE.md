@@ -452,7 +452,8 @@ is handed the runner's `--end-file` (see The end file below), naming a file `end
 the extension's own, made afresh under the system's temporary directory with a name opening
 `gurita-end-`. The extension looks for that file five times a second while the run goes, and once
 more when its terminal closes, and the moment it stands, finished or stopped, the page shows the
-run ended: the status area's clock stops and its headline goes, the workflow diagram stops pulsing
+run ended: the status area's clock stops and its headline says what the run did (see The last
+run's report below), the workflow diagram stops pulsing
 and fills the step the mission's documents and review commits choose, and every action button is
 enabled again, while the run's terminal may still wait for a keypress so you can read its report.
 That holds for a stopped run and for a finished one alike, a finished run with
@@ -467,7 +468,7 @@ Auto-assign step and its task run, is not drawn ended between them: the run that
 mission over before the one it follows is released, so the page shows the action running from the
 click until the task run's own end file stands. A run whose terminal is closed before its file
 stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
-could not be made, which is started without the option. A run that belongs to no live mission,
+could not be made, which is started without the option; its report then calls it stopped. A run that belongs to no live mission,
 **New mission** and **Define mission** among them, is handed no end file and ends when its
 terminal closes.
 
@@ -487,10 +488,38 @@ it. The extension keeps the action's name, the variant, and the start time in me
 run's terminal, so a window closed and opened again during the run shows them too; nothing is
 written to disk.
 
+**The last run's report.** Once the mission's run has ended, the headline says what it did, in
+place of the running headline: `Finished` or `Stopped`, then, for a chain that stopped, the recipe
+line it stopped on of all its lines and the skill that line invokes, such as `line 3 of 4` and
+`provide-alternatives-to-all-open-questions` (no skill for a line invoking none), then the count
+of the questions the run answered, the parts set apart by `·`, such as
+`Finished · answered 12 questions` or
+`Stopped · line 3 of 4 · provide-alternatives-to-all-open-questions · answered 2 questions`. A
+stopped run is drawn with its word and the headline's border in the theme's warning colour. A
+stopped task run or Auto-assign run, and a run whose terminal was closed before its end file
+stood, names no line. Directly beneath the headline, in the page's normal flow, stands every
+question the run answered, oldest first, one line each in full, such as
+`Answered: Data file format → CSV`; unlike the headline this list does not stick, and scrolls away
+with the rest of the page. How the run ended is read from its end file (see The end file below).
+What it answered is read from git: when a run of the mission starts, the extension notes the
+commit `HEAD` names, and once it has ended it reads the commits made since that changed the
+mission's `open_questions.xml` and whose subject opens with `Recommendation-answer:`,
+`Alternative-answer:`, or `Manual-answer:`. The question's title is the rest of the subject; the
+answer shown is the text the commit's body opens with before its first ` — `, the alternative's id
+or the recommended option, and for a typed answer the body's first sentence, cut to 80 characters
+with an ellipsis where it is longer. Nothing else the run changed is reported, and the question
+document is not compared before and after. **Derive and complete tasks** gets one report, at its
+task run's end, covering everything since its chain started. When git cannot be read the headline
+leaves the count out and no answers are listed. The report is kept in memory by mission path for
+the editor's session and sent with every page, so it is still there when you close the mission's
+window and open it again, and after its terminal closes; it is cleared when the mission's next run
+starts, and a restart of the editor drops it. Nothing is written to disk.
+
 The headline sticks to the top edge of the window: while the page is scrolled to its top it sits
 in its place beneath the diagram, and once you scroll past it, it stays pinned at the top over the
 content scrolling beneath it, on the editor's own background. Its space is kept on the page
-whether or not a run is going, so its showing and hiding moves none of the page's content.
+whether or not a run is going or has a report, so its showing and hiding moves none of the page's
+content.
 
 The status area holds run messages only. The notices of what would stop a run stand beneath it as
 their own bordered column, and Auto-assign's notice of its last run stays beneath the
@@ -2447,8 +2476,9 @@ once more when its terminal closes (see Auto-assign above).
 
 Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the option
 `--end-file FILE`, through which the extension can learn how a run ended without waiting for its
-terminal to close; the extension hands it to every run it starts for a mission and shows the run
-ended the moment the file stands (see When a run ends above). On every end of the run, finished or stopped, the runner writes FILE once its
+terminal to close; the extension hands it to every run it starts for a mission, shows the run
+ended the moment the file stands (see When a run ends above), and reads the file's fields into the
+status area's report (see The last run's report above). On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
 it writes on that end. A run refused before anything runs, such as a task run handed a blank model,

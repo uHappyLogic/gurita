@@ -181,7 +181,11 @@
 // action started, out of the run's note posted with the running missions (`runNotes` in `runs.ts`),
 // adds during a task run the title of the task in flight, and carries a `Show terminal` control,
 // whose click brings the run's terminal forward and gives it the focus (`bringRunTerminal`), the
-// headline's space reserved while no run is going, so its showing moves nothing on the page, while
+// headline's space reserved while no run is going, so its showing moves nothing on the page; once
+// the run has ended, the headline says what it did, finished or stopped, for a stopped chain its
+// recipe line and that line's skill, and how many questions it answered, every `Answered:` line in
+// full beneath it, out of the mission's last run posted with the running missions and with every
+// page (`lastRunReports` in `runs.ts`) until its next run starts, while
 // its two pane headers and every other mission's window stay enabled. A run's start, its end at its end file, and its terminal's close post every shown window its page afresh from the
 // session's live read (`postPages`), so the block the running recipe declares is filled, and its
 // recipes listed, from the run's start, and the step the documents and the review commits choose
@@ -289,8 +293,10 @@ import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
 import {
+  PostedLastRun,
   PostedRun,
   bringRunTerminal,
+  lastRunReports,
   missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
@@ -539,6 +545,8 @@ type WindowMessage =
       pausing: string[];
       /** The note of every mission's running run, the action, variant, and start its status area names. */
       runs: PostedRun[];
+      /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
+      lastRuns: PostedLastRun[];
     }
   | {
       /** The failure state, drawn in place of the whole page while the live read fails. */
@@ -560,6 +568,8 @@ type WindowMessage =
       pausing: string[];
       /** The note of every mission's running run, the action, variant, and start its status area names. */
       runs: PostedRun[];
+      /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
+      lastRuns: PostedLastRun[];
     };
 
 /**
@@ -827,8 +837,9 @@ export function postRunning(): void {
   const taskRuns = taskRunMissions();
   const pausing = pausingMissions();
   const runs = runNotes();
+  const lastRuns = lastRunReports();
   for (const each of windows.values()) {
-    void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs });
+    void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs, lastRuns });
   }
   watchThinking();
 }
@@ -1723,7 +1734,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   };
   thinkingContext = context;
   watchThinking();
-  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions(), runs: runNotes() };
+  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions(), runs: runNotes(), lastRuns: lastRunReports() };
 }
 
 /**
@@ -2935,6 +2946,12 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .status-headline .status-clock { font-variant-numeric: tabular-nums; }
   .status-headline .status-task { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
   .status-headline button.show-terminal { margin-left: auto; }
+  .status-headline.ended.stopped { border-color: var(--vscode-editorWarning-foreground); }
+  .status-headline.ended.stopped .status-state { color: var(--vscode-editorWarning-foreground); }
+  .status-headline .status-separator, .status-headline .status-line { color: var(--vscode-descriptionForeground); }
+  .status-answers { list-style: none; margin: 0 0 0.5em; padding: 0.2em 0.8em; }
+  .status-answers .status-answer { margin: 0.15em 0; overflow-wrap: anywhere; }
+  .status-answers .answered-word { font-weight: bold; }
   .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }

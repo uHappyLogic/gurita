@@ -90,3 +90,19 @@ test('a run that took the note over leaves the run it follows nothing to release
   assert.deepStrictEqual(runs.missions(), ['mission_beta/']);
   assert.strictEqual(runs.close('chain terminal'), false);
 });
+
+test('the mission a terminal holds the run of is found by the terminal while it holds it, and none once taken over, released, or closed', () => {
+  const runs = new RunningRuns<string>();
+  runs.hold('mission_beta/', 'chain terminal');
+  runs.hold(undefined, 'starting terminal');
+  assert.strictEqual(runs.mission('chain terminal'), 'mission_beta/');
+  assert.strictEqual(runs.mission('starting terminal'), undefined, 'a mission-starting run holds no mission');
+  runs.hold('mission_beta/', 'task terminal');
+  assert.strictEqual(runs.mission('chain terminal'), undefined, 'a run taken over holds it no longer');
+  assert.strictEqual(runs.mission('task terminal'), 'mission_beta/');
+  runs.release('task terminal');
+  assert.strictEqual(runs.mission('task terminal'), undefined, 'nor does a released one, though its terminal waits');
+  runs.hold('mission_gamma/', 'gamma terminal');
+  runs.close('gamma terminal');
+  assert.strictEqual(runs.mission('gamma terminal'), undefined, 'nor a closed one');
+});

@@ -12,6 +12,7 @@ import { buildLine } from '../placeholders';
 import { TASK_SESSIONS_KEY, storedTaskSessions, taskSession } from '../taskSessions';
 import { antigravityEntries, antigravityJoin, antigravityPrintsDirectory, codexEntries, linesEntries } from '../sessionTranscript';
 import { parseShippedRecipes } from '../recipes';
+import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
@@ -2843,6 +2844,109 @@ test("a run is shown ended on its page the moment its end file stands, the termi
     assert.ok(!runs.runningMissions().includes(SIGNALLED));
   } finally {
     // The listeners the later tests register while none stands, so they run as they would have.
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    process.env.HOME = home;
+  }
+});
+
+/** The mission of the last-run test, whose runs answer its questions. */
+const REPORTED = 'pkg/mission_reported/';
+
+test("what a mission's last run did is posted with every page and with the running missions once the run ended, its answers read from the commits made since its start, still posted after its window is closed and opened again and its terminal closed, and gone once the mission's next run starts", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  // As the extension's activation registers them, git read for the runs' reports.
+  runs.registerRuns(context, {
+    started: () => {
+      pane.postRunning();
+      pane.postPages(context);
+    },
+    ended: () => {
+      pane.postRunning();
+      pane.postPages(context);
+      pane.refreshMissions(context);
+    },
+    stage: pane.recipeStage,
+    history: gitRunHistory,
+  });
+  try {
+    const root = project(REPORTED);
+    const questions = path.join(root, REPORTED, 'open_questions.xml');
+    fs.writeFileSync(questions, ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Open-question: Pane Layout');
+    const answer = (subject: string, body: string) => {
+      fs.appendFileSync(questions, '<!-- answered -->\n');
+      git(root, 'add', '.');
+      git(root, 'commit', '-q', '-m', subject, '-m', body);
+    };
+    answer('Recommendation-answer: Answered before the run', 'early — made before the run started');
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), STAGED_SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
+    type Report = { mission: string; outcome: string; line?: number; total?: number; skill?: string; answered?: { title: string; answer: string }[] };
+    type Posted = { running: string[]; lastRuns: Report[] };
+    const reportIn = (posted: { lastRuns?: Report[] }) => (posted.lastRuns ?? []).filter((report) => report.mission === REPORTED);
+    await pageAfter({ type: 'refresh' }, REPORTED);
+    const next = async (act: () => void): Promise<Posted> => {
+      const at = openWindow(REPORTED).posts.length;
+      act();
+      return (await windowPosted(REPORTED, 'page', at)) as unknown as Posted;
+    };
+    const closeTerminal = (terminal: StubTerminal) => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+
+    const started = await next(() => send({ type: 'runRecipe', mission: REPORTED, recipe: 'Approve picks and review again', variant: 'default' }));
+    const terminal = created[created.length - 1];
+    assert.deepStrictEqual(reportIn(started), [], 'a run going posts no last run');
+    // The run answers two questions once HEAD was noted at its start, and commits a review besides.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    answer('Recommendation-answer: Pane Layout', 'split — two panes side by side');
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${REPORTED}`);
+    answer('Manual-answer: Data file format', 'Use CSV. JSON was set aside, since nothing reads it.');
+
+    const at = openWindow(REPORTED).posts.length;
+    const ended = await next(() =>
+      fs.writeFileSync(terminal.endFile as string, JSON.stringify({ outcome: 'stopped', line: 2, total: 3, skill: 'provide-alternatives-to-all-open-questions' })),
+    );
+    const expected: Report[] = [
+      {
+        mission: REPORTED,
+        outcome: 'stopped',
+        line: 2,
+        total: 3,
+        skill: 'provide-alternatives-to-all-open-questions',
+        answered: [
+          { title: 'Pane Layout', answer: 'split' },
+          { title: 'Data file format', answer: 'Use CSV.' },
+        ],
+      },
+    ];
+    assert.ok(!ended.running.includes(REPORTED));
+    assert.deepStrictEqual(reportIn(ended), expected, "the page is posted how the run ended and the questions it answered, the one answered before it left out");
+    const running = (openWindow(REPORTED).posts.slice(at) as { type: string; lastRuns?: Report[] }[]).find((message) => message.type === 'running');
+    assert.ok(running !== undefined, 'the running missions are posted at the end');
+    assert.deepStrictEqual(reportIn(running), expected, 'with the report beside them');
+
+    closeWindow(REPORTED);
+    const reopened = (await windowPosted(REPORTED, 'page', (openWindow(REPORTED), 0))) as unknown as Posted;
+    assert.deepStrictEqual(reportIn(reopened), expected, 'a window closed and opened again is posted the report');
+    const closed = await next(() => closeTerminal(terminal));
+    assert.deepStrictEqual(reportIn(closed), expected, "the terminal's close keeps it");
+
+    const again = await next(() => send({ type: 'runRecipe', mission: REPORTED, recipe: 'Approve picks and review again', variant: 'default' }));
+    assert.deepStrictEqual(reportIn(again), [], "the mission's next run clears it");
+    const second = created[created.length - 1];
+    const finished = await next(() => fs.writeFileSync(second.endFile as string, JSON.stringify({ outcome: 'finished', line: null, total: null, skill: null })));
+    assert.deepStrictEqual(reportIn(finished), [{ mission: REPORTED, outcome: 'finished', answered: [] }], 'a run that answered nothing reports none');
+    closeTerminal(second);
+  } finally {
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     process.env.HOME = home;
   }

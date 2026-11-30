@@ -34,7 +34,15 @@
 // its diagram no longer pulsing and filling the step the review commit count decides, and every
 // action button enabled, while the run's terminal, which may still wait for a keypress, stays
 // noted apart as the mission's waiting terminal until it closes. The note is split so: held for
-// the run, waiting for the terminal. Any file or run a run's own end decides on, a chain's finished
+// the run, waiting for the terminal. What the run did is noted then too, as the mission's last run
+// (`lastRunReports`), kept in memory by the mission's path for the extension's session, posted with
+// the running missions and with every page, and cleared when the mission's next run starts: how it
+// ended, as its end file says (`readRunEnd` in `lastRun.ts`), finished or stopped and, for a chain
+// that stopped, its recipe line, its number of lines, and that line's skill, and the questions its
+// action answered, read from the answer commits made since the HEAD noted at the action's start
+// (the `history` listener), a run following another keeping the HEAD of the run it follows. A run
+// whose terminal closed while it still held its mission, its end file not yet seen, is noted the
+// same way at the close, as stopped when no end file stood. Any file or run a run's own end decides on, a chain's finished
 // file or Auto-assign's result file, is looked at first and what it leads to is done, so a run
 // following the chain takes the mission's note over before the chain is released and the mission
 // is never drawn idle between them. A new run of a mission started while its waiting terminal is
@@ -113,6 +121,7 @@ import {
   openDesktopLink,
   tooLongForDesktop,
 } from './desktop';
+import { Answered, LastRun, RunEnd, RunHistory, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
@@ -215,6 +224,33 @@ export interface PostedRun extends RunNote {
  */
 const notes = new WeakMap<vscode.Terminal, RunNote>();
 
+/**
+ * The project root and the promise for the commit HEAD named as each mission's run started, by its
+ * terminal, read through the `history` listener: a run following another keeps the one of the run
+ * it follows, so the answers of a whole action are read from its start.
+ */
+const heads = new WeakMap<vscode.Terminal, { root: string; head: Promise<string | undefined> }>();
+
+/** How each mission's run ended, as its end file said, by its terminal, read as the file is found standing and before it is taken away. */
+const endings = new Map<vscode.Terminal, RunEnd>();
+
+/**
+ * What the last run of each mission did, by the mission's path, held in memory for the extension's
+ * session and never stored: set when the run ends, at its end signal or at its terminal's close
+ * while it still held the mission, and cleared when the mission's next run starts.
+ */
+const lastRuns = new Map<string, LastRun>();
+
+/** What the last run of a mission did as the mission windows are posted it, with the mission's path. */
+export interface PostedLastRun extends LastRun {
+  mission: string;
+}
+
+/** What the last run of each mission did, sorted by the mission's path, for every mission whose last run ended and whose next has not started. */
+export function lastRunReports(): PostedLastRun[] {
+  return [...lastRuns.keys()].sort().map((mission) => ({ mission, ...(lastRuns.get(mission) as LastRun) }));
+}
+
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
@@ -258,6 +294,11 @@ export interface RunListeners {
    * terminal. Left out, every run is noted with none.
    */
   stage?: (recipe: string) => WorkflowStep | undefined;
+  /**
+   * The reads of git the report of a mission's last run takes: HEAD as its run starts, and the
+   * questions answered since as it ends. Left out, a run's report carries no answered questions.
+   */
+  history?: RunHistory;
 }
 
 let listeners: RunListeners | undefined;
@@ -277,7 +318,10 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
  * looks one last time, its pause request and session file are let go, and, when it held a note, a
  * mission's run, its waiting, or a mission-starting run, the note is cleared, what the run's starter
  * asked to be called on its close is called, and then `ended`. A run whose note a run following it
- * took over holds none, so its close calls neither.
+ * took over holds none, so its close calls neither. A run that still held its mission's run at the
+ * close, its end signal not yet seen, is reported as the mission's last run (`reportClosed`): as its
+ * end file says when it stood at that last look, a run whose terminal closed by itself as soon as it
+ * finished included, and as stopped when none stood.
  */
 function closeRun(terminal: vscode.Terminal): void {
   const looks = watches.get(terminal) ?? [];
@@ -285,13 +329,57 @@ function closeRun(terminal: vscode.Terminal): void {
   for (const look of looks) {
     void look(true);
   }
+  const mission = running.mission(terminal);
+  const end = endings.get(terminal) ?? { outcome: 'stopped' };
+  endings.delete(terminal);
   const closed = closers.get(terminal);
   closers.delete(terminal);
   stopTaskRun(terminal);
   if (running.close(terminal)) {
     closed?.();
+    if (mission !== undefined) {
+      reportClosed(mission, terminal, end);
+    }
     listeners?.ended();
   }
+}
+
+/**
+ * The questions the action the run of `terminal` belongs to answered for the mission at `mission`,
+ * read through the `history` listener from the HEAD noted at the action's start, undefined when no
+ * history is listened to, no HEAD was noted, or a read failed.
+ */
+async function answeredSince(terminal: vscode.Terminal, mission: string): Promise<Answered[] | undefined> {
+  const since = heads.get(terminal);
+  const history = listeners?.history;
+  if (since === undefined || history === undefined) {
+    return undefined;
+  }
+  try {
+    const head = await since.head;
+    return head === undefined ? undefined : await history.answers(since.root, mission, head);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Notes the run of `terminal`, closed while it still held the mission at `mission`, as that
+ * mission's last run, ended as `end` says, at once with no answered questions, and, once they are
+ * read, adds them and tells `ended` again, unless the mission's next run started meanwhile.
+ */
+function reportClosed(mission: string, terminal: vscode.Terminal, end: RunEnd): void {
+  const report: LastRun = { ...end };
+  lastRuns.set(mission, report);
+  if (heads.get(terminal) === undefined || listeners?.history === undefined) {
+    return;
+  }
+  void answeredSince(terminal, mission).then((answered) => {
+    if (answered !== undefined && lastRuns.get(mission) === report) {
+      report.answered = answered;
+      listeners?.ended();
+    }
+  });
 }
 
 /** Lets go the pause request and, after a last read, the session file of the task run of `terminal`, when it is one. */
@@ -305,15 +393,26 @@ function stopTaskRun(terminal: vscode.Terminal): void {
 /**
  * Ends the run of `terminal` at its end signal: once every other file watch of the run looked at its
  * file and did what it stood for, a run following it taking the mission's note over, the mission
- * whose run it still holds is released (`RunningRuns.release`), its terminal noted as waiting, the
- * run's pause request and session file are let go, and `ended` is called. A run that holds no
- * mission's run by then, taken over or closed, changes nothing.
+ * whose run it still holds has the questions its action answered read (`answeredSince`), and is then
+ * released (`RunningRuns.release`), its terminal noted as waiting, the run noted as its last run,
+ * ended as its end file says, with those questions, the run's pause request and session file are let
+ * go, and `ended` is called. A run that holds no mission's run by then, taken over or closed, changes
+ * nothing, its close having reported it.
  */
 async function endRun(terminal: vscode.Terminal): Promise<void> {
+  const end = endings.get(terminal) ?? { outcome: 'stopped' };
   await Promise.all((watches.get(terminal) ?? []).map((look) => look(false)));
-  if (running.release(terminal) === undefined) {
+  const held = running.mission(terminal);
+  if (held === undefined) {
     return;
   }
+  const answered = await answeredSince(terminal, held);
+  const mission = running.release(terminal);
+  if (mission === undefined) {
+    return;
+  }
+  endings.delete(terminal);
+  lastRuns.set(mission, answered === undefined ? { ...end } : { ...end, answered });
   stopTaskRun(terminal);
   listeners?.ended();
 }
@@ -809,8 +908,18 @@ function launch(
   about: { variant?: string; follows?: vscode.Terminal } = {},
 ): vscode.Terminal {
   let end: EndSignal | undefined;
+  let since: { root: string; head: Promise<string | undefined> } | undefined;
   if (mission !== undefined) {
     disposeWaiting(mission, about.follows);
+    if (about.follows === undefined) {
+      lastRuns.delete(mission);
+      const history = listeners?.history;
+      if (root !== undefined && history !== undefined) {
+        since = { root, head: history.head(root).catch(() => undefined) };
+      }
+    } else {
+      since = heads.get(about.follows);
+    }
     try {
       end = endSignal();
     } catch {
@@ -826,6 +935,9 @@ function launch(
     isTransient: true,
   });
   running.hold(mission, terminal, mission === undefined ? undefined : listeners?.stage?.(recipe));
+  if (since !== undefined) {
+    heads.set(terminal, since);
+  }
   if (mission !== undefined) {
     const followed = about.follows === undefined ? undefined : notes.get(about.follows);
     notes.set(terminal, followed ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
@@ -836,6 +948,9 @@ function launch(
       terminal,
       () => signal.ended(),
       (ended) => {
+        if (ended) {
+          endings.set(terminal, readRunEnd(signal.file));
+        }
         signal.remove();
         return ended ? endRun(terminal) : undefined;
       },
