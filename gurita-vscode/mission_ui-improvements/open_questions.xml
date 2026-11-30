@@ -1,33 +1,4 @@
 <open-questions>
-  <open-question id="Untimed tasks in total">
-    <question>The Tasks pane of Gurita for VS Code is to open on a progress summary such as `3 of 11 done · 1h 42m spent`, the time summed from the completed tasks&apos; `Gurita-Duration:` commit trailers. A completed task whose commit carries no such trailer, for example one made outside the extension&apos;s task run, has no time. How does the summary read when some or all completed tasks carry no time: the sum of the timed ones as if complete, the sum marked as partial, or no time at all?</question>
-    <recommendation option="Sum with untimed count">It keeps every second the record holds and says on the line itself how many completed tasks the total leaves out, so the time is never read as covering all of them; the extra segment appears only on a mixed mission, and hover text would not survive a screenshot or the demo.</recommendation>
-    <alternative id="Sum with untimed count">
-      The time part adds up the timed tasks and names how many completed tasks it leaves out, such as `3 of 11 done · 1h 42m spent · 1 untimed`. When every completed task is timed, the count is dropped. When none is timed, or none is completed, the time part and the count are both dropped and the line reads `3 of 11 done`.
-      <advantage>It keeps all the time the record holds and says plainly, on the line itself, how much of the work it covers. Nothing depends on hover text, and the reader is never misled.</advantage>
-      <drawback>It adds a third segment to a line that sits at the head of a narrow webview pane, so the line may wrap. &quot;Untimed&quot; is also a new word that `USAGE.md` has to explain, together with why a commit can lack its trailer.</drawback>
-    </alternative>
-    <alternative id="Timed sum alone">
-      The time part adds up the completed tasks whose commit carries a well-formed `Gurita-Duration:` trailer (the `duration` that `completedTasks.ts` already reads) and leaves the untimed ones out without saying so. Some tasks untimed reads `3 of 11 done · 1h 42m spent`. Every task untimed, or none completed, drops the time part and reads `3 of 11 done`, never `0s spent`.
-      <advantage>The simplest rule and the shortest line. It shows every second the record holds, and on a mission run wholly through the extension&apos;s task run, where every commit gets the trailer, it is exactly right.</advantage>
-      <drawback>Where tasks were completed outside the task run, the line shows less time than was spent and gives no sign of it. The time sits right after a done count that does include the untimed tasks, so a reader takes it as the time for all of them.</drawback>
-    </alternative>
-    <alternative id="Sum marked as lower bound">
-      The time part adds up the timed tasks and carries a compact lower-bound mark only while some completed task is untimed, such as `3 of 11 done · 1h 42m+ spent`. The element&apos;s hover text names how many completed tasks carry no time. When none is timed, or none is completed, the time part is dropped and the line reads `3 of 11 done`.
-      <advantage>It stays honest that the total is incomplete while keeping the line nearly as short as the plain sum, which fits a narrow pane.</advantage>
-      <drawback>The mark is easy to miss or misread. How many tasks it leaves out, and why, is visible only on hover, which is less discoverable in a webview and unavailable when the line is read on a screenshot or in the demo.</drawback>
-    </alternative>
-    <alternative id="Time only when all timed">
-      The time part appears only while every completed task carries a time, as in `3 of 11 done · 1h 42m spent`. As soon as any completed task is untimed, the whole time part is dropped and the line reads `3 of 11 done`. The same happens when none is completed.
-      <advantage>Every time the summary shows is complete, so the line never understates and needs no mark or extra word to explain.</advantage>
-      <drawback>A single task committed outside the task run, such as one completed inline with the `complete-task` skill, hides all the recorded time for the whole mission from then on, even when nearly all of it is known. That defeats the &quot;spent&quot; figure on exactly the mixed missions where it would still be informative.</drawback>
-    </alternative>
-    <alternative id="Counts without time">
-      The summary never shows time, whatever the trailers hold. It reads `3 of 11 done`, and each completed task&apos;s own time stays beside its title in the Completed tasks list as it does today.
-      <advantage>No question of incomplete totals can arise, the line stays as short as it can be, and no summing logic or wording is added for `USAGE.md` to describe.</advantage>
-      <drawback>It drops the time figure that the draft&apos;s entry 17 gives as its example of the summary (`1h 42m spent`, summed from the completed tasks&apos; times). The mission&apos;s goal is to carry out every entry, so this narrows the entry rather than answering how its total reads.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Mission row compact form">
     <question>In the side-bar view of Gurita for VS Code a mission row is a native tree row: one icon, which spins while the mission&apos;s run goes, the title as its label, and a description such as `Derive tasks · 3 questions · 2 tasks`, which a side bar of normal width cuts off. The row is to fit that width, by a compact description or by moving the step into a per-step icon, and is also to show when the mission waits on the user apart from when it is idle. With one icon and one description per row, where does each of the step, the two counts, the running state, and the waiting state go?</question>
     <recommendation option="State icon, short step text">The icon then has one meaning, so scanning the icon column finds every mission that runs or waits, by shape and not by colour alone, and the spinner keeps signalling a run as today; the step stays a readable word instead of seven glyphs to learn, and the shortened description is about half today&apos;s length.</recommendation>
