@@ -29,6 +29,46 @@
   </open-question>
   <open-question id="Alternative list layout">
     <question>On a question card of Gurita for VS Code every alternative is drawn in full, one beneath another in the document&apos;s order: its head line, its text, and its advantages and drawbacks. The whole alternative section is to be improved for quick readability, beyond formatting the advantages and drawbacks and marking the recommended alternative. Does every alternative stay drawn in full, or are the alternatives folded to their head lines and opened on demand, and if folded, which ones start open?</question>
+    <alternative id="All drawn in full">
+      Every alternative stays drawn in full, stacked one beneath another as `drawCard` in `src/webview/page.ts` draws them today: head line, answer-with-alternative row, text, and advantages and drawbacks, with no fold control. Quick readability comes only from the other entries&apos; changes (the formatted advantages and drawbacks, the recommended alternative marked and listed first) and from spacing and separation between the alternative blocks.
+      <advantage>Nothing is hidden and nothing needs a click: every alternative can be read and compared by scrolling alone, no open or closed state has to survive the page being posted again after a run, and `USAGE.md`&apos;s description of the card changes least.</advantage>
+      <drawback>A question with four or five alternatives, each carrying a paragraph and several advantages and drawbacks, still makes a long card that scrolls well past the alternatives&apos; head lines, so the set cannot be taken in at a glance and the entry&apos;s call for quick readability rests wholly on formatting.</drawback>
+    </alternative>
+    <alternative id="Full with an index row">
+      Every alternative stays drawn in full and stacked, and the Alternatives heading gains one compact row listing every alternative&apos;s id (the recommended one marked) as links that scroll the card to that alternative.
+      <advantage>The whole set is named in one line at the top, so a reader sees at once how many alternatives there are and jumps to the one they want, while every alternative stays fully readable with no open or closed state to keep.</advantage>
+      <drawback>The card stays as long as today, and the row repeats the head lines it links to; on a short set of two or three alternatives it adds a line that saves nothing.</drawback>
+    </alternative>
+    <alternative id="Side-by-side columns">
+      Every alternative stays drawn in full, but the list is laid out as columns, one alternative per column side by side, so the same parts (text, advantages, drawbacks) line up across alternatives; when the editor is too narrow for the columns the list falls back to today&apos;s stacked layout, as the workflow diagram already switches to vertical when it overflows.
+      <advantage>Alternatives can be compared part against part in one view, the way a comparison table reads, which suits a choice better than reading each alternative to its end before the next.</advantage>
+      <drawback>A mission window is an editor tab of ordinary width, so three or more columns of paragraph text become narrow and tall, the fallback to stacked takes over in most layouts, and the answer-with-alternative row with its dropdown needs room in every column.</drawback>
+    </alternative>
+    <alternative id="Folded, all closed">
+      Every alternative is folded to its head line (its id, the recommended mark, and its answer-with-alternative button), each opened and closed on its own by a click on the head line, and every one starts closed each time a card is shown.
+      <advantage>The card opens on a short list of head lines that reads at a glance whatever the number of alternatives, so a reader sees the whole set before choosing which to read.</advantage>
+      <drawback>Nothing of any alternative&apos;s substance shows without a click, the recommended one included, so reading the card for its usual purpose (checking the pick before approving it) always costs a click; and unless the open state is saved with `setState` beside the card positions, a run posting the page again closes what the reader opened.</drawback>
+    </alternative>
+    <alternative id="Folded, recommended open">
+      Every alternative is folded to its head line and opened or closed on its own by a click, and the recommended alternative starts open while the others start closed; on a question with no pick every alternative starts closed.
+      <advantage>The card shows in full the one alternative a reader most needs, the one they are asked to approve, while the rivals stay one line each, so the usual review reads quickly and a comparison is one click away.</advantage>
+      <drawback>The rivals&apos; advantages and drawbacks, which are what a reader weighs the pick against, are hidden by default, so approving without opening them becomes the easy path; a question with no pick gains nothing over all closed; and the open state needs saving across a run&apos;s repost to survive it.</drawback>
+    </alternative>
+    <alternative id="Folded accordion">
+      The alternatives are folded to their head lines with at most one open at a time: opening one closes whichever was open. The recommended alternative starts open, or the first one when the question has no pick.
+      <advantage>The card&apos;s height stays bounded by one opened alternative, so stepping through the cards and opening alternatives changes the card&apos;s length least, and the reader always sees one alternative in full with the rest as head lines.</advantage>
+      <drawback>Two alternatives can never be read side by side or one above the other, so comparing the pick with a rival means switching back and forth, which works against the very weighing the card exists for.</drawback>
+    </alternative>
+    <alternative id="Foldable, all open">
+      Every alternative gets a fold control on its head line, but every one starts open, so the card first reads exactly as it would drawn in full; the reader folds the alternatives they have read or dismissed.
+      <advantage>Nothing is hidden by default, so no reader misses a rival&apos;s drawback, while a long set can still be shrunk to its head lines by the reader who wants the overview.</advantage>
+      <drawback>The card opens as long as today, so the quick first read the entry asks for is not given by default but left to the reader&apos;s clicks, and folding that a run&apos;s repost or a move to another card undoes is wasted unless the state is saved.</drawback>
+    </alternative>
+    <alternative id="Folded with a preview line">
+      Every alternative is folded to its head line plus the first line of its text, clipped with an ellipsis, and opened or closed on its own by a click; every one starts folded.
+      <advantage>The folded list says what each alternative is, not only its id, so the whole set can be understood at a glance and the reader opens only those worth weighing.</advantage>
+      <drawback>A what-it-is text clipped mid-sentence can mislead, each folded alternative takes two lines rather than one, and the recommended alternative&apos;s advantages and drawbacks are still a click away, with the open state needing saving across a run&apos;s repost.</drawback>
+    </alternative>
   </open-question>
   <open-question id="New mission window trigger">
     <question>Gurita for VS Code opens a mission&apos;s window by itself only after a Define mission run, by comparing the live missions before the run with those after its terminal closes. It is to open the window once a new mission&apos;s creation is detected, a mission a New mission conversation defines on approval included; that conversation&apos;s terminal can stay open long after the mission is defined. Which new missions open a window by themselves, and when: only those a run of the extension defines or any mission that appears in the project (made in a terminal outside the extension, or arriving with a pull or a branch switch), and as soon as the mission appears or once the defining run&apos;s terminal closes?</question>
