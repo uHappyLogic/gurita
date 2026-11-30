@@ -82,5 +82,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A stopped chain line is run again in a fresh session.** Every headless chain line that stops, on a fixed stop line or on a print holding no fixed line, is run once more exactly as the recipe wrote it, in a fresh session, never by resuming the stopped one. The second run's print is teed and checked as the first's was, and the chain goes on only if it ends on a success or no-op line. The retry can stand inside the one composed chain script, as a second copy of the line's tee-and-check group run only when the first check fails, so `runner.py` never reads the line's harness, flags, or session.
 
+- **The runner finds a gap in the mission's documents.** After a checked headless line ends on a success or no-op line, `runner.py`'s check step reads the mission's documents, taking the path from the line's `--mission` argument, and finds the gap there: for the alternatives pass, any `<open-question>` block of `open_questions.xml` holding no `<alternative>`. The runner reads the XML itself with the standard library, or through a copy of `open_questions.py` that `scripts/bundle.js` adds to `bundled/` beside `missions.py`. The advisory the skill prints is not read, and the gap check changes nothing under `core/` or in `tests/fixed_console_lines.tsv`.
+
 ## Out of Scope
 
