@@ -700,6 +700,41 @@
   </open-question>
   <open-question id="Skipped optional steps">
     <question>The workflow diagram of Gurita for VS Code is to show the steps already passed, for example muted with a check. Two of its seven blocks are optional, `additional review round` and `follow up tasks`, and `define` and `follow up tasks` are never the chosen step. How is an optional block drawn once the mission is past it without having run it: with the check of a passed step, as skipped, or as a step still to come is drawn?</question>
+    <alternative id="Check by position">
+      Every block to the left of the filled block is drawn as a passed step, muted with a check, the two optional blocks included, whether or not the mission ran them. Nothing tells a run optional step from a skipped one, so no evidence beyond the step choice `workflow.ts` already makes is read.
+      <advantage>The simplest rule and the plainest at-a-glance reading: everything left of the purple block is behind you, one look for all of it, with no new git read and no third block style.</advantage>
+      <drawback>It claims a step happened that never did, an additional review round never held showing the same check as one that was, and it checks a block the page still offers: the additional review round while derive tasks is filled and follow up tasks while finish is filled, both of whose recipes the page lists at those steps.</drawback>
+    </alternative>
+    <alternative id="Skipped by position">
+      An optional block to the left of the filled block is drawn with the passed check when the mission ran it and with a distinct skipped look otherwise (muted with no check, such as a dash or a `skipped` mark), as soon as the filled block lies past it. Whether it ran is read from evidence: the additional review round from two or more `Requirements-review:` commits, the count `workflow.ts` already reads, and follow up tasks from a new git read of a `Task-submission:` commit on the mission&apos;s task list landing after its `Task-derivation:` commit.
+      <advantage>The diagram tells the truth about the path taken, a run step, a skipped one, and one still to come each drawn apart, so the progress and the shortcuts read at a glance.</advantage>
+      <drawback>It needs a third block look and a new git read for follow up tasks, whose evidence is loose (a task submitted during execution counts as a follow-up too); a review round that changed nothing leaves no commit and reads as skipped, how much that matters depending on the evidence the first-round sibling settles on; and it still marks as skipped a block the page offers at derive tasks and finish.</drawback>
+    </alternative>
+    <alternative id="Skipped once off offer">
+      An optional block keeps the look of a step to come while the page still offers it, and is marked only once the filled block lies past the point where it is offered: the additional review round from execute tasks on, drawn with the check when two or more review commits stand and skipped otherwise; follow up tasks, offered whenever finish is filled and the diagram ending at finish, is never marked. No new git read is made.
+      <advantage>The diagram never marks as passed or skipped a step the page still lists a recipe for, and it needs only the review count already read, follow up tasks needing no evidence at all.</advantage>
+      <drawback>The rule is harder to state and to read: at derive tasks and at finish an unmarked block sits left of the filled one and reads as outstanding, so the progress does not read uniformly by position, and the third skipped look is still added for the additional review round.</drawback>
+    </alternative>
+    <alternative id="Check once off offer">
+      An optional block keeps the look of a step to come while the page still offers it, and takes the passed check, whether or not it ran, once the filled block lies past the point where it is offered: the additional review round from execute tasks on, follow up tasks never while the diagram is drawn.
+      <advantage>It keeps one passed look and reads no evidence, yet never checks a block whose recipe the page still lists as an optional move.</advantage>
+      <drawback>From execute tasks on it still claims an additional review round that never happened, and at derive tasks and finish an unmarked block left of the filled one reads as outstanding.</drawback>
+    </alternative>
+    <alternative id="Drawn as to come">
+      Only the required blocks left of the filled block take the passed look; the two optional blocks are never marked passed or skipped and keep the look of a step to come in every state, their dashed border the only thing setting them apart, and the count on the additional review round (`additional review round 1` and on) the only sign that one ran.
+      <advantage>It never claims anything about an optional step, needs no evidence and no third look, and leaves the optional blocks exactly as they are drawn today.</advantage>
+      <drawback>An optional block the mission has left behind for good, such as an additional review round on a mission executing its tasks, sits among checked blocks looking undone, breaking the at-a-glance progress the entry asks for.</drawback>
+    </alternative>
+    <alternative id="Ran checked, else to come">
+      An optional block left of the filled block takes the passed check when evidence says it ran (two or more review commits for the additional review round, a `Task-submission:` commit after the `Task-derivation:` commit for follow up tasks) and otherwise keeps the look of a step to come; no skipped look is added.
+      <advantage>Every check on the diagram is true, and it adds no third look, a skipped step simply staying drawn as it is today.</advantage>
+      <drawback>A skipped optional block left of the filled one reads as outstanding, the very ambiguity the question raises, and it still needs the new git read for follow up tasks with its loose evidence.</drawback>
+    </alternative>
+    <alternative id="Hidden once skipped">
+      An optional block the mission ran takes the passed check, and one it did not run is left out of the diagram&apos;s line, arrows rejoined, once the filled block lies past the point where it is offered: the additional review round from execute tasks on when fewer than two review commits stand; follow up tasks is never hidden, being offered whenever finish is filled.
+      <advantage>The diagram shows only the path the mission actually took, with no skipped look to learn and no block that reads as undone.</advantage>
+      <drawback>The diagram stops being one fixed line of seven blocks: its shape changes between missions and the moment the step moves to execute tasks, which unsettles the reading and the narrow-window stacked layout, and `USAGE.md`&apos;s seven-block description has to grow an exception.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Task run status line">
     <question>While a run goes, the status area of a mission page of Gurita for VS Code is to name the run: its recipe, its variant, and the time elapsed. The task run is not a chain of one variant: the extension composes it from each remaining task&apos;s own assignment, and `Prepare and Execute tasks` runs a chain, then Auto-assign, then the task run, each a runner process of its own. What does the status area name while a task run goes: the recipe and the time since the run&apos;s start only, or also the task in flight with its place among the tasks and its own elapsed time?</question>
