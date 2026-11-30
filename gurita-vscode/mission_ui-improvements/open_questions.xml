@@ -211,6 +211,41 @@
   </open-question>
   <open-question id="Alphabetical order scope">
     <question>The Settings window of Gurita for VS Code lists under Variants every recipe in the order the mission pages list them (the shipped file&apos;s order, then the project&apos;s, the user&apos;s own, and the stored ones), each with its variants. Variants is to be ordered alphabetically. What is ordered alphabetically: the recipes, the variants within each recipe, or both, and do the groups (shipped, project, own, stored) still come one after another?</question>
+    <alternative id="Recipes sorted within groups">
+      Under Variants the four groups keep their order (the shipped recipes, then the project&apos;s, your own, and the recipes only your stored variants make up), and inside each group the recipes are sorted alphabetically by name, case-insensitively, so the shipped file&apos;s six chains and nine lowercase button recipes (`answer-open-question`, `discuss-open-question`, ...) interleave in one sorted run. Each recipe&apos;s variants keep today&apos;s order: shipped, then the project&apos;s, your own, and the stored ones, a duplicate after the recipe&apos;s others, the Deleted entries last.
+      <advantage>Makes the recipe headings, the thing a reader scans for, findable by name while keeping the boundary between what ships and what the project or the user added, which the cards&apos; source labels show only per variant, not per recipe.</advantage>
+      <drawback>A recipe is still looked for in one of up to four runs, so a reader who does not know whether a recipe is shipped, the project&apos;s, or their own scans more than one sorted list; and the Settings order no longer matches the mission pages&apos; order, which `USAGE.md` states today and must be reworded.</drawback>
+    </alternative>
+    <alternative id="Recipes in one list">
+      Under Variants every recipe, whatever file or store it comes from, stands in one flat alphabetical list, sorted case-insensitively, with no grouping by source; each recipe&apos;s variants keep today&apos;s order (shipped, the project&apos;s, your own, stored, the Deleted entries last).
+      <advantage>The simplest scan: any recipe is found in one place by its name alone, and nothing is lost, since every variant card already names where it comes from (`shipped`, `the project&apos;s`, `yours`, `stored`).</advantage>
+      <drawback>The pipeline chains (`First run`, `Prepare tasks`, ...) are scattered among the nine fixed-name button recipes and any added ones, so a reader can no longer see at a glance which recipes are their own or the project&apos;s additions; and the variants inside a recipe are left in source order, so a recipe with many stored copies or `custom N` variants is still scanned in insertion order.</drawback>
+    </alternative>
+    <alternative id="Both sorted within groups">
+      Under Variants the four recipe groups keep their order and the recipes are sorted alphabetically inside each; inside each recipe the variants keep their source groups (shipped, the project&apos;s, your own, stored) in that order and are sorted alphabetically inside each group, the Deleted entries after them.
+      <advantage>Applies one rule, sorted within its group, at both levels, so every list in the section is alphabetical while the shipped variants still stand first under each recipe, matching the source-first order of the mission pages&apos; variant dropdowns.</advantage>
+      <drawback>The most rules for a reader to infer: two nested groupings each sorted on its own, so a variant is found by knowing both its recipe&apos;s source and its own; and since most shipped recipes hold the single variant `default`, the variant-level sort changes little beyond recipes carrying stored copies.</drawback>
+    </alternative>
+    <alternative id="Both in one list">
+      Under Variants every recipe stands in one flat case-insensitive alphabetical list with no source groups, and inside each recipe every variant, whatever its source, stands in one flat alphabetical list by name, the Deleted entries sorted among them; the recipe&apos;s default stays marked Default wherever it falls.
+      <advantage>One rule everywhere in the section: anything, recipe or variant, is found by its name alone, and a duplicate or a renamed stored copy lands next to names it resembles rather than at the end.</advantage>
+      <drawback>The default variant, the one a button runs until another is selected, can sit anywhere in its recipe&apos;s list, and the shipped variant no longer reliably comes first, so the Settings order of a recipe&apos;s variants differs from its mission-page dropdown, which lists the shipped ones first.</drawback>
+    </alternative>
+    <alternative id="Default first then sorted">
+      Under Variants every recipe stands in one flat case-insensitive alphabetical list with no source groups; inside each recipe the variant marked Default stands first and every other variant follows in one flat alphabetical list by name, whatever its source, the Deleted entries last.
+      <advantage>Keeps both lists findable by name while the variant that actually runs on a click is always the first card under its recipe, the one a reader most often wants to inspect or edit.</advantage>
+      <drawback>Two rules for the variants instead of one, and the first card moves whenever Make default picks another variant, so the list reshuffles under the user after an edit; the order still differs from the mission-page dropdown&apos;s shipped-first order.</drawback>
+    </alternative>
+    <alternative id="Variants only sorted">
+      Under Variants the recipes keep today&apos;s order, the order the mission pages list them (the shipped file&apos;s order, then the project&apos;s, your own, and the stored ones); only the variants inside each recipe are sorted alphabetically by name.
+      <advantage>Settings and the mission pages keep one order of recipes, the pipeline order a user already knows from the Actions list, and the `USAGE.md` statement of that order stands; the reading takes the entry&apos;s word &quot;Variants&quot; literally as the variants.</advantage>
+      <drawback>Hardly touches the complaint behind the entry, that the window makes a thing hard to pinpoint: most recipes hold the single variant `default`, so the long list of fifteen-plus recipes, the part a reader scans, stays unsorted.</drawback>
+    </alternative>
+    <alternative id="Alphabetical on the pages too">
+      Under Variants every recipe stands in one flat case-insensitive alphabetical list and each recipe&apos;s variants in one flat alphabetical list by name, and the variant dropdown beside each action button on a mission page lists the variants in that same alphabetical order in place of shipped, then the project&apos;s, then your own; the mission pages&apos; Actions list keeps its step-driven order.
+      <advantage>A variant has one place in every list that shows it, so a user who learns where it stands in Settings finds it in the same place in every dropdown, and both readers apply one rule.</advantage>
+      <drawback>Widens the change beyond the Settings window the entry names: the dropdown loses its shipped-first order, so the shipped variant a button runs first no longer opens the list, and the `USAGE.md` passage on the dropdown&apos;s order must be rewritten and its tests changed too.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Pick block fate">
     <question>On a question card of Gurita for VS Code the recommendation stands in a block of its own between the question text and the alternatives, reading `Pick: &lt;id&gt;` with the pick&apos;s rationale, or `No pick yet`. The recommended alternative is to carry a badge in the alternatives list and be listed first. What becomes of the separate pick block: does it stay as it is, shrink to the rationale alone, or go, with the rationale drawn inside the recommended alternative and `No pick yet` shown some other way?</question>
