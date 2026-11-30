@@ -496,11 +496,12 @@ one the recipe buttons carry, with a clearly visible 1px outline in the theme's 
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
 **Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, every **See thinking**, and **First**, **Previous**, and **Next**, and in the Settings
-window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**,
+window its edit controls (**Add model**, **Add effort**,
 **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
 again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
 dependencies, the completed tasks' **Open commit** links, and the small remove control on each
-model and effort chip under **Models and efforts** keep their own unfilled look.
+model and effort chip under **Models and efforts** keep their own unfilled look, and each harness's
+toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
 The long ones, an answer, an issue description, and for the side-bar view's rows a goal, are
@@ -1213,6 +1214,11 @@ with the version installed, or names the first of the three checks that failed:
 - **Installed version older than the packaged one**: the installed and the packaged versions
   are both shown.
 
+Directly before that text every harness with a result carries a status icon: `✓`, in the theme's
+passed colour, while every check passes, and `✗`, in the error colour the failing text is drawn in,
+while one fails. The icon and the text stay together where a narrow window wraps the row. No icon
+is drawn while the check runs or when it could not run, a row then showing no result at all.
+
 For Claude Code the check also reads at which scopes a `gurita@gurita` copy applying to the
 project is installed: the `user` scope, and the `project` and `local` scopes recorded for the
 project root, copies recorded for other project roots not counting. The most specific of them,
@@ -1273,7 +1279,7 @@ nothing (`Installed: Claude Desktop at /Applications/Claude.app, its version not
 bundle holds none), or, when no bundle stands there, **Application not found**:
 `Application not found: no Claude Desktop at /Applications/Claude.app.` The row makes no plugin
 check and no version check of a Gurita copy, names no scope or source, and carries no
-**Install** or **Update** control; it keeps its **Enabled** or **Disabled** state and its switch
+**Install** or **Update** control; it keeps its status icon and its toggle
 (see Enabling and disabling harnesses below). A failed presence check is drawn on the row alone:
 the side-bar view's plugin notice row never counts Claude Desktop.
 
@@ -1310,6 +1316,14 @@ shared `.claude/settings.json`, and `local` in the project's local settings. The
 the scope you pick, and dismissing the pick installs nothing; nothing is selected or stored on the
 page. While any install or update run is going, every **Install** control is drawn disabled. The
 window offers no uninstall control.
+
+The control's text says what a click does there. Where it stands alone on its row it reads
+**Install**: on Antigravity and Codex always, since they are offered an install only while they
+hold no copy, and on Claude Code while no **Update** is drawn beside it, no scope holding an
+applying copy or the copy in effect being disabled. Where Claude Code's stands beside **Update**,
+one scope holding a copy and another still free, it reads **Install at another scope…**, the
+ellipsis marking the scope pick that follows. Either way its hover text names the scopes on offer,
+and the click, the pick, and the run are the same.
 
 Beside every harness whose check found its CLI and an installed Gurita copy, the window draws an
 **Update** control. It is offered whether or not the installed version differs from the packaged
@@ -1350,14 +1364,19 @@ does, and its result replaces the one kept.
 
 ### Enabling and disabling harnesses
 
-Beside each harness the window also shows whether it is **Enabled** or **Disabled**, with one
-control, **Disable** or **Enable**, that switches it. Every harness starts enabled, whatever its
+Beside each harness the window also shows whether it is enabled, as one toggle at the right of its
+row: a switch drawn on, its knob at the right over the theme's button colour, while the harness is
+enabled, and off, its knob at the left, while it is disabled. The toggle carries no text, neither
+the state as a word nor a button naming the change: a click switches the harness, and its hover
+text says what that click does. It keeps its place on the first line of its row however narrow the
+window is, the rest of the row (the name, the check's result, the scopes, and **Install** and
+**Update**) wrapping beside it, never the toggle beneath them. Every harness starts enabled, whatever its
 check reports and whatever recipes run on it, and stays enabled until you disable it; the check
 never changes it. The state is kept in your per-user variant store, `~/.gurita/variants.json`, in
 the part of that file set aside for harness values, its `harnesses` object, as
 `"<harness>": { "enabled": false }` keyed `claude`, `antigravity`, `codex`, or `claude-desktop`, so it lasts across
 every window, the editor, and every project. When the file cannot be read, the window says so with the
-cause beneath it and draws no control.
+cause beneath it and draws no toggle.
 
 Disabling a harness acts on the mission pages' recipe lists alone. A variant with at least one
 line on a disabled harness (a line opening with `claude`, `agy`, `codex`, or `claude-desktop`) is

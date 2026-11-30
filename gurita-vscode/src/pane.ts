@@ -2939,7 +2939,12 @@ function nonce(): string {
  * alike, takes one look in one shared rule: the theme's primary button colour, its hover colour,
  * and a 1px outline in the contrast border colour, else the foreground colour, so it stands out
  * against both the page and its own fill. The two pane headers and the dependency links keep looks
- * of their own. The notice of a mission's last Auto-assign run stands beneath the Remaining tasks
+ * of their own, as does each harness's toggle in the Settings window, a switch drawn as a rounded
+ * track with a knob at its right on the button colour while on and at its left on the input colour
+ * while off. A harness's row there is its main part, which wraps, with the toggle beside it at the
+ * right, taking no part in the wrapping, so it stays on the row's first line; the row's status icon
+ * takes the passed colour or the error colour, and its Install and Update controls stand at the
+ * right of the main part. The notice of a mission's last Auto-assign run stands beneath the Remaining tasks
  * heading with the notice's bordered left edge, each task it left on a line of its own with its
  * reason beside its title. In the Settings window the row of anchors to the sections sticks to the
  * top edge over the editor's opaque background, a line beneath it, each anchor in the link colour;
@@ -3062,13 +3067,24 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .settings input.variant-filter:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
   .settings .variant-filter-empty { opacity: 0.8; font-style: italic; }
   .harness-list { list-style: none; margin: 0 0 0.5em; padding: 0; }
-  .harness-list li { display: flex; flex-wrap: wrap; gap: 0.8em; padding: 0.2em 0; }
-  .harness-list .harness-name { font-weight: 600; min-width: 8em; }
+  .harness-list li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.3em 0.8em; padding: 0.1em 0; }
+  .harness-list .harness-main { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em 0.8em; }
+  .harness-list .harness-name { font-weight: 600; min-width: 8em; padding: calc(0.3em + 1px) 0; }
+  .harness-list .harness-result { display: flex; align-items: baseline; gap: 0.4em; min-width: 0; }
+  .harness-list .harness-icon { font-weight: bold; }
+  .harness-list .harness-icon.passed { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+  .harness-list .harness-icon.failed { color: var(--vscode-errorForeground); }
   .harness-list li.failed .harness-status { color: var(--vscode-errorForeground); }
+  .harness-list .harness-status, .harness-list .harness-scopes { min-width: 0; overflow-wrap: anywhere; }
+  .harness-list .harness-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5em; }
   .harness-list .harness-source { flex-basis: 100%; }
   .harness-list .harness-source p { margin: 0.2em 0; }
   .harness-list .harness-source pre { margin: 0.2em 0; white-space: pre-wrap; }
-  .harness-list .harness-enabled { margin-left: auto; display: flex; align-items: center; gap: 0.5em; white-space: nowrap; }
+  .harness-list button.harness-switch { flex: none; position: relative; box-sizing: border-box; width: 2.4em; height: 1.3em; margin: 0.3em 0 0; padding: 0; border: 1px solid var(--vscode-contrastBorder, var(--vscode-descriptionForeground)); border-radius: 0.65em; background: var(--vscode-input-background); cursor: pointer; font: inherit; }
+  .harness-list button.harness-switch::after { content: ''; position: absolute; top: 50%; left: 0.15em; width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--vscode-descriptionForeground); transform: translateY(-50%); transition: left 0.1s ease; }
+  .harness-list button.harness-switch[aria-checked="true"] { background: var(--vscode-button-background); border-color: var(--vscode-contrastBorder, var(--vscode-button-background)); }
+  .harness-list button.harness-switch[aria-checked="true"]::after { left: calc(100% - 1.05em); background: var(--vscode-button-foreground); }
+  .harness-list button.harness-switch:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
   .harness-lists h5 { margin: 0.5em 0 0.2em; font-size: 1em; }
   .value-list { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
   .value-list .value-label { min-width: 5em; opacity: 0.8; }

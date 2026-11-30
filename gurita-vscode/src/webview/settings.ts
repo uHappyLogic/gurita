@@ -18,7 +18,9 @@
 // gets no scopes, source, Install, or Update, and keeps its enabled state and control as every
 // harness does. Each CLI is listed with the checks it
 // passed or the one that failed first, named: CLI not found, Gurita plugin not installed, or
-// installed version older than the packaged one, with the versions read. For Claude Code it also
+// installed version older than the packaged one, with the versions read. Before what its check
+// gave, every harness with a result carries a status icon, one mark while every check passes and
+// another while one fails, and none while no result is posted. For Claude Code it also
 // names every scope a Gurita copy applying to the project was detected at: the winning scope first,
 // as the one in effect, the others after it as also installed, with the one version the status
 // shows being the winner's; a disabled winner's scope is marked disabled. For a copy installed but
@@ -35,7 +37,10 @@
 // drawn for a disabled Antigravity or Codex copy, a copy from another source, or a listing that
 // could not be read. A click posts the install to the extension at once, with no confirmation, on
 // Claude Code with the scopes on offer, among which VS Code's own quick pick asks for one, and the
-// control is drawn disabled while an install or update run is going. Every harness whose check found its CLI and an
+// control is drawn disabled while an install or update run is going. The control reads `Install`
+// where it stands alone on its row, and `Install at another scope…` where it stands beside Update,
+// as Claude Code's does while a scope holds an applying copy and another is free, its hover text
+// naming the free scopes either way. Every harness whose check found its CLI and an
 // installed Gurita copy gets an Update control, whether or not the copy's version is older than the
 // packaged one, and none whose copy is disabled or comes from another source: a click posts the
 // update to the extension at once, with no confirmation, on Claude Code over every scope a copy
@@ -46,11 +51,13 @@
 // the window says beneath the harnesses which harness it installs or updates the plugin on, its
 // terminal showing the run, and redraws once the extension posts that none is. The extension
 // runs the check on the first opening of the window in the extension's session and otherwise
-// posts the result it keeps. Beside each harness the window also shows whether it is enabled,
-// with one control that disables an enabled harness or enables a disabled one, posted to the
-// extension, which stores the state and posts it again. The control is drawn whatever the check
-// reports, while it runs or could not run included, and the state is redrawn only from what the
-// extension posts. Under Models and efforts the window draws each harness's model list and its
+// posts the result it keeps. Beside each harness the window also shows whether it is enabled, as
+// one toggle with no text of its own, a switch drawn on while the harness is enabled and off while
+// it is disabled: a click asks for the other state, posted to the extension, which stores the state
+// and posts it again. The toggle is drawn whatever the check reports, while it runs or could not
+// run included, and its state is redrawn only from what the extension posts. It stands at the
+// right of its row, beside the row's main part, which alone wraps where the window is narrow, so
+// no row carries its toggle onto a second line. Under Models and efforts the window draws each harness's model list and its
 // one effort list: each entry with its remove control, and each list
 // with its add control, each posted to the extension, which asks for an added entry in VS Code's
 // own input box, writes the change, and posts the lists again. Under Default task assignment the
@@ -419,14 +426,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
   /** The control that updates a harness's installed Gurita copy. */
   const UPDATE_LABEL = 'Update';
-  /** The control that installs the Gurita plugin on a harness. */
+  /** The control that installs the Gurita plugin on a harness, where it stands alone on its row. */
   const INSTALL_LABEL = 'Install';
+  /** Claude Code's install control where it stands beside Update, its ellipsis marking the scope pick that follows. */
+  const INSTALL_ELSEWHERE_LABEL = 'Install at another scope…';
   /** Claude Code's scopes, in the order an update takes them. */
   const CLAUDE_SCOPES = ['user', 'project', 'local'];
-  const ENABLED_LABEL = 'Enabled';
-  const DISABLED_LABEL = 'Disabled';
-  const ENABLE_LABEL = 'Enable';
-  const DISABLE_LABEL = 'Disable';
+  /** The status icon of a harness whose every check passes, and of one with a failing check. */
+  const PASSED_MARK = '✓';
+  const FAILED_MARK = '✗';
   /** The name of each of a harness's checks, as the window names the one that failed. */
   const FAILED_CHECKS: Record<FailedCheck, string> = {
     cli: 'CLI not found',
@@ -766,10 +774,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * A harness's Install control, which starts the install at once, with no confirmation, by posting
    * it to the extension, on Claude Code with the scopes on offer, among which VS Code's own quick
-   * pick asks for one; drawn disabled while an install or update run is going.
+   * pick asks for one; drawn disabled while an install or update run is going. It reads `Install`
+   * where it stands alone on its row and, `besideUpdate`, where it stands beside the row's Update
+   * control, as only Claude Code's can, `Install at another scope…`; its hover text is the same
+   * either way.
    */
-  function drawInstall(outcome: HarnessOutcome, scopes: string[], going: boolean): HTMLButtonElement {
-    const install = button(INSTALL_LABEL, 'action', () =>
+  function drawInstall(outcome: HarnessOutcome, scopes: string[], going: boolean, besideUpdate: boolean): HTMLButtonElement {
+    const install = button(besideUpdate ? INSTALL_ELSEWHERE_LABEL : INSTALL_LABEL, 'action', () =>
       vscode.postMessage({ type: 'installPlugin', harness: outcome.key, ...(outcome.key === 'claude' ? { scopes } : {}) }),
     );
     const at =
@@ -786,29 +797,42 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * A harness's enabled state and the one control that disables it while enabled and enables it
-   * while disabled, posted to the extension, which stores the state and posts it again.
+   * The status icon of a harness whose check gave `outcome`: one mark for every check passing and
+   * another for a failing check, each in a colour of its own, kept from assistive technology since
+   * the status text beside it says the same.
    */
-  function drawEnabled(key: string, name: string, enabled: boolean): HTMLElement {
-    const part = element('span', undefined, 'harness-enabled');
-    const toggle = button(enabled ? DISABLE_LABEL : ENABLE_LABEL, 'action', () =>
-      vscode.postMessage({ type: 'setHarnessEnabled', harness: key, enabled: !enabled }),
-    );
+  function drawStatusIcon(outcome: HarnessOutcome): HTMLElement {
+    const passed = outcome.failed === undefined;
+    const icon = element('span', passed ? PASSED_MARK : FAILED_MARK, passed ? 'harness-icon passed' : 'harness-icon failed');
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+  }
+
+  /**
+   * A harness's enabled state as one toggle, a switch drawn on while the harness is enabled and off
+   * while it is disabled, with no text of its own and named by its harness: a click asks for the
+   * other state by posting it to the extension, which stores the state and posts it again.
+   */
+  function drawEnabled(key: string, name: string, enabled: boolean): HTMLButtonElement {
+    const toggle = button('', 'harness-switch', () => vscode.postMessage({ type: 'setHarnessEnabled', harness: key, enabled: !enabled }));
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-checked', String(enabled));
+    toggle.setAttribute('aria-label', name);
     toggle.title = enabled
       ? `Leave every variant with a line on ${name} out of the mission pages' action lists`
       : `List the variants with a line on ${name} on the mission pages again`;
-    toggle.setAttribute('aria-pressed', String(!enabled));
+    toggle.dataset.harness = key;
     toggle.dataset.focus = `harness-${key}`;
-    part.append(element('span', enabled ? ENABLED_LABEL : DISABLED_LABEL, 'harness-state'), toggle);
-    return part;
+    return toggle;
   }
 
   /**
    * The window's harness part: the line saying what it holds, that the check runs or could not be run, then each harness
-   * with what its checks gave, when they gave anything, its Install and Update controls where offered,
-   * and whether it is enabled, with its enable or disable control, the install or update run going,
-   * when one is, and the check-again control, disabled while a check runs or a run is going, as the
-   * Install and Update controls are while a run is going.
+   * as one row: in the row's main part, which wraps where the window is narrow, its name, the status
+   * icon with what its checks gave, the two kept together, when they gave anything, and its Install
+   * and Update controls where offered, and beside that part, never wrapped beneath it, the toggle of whether it is enabled; then
+   * the install or update run going, when one is, and the check-again control, disabled while a check
+   * runs or a run is going, as the Install and Update controls are while a run is going.
    */
   function drawHarnesses(): HTMLElement {
     const [part, body] = openSection('harnesses', HARNESSES_HEADING, HARNESSES_LINE);
@@ -837,26 +861,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
       if (outcome?.failed !== undefined) {
         item.dataset.failed = outcome.failed;
       }
-      item.append(element('span', outcome?.name ?? name, 'harness-name'));
-      if (outcome !== undefined && outcome.application !== undefined) {
-        item.append(element('span', harnessStatus(outcome), 'harness-status'));
-      } else if (outcome !== undefined) {
-        item.append(element('span', harnessStatus(outcome), 'harness-status'));
+      const main = element('div', undefined, 'harness-main');
+      main.append(element('span', outcome?.name ?? name, 'harness-name'));
+      if (outcome !== undefined) {
+        const result = element('span', undefined, 'harness-result');
+        result.append(drawStatusIcon(outcome), element('span', harnessStatus(outcome), 'harness-status'));
+        main.append(result);
+      }
+      if (outcome !== undefined && outcome.application === undefined) {
         const scopes = harnessScopes(outcome);
         if (scopes !== undefined) {
           const shown = element('span', scopes, outcome.disabled === true ? 'harness-scopes disabled' : 'harness-scopes');
           shown.dataset.scopes = (outcome.scopes ?? []).join(' ');
-          item.append(shown);
+          main.append(shown);
         }
         const installed = installScopes(outcome);
-        if (installed !== undefined) {
-          item.append(drawInstall(outcome, installed, run !== undefined));
-        }
         const updated = updateScopes(outcome);
+        const actions = element('span', undefined, 'harness-actions');
+        if (installed !== undefined) {
+          actions.append(drawInstall(outcome, installed, run !== undefined, updated !== undefined));
+        }
         if (updated !== undefined) {
-          item.append(drawUpdate(outcome, updated, run !== undefined));
+          actions.append(drawUpdate(outcome, updated, run !== undefined));
+        }
+        if (actions.childElementCount > 0) {
+          main.append(actions);
         }
       }
+      item.append(main);
       if (settings?.state === 'read') {
         item.append(drawEnabled(key, outcome?.name ?? name, settings.enabled[key] !== false));
       }

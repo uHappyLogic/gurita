@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Clarify The Settings Harness Rows
-
-Make each harness row of the Settings window clearer (draft entry 24): a status icon for a passing and for a failing check, a toggle in place of the `Enabled` or `Disabled` text with its **Disable** or **Enable** button, and no row wrapping its toggle onto a second line. Claude Code's install control reads `Install at another scope…` where it stands beside **Update**, its hover text naming the free scopes as `drawInstall` does today and the scope pick unchanged, and still reads `Install` where it stands alone, as on Antigravity and Codex. Verified by settings page tests pinning the icons, the toggle, and both install wordings, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Dim A Harness That Cannot Run
 
 In the Settings window, dim the models and efforts block of a harness that cannot run at all, its CLI not found or the user having disabled it, with one line in the block saying which (draft entry 25). Only the model and effort values and the block's labels are dimmed, the remove and add controls staying at full strength and working, and a failing plugin check (copy not installed, disabled, unreadable, or outdated) dims nothing, the variant cards and the mission page staying as today. Verified by settings page tests pinning a block dimmed for each of the two causes and one left undimmed under a failing plugin check, with `npm test` passing and `gurita-vscode/USAGE.md` following.

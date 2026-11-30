@@ -514,7 +514,10 @@ test('a click on Update posts the update at once, on Claude Code over every dete
   assert.ok(updateControls(page).every(([, disabled]) => !disabled), 'enabled again once no run goes');
 });
 
-/** Each Install control the window draws under Harnesses: the harness it stands beside, and whether it is drawn disabled. */
+/** The two wordings an Install control reads: alone on its row, and beside the row's Update control. */
+const INSTALL_WORDINGS = ['Install', 'Install at another scope…'];
+
+/** Each Install control the window draws under Harnesses, in either wording: the harness it stands beside, and whether it is drawn disabled. */
 function installControls(page: Page): [string, boolean][] {
   const view = settingsView(page);
   assert.ok(view !== undefined, 'the window is drawn');
@@ -524,7 +527,7 @@ function installControls(page: Page): [string, boolean][] {
     .flatMap((row) =>
       row
         .all()
-        .filter((each) => each.tagName === 'button' && each.textContent === 'Install')
+        .filter((each) => each.tagName === 'button' && INSTALL_WORDINGS.includes(each.textContent))
         .map((each): [string, boolean] => {
           assert.strictEqual(each.dataset.harness, row.dataset.harness, 'the control names the harness of its row');
           return [row.dataset.harness as string, each.disabled];
@@ -532,9 +535,9 @@ function installControls(page: Page): [string, boolean][] {
     );
 }
 
-/** The Install control drawn beside the harness `key`. */
+/** The Install control drawn beside the harness `key`, in either wording. */
 function installControl(page: Page, key: string): FakeElement {
-  const found = buttons(page).filter((each) => each.textContent === 'Install' && each.dataset.harness === key);
+  const found = buttons(page).filter((each) => INSTALL_WORDINGS.includes(each.textContent) && each.dataset.harness === key);
   assert.strictEqual(found.length, 1, `one Install control beside ${key}`);
   return found[0];
 }
@@ -698,40 +701,49 @@ function harnessSettings(enabled: Record<string, boolean>): unknown {
   return { type: 'harnessSettings', settings: { state: 'read', enabled } };
 }
 
-/** Each harness the window lists: its key, the state it shows, and its control's label, or undefined without one. */
-function enabledRows(page: Page): [string, string | undefined, string | undefined][] {
+/** The rows the window lists under Harnesses, one per harness. */
+function harnessItems(page: Page): FakeElement[] {
   const view = settingsView(page);
   assert.ok(view !== undefined, 'the window is drawn');
-  return view
-    .all()
-    .filter((each) => each.tagName === 'li' && each.dataset.harness !== undefined)
-    .map((each) => [
-      each.dataset.harness as string,
-      each.all().find((child) => child.has('harness-state'))?.textContent,
-      each
-        .all()
-        .find((child) => child.has('harness-enabled'))
-        ?.all()
-        .find((child) => child.tagName === 'button')?.textContent,
-    ]);
+  return view.all().filter((each) => each.tagName === 'li' && each.dataset.harness !== undefined);
 }
 
-/** The enable or disable control of the harness `key` in the window. */
+/** Each harness the window lists: its key and the state its toggle is drawn in, `on` or `off`, or undefined without one. */
+function enabledRows(page: Page): [string, string | undefined][] {
+  return harnessItems(page).map((each) => {
+    const toggles = each.all().filter((child) => child.has('harness-switch'));
+    assert.ok(toggles.length <= 1, 'a row draws one toggle at most');
+    const checked = toggles[0]?.getAttribute('aria-checked');
+    return [each.dataset.harness as string, checked === undefined ? undefined : checked === 'true' ? 'on' : 'off'];
+  });
+}
+
+/** The toggle of the harness `key` in the window. */
 function harnessToggle(page: Page, key: string): FakeElement {
   const found = page.root.querySelector(`[data-focus="harness-${key}"]`);
   assert.ok(found !== null, `no control for ${key}`);
   return found;
 }
 
-test('the window shows each harness enabled with its disable control, whatever its check reports or while it runs', () => {
+/** Each harness the window lists: its key and its status icon's kind and mark, or undefined without one. */
+function statusIcons(page: Page): [string, [string, string] | undefined][] {
+  return harnessItems(page).map((each) => {
+    const icons = each.all().filter((child) => child.has('harness-icon'));
+    assert.ok(icons.length <= 1, 'a row draws one status icon at most');
+    const icon = icons[0];
+    return [each.dataset.harness as string, icon === undefined ? undefined : [icon.has('passed') ? 'passed' : icon.has('failed') ? 'failed' : 'neither', icon.textContent]];
+  });
+}
+
+test('the window shows each harness enabled with its toggle on, whatever its check reports or while it runs', () => {
   const page = loadSettings();
   page.send(harnessSettings({ claude: true, antigravity: true, codex: true, 'claude-desktop': true }));
   assert.ok(texts(page).includes('Checking the harnesses…'));
-  const all: [string, string, string][] = [
-    ['claude', 'Enabled', 'Disable'],
-    ['antigravity', 'Enabled', 'Disable'],
-    ['codex', 'Enabled', 'Disable'],
-    ['claude-desktop', 'Enabled', 'Disable'],
+  const all: [string, string][] = [
+    ['claude', 'on'],
+    ['antigravity', 'on'],
+    ['codex', 'on'],
+    ['claude-desktop', 'on'],
   ];
   assert.deepStrictEqual(enabledRows(page), all, 'drawn while the check runs');
   page.send(CHECKED);
@@ -745,19 +757,19 @@ test("a harness's control posts the state it asks for and the view shows only th
   const page = loadSettings();
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true, 'claude-desktop': true }));
   assert.deepStrictEqual(enabledRows(page), [
-    ['claude', 'Enabled', 'Disable'],
-    ['antigravity', 'Disabled', 'Enable'],
-    ['codex', 'Enabled', 'Disable'],
-    ['claude-desktop', 'Enabled', 'Disable'],
+    ['claude', 'on'],
+    ['antigravity', 'off'],
+    ['codex', 'on'],
+    ['claude-desktop', 'on'],
   ]);
   assert.strictEqual(harnessToggle(page, 'codex').title, "Leave every variant with a line on Codex out of the mission pages' action lists");
   assert.strictEqual(harnessToggle(page, 'antigravity').title, 'List the variants with a line on Antigravity on the mission pages again');
   const count = page.posted.length;
   harnessToggle(page, 'codex').click();
   assert.deepStrictEqual(page.posted.slice(count), [{ type: 'setHarnessEnabled', harness: 'codex', enabled: false }]);
-  assert.deepStrictEqual(enabledRows(page)[2], ['codex', 'Enabled', 'Disable'], 'nothing changes until the extension posts it');
+  assert.deepStrictEqual(enabledRows(page)[2], ['codex', 'on'], 'nothing changes until the extension posts it');
   page.send(harnessSettings({ claude: true, antigravity: false, codex: false }));
-  assert.deepStrictEqual(enabledRows(page)[2], ['codex', 'Disabled', 'Enable']);
+  assert.deepStrictEqual(enabledRows(page)[2], ['codex', 'off']);
   harnessToggle(page, 'antigravity').click();
   assert.deepStrictEqual(page.posted.slice(count + 1), [{ type: 'setHarnessEnabled', harness: 'antigravity', enabled: true }]);
 });
@@ -768,10 +780,10 @@ test('harness settings that could not be read are named in the window, with no c
   assert.ok(texts(page).includes('The harness settings could not be read.'));
   assert.ok(texts(page).includes('The variant store /home/x/.gurita/variants.json is not JSON.'));
   assert.deepStrictEqual(enabledRows(page), [
-    ['claude', undefined, undefined],
-    ['antigravity', undefined, undefined],
-    ['codex', undefined, undefined],
-    ['claude-desktop', undefined, undefined],
+    ['claude', undefined],
+    ['antigravity', undefined],
+    ['codex', undefined],
+    ['claude-desktop', undefined],
   ]);
 });
 
@@ -780,7 +792,7 @@ test("Claude Desktop's row shows its one presence check, its version as informat
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: true, codex: true, 'claude-desktop': false }));
   assert.deepStrictEqual(harnessRows(page)[3], DESKTOP_ROW, 'listed fourth, after the three CLIs');
-  assert.deepStrictEqual(enabledRows(page)[3], ['claude-desktop', 'Disabled', 'Enable']);
+  assert.deepStrictEqual(enabledRows(page)[3], ['claude-desktop', 'off']);
   assert.strictEqual(harnessToggle(page, 'claude-desktop').title, 'List the variants with a line on Claude Desktop on the mission pages again');
   const count = page.posted.length;
   harnessToggle(page, 'claude-desktop').click();
@@ -796,7 +808,7 @@ test("Claude Desktop's row shows its one presence check, its version as informat
   assert.deepStrictEqual(harnessRows(page)[3], ['claude-desktop', 'application', ['Claude Desktop', 'Application not found: no Claude Desktop at /Applications/Claude.app.']]);
   const row = settingsView(page)?.all().find((each) => each.tagName === 'li' && each.dataset.harness === 'claude-desktop');
   assert.ok(row?.has('failed'), 'a failed presence check is drawn on its row');
-  assert.deepStrictEqual(enabledRows(page)[3], ['claude-desktop', 'Disabled', 'Enable'], 'a failed presence check changes no state');
+  assert.deepStrictEqual(enabledRows(page)[3], ['claude-desktop', 'off'], 'a failed presence check changes no state');
 });
 
 test('Claude Desktop gets no scopes, source, Install, or Update, installed or not', () => {
@@ -808,13 +820,173 @@ test('Claude Desktop gets no scopes, source, Install, or Update, installed or no
     const row = settingsView(page)?.all().find((each) => each.tagName === 'li' && each.dataset.harness === 'claude-desktop');
     assert.ok(row !== undefined);
     assert.deepStrictEqual(
-      row.all().filter((each) => each.tagName === 'button').map((each) => each.textContent),
-      ['Disable'],
+      row.all().filter((each) => each.tagName === 'button').map((each) => each.className),
+      ['harness-switch'],
       'its enabled switch is its one control',
     );
     assert.deepStrictEqual(row.all().filter((each) => each.has('harness-scopes') || each.has('harness-source')), []);
   }
   assert.deepStrictEqual(updateControls(page).map(([harness]) => harness), ['antigravity'], 'a CLI keeps its Update control beside it');
+});
+
+test('a harness row carries a status icon for a passing and for a failing check, before its status text, and none while no result is posted', () => {
+  const page = loadSettings();
+  const none: [string, undefined][] = [
+    ['claude', undefined],
+    ['antigravity', undefined],
+    ['codex', undefined],
+    ['claude-desktop', undefined],
+  ];
+  assert.deepStrictEqual(statusIcons(page), none, 'none before a result is posted');
+  page.send({ type: 'harnessCheck', check: { state: 'running' } });
+  assert.deepStrictEqual(statusIcons(page), none, 'none while the check runs');
+  page.send(CHECKED);
+  assert.deepStrictEqual(statusIcons(page), [
+    ['claude', ['passed', '✓']],
+    ['antigravity', ['failed', '✗']],
+    ['codex', ['failed', '✗']],
+    ['claude-desktop', ['passed', '✓']],
+  ]);
+  for (const row of harnessItems(page)) {
+    const main = row.children.find((child): child is FakeElement => child instanceof FakeElement && child.has('harness-main'));
+    assert.ok(main !== undefined, `${row.dataset.harness} has its main part`);
+    const elements = (holder: FakeElement) => holder.children.filter((child): child is FakeElement => child instanceof FakeElement);
+    assert.deepStrictEqual(elements(main).slice(0, 2).map((each) => each.className), ['harness-name', 'harness-result'], "the check's result follows the name");
+    const result = elements(elements(main)[1]);
+    assert.deepStrictEqual(
+      result.map((each) => each.className.split(' ')[0]),
+      ['harness-icon', 'harness-status'],
+      'the icon stands directly before the status text, the two kept together',
+    );
+    assert.strictEqual(result[0].getAttribute('aria-hidden'), 'true', 'the status text beside it says the same to assistive technology');
+    assert.strictEqual(row.has('passed'), result[0].has('passed'), "the icon follows the row's own result");
+  }
+  page.send({ type: 'harnessCheck', check: { state: 'checked', harnesses: [...CHECKED.check.harnesses.slice(0, 3), { ...DESKTOP, failed: 'application', application: { bundle: '/Applications/Claude.app' } }] } });
+  assert.deepStrictEqual(statusIcons(page)[3], ['claude-desktop', ['failed', '✗']], "Claude Desktop's failed presence check carries the failing icon");
+  page.send({ type: 'harnessCheck', check: { state: 'failed', cause: 'python3: not found' } });
+  assert.deepStrictEqual(statusIcons(page), none, 'none when the check could not run');
+
+  const rules = stylesheetRules();
+  const colour = (selector: string) => rules.filter((rule) => rule.selectors.includes(selector)).map((rule) => rule.declarations.get('color'));
+  assert.deepStrictEqual(colour('.harness-list .harness-icon.passed'), ['var(--vscode-testing-iconPassed, var(--vscode-charts-green))'], 'the passing icon takes the passed colour');
+  assert.deepStrictEqual(colour('.harness-list .harness-icon.failed'), ['var(--vscode-errorForeground)'], 'the failing icon takes the error colour');
+});
+
+test('a harness row shows its enabled state as one toggle, a switch with no text, in place of the Enabled or Disabled text and its Disable or Enable button', () => {
+  const page = loadSettings();
+  page.send(CHECKED);
+  page.send(harnessSettings({ claude: true, antigravity: false, codex: true, 'claude-desktop': true }));
+  const names: Record<string, string> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex', 'claude-desktop': 'Claude Desktop' };
+  for (const row of harnessItems(page)) {
+    const key = row.dataset.harness as string;
+    const toggle = harnessToggle(page, key);
+    assert.strictEqual(toggle.tagName, 'button');
+    assert.ok(toggle.has('harness-switch'));
+    assert.strictEqual(toggle.getAttribute('role'), 'switch');
+    assert.strictEqual(toggle.getAttribute('aria-checked'), key === 'antigravity' ? 'false' : 'true');
+    assert.strictEqual(toggle.getAttribute('aria-label'), names[key], 'the toggle is named by its harness');
+    assert.strictEqual(toggle.textContent, '', 'the toggle carries no text of its own');
+    assert.deepStrictEqual(toggle.children, [], 'nor anything drawn inside it');
+    assert.strictEqual(toggle.dataset.harness, key);
+    assert.strictEqual(toggle.getAttribute('aria-pressed'), undefined, 'a switch, not a pressed button');
+  }
+  assert.deepStrictEqual(
+    texts(page).filter((text) => ['Enabled', 'Disabled', 'Enable', 'Disable'].includes(text)),
+    [],
+    'neither the state as text nor a Disable or Enable button is drawn',
+  );
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('harness-state') || each.has('harness-enabled')), []);
+
+  const rules = stylesheetRules();
+  const on = rules.filter((rule) => rule.selectors.includes('.harness-list button.harness-switch[aria-checked="true"]'));
+  assert.strictEqual(on.length, 1, 'one rule draws the toggle on');
+  assert.strictEqual(on[0].declarations.get('background'), 'var(--vscode-button-background)');
+  const knob = (selector: string) => rules.filter((rule) => rule.selectors.includes(selector)).map((rule) => rule.declarations.get('left'));
+  assert.deepStrictEqual(knob('.harness-list button.harness-switch::after'), ['0.15em'], 'the knob stands at the left while off');
+  assert.deepStrictEqual(knob('.harness-list button.harness-switch[aria-checked="true"]::after'), ['calc(100% - 1.05em)'], 'and at the right while on, so the state reads without colour');
+});
+
+test('no harness row wraps its toggle onto a second line: the toggle stands beside the main part, which alone wraps, a source beneath both', () => {
+  const page = loadSettings();
+  page.send({ type: 'workspace', folderOpen: true, desktopOffered: true });
+  const other = { found: 'the directory /work/gurita', repository: 'uHappyLogic/gurita-codex', commands: ['remove', 'add'] };
+  sendOutcomes(page, { installed: '2.0.0', scopes: ['project', 'user'] }, { failed: 'version', installed: '1.9.0' }, { installed: '2.0.0', source: other });
+  page.send(harnessSettings({ claude: true, antigravity: false, codex: true, 'claude-desktop': true }));
+  const parts = (holder: FakeElement) => holder.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => child.className.split(' ')[0]);
+  const rows = harnessItems(page);
+  assert.deepStrictEqual(
+    rows.map((row) => [row.dataset.harness, parts(row)]),
+    [
+      ['claude', ['harness-main', 'harness-switch']],
+      ['antigravity', ['harness-main', 'harness-switch']],
+      ['codex', ['harness-main', 'harness-switch', 'harness-source']],
+      ['claude-desktop', ['harness-main', 'harness-switch']],
+    ],
+    "each row is its main part, then its toggle, then its source when it has one",
+  );
+  const mains = rows.map((row) => row.children[0] as FakeElement);
+  assert.deepStrictEqual(parts(mains[0]), ['harness-name', 'harness-result', 'harness-scopes', 'harness-actions'], 'everything else of the row stands in its main part');
+  assert.deepStrictEqual(parts(mains[1]), ['harness-name', 'harness-result', 'harness-actions']);
+  assert.deepStrictEqual(parts(mains[2]), ['harness-name', 'harness-result'], 'no actions part is drawn without a control');
+  assert.deepStrictEqual(
+    mains.slice(0, 2).map((main) => (main.children[main.children.length - 1] as FakeElement).all().filter((each) => each.tagName === 'button').map((each) => each.textContent)),
+    [['Install at another scope…', 'Update'], ['Update']],
+    'the Install and Update controls stand together in the actions part',
+  );
+
+  const rules = stylesheetRules();
+  const rule = (selector: string) => {
+    const found = rules.filter((each) => each.selectors.includes(selector));
+    assert.strictEqual(found.length, 1, `one rule for ${selector}`);
+    return found[0].declarations;
+  };
+  assert.strictEqual(rule('.harness-list li').get('display'), 'flex');
+  assert.strictEqual(rule('.harness-list li').get('flex-wrap'), 'wrap', 'the row wraps only for what asks for a line of its own, the source');
+  assert.strictEqual(rule('.harness-list .harness-main').get('flex'), '1 1 0', 'the main part takes the width the toggle leaves, from a base of none');
+  assert.strictEqual(rule('.harness-list .harness-main').get('min-width'), '0', 'and shrinks to any width, so the toggle always fits beside it');
+  assert.strictEqual(rule('.harness-list .harness-main').get('flex-wrap'), 'wrap', 'wrapping inside itself');
+  assert.strictEqual(rule('.harness-list button.harness-switch').get('flex'), 'none', 'the toggle keeps its own width');
+  assert.strictEqual(rule('.harness-list .harness-actions').get('margin-left'), 'auto', 'the controls stand at the right of the main part');
+});
+
+test("Claude Code's install control reads Install at another scope… beside Update, with the hover text and the scope pick unchanged, and Install where it stands alone, as on Antigravity and Codex", () => {
+  const page = loadSettings();
+  page.send({ type: 'workspace', folderOpen: true, desktopOffered: true });
+  const wording = (key: string) => installControl(page, key).textContent;
+
+  sendOutcomes(page, { installed: '2.0.0', scopes: ['user'] }, { failed: 'plugin' }, { failed: 'plugin' });
+  assert.deepStrictEqual(updateControls(page).map(([harness]) => harness), ['claude'], 'Claude Code holding a copy is offered Update');
+  assert.strictEqual(wording('claude'), 'Install at another scope…', 'beside Update the control says what it does');
+  assert.strictEqual(
+    installControl(page, 'claude').title,
+    'Install the Gurita plugin on Claude Code from the latest published release at the scope you pick of project and local',
+    'its hover text names the free scopes',
+  );
+  assert.deepStrictEqual(postedInstallScopes(page), ['project', 'local'], 'and a click posts the same scopes for the pick');
+  assert.ok(installControl(page, 'claude').has('action'), 'drawn as the push button it was');
+  assert.strictEqual(wording('antigravity'), 'Install', 'Antigravity holding no copy reads Install');
+  assert.strictEqual(wording('codex'), 'Install', 'and so does Codex');
+
+  sendOutcomes(page, { failed: 'version', installed: '1.9.0', scopes: ['local'] }, { installed: '2.0.0' }, { installed: '2.0.0' });
+  assert.strictEqual(wording('claude'), 'Install at another scope…', 'beside Update whatever the version check gave');
+  assert.strictEqual(installControl(page, 'claude').title, 'Install the Gurita plugin on Claude Code from the latest published release at the scope you pick of user and project');
+
+  sendOutcomes(page, { installed: '2.0.0', scopes: ['project', 'user'] }, { installed: '2.0.0' }, { installed: '2.0.0' });
+  assert.strictEqual(wording('claude'), 'Install at another scope…');
+  assert.strictEqual(installControl(page, 'claude').title, 'Install the Gurita plugin on Claude Code from the latest published release at local scope', 'one free scope is named alone');
+
+  sendOutcomes(page, { failed: 'plugin' }, { installed: '2.0.0' }, { installed: '2.0.0' });
+  assert.deepStrictEqual(updateControls(page).map(([harness]) => harness), ['antigravity', 'codex']);
+  assert.strictEqual(wording('claude'), 'Install', 'with no copy at any scope the control stands alone and reads Install');
+  assert.strictEqual(
+    installControl(page, 'claude').title,
+    'Install the Gurita plugin on Claude Code from the latest published release at the scope you pick of user, project and local',
+  );
+
+  sendOutcomes(page, { failed: 'plugin', scopes: ['project'], disabled: true }, { failed: 'cli' }, { failed: 'cli' });
+  assert.deepStrictEqual(updateControls(page), [], 'a disabled copy is offered no Update');
+  assert.strictEqual(wording('claude'), 'Install', 'so the control beside no Update reads Install');
+  assert.ok(!texts(page).includes('Install at another scope…'));
 });
 
 /** Each harness's lists as the extension posts them. */
@@ -2095,7 +2267,7 @@ test("a line running a gurita: skill is drawn as the skill's bare name, an inter
 /** The push button classes, every one drawn with the one shared look. */
 const PUSH_CLASSES = ['recipe', 'action', 'control'];
 
-test("every push button the window draws carries one class of the one shared look, the collapse toggles and the chips' remove controls being no push buttons", () => {
+test("every push button the window draws carries one class of the one shared look, the collapse toggles, the chips' remove controls, and the harness toggles being no push buttons", () => {
   const page = loadSettings();
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -2103,15 +2275,15 @@ test("every push button the window draws carries one class of the one shared loo
   page.send(VARIANTS);
   const seen = new Set<string>();
   for (const each of buttons(page)) {
-    if (each.has('toggle') || each.has('chip-remove')) {
-      assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle or a chip\'s remove control carries no push button class');
+    if (each.has('toggle') || each.has('chip-remove') || each.has('harness-switch')) {
+      assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle, a chip\'s remove control, or a harness toggle carries no push button class');
       continue;
     }
     const name = shownName(each);
     assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 1, `${name} carries exactly one push button class`);
     seen.add(name);
   }
-  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Disable', 'Enable', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
+  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
     assert.ok(seen.has(name), `${name} is drawn as a push button`);
   }
   const rules = stylesheetRules();
