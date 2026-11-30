@@ -124,5 +124,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The status area stands beneath the diagram and sticks to the top.** It stands beneath the workflow diagram in the page's flow, where the indicator stands today, and is made sticky to the top edge (`position: sticky; top: 0` with an opaque background): while the page is scrolled to its top it sits in its present place, and once the user scrolls past it, it stays pinned at the top of the window over the content scrolling beneath it.
 
+- **A task run's status line adds the title of the task in flight.** While a task run goes, the status area names the recipe, the clock since the action's start, and the title of the task in flight, taken from the session file's last report as the row's timer takes it today. The task's own clock and its place among the tasks are left out, the clock already ticking on the task's **Remaining tasks** row.
+
 ## Out of Scope
 
