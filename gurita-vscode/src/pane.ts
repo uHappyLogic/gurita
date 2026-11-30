@@ -2941,9 +2941,13 @@ function nonce(): string {
  * against both the page and its own fill. The two pane headers and the dependency links keep looks
  * of their own. The notice of a mission's last Auto-assign run stands beneath the Remaining tasks
  * heading with the notice's bordered left edge, each task it left on a line of its own with its
- * reason beside its title. In the Settings window each of the six sections is a bordered block of
- * its own with space between it and the next, its heading larger than the headings inside it and
- * the line saying what it holds muted beneath that heading, and each variant
+ * reason beside its title. In the Settings window the row of anchors to the sections sticks to the
+ * top edge over the editor's opaque background, a line beneath it, each anchor in the link colour;
+ * each of the six sections is a bordered block of its own with space between it and the next,
+ * scrolled to beneath that row, its heading larger than the headings inside it and the line saying
+ * what it holds muted beneath that heading; a section's and a recipe's heading carry their collapse
+ * toggle before their text as a bare mark, the whole heading clickable, and whatever a collapsed
+ * one hides is taken out of the layout; and each variant
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
@@ -3044,7 +3048,14 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   button.action { white-space: nowrap; }
   .settings { margin-top: 1em; }
   .settings h4 { margin: 0.6em 0 0.3em; font-size: 1.15em; }
-  .settings .settings-section { border: 1px solid var(--vscode-panel-border); border-radius: 4px; margin: 1.2em 0; padding: 0.2em 1em 0.8em; }
+  .settings [hidden] { display: none; }
+  .settings-nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.3em 1.2em; padding: 0.5em 0; background: var(--vscode-editor-background); border-bottom: 1px solid var(--vscode-panel-border); }
+  .settings-nav a.section-anchor { color: var(--vscode-textLink-foreground); text-decoration: none; white-space: nowrap; }
+  .settings-nav a.section-anchor:hover, .settings-nav a.section-anchor:focus-visible { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+  .settings .settings-section { border: 1px solid var(--vscode-panel-border); border-radius: 4px; margin: 1.2em 0; padding: 0.2em 1em 0.8em; scroll-margin-top: 3em; }
+  .settings h4.collapsible, .variant-recipe h5.collapsible { display: flex; align-items: center; gap: 0.3em; cursor: pointer; user-select: none; }
+  .settings button.toggle { order: -1; background: none; border: none; color: inherit; padding: 0 0.2em; min-width: 1.2em; cursor: pointer; font: inherit; }
+  .settings button.toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .settings .section-line { margin: 0.2em 0 0.7em; opacity: 0.8; }
   .harness-list { list-style: none; margin: 0 0 0.5em; padding: 0; }
   .harness-list li { display: flex; flex-wrap: wrap; gap: 0.8em; padding: 0.2em 0; }

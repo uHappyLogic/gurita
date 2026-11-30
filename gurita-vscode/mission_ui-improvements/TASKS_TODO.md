@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Navigation And Collapsing To Settings
-
-Give the Settings window a sticky row of anchors to its sections and make every section collapsible, with **Variants** collapsed per recipe by default (draft entry 21). The state of each section and each recipe is saved with the webview's `setState`, beside the fixed state the page already saves, and read back with `getState` on every load, so it survives hiding and showing the tab and a restart or reload that restores the open window, while a window closed and opened again starts from the defaults. Verified by settings page tests pinning the anchors, the defaults, and the state read back, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add A Filter Box To Variants
 
 Give **Variants** in the Settings window a filter box filtering by recipe name, harness, or model (draft entry 22): while it holds text, a recipe whose name matches is listed with all its variants, a recipe matched only through the harness or model of some of its variants, any of a variant's lines counting, with those variants alone, every listed recipe is drawn expanded, and recipes with no match are hidden. Clearing the box returns every recipe to the collapse state it held before the text was typed. Verified by settings page tests pinning each kind of match and the collapse state after clearing, with `npm test` passing and `gurita-vscode/USAGE.md` following.

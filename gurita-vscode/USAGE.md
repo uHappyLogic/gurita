@@ -1136,7 +1136,8 @@ one, and so does the same gear in every mission window's editor title bar, which
 command; that command is hidden from the Command Palette, and no mission's page draws a Settings
 control. You
 close it as you close any editor tab, and it has no close control of its own. The window holds
-buttons and dropdowns only: anything you type is asked for in VS Code's own input box. Every
+buttons, dropdowns, and the anchors to its sections only: anything you type is asked for in VS
+Code's own input box. Every
 edit you make in it shows at once on every other surface: the mission pages, their dropdowns and
 the buttons that run a recipe by its fixed name, are posted again with their recipes re-read,
 and the side-bar view's **New mission** and **Define mission** rows are redrawn from the variant
@@ -1166,9 +1167,23 @@ section's state, before its values are read and when they could not be read incl
 - **Variants**: `Every action recipe in alphabetical order, each with its variants: where a variant
   comes from, which is the default, and its lines.`
 
+Beneath the window's own heading a row of anchors, one per section named by its heading and in the
+sections' order, sticks to the top of the window as you scroll, over the editor's background. A
+click on an anchor scrolls its section into view beneath the row, opening it first when it is
+collapsed. Every section can be collapsed and expanded by its heading: a click anywhere on the
+heading, or on the mark before its name (`▾` while expanded, `▸` while collapsed), toggles it, and a
+collapsed section keeps its heading and its line saying what it holds and hides the rest. Every
+recipe under **Variants** collapses and expands the same way by its own heading, a collapsed recipe
+showing its heading alone. The sections open expanded and the recipes under **Variants** collapsed
+by default. The window keeps each section's and each recipe's state with VS Code's own webview
+state, beside the value naming the window that restores it, so the state survives hiding and
+showing the tab and a restart or window reload that brings the open window back; a window you close
+and open again starts from the defaults. Collapsing and navigating change nothing the window
+stores in `~/.gurita/variants.json` or anywhere else.
+
 Under
 **Variants** each recipe is headed
-by its name. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
+by its name, collapsed until you expand it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
 card of its own: indented under the heading, with a vertical line down its left edge and space
 between one card and the next, the card holding the variant's name, where it comes from, its
 controls, and its line editor. The cards only set the recipes apart from their variants; they

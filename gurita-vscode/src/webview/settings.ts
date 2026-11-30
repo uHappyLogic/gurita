@@ -115,9 +115,21 @@
 // which replaces the value the line carries. Each variant, a deleted one included, is drawn as a
 // card of its own, indented under its recipe's heading, a line down its left edge and space between
 // it and the next; the cards change only how the window looks. Every value is drawn as text, never as
-// markup, since it comes from the workspace and the person's own files. On every load, before
-// anything is posted, the page saves one fixed state with `setState` naming the Settings window, so
-// a window restored after a restart or a window reload is known to the extension as this one.
+// markup, since it comes from the workspace and the person's own files.
+//
+// Beneath the window's heading a row of anchors, one per section named by its heading, in the
+// sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
+// section when it is collapsed and scrolls it into view beneath the row. Every section can be
+// collapsed and expanded by its heading, its toggle marked expanded or not: a collapsed section
+// keeps its heading and the line saying what it holds and hides the rest. Every recipe under
+// Variants can be collapsed and expanded the same way by its own heading, a collapsed recipe
+// keeping its heading alone. The sections open expanded and the recipes collapsed by default. On
+// every load, before anything is posted, the page reads its saved state back with `getState` and
+// saves, with `setState`, the one fixed value naming the Settings window, so a window restored
+// after a restart or a window reload is known to the extension as this one, beside the state of
+// each section and each recipe toggled away from its default, saved again on every toggle; the
+// state survives hiding and showing the tab and a restart or reload that restores the open window,
+// while a window closed and opened again starts from the defaults.
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -290,8 +302,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
-  /** The state the page saves on every load, naming the Settings window for a restore after a reload. */
-  const SAVED_STATE = { window: 'settings' };
+  /** The value the page saves in its state on every load, naming the Settings window for a restore after a reload. */
+  const SAVED_WINDOW = 'settings';
+  /** The mark on a section's or a recipe's toggle while what it toggles is expanded, and while collapsed. */
+  const EXPANDED_MARK = '▾';
+  const COLLAPSED_MARK = '▸';
+  /** What the row of anchors to the sections is called. */
+  const NAVIGATION_LABEL = 'Settings sections';
   const CHECK_AGAIN_LABEL = 'Check again';
   const HARNESSES_HEADING = 'Harnesses';
   /** What the window says of the harnesses beneath their heading. */
@@ -401,6 +418,47 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   const vscode = acquireVsCodeApi();
   const root = document.getElementById('root') as HTMLElement;
+
+  /**
+   * Whether each section, by its class, and each recipe under Variants, by its name, is expanded,
+   * read back from the state saved before this load; one holding no entry stands on its default,
+   * a section expanded and a recipe collapsed.
+   */
+  const expanded = savedExpansion(vscode.getState());
+
+  /** The entries of `value` that are booleans, as a record; none when it is not an object. */
+  function booleans(value: unknown): Record<string, boolean> {
+    const kept: Record<string, boolean> = {};
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      for (const [key, each] of Object.entries(value)) {
+        if (typeof each === 'boolean') {
+          kept[key] = each;
+        }
+      }
+    }
+    return kept;
+  }
+
+  /** The sections' and the recipes' expansion out of the saved state `state`, nothing kept from a state that does not read. */
+  function savedExpansion(state: unknown): { sections: Record<string, boolean>; recipes: Record<string, boolean> } {
+    const read = typeof state === 'object' && state !== null ? (state as { sections?: unknown; recipes?: unknown }) : {};
+    return { sections: booleans(read.sections), recipes: booleans(read.recipes) };
+  }
+
+  /** Saves the window's state: the value naming the Settings window and the expansion of each section and recipe. */
+  function saveState(): void {
+    vscode.setState({ window: SAVED_WINDOW, sections: expanded.sections, recipes: expanded.recipes });
+  }
+
+  /** Whether the section of class `name` is expanded: as last toggled, else by default. */
+  function sectionExpanded(name: string): boolean {
+    return expanded.sections[name] ?? true;
+  }
+
+  /** Whether the recipe named `name` is expanded under Variants: as last toggled, else collapsed by default. */
+  function recipeExpanded(name: string): boolean {
+    return expanded.recipes[name] ?? false;
+  }
   /** The harness check the extension last posted; undefined until one is posted. */
   let harnessCheck: HarnessCheck | undefined;
   /** The install or update run the extension last posted as going; undefined while none is. */
@@ -446,14 +504,70 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * One of the window's six sections, opened: a block of its own class `name` and of the one class
-   * every section shares, which sets the sections apart, holding its heading and, directly beneath
-   * it, the line saying what the section holds, drawn in every state of the section.
+   * A heading's collapse toggle: a control marked expanded or not, standing in the heading `title`
+   * of the block `holder` beside its text and naming `name` in its hover text, focus key `focus`,
+   * which shows or hides every element of `body` and marks `holder` collapsed or not as
+   * `isExpanded` says, and saves the change through `remember`. A click on the heading's text works
+   * the toggle too. Returns the toggle, drawn in the state `isExpanded` gives now.
    */
-  function openSection(name: string, heading: string, line: string): HTMLElement {
+  function collapseToggle(
+    holder: HTMLElement,
+    title: HTMLElement,
+    name: string,
+    focus: string,
+    body: HTMLElement[],
+    isExpanded: () => boolean,
+    remember: (open: boolean) => void,
+  ): HTMLButtonElement {
+    const toggle = element('button', undefined, 'toggle');
+    toggle.type = 'button';
+    toggle.dataset.focus = focus;
+    const show = (): void => {
+      const open = isExpanded();
+      toggle.textContent = open ? EXPANDED_MARK : COLLAPSED_MARK;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${name}`);
+      toggle.title = `${open ? 'Collapse' : 'Expand'} ${name}`;
+      holder.classList.toggle('collapsed', !open);
+      for (const each of body) {
+        each.hidden = !open;
+      }
+    };
+    toggle.addEventListener('click', () => {
+      remember(!isExpanded());
+      saveState();
+      show();
+    });
+    title.addEventListener('click', (event: Event) => {
+      if (event.target !== toggle) {
+        toggle.click();
+      }
+    });
+    title.classList.toggle('collapsible', true);
+    title.append(toggle);
+    show();
+    return toggle;
+  }
+
+  /**
+   * One of the window's six sections, opened: a block of its own class `name` and of the one class
+   * every section shares, which sets the sections apart and which its anchor scrolls to, holding its
+   * heading with its collapse toggle and, directly beneath it, the line saying what the section
+   * holds, drawn in every state of the section, collapsed included. Returns the block and the body
+   * the section's content is drawn into, hidden while the section is collapsed.
+   */
+  function openSection(name: string, heading: string, line: string): [HTMLElement, HTMLElement] {
     const part = element('div', undefined, `${name} settings-section`);
-    part.append(element('h4', heading), element('p', line, 'section-line'));
-    return part;
+    part.id = `section-${name}`;
+    part.dataset.section = name;
+    part.dataset.heading = heading;
+    const title = element('h4', heading);
+    const body = element('div', undefined, 'section-body');
+    part.append(title, element('p', line, 'section-line'), body);
+    collapseToggle(part, title, heading, `toggle-section-${name}`, [body], () => sectionExpanded(name), (open) => {
+      expanded.sections[name] = open;
+    });
+    return [part, body];
   }
 
   /**
@@ -641,22 +755,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * Install and Update controls are while a run is going.
    */
   function drawHarnesses(): HTMLElement {
-    const part = openSection('harnesses', HARNESSES_HEADING, HARNESSES_LINE);
+    const [part, body] = openSection('harnesses', HARNESSES_HEADING, HARNESSES_LINE);
     const check = harnessCheck;
     if (check === undefined || check.state === 'running') {
-      part.append(element('p', CHECKING_LINE, 'checking'));
+      body.append(element('p', CHECKING_LINE, 'checking'));
     } else if (check.state === 'failed') {
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', CHECK_FAILURE_LINE), element('pre', check.cause));
-      part.append(box);
+      body.append(box);
     }
     const settings = harnessSettings;
     if (settings !== undefined && settings.state === 'failed') {
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', SETTINGS_FAILURE_LINE), element('pre', settings.cause));
-      part.append(box);
+      body.append(box);
     }
     const run = pluginRun;
     const list = element('ul', undefined, 'harness-list');
@@ -696,13 +810,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       list.append(item);
     }
-    part.append(list);
+    body.append(list);
     if (run !== undefined) {
       const name = HARNESSES.find(([key]) => key === run.harness)?.[1] ?? run.harness;
       const going = element('p', `${run.action === 'install' ? 'Installing' : 'Updating'} the Gurita plugin on ${name}… ${RUN_TERMINAL_NOTE}`, 'plugin-run');
       going.dataset.harness = run.harness;
       going.setAttribute('role', 'status');
-      part.append(going);
+      body.append(going);
     }
     const controls = element('div', undefined, 'controls');
     const again = button(CHECK_AGAIN_LABEL, 'control', () => vscode.postMessage({ type: 'checkHarnesses' }));
@@ -710,7 +824,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     again.disabled = check === undefined || check.state === 'running' || run !== undefined;
     again.dataset.focus = 'check-again';
     controls.append(again);
-    part.append(controls);
+    body.append(controls);
     return part;
   }
 
@@ -720,7 +834,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * with its remove control and each list with its add control.
    */
   function drawLists(): HTMLElement {
-    const part = openSection('harness-values', LISTS_HEADING, LISTS_LINE);
+    const [part, body] = openSection('harness-values', LISTS_HEADING, LISTS_LINE);
     const read = harnessLists;
     if (read === undefined) {
       return part;
@@ -729,7 +843,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', LISTS_FAILURE_LINE), element('pre', read.cause));
-      part.append(box);
+      body.append(box);
       return part;
     }
     for (const [key, name] of HARNESSES) {
@@ -764,7 +878,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         row.append(list, add);
         harness.append(row);
       }
-      part.append(harness);
+      body.append(harness);
     }
     return part;
   }
@@ -823,7 +937,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * model and effort ones drawn disabled with a note while the default's harness is disabled.
    */
   function drawDefault(): HTMLElement {
-    const part = openSection('default-assignment', DEFAULT_HEADING, DEFAULT_LINE);
+    const [part, body] = openSection('default-assignment', DEFAULT_HEADING, DEFAULT_LINE);
     const read = defaultRead;
     if (read === undefined) {
       return part;
@@ -832,23 +946,23 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', DEFAULT_FAILURE_LINE), element('pre', read.cause));
-      part.append(box);
+      body.append(box);
       return part;
     }
     if (!read.set) {
-      part.append(element('p', SHIPPED_DEFAULT_LINE, 'assignment-note assignment-shipped'));
+      body.append(element('p', SHIPPED_DEFAULT_LINE, 'assignment-note assignment-shipped'));
     }
     const settings = harnessSettings;
     const off = settings?.state === 'read' && settings.enabled[read.harness] === false;
     if (off) {
       const name = HARNESSES.find(([key]) => key === read.harness)?.[1] ?? read.harness;
-      part.append(element('p', `${name} is disabled: pick an enabled harness to change the model or effort.`, 'assignment-note assignment-disabled'));
+      body.append(element('p', `${name} is disabled: pick an enabled harness to change the model or effort.`, 'assignment-note assignment-disabled'));
     }
     const row = element('div', undefined, 'assignment-values');
     for (const [kind, label] of DEFAULT_PICKS) {
       row.append(element('span', label, 'assignment-label'), defaultDropdown(read, kind, off && kind !== 'harness'));
     }
-    part.append(row);
+    body.append(row);
     return part;
   }
 
@@ -889,7 +1003,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * and effort ones drawn disabled with a note while the harness it stands on is disabled.
    */
   function drawRuns(): HTMLElement {
-    const part = openSection('run-assignments', RUNS_HEADING, RUNS_LINE);
+    const [part, body] = openSection('run-assignments', RUNS_HEADING, RUNS_LINE);
     const read = runsRead;
     if (read === undefined) {
       return part;
@@ -907,7 +1021,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         box.setAttribute('role', 'alert');
         box.append(element('p', `The values of the ${name} run could not be read.`), element('pre', values.cause));
         block.append(box);
-        part.append(block);
+        body.append(block);
         continue;
       }
       if (values.source !== 'run') {
@@ -924,7 +1038,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         row.append(element('span', label, 'assignment-label'), runDropdown(values, name, kind, off && kind !== 'harness'));
       }
       block.append(row);
-      part.append(block);
+      body.append(block);
     }
     return part;
   }
@@ -937,13 +1051,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * open, and while a guideline run is going, which the part then names, its terminal showing it.
    */
   function drawGuideline(): HTMLElement {
-    const part = openSection('guideline', GUIDELINE_HEADING, GUIDELINE_LINE);
+    const [part, body] = openSection('guideline', GUIDELINE_HEADING, GUIDELINE_LINE);
     const state = guidelineState;
     if (state !== undefined) {
       const line = state.state === 'noFolder' ? GUIDELINE_NO_FOLDER_LINE : state.stands ? GUIDELINE_STANDS_LINE : GUIDELINE_ABSENT_LINE;
       const shown = element('p', line, 'guideline-note guideline-state');
       shown.dataset.stands = state.state === 'read' ? String(state.stands) : 'none';
-      part.append(shown);
+      body.append(shown);
     }
     const run = guidelineRun;
     if (run !== undefined) {
@@ -954,7 +1068,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       );
       going.dataset.write = run.write;
       going.setAttribute('role', 'status');
-      part.append(going);
+      body.append(going);
     }
     const stands = state?.state === 'read' && state.stands;
     const controls = element('div', undefined, 'controls');
@@ -965,7 +1079,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     start.disabled = state === undefined || state.state === 'noFolder' || run !== undefined;
     start.dataset.focus = 'write-guideline';
     controls.append(start);
-    part.append(controls);
+    body.append(controls);
     return part;
   }
 
@@ -1176,7 +1290,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * what the extension posts.
    */
   function drawVariants(): HTMLElement {
-    const part = openSection('variant-edits', VARIANTS_HEADING, VARIANTS_LINE);
+    const [part, body] = openSection('variant-edits', VARIANTS_HEADING, VARIANTS_LINE);
     const read = variantsRead;
     if (read === undefined) {
       return part;
@@ -1185,17 +1299,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const box = element('div', undefined, 'notice');
       box.setAttribute('role', 'alert');
       box.append(element('p', VARIANTS_FAILURE_LINE), element('pre', read.cause));
-      part.append(box);
+      body.append(box);
       return part;
     }
     for (const [recipe, recipeIndex] of alphabetical(read.recipes)) {
       const block = element('div', undefined, 'variant-recipe');
       block.dataset.recipe = recipe.name;
-      block.append(element('h5', recipe.name));
+      const title = element('h5', recipe.name);
+      block.append(title);
+      const shown: HTMLElement[] = [];
       if (recipe.fixed) {
-        block.append(element('p', FIXED_NOTE, 'variant-note'));
+        const note = element('p', FIXED_NOTE, 'variant-note');
+        block.append(note);
+        shown.push(note);
       }
       const list = element('ul', undefined, 'variant-list');
+      shown.push(list);
       recipe.variants.forEach((variant, variantIndex) => {
         list.append(drawVariantItem(recipe.name, variant, `variant-%-${recipeIndex}-${variantIndex}`, `${recipeIndex}-${variantIndex}`));
       });
@@ -1209,7 +1328,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
         );
       });
       block.append(list);
-      part.append(block);
+      collapseToggle(block, title, recipe.name, `toggle-recipe-${recipeIndex}`, shown, () => recipeExpanded(recipe.name), (open) => {
+        expanded.recipes[recipe.name] = open;
+      });
+      body.append(block);
     }
     return part;
   }
@@ -1284,15 +1406,45 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The settings, belonging to no mission: their heading, then the harness check, the model and
-   * effort lists, the default task assignment, the values of the two runs the extension owns, the
-   * task assignment guideline, and the variants. They hold buttons and dropdowns only.
+   * The row of anchors to the sections `sections`, one per section, named by its heading, in their
+   * order: a click opens the section when it is collapsed, saving that, and scrolls it into view.
+   */
+  function drawNavigation(sections: HTMLElement[]): HTMLElement {
+    const nav = element('nav', undefined, 'settings-nav');
+    nav.setAttribute('aria-label', NAVIGATION_LABEL);
+    for (const part of sections) {
+      const name = part.dataset.section ?? '';
+      const heading = part.dataset.heading ?? name;
+      const anchor = element('a', heading, 'section-anchor');
+      anchor.href = `#${part.id}`;
+      anchor.dataset.section = name;
+      anchor.dataset.focus = `anchor-${name}`;
+      anchor.title = `Go to ${heading}`;
+      anchor.addEventListener('click', (event: Event) => {
+        event.preventDefault();
+        const toggle = part.querySelector<HTMLButtonElement>(`[data-focus="toggle-section-${name}"]`);
+        if (!sectionExpanded(name) && toggle !== null) {
+          toggle.click();
+        }
+        part.scrollIntoView({ block: 'start' });
+      });
+      nav.append(anchor);
+    }
+    return nav;
+  }
+
+  /**
+   * The settings, belonging to no mission: their heading, the row of anchors to their sections,
+   * sticking to the top edge, then the harness check, the model and effort lists, the default task
+   * assignment, the values of the two runs the extension owns, the task assignment guideline, and
+   * the variants. They hold buttons and dropdowns only, beside the anchors.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    view.append(element('h3', SETTINGS_LABEL), drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants());
+    const sections = [drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants()];
+    view.append(element('h3', SETTINGS_LABEL), drawNavigation(sections), ...sections);
     return view;
   }
 
@@ -1340,6 +1492,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   });
 
   draw();
-  vscode.setState(SAVED_STATE);
+  saveState();
   vscode.postMessage({ type: 'ready' });
 })();

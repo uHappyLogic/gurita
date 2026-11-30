@@ -23,6 +23,9 @@ export class FakeElement {
   value = '';
   selected = false;
   disabled = false;
+  hidden = false;
+  id = '';
+  href = '';
   readonly dataset: Record<string, string> = {};
   readonly style: Record<string, string> = {};
   readonly attributes = new Map<string, string>();
@@ -81,11 +84,15 @@ export class FakeElement {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
+  /** Clicks the element, its listeners given an event whose default can be prevented, as a link's is. */
   click(): void {
     for (const listener of this.listeners.get('click') ?? []) {
-      listener({});
+      listener({ preventDefault: () => undefined });
     }
   }
+
+  /** Whether `scrollIntoView` was called on the element. */
+  scrolledTo = false;
 
   /** Picks the option of `value` in a select, firing its change event as the browser does. */
   change(value: string): void {
@@ -103,7 +110,9 @@ export class FakeElement {
     }
   }
 
-  scrollIntoView(): void {}
+  scrollIntoView(): void {
+    this.scrolledTo = true;
+  }
 
   /** Whether the page script gave the element the focus. */
   focused = false;

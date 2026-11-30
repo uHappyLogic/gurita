@@ -126,10 +126,10 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   );
   assert.deepStrictEqual(
     [...new Set(view.all().map((each) => each.tagName))].filter(
-      (tag) => !['section', 'h3', 'h4', 'h5', 'div', 'p', 'pre', 'ul', 'li', 'span', 'code', 'button', 'select', 'option'].includes(tag),
+      (tag) => !['section', 'nav', 'a', 'h3', 'h4', 'h5', 'div', 'p', 'pre', 'ul', 'li', 'span', 'code', 'button', 'select', 'option'].includes(tag),
     ),
     [],
-    'the window holds text, buttons, and dropdowns only',
+    'the window holds text, buttons, and dropdowns only, beside the anchors to its sections',
   );
   assert.deepStrictEqual(
     view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
@@ -1227,7 +1227,10 @@ function guidelinePart(page: Page): { texts: string[]; buttons: [string, boolean
   assert.strictEqual(parts.length, 1, 'the window draws one guideline part');
   return {
     texts: parts[0].all().filter((each) => each.tagName === 'h4' || each.tagName === 'p').map((each) => each.textContent),
-    buttons: parts[0].all().filter((each) => each.tagName === 'button').map((each): [string, boolean] => [each.textContent, each.disabled]),
+    buttons: parts[0]
+      .all()
+      .filter((each) => each.tagName === 'button' && !each.has('toggle'))
+      .map((each): [string, boolean] => [each.textContent, each.disabled]),
   };
 }
 
@@ -2040,7 +2043,7 @@ test("a line running a gurita: skill is drawn as the skill's bare name, an inter
 /** The push button classes, every one drawn with the one shared look. */
 const PUSH_CLASSES = ['recipe', 'action', 'control'];
 
-test('every push button the window draws carries one class of the one shared look', () => {
+test('every push button the window draws carries one class of the one shared look, the collapse toggles being no push buttons', () => {
   const page = loadSettings();
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -2048,6 +2051,10 @@ test('every push button the window draws carries one class of the one shared loo
   page.send(VARIANTS);
   const seen = new Set<string>();
   for (const each of buttons(page)) {
+    if (each.has('toggle')) {
+      assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle carries no push button class');
+      continue;
+    }
     const name = shownName(each);
     assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 1, `${name} carries exactly one push button class`);
     seen.add(name);
@@ -2178,9 +2185,14 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
   assert.strictEqual(part.length, 1);
   const children = part[0].children.filter((child): child is FakeElement => child instanceof FakeElement);
   assert.deepStrictEqual(
-    children.map((child) => (child.has('variant-recipe') ? 'recipe' : child.tagName)),
-    ['h4', 'p', ...Array.from({ length: 9 }, () => 'recipe')],
-    'the recipes stand directly beneath the heading and its line, with no group heading or block between them',
+    children.map((child) => (child.has('section-body') ? 'body' : child.tagName)),
+    ['h4', 'p', 'body'],
+    'the section holds its heading, its line, and its body',
+  );
+  assert.deepStrictEqual(
+    children[2].children.map((child) => (child instanceof FakeElement && child.has('variant-recipe') ? 'recipe' : 'other')),
+    Array.from({ length: 9 }, () => 'recipe'),
+    'the recipes stand directly in the body beneath the heading and its line, with no group heading or block between them',
   );
   assert.deepStrictEqual(
     part[0].all().filter((each) => ['h4', 'h5'].includes(each.tagName)).map((each) => each.textContent),
@@ -2257,7 +2269,7 @@ test('every one of the six sections opens, directly beneath its heading, on a li
   const opened: [string, [string, string, string][]][] = SECTIONS.map(([name, heading, line]) => [
     name,
     [
-      ['h4', '', heading],
+      ['h4', 'collapsible', heading],
       ['p', 'section-line', line],
     ],
   ]);
@@ -2267,8 +2279,8 @@ test('every one of the six sections opens, directly beneath its heading, on a li
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
     view.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => (child.has('settings-section') ? 'section' : child.tagName)),
-    ['h3', 'section', 'section', 'section', 'section', 'section', 'section'],
-    'the window holds its heading and the six sections, nothing standing between them',
+    ['h3', 'nav', 'section', 'section', 'section', 'section', 'section', 'section'],
+    'the window holds its heading, the row of anchors, and the six sections, nothing else standing between them',
   );
   assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 6, 'one such line a section');
 
@@ -2333,4 +2345,182 @@ test('the six sections are set apart: each a block of the one shared class, whic
   }
   const line = ruleOf('.settings .section-line');
   assert.ok(Number.parseFloat(line.get('opacity') ?? '1') < 1, "a section's line is muted beneath its heading");
+});
+
+/** The section of class `name` as the window draws it. */
+function sectionOf(page: Page, name: string): FakeElement {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  const found = view.children.find((child): child is FakeElement => child instanceof FakeElement && child.has('settings-section') && child.has(name));
+  assert.ok(found !== undefined, `no section ${name}`);
+  return found;
+}
+
+/** The collapse toggle in the heading `heading`. */
+function toggleOf(heading: FakeElement): FakeElement {
+  const found = heading.children.find((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'button' && child.has('toggle'));
+  assert.ok(found !== undefined, `no toggle in ${heading.textContent}`);
+  return found;
+}
+
+/** Each section, by its class: whether it is drawn expanded, its toggle marked so, its body shown, and its heading and line shown either way. */
+function sectionStates(page: Page): Record<string, boolean> {
+  const states: Record<string, boolean> = {};
+  for (const [name] of SECTIONS) {
+    const part = sectionOf(page, name);
+    const children = part.children.filter((child): child is FakeElement => child instanceof FakeElement);
+    const [heading, line, body] = children;
+    assert.ok(!heading.hidden && !line.hidden, `${name} keeps its heading and its line in either state`);
+    assert.ok(body.has('section-body'));
+    const open = toggleOf(heading).getAttribute('aria-expanded') === 'true';
+    assert.strictEqual(body.hidden, !open, `${name}'s body is shown exactly while its toggle is marked expanded`);
+    assert.strictEqual(part.has('collapsed'), !open);
+    states[name] = open;
+  }
+  return states;
+}
+
+/** Each recipe under Variants, by its name: whether it is drawn expanded, its toggle marked so and everything beneath its heading shown. */
+function recipeStates(page: Page): Record<string, boolean> {
+  const states: Record<string, boolean> = {};
+  for (const block of sectionOf(page, 'variant-edits').all().filter((each) => each.has('variant-recipe'))) {
+    const children = block.children.filter((child): child is FakeElement => child instanceof FakeElement);
+    const [heading, ...rest] = children;
+    assert.strictEqual(heading.tagName, 'h5');
+    assert.ok(!heading.hidden, 'the recipe keeps its heading in either state');
+    const open = toggleOf(heading).getAttribute('aria-expanded') === 'true';
+    assert.ok(rest.length > 0 && rest.every((each) => each.hidden === !open), `${block.dataset.recipe}'s note and variants are shown exactly while its toggle is marked expanded`);
+    states[block.dataset.recipe] = open;
+  }
+  return states;
+}
+
+const ALL_SECTIONS_OPEN = Object.fromEntries(SECTIONS.map(([name]) => [name, true]));
+const ALL_RECIPES_CLOSED = { 'discuss-mission-goal': false, 'Mine everywhere': false, 'Review requirements': false };
+
+test('a sticky row of anchors beneath the heading leads to each of the six sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
+  const page = loadSettings();
+  page.send(VARIANTS);
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  const navs = view.all().filter((each) => each.tagName === 'nav');
+  assert.strictEqual(navs.length, 1, 'one row of anchors');
+  const nav = navs[0];
+  assert.ok(nav.has('settings-nav'));
+  assert.strictEqual(nav.getAttribute('aria-label'), 'Settings sections');
+  const anchors = nav.children.filter((child): child is FakeElement => child instanceof FakeElement);
+  assert.deepStrictEqual(
+    anchors.map((each) => [each.tagName, each.textContent, each.href]),
+    SECTIONS.map(([name, heading]) => ['a', heading, `#section-${name}`]),
+    'one anchor per section, named by its heading, in their order',
+  );
+  for (const [name] of SECTIONS) {
+    assert.strictEqual(sectionOf(page, name).id, `section-${name}`, `the anchor's target is the ${name} section`);
+  }
+
+  const rules = stylesheetRules();
+  const ruleOf = (selector: string): Map<string, string> => {
+    const found = rules.filter((rule) => rule.selectors.includes(selector));
+    assert.strictEqual(found.length, 1, `one rule selects ${selector}`);
+    return found[0].declarations;
+  };
+  const sticky = ruleOf('.settings-nav');
+  assert.strictEqual(sticky.get('position'), 'sticky');
+  assert.strictEqual(sticky.get('top'), '0');
+  assert.match(sticky.get('background') ?? '', /^var\(--vscode-editor-background\)$/, 'opaque over what scrolls beneath it');
+  assert.ok(Number.parseFloat(ruleOf('.settings .settings-section').get('scroll-margin-top') ?? '0') > 0, 'a section scrolled to stands beneath the row');
+
+  toggleOf(sectionOf(page, 'harness-values').children[0] as FakeElement).click();
+  assert.strictEqual(sectionStates(page)['harness-values'], false);
+  const count = page.saved.length;
+  const anchor = anchors[1];
+  anchor.click();
+  assert.strictEqual(sectionStates(page)['harness-values'], true, 'the anchor opens its collapsed section');
+  assert.strictEqual(sectionOf(page, 'harness-values').scrolledTo, true, 'and scrolls it into view');
+  assert.deepStrictEqual(page.saved.slice(count), [{ window: 'settings', sections: { 'harness-values': true }, recipes: {} }], 'the opening is saved');
+  anchors[0].click();
+  assert.strictEqual(page.saved.length, count + 1, 'an anchor to an expanded section changes nothing saved');
+  assert.strictEqual(sectionOf(page, 'harnesses').scrolledTo, true);
+  assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'navigating posts nothing to the extension');
+});
+
+test('every section opens expanded and every recipe under Variants collapsed by default, a collapsed one keeping its heading and hiding the rest', () => {
+  const page = loadSettings();
+  page.send(CHECKED);
+  page.send(VARIANTS);
+  assert.deepStrictEqual(sectionStates(page), ALL_SECTIONS_OPEN);
+  assert.deepStrictEqual(recipeStates(page), ALL_RECIPES_CLOSED);
+  for (const block of sectionOf(page, 'variant-edits').all().filter((each) => each.has('variant-recipe'))) {
+    const heading = block.children[0] as FakeElement;
+    assert.ok(heading.has('collapsible'));
+    const toggle = toggleOf(heading);
+    assert.strictEqual(toggle.getAttribute('aria-label'), `Expand ${block.dataset.recipe}`);
+    assert.strictEqual(toggle.textContent, '▸');
+  }
+  const toggle = toggleOf(sectionOf(page, 'harnesses').children[0] as FakeElement);
+  assert.strictEqual(toggle.getAttribute('aria-label'), 'Collapse Harnesses');
+  assert.strictEqual(toggle.textContent, '▾');
+  assert.deepStrictEqual(page.saved, [{ window: 'settings', sections: {}, recipes: {} }], 'the defaults are saved as no toggle at all');
+  const hidden = stylesheetRules().filter((rule) => rule.selectors.includes('.settings [hidden]'));
+  assert.strictEqual(hidden.length, 1);
+  assert.strictEqual(hidden[0].declarations.get('display'), 'none', 'what a collapsed block hides is taken out of the layout, a flex list included');
+});
+
+test("a section's or a recipe's toggle, or a click on its heading, collapses or expands it, saved with setState beside the window's name, and a redraw keeps it", () => {
+  const page = loadSettings();
+  page.send(VARIANTS);
+  const harnesses = sectionOf(page, 'harnesses').children[0] as FakeElement;
+  toggleOf(harnesses).click();
+  assert.deepStrictEqual(sectionStates(page), { ...ALL_SECTIONS_OPEN, harnesses: false });
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], { window: 'settings', sections: { harnesses: false }, recipes: {} });
+  const review = sectionOf(page, 'variant-edits')
+    .all()
+    .find((each) => each.has('variant-recipe') && each.dataset.recipe === 'Review requirements');
+  assert.ok(review !== undefined);
+  (review.children[0] as FakeElement).click();
+  assert.deepStrictEqual(recipeStates(page), { ...ALL_RECIPES_CLOSED, 'Review requirements': true }, 'a click on the heading works the toggle');
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], {
+    window: 'settings',
+    sections: { harnesses: false },
+    recipes: { 'Review requirements': true },
+  });
+  assert.strictEqual(toggleOf(review.children[0] as FakeElement).getAttribute('aria-label'), 'Collapse Review requirements');
+
+  page.send(CHECKED);
+  page.send(VARIANTS);
+  assert.deepStrictEqual(sectionStates(page), { ...ALL_SECTIONS_OPEN, harnesses: false }, 'a redraw from what the extension posts keeps the sections');
+  assert.deepStrictEqual(recipeStates(page), { ...ALL_RECIPES_CLOSED, 'Review requirements': true }, 'and the recipes');
+  toggleOf(sectionOf(page, 'harnesses').children[0] as FakeElement).click();
+  assert.deepStrictEqual(sectionStates(page), ALL_SECTIONS_OPEN);
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], {
+    window: 'settings',
+    sections: { harnesses: true },
+    recipes: { 'Review requirements': true },
+  });
+  assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'collapsing posts nothing to the extension');
+});
+
+test('on every load the page reads the saved state back with getState, drawing each section and recipe as saved and saving it again, and a load with no state starts from the defaults', () => {
+  const saved = {
+    window: 'settings',
+    sections: { harnesses: false, guideline: false, 'variant-edits': true },
+    recipes: { 'Mine everywhere': true, 'discuss-mission-goal': false, Gone: true },
+  };
+  const page = loadScript('settings.js', undefined, { state: saved });
+  page.send({ type: 'workspace', folderOpen: false, desktopOffered: true });
+  page.send(VARIANTS);
+  assert.deepStrictEqual(sectionStates(page), { ...ALL_SECTIONS_OPEN, harnesses: false, guideline: false }, 'the sections come back as saved, the tab shown again or the window restored');
+  assert.deepStrictEqual(recipeStates(page), { ...ALL_RECIPES_CLOSED, 'Mine everywhere': true }, 'and the recipes');
+  assert.deepStrictEqual(page.saved[0], saved, 'the state read back is saved again before anything is posted');
+
+  const junk = loadScript('settings.js', undefined, { state: { window: 'settings', sections: { harnesses: 'no' }, recipes: ['x'] } });
+  junk.send(VARIANTS);
+  assert.deepStrictEqual(sectionStates(junk), ALL_SECTIONS_OPEN, 'an entry that is not a boolean is not read');
+  assert.deepStrictEqual(recipeStates(junk), ALL_RECIPES_CLOSED);
+  assert.deepStrictEqual(junk.saved[0], { window: 'settings', sections: {}, recipes: {} });
+
+  const fresh = loadSettings();
+  fresh.send(VARIANTS);
+  assert.deepStrictEqual(sectionStates(fresh), ALL_SECTIONS_OPEN, 'a window closed and opened again, holding no state, starts from the defaults');
+  assert.deepStrictEqual(recipeStates(fresh), ALL_RECIPES_CLOSED);
 });

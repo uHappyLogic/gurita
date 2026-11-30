@@ -290,7 +290,11 @@ test("a mission page keeps its mission's path in its saved state from its first 
   const positions = { [ALPHA]: { title: 'Pane Layout', index: 1 } };
   assert.deepStrictEqual(missionPageState(ALPHA, { mission: ALPHA, positions }), { mission: ALPHA, positions }, 'a restored page saves the positions it was given back');
   const settings = loadScript('settings.js');
-  assert.deepStrictEqual(settings.saved, [{ window: settingsWindow.SAVED_WINDOW }], 'the Settings page saves the one state naming its window');
+  assert.deepStrictEqual(
+    settings.saved,
+    [{ window: settingsWindow.SAVED_WINDOW, sections: {}, recipes: {} }],
+    'the Settings page saves the one state naming its window, no section or recipe toggled from its default',
+  );
 });
 
 test("a restored mission window starts the session's read, is taken over with its page shell carrying its path, and draws its page from that read", async () => {
