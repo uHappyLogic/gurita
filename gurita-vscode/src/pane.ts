@@ -254,7 +254,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { MissionDocuments, TaskPart, readMissionDocuments } from './documents';
-import { LiveMission, LiveRead, gitDirectories, projectRoot, readLive } from './live';
+import { LiveMission, LiveRead, gitDirectories, holdStatement, projectRoot, readLive } from './live';
 import {
   BUTTON_RECIPES,
   PageRecipe,
@@ -518,6 +518,8 @@ interface AlternativeButtonEntry {
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
   MissionWorkflow & {
+    /** The statement of the directory it holds, the parent of its path (`holdStatement` in `live.ts`). */
+    hold: string;
     stops: MissionStops;
     completed: CompletedRead;
     assignments?: AssignmentPart;
@@ -1766,6 +1768,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     ...mission,
     ...documents,
     ...workflow,
+    hold: holdStatement(mission),
     stops: shown.stops.get(mission.path) as MissionStops,
     completed,
     ...withAssignments(missionAssignments(context, mission.path, documents.tasks, shown.settings, shown.completions.get(mission.path))),
@@ -2942,7 +2945,9 @@ function nonce(): string {
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
- * with its goal control beside it on one line and the goal's paragraphs and lists beneath them,
+ * with its goal control beside it on one line, the line stating the directory the mission holds
+ * beneath them, in the body's colour and bold for a started mission and muted and in italics for a
+ * defined one, and the goal's paragraphs and lists beneath that,
  * and the workflow diagram's heading stands above its blocks. The Tasks pane sets its two parts'
  * headings, the completed tasks' control beside the second on one line, with a gap between the
  * parts, and each task's heading in the body's size with a completed task's commit link and its
@@ -2989,6 +2994,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .introduction { margin: 1em 0 0; }
   .introduction-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.8em; }
   .introduction h2 { margin: 0; font-size: 1.3em; }
+  .introduction .hold { margin: 0.3em 0 0; font-size: 0.95em; }
+  .introduction .hold-started { font-weight: 600; }
+  .introduction .hold-defined { color: var(--vscode-descriptionForeground); font-style: italic; }
   .introduction .goal { margin-top: 0.5em; }
   .introduction .goal p, .introduction .goal ul { margin: 0.4em 0; }
   .workflow { margin: 1em 0; }

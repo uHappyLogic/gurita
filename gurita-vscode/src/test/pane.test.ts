@@ -3245,9 +3245,12 @@ test("a mission's page is posted what would stop a run of it, read afresh with i
     packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
     workspace.folders = [{ uri: { fsPath: root } }];
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
-    type Page = { path: string; stops?: unknown };
+    type Page = { path: string; stops?: unknown; hold?: string };
     const first = (await pageAfter({ type: 'refresh' }, STOP_WAITER)) as unknown as Page;
     assert.deepStrictEqual(first.stops, { gate: { state: 'free' }, changes: [] }, 'nothing would stop a run of a fresh mission');
+    assert.strictEqual(first.hold, 'Will hold pkg/ once started', 'a defined mission is posted the directory it will hold, the parent of its path');
+    const unstarted = (await pageAfter({ type: 'ready', mission: STOP_HOLDER }, STOP_HOLDER)) as unknown as Page;
+    assert.strictEqual(unstarted.hold, 'Will hold pkg/ once started');
 
     const gitDir = path.join(root, '.git');
     const deadline = Date.now() + 5000;
@@ -3281,6 +3284,8 @@ test("a mission's page is posted what would stop a run of it, read afresh with i
     assert.deepStrictEqual(held.stops, { gate: { state: 'held', holders: [STOP_HOLDER] }, changes: [] }, 'the started sibling holds the scope and the committed files hold no change');
     const holder = (await pageAfter({ type: 'ready', mission: STOP_HOLDER }, STOP_HOLDER)) as unknown as Page;
     assert.deepStrictEqual(holder.stops, { gate: { state: 'free' }, changes: [] }, 'the holder itself is not held by a defined sibling');
+    assert.strictEqual(held.hold, 'Will hold pkg/ once started', 'the waiter, still defined, keeps the future hold');
+    assert.strictEqual(holder.hold, 'Holds pkg/', 'the statement switches to the hold in force once the live read reads the mission started');
   } finally {
     process.env.HOME = home;
   }

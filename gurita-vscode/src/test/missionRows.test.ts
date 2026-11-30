@@ -41,7 +41,7 @@ test('a row reads its label from the title and its description from the short st
   assert.strictEqual(row.running, false);
   assert.strictEqual(
     row.tooltip,
-    ['Alpha mission', 'lib/mission_alpha/', 'Next step: Derive tasks', 'Open questions: 3', 'Remaining tasks: 2', 'Run: not going'].join('\n'),
+    ['Alpha mission', 'lib/mission_alpha/', 'Holds lib/', 'Next step: Derive tasks', 'Open questions: 3', 'Remaining tasks: 2', 'Run: not going'].join('\n'),
   );
 });
 
@@ -65,6 +65,7 @@ test('a missing question document puts the placeholder in the step and question 
     [
       'Alpha mission',
       'lib/mission_alpha/',
+      'Holds lib/',
       'Next step: not read (lib/mission_alpha/open_questions.xml is missing)',
       'Open questions: not read (lib/mission_alpha/open_questions.xml is missing)',
       'Remaining tasks: 2',
@@ -94,6 +95,19 @@ test('a step left unchosen with every document read is a failed git read, named 
   const row = missionRow(MISSION, read, { defaultPane: 'questions' }, false);
   assert.strictEqual(row.description, `${UNREAD} · 1 Q · 0 T`);
   assert.ok(row.tooltip.includes(`\nNext step: not read (${GIT_READ_FAILED})\n`), row.tooltip);
+});
+
+test('the hover text states the directory a started mission holds, and the one a defined mission will hold once started, on its third line', () => {
+  const read = documents({ state: 'read', questions: [] }, { state: 'read', remaining: [] });
+  const workflow: MissionWorkflow = { step: 'derive', defaultPane: 'questions' };
+  const started = missionRow(MISSION, read, workflow, false);
+  assert.strictEqual(started.tooltip.split('\n')[2], 'Holds lib/');
+  const defined = missionRow({ ...MISSION, state: 'defined' }, read, workflow, false);
+  assert.strictEqual(defined.tooltip.split('\n')[2], 'Will hold lib/ once started');
+  const root = missionRow({ path: 'mission_top/', state: 'started', title: 'Top' }, read, workflow, false);
+  assert.strictEqual(root.tooltip.split('\n')[2], 'Holds the project root');
+  assert.strictEqual(defined.label, 'Alpha mission');
+  assert.strictEqual(defined.description, started.description);
 });
 
 test("every step is described under its short name and spelled out under its full name in the hover text", () => {
@@ -126,7 +140,7 @@ test("every step is described under its short name and spelled out under its ful
   for (const [step, description, line] of described) {
     const row = missionRow(MISSION, read, { step, defaultPane: 'questions' }, false);
     assert.strictEqual(row.description, description);
-    assert.strictEqual(row.tooltip.split('\n')[2], line);
+    assert.strictEqual(row.tooltip.split('\n')[3], line);
   }
 });
 

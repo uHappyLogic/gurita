@@ -498,7 +498,7 @@ test("the tree is created under the manifest's view id, and nothing is read befo
   }
 });
 
-test("each row is a leaf labelled with the title, described by the short step name and both counts, with the path and five facts in full in its tooltip, its click running the open-mission command with its path", () => {
+test("each row is a leaf labelled with the title, described by the short step name and both counts, with the path, the directory it will hold, and five facts in full in its tooltip, its click running the open-mission command with its path", () => {
   const alpha = item('Alpha mission');
   assert.strictEqual(alpha.collapsibleState, stub.TreeItemCollapsibleState.None);
   assert.deepStrictEqual(alpha.command, { command: missionTree.OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [ALPHA] });
@@ -506,7 +506,7 @@ test("each row is a leaf labelled with the title, described by the short step na
   assert.strictEqual(alpha.description, 'Review · 2 Q · 0 T');
   assert.strictEqual(
     alpha.tooltip,
-    ['Alpha mission', ALPHA, 'Next step: First review round', 'Open questions: 2', 'Remaining tasks: 0', 'Run: not going'].join('\n'),
+    ['Alpha mission', ALPHA, 'Will hold lib/ once started', 'Next step: First review round', 'Open questions: 2', 'Remaining tasks: 0', 'Run: not going'].join('\n'),
   );
   assert.strictEqual(alpha.iconPath?.id, missionTree.MISSION_ICON);
   assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 1 T');

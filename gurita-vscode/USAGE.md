@@ -175,7 +175,12 @@ Command Palette.
   carries no badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
-  and whether a run is going.
+  and whether a run is going. Beneath the path, on a line of its own, it names the directory the
+  mission holds, the parent of the mission's path, the same statement the mission page shows
+  beneath its title (see The mission windows below): `Holds gurita-vscode/` for a started
+  mission, `Will hold gurita-vscode/ once started` for one only defined, and `the project root`
+  in place of the directory for a mission standing at the top of the project. The row's label
+  and description do not show it.
 - Each step or count that could not be read is replaced, on its own, by `?` in its slot, for
   example `? · ? Q · 2 T` when `open_questions.xml` is missing, and the facts that
   did read are drawn as usual, so a failed read never shows as a zero count. The hover text then
@@ -354,9 +359,17 @@ so a task completed while the window is open appears once its commit lands. A re
 completed task whose session the extension remembers also carries a **See thinking**
 button, which opens that session in a window of its own (see Seeing a task's thinking below). Like the goal, they
 are hidden every time the page loads: they stay shown through every redraw while the page stays
-shown, but whether they are shown is not saved. The introduction shows the mission's title alone, the first `# ` heading of its
-`requirements.md`, with one **Show goal** button beside it that shows the whole goal beneath the
-title, the `## Goal` section of `requirements.md` as it stands there, and turns into **Hide goal**,
+shown, but whether they are shown is not saved. The introduction shows the mission's title, the first `# ` heading of its
+`requirements.md`, with one **Show goal** button beside it. Beneath them stands, always, one line
+naming the directory the mission holds, its scope, which the extension takes as the parent of the
+mission's path: a started mission states the hold in force, such as `Holds gurita-vscode/`, in
+the body's colour and bold, and a mission only defined the hold it will take, such as `Will hold
+gurita-vscode/ once started`, muted and in italics. A mission standing at the top of the project
+reads `the project root` in place of the directory. The statement switches the first time the live
+read finds the mission started, that is once tasks were entered in its list, and while it holds
+that directory no other mission in it, above it, or under it can derive, add, or complete tasks
+(see the scope notice below); the line's hover text says so. **Show goal** shows the whole goal
+beneath that line, the `## Goal` section of `requirements.md` as it stands there, and turns into **Hide goal**,
 which hides it again. The button is there whatever the goal's length, and a goal however long is
 shown whole, with no cut-off and no scrolling area of its own. The goal is drawn by the same small
 text renderer as the question cards: paragraphs separated by a blank line show as paragraphs,

@@ -6,8 +6,11 @@
 // notice that the mission is no longer live, drawing no diagram, recipe, pane, or action button. A
 // later answer that carries the mission's page draws it again. A page opens on its introduction:
 // the mission's title, read from its `requirements.md` as the extension posts it, else the live
-// read's title, alone by default, with one Show goal control beside it that shows the whole goal
-// beneath the title, drawn by the text renderer, and turns into Hide goal, which hides it again,
+// read's title, with one Show goal control beside it, and always beneath them one line stating the
+// directory the mission holds, the parent of its path as the extension posts it: `Holds <dir>` for a
+// started mission, the hold in force, and `Will hold <dir> once started` for a defined one, muted
+// and in italics, a future hold, switching when the live read first reads the mission started. The
+// Show goal control shows the whole goal beneath them, drawn by the text renderer, and turns into Hide goal, which hides it again,
 // whatever the goal's length, with no clamp and no overflow measurement. The goal is hidden on
 // every load of the page: whether it is shown is held in this script's memory only, through the
 // redraws while the page stays shown, never saved with `setState`, so the failure state, the
@@ -311,6 +314,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     title: string;
     /** The title and goal its introduction draws, from its `requirements.md`; drawn as the live title with no goal when absent. */
     introduction?: IntroductionPart;
+    /** The statement of the directory it holds, drawn beneath the title, in force once started and future while defined; no line is drawn when absent. */
+    hold?: string;
     questions: QuestionPart;
     tasks: TaskPart;
     /** Each remaining task's assignment, drawn between its heading and its brief; no task draws one when absent. */
@@ -888,7 +893,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The mission's introduction: its title alone, the one in `requirements.md`, else the live read's,
-   * with the control beside it showing or hiding the goal beneath it, the goal drawn by the text
+   * with the control beside it, always beneath them the line stating the directory the mission holds
+   * as the extension posts it, in a look of its own for a started and for a defined mission, and
+   * the control showing or hiding the goal beneath them, the goal drawn by the text
    * renderer while shown, or the requirements file's notice in its place when that file did not
    * read. The control is drawn whatever the goal's length and stays enabled while a chain runs.
    */
@@ -904,6 +911,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     toggle.dataset.focus = 'goal-toggle';
     head.append(element('h2', title, 'mission-title'), toggle);
     section.append(head);
+    if (mission.hold !== undefined) {
+      const hold = element('p', mission.hold, `hold ${mission.state === 'started' ? 'hold-started' : 'hold-defined'}`);
+      hold.title = mission.state === 'started'
+        ? 'The directory this started mission holds: no other mission in it, above it, or under it takes task work until this one is finished'
+        : 'The directory this mission will hold once tasks are first entered in its list';
+      section.append(hold);
+    }
     if (shown) {
       const goal = element('div', undefined, 'goal');
       if (part?.state === 'failed') {

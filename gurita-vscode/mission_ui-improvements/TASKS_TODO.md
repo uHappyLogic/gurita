@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show The Directory A Mission Holds
-
-Name the directory a mission holds, computed by the extension as the parent of the mission's path, on an always-shown line beneath the title in the mission page's introduction and on a new line of the side-bar row's hover text (draft entry 5). A started mission states the hold in force, for example `Holds gurita-vscode/`, and a defined one a future hold in a wording and look apart, for example `Will hold gurita-vscode/ once started`, switching when `missions.py live` first reads the mission `started`; the row's label and description stay as they are and nothing under `core/` changes. Verified by page and row tests pinning both statements, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Colour-Code Advantages And Drawbacks
 
 On a question card, keep each alternative's advantages and drawbacks one list in the tool's order, every item keeping its `Advantage` or `Drawback` word as a bold label and coloured by its kind, the label or a left border drawn in one theme colour for advantages and another for drawbacks, a warning or chart colour and never the error colour, so the alternatives read quickly (draft entry 1). Every alternative stays drawn in full, stacked as `drawCard` in `src/webview/page.ts` draws them today with no fold control, and spacing and separation are drawn between the alternative blocks. Verified by page tests pinning the items' markup and the stylesheet's rules for the `advantage` and `drawback` classes, with `npm test` passing and `gurita-vscode/USAGE.md` following.

@@ -3,16 +3,17 @@
 // counts of its open questions and its remaining tasks in a compact form such as
 // `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; its state, which its
 // icon shows: running while its run is going, waiting while it waits on the user
-// (`missionWaits`), and idle otherwise; and its tooltip, the mission's title and path with all five facts
-// spelled out in full beneath them, the step under its full name, giving whatever the description
-// shortens. Each
+// (`missionWaits`), and idle otherwise; and its tooltip, the mission's title and path, then the
+// directory it holds (`holdStatement` in `live.ts`: `Holds <dir>` once started, `Will hold <dir> once
+// started` while defined), with all five facts spelled out in full beneath them, the step under its
+// full name, giving whatever the description shortens. Each
 // step or count that could not be read is replaced, on its own, by the one fixed placeholder in
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
 // failed git read. This module imports nothing from `vscode`.
 
 import { DocumentNotice, MissionDocuments } from './documents';
-import { LiveMission } from './live';
+import { LiveMission, holdStatement } from './live';
 import { MissionWorkflow, WorkflowStep } from './workflow';
 
 /**
@@ -102,7 +103,7 @@ export interface MissionRow {
   label: string;
   /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder. */
   description: string;
-  /** The title, the path, and the five facts spelled out in full, each unread one with its cause. */
+  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause. */
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
@@ -157,6 +158,7 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
   const tooltip = [
     mission.title,
     mission.path,
+    holdStatement(mission),
     `Next step: ${fullStep ?? `not read (${stepCause(documents)})`}`,
     `Open questions: ${documents.questions.state === 'read' ? questions : `not read (${noticeCause(documents.questions.notice)})`}`,
     `Remaining tasks: ${documents.tasks.state === 'read' ? tasks : `not read (${noticeCause(documents.tasks.notice)})`}`,

@@ -9,7 +9,7 @@
 // in the order `missions.py live` prints them. Each
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
-// the five facts spelled out in full beside the mission's path, and its icon a spinning
+// the five facts spelled out in full beside the mission's path and the directory it holds, and its icon a spinning
 // `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open

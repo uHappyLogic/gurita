@@ -3420,6 +3420,27 @@ test("the page opens on its introduction above the diagram, the mission's title 
   assert.ok(!texts(page).some((text) => text.includes('First part')), 'no part of the goal is drawn');
 });
 
+test('beneath the title stands, always, the directory a started mission holds and the one a defined mission will hold, in looks apart', () => {
+  const page = loadPage();
+  const read = { state: 'read', title: 'Alpha mission', goal: GOAL };
+  page.send(pageOf({ ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), introduction: read, hold: 'Holds lib/' }));
+  let hold = introduction(page).children[1] as FakeElement;
+  assert.strictEqual(hold.tagName, 'p');
+  assert.strictEqual(hold.textContent, 'Holds lib/');
+  assert.ok(hold.has('hold') && hold.has('hold-started') && !hold.has('hold-defined'), hold.className);
+  goalToggle(page).click();
+  assert.strictEqual((introduction(page).children[1] as FakeElement).textContent, 'Holds lib/', 'the line stays while the goal is shown');
+  assert.ok((introduction(page).children[2] as FakeElement).has('goal'), 'the goal stands beneath the line');
+  goalToggle(page).click();
+  page.send(
+    pageOf({ ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), state: 'defined', introduction: read, hold: 'Will hold lib/ once started' }),
+  );
+  hold = introduction(page).children[1] as FakeElement;
+  assert.strictEqual(hold.textContent, 'Will hold lib/ once started');
+  assert.ok(hold.has('hold') && hold.has('hold-defined') && !hold.has('hold-started'), hold.className);
+  assert.strictEqual((introduction(page).children[0] as FakeElement).className, 'introduction-head');
+});
+
 test('the control shows the whole goal beneath the title, drawn by the text renderer, and hides it again', () => {
   const page = loadPage();
   page.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));

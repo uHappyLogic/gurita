@@ -18,6 +18,30 @@ export interface LiveMission {
   title: string;
 }
 
+/** The name a hold statement gives the directory of a mission standing at the top level of the project. */
+export const PROJECT_ROOT_NAME = 'the project root';
+
+/**
+ * The directory the mission at `missionPath` holds once started, its scope: the parent of its
+ * path, with a trailing slash, as the path is printed, or `PROJECT_ROOT_NAME` for a mission standing
+ * at the top level of the project.
+ */
+export function heldDirectory(missionPath: string): string {
+  const trimmed = missionPath.replace(/\/+$/, '');
+  const slash = trimmed.lastIndexOf('/');
+  return slash < 0 ? PROJECT_ROOT_NAME : `${trimmed.slice(0, slash)}/`;
+}
+
+/**
+ * The statement of the directory `mission` holds: the hold in force for a started mission, such as
+ * `Holds gurita-vscode/`, and the future hold for a defined one, such as `Will hold gurita-vscode/
+ * once started`, switching when `missions.py live` first reads the mission `started`.
+ */
+export function holdStatement(mission: Pick<LiveMission, 'path' | 'state'>): string {
+  const directory = heldDirectory(mission.path);
+  return mission.state === 'started' ? `Holds ${directory}` : `Will hold ${directory} once started`;
+}
+
 /** The outcome of reading the live missions. */
 export type LiveRead =
   | { state: 'read'; root: string; missions: LiveMission[] }

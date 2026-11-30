@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { LivePrintError, NO_FOLDER_CAUSE, gitDirectories, parseLive, projectRoot, readLive } from '../live';
+import { LivePrintError, NO_FOLDER_CAUSE, PROJECT_ROOT_NAME, gitDirectories, heldDirectory, holdStatement, parseLive, projectRoot, readLive } from '../live';
 
 const MISSIONS_TOOL = path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py');
 
@@ -39,6 +39,19 @@ test('a live print yields its missions in the order printed', () => {
     { path: 'b/mission_x/', state: 'started', title: 'X title' },
     { path: 'a/mission_y/', state: 'defined', title: '-' },
   ]);
+});
+
+test('the directory a mission holds is the parent of its path, the project root for a top-level mission', () => {
+  assert.strictEqual(heldDirectory('gurita-vscode/mission_ui-improvements/'), 'gurita-vscode/');
+  assert.strictEqual(heldDirectory('a/b/mission_x/'), 'a/b/');
+  assert.strictEqual(heldDirectory('mission_top/'), PROJECT_ROOT_NAME);
+  assert.strictEqual(PROJECT_ROOT_NAME, 'the project root');
+});
+
+test('a started mission states the hold in force and a defined one the hold it will take once started', () => {
+  assert.strictEqual(holdStatement({ path: 'gurita-vscode/mission_x/', state: 'started' }), 'Holds gurita-vscode/');
+  assert.strictEqual(holdStatement({ path: 'gurita-vscode/mission_x/', state: 'defined' }), 'Will hold gurita-vscode/ once started');
+  assert.strictEqual(holdStatement({ path: 'mission_top/', state: 'defined' }), 'Will hold the project root once started');
 });
 
 test('an empty live print yields no mission', () => {
