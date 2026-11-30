@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Remove The Mid-Run Init Suggestion
-
-Remove the suggestion to run `/init` whole from step 3 of `core/skills/derive-tasks/SKILL.md` and from step 2 of `core/shared/starting-state-procedure.md`: both sentences are cut back to reading the context file and going on with whatever it and the project reveal, so a run says nothing about a thin context file and nothing replaces the sentence in the run or in its report. It is needed because a skill that runs unattended names no follow-up step. Verified by neither file's copy in any rebuilt `hosts/` tree suggesting `/init`, and by `uv run scripts/build_hosts.py --check` and both pytest runs passing.
-
----
-
 ## User Pages Follow The New Wrap-Ups
 
 Bring `docs/skill-reference.md` and `docs/workflow.md` in line with the changed skills wherever they describe a hand-over or a stop's pointer: the entries of `discuss-mission-goal`, `discuss-open-question`, `discuss-new-task`, and `ask-in-mission-context` say that the skill shows what it proposes, asks for approval, and on approval runs the next skill in the same conversation, in place of "it suggests the `/define-mission-goal --at <scope> <refined goal>` line to run", "it offers `/answer-open-question`", "it hands each description to `/submit-task`", and "it names the skill for it, but does none of that skill's work"; `submit-task`'s entry no longer says a refusal points at the better tool; and `docs/workflow.md` follows under "Deciding by hand" and in its follow-up phase. The pages stay user content, naming no host's question tool and no slot wording, and no heading is renamed, since other files link the anchors. Verified by each reworded passage matching the skill's own text under `core/skills/`, the `## Fixed console lines` section still true of the stops' remedies and of the conversation skills' lines, and both pytest runs passing.

@@ -65,13 +65,11 @@ follows: surface only starting state directly relevant to achieving or building 
 On a refresh, hold the `## Relevant starting state` section as it stands, subsection by
 subsection: it is what step 5 edits.
 
-Read `{{CONTEXT_FILE}}` at the workspace root for the project's environment. If it carries no
-description of the project's domain context or working conventions, suggest the user run
-`/init` to enrich it first — richer project context yields a sharper starting state — then
-proceed with whatever the project reveals. Hold from it the project's domain context (what the
-project is and how its material is organized, which anchors all exploration), its working
-conventions, the tools available for deeper inspection (MCP tools included), and how work is
-verified as done.
+Read `{{CONTEXT_FILE}}` at the workspace root for the project's environment, and go on with
+whatever it and the project reveal. Hold from it the project's domain context (what the project
+is and how its material is organized, which anchors all exploration), its working conventions,
+the tools available for deeper inspection (MCP tools included), and how work is verified as
+done.
 
 Right after that read, follow `{{PLUGIN_ROOT}}/shared/directed-read-procedure.md` for the
 directions `{{CONTEXT_FILE}}` gives, holding what the directed documents say beside what you hold

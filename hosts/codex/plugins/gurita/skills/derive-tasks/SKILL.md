@@ -62,7 +62,7 @@ The refresh commit prints no line of its own in this run's report: whether it la
 
 ### 3. Read source documents
 
-Read `AGENTS.md` at the workspace root for the project's domain context, working conventions, available tools, and how work is verified as done. If it lacks that context, suggest the user run `/init` first, then proceed.
+Read `AGENTS.md` at the workspace root for the project's domain context, working conventions, available tools, and how work is verified as done, and go on with whatever it and the project reveal.
 
 Right after that read, follow `${PLUGIN_ROOT}/shared/directed-read-procedure.md` for the directions `AGENTS.md` gives, holding what the directed documents say beside what you hold from `AGENTS.md`. Follow it once, up front, with every part of the project the mission's goal and requirements reach as its AREA, as soon as the `requirements.md` read below has given you that goal and those requirements and before you read any file its **Relevant starting state** section references. Then follow it again for every further area this skill's own reading reaches, with AREA a file you read from those references whose directed documents this run has not yet read, right before you read that file. Each area's directed documents are read at most once in a run, counting any that step 2's refresh already read. When `AGENTS.md` states no such direction, each of these reads finds nothing to follow and the run goes on exactly as the rest of this skill states.
 
