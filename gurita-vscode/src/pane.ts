@@ -295,6 +295,7 @@ import { askInPanel } from './inputPanel';
 import {
   PostedLastRun,
   PostedRun,
+  RunEndNotice,
   bringRunTerminal,
   lastRunReports,
   missionTaskInFlight,
@@ -1052,6 +1053,21 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
     undefined,
     context.subscriptions,
   );
+}
+
+/**
+ * What a mission run's end notification reads of the mission windows and opens (`RunEndNotice` in
+ * `runs.ts`): the title of the live mission at a path as the session's latest successful live read
+ * printed it, none where that read lists no live mission there or no read succeeded; whether that
+ * mission's window is open and the active editor; and the opening or reveal of its window
+ * (`openMissionWindow`).
+ */
+export function runEndNotice(context: vscode.ExtensionContext): RunEndNotice {
+  return {
+    title: (mission) => current?.live.find((each) => each.path === mission)?.title,
+    active: (mission) => windows.get(mission)?.panel.active === true,
+    open: (mission) => openMissionWindow(context, mission),
+  };
 }
 
 /** The paths of the missions whose window is open, in the order the windows were opened. */

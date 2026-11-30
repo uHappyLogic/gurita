@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Notify When A Mission Run Ends
-
-Show a notification the moment a run's end-signal file stands, saying whether the run finished or stopped and offering an `Open mission` action, whenever at that moment the mission's window is not the active editor or the VS Code window is not focused (`vscode.window.state.focused` is false), so the page no longer has to be watched (draft entry 16). Every run of a mission holding a headless line notifies, every recipe chain, the task run, Auto-assign, `Derive and complete tasks` once, at its end or at the step that stopped, and the question card's typed answer and answer with an alternative, while the runs of one interactive line alone, **New mission**, **Define mission**, and the runs belonging to no live mission notify nothing; the terminal's later close adds no second notification, and a run whose terminal is closed before the file stands gets none. Verified by tests against the `vscode` stub pinning when the notification shows, its text, and its action, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Compact The Side-Bar Row Descriptions
 
 Make the side-bar rows' descriptions fit a side bar of normal width (draft entry 18): a mission row's description names its step by a shortened name out of a compact `STEP_NAMES` (such as `Review`, `Review 2+`, `Derive`, `Execute`, `Finish`) followed by the two counts in a compact form, such as `Derive · 3 Q · 2 T`, and a mission-starting row's and the bootstrap offer row's show only the selected variant's model and effort, such as `fable · xhigh` or `sonnet · medium`, a variant whose lines carry neither still described by its name. The starting rows' hover text gains a line naming the harness, model, and effort in full above the variant's lines, and the **Choose Variant** QuickPick keeps the full three-value form. Verified by row tests pinning the descriptions and hover texts, with `npm test` passing and `gurita-vscode/USAGE.md` following.

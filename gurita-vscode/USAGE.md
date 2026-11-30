@@ -472,6 +472,27 @@ could not be made, which is started without the option; its report then calls it
 **New mission** and **Define mission** among them, is handed no end file and ends when its
 terminal closes.
 
+**The run-end notification.** So you need not watch the page while a run goes, the moment a run's
+end file stands VS Code shows one information notification saying how it ended, with one button,
+**Open mission**, which opens the mission's window, or brings it to the front when it is already
+open. It names the mission by its title, the action you started, and whether it finished or
+stopped, and for a chain that stopped the recipe line it stopped on of all its lines and that
+line's skill, such as `Add a parser: Review requirements finished.` or
+`Add a parser: Review requirements stopped at line 3 of 4 (provide-alternatives-to-all-open-questions).`
+It is shown only when, at that moment, the mission's window is not the active editor or the VS Code
+window is not focused; while you are looking at the mission's page, its status area says the same
+and no notification is shown. Every run of a live mission that holds a headless line notifies:
+every recipe chain, the task run, **Auto-assign**, and the question card's typed answer and answer
+with an alternative. **Derive and complete tasks** notifies once, under its own name, at its task
+run's end, or at the step that stopped when its chain or its Auto-assign step ends the action. A
+run made of one interactive line alone, the card's discussion, **New task**, and
+**Ask in mission context**, notifies nothing, nor do **New mission**, **Define mission**, and any
+run belonging to no live mission, such as a finished mission's **Capture principles**. The
+terminal's later close adds no second notification, and a run whose terminal is closed before its
+end file stands, such as one you kill mid-run, gets none. A finished run whose terminal closed by
+itself the moment its end file stood, before the extension looked for the file, is notified at
+that close.
+
 Beneath the workflow diagram stands the mission page's status area, the one place the page holds
 messages about a run, and nothing else moves into it. While a run started for the mission goes,
 its headline, drawn in a bordered row with a thick left edge in the theme's focus colour, reads
@@ -2563,7 +2584,9 @@ sent to Claude Desktop as above, its prompt the one built at the click, while th
 stands; the runner's end file, which it writes just after, then ends the run. With `gurita.autoCloseFinishedRuns` on, the runner exits
 without waiting once those lines finished, so the terminal may close first; the look made at its
 close then sends the line. Either way the line is sent exactly once, and the file's directory is
-taken away once the extension has looked for the last time.
+taken away once the extension has looked for the last time. The run of the earlier lines is
+notified at its end file as any run is when it holds a headless line (see The run-end notification
+above); the session Claude Desktop opens is not.
 
 - A chain whose earlier lines stopped, or ended early, writes no finished file, so nothing is sent
   to Claude Desktop, neither while its terminal stands nor at its close. The terminal waits for a

@@ -145,9 +145,16 @@ function panelOf(viewType: string): StubPanel | undefined {
   return [...panels].reverse().find((each) => each.viewType === viewType);
 }
 
-function notify(message: string): Promise<undefined> {
+/** Whether the stub's VS Code window is focused, as `vscode.window.state.focused` answers. */
+let windowFocused = true;
+/** The button the person clicks on the next notification, none dismissing it. */
+let notificationChoice: string | undefined;
+
+function notify(message: string, ...items: unknown[]): Promise<string | undefined> {
   notifications.push(message);
-  return Promise.resolve(undefined);
+  const chosen = typeof notificationChoice === 'string' && items.includes(notificationChoice) ? notificationChoice : undefined;
+  notificationChoice = undefined;
+  return Promise.resolve(chosen);
 }
 
 const disposable = { dispose(): void {} };
@@ -359,6 +366,11 @@ const stub = {
     showInformationMessage: notify,
     showWarningMessage: notify,
     showErrorMessage: notify,
+    state: {
+      get focused(): boolean {
+        return windowFocused;
+      },
+    },
   },
 };
 
@@ -2843,6 +2855,98 @@ test("a run is shown ended on its page the moment its end file stands, the termi
     closeTerminal(third);
     assert.ok(!runs.runningMissions().includes(SIGNALLED));
   } finally {
+    // The listeners the later tests register while none stands, so they run as they would have.
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    process.env.HOME = home;
+  }
+});
+
+/** The missions of the run-end notification test: the one whose runs end, and one whose window stands beside it. */
+const NOTIFIED = 'pkg/mission_notified/';
+const BYSTANDER = 'pkg/mission_bystander/';
+
+test("a mission run's end is notified with the live mission's title while its window is not the active editor or VS Code is not focused, and Open mission reveals its window", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  // As the extension's activation registers them, the run-end notice read from the mission windows.
+  runs.registerRuns(context, {
+    started: () => {
+      pane.postRunning();
+      pane.postPages(context);
+    },
+    ended: () => {
+      pane.postRunning();
+      pane.postPages(context);
+      pane.refreshMissions(context);
+    },
+    stage: pane.recipeStage,
+    notice: pane.runEndNotice(context),
+  });
+  const closeTerminal = (terminal: StubTerminal) => {
+    for (const listener of [...closeListeners]) {
+      listener(terminal);
+    }
+  };
+  const until = async (condition: () => boolean, message: string) => {
+    for (let attempt = 0; attempt < 400 && !condition(); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(condition(), message);
+  };
+  try {
+    const root = project(NOTIFIED, BYSTANDER);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), STAGED_SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
+    await pageAfter({ type: 'refresh' }, NOTIFIED);
+    await pageAfter({ type: 'refresh' }, BYSTANDER);
+    const notified = openWindow(NOTIFIED);
+    const bystander = openWindow(BYSTANDER);
+
+    const notice = pane.runEndNotice(context);
+    assert.strictEqual(notice.title(NOTIFIED), 'A mission', "the title the session's live read read");
+    assert.strictEqual(notice.title('pkg/mission_gone/'), undefined, 'none for a path no live mission stands at');
+    assert.deepStrictEqual([notice.active(NOTIFIED), notice.active(BYSTANDER)], [false, true], 'the window opened last is the active editor');
+
+    // Another mission's window is active: the end is notified, and Open mission reveals the run's mission's window.
+    send({ type: 'runRecipe', mission: NOTIFIED, recipe: 'Review requirements', variant: 'default' });
+    const first = created[created.length - 1];
+    activate(bystander);
+    notifications.length = 0;
+    notificationChoice = runs.OPEN_MISSION_ACTION;
+    const reveals = notified.reveals;
+    fs.writeFileSync(first.endFile as string, '{"outcome": "finished", "line": null, "total": null, "skill": null}');
+    await until(() => notifications.length > 0, 'the end is notified');
+    assert.deepStrictEqual(notifications, ['A mission: Review requirements finished.']);
+    await until(() => notified.active, "Open mission makes the mission's window the active editor");
+    assert.strictEqual(notified.reveals, reveals + 1, 'by revealing the window already open');
+    closeTerminal(first);
+
+    // Its own window active in a focused VS Code: nothing is notified.
+    notifications.length = 0;
+    send({ type: 'runRecipe', mission: NOTIFIED, recipe: 'Review requirements', variant: 'default' });
+    const watched = created[created.length - 1];
+    activate(notified);
+    fs.writeFileSync(watched.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}');
+    await until(() => !runs.runningMissions().includes(NOTIFIED), 'the run ends at its signal');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepStrictEqual(notifications, [], 'the person is plausibly looking at the mission page');
+    closeTerminal(watched);
+
+    // Its own window active while VS Code is not focused: notified.
+    windowFocused = false;
+    send({ type: 'runRecipe', mission: NOTIFIED, recipe: 'Review requirements', variant: 'default' });
+    const unfocused = created[created.length - 1];
+    fs.writeFileSync(unfocused.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}');
+    await until(() => notifications.length > 0, 'the end is notified while VS Code is not focused');
+    assert.deepStrictEqual(notifications, ['A mission: Review requirements stopped at line 1 of 1 (review-mission-requirements).']);
+    closeTerminal(unfocused);
+  } finally {
+    windowFocused = true;
+    notificationChoice = undefined;
     // The listeners the later tests register while none stands, so they run as they would have.
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     process.env.HOME = home;

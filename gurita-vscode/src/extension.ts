@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
-import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows } from './pane';
+import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice } from './pane';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -41,6 +41,7 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     stage: recipeStage,
     history: gitRunHistory,
+    notice: runEndNotice(context),
   });
 }
 

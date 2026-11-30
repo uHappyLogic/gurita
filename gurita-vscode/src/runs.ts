@@ -42,7 +42,17 @@
 // action answered, read from the answer commits made since the HEAD noted at the action's start
 // (the `history` listener), a run following another keeping the HEAD of the run it follows. A run
 // whose terminal closed while it still held its mission, its end file not yet seen, is noted the
-// same way at the close, as stopped when no end file stood. Any file or run a run's own end decides on, a chain's finished
+// same way at the close, as stopped when no end file stood. A run of a live mission holding a
+// headless line (`isHeadless` in `recipes.ts`), so every recipe chain but one of one interactive
+// line alone, every task run, and every Auto-assign run, is noted to notify its end (`notifying`):
+// the moment its end file is seen standing, at the run's release or, the file having stood before
+// its terminal closed by itself, at that close, one notification says whether it finished or
+// stopped, for a chain that stopped the recipe line and its skill, and offers `Open mission`, which
+// opens or reveals the mission's window, whenever at that moment the mission's window is not the
+// active editor or the VS Code window is not focused (`notifyEnd`). A run following another
+// releases nothing when it took the mission over, so `Derive and complete tasks` notifies once, at
+// the run that ends it; a terminal's later close adds no second notification, and a run whose
+// terminal closed before its end file stood notifies nothing. Any file or run a run's own end decides on, a chain's finished
 // file or Auto-assign's result file, is looked at first and what it leads to is done, so a run
 // following the chain takes the mission's note over before the chain is released and the mission
 // is never drawn idle between them. A new run of a mission started while its waiting terminal is
@@ -123,6 +133,7 @@ import {
 } from './desktop';
 import { Answered, LastRun, RunEnd, RunHistory, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
+import { isHeadless } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
@@ -251,6 +262,53 @@ export function lastRunReports(): PostedLastRun[] {
   return [...lastRuns.keys()].sort().map((mission) => ({ mission, ...(lastRuns.get(mission) as LastRun) }));
 }
 
+/** The action that names a run-end notification's one button, opening or revealing the mission's window. */
+export const OPEN_MISSION_ACTION = 'Open mission';
+
+/**
+ * The text of the notification saying the action `recipe` of the mission titled `title` ended as
+ * `end` says: `finished`, or `stopped`, for a chain that stopped with the recipe line it stopped on
+ * of all its lines and, where that line invokes one, its skill.
+ */
+export function runEndMessage(title: string, recipe: string, end: RunEnd): string {
+  if (end.outcome === 'finished') {
+    return `${title}: ${recipe} finished.`;
+  }
+  const at = end.line !== undefined && end.total !== undefined ? ` at line ${end.line} of ${end.total}${end.skill === undefined ? '' : ` (${end.skill})`}` : '';
+  return `${title}: ${recipe} stopped${at}.`;
+}
+
+/**
+ * The title of the live mission each run noted to notify its end belongs to, by its terminal, as
+ * the `notice` listener read it when the run started: a run of a live mission holding a headless
+ * line. A run of no live mission, or one of interactive lines and shell steps alone, is not noted.
+ */
+const notifying = new WeakMap<vscode.Terminal, string>();
+
+/**
+ * Shows the notification that the run of `terminal`, of the mission at `mission`, ended as `end`
+ * says, when the run was noted to notify (`notifying`) and, at this moment, the mission's window is
+ * not the active editor or the VS Code window is not focused; its one button, `Open mission`, opens
+ * or reveals the mission's window. A run is notified at most once.
+ */
+function notifyEnd(mission: string, terminal: vscode.Terminal, end: RunEnd): void {
+  const title = notifying.get(terminal);
+  const notice = listeners?.notice;
+  if (title === undefined || notice === undefined) {
+    return;
+  }
+  notifying.delete(terminal);
+  if (vscode.window.state.focused && notice.active(mission)) {
+    return;
+  }
+  const recipe = notes.get(terminal)?.recipe ?? terminal.name;
+  void Promise.resolve(vscode.window.showInformationMessage(runEndMessage(title, recipe, end), OPEN_MISSION_ACTION)).then((chosen) => {
+    if (chosen === OPEN_MISSION_ACTION) {
+      notice.open(mission);
+    }
+  });
+}
+
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
@@ -299,6 +357,18 @@ export interface RunListeners {
    * questions answered since as it ends. Left out, a run's report carries no answered questions.
    */
   history?: RunHistory;
+  /** What a run's end notification reads and opens (`notifyEnd`). Left out, no run's end is notified. */
+  notice?: RunEndNotice;
+}
+
+/** What a mission run's end notification reads of the mission windows and opens. */
+export interface RunEndNotice {
+  /** The title of the live mission at `mission`, undefined when no live mission stands at that path. */
+  title: (mission: string) => string | undefined;
+  /** Whether the window of the mission at `mission` is open and the active editor. */
+  active: (mission: string) => boolean;
+  /** Opens the window of the mission at `mission`, or reveals it when one is already open. */
+  open: (mission: string) => void;
 }
 
 let listeners: RunListeners | undefined;
@@ -330,7 +400,8 @@ function closeRun(terminal: vscode.Terminal): void {
     void look(true);
   }
   const mission = running.mission(terminal);
-  const end = endings.get(terminal) ?? { outcome: 'stopped' };
+  const stood = endings.get(terminal);
+  const end = stood ?? { outcome: 'stopped' };
   endings.delete(terminal);
   const closed = closers.get(terminal);
   closers.delete(terminal);
@@ -339,6 +410,9 @@ function closeRun(terminal: vscode.Terminal): void {
     closed?.();
     if (mission !== undefined) {
       reportClosed(mission, terminal, end);
+      if (stood !== undefined) {
+        notifyEnd(mission, terminal, stood);
+      }
     }
     listeners?.ended();
   }
@@ -415,6 +489,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   lastRuns.set(mission, answered === undefined ? { ...end } : { ...end, answered });
   stopTaskRun(terminal);
   listeners?.ended();
+  notifyEnd(mission, terminal, end);
 }
 
 /**
@@ -586,7 +661,10 @@ function launchChain(
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
-  return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, { variant });
+  return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
+    variant,
+    headless: lines.some((line) => isHeadless(line)),
+  });
 }
 
 /** The name the finished file's directory of a chain that ends in the task run opens with. */
@@ -789,7 +867,7 @@ export function startAssignRun(
   if (refuseWhileRunning(mission, follows)) {
     return undefined;
   }
-  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows });
+  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows, headless: true });
   watchFile(terminal, stands, settle);
   return terminal;
 }
@@ -839,7 +917,7 @@ export function startTaskRun(
   launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
     sessionReads.set(terminal, readSessions(context, mission, report));
-  }, { variant, follows });
+  }, { variant, follows, headless: true });
   return true;
 }
 
@@ -897,6 +975,8 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * for as a chain's finished file is (`watchFile`), the run ended at once when it stands (`endRun`)
  * and the signal's directory taken away once it was looked for the last time; a directory that
  * cannot be made starts the run without the option, its end then being its terminal's close.
+ * A run of a mission `about.headless` says holds a headless line is noted to notify its end
+ * (`notifying`) when the `notice` listener reads a live mission at its path.
  */
 function launch(
   root: string | undefined,
@@ -905,7 +985,7 @@ function launch(
   args: string[],
   env: Record<string, string>,
   held?: (terminal: vscode.Terminal) => void,
-  about: { variant?: string; follows?: vscode.Terminal } = {},
+  about: { variant?: string; follows?: vscode.Terminal; headless?: boolean } = {},
 ): vscode.Terminal {
   let end: EndSignal | undefined;
   let since: { root: string; head: Promise<string | undefined> } | undefined;
@@ -939,6 +1019,10 @@ function launch(
     heads.set(terminal, since);
   }
   if (mission !== undefined) {
+    const title = about.headless === true ? listeners?.notice?.title(mission) : undefined;
+    if (title !== undefined) {
+      notifying.set(terminal, title);
+    }
     const followed = about.follows === undefined ? undefined : notes.get(about.follows);
     notes.set(terminal, followed ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
   }
