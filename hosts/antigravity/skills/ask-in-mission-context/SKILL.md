@@ -9,7 +9,7 @@ Answers an informational question about the named mission, grounded in the real 
 
 Use it to look back ("how did the onboarding section end up covering setup?", "where did we put the troubleshooting steps?"), to take stock ("what's left in this mission, and why is it ordered that way?", "what has this mission changed so far?"), or to pull up relevant context on demand before deciding what to do next.
 
-When the answer surfaces a concrete next step, this skill names the right Gurita skill and offers to hand off (step 4) — but it stops there, never doing that skill's work here.
+When the answer surfaces a concrete next step, this skill shows the step it proposes, the Gurita skill and the arguments it would be given, asks for approval, and on approval invokes that skill itself in the same session (step 4) — the work is then that skill's, and this skill itself still edits no file.
 
 ## Usage
 
@@ -77,13 +77,28 @@ Open with the answer, not a recap of the question or a tour of what you read. Be
 
 Keep it tight. A thorough first answer is fine when the question is broad; follow-ups should be short. Continue the conversation as the user probes, re-grounding in the files each time rather than repeating your first reply.
 
-### 4. Hand off when a concrete next action surfaces
+### 4. Propose a next step when one surfaces, ask for approval, and invoke it
 
-Answering often reveals a next step. When it does, name the right skill and offer to invoke it — then let the user decide. The handoff is an offer, not the goal, and **this skill performs none of these actions itself**:
+Answering often reveals a next step. When it does, show the step you propose: what it is, then the skill and the arguments it would be given, written as that skill's usage reads, `<path>` the mission path this run was given, exactly as step 0 resolved it. The proposal is an offer, not the goal, and **this skill does none of that skill's work itself**:
 
-- The question is really an undecided design trade-off to deliberate and record → `/discuss-open-question <title>`.
-- The answer exposes a bug, gap, or "we should also…" worth tracking → `/submit-task` if it's already clear, `/discuss-new-task` if it needs shaping first.
-- The user wants to reshape what the mission is even aiming at → `/discuss-mission-goal`.
-- The user decides to actually do a pending task → `/complete-task <name>`.
+**Proposed next step:**
+> <one or two sentences naming the step and what in the answer points at it.>
+>
+> `/<skill> <arguments>`
 
-If no clear next action emerged, don't manufacture one. Plenty of questions just want an answer.
+The step decides the skill and its arguments:
+
+- The question is really an undecided design trade-off to deliberate and record → `/discuss-open-question --mission <path> <Short Title>`, `<Short Title>` the `id` of the `<open-question>` block in `<MISSION_DIR>/open_questions.xml` that holds it.
+- The answer exposes a bug, gap, or "we should also…" worth tracking → `/submit-task --mission <path> <issue description>` if it's already clear, `/discuss-new-task --mission <path> <issue description>` if it needs shaping first, `<issue description>` the issue as the answer brought it out.
+- The user wants to reshape what the mission is even aiming at → `/discuss-mission-goal <overall_goal_description>`, `<overall_goal_description>` the aim as the user put it.
+- The user decides to actually do a pending task → `/complete-task --mission <path> <task name>`, `<task name>` that task's `##` heading in `<MISSION_DIR>/TASKS_TODO.md`.
+
+Right after the proposal, ask one question for its approval, offering two choices in this order: first the approval, labelled like `Approve and invoke it`, then the decline, `Stop here, invoke nothing`. A change to the step, the skill, or its arguments comes as free text, never as a third choice. Ask it through the `ask_question` tool, with one entry in its `questions` array: the question as its `question`, the two choices as its `options`, plain strings in their order, and `is_multi_select` false. Add no option for a change: the form puts its own `Write-in...` row beneath the options, and what the user writes there comes back as their answer, to be read as the change it asks for. The answer comes back on one line, `A1:` followed by the choice taken or the text written; `A1: User Skipped` means no one answered, as in a headless run, and is taken as the decline.
+
+- **Approval** — invoke the proposed skill, written exactly as the approved proposal shows it. Invoke it yourself by reading, with `read_file`, the file `skills/<skill>/SKILL.md` for `/<skill>` under this plugin's install root, `~/.gemini/config/plugins/gurita`, the path written absolute with the home directory expanded, then following that text in this same session as the skill invoked with the arguments written after its name, reading its shared procedures and running its tools under the same install through `run_command`. Ask nothing about what comes after it: what follows is that skill's own run.
+- **Decline** — end the conversation there, invoking nothing and writing nothing.
+- **A change** — apply it to the step, the skill, or its arguments, then show the proposal again and ask the same question again.
+
+If no clear next step emerged, don't manufacture one: show no proposal, ask no question, and invoke nothing. Plenty of questions just want an answer.
+
+A headless run, with no one to answer, ends once the proposal is printed: nothing is invoked, and no line is added after it.
