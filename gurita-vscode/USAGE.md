@@ -387,7 +387,11 @@ carries: **New task**'s reads
 `Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.`,
 and **Pause execution**'s and **Auto-assign**'s are given under Pausing the task run and Auto-assign below. The two
 headers are of equal width and together fill the window's whole width, and only the selected
-pane's content is shown beneath them. A page opens on **Tasks** when git holds at least
+pane's content is shown beneath them. Each header carries its pane's count whichever pane is
+shown, so the other pane's state reads without switching to it: **Open questions** the number
+of open questions, such as `Open questions (4)`, and **Tasks** the number of remaining tasks,
+such as `Tasks (3 remaining)`, a count of none drawn as `(0)` and `(0 remaining)`. Both follow
+every redraw, and a header whose document could not be read shows its bare name. A page opens on **Tasks** when git holds at least
 one `Requirements-review:` commit for the mission (the count the workflow diagram reads) and no
 question is open, and on **Open questions** otherwise, a failed git read included. A header you
 click stays selected through every redraw and every refresh from file events while the page

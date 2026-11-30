@@ -97,6 +97,13 @@ function named(page: Page, text: string): FakeElement {
 
 type PaneName = 'questions' | 'tasks';
 
+/** The header of one pane, found by the pane it selects rather than by its text, which carries the pane's count. */
+function paneHeader(page: Page, pane: PaneName): FakeElement {
+  const found = paneHeaders(page).find((each) => each.dataset.focus === `pane-${pane}`);
+  assert.ok(found !== undefined, `no ${pane} pane header`);
+  return found;
+}
+
 /** The page's action buttons with each pane shown: its recipe buttons, its question card's buttons, New task, Ask in mission context, and Auto-assign. */
 const ACTIONS: Record<PaneName, string[]> = {
   questions: ['review', 'complete', 'New task', 'Ask in mission context', 'Auto-assign', 'Discuss', 'Answer', 'Answer with this alternative'],
@@ -105,15 +112,15 @@ const ACTIONS: Record<PaneName, string[]> = {
 
 /** The buttons that stay enabled whatever runs, with each pane shown. */
 const STAYING: Record<PaneName, string[]> = {
-  questions: ['Open questions', 'Tasks', 'Next'],
-  tasks: ['Open questions', 'Tasks', 'Show completed tasks'],
+  questions: ['Next'],
+  tasks: ['Show completed tasks'],
 };
 
 /** Shows the Tasks pane, then the Open questions pane, running `check` with each shown. */
 function eachPane(page: Page, check: (pane: PaneName) => void): void {
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   check('tasks');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   check('questions');
 }
 
@@ -131,6 +138,9 @@ function assertRunning(page: Page): void {
     for (const text of STAYING[pane]) {
       assert.strictEqual(named(page, text).disabled, false, `${text} stays enabled`);
     }
+    for (const header of paneHeaders(page)) {
+      assert.strictEqual(header.disabled, false, `${header.textContent} stays enabled`);
+    }
     assert.strictEqual(filledBlock(page).has('running'), true);
   });
 }
@@ -139,6 +149,9 @@ function assertIdle(page: Page): void {
   eachPane(page, (pane) => {
     for (const text of [...ACTIONS[pane], ...STAYING[pane]]) {
       assert.strictEqual(named(page, text).disabled, false, `${text} is enabled`);
+    }
+    for (const header of paneHeaders(page)) {
+      assert.strictEqual(header.disabled, false, `${header.textContent} is enabled`);
     }
     assert.strictEqual(filledBlock(page).has('running'), false);
   });
@@ -178,7 +191,7 @@ test("another mission's window is unaffected by a run it does not hold", () => {
 test('the failure state replaces the whole page with the failure line and the cause, and the next page posted draws the page again', () => {
   const page = loadPage();
   page.send(alphaPage([]));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.send({ type: 'liveFailure', cause: 'Error: not a git repository' });
   assert.deepStrictEqual(
     page.root.children.map((each) => (each as FakeElement).className),
@@ -201,7 +214,7 @@ test('the failure state replaces the whole page with the failure line and the ca
 test('a window whose mission is no longer live draws one fixed notice alone, and its page again once it is posted', () => {
   const page = loadPage();
   page.send(alphaPage([]));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.send({ type: 'notLive', path: ALPHA });
   assert.deepStrictEqual(page.root.children.map((each) => (each as FakeElement).className), ['not-live']);
   assert.deepStrictEqual(texts(page).filter((text) => text !== ''), ['This mission is no longer live.'], 'the one fixed notice is all that is drawn');
@@ -879,7 +892,7 @@ test("a question card's head carries exactly two buttons, Discuss and Answer, ea
   const page = loadPage();
   for (const message of [alphaPage([]), liveButtons(fixedButtons('fable', 'xhigh'))]) {
     page.send(message);
-    named(page, 'Open questions').click();
+    paneHeader(page, 'questions').click();
     const heads = page.root.all().filter((each) => each.has('card-head'));
     assert.strictEqual(heads.length, 1, 'one card is drawn, with one head');
     const inHead = heads[0].all().filter((each) => each.tagName === 'button').map(shownName);
@@ -928,7 +941,7 @@ test("a card drawn from backticked text shows each backticked stretch as code, i
     { id: 'keep', text: 'Keep `npm test` as it is.', advantages: ['No `--flag` added.'], drawbacks: ['Stays **slow** and `a'] },
   ];
   page.send(pageOf(built));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   const all = page.root.all();
   const question = all.find((each) => each.has('question-text'));
   assert.ok(question !== undefined);
@@ -960,7 +973,7 @@ test("each alternative's advantages and drawbacks are one list in the tool's ord
     { id: 'bare', text: 'Leave it.', advantages: [], drawbacks: [] },
   ];
   page.send(pageOf(built));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   const drawn = page.root.all().filter((each) => each.has('alternative'));
   assert.strictEqual(drawn.length, 3, 'every alternative is drawn');
   const lists = drawn.map((entry) => entry.children.filter((child): child is FakeElement => child instanceof FakeElement && child.tagName === 'ul'));
@@ -1136,7 +1149,7 @@ test("the question area takes the height of the mission's longest question at th
   const pane = { width: 400 };
   const page = questionPage(pane);
   page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   // 190 characters at 50 a line wrap to 4 lines of 18.4, 73.6 rounded up.
   for (const [index, text] of [SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION].entries()) {
     const area = questionArea(page);
@@ -1153,7 +1166,7 @@ test('the question area is sized again to the longest question whenever the wind
   const pane = { width: 400 };
   const page = questionPage(pane);
   page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   for (const [width, height] of [
     [200, '148px'], // 190 characters at 25 a line: 8 lines.
     [1000, '37px'], // at 125 a line: 2 lines.
@@ -1171,7 +1184,7 @@ test('the question area is sized again to the longest question whenever the ques
   const pane = { width: 400 };
   const page = questionPage(pane);
   page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, MEDIUM_QUESTION]));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.strictEqual(questionArea(page).style.height, '74px');
   page.send(questionsPage([SHORT_QUESTION, MEDIUM_QUESTION]));
   assert.strictEqual(questionArea(page).style.height, '37px', 'the longest question answered, the area shrinks to the next longest: 2 lines');
@@ -1185,7 +1198,7 @@ test('the question area is sized again to the longest question whenever the ques
 test('an area the window has not laid out is given no height, and the stylesheet gives the area none and no scrolling', () => {
   const page = loadPage();
   page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION]));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.strictEqual(questionArea(page).style.height, '', 'measured at no height, the area takes its own');
   const rules = stylesheetRules().filter((rule) => rule.selectors.some((selector) => selector.includes('question-text')));
   assert.deepStrictEqual(rules.map((rule) => rule.selectors), [['.card .question-text']]);
@@ -1209,7 +1222,7 @@ function threeAlternatives(recommendation: { option: string; rationale: string }
     built.questions.questions[0].recommendation = recommendation;
   }
   page.send(pageOf(built));
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   return page;
 }
 
@@ -1345,7 +1358,7 @@ test('a dropdown beside each fixed-name button offers its variants and stands on
   let count = page.posted.length;
   (dropdownBeside(page, 'Discuss') as FakeElement).change('0');
   own[1].change('0');
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   (dropdownBeside(page, 'New task') as FakeElement).change('0');
   (dropdownBeside(page, 'Ask in mission context') as FakeElement).change('0');
   assert.deepStrictEqual(page.posted.slice(count), [
@@ -1359,7 +1372,7 @@ test('a dropdown beside each fixed-name button offers its variants and stands on
   count = page.posted.length;
   named(page, 'New task').click();
   named(page, 'Ask in mission context').click();
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   named(page, 'Answer').click();
   for (const each of buttons(page).filter((node) => shownName(node) === 'Answer with this alternative')) {
     each.click();
@@ -2035,7 +2048,7 @@ function shownPane(page: Page): PaneName {
   const drawn = page.root.all().filter((each) => each.has('pane'));
   assert.strictEqual(drawn.length, 1, 'one pane drawn at a time');
   const pane: PaneName = drawn[0].has('tasks') ? 'tasks' : 'questions';
-  assert.strictEqual(selected[0].textContent, pane === 'tasks' ? 'Tasks' : 'Open questions');
+  assert.strictEqual(selected[0].dataset.focus, `pane-${pane}`);
   return pane;
 }
 
@@ -2055,20 +2068,73 @@ test('a mission page draws one row of two pane headers with only the selected pa
   assert.deepStrictEqual(
     paneHeaders(page).map((each) => [each.tagName, each.textContent, each.getAttribute('role')]),
     [
-      ['button', 'Open questions', 'tab'],
-      ['button', 'Tasks', 'tab'],
+      ['button', 'Open questions (2)', 'tab'],
+      ['button', 'Tasks (1 remaining)', 'tab'],
     ],
   );
   assert.strictEqual(shownPane(page), 'questions');
   assert.ok(texts(page).includes('1 / 2'));
   assert.ok(texts(page).includes('Discuss'));
   assert.ok(!texts(page).includes('First Task'));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.strictEqual(shownPane(page), 'tasks');
   assert.ok(texts(page).includes('First Task'));
   assert.ok(!texts(page).includes('1 / 2'));
   assert.ok(!texts(page).includes('Discuss'));
   assert.strictEqual(page.root.all().filter((each) => each.tagName === 'h3' && ['Open questions', 'Tasks'].includes(each.textContent)).length, 0);
+});
+
+/** Alpha's page with the open questions and remaining tasks given, each a list of names or a failed read. */
+function countedPage(questions: string[] | 'failed', tasks: string[] | 'failed'): unknown {
+  return pageOf({
+    ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+    questions:
+      questions === 'failed'
+        ? { state: 'failed', notice: { file: `${ALPHA}open_questions.xml`, reason: 'not well-formed' } }
+        : {
+            state: 'read',
+            questions: questions.map((id) => ({
+              id,
+              question: `What should ${id} be?`,
+              principles: [],
+              dependsOn: [],
+              alternatives: [{ id: 'keep', text: 'Keep it.', advantages: [], drawbacks: [] }],
+            })),
+          },
+    tasks:
+      tasks === 'failed'
+        ? { state: 'failed', notice: { file: `${ALPHA}TASKS_TODO.md`, reason: 'missing' } }
+        : { state: 'read', remaining: tasks.map((title) => ({ title, brief: '' })) },
+  });
+}
+
+/** The two pane headers' texts, the Open questions header first. */
+function headerTexts(page: Page): string[] {
+  return paneHeaders(page).map((each) => each.textContent);
+}
+
+test('each pane header carries its count, whichever pane is shown, and follows the counts as they change', () => {
+  const page = loadPage();
+  page.send(countedPage(['A', 'B', 'C', 'D'], ['One', 'Two', 'Three']));
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (4)', 'Tasks (3 remaining)']);
+  paneHeader(page, 'tasks').click();
+  assert.strictEqual(shownPane(page), 'tasks');
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (4)', 'Tasks (3 remaining)'], 'the Open questions count stands while Tasks is shown');
+  page.send(countedPage(['A'], ['One', 'Two', 'Three', 'Four', 'Five']));
+  assert.strictEqual(shownPane(page), 'tasks', 'the header clicked stays selected through the redraw');
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (1)', 'Tasks (5 remaining)']);
+  paneHeader(page, 'questions').click();
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (1)', 'Tasks (5 remaining)'], 'the Tasks count stands while Open questions is shown');
+  page.send(countedPage([], []));
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (0)', 'Tasks (0 remaining)'], 'a count of none is drawn as zero');
+});
+
+test('a pane header whose document could not be read carries its bare name, the other keeping its count', () => {
+  const page = loadPage();
+  page.send(countedPage('failed', ['One', 'Two']));
+  assert.deepStrictEqual(headerTexts(page), ['Open questions', 'Tasks (2 remaining)']);
+  page.send(countedPage(['A', 'B'], 'failed'));
+  assert.deepStrictEqual(headerTexts(page), ['Open questions (2)', 'Tasks']);
 });
 
 test("the Tasks pane draws each remaining task's heading with its brief beneath it, the brief drawn by the text renderer", () => {
@@ -2082,7 +2148,7 @@ test("the Tasks pane draws each remaining task's heading with its brief beneath 
     ],
   };
   page.send(pageOf({ ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), tasks }));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.strictEqual(shownPane(page), 'tasks');
   const pane = page.root.all().find((each) => each.has('pane') && each.has('tasks')) as FakeElement;
   const list = (pane.children[0] as FakeElement).children[1] as FakeElement;
@@ -2160,7 +2226,7 @@ function assignmentParts(item: FakeElement): [string, string][] | undefined {
 test("each remaining task draws its assignment line between its heading and its brief: its harness, model, and effort with the source that gave them, a pick on an earlier brief marked, an auto-assign result unmarked, and a task with nothing left unassigned", () => {
   const page = loadPage();
   page.send(assignedPage(ASSIGNED_TASKS, ASSIGNED));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   const items = remainingItems(page);
   assert.deepStrictEqual(
     items.map((item) => (item.children as FakeElement[]).map((each) => [each.tagName, each.className])),
@@ -2216,7 +2282,7 @@ test('an assignment fallen back to the next source is drawn as the source it now
   const tasks = [{ title: 'Picked Task', brief: 'Picked on its live brief.' }];
   const picked = { state: 'read', tasks: [ASSIGNED.tasks[0]] };
   page.send(assignedPage(tasks, picked));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.deepStrictEqual(assignmentParts(remainingItems(page)[0]), [
     ['assignment-values', 'Codex · gpt-6-luna · high'],
     ['assignment-source', 'by pick'],
@@ -2248,7 +2314,7 @@ test('an assignment fallen back to the next source is drawn as the source it now
 test('a task the extension posts no assignment for draws no line, and the failed read draws its line with the cause above the tasks', () => {
   const page = loadPage();
   page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2)));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined], 'no assignments posted, no line drawn');
   page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2), { state: 'read', tasks: [ASSIGNED.tasks[1], ASSIGNED.tasks[0]] }));
   assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined], "an assignment naming another task's title draws no line");
@@ -2274,7 +2340,7 @@ test('an assignment line draws every value as text, never as markup', () => {
   const page = loadPage();
   const tasks = [{ title: 'Marked Task', brief: '' }];
   page.send(assignedPage(tasks, { state: 'read', tasks: [{ title: 'Marked Task', state: 'assigned', assignment: { harness: 'claude', model: '<b>bold</b>', effort: '`code`', source: 'pick' }, earlierBrief: false }] }));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   const line = (remainingItems(page)[0].children as FakeElement[]).find((each) => each.has('task-assignment')) as FakeElement;
   assert.strictEqual((line.children[0] as FakeElement).textContent, 'Claude Code · <b>bold</b> · `code`');
   assert.deepStrictEqual((line.children[0] as FakeElement).children, [], 'the values are one text, with no element drawn from them');
@@ -2318,7 +2384,7 @@ function pickDropdowns(control: FakeElement): FakeElement[] {
 test("each remaining task draws its pick control beneath its assignment line: harness, model, and effort dropdowns standing on the values that apply, the enabled harnesses and the standing harness's whole lists offered, and Remove pick only on a task carrying a pick", () => {
   const page = loadPage();
   page.send(assignedPage(ASSIGNED_TASKS, PICKABLE));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   const items = remainingItems(page);
   assert.deepStrictEqual(
     items.map((item) => (item.children as FakeElement[]).map((each) => [each.tagName, each.className])),
@@ -2400,7 +2466,7 @@ test("a pick control standing on a disabled harness offers it first and draws it
       defaultAssignment: { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high' },
     }),
   );
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   const [unassigned, earlier] = remainingItems(page).map((item) => pickDropdowns(pickControlOf(item) as FakeElement));
   assert.deepStrictEqual(options(unassigned[0]), [
     ['Antigravity', 'antigravity', true],
@@ -2420,7 +2486,7 @@ test("a pick control standing on a disabled harness offers it first and draws it
 test('a pick posts the mission, the title, the kind, and the value, a pick of the value standing posting nothing, and Remove pick posts the mission and the title, both enabled while a run is going', () => {
   const page = loadPage();
   page.send(assignedPage(ASSIGNED_TASKS, PICKABLE, [ALPHA]));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   const items = remainingItems(page);
   const [harness, model, effort] = pickDropdowns(pickControlOf(items[3]) as FakeElement);
   assert.ok([harness, model, effort].every((each) => !each.disabled), 'the dropdowns stay enabled while a run is going');
@@ -2488,8 +2554,8 @@ function completedPart(page: Page): FakeElement {
 test('the Tasks pane holds two parts, the remaining tasks under their heading and beneath them the completed tasks behind one control, hidden by default, and no third pane', () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED));
-  assert.deepStrictEqual(paneHeaders(page).map((each) => each.textContent), ['Open questions', 'Tasks'], 'the page keeps its two pane headers');
-  named(page, 'Tasks').click();
+  assert.deepStrictEqual(paneHeaders(page).map((each) => each.dataset.focus), ['pane-questions', 'pane-tasks'], 'the page keeps its two pane headers');
+  paneHeader(page, 'tasks').click();
   const pane = tasksPane(page);
   assert.strictEqual(pane.getAttribute('aria-label'), 'Tasks');
   const parts = pane.children as FakeElement[];
@@ -2514,14 +2580,14 @@ test('the Tasks pane holds two parts, the remaining tasks under their heading an
   assert.strictEqual(parts[1].children.length, 1, 'collapsed by default: nothing beneath the heading');
   assert.ok(!texts(page).includes('Done Task'), 'no completed task is drawn while they are hidden');
   assert.strictEqual(page.root.all().filter((each) => each.has('pane')).length, 1, 'one pane drawn at a time');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.ok(!page.root.all().some((each) => each.has('completed-toggle')), 'the Open questions pane draws no completed tasks');
 });
 
 test('the control shows each completed task, newest first, its title with its verified bar drawn by the text renderer beneath it, and hides them again', () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   assert.strictEqual(completedToggle(page).textContent, 'Hide completed tasks');
   assert.strictEqual(completedToggle(page).getAttribute('aria-expanded'), 'true');
@@ -2566,7 +2632,7 @@ test('the control shows each completed task, newest first, its title with its ve
 test("each completed task's commit link names its commit's hash, posts the hash with the page's mission when clicked, and stays enabled while a chain runs", () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED, [ALPHA]));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const links = page.root.all().filter((each) => each.has('commit-link'));
   assert.deepStrictEqual(
@@ -2627,13 +2693,13 @@ test('a remaining or a completed task the extension posts among the titles with 
   ] as [string[] | undefined, string[]][]) {
     const page = loadPage();
     page.send(thinkingPage(thinking));
-    named(page, 'Tasks').click();
+    paneHeader(page, 'tasks').click();
     completedToggle(page).click();
     assert.deepStrictEqual(thinkingRows(page), expected, `${JSON.stringify(thinking)} posted`);
   }
   const page = loadPage();
   page.send(thinkingPage(['Second Task', 'Done Task']));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const items = page.root.all().filter((each) => each.tagName === 'li' && each.has('task'));
   assert.deepStrictEqual(
@@ -2651,7 +2717,7 @@ test('a remaining or a completed task the extension posts among the titles with 
 test('a See thinking button posts the page\'s mission and its task\'s title when clicked, and stays enabled while a run is going', () => {
   const page = loadPage();
   page.send(thinkingPage(['Second Task', 'Done Task'], [ALPHA]));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const seen = page.root.all().filter((each) => each.has('see-thinking'));
   assert.deepStrictEqual(seen.map((each) => [each.tagName, each.textContent, each.disabled]), [
@@ -2675,7 +2741,7 @@ test('shown completed tasks draw the line saying none is completed, or the failu
   ] as [unknown, string[][]][]) {
     const page = loadPage();
     page.send(completedPage(completed));
-    named(page, 'Tasks').click();
+    paneHeader(page, 'tasks').click();
     completedToggle(page).click();
     assert.deepStrictEqual(
       (completedPart(page).children.slice(1) as FakeElement[]).map((each) => [each.tagName, each.textContent]),
@@ -2684,7 +2750,7 @@ test('shown completed tasks draw the line saying none is completed, or the failu
   }
   const page = loadPage();
   page.send(completedPage({ state: 'failed', cause: 'Error: no such path: lib/mission_alpha/' }));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const notice = completedPart(page).children[1] as FakeElement;
   assert.ok(notice.has('notice'));
@@ -2700,7 +2766,7 @@ test('shown completed tasks draw the line saying none is completed, or the failu
 test('shown completed tasks stay shown through every redraw and while a chain runs, are saved nowhere, and are hidden on every load and after the failure state or the notice', () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   page.send(completedPage({ state: 'read', tasks: [COMPLETED.tasks[1]] }));
   assert.strictEqual(completedToggle(page).textContent, 'Hide completed tasks');
@@ -2719,16 +2785,16 @@ test('shown completed tasks stay shown through every redraw and while a chain ru
 
   const again = loadPage();
   again.send(completedPage(COMPLETED));
-  named(again, 'Tasks').click();
+  paneHeader(again, 'tasks').click();
   assert.strictEqual(completedToggle(again).textContent, 'Show completed tasks', 'a page loaded afresh opens with them hidden');
   for (const between of [{ type: 'liveFailure', cause: 'Error: no' }, { type: 'notLive', path: ALPHA }]) {
     const each = loadPage();
     each.send(completedPage(COMPLETED));
-    named(each, 'Tasks').click();
+    paneHeader(each, 'tasks').click();
     completedToggle(each).click();
     each.send(between);
     each.send(completedPage(COMPLETED));
-    named(each, 'Tasks').click();
+    paneHeader(each, 'tasks').click();
     assert.strictEqual(completedToggle(each).textContent, 'Show completed tasks', `hidden again after ${between.type}`);
   }
 });
@@ -2828,11 +2894,11 @@ test('the four mission-wide actions each stand on a row of their own in the Acti
     for (const label of MISSION_ACTIONS) {
       assert.strictEqual(named(page, label).disabled, false);
     }
-    named(page, 'Tasks').click();
+    paneHeader(page, 'tasks').click();
     assert.strictEqual(shownPane(page), 'tasks');
     assertMissionRows(page, shipped);
     assert.ok(texts(page).includes('First Task'));
-    named(page, 'Open questions').click();
+    paneHeader(page, 'questions').click();
     named(page, 'New task').click();
     assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'taskButton', mission: ALPHA }]);
     named(page, 'Ask in mission context').click();
@@ -3265,7 +3331,7 @@ test("the notice of the last Auto-assign run's outcome stands beneath the Remain
   // The notice stands under the heading whichever way the tasks read.
   page.send(autoAssignPage({ guideline: true, outcome: { taken: 3, total: 3, left: [] } }, [], []));
   assert.ok(outcomeNotice(page) !== undefined, 'drawn above "No task remains." too');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.strictEqual(outcomeNotice(page), undefined, 'the notice belongs to the Tasks pane alone');
 });
 
@@ -3317,7 +3383,7 @@ test('with no pane clicked the page follows the default the extension posts with
 test('a clicked pane stays selected through redraws and file-event refreshes while the page stays shown', () => {
   const page = loadPage();
   page.send(liveWith('questions'));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.strictEqual(shownPane(page), 'tasks');
   page.send(liveWith('questions'));
   assert.strictEqual(shownPane(page), 'tasks');
@@ -3325,7 +3391,7 @@ test('a clicked pane stays selected through redraws and file-event refreshes whi
   assert.strictEqual(shownPane(page), 'tasks');
   page.send({ type: 'running', missions: [] });
   assert.strictEqual(shownPane(page), 'tasks');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   page.send(liveWith('tasks'));
   assert.strictEqual(shownPane(page), 'questions', 'a clicked pane outlasts a changed default');
 });
@@ -3333,17 +3399,17 @@ test('a clicked pane stays selected through redraws and file-event refreshes whi
 test('the failure state, the no-longer-live notice, and a fresh page give way to the default, and the pane is never saved', () => {
   const page = loadPage();
   page.send(liveWith('questions'));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.send({ type: 'liveFailure', cause: 'Error: no git' });
   page.send(liveWith('questions'));
   assert.strictEqual(shownPane(page), 'questions', 'the failure state gives way to the default');
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.send({ type: 'notLive', path: ALPHA });
   page.send(liveWith('questions'));
   assert.strictEqual(shownPane(page), 'questions', 'the no-longer-live notice gives way to the default');
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.key('ArrowRight');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   page.key('ArrowRight');
   assert.ok(page.saved.length > 0);
   for (const state of page.saved) {
@@ -3362,10 +3428,10 @@ test('the arrow keys move the question view only while the Open questions pane i
   assert.ok(texts(page).includes('2 / 2'));
   page.key('ArrowLeft');
   assert.ok(texts(page).includes('1 / 2'));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   page.key('ArrowRight');
   assert.strictEqual(shownPane(page), 'tasks');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.ok(texts(page).includes('1 / 2'));
 });
 
@@ -3468,12 +3534,12 @@ test('a harness check or settings message posted to a mission window changes not
   posted.send({ type: 'harnessCheck', check: { state: 'checked', harnesses } });
   posted.send({ type: 'harnessSettings', settings: { state: 'read', enabled: { claude: true, antigravity: false, codex: true } } });
   for (const page of [plain, posted]) {
-    named(page, 'Tasks').click();
+    paneHeader(page, 'tasks').click();
   }
   assert.deepStrictEqual(pageShape(posted), pageShape(plain), 'the mission page draws every recipe and button alike');
   assert.ok(!texts(posted).some((text) => text.includes('not found') || text.includes('Checking the harnesses')), 'nothing of the check is named on the page');
   for (const page of [plain, posted]) {
-    named(page, 'Open questions').click();
+    paneHeader(page, 'questions').click();
   }
   assert.deepStrictEqual(pageShape(posted), pageShape(plain));
   const clicks = (page: Page): unknown[] => {
@@ -3570,11 +3636,11 @@ test('every push button a mission window draws carries one class of the one shar
       }
     }
   };
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   collect();
   named(page, 'Next').click();
   collect();
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   collect();
   for (const name of [
     'review',
@@ -3593,7 +3659,7 @@ test('every push button a mission window draws carries one class of the one shar
   ]) {
     assert.ok(seen.has(name), `${name} is drawn as a push button`);
   }
-  assert.ok(look.headers.includes('Open questions') && look.links.includes('Tab Order'), 'the headers and links were drawn');
+  assert.ok(look.headers.some((each) => each.startsWith('Open questions')) && look.links.includes('Tab Order'), 'the headers and links were drawn');
 
   const rules = stylesheetRules();
   const push = PUSH_CLASSES.map((name) => `button.${name}`);
@@ -3847,7 +3913,7 @@ test("each completed task posted with the time its commit records shows it besid
       ],
     }),
   );
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const items = (completedPart(page).children[1] as FakeElement).children as FakeElement[];
   assert.deepStrictEqual(
@@ -3890,7 +3956,7 @@ test('the remaining task posted in flight shows a live timer beside its title, t
   let now = 1764251405_000;
   const page = loadScript('page.js', undefined, { now: () => now });
   page.send(inFlightPage({ title: 'Second Task', started: 1764251405 - 754 }));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   assert.deepStrictEqual(
     remainingItems(page).map((item) => [(item.children[0] as FakeElement).textContent, headingTime(item)]),
@@ -3924,15 +3990,15 @@ test('a task in flight not among the remaining tasks or with a moment not in for
   for (const inFlight of [{ title: 'Gone Task', started: 100 }, { title: 'First Task', started: -1 }, { title: 'First Task', started: 1.5 }, { title: 'First Task' }]) {
     const page = loadPage();
     page.send(inFlightPage(inFlight));
-    named(page, 'Tasks').click();
+    paneHeader(page, 'tasks').click();
     assert.ok(!page.root.all().some((each) => each.has('task-timer')), `${JSON.stringify(inFlight)} draws no timer`);
     assert.strictEqual(page.intervals(), 0);
   }
   const page = loadScript('page.js', undefined, { now: () => 1000_000 });
   page.send(inFlightPage({ title: 'First Task', started: 1000 + 5 }));
-  named(page, 'Tasks').click();
+  paneHeader(page, 'tasks').click();
   assert.strictEqual(headingTime(remainingItems(page)[0]), '0s', 'a moment the page clock has not reached shows no time below zero');
-  named(page, 'Open questions').click();
+  paneHeader(page, 'questions').click();
   assert.strictEqual(page.intervals(), 0, 'the Open questions pane draws no timer and nothing ticks');
   page.send({ type: 'liveFailure', cause: 'boom' });
   assert.strictEqual(page.intervals(), 0);

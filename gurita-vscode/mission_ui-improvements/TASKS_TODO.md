@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show Counts In The Pane Headers
-
-Make the mission page's two pane headers carry their counts, such as `Open questions (4)` and `Tasks (3 remaining)`, so the other pane's state is visible without switching to it (draft entry 11). Verified by page tests pinning both headers as the counts change, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Summarize Progress In The Tasks Pane
 
 Open the Tasks pane on a progress summary that counts the completed tasks against all of them, sums the timed completed tasks, and names how many completed tasks it leaves out, such as `3 of 11 done · 1h 42m spent · 1 untimed` (draft entry 17). The untimed count is dropped when every completed task is timed, the time part and the count are both dropped when none is timed or none is completed, leaving `3 of 11 done`, and while a task run goes the task in flight is highlighted as a row, not only by its timer. Verified by page tests pinning each form of the line and the highlighted row, with `npm test` passing and `gurita-vscode/USAGE.md` following.

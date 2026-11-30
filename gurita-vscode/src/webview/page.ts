@@ -53,7 +53,10 @@
 // `task_assignment_guideline.md` stands in the project root, its hover text and its note then
 // saying so; and then two
 // panes behind one row of two headers beneath the Actions list, Open questions and Tasks, of
-// equal width and together filling the window's whole width, with only the selected pane's content
+// equal width and together filling the window's whole width, each carrying its pane's count
+// whichever pane is shown, `Open questions (4)` and `Tasks (3 remaining)`, the count of the open
+// questions and of the remaining tasks as the page posted draws them, and a header whose document
+// could not be read its bare name, with only the selected pane's content
 // beneath them: the question view in Open questions, and in Tasks two parts, each under a heading of
 // its own, first the remaining tasks, each remaining task's heading with its brief beneath it, the
 // brief drawn by the text renderer, all drawn from the parse the extension posts, beneath the part's
@@ -529,7 +532,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['follow-up', 'follow up tasks', true],
     ['finish', 'finish', false],
   ];
-  /** The two panes beneath a mission page's pane headers, in the order drawn, each with its header. */
+  /** The two panes beneath a mission page's pane headers, in the order drawn, each with its header's name, drawn with its count. */
   const PANES: [MissionPane, string][] = [
     ['questions', 'Open questions'],
     ['tasks', 'Tasks'],
@@ -1993,8 +1996,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The two panes: one row of two headers of equal width, Open questions and Tasks, and beneath
-   * them the selected pane's content alone. The headers stay enabled while a chain runs.
+   * A pane header's text: its name with the pane's count, `Open questions (4)` counting the open
+   * questions and `Tasks (3 remaining)` the remaining tasks, both drawn whichever pane is shown, or
+   * its bare name while the document it counts could not be read.
+   */
+  function headerWithCount(mission: Mission, pane: MissionPane, header: string): string {
+    if (pane === 'questions') {
+      return mission.questions.state === 'read' ? `${header} (${mission.questions.questions.length})` : header;
+    }
+    return mission.tasks.state === 'read' ? `${header} (${mission.tasks.remaining.length} remaining)` : header;
+  }
+
+  /**
+   * The two panes: one row of two headers of equal width, Open questions and Tasks, each carrying
+   * its pane's count, and beneath them the selected pane's content alone. The headers stay enabled
+   * while a chain runs.
    */
   function drawPanes(mission: Mission, busy: boolean): HTMLElement {
     const panes = element('section', undefined, 'panes');
@@ -2003,7 +2019,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     headers.setAttribute('role', 'tablist');
     headers.setAttribute('aria-label', 'Mission documents');
     for (const [pane, header] of PANES) {
-      const tab = button(header, 'pane-tab', () => pick(mission.path, pane));
+      const tab = button(headerWithCount(mission, pane, header), 'pane-tab', () => pick(mission.path, pane));
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-selected', String(pane === shown));
       tab.dataset.focus = `pane-${pane}`;
