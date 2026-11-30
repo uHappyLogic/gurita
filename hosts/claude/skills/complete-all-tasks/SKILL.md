@@ -98,7 +98,7 @@ What the call prints is the whole outcome:
 
 - **`completion commit landed`** — the task's `Task-completion: <TASK_NAME>` commit landed. Go on to 2e.
 - **Nothing** — the commit tool found none of the paths changed, so nothing was committed and no empty commit made: skip the task silently and go on to 2e.
-- **Anything else** — `path file absent`, `body file absent`, `path file empty`, `body file empty`, the commit tool's one `Error:` line (naming the git command that failed and carrying git's own message, nothing committed), or a failed move's own message. Stop the loop and end the run: print the fixed line `Task run stopped — a completed task could not be committed.` first, then below it the task name and what the call printed, verbatim, which for an absent or empty file is the line saying which. Commit and stage nothing yourself and touch nothing in the tree: the agent's removal and edits stay uncommitted, exactly as it left them, for a later run to resume.
+- **Anything else** — `path file absent`, `body file absent`, `path file empty`, `body file empty`, the commit tool's one `Error:` line (naming the git command that failed and carrying git's own message, nothing committed), or a failed move's own message. Stop the loop and end the run: print the fixed line `Task run stopped — a completed task could not be committed.` first, then below it the task name and what the call printed, verbatim, which for an absent or empty file is the line saying which. Commit and stage nothing yourself and touch nothing in the tree: the agent's removal and edits stay uncommitted, exactly as it left them, and the report names no skill, no invocation, no shell command, and no re-run.
 
 Commit once per task.
 

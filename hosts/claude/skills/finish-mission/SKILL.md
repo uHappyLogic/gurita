@@ -50,12 +50,14 @@ Cannot finish the mission: the following open questions must be resolved first:
 - <Short Title>
 - ...
 
-Run /answer-open-question for each one, then re-run /finish-mission.
+Each listed question must be answered, since a mission is finished only once no open question stands.
 ```
+
+The closing line is the remedy, stated as what must change in the mission: name no skill, no invocation, no shell command, and no re-run beside it.
 
 If the call fails, stop and report it: the fixed line `Cannot finish the mission: the open-question check failed.` first, then its one `Error: <reason>` line from stderr verbatim below it. This `list` call is the whole check — never read `open_questions.xml` to make it yourself.
 
-Then check that `<MISSION_DIR>/TASKS_TODO.md` contains no `##` sections. If tasks remain, stop: print the fixed line `Cannot finish the mission: tasks remain to be completed.` first, then below it the advice to complete them first (or move them to another mission).
+Then check that `<MISSION_DIR>/TASKS_TODO.md` contains no `##` sections. If tasks remain, stop: print the fixed line `Cannot finish the mission: tasks remain to be completed.` first, then below it the remedy, stated as what must change and naming no skill, invocation, shell command, or re-run: the remaining tasks must be completed or moved to another mission.
 
 ### 4. Compose the completion summary
 

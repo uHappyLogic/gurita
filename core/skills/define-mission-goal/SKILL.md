@@ -25,7 +25,7 @@ Creates a new mission directory at `<scope>/mission_<slug>/`, directly in the sc
 
 ### 0. Check the prerequisites
 
-The workflow's skills commit their own changes with git and run the plugin's stdlib-only Python tools, kept in its `tools` directory, as `python3`, so the workspace root must lie inside a git work tree and a Python 3.9 or later interpreter must answer as `python3`. Check both here, on every invocation, before reading the scope and before the definition tool is called: git first, then Python, each stopping before any write on its own fixed line. A project failing both learns about git first and about Python on the next run.
+The workflow's skills commit their own changes with git and run the plugin's stdlib-only Python tools, kept in its `tools` directory, as `python3`, so the workspace root must lie inside a git work tree and a Python 3.9 or later interpreter must answer as `python3`. Check both here, on every invocation, before reading the scope and before the definition tool is called: git first, then Python, each stopping before any write on its own fixed line. A project failing both stops on the git line alone, the Python check never reached.
 
 **Git.** Run `git rev-parse --is-inside-work-tree` once, in the workspace root. If it prints `true`, the check passes: continue to the Python check. It passes anywhere inside a work tree — a subdirectory of a larger repository, or a freshly initialized repository with no commits yet — with no existing commit required, no match with the repository's top level required, and no advisory printed when the two differ.
 
@@ -39,8 +39,9 @@ and whose lines below it state, in order:
 
 - **What it looked for** — a git work tree at the workspace root.
 - **What it found** — that the `git` executable is missing, or that the directory is not a work tree.
-- **The remedy** — install git when the executable is missing; otherwise run `git init` in the workspace root.
-- **That a re-run defines the mission** — once the remedy is applied, run `/define-mission-goal` again with the same arguments; it picks up with nothing to undo, since this stop wrote nothing.
+- **The remedy** — stated as what must be present: git itself when the executable is missing; otherwise a git work tree holding the workspace root.
+
+Name no skill, no invocation, no shell command, and no re-run in the message.
 
 **Python.** Run `python3 --version`. If it prints a version of 3.9 or later, the check passes: continue to step 1. Compare the version numerically, minor by minor — `3.10` and `3.13` are later than `3.9`, `3.8` is not.
 
@@ -54,12 +55,13 @@ and whose lines below it state, in order:
 
 - **What it looked for** — a Python 3.9 or later interpreter answering as `python3`, and failing that as `python`.
 - **What it found** — for each of the two names, that it was not found or the exact version it reported.
-- **The remedy** — when `python` reported 3.9 or later, that interpreter exists under the other name and must be exposed as `python3` (a `python3` symlink or alias on the PATH, or the platform's equivalent); otherwise install Python 3.9 or later so that `python3` resolves to it.
-- **That a re-run defines the mission** — once `python3 --version` reports 3.9 or later, run `/define-mission-goal` again with the same arguments; it picks up with nothing to undo, since this stop wrote nothing.
+- **The remedy** — stated as what must be present, a Python 3.9 or later interpreter answering as `python3`: when `python` reported 3.9 or later, that interpreter exists under the other name and must be exposed as `python3` (a `python3` symlink or alias on the PATH, or the platform's equivalent); otherwise Python 3.9 or later must be installed so that `python3` resolves to it.
+
+Name no skill, no invocation, no shell command, and no re-run in the message.
 
 ### 1. Read the scope
 
-The flag is present only when the first whitespace-separated token of the invocation text is exactly `--at`. Its value, `<scope>`, is the token right after it; strip those two tokens and the whitespace following them, and what remains is `<overall_goal_description>`. Take `<scope>` verbatim: normalizing it, and refusing a scope that is absolute, climbs out of the workspace root, holds whitespace or a shell-syntax character, or is not an existing directory, is the tool's. When the first token is anything else, or `--at` has no token after it, **stop without changing anything** and report the fixed line `Mission not defined — no --at scope was given.` first, with the usage line `/define-mission-goal --at <scope> <overall_goal_description>` below it.
+The flag is present only when the first whitespace-separated token of the invocation text is exactly `--at`. Its value, `<scope>`, is the token right after it; strip those two tokens and the whitespace following them, and what remains is `<overall_goal_description>`. Take `<scope>` verbatim: normalizing it, and refusing a scope that is absolute, climbs out of the workspace root, holds whitespace or a shell-syntax character, or is not an existing directory, is the tool's. When the first token is anything else, or `--at` has no token after it, **stop without changing anything** and report the fixed line `Mission not defined — no --at scope was given.` first, then below it the form the input must take, `--at <scope> <overall_goal_description>`, written with no skill name or invocation before it.
 
 ### 2. Choose the title
 

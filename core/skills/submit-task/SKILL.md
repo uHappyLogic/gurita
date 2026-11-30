@@ -122,7 +122,7 @@ If the call fails, stop, writing and committing nothing: print the fixed line
 ### 4. Triage
 
 - **Duplicate?** If an existing pending task or a completed task the `tasks` call listed already covers this issue, stop: print the fixed line `Task not submitted — an existing task already covers it.` first, then below it which task covers it. Do not add a duplicate.
-- **In scope?** If the issue clearly belongs to a different mission or is really an open design decision, stop instead of queuing it: print the fixed line `Task not submitted — the issue is not a task for this mission.` first, then below it why, pointing to the better tool (`/discuss-open-question`).
+- **In scope?** If the issue clearly belongs to a different mission or is really an open design decision, stop instead of queuing it: print the fixed line `Task not submitted — the issue is not a task for this mission.` first, then below it why, stated as what the issue is: it belongs to a different mission, or it is an open design decision rather than a task. Name no skill, no invocation, no shell command, and no re-run.
 
 ### 5. Decide the position
 
@@ -203,8 +203,8 @@ On the task-list tool's `Error:` line — an anchor naming no section, or a titl
 `TASKS_TODO.md` already holds — insert nothing, commit nothing, and stop: never re-run the
 call with another position or insert the task any other way. Report the failure with the
 fixed line `Task not submitted — the task-list tool refused the insert.` first, then below it
-the `Error:` line quoted verbatim, so the user can re-run with a correct anchor or a distinct
-title.
+the `Error:` line quoted verbatim, naming no skill, invocation, shell command, or re-run
+beside it.
 
 ### 9. Confirm
 
@@ -225,4 +225,6 @@ Task not submitted — the task file was unchanged.
 
 If you could not author a concrete task — typically because the issue was too vague — stop:
 print the fixed line `Task not submitted — the issue is too vague to author.` first, then
-below it a suggestion to run `/discuss-new-task` to sharpen it first.
+below it the remedy, stated as what must change and naming no skill, invocation, shell
+command, or re-run: the issue must be clarified into a task-sized one, its affected system,
+desired behavior, and verification made clear.

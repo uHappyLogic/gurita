@@ -85,8 +85,10 @@ Cannot derive tasks: the following open questions must be resolved first:
 - <Short Title>
 - ...
 
-Run /answer-open-question for each one, then re-run /derive-tasks.
+Each listed question must be answered, since tasks are derived only once no open question stands.
 ```
+
+The closing line is the remedy, stated as what must change in the mission: name no skill, no invocation, no shell command, and no re-run beside it.
 
 If the call fails, stop and report it: the fixed line `Cannot derive tasks: the open-question check failed.` first, then its one `Error: <reason>` line from stderr verbatim below it. This `list` call is the whole check — never read `open_questions.xml` to make it yourself.
 
