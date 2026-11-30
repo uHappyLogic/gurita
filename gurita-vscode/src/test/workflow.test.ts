@@ -14,6 +14,7 @@ import {
   missionWorkflow,
   nextStep,
   reviewCount,
+  runningWorkflow,
 } from '../workflow';
 
 const MISSION = 'lib/mission_alpha/';
@@ -55,8 +56,8 @@ test('the diagram holds the seven blocks in flow order, the additional review ro
   assert.deepStrictEqual([...OPTIONAL_STEPS], ['additional-review', 'follow-up']);
 });
 
-test('a question lacking alternatives or a pick makes the first review round the step while at most one review commit stands', () => {
-  for (const reviews of [0, 1]) {
+test('a question lacking alternatives or a pick makes the first review round the step while no review commit stands', () => {
+  for (const reviews of [0]) {
     for (const state of ['started', 'defined']) {
       assert.strictEqual(nextStep(state, open(true, true, false), reviews), 'first-review');
       assert.strictEqual(nextStep(state, open(false, true, false), reviews), 'first-review');
@@ -65,8 +66,8 @@ test('a question lacking alternatives or a pick makes the first review round the
   }
 });
 
-test('a question lacking alternatives or a pick makes the additional review round the step once two or more review commits stand', () => {
-  for (const reviews of [2, 3, 7]) {
+test('one review commit puts the first review round behind, a question lacking alternatives or a pick then making the additional review round the step, as two or more do', () => {
+  for (const reviews of [1, 2, 3, 7]) {
     for (const state of ['started', 'defined']) {
       assert.strictEqual(nextStep(state, open(true, true, false), reviews), 'additional-review');
       assert.strictEqual(nextStep(state, open(false, true, false), reviews), 'additional-review');
@@ -84,9 +85,27 @@ test('every open question carrying a pick makes derive tasks the step, whatever 
 
 test('an open question outranks a remaining task', () => {
   assert.strictEqual(nextStep('started', open(true, true, true), 0), 'first-review');
-  assert.strictEqual(nextStep('started', open(false, true, true), 1), 'first-review');
+  assert.strictEqual(nextStep('started', open(false, true, true), 1), 'additional-review');
   assert.strictEqual(nextStep('started', open(false, true, true), 2), 'additional-review');
   assert.strictEqual(nextStep('started', open(false, false, true), 2), 'derive');
+});
+
+test('a started mission with a question lacking alternatives or a pick shows a review round whatever its tasks, and derive tasks once every question is picked', () => {
+  for (const tasksRemain of [undefined, true, false]) {
+    for (const [lacksAlternatives, lacksPick] of [
+      [true, true],
+      [true, false],
+      [false, true],
+    ]) {
+      assert.strictEqual(nextStep('started', open(lacksAlternatives, lacksPick, tasksRemain), 0), 'first-review', `tasks ${tasksRemain}`);
+      for (const reviews of [1, 2, 5]) {
+        assert.strictEqual(nextStep('started', open(lacksAlternatives, lacksPick, tasksRemain), reviews), 'additional-review', `tasks ${tasksRemain}, ${reviews} review commits`);
+      }
+    }
+    for (const reviews of [0, 1, 2, 5]) {
+      assert.strictEqual(nextStep('started', open(false, false, tasksRemain), reviews), 'derive', `tasks ${tasksRemain}, ${reviews} review commits`);
+    }
+  }
 });
 
 test('no open question and tasks remaining make execute tasks the step, whatever the review count', () => {
@@ -142,6 +161,7 @@ test('no step is chosen when a document the choice needs did not read', () => {
 
 test('a task list that did not read leaves an open question its step', () => {
   assert.strictEqual(nextStep('started', open(true, true), 0), 'first-review');
+  assert.strictEqual(nextStep('started', open(true, true), 1), 'additional-review');
   assert.strictEqual(nextStep('started', open(true, true), 2), 'additional-review');
   assert.strictEqual(nextStep('started', open(false, false)), 'derive');
 });
@@ -211,8 +231,12 @@ test('the page is read from git once for every mission, leaving out what there i
     additionalRounds: 1,
     defaultPane: 'tasks',
   });
-  assert.deepStrictEqual(await missionWorkflow('defined', open(true, true, false), reviews(1)), {
+  assert.deepStrictEqual(await missionWorkflow('defined', open(true, true, false), reviews(0)), {
     step: 'first-review',
+    defaultPane: 'questions',
+  });
+  assert.deepStrictEqual(await missionWorkflow('defined', open(true, true, false), reviews(1)), {
+    step: 'additional-review',
     defaultPane: 'questions',
   });
   assert.deepStrictEqual(await missionWorkflow('defined', open(false, true, false), reviews(2)), {
@@ -230,7 +254,29 @@ test('the page is read from git once for every mission, leaving out what there i
   assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(undefined)), { defaultPane: 'questions' });
   assert.deepStrictEqual(await missionWorkflow('started', empty(true), reviews(undefined)), { step: 'execute', defaultPane: 'questions' });
   assert.deepStrictEqual(await missionWorkflow('started', {}, reviews(5)), { additionalRounds: 4, defaultPane: 'questions' });
-  assert.strictEqual(reads, 12);
+  assert.strictEqual(reads, 13);
+});
+
+test("while a run goes, the step its recipe declares fills the diagram in place of the chosen one, the count and the default pane unchanged", () => {
+  const chosen = { step: 'first-review' as const, defaultPane: 'questions' as const };
+  for (const stage of ['first-review', 'additional-review', 'derive', 'execute', 'follow-up', 'finish'] as const) {
+    assert.deepStrictEqual(runningWorkflow(chosen, stage), { step: stage, defaultPane: 'questions' });
+  }
+  assert.deepStrictEqual(runningWorkflow({ step: 'execute', additionalRounds: 2, defaultPane: 'tasks' }, 'derive'), {
+    step: 'derive',
+    additionalRounds: 2,
+    defaultPane: 'tasks',
+  });
+  assert.deepStrictEqual(runningWorkflow({ defaultPane: 'questions' }, 'additional-review'), {
+    step: 'additional-review',
+    defaultPane: 'questions',
+  }, 'a declared stage fills its block even where no step could be chosen');
+});
+
+test('once no run goes, or while the running recipe declares no step, the review commit count alone decides', () => {
+  const chosen = { step: 'additional-review' as const, additionalRounds: 1, defaultPane: 'questions' as const };
+  assert.strictEqual(runningWorkflow(chosen, undefined), chosen);
+  assert.deepStrictEqual(runningWorkflow({ defaultPane: 'questions' }, undefined), { defaultPane: 'questions' });
 });
 
 test('a review subject counts only for the mission path exactly', () => {

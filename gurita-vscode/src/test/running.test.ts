@@ -36,3 +36,29 @@ test('a terminal the note never held clears nothing', () => {
   assert.strictEqual(runs.close('another terminal'), false);
   assert.deepStrictEqual(runs.missions(), ['mission_beta/']);
 });
+
+test("a mission's run is noted with the step its recipe declares beside its terminal until that terminal closes, a run declaring none noted with none", () => {
+  const runs = new RunningRuns<string>();
+  runs.hold('lib/mission_alpha/', 'alpha terminal', 'first-review');
+  runs.hold('mission_beta/', 'beta terminal');
+  runs.hold(undefined, 'starting terminal', 'derive');
+  assert.strictEqual(runs.stage('lib/mission_alpha/'), 'first-review');
+  assert.strictEqual(runs.stage('mission_beta/'), undefined, 'a recipe declaring no step is noted with none');
+  assert.strictEqual(runs.stage('pkg/mission_gamma/'), undefined, 'a mission with no run has no step');
+  assert.strictEqual(runs.close('alpha terminal'), true);
+  assert.strictEqual(runs.stage('lib/mission_alpha/'), undefined, 'the step goes with the terminal');
+  assert.strictEqual(runs.terminal('mission_beta/'), 'beta terminal');
+});
+
+test("a run that takes a mission's note over replaces the step with its own, or with none", () => {
+  const runs = new RunningRuns<string>();
+  runs.hold('lib/mission_alpha/', 'chain terminal', 'derive');
+  runs.hold('lib/mission_alpha/', 'assign terminal');
+  assert.strictEqual(runs.stage('lib/mission_alpha/'), undefined);
+  runs.hold('lib/mission_alpha/', 'task terminal', 'execute');
+  assert.strictEqual(runs.stage('lib/mission_alpha/'), 'execute');
+  assert.strictEqual(runs.close('chain terminal'), false, 'a terminal whose note was taken over clears nothing');
+  assert.strictEqual(runs.stage('lib/mission_alpha/'), 'execute');
+  assert.strictEqual(runs.close('task terminal'), true);
+  assert.deepStrictEqual(runs.missions(), []);
+});

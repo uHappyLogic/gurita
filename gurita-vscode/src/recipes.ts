@@ -336,7 +336,9 @@ export const PAIRED_STAGES: ReadonlyMap<WorkflowStep, WorkflowStep> = new Map<Wo
 /**
  * The step whose recipes a mission page lists beside those of the step its workflow diagram fills
  * while any question of the mission is open: the additional review round's beside first review
- * round, so a mission whose first review left questions open can run a further round from its page.
+ * round, so a mission holding an open question before its first review commit stands, the one
+ * case first review round is filled with a question open, can also run a further round from its
+ * page; a mission whose first review left questions open fills the additional review round itself.
  */
 export const OPEN_QUESTION_PAIRED_STAGES: ReadonlyMap<WorkflowStep, WorkflowStep> = new Map<WorkflowStep, WorkflowStep>([
   ['first-review', 'additional-review'],

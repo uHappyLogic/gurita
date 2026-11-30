@@ -83,9 +83,12 @@ const context = {
 } as unknown as import('vscode').ExtensionContext;
 
 const events: string[] = [];
+/** The steps the recipes the stage listener knows declare, by name; any other declares none. */
+const STAGES: Record<string, import('../workflow').WorkflowStep> = { 'Review requirements': 'first-review', 'Complete tasks': 'execute' };
 runs.registerRuns(context, {
   started: () => events.push(`started ${runs.runningMissions().join(',')}`),
   ended: () => events.push(`ended ${runs.runningMissions().join(',')}`),
+  stage: (recipe) => STAGES[recipe],
 });
 
 function close(terminal: StubTerminal): void {
@@ -108,6 +111,24 @@ test("a mission's run is posted as held when it starts and as cleared when its t
   assert.deepStrictEqual(events, ['started lib/mission_alpha/', 'started lib/mission_alpha/,mission_beta/', 'ended mission_beta/']);
   assert.deepStrictEqual(runs.runningMissions(), ['mission_beta/']);
   close(beta);
+  assert.deepStrictEqual(runs.runningMissions(), []);
+});
+
+test("a mission's run is noted, from its start until its terminal closes, with the step the stage listener gives for the action it is started as", () => {
+  const seen: (string | undefined)[] = [];
+  runs.startChain(context, '/project', 'lib/mission_alpha/', 'Review requirements', ['echo review'], { path: 'lib/mission_alpha/' });
+  const alpha = created[created.length - 1];
+  seen.push(runs.runningStage('lib/mission_alpha/'));
+  runs.startChain(context, '/project', 'mission_beta/', 'review', ['echo review'], { path: 'mission_beta/' });
+  const beta = created[created.length - 1];
+  assert.strictEqual(runs.runningStage('mission_beta/'), undefined, 'an action whose recipe declares no step is noted with none');
+  runs.startChain(context, '/project', undefined, 'Review requirements', ['echo define'], { goal: 'A goal', scope: '.' });
+  const starting = created[created.length - 1];
+  assert.deepStrictEqual(seen, ['first-review']);
+  close(alpha);
+  assert.strictEqual(runs.runningStage('lib/mission_alpha/'), undefined, 'the step goes once the terminal closes');
+  close(beta);
+  close(starting);
   assert.deepStrictEqual(runs.runningMissions(), []);
 });
 

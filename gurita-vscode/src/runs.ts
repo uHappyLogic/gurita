@@ -3,9 +3,15 @@
 // arguments, and `isTransient`, at the project root, the values its lines reference set only in
 // the terminal's environment as their `GURITA_*` session variables. The only state held is an
 // in-memory note of which mission has a running runner, held from the run's start until its
-// terminal closes. The mission windows draw it: it is posted to every open window when a run
-// starts, when its terminal closes, and with every redraw, and the page of a mission with a running
-// runner shows every action button disabled and its workflow diagram's filled block pulsing. As a
+// terminal closes, with beside its terminal the workflow step the recipe the run was started as
+// declares by its `Stage:` line (`runningStage`), looked up by the action's name when the run
+// starts (`RunListeners.stage`) and left out when the recipe declares none: a run following
+// another is noted with the step of the action it is itself started as, so the Auto-assign step of
+// `Derive and complete tasks` is noted with none and its task run with `Complete tasks`'s. The
+// mission windows draw it: it is posted to every open window when a run starts, when its terminal
+// closes, and with every redraw, and the page of a mission with a running runner shows every action
+// button disabled and its workflow diagram's filled block pulsing, the diagram filling the noted
+// step and the page listing that step's recipes, as the mission's side-bar row names it. As a
 // fallback, a click that still reaches the extension for that mission starts nothing and queues
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
@@ -82,6 +88,7 @@ import {
 import { buildLine, sessionEnvironment } from './placeholders';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
+import type { WorkflowStep } from './workflow';
 import { antigravityPrintsDirectory } from './sessionTranscript';
 import { SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 
@@ -114,8 +121,11 @@ export function autoCloseFinishedRuns(): boolean {
   return vscode.workspace.getConfiguration('gurita').get<unknown>(AUTO_CLOSE_SETTING, true) !== false;
 }
 
-/** The terminal of each mission's running runner and of each run a mission-starting row started. */
-const running = new RunningRuns<vscode.Terminal>();
+/**
+ * The terminal of each mission's running runner, with the step its recipe declares, and of each run
+ * a mission-starting row started.
+ */
+const running = new RunningRuns<vscode.Terminal, WorkflowStep>();
 
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
@@ -138,12 +148,18 @@ export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
   return inFlight.get(mission);
 }
 
-/** What the extension does when a run starts and when one's terminal closes. */
+/** What the extension does when a run starts and when one's terminal closes, and the step a run's recipe declares. */
 export interface RunListeners {
   /** Called once a run's terminal is created, its note already held. */
   started: () => void;
   /** Called once a run's terminal closed, its note already cleared. */
   ended: () => void;
+  /**
+   * The workflow step the recipe named `recipe` declares by its `Stage:` line, undefined when it
+   * declares none: a mission's run started as the action `recipe` is noted with it beside its
+   * terminal. Left out, every run is noted with none.
+   */
+  stage?: (recipe: string) => WorkflowStep | undefined;
 }
 
 let listeners: RunListeners | undefined;
@@ -174,6 +190,15 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
 /** The paths of the missions with a running runner, sorted. */
 export function runningMissions(): string[] {
   return running.missions();
+}
+
+/**
+ * The workflow step noted beside the running runner of the mission at `mission`, the one the recipe
+ * its run was started as declares by its `Stage:` line, or undefined while it has none or that
+ * recipe declares none.
+ */
+export function runningStage(mission: string): WorkflowStep | undefined {
+  return running.stage(mission);
 }
 
 /** The pause request of the task run the mission at `mission` holds, or undefined while its held run is none or another kind. */
@@ -572,9 +597,10 @@ export function runnerFile(context: vscode.ExtensionContext): string {
 }
 
 /**
- * Creates the run's terminal, the runner its own process, holds it as the run of `mission`, calls
- * `held` with it, when given, before the `started` listener is told, so what it notes is posted
- * with the run's start, and shows it.
+ * Creates the run's terminal, the runner its own process, holds it as the run of `mission`, noted
+ * with the step the `stage` listener gives for the action `recipe`, calls `held` with it, when
+ * given, before the `started` listener is told, so what it notes is posted with the run's start,
+ * and shows it.
  */
 function launch(
   root: string | undefined,
@@ -592,7 +618,7 @@ function launch(
     env,
     isTransient: true,
   });
-  running.hold(mission, terminal);
+  running.hold(mission, terminal, mission === undefined ? undefined : listeners?.stage?.(recipe));
   held?.(terminal);
   terminal.show();
   listeners?.started();

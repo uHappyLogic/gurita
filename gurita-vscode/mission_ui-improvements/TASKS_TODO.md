@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Correct The Review Round And Running Stage
-
-Correct the step choice of `src/workflow.ts` so a mission's first review round is behind it once git holds one `Requirements-review: <path>` commit, a question lacking alternatives or a pick then filling `additional review round`, and so that while a run the extension started goes the diagram fills the block the running recipe's `Stage:` line declares, kept in memory beside the run's terminal, the review commit count alone deciding once no run goes (draft entry 7). `nextStep` otherwise stays as it stands for a started mission: a review round is filled while a question lacks alternatives or a pick whatever its tasks, every question picked fills `derive tasks`, an open question outranks a remaining task, and `follow up tasks` is never filled. Verified by workflow tests pinning each case, the diagram, the page's recipe list, and the side-bar row's step all following the one choice, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## List The First Review Chain Only Once
 
 List the `Review requirements` recipe, the former `First run`, on a mission page only while git holds no `Starting-state: <path>` commit for the mission reachable from `HEAD`, read beside the `Requirements-review:` count in `src/workflow.ts` by a `git log --grep` on the marker, so the chain is offered only while no first run was made (draft entry 4). Any such commit counts whoever made it, the extension and the runner record nothing new, a starting-state line that committed nothing leaves the recipe listed to be run again whole, and a run that stopped on a later line leaves its rest to `Approve picks and review again`. Verified by tests pinning the page's list with and without the commit, with `npm test` passing and `gurita-vscode/USAGE.md` following.

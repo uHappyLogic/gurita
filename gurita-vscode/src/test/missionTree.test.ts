@@ -605,6 +605,25 @@ test("a run's start and end each redraw the tree, its mission's row spinning whi
   await until(() => redraws >= before + 3, "the re-read after the run's end redraws the tree");
 });
 
+test("while a run goes the mission's row names the step its recipe declares, and the step its documents and review commits choose once it ends", async () => {
+  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks');
+  const before = redraws;
+  runs.startChain(context, root, ALPHA, 'Approve picks and review again', ['echo review'], { path: ALPHA });
+  assert.strictEqual(redraws, before + 1, "the run's start redraws the tree");
+  assert.strictEqual(item('Alpha mission').description, 'Additional review round · 2 questions · 0 tasks', "the shipped recipe's stage is the row's step");
+  assert.ok(item('Alpha mission').tooltip?.includes('\nNext step: Additional review round\n'));
+  assert.strictEqual(item('Beta mission').description, 'Execute tasks · 0 questions · 1 task', "another mission's row keeps its own step");
+  assert.ok(closeTerminal !== undefined);
+  closeTerminal(terminals[terminals.length - 1]);
+  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks', "the run's end gives the step back to the review commit count");
+  await until(() => redraws >= before + 3, "the re-read after the run's end redraws the tree");
+
+  runs.startChain(context, root, ALPHA, 'review', ['echo review'], { path: ALPHA });
+  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks', 'a run whose recipe declares no step leaves the chosen one');
+  closeTerminal(terminals[terminals.length - 1]);
+  await until(() => redraws >= before + 6, "the re-read after the second run's end redraws the tree");
+});
+
 test('a burst of file events and the refresh command each re-read and redraw the tree', async () => {
   fs.writeFileSync(path.join(root, BETA, 'TASKS_TODO.md'), '# TASKS TODO\n\n## Build it\n\nBuild it.\n\n---\n\n## Test it\n\nTest it.\n\n---\n');
   const before = redraws;

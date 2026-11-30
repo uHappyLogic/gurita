@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { registerMissionTree } from './missionTree';
-import { postRunning, refreshMissions, registerMissionWindows } from './pane';
+import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows } from './pane';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -29,13 +29,16 @@ export function activate(context: vscode.ExtensionContext): void {
   registerRuns(context, {
     started: () => {
       postRunning();
+      postPages(context);
       tree.redraw();
     },
     ended: () => {
       postRunning();
+      postPages(context);
       tree.redraw();
       refreshMissions(context);
     },
+    stage: recipeStage,
   });
 }
 

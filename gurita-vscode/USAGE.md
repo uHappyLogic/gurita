@@ -138,7 +138,10 @@ Command Palette.
   and its remaining tasks, in a compact form such as `Derive tasks · 3 questions · 2 tasks`. The
   step is one of **First review round**, **Additional review round**, **Derive tasks**,
   **Execute tasks**, and **Finish**, chosen as a mission window's workflow diagram chooses its
-  filled block.
+  filled block: while a run the extension started for the mission goes, the step the running
+  recipe's `Stage:` line declares, such as **Additional review round** throughout a run of
+  `Approve picks and review again`, and from the run's end the step its documents and review
+  commits choose.
 - Its icon spins while a run started for the mission is going, until the run's terminal
   closes, and is a steady mission icon otherwise.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
@@ -341,16 +344,27 @@ and its fill, and the diagram goes back to the row once the window is wide enoug
 wrapping or scrolling sideways. The additional review round reads plain while git holds at most
 one `Requirements-review:` commit for the mission and then carries the count of those beyond the
 first: **additional review round 1** at two, **2** at three, and so on. The block of the step to
-run next is filled purple: **first review round** for a defined mission with no open question,
-no task, and no review commit, and while a question lacks alternatives or a pick and at most one
-review commit stands; **additional review round** while a question lacks alternatives or a pick
-and two or more stand; **derive tasks** when every open question has a pick, or when none is open
-and no task exists on a defined mission whose review commit stands; **execute tasks** while tasks
-remain and no question is open; and **finish** for a started mission with no open question and
-no task. **define** and **follow up tasks** are never filled, and an open question outranks a
-remaining task. A review pass that changed nothing leaves no commit, so the diagram does not
-count it. No block is filled when a document or the git read the choice needs does not read; a
-document's notice stays in its own pane. The diagram is display only: its blocks are not buttons
+run next is filled purple. A mission's first review round is behind it once git holds one
+`Requirements-review:` commit for it, so **first review round** is filled for a defined mission
+with no open question, no task, and no review commit, and while a question lacks alternatives or
+a pick and no review commit stands; **additional review round** while a question lacks
+alternatives or a pick and one or more stand; **derive tasks** when every open question has a
+pick, or when none is open and no task exists on a defined mission whose review commit stands;
+**execute tasks** while tasks remain and no question is open; and **finish** for a started
+mission with no open question and no task. A started mission with a question lacking alternatives
+or a pick shows a review round whatever its tasks, **define** and **follow up tasks** are never
+filled, and an open question outranks a remaining task. A review pass that changed nothing leaves
+no commit, so the diagram does not count it. No block is filled when a document or the git read
+the choice needs does not read; a document's notice stays in its own pane. While a run the
+extension started for the mission goes, the diagram fills instead the block the running recipe's
+`Stage:` line declares (see The stage line below), which the extension keeps in memory beside
+the run's terminal, so a review commit the run lands moves nothing until it ends; the page lists
+that step's recipes and the mission's side-bar row names that step too. A run of an action whose
+recipe declares no step, such as a question card's answer, leaves the choice above standing, and
+each run of `Derive and complete tasks` fills the step of the action it is started as: its chain
+**derive tasks**, its Auto-assign step none, and its task run **execute tasks**, as
+`Complete tasks` declares. Once no run goes, the choice above alone decides, from the moment the
+run's terminal closes. The diagram is display only: its blocks are not buttons
 and gate nothing. **New task** runs the `discuss-new-task` recipe for the page's mission: you
 type the issue in the input panel, and an interactive conversation clarifies it into tasks and adds them to the
 mission's task list through `submit-task` inside that same conversation, so there is no separate
@@ -412,7 +426,7 @@ run below), while **Derive and complete tasks** on its shipped variant adds bene
 follows them (see Derive and complete tasks below). While a run started for a mission is going, until its
 terminal closes, that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
-**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block pulses, and beneath the diagram an
+**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram an
 indicator says that the mission is waiting for its run's terminal to close. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
 task run below). The indicator's space
@@ -1607,7 +1621,8 @@ capitals included) is undeclared; a `Stage:` line inside the fence is an ordinar
 recipe, and one after the first fence or beneath a `####` sub-heading is not read. The same rule
 reads the shipped file, the project's file, and your own file, and a recipe that joins one of an
 earlier file keeps that recipe's declaration, its own `Stage:` line not read. The declared step chooses the
-mission pages that list the recipe.
+mission pages that list the recipe, and while a run of the recipe goes, the block its mission's
+diagram fills (see The mission windows above).
 
 ### The description line
 
@@ -1639,7 +1654,8 @@ chain the shipped file holds carries one, and so does `Complete tasks`; its butt
 ### The recipes a page lists
 
 Each mission's page lists only the recipes that fit the step its workflow diagram fills, the
-step to run next:
+step to run next, or while a run the extension started for the mission goes the step the
+running recipe declares:
 
 - every recipe declaring that step;
 - beside them, when **derive tasks** is filled, and when **first review round** is filled while
@@ -1860,10 +1876,10 @@ other:
 A page filling **derive tasks** thus lists
 `Approve picks and review again`, `Derive tasks`, and
 `Derive and complete tasks`; one filling **first review round** lists
-`Approve picks and review again` beside `Review requirements` while a question is open, such as on a mission whose first review left
-questions lacking alternatives or a pick, and `Review requirements` alone on a fresh mission with no open
-question; one filling **additional review round** lists
-`Approve picks and review again` alone; one
+`Approve picks and review again` beside `Review requirements` while a question is open, such as on a mission
+holding a question before its first review commit stands, and `Review requirements` alone on a fresh mission with no open
+question; one filling **additional review round**, such as a mission whose first review left
+questions lacking alternatives or a pick, lists `Approve picks and review again` alone; one
 filling **execute tasks** lists `Complete tasks`; and one filling **finish** lists
 `Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file
 carries the nine button recipes, none of which declares a step, each one block of one `claude`

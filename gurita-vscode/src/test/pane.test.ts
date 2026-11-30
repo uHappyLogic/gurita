@@ -2458,17 +2458,21 @@ claude -p "/gurita:derive-tasks --mission <path>" --model "fable" --effort xhigh
 `;
 
 const FRESH = 'pkg/mission_fresh/';
+const OPENED = 'pkg/mission_opened/';
 const REVIEWED = 'pkg/mission_reviewed/';
 
-test("a page filling first review round lists the additional review round's recipes beside Review requirements while a question is open, and Review requirements alone for a fresh mission with none", async () => {
+/** A question document holding one question with no alternatives. */
+const ONE_QUESTION = '<open-questions>\n  <open-question id="Pane Layout">\n    <question>Which layout?</question>\n  </open-question>\n</open-questions>\n';
+
+test("a page filling first review round lists the additional review round's recipes beside Review requirements while a question is open and Review requirements alone for a fresh mission with none, and one review commit puts the first round behind", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
-    const root = project(FRESH, REVIEWED);
-    fs.writeFileSync(
-      path.join(root, REVIEWED, 'open_questions.xml'),
-      '<open-questions>\n  <open-question id="Pane Layout">\n    <question>Which layout?</question>\n  </open-question>\n</open-questions>\n',
-    );
+    const root = project(FRESH, OPENED, REVIEWED);
+    fs.writeFileSync(path.join(root, OPENED, 'open_questions.xml'), ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Open-question: Pane Layout');
+    fs.writeFileSync(path.join(root, REVIEWED, 'open_questions.xml'), ONE_QUESTION);
     git(root, 'add', '.');
     git(root, 'commit', '-q', '-m', `Requirements-review: ${REVIEWED}`);
     const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
@@ -2478,24 +2482,34 @@ test("a page filling first review round lists the additional review round's reci
     workspace.folders = [{ uri: { fsPath: root } }];
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
     type Page = { path: string; step?: string; additionalRounds?: number; recipes: { state: string; recipes: { name: string }[] } };
-    const from = [FRESH, REVIEWED].map((mission) => openWindow(mission).posts.length);
+    const missions = [FRESH, OPENED, REVIEWED];
+    const from = missions.map((mission) => openWindow(mission).posts.length);
     send({ type: 'refresh' });
     const pages = new Map<string, Page>();
-    for (const [index, mission] of [FRESH, REVIEWED].entries()) {
+    for (const [index, mission] of missions.entries()) {
       pages.set(mission, (await windowPosted(mission, 'page', from[index])).mission as Page);
     }
     const page = (mission: string) => pages.get(mission);
-    for (const mission of [FRESH, REVIEWED]) {
-      assert.strictEqual(page(mission)?.step, 'first-review', `${mission} fills first review round`);
+    for (const mission of [FRESH, OPENED]) {
+      assert.strictEqual(page(mission)?.step, 'first-review', `${mission}, with no review commit, fills first review round`);
+    }
+    assert.strictEqual(page(REVIEWED)?.step, 'additional-review', 'one review commit puts the first review round behind a mission whose question lacks alternatives');
+    for (const mission of missions) {
       assert.strictEqual(page(mission)?.additionalRounds, undefined, `${mission} carries no round count`);
     }
     assert.deepStrictEqual(page(FRESH)?.recipes.recipes.map((entry) => entry.name), ['Review requirements'], 'a fresh mission with no open question lists Review requirements alone');
     assert.deepStrictEqual(
-      page(REVIEWED)?.recipes.recipes.map((entry) => entry.name),
+      page(OPENED)?.recipes.recipes.map((entry) => entry.name),
       ['Review requirements', 'Approve picks and review again', 'Mixed review'],
       'an open question lists the additional review round beside Review requirements',
     );
+    assert.deepStrictEqual(
+      page(REVIEWED)?.recipes.recipes.map((entry) => entry.name),
+      ['Approve picks and review again', 'Mixed review'],
+      'a mission past its first review round no longer lists Review requirements',
+    );
     const count = created.length;
+    send({ type: 'runRecipe', mission: REVIEWED, recipe: 'Review requirements', variant: 'default' });
     send({ type: 'runRecipe', mission: REVIEWED, recipe: 'Approve picks and review again', variant: 'default' });
     send({ type: 'runRecipe', mission: FRESH, recipe: 'Approve picks and review again', variant: 'default' });
     sendFrom(FRESH, { type: 'runRecipe', mission: REVIEWED, recipe: 'Approve picks and review again', variant: 'default' });
@@ -2505,6 +2519,96 @@ test("a page filling first review round lists the additional review round's reci
       'Approve picks and review again runs from the page listing it, and from no other',
     );
   } finally {
+    process.env.HOME = home;
+  }
+});
+
+/** The missions of the running-stage test: one fresh, whose review run lands its first review commit, and one with a question open. */
+const STAGED_FRESH = 'pkg/mission_staged_fresh/';
+const STAGED_OPEN = 'pkg/mission_staged_open/';
+
+test("while a run the extension started goes, its mission's page fills the block the running recipe declares and lists that step's recipes, a review commit landing meanwhile moving nothing, and once its terminal closes the review commit count alone decides", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  // As the extension's activation registers them: a run's start and end post the running missions
+  // and every shown page afresh, and a mission's run is noted with the step its recipe declares.
+  runs.registerRuns(context, {
+    started: () => {
+      pane.postRunning();
+      pane.postPages(context);
+    },
+    ended: () => {
+      pane.postRunning();
+      pane.postPages(context);
+      pane.refreshMissions(context);
+    },
+    stage: pane.recipeStage,
+  });
+  try {
+    const root = project(STAGED_FRESH, STAGED_OPEN);
+    fs.writeFileSync(path.join(root, STAGED_OPEN, 'open_questions.xml'), ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Open-question: Pane Layout');
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), STAGED_SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    type Page = { step?: string; recipes: { recipes: { name: string }[] } };
+    type Posted = { mission: Page; running: string[] };
+    const missions = [STAGED_FRESH, STAGED_OPEN];
+    const from = missions.map((mission) => openWindow(mission).posts.length);
+    send({ type: 'refresh' });
+    for (const [index, mission] of missions.entries()) {
+      await windowPosted(mission, 'page', from[index]);
+    }
+    const next = async (mission: string, act: () => void): Promise<Posted> => {
+      const at = openWindow(mission).posts.length;
+      act();
+      return (await windowPosted(mission, 'page', at)) as unknown as Posted;
+    };
+    const names = (posted: Posted) => posted.mission.recipes.recipes.map((entry) => entry.name);
+    const close = (terminal: StubTerminal) => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    assert.strictEqual(pane.recipeStage('Approve picks and review again'), 'additional-review', "the recipe's Stage: line, from the session's merged list");
+    assert.strictEqual(pane.recipeStage('Review requirements'), 'first-review');
+    assert.strictEqual(pane.recipeStage('No such recipe'), undefined);
+
+    // A run of the additional review round from a page filling the first: the run's start fills its block at once.
+    const approve = await next(STAGED_OPEN, () => send({ type: 'runRecipe', mission: STAGED_OPEN, recipe: 'Approve picks and review again', variant: 'default' }));
+    const approveRun = created[created.length - 1];
+    assert.strictEqual(approveRun.name, `Gurita: Approve picks and review again (${STAGED_OPEN})`);
+    assert.ok(approve.running.includes(STAGED_OPEN), 'the page is posted as running');
+    assert.strictEqual(approve.mission.step, 'additional-review', "the diagram fills the running recipe's block");
+    assert.deepStrictEqual(names(approve), ['Approve picks and review again', 'Mixed review'], "and the page lists that step's recipes");
+    const ended = await next(STAGED_OPEN, () => close(approveRun));
+    assert.ok(!ended.running.includes(STAGED_OPEN));
+    assert.strictEqual(ended.mission.step, 'first-review', 'once its terminal closes, no review commit standing, the first review round is filled again');
+    assert.deepStrictEqual(names(ended), ['Review requirements', 'Approve picks and review again', 'Mixed review']);
+
+    // A first review run that lands the first review commit: the page keeps the first round until the run ends.
+    const review = await next(STAGED_FRESH, () => send({ type: 'runRecipe', mission: STAGED_FRESH, recipe: 'Review requirements', variant: 'default' }));
+    const reviewRun = created[created.length - 1];
+    assert.strictEqual(review.mission.step, 'first-review');
+    fs.writeFileSync(path.join(root, STAGED_FRESH, 'open_questions.xml'), ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', `Requirements-review: ${STAGED_FRESH}`);
+    const reviewed = await next(STAGED_FRESH, () => send({ type: 'refresh' }));
+    assert.ok(reviewed.running.includes(STAGED_FRESH));
+    assert.strictEqual(reviewed.mission.step, 'first-review', 'a review commit landing while the run goes moves nothing');
+    assert.deepStrictEqual(names(reviewed), ['Review requirements', 'Approve picks and review again', 'Mixed review']);
+    const after = await next(STAGED_FRESH, () => close(reviewRun));
+    assert.strictEqual(after.mission.step, 'additional-review', 'once its terminal closes the review commit count decides');
+    assert.deepStrictEqual(names(after), ['Approve picks and review again', 'Mixed review']);
+    const reread = await next(STAGED_FRESH, () => send({ type: 'refresh' }));
+    assert.strictEqual(reread.mission.step, 'additional-review', 'and the re-read keeps it');
+  } finally {
+    // The listeners the later tests register while none stands, so they run as they would have.
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     process.env.HOME = home;
   }
 });

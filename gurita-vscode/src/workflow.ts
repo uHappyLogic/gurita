@@ -3,20 +3,24 @@
 // `Requirements-review:` commits git holds for it. The diagram shows the choices a person makes as
 // seven steps in one line: define, first review round, additional review round, derive tasks,
 // execute tasks, follow up tasks, and finish, the additional review round and follow up tasks
-// optional. An open question outranks a remaining task: while a question lacks alternatives or a
-// pick, `first review round` while git holds at most one review commit and `additional review
-// round` once it holds two or more; `derive tasks` when every open question has a pick; `execute
-// tasks` when no question is open and tasks remain; `finish` for a started mission with no open
-// question and no task; and for a defined mission with neither, `derive tasks` once a review commit
-// stands and `first review round` while none does. Define and follow up tasks are never chosen. A
-// review pass that changed nothing leaves no commit and so is not counted. No step is chosen when a
-// document the choice needs did not read, or when the git read the choice needs failed. The
-// additional review round's block carries the count of the review commits beyond the first once
-// git holds two or more, read for every mission whatever its step. The same count chooses the pane
-// a mission's page opens on beneath its two pane headers: Tasks when git holds at least
-// one review commit for the mission and no question is open, and Open questions otherwise, a
-// failed git read or a question document that did not read included. This module imports nothing
-// from `vscode`.
+// optional. A mission's first review round is behind it once git holds one review commit for it.
+// An open question outranks a remaining task: while a question lacks alternatives or a pick,
+// whatever the mission's tasks, `first review round` while git holds no review commit and
+// `additional review round` once it holds one or more; `derive tasks` when every open question has
+// a pick; `execute tasks` when no question is open and tasks remain; `finish` for a started mission
+// with no open question and no task; and for a defined mission with neither, `derive tasks` once a
+// review commit stands and `first review round` while none does. Define and follow up tasks are
+// never chosen. A review pass that changed nothing leaves no commit and so is not counted. No step
+// is chosen when a document the choice needs did not read, or when the git read the choice needs
+// failed. While a run the extension started goes for a mission, its diagram, the recipes its page
+// lists, and its side-bar row's step follow instead the step the running recipe's `Stage:` line
+// declares, kept in memory beside the run's terminal (`runningWorkflow`); once no run goes, the
+// choice above alone decides, as it does while the running recipe declares no step. The additional
+// review round's block carries the count of the review commits beyond the first once git holds two
+// or more, read for every mission whatever its step. The same count chooses the pane a mission's
+// page opens on beneath its two pane headers: Tasks when git holds at least one review commit for
+// the mission and no question is open, and Open questions otherwise, a failed git read or a
+// question document that did not read included. This module imports nothing from `vscode`.
 
 import { execFile } from 'node:child_process';
 import { DocumentFacts } from './documents';
@@ -55,7 +59,7 @@ export function nextStep(state: string, facts: DocumentFacts, reviews?: number):
       if (reviews === undefined) {
         return undefined;
       }
-      return reviews >= 2 ? 'additional-review' : 'first-review';
+      return reviews >= 1 ? 'additional-review' : 'first-review';
     }
     return 'derive';
   }
@@ -128,6 +132,17 @@ export interface MissionWorkflow {
   step?: WorkflowStep;
   additionalRounds?: number;
   defaultPane: MissionPane;
+}
+
+/**
+ * What the page and the side-bar row of a mission draw while a run the extension started goes for
+ * it: `workflow` with its step replaced by `stage`, the step the running recipe's `Stage:` line
+ * declares, so the diagram fills that block and the page lists that step's recipes; `workflow` as
+ * the documents and the review commits chose it when `stage` is undefined, no run going or the
+ * running recipe declaring no step. The count and the default pane stay as chosen.
+ */
+export function runningWorkflow(workflow: MissionWorkflow, stage: WorkflowStep | undefined): MissionWorkflow {
+  return stage === undefined ? workflow : { ...workflow, step: stage };
 }
 
 /** What the page of a mission draws from git's review commits, read once through `readReviews`. */

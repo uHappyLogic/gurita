@@ -12,7 +12,9 @@
 // goal its page's introduction draws from `requirements.md` among them, and what
 // its seven-block workflow diagram draws: the block filled, the step to run next, chosen from the
 // mission's state, its documents' facts, and the number of `Requirements-review:` commits git
-// holds for it, and the count of those beyond the first, which the additional review round
+// holds for it, or, while a run the extension started goes for the mission, the step the running
+// recipe's `Stage:` line declares, noted beside the run's terminal (`runningStage` in `runs.ts`),
+// which the recipe list and the side-bar row follow too, and the count of those beyond the first, which the additional review round
 // carries once git holds two or more; the pane its page opens on beneath its two pane headers,
 // Open questions and Tasks, chosen from the same count: Tasks when git holds
 // at least one review commit for the mission and no question is open, and Open questions
@@ -175,7 +177,10 @@
 // workflow diagram's filled block, and shows beneath the diagram the run indicator, saying that the
 // mission is waiting for its run's terminal to close, whose space is reserved while no run is
 // going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
-// enabled. The one exception is the page's Pause execution button, posted with the page and the
+// enabled. A run's start and its terminal's close post every shown window its page afresh from the
+// session's live read (`postPages`), so the block the running recipe declares is filled, and its
+// recipes listed, from the run's start, and the step the documents and the review commits choose
+// is back from its end. The one exception is the page's Pause execution button, posted with the page and the
 // running missions as enabled only while the mission's held run is a task run (`taskRunMissions` in
 // `runs.ts`), the one `Complete tasks` starts or the last step of `Derive and complete tasks`, never
 // its chain or its Auto-assign step: a click writes the pause-request file that run's runner `loop`
@@ -283,6 +288,7 @@ import {
   pausingMissions,
   refuseWhileRunning,
   runningMissions,
+  runningStage,
   setPause,
   showRunTerminal,
   startAction,
@@ -291,7 +297,7 @@ import {
   startTaskRun,
   taskRunMissions,
 } from './runs';
-import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount } from './workflow';
+import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount, runningWorkflow } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
@@ -643,7 +649,10 @@ const closedDefines: ReadonlySet<string>[] = [];
 /** What the side-bar view's mission-starting rows and bootstrap offer row last drew, which a row's click runs. */
 let drawnOffers: Record<MissionButton, StartingOffer> | undefined;
 
-/** One live mission as the session's live read holds it: its documents and what its workflow draws. */
+/**
+ * One live mission as the session's live read holds it: its documents and what its workflow draws,
+ * its step the running recipe's while a run the extension started goes for it (`drawnWorkflow`).
+ */
 export interface SessionMission {
   mission: LiveMission;
   documents: MissionDocuments;
@@ -667,11 +676,32 @@ export function sessionRead(): SessionRead {
       missions: shown.live.map((mission) => ({
         mission,
         documents: shown.documents.get(mission.path) as MissionDocuments,
-        workflow: shown.workflows.get(mission.path) as MissionWorkflow,
+        workflow: drawnWorkflow(shown, mission.path),
       })),
     };
   }
   return failure !== undefined ? { state: 'failed', cause: failure } : { state: 'pending' };
+}
+
+/**
+ * What the page and the side-bar row of the mission at `mission` draw out of the session's live read
+ * `shown`: the workflow its documents and review commits chose, its step replaced, while a run the
+ * extension started goes for the mission, by the step the running recipe declares, noted beside the
+ * run's terminal (`runningWorkflow`), so the diagram, the recipe list, and the row follow one choice.
+ */
+function drawnWorkflow(shown: Current, mission: string): MissionWorkflow {
+  return runningWorkflow(shown.workflows.get(mission) as MissionWorkflow, runningStage(mission));
+}
+
+/**
+ * The workflow step the recipe named `recipe` declares by its `Stage:` line in the merged recipe
+ * list the session's live read holds, undefined when it declares none, no such recipe is listed,
+ * the list did not read, or no read stands: the step a mission's run started as the action
+ * `recipe` is noted with beside its terminal (`RunListeners.stage` in `runs.ts`).
+ */
+export function recipeStage(recipe: string): WorkflowStep | undefined {
+  const read = current?.recipes;
+  return read?.state === 'read' ? read.recipes.find((each) => each.name === recipe)?.stage : undefined;
 }
 
 /** Calls `listener` after every re-read the session's live read keeps, until the returned disposable is disposed. */
@@ -786,6 +816,19 @@ export function postRunning(): void {
     void post(each.panel, { type: 'running', missions, taskRuns, pausing });
   }
   watchThinking();
+}
+
+/**
+ * Posts every shown mission window its answer afresh from the session's live read, reading nothing,
+ * as a run's start and its terminal's close do: the page of a mission whose run started fills the
+ * block the running recipe declares and lists that step's recipes at once, and the page of one whose
+ * run ended goes back to the step its documents and review commits chose. A hidden window draws it
+ * from its next ready message.
+ */
+export function postPages(context: vscode.ExtensionContext): void {
+  for (const each of shownWindows()) {
+    void postAnswer(context, each);
+  }
 }
 
 /** The scope of the mission at `mission`, the directory holding its own directory, `.` for one standing at the root. */
@@ -1610,7 +1653,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   }
   const selections = liveSelections(context, shown.live, shown.recipes);
   const chosen = liveAlternativeSelections(context, shown.recipes);
-  const workflow = shown.workflows.get(mission.path) as MissionWorkflow;
+  const workflow = drawnWorkflow(shown, mission.path);
   const documents = shown.documents.get(mission.path) as MissionDocuments;
   const remembered = missionSelections(selections, mission.path);
   const fixed = fixedButtons(shown.recipes, PAGE_BUTTONS, remembered);
