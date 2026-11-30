@@ -68,5 +68,9 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 ## Decisions
 
+### The Open questions pane
+
+- **Alternatives drawn in full.** Every alternative on a question card stays drawn in full, stacked one beneath another as `drawCard` in `src/webview/page.ts` draws them today: its head line, its answer-with-alternative row, its text, and its advantages and drawbacks, with no fold control and so no open or closed state to keep across a run's repost. The section's quick readability comes only from the other entries' changes, the formatted advantages and drawbacks and the recommended alternative marked and listed first, and from spacing and separation drawn between the alternative blocks.
+
 ## Out of Scope
 
