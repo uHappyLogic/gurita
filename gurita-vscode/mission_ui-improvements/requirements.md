@@ -124,6 +124,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The filter shows the matching variants, expanded.** While the filter holds text, a recipe whose name matches is listed with all its variants, and a recipe matched only through the harness or model of some of its variants (any of a variant's lines counting) is listed with those variants alone. Every listed recipe is drawn expanded, recipes with no match are hidden, and clearing the box returns every recipe to the collapse state it held before the text was typed.
 
+- **Beside Update the install control reads `Install at another scope…`.** Claude Code's control beside **Update** reads that one fixed text, its ellipsis marking that VS Code's scope quick pick follows; its hover text names the free scopes as `drawInstall` does today, and the pick is unchanged. Where the control stands alone (no copy at any scope, or Antigravity and Codex) it still reads `Install`.
+
 ### The status area
 
 - **The answered line is read from the run's answer commits.** The extension notes the repository's HEAD when a run starts and, once it ends, reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, as it already reads `Task-completion:` subjects from `git log`. The Short Title is the rest of the subject; the short form of the answer is the alternative id that opens the body before its ` — ` for the first two, and for a typed answer the opening of the free-text body, cut to its first sentence or a fixed length. The question document is not compared before and after the run, and the plugin's answer skills write no new record.
