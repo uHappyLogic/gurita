@@ -1550,7 +1550,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * One listed variant of the recipe `recipe` in the window: its name, where it comes from,
    * whether it is the default, its duplicate, rename, delete, and default controls, a stored
    * variant's reset control too, returning its lines to those of the variant it was made from, and
-   * beneath them its line editor, drawn as a card of its own. `key` names each control's focus key,
+   * beneath them its line editor, drawn as a card of its own, Delete and Reset drawn destructive and
+   * the other controls secondary, the window drawing no primary button. `key` names each control's focus key,
    * its `%` standing for the control, and `focus` the line editor's.
    */
   function drawVariantItem(recipe: string, variant: SettingsVariant, key: string, focus: string): HTMLElement {
@@ -1564,8 +1565,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       item.append(element('span', DEFAULT_MARK, 'variant-default'));
     }
     const actions = element('span', undefined, 'variant-actions');
-    const control = (label: string, which: string, hover: string, message: Record<string, unknown>): void => {
-      const each = button(label, 'action', () => vscode.postMessage(message));
+    const control = (label: string, which: string, hover: string, message: Record<string, unknown>, destructive = false): void => {
+      const each = button(label, destructive ? 'action destructive' : 'action', () => vscode.postMessage(message));
       each.title = hover;
       each.dataset.focus = key.replace('%', which);
       actions.append(each);
@@ -1577,7 +1578,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       variant: named,
     });
     control(RENAME_LABEL, 'rename', `Type a new name for ${variant.name}`, { type: 'renameVariant', recipe, variant: named });
-    control(DELETE_LABEL, 'delete', `Take ${variant.name} out of ${recipe}`, { type: 'deleteVariant', recipe, variant: named });
+    control(DELETE_LABEL, 'delete', `Take ${variant.name} out of ${recipe}`, { type: 'deleteVariant', recipe, variant: named }, true);
     if (!variant.isDefault) {
       control(PICK_DEFAULT_LABEL, 'default', `Make ${variant.name} the variant ${recipe} runs by default`, {
         type: 'pickDefault',
@@ -1590,13 +1591,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
         type: 'resetVariantLines',
         recipe,
         variant: named,
-      });
+      }, true);
     }
     item.append(actions, drawLines(recipe, variant, focus));
     return item;
   }
 
-  /** One shipped or own variant a hiding record hides, marked deleted, drawn as a card of its own with the reset control alone, posting `reset`. */
+  /** One shipped or own variant a hiding record hides, marked deleted, drawn as a card of its own with the reset control alone, drawn destructive as every Reset is, posting `reset`. */
   function drawHiddenItem(hidden: ReadVariantRef, focus: string, reset: Record<string, unknown>): HTMLElement {
     const item = element('li', undefined, 'variant variant-card deleted');
     item.dataset.variant = hidden.name;
@@ -1607,7 +1608,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       element('span', DELETED_MARK, 'variant-deleted'),
     );
     const actions = element('span', undefined, 'variant-actions');
-    const each = button(RESET_LABEL, 'action', () => vscode.postMessage(reset));
+    const each = button(RESET_LABEL, 'action destructive', () => vscode.postMessage(reset));
     each.title = `Show ${hidden.name} again as its file holds it`;
     each.dataset.focus = focus;
     actions.append(each);

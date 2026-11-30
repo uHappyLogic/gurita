@@ -2377,10 +2377,13 @@ test("a line running a gurita: skill is drawn as the skill's bare name, an inter
   assert.strictEqual(texts(page).some((text) => text.includes('claude -p')), false, 'no skill row shows its whole command line');
 });
 
-/** The push button classes, every one drawn with the one shared look. */
+/** The push button classes, every one drawn secondary by one shared rule unless a rank class marks it otherwise. */
 const PUSH_CLASSES = ['recipe', 'action', 'control'];
 
-test("every push button the window draws carries one class of the one shared look, the collapse toggles, the chips' remove controls, and the harness toggles being no push buttons", () => {
+/** The push buttons the window draws destructive, every other one secondary. */
+const DESTRUCTIVE = ['Delete', 'Reset'];
+
+test("every push button the window draws carries one push button class and is secondary but Delete and Reset, drawn destructive, none primary, the collapse toggles, the chips' remove controls, and the harness toggles being no push buttons", () => {
   const page = loadSettings();
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -2390,10 +2393,16 @@ test("every push button the window draws carries one class of the one shared loo
   for (const each of buttons(page)) {
     if (each.has('toggle') || each.has('chip-remove') || each.has('harness-switch')) {
       assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle, a chip\'s remove control, or a harness toggle carries no push button class');
+      assert.ok(!each.has('primary') && !each.has('destructive'), 'and no rank, a chip\'s remove control keeping its own unfilled look');
       continue;
     }
     const name = shownName(each);
     assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 1, `${name} carries exactly one push button class`);
+    assert.strictEqual(each.has('primary'), false, `${name} is not primary, the window drawing no primary button`);
+    assert.strictEqual(each.has('destructive'), DESTRUCTIVE.includes(name), `${name} is drawn ${DESTRUCTIVE.includes(name) ? 'destructive' : 'secondary'}`);
+    if (DESTRUCTIVE.includes(name)) {
+      assert.ok(each.has('action'), `${name} is an action, which the destructive rule selects`);
+    }
     seen.add(name);
   }
   for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
@@ -2403,6 +2412,13 @@ test("every push button the window draws carries one class of the one shared loo
   const push = PUSH_CLASSES.map((kind) => `button.${kind}`);
   const shared = rules.filter((rule) => push.every((selector) => rule.selectors.includes(selector)) && rule.declarations.has('background'));
   assert.strictEqual(shared.length, 1, 'one rule gives every push button class its look, the one the pane draws with');
+  assert.strictEqual(shared[0].declarations.get('background'), 'var(--vscode-button-secondaryBackground)', 'the secondary look');
+  const destructive = rules.filter((rule) => rule.selectors.includes('button.action.destructive'));
+  assert.strictEqual(destructive.length, 1);
+  assert.strictEqual(destructive[0].declarations.get('color'), 'var(--vscode-errorForeground)', 'Delete and Reset are styled apart, in the error colour');
+  const chip = rules.filter((rule) => rule.selectors.includes('.value-list button.chip-remove'));
+  assert.strictEqual(chip.length, 1);
+  assert.strictEqual(chip[0].declarations.get('background'), 'none', "a chip's remove control keeps its unfilled look");
   assert.ok(!rules.some((rule) => rule.selectors.some((selector) => selector.includes('aria-pressed'))), 'no control is drawn pressed');
 });
 

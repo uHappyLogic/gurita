@@ -412,7 +412,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     selected: number;
   }
 
-  type PageRecipe = PageChoices &
+  /**
+   * One entry of the recipe list, `primary` set on the one the extension marks as the page's one
+   * primary button, the first listed recipe declaring the step the diagram fills.
+   */
+  type PageRecipe = PageChoices & { primary?: true } &
     (
       | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[]; endsInTaskRun?: true }
       | { kind: 'taskRun'; name: string; group: RecipeGroup; description?: string }
@@ -1934,10 +1938,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * A recipe's button: its name, then the selected variant's name, exactly as the variant is named,
    * with the variant's lines as written in its hover text, followed, for the variant that ends in
    * the task run, by what follows them, or, for the task run, which runs no line of its own, a hover
-   * text saying what it starts.
+   * text saying what it starts. It is drawn primary when the extension marks it so, the one button
+   * the step the diagram fills offers, and secondary otherwise, as every other push button is.
    */
   function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'taskRun' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
-    const node = action('', 'recipe', busy, onClick);
+    const node = action('', recipe.primary === true ? 'recipe primary' : 'recipe', busy, onClick);
     node.append(element('span', recipe.name, 'recipe-name'));
     appendVariantName(node, recipe.variants[recipe.selected]);
     if (recipe.kind === 'taskRun') {

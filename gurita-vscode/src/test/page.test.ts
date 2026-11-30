@@ -3,6 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FakeElement, Measure, Page, loadScript, stylesheetRules } from './fakePage';
+import { markPrimary, pageRecipes, parseShippedRecipes, stageRecipes } from '../recipes';
+import { WORKFLOW_STEPS, WorkflowStep } from '../workflow';
 
 // A mission window's page script, compiled as each mission window loads it, run against the small
 // stand-in for the DOM in `fakePage.ts`, so the drawn page can be walked.
@@ -3610,16 +3612,27 @@ test("an edit the extension posts reaches the mission page's dropdown", () => {
   assert.deepStrictEqual(dropdown(), ['review', 'Fast']);
 });
 
-/** The push button classes, every one drawn with the one shared look. */
+/** The push button classes, every one drawn secondary by one shared rule unless a rank class marks it otherwise. */
 const PUSH_CLASSES = ['recipe', 'action', 'control'];
+
+/** A push button's rank, read from its classes: `primary`, `destructive`, or `secondary` when it carries neither. */
+function rank(each: FakeElement): string {
+  const ranks = ['primary', 'destructive'].filter((name) => each.has(name));
+  assert.ok(ranks.length <= 1, `${shownName(each)} carries one rank at most`);
+  return ranks[0] ?? 'secondary';
+}
+
+/** The rules giving a rank its look over the shared one, by their selector: the primary recipe button's and the destructive action's, each with its hover. */
+const RANK_RULES = ['button.recipe.primary', 'button.recipe.primary:hover:not(:disabled)', 'button.action.destructive', 'button.action.destructive:hover:not(:disabled)'];
 
 /** The properties that make a button's look: its fill, text colour, border, and outline. */
 const LOOK = ['background', 'background-color', 'color', 'border', 'border-color', 'outline'];
 
-test('every push button a mission window draws carries one class of the one shared look, the pane headers and dependency links keeping their own', () => {
+test('every push button a mission window draws carries one push button class and is secondary but the one recipe the extension marks primary, none destructive, the pane headers and dependency links keeping their own look', () => {
   const page = loadPage();
   const linked = {
     ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+    recipes: { ...RECIPES, recipes: RECIPES.recipes.map((entry, index) => (index === 0 ? { ...entry, primary: true } : entry)) },
     questions: {
       state: 'read',
       questions: ['Pane Layout', 'Tab Order'].map((id, index) => ({
@@ -3644,6 +3657,7 @@ test('every push button a mission window draws carries one class of the one shar
         look.links.push(name);
       } else {
         assert.strictEqual(PUSH_CLASSES.filter((name) => each.has(name)).length, 1, `${name} carries exactly one push button class`);
+        assert.strictEqual(rank(each), name === 'review' ? 'primary' : 'secondary', `${name} is drawn ${name === 'review' ? 'primary' : 'secondary'}`);
         seen.set(name, each);
       }
     }
@@ -3676,24 +3690,39 @@ test('every push button a mission window draws carries one class of the one shar
   const rules = stylesheetRules();
   const push = PUSH_CLASSES.map((name) => `button.${name}`);
   const shared = rules.filter((rule) => push.every((selector) => rule.selectors.includes(selector)) && rule.declarations.has('background'));
-  assert.strictEqual(shared.length, 1, 'one rule gives every push button class its look');
+  assert.strictEqual(shared.length, 1, 'one rule gives every push button class its secondary look');
   const [rule] = shared;
   assert.deepStrictEqual(rule.selectors, push, 'the shared rule selects the push button classes and nothing else');
-  assert.strictEqual(rule.declarations.get('background'), 'var(--vscode-button-background)', "the theme's primary button colour");
-  assert.strictEqual(rule.declarations.get('color'), 'var(--vscode-button-foreground)');
+  assert.strictEqual(rule.declarations.get('background'), 'var(--vscode-button-secondaryBackground)', "the theme's secondary button colour");
+  assert.strictEqual(rule.declarations.get('color'), 'var(--vscode-button-secondaryForeground)');
   const border = rule.declarations.get('border') ?? '';
   assert.match(border, /^1px solid var\(--vscode-/, 'a solid outline drawn in a theme colour');
   assert.ok(!/none|transparent|var\(--vscode-button-background\)|var\(--vscode-focusBorder\)/.test(border), 'the outline is not hidden or drawn in the fill colour');
   const hover = rules.filter((each) => push.every((selector) => each.selectors.includes(`${selector}:hover:not(:disabled)`)));
   assert.strictEqual(hover.length, 1, 'one hover rule for every push button class');
-  assert.strictEqual(hover[0].declarations.get('background'), 'var(--vscode-button-hoverBackground)');
+  assert.strictEqual(hover[0].declarations.get('background'), 'var(--vscode-button-secondaryHoverBackground)');
+  const rankRule = (selector: string) => {
+    const found = rules.filter((each) => each.selectors.includes(selector));
+    assert.strictEqual(found.length, 1, `one rule for ${selector}`);
+    assert.deepStrictEqual(found[0].selectors, [selector], `${selector} stands alone in its rule`);
+    return found[0].declarations;
+  };
+  const primary = rankRule('button.recipe.primary');
+  assert.strictEqual(primary.get('background'), 'var(--vscode-button-background)', "the primary button takes the theme's primary button colour");
+  assert.strictEqual(primary.get('color'), 'var(--vscode-button-foreground)');
+  assert.strictEqual(rankRule('button.recipe.primary:hover:not(:disabled)').get('background'), 'var(--vscode-button-hoverBackground)');
+  const destructive = rankRule('button.action.destructive');
+  assert.strictEqual(destructive.get('background'), 'none', 'a destructive button is unfilled');
+  assert.strictEqual(destructive.get('color'), 'var(--vscode-errorForeground)', 'its text in the error colour');
+  assert.strictEqual(destructive.get('border-color'), 'var(--vscode-errorForeground)', 'and its outline');
+  assert.ok(rankRule('button.action.destructive:hover:not(:disabled)').has('background'));
   assert.ok(
     rules.some((each) => push.every((selector) => each.selectors.includes(`${selector}:disabled`))),
     'one disabled rule for every push button class',
   );
 
   for (const each of rules) {
-    if (each === rule || each === hover[0]) {
+    if (each === rule || each === hover[0] || each.selectors.every((selector) => RANK_RULES.includes(selector))) {
       continue;
     }
     for (const selector of each.selectors) {
@@ -3711,6 +3740,41 @@ test('every push button a mission window draws carries one class of the one shar
   for (const kept of [headerRule, linkRule]) {
     assert.ok(kept !== undefined);
     assert.strictEqual(kept.declarations.get('background'), 'none', 'the headers and links keep their unfilled look');
+  }
+});
+
+test("at each filled step the page draws the first listed recipe declaring it primary and every other Actions button secondary, none primary where no listed recipe declares the step or the diagram fills no block", () => {
+  const file = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+  const shipped = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file);
+  const expected: [WorkflowStep | undefined, string | undefined][] = [
+    ['define', undefined],
+    ['first-review', 'Review requirements'],
+    ['additional-review', 'Approve picks and review again'],
+    ['derive', 'Derive tasks'],
+    ['execute', 'Complete tasks'],
+    ['follow-up', undefined],
+    ['finish', 'Finish mission'],
+    [undefined, undefined],
+  ];
+  assert.deepStrictEqual(expected.map(([step]) => step), [...WORKFLOW_STEPS, undefined]);
+  for (const [step, primary] of expected) {
+    const listed = stageRecipes(shipped, step);
+    const recipes = { state: 'read', recipes: markPrimary(pageRecipes(listed, ['path']), listed, step) };
+    const workflow = step === undefined ? {} : { step };
+    const page = loadPage();
+    page.send(pageOf({ ...(mission(ALPHA, 'Alpha', workflow) as Record<string, unknown>), recipes }));
+    const drawn = actionsSection(page).all().filter((each) => each.tagName === 'button');
+    assert.ok(drawn.length >= MISSION_ROWS.length, `the page filling ${step ?? 'no block'} draws the mission-wide rows`);
+    const ranks = drawn.map((each) => [shownName(each), rank(each)]);
+    assert.deepStrictEqual(
+      ranks,
+      drawn.map((each) => [shownName(each), shownName(each) === primary ? 'primary' : 'secondary']),
+      `the page filling ${step ?? 'no block'} draws ${primary ?? 'no button'} primary`,
+    );
+    assert.strictEqual(ranks.filter(([, each]) => each === 'primary').length, primary === undefined ? 0 : 1, 'one primary button at most');
+    for (const name of MISSION_ROWS) {
+      assert.strictEqual(rank(named(page, name)), 'secondary', `${name} is secondary`);
+    }
   }
 });
 

@@ -31,6 +31,7 @@ import {
   Variant,
   endsInTaskRun,
   isTaskRun,
+  markPrimary,
   variantOrigin,
 } from '../recipes';
 import { parseVariantStore } from '../variantStore';
@@ -1412,4 +1413,63 @@ test('a button refuses a recipe it cannot run, naming the recipe and the cause',
   const unknown = buttonRecipe(recipes, 'Fenced heading', ['path']);
   assert.ok(unknown.state === 'refused');
   assert.match(unknown.cause, /<mystery thing>/);
+});
+
+/** The names of the entries `markPrimary` marks primary out of the page list a page filling `step` shows from `recipes`. */
+function primaries(recipes: Recipe[], step: WorkflowStep | undefined, questionsOpen = false, firstRunMade = false): string[] {
+  const listed = stageRecipes(recipes, step, questionsOpen, firstRunMade);
+  return markPrimary(pageRecipes(listed, ['path']), listed, step)
+    .filter((entry) => entry.primary === true)
+    .map((entry) => entry.name);
+}
+
+test("the one primary button at each filled step is the first listed shipped recipe declaring it, and none where no listed recipe declares the step or the diagram fills no block", () => {
+  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const expected: [WorkflowStep | undefined, string[]][] = [
+    ['define', []],
+    ['first-review', ['Review requirements']],
+    ['additional-review', ['Approve picks and review again']],
+    ['derive', ['Derive tasks']],
+    ['execute', ['Complete tasks']],
+    ['follow-up', []],
+    ['finish', ['Finish mission']],
+    [undefined, []],
+  ];
+  assert.deepStrictEqual(
+    expected.map(([step]) => step),
+    [...WORKFLOW_STEPS, undefined],
+    'every step is pinned, and the diagram filling none',
+  );
+  for (const [step, primary] of expected) {
+    assert.deepStrictEqual(primaries(recipes, step), primary, `the page filling ${step ?? 'no block'}`);
+  }
+  assert.deepStrictEqual(primaries(recipes, 'first-review', true), ['Review requirements'], 'an open question leaves Approve picks and review again beside it secondary');
+  assert.deepStrictEqual(primaries(recipes, 'first-review', false, true), [], 'a first run made lists no recipe declaring first review round, so none is primary');
+  const derive = stageRecipes(recipes, 'derive');
+  const page = markPrimary(pageRecipes(derive, ['path']), derive, 'derive');
+  assert.deepStrictEqual(
+    page.map((entry) => [entry.name, entry.primary === true]),
+    [
+      ['Approve picks and review again', false],
+      ['Derive tasks', true],
+      ['Derive and complete tasks', false],
+    ],
+    'at derive tasks the second recipe declaring it and the optional step beside it stay secondary',
+  );
+});
+
+test('the primary button is looked for in the page\'s group order, the shipped recipes, then the project\'s, then your own, skipping an entry that draws no button', () => {
+  const shippedText = '## Recipes\n\n### Shipped later\nStage: finish\n```\necho shipped <path>\n```\n';
+  const ownText = '### Mine\nStage: follow up tasks\n```\necho mine <path>\n```\n\n### Unknown here\nStage: execute tasks\n```\necho <nowhere>\n```\n';
+  const projectText = '### Ours\nStage: follow up tasks\n```\necho ours <path>\n```\n\n### Ours too\nStage: follow up tasks\n```\necho ours too <path>\n```\n';
+  const own = parseOwnRecipes(ownText, OWN);
+  const project = parseProjectRecipes(projectText, PROJECT);
+  const recipes = [...parseShippedRecipes(shippedText, SHIPPED), ...own, ...project];
+  const entries = pageRecipes(recipes, ['path']);
+  assert.deepStrictEqual(entries.map((entry) => entry.name), ['Shipped later', 'Mine', 'Unknown here', 'Ours', 'Ours too'], 'your own recipe is listed before the project\'s here');
+  const marked = (step: WorkflowStep) => markPrimary(entries, recipes, step).filter((entry) => entry.primary === true).map((entry) => entry.name);
+  assert.deepStrictEqual(marked('follow-up'), ['Ours'], "the project's recipe wins over your own, the page drawing it first");
+  assert.deepStrictEqual(marked('finish'), ['Shipped later']);
+  assert.deepStrictEqual(marked('execute'), [], 'an entry drawing no button is never primary');
+  assert.deepStrictEqual(entries.filter((entry) => entry.primary === true), [], 'the list it was given is left unmarked');
 });

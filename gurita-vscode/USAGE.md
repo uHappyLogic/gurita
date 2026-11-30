@@ -491,17 +491,32 @@ Title, as `--mission <path> <Short Title>. <note>`; an empty note starts the dis
 question alone, and Escape starts nothing. After a run removes a question the view keeps its
 place in the list.
 
-Every push button a mission window draws has one look: the theme's primary button colour, the
-one the recipe buttons carry, with a clearly visible 1px outline in the theme's contrast border
-colour, or its foreground colour where the theme sets none, so each button stands out against the
-page and its own fill alike. That covers the recipe buttons, the question card's
-**Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, every **See thinking**, and **First**, **Previous**, and **Next**, and in the Settings
-window its edit controls (**Add model**, **Add effort**,
-**Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
-again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
-dependencies, the completed tasks' **Open commit** links, and the small remove control on each
-model and effort chip under **Models and efforts** keep their own unfilled look, and each harness's
-toggle under **Harnesses** is drawn as a switch, no push button.
+Push buttons have a hierarchy of three ranks: primary, secondary, and destructive. Every one is
+drawn with a clearly visible 1px outline in the theme's contrast border colour, or its foreground
+colour where the theme sets none, so each button stands out against the page and its own fill
+alike. On a mission page exactly one button is primary, drawn in the theme's primary button colour
+with its name in bold: the first recipe on the **Actions** list, in the page's list order (the
+shipped file's order, then the project's recipes, then your own), that declares the step the
+workflow diagram fills. With the shipped recipes that is **Review requirements** at first review
+round, **Approve picks and review again** at additional review round, **Derive tasks** at derive
+tasks, **Complete tasks** at execute tasks, and **Finish mission** at finish. No button is primary
+when no listed recipe declares the step, as at first review round once a First run is made, or
+when the diagram fills no block and the page lists every recipe. Every other push button that is
+not destructive is secondary, drawn in the theme's secondary button colour: the other recipe
+buttons, among them **Derive and complete tasks** at derive tasks, the recipes listed beside the
+step for an optional one, and every undeclared recipe; the question card's **Discuss** and
+**Answer**; every **Answer with this alternative**, the recommended one included; **New task**,
+**Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**; **Show
+goal** and **Hide goal**; **Show completed tasks** and **Hide completed tasks**, every **Remove
+pick**, and every **See thinking**; **First**, **Previous**, and **Next**; and in the Settings
+window, which has no primary button at all, **Add model**, **Add effort**, **Duplicate**,
+**Rename**, **Make default**, **Install** or **Install at another scope…**, **Update**, **Check
+again**, and **Write the guideline** or **Update the guideline**. The Settings window's
+destructive buttons, **Delete** and **Reset**, are styled apart: unfilled, their text and outline
+in the theme's error colour. A disabled button is drawn faded. The two pane headers, the links of
+a card's dependencies, the completed tasks' **Open commit** links, and the small `×` remove
+control on each model and effort chip under **Models and efforts** keep their own unfilled look,
+and each harness's toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
 The long ones, an answer, an issue description, and for the side-bar view's rows a goal, are

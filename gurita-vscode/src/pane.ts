@@ -262,6 +262,7 @@ import {
   Recipe,
   TASK_RUN_RECIPE,
   buttonRecipe,
+  markPrimary,
   ownRecipesFile,
   pageRecipes,
   projectRecipesFile,
@@ -1393,8 +1394,9 @@ function withAssignments(assignments: AssignmentPart | undefined): { assignments
  * `read`: the recipes `stageRecipes` keeps for that step, `questionsOpen` whether any question of
  * the mission is open and `firstRunMade` whether a `Starting-state:` commit stands for it, every
  * recipe when `step` is undefined, as `pageRecipes` lists them for a page holding its mission's path, each recipe's dropdown on the
- * variant `remembered` names for it, every variant with a line on a disabled harness left out. A
- * failed read is posted to the page as it stands.
+ * variant `remembered` names for it, every variant with a line on a disabled harness left out, and
+ * the one entry `markPrimary` picks for `step` marked primary. A failed read is posted to the page
+ * as it stands.
  */
 function missionRecipes(
   read: RecipeRead,
@@ -1407,7 +1409,7 @@ function missionRecipes(
     return read;
   }
   const listed = stageRecipes(read.recipes, step, questionsOpen, firstRunMade);
-  return { state: 'read', recipes: pageRecipes(listed, PAGE_PLACEHOLDERS, remembered, read.disabled) };
+  return { state: 'read', recipes: markPrimary(pageRecipes(listed, PAGE_PLACEHOLDERS, remembered, read.disabled), listed, step) };
 }
 
 /** The dropdown selections the project's `workspaceState` remembers, by mission path and recipe name. */
@@ -2935,10 +2937,13 @@ function nonce(): string {
  * the selected one underlined, with only the selected pane's content beneath them. It draws every
  * variant dropdown beside a button as its arrow alone, the selected name kept out of sight and
  * the opened list's options in the dropdown's colours, and the selected variant's name on its own
- * line beneath a button's name. Every push button, the `recipe`, `action`, and `control` classes
- * alike, takes one look in one shared rule: the theme's primary button colour, its hover colour,
- * and a 1px outline in the contrast border colour, else the foreground colour, so it stands out
- * against both the page and its own fill. The two pane headers and the dependency links keep looks
+ * line beneath a button's name. Push buttons, the `recipe`, `action`, and `control` classes
+ * alike, take three ranks. One shared rule draws every one secondary: the theme's secondary button
+ * colour, its hover colour, and a 1px outline in the contrast border colour, else the foreground
+ * colour, so it stands out against both the page and its own fill. A recipe button marked
+ * `primary`, the one button the step the diagram fills offers, takes the theme's primary button
+ * colour and its hover colour over that, its name in bold; an action marked `destructive`, the
+ * Settings window's Delete and Reset, is unfilled, its text and outline in the error colour. The two pane headers and the dependency links keep looks
  * of their own, as does each harness's toggle in the Settings window, a switch drawn as a rounded
  * track with a knob at its right on the button colour while on and at its left on the input colour
  * while off. A harness's row there is its main part, which wraps, with the toggle beside it at the
@@ -3048,8 +3053,12 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .stop-notice p, .stop-notice ul, .stop-notice pre { margin: 0.2em 0; }
   .stop-notice ul { padding-left: 1.2em; font-family: var(--vscode-editor-font-family); }
   .controls { display: flex; gap: 0.5em; margin-bottom: 0.5em; }
-  button.recipe, button.action, button.control { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 1px solid var(--vscode-contrastBorder, var(--vscode-foreground)); padding: 0.3em 0.9em; cursor: pointer; font: inherit; }
-  button.recipe:hover:not(:disabled), button.action:hover:not(:disabled), button.control:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+  button.recipe, button.action, button.control { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-contrastBorder, var(--vscode-foreground)); padding: 0.3em 0.9em; cursor: pointer; font: inherit; }
+  button.recipe:hover:not(:disabled), button.action:hover:not(:disabled), button.control:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+  button.recipe.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); font-weight: bold; }
+  button.recipe.primary:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+  button.action.destructive { background: none; color: var(--vscode-errorForeground); border-color: var(--vscode-errorForeground); }
+  button.action.destructive:hover:not(:disabled) { background: var(--vscode-inputValidation-errorBackground, var(--vscode-toolbar-hoverBackground)); }
   button.recipe:disabled, button.action:disabled, button.control:disabled { opacity: 0.5; cursor: default; }
   button.action { white-space: nowrap; }
   .settings { margin-top: 1em; }

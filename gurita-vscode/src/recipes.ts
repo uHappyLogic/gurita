@@ -729,9 +729,10 @@ export type PageEntry =
 
 /**
  * One entry of a mission page's recipe list, in the merged list's order: the recipe as its selected
- * variant draws it, the one its button shows and runs, with the dropdown of its variants.
+ * variant draws it, the one its button shows and runs, with the dropdown of its variants, and, set
+ * on the one entry `markPrimary` picks, its mark as the page's one primary button.
  */
-export type PageRecipe = PageEntry & PageChoices;
+export type PageRecipe = PageEntry & PageChoices & { primary?: true };
 
 /**
  * The page entry the variant `runs` of `recipe` draws, for a page holding values for `fillable`,
@@ -826,6 +827,33 @@ export function pageRecipes(
     });
   }
   return listed;
+}
+
+/** The order a mission page draws its recipe groups in: the shipped file's recipes, then the project's, then your own. */
+const PAGE_GROUP_ORDER: readonly RecipeGroup[] = ['shipped', 'project', 'own'];
+
+/**
+ * The page list `entries` with its one primary button marked: the first entry, in the order the
+ * page draws them (the shipped file's recipes, then the project's, then your own, each group in its
+ * given order), whose recipe in `recipes` declares `step`, the step the page's workflow diagram
+ * fills, and that draws a button, a runnable or task run entry. No entry is marked when no listed
+ * recipe declares `step`, or when `step` is undefined, the diagram filling no block. Every other
+ * entry is left as given, its button drawn secondary.
+ */
+export function markPrimary(entries: readonly PageRecipe[], recipes: readonly { name: string; stage?: WorkflowStep }[], step: WorkflowStep | undefined): PageRecipe[] {
+  const marked = entries.map((entry) => entry);
+  if (step === undefined) {
+    return marked;
+  }
+  const declaring = new Set(recipes.filter((recipe) => recipe.stage === step).map((recipe) => recipe.name));
+  for (const group of PAGE_GROUP_ORDER) {
+    const index = marked.findIndex((entry) => entry.group === group && entry.kind !== 'unknown' && declaring.has(entry.name));
+    if (index >= 0) {
+      marked[index] = { ...marked[index], primary: true };
+      return marked;
+    }
+  }
+  return marked;
 }
 
 /** The variant a page entry describes, its dropdown's selected one. */

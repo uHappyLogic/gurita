@@ -3867,8 +3867,8 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
     assert.deepStrictEqual(
       (page.recipes as { recipes: unknown[] }).recipes,
-      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0 }],
-      'the page filling execute tasks draws Complete tasks as the task run, with its description and no variant of its own to pick',
+      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0, primary: true }],
+      'the page filling execute tasks draws Complete tasks as the task run, with its description and no variant of its own to pick, marked as the one primary button',
     );
     const rows = [
       'Picked Task: claude fable xhigh by pick',
