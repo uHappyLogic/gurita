@@ -49,13 +49,14 @@ in either is a call to the plugin's open-question tool.
 Hold the one line the shared procedure's `lift` call prints, "`<option>` — `<rationale>`" —
 it is the commit body below.
 
-**Clean-stop-and-point:** if the shared procedure's `lift` call fails — the tool's `Error:`
+**Clean stop:** if the shared procedure's `lift` call fails — the tool's `Error:`
 line says no block has that id, or that the matched block carries no `<recommendation>`
 element — it stops without changing anything. Print the fixed line
 `Recommendation not recorded — the lift was refused.` first, then below it relay that
-`Error:` line to the user and point them to run `/recommend-all-open-questions` first (so the
-question gets an embedded recommendation), or to record a literal answer via
-`/answer-open-question <Short Title>. <answer text>`. Commit nothing — go no further.
+`Error:` line to the user and, when the block carries no `<recommendation>` element, state
+what must change: the question must carry an embedded recommendation before one can be
+recorded as its answer. Name no skill, no invocation, no shell command, and no re-run.
+Commit nothing — go no further.
 
 ### 3. Commit the recommendation answer
 

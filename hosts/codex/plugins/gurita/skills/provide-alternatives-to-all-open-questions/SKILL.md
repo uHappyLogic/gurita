@@ -344,8 +344,9 @@ Short Title with the reason it was skipped on (the second reason where a repair 
 per line. This survives the terse-reporting rule because nothing else records it: the
 per-question commits and the annotated `open_questions.xml` show only the questions that *were*
 annotated, so a question left without alternatives is git-absent and the console must carry it —
-and until it is annotated, the recommendation pass stops on it. Re-running this skill retries
-exactly those blocks, since they still lack an `<alternative>` element.
+and until it is annotated, the recommendation pass stops on it. The advisory names no skill, no
+invocation, no shell command, and no re-run: each listed block still lacks an `<alternative>`
+element, so it stays this pass's to annotate.
 
 A question that **was** annotated gets **no console mention at all**, however its return reached
 the document: whether it arrived clean, whether the tool discarded surrounding text from it, or

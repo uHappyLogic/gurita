@@ -71,12 +71,14 @@ answer text.
 **Guard — clean stop, change nothing.** If the call fails, stop without editing anything and
 report why: the fixed line `Alternative not recorded — the lift was refused.` first, then
 below it the tool's `Error:` line quoted verbatim, which names the failed lookup:
-- no block's `id` matches `<Short Title>` — the line lists the ids the document holds, so the
-  user can retry;
-- the matched block carries **no** `<alternative>` elements at all — the
-  `/recommend-all-open-questions` sweep never annotated it; point the user at that sweep first;
+- no block's `id` matches `<Short Title>` — the line lists the ids the document holds;
+- the matched block carries **no** `<alternative>` elements at all — state below the line what
+  must change: the question must carry alternatives before one of them can be recorded as its
+  answer;
 - the block has alternatives but none whose `id` matches `<Alternative Id>` — the line lists
-  that block's alternative ids, so the user can retry.
+  that block's alternative ids.
+
+Name no skill, no invocation, no shell command, and no re-run.
 
 ### 3. Record the answer via the shared hand-answer procedure
 

@@ -330,10 +330,11 @@ Two stops replace the status line, each opening with its own fixed line:
 
 - **Dirty start** — the call printed `dirty before start`: print the fixed line
   `Sweep stopped — the mission files already held changes.` first, then below it the
-  porcelain lines the call printed beneath its marker verbatim, and the remedy — commit or
-  discard those changes, then re-run this skill. The run recorded nothing.
+  porcelain lines the call printed beneath its marker verbatim, and the remedy, stated as what
+  must change and naming no skill, invocation, shell command, or re-run: the listed changes
+  must be committed or discarded. The run recorded nothing.
 - **Stopped at a question** — the call printed `stopped at`, a tab, and a Short Title: print
   the fixed line `Sweep stopped — an answer could not be recorded.` first, then below it that
   Short Title paired with the `Error:` line printed beside it, quoted verbatim. Every answer
   before it is committed; whatever this question left uncommitted in the two files stays as it
-  is, and the next run's guard stops on it until it is committed or discarded.
+  is, and the stranded-fold guard stops on it until it is committed or discarded.

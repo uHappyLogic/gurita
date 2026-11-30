@@ -76,8 +76,8 @@ It prints, in document order, the ids of the blocks carrying no `<alternative>` 
 prints **anything**, this pass cannot run: it picks only against a frozen alternative set, and
 a block without one has nothing to pick from. **Stop without changing anything**: print the
 fixed line `Recommendation pass stopped — some questions lack alternatives.` first, then below
-it the ids the call listed, and point the user at `/provide-alternatives-to-all-open-questions`,
-which supplies those blocks' alternatives — a re-run of this skill afterwards picks for them.
+it the ids the call listed, stated as the blocks that must each carry an alternative set before
+any pick can be made. Name no skill, no invocation, no shell command, and no re-run.
 Only when this call prints nothing does the pass continue.
 
 **c. The ones without a recommendation.** Run
@@ -170,9 +170,8 @@ Two of the procedure's outcomes carry over into this pass as its own rules:
   rationale which option that decision closed and why. Only a block **no** option of which
   survives is **skipped**: give it no section in step 5's call, leave its block untouched,
   and note its Short Title with the decision that closed the set for the step-7 advisory,
-  where the remedy is named — the bare `strip` on that block followed by a run of
-  `/provide-alternatives-to-all-open-questions`, since only a fresh alternative set can give
-  it something to pick from. That is the one judged skip this pass has.
+  which says the block needs a fresh alternative set, since only one can give it something to
+  pick from. That is the one judged skip this pass has.
 
 ### 4. Render each pick as XML
 
@@ -347,12 +346,14 @@ Alongside whichever line is chosen, print only the blocks left un-annotated, one
 an advisory, together with any line step 5 told you to print verbatim:
 
 - A block step 3 **skipped** because no option of it survived a recorded decision: its Short
-  Title, the decision that closed its set, and the remedy — run the tool's bare `strip` on that
-  block, then `/provide-alternatives-to-all-open-questions` to enumerate a fresh set, then this
-  skill again; a bare re-run of this skill alone would only skip it again.
+  Title, the decision that closed its set, and the remedy, stated as what must change — the
+  block needs a fresh alternative set, since nothing is picked for it while its present set
+  stands.
 - A block step 6 **skipped** because the re-send refused it again: its Short Title, that second
-  `Error:` line verbatim, and the remedy — re-run this skill, which re-picks the block because
-  it still carries no `<recommendation>`.
+  `Error:` line verbatim, and the state it is left in — it still carries no `<recommendation>`,
+  so it stays this pass's to pick.
+
+Neither entry names a skill, an invocation, a shell command, or a re-run.
 
 This survives the terse-reporting rule because nothing else records it: the run's commits and
 the annotated `open_questions.xml` show only the blocks that *were* annotated, and the
