@@ -126,6 +126,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **Beside Update the install control reads `Install at another scope…`.** Claude Code's control beside **Update** reads that one fixed text, its ellipsis marking that VS Code's scope quick pick follows; its hover text names the free scopes as `drawInstall` does today, and the pick is unchanged. Where the control stands alone (no copy at any scope, or Antigravity and Codex) it still reads `Install`.
 
+- **A dimmed block stays editable, its controls at full strength.** In a dimmed models and efforts block only the model and effort values and the block's labels are dimmed; the **Remove**, **Add model**, and **Add effort** buttons are drawn at full strength and keep working, and the block's one line says why the harness cannot run.
+
 ### The status area
 
 - **The answered line is read from the run's answer commits.** The extension notes the repository's HEAD when a run starts and, once it ends, reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, as it already reads `Task-completion:` subjects from `git log`. The Short Title is the rest of the subject; the short form of the answer is the alternative id that opens the body before its ` — ` for the first two, and for a typed answer the opening of the free-text body, cut to its first sentence or a fixed length. The question document is not compared before and after the run, and the plugin's answer skills write no new record.
