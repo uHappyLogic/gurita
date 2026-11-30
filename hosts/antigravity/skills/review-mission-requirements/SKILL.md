@@ -79,7 +79,7 @@ python3 ~/.gemini/config/plugins/gurita/tools/missions.py missions --mission <MI
 
 It prints one tab-separated line per mission whose scope overlaps this one's, live or finished: its state, its finish date (`-` while live), its path, and its title, every live line and the ten most recently finished. Read it as context for the inventory, not as a fifth thing to reconcile: only where you judge a listed mission's line to bear on a gap or on a pair of decisions, read that mission more deeply, its finish summary through `python3 ~/.gemini/config/plugins/gurita/tools/missions.py summary <path>` or its recorded decisions through `python3 ~/.gemini/config/plugins/gurita/tools/missions.py show <path>`, `<path>` the mission path exactly as the overview printed it, each written out in full the same way; a line that bears on nothing gets no deeper read.
 
-**Any of these missions-tool calls that fails** — any non-zero exit, whatever its `Error:` line says — is one condition: **stop the pass here**, before any prune, dedup, new block, or note deletion. Report the fixed line `Review stopped — the missions record could not be read.` first, then below it the call's `Error:` line from stderr, verbatim. Make no commit, and print neither the still-open list nor the convergence verdict: that is the whole report, and the run ends there.
+**Any of these missions-tool calls that fails** — any non-zero exit, whatever its `Error:` line says — is one condition: **stop the pass here**, before any prune, dedup, new block, or note deletion. Report the fixed line `Review stopped — the missions record could not be read.` first, then below it the call's `Error:` line from stderr, verbatim. Make no commit, and print no still-open list: that is the whole report, and the run ends there.
 
 ### 2. Reconcile the existing question set
 
@@ -156,7 +156,7 @@ Read and follow the shared commit procedure at `~/.gemini/config/plugins/gurita/
 
 The commit tool runs the dirty-own-path guard, the path-scoped staging, and the commit. Its guard covers this skill's no-op case: a pass that reconciled, pruned, and surfaced nothing and found no note to handle leaves both files unchanged, so the tool prints `Nothing committed — none of the paths changed.` and nothing is staged or committed; a pass that reshaped the question set or deleted a note commits that change.
 
-### 6. Report convergence
+### 6. Report what is still open
 
 Run
 
@@ -164,22 +164,15 @@ Run
 python3 ~/.gemini/config/plugins/gurita/tools/open_questions.py list <MISSION_DIR>
 ```
 
-It prints the Short Title of every `<open-question>` block still in the document, one per line in document order; empty output is a converged document. That print — not your recollection of the pass — is what the two items below are read from.
+It prints the Short Title of every `<open-question>` block still in the document, one per line in document order; empty output is a converged document. That print — not your recollection of the pass — is what the still-open list below is read from.
 
 On the success path, print exactly one fixed terse status line — `Requirements reviewed.` — carrying no identifier (no mission path, no count, no commit subject). Do **not** re-narrate what the pass reshaped: there is no "What changed this pass" summary (blocks pruned, repeats merged, new questions raised, notes deleted, "possibly resolved — confirm" flags) and no handoff pointer toward `/discuss-open-question` or `/answer-open-question`.
 
-Follow that terse line with only the two pieces of decision-critical state git never captures, so the user knows whether to loop again or move on:
+Follow that terse line with only the one piece of decision-critical state the user needs from the pass:
 
-- **What's still open** — the Short Titles `list` printed, one per line. No nudge pointer.
-- **Convergence** — `/derive-tasks` requires that **no `<open-question>` block remains**, which is exactly an empty `list`. So:
-  - If `list` printed anything → the requirements are **not** ready; the next loop step is to answer them, then re-run this skill.
-  - If it printed nothing → the requirements are **ready for `/derive-tasks`**, and the convergence verdict is exactly this one fixed line, printed as a whole line of its own and carrying no identifier:
+- **What's still open** — the Short Titles `list` printed, one per line, and nothing at all when it printed nothing. No nudge pointer.
 
-```
-Requirements converged — ready for task derivation.
-```
-
-Print that line whenever `list` printed nothing, on a pass that reshaped the requirements and on a no-op pass alike, and never when it printed anything.
+That list is the whole signal of convergence: the requirements have converged exactly when `list` printed nothing, and the report then ends on its status line with an empty still-open list beneath it. Print no convergence line and no verdict of any wording, on a converged pass and on one with questions still open alike, and name no next step on either: say neither what to do about the questions still open nor what converged requirements are ready for.
 
 **No-op pass.** When the step-5 commit tool prints `Nothing committed — none of the paths changed.` — this pass reconciled, pruned, and surfaced nothing and found no note, so both files are unchanged and nothing was committed — do **not** print `Requirements reviewed.` Instead print, in its place, this one fixed line:
 
@@ -187,4 +180,4 @@ Print that line whenever `list` printed nothing, on a pass that reshaped the req
 Requirements unchanged — the review found nothing to reshape.
 ```
 
-Still report the still-open list and convergence verdict above, below that line, since that state is unchanged but the user still needs it to decide the next loop step.
+Still report the still-open list above, below that line, since that state is unchanged but the user still needs it.

@@ -13,7 +13,6 @@ specify-mission-starting-state	no-op	Starting state unchanged — nothing commit
 specify-mission-starting-state	no-op	Starting state current — the ground has not moved since it was recorded.
 review-mission-requirements	success	Requirements reviewed.
 review-mission-requirements	no-op	Requirements unchanged — the review found nothing to reshape.
-review-mission-requirements	verdict	Requirements converged — ready for task derivation.
 review-mission-requirements	stop	Review stopped — the missions record could not be read.
 discuss-open-question	stop	Cannot discuss: no open question matches the title.
 answer-open-question,answer-open-question-with-recommendation,answer-open-question-with-alternative	success	Answer recorded.

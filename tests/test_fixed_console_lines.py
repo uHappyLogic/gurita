@@ -7,11 +7,11 @@ commas; the `## Fixed console lines` section of docs/skill-reference.md describe
 and points at it, and gurita-vscode/scripts/bundle.js writes the extension's bundled copy from it.
 A stop a shared procedure owns is one row under that procedure, and a success line several skills
 share is one row naming them all, so the check that no line repeats is also the check that no
-two conditions share a line. Besides each success, no-op, and stop line, the file lists the
-review's convergence verdict line, printed below its still-open list rather than as the first
-line. The lines are a contract a harness matches a headless run's final message against, so a
-skill file and its row change together or this test fails. The test only reads files, so it runs
-under both interpreters."""
+two conditions share a line. Every row is a success, no-op, or stop line; `verdict` stays among
+the kinds a row may carry only because the extension's bundle script and runner read it, and no
+row carries it. The lines are a contract a harness matches a headless run's final message
+against, so a skill file and its row change together or this test fails. The test only reads
+files, so it runs under both interpreters."""
 
 import re
 from pathlib import Path
