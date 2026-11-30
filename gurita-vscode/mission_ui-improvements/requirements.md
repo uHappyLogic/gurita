@@ -128,6 +128,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A First run counts as made once its starting-state line is done.** A `First run` counts as made once its first line, the starting state, ended on a success or no-op line, the one line the Approve chain does not also carry. One that stopped on that line leaves `First run` listed and is run again whole; one that stopped on any later line is gone from the list, its rest left to `Approve all standing recommendations and review again`, whose review, alternatives, and recommendation lines cover exactly what remained.
 
+- **A `Starting-state: <path>` commit is the evidence of a First run made, whoever made it.** The extension counts a First run as made once git holds a `Starting-state: <path>` commit for the mission, reachable from `HEAD`, read beside the `Requirements-review:` count in `src/workflow.ts`, by a `git log --grep` on the marker or by the first line of the bundled `missions.py since <path>`. Any such commit counts, whoever made it: a First run, another recipe or variant holding the starting-state line, or `specify-mission-starting-state` run by hand in a terminal. The extension and the runner record nothing new, and a starting-state line that committed nothing leaves `First run` listed to be run again whole.
+
 ### The Settings window
 
 - **Recipes stand in one flat alphabetical list.** Under **Variants** every recipe, whatever file or store it comes from, stands in one alphabetical list sorted case-insensitively, with no grouping by source. Each recipe's variants keep today's order: shipped, the project's, your own, stored, the Deleted entries last.
