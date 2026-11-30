@@ -72,5 +72,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **Alternatives drawn in full.** Every alternative on a question card stays drawn in full, stacked one beneath another as `drawCard` in `src/webview/page.ts` draws them today: its head line, its answer-with-alternative row, its text, and its advantages and drawbacks, with no fold control and so no open or closed state to keep across a run's repost. The section's quick readability comes only from the other entries' changes, the formatted advantages and drawbacks and the recommended alternative marked and listed first, and from spacing and separation drawn between the alternative blocks.
 
+- **Advantages and drawbacks colour-coded in one list.** Each alternative's advantages and drawbacks stay one list in the tool's order, every item keeping its `Advantage` or `Drawback` word as a bold label and coloured by its kind, the label or a left border drawn in one theme colour for advantages and another for drawbacks. Drawbacks take a warning or chart colour, never the error colour, so they do not read as faults; the kept word carries the kind for colour-blind readers and high-contrast themes, and the items are not regrouped.
+
 ## Out of Scope
 
