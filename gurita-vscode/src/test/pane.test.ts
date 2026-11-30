@@ -534,10 +534,20 @@ function send(message: unknown): void {
   target.receive(type === 'ready' ? { type: 'ready' } : message);
 }
 
-/** Waits until the window of `mission` has been posted a message of `type` beyond its first `from`, and returns it. */
-async function windowPosted(mission: string, type: string, from: number): Promise<Record<string, unknown>> {
+/**
+ * Waits until the window of `mission` has been posted a message of `type` beyond its first `from`,
+ * one `fits` holds for when given, and returns it. A wait on a run's end signal gives `fits`: the
+ * re-read an earlier end started posts its page whenever its read of git returns, before the end
+ * file is looked for or after, so the first page beyond `from` is not always the one awaited.
+ */
+async function windowPosted(
+  mission: string,
+  type: string,
+  from: number,
+  fits?: (message: Record<string, unknown>) => boolean,
+): Promise<Record<string, unknown>> {
   for (let attempt = 0; attempt < 400; attempt++) {
-    const found = windowOf.get(mission)?.posts.slice(from).find((message) => message.type === type);
+    const found = windowOf.get(mission)?.posts.slice(from).find((message) => message.type === type && (fits === undefined || fits(message)));
     if (found !== undefined) {
       return found;
     }
@@ -2801,11 +2811,13 @@ test("a run is shown ended on its page the moment its end file stands, the termi
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
     type Posted = { mission: { step?: string }; running: string[]; runs: { mission: string }[] };
     await pageAfter({ type: 'refresh' }, SIGNALLED);
-    const next = async (act: () => void): Promise<Posted> => {
+    const next = async (act: () => void, fits?: (page: Posted) => boolean): Promise<Posted> => {
       const at = openWindow(SIGNALLED).posts.length;
       act();
-      return (await windowPosted(SIGNALLED, 'page', at)) as unknown as Posted;
+      return (await windowPosted(SIGNALLED, 'page', at, fits && ((message) => fits(message as unknown as Posted)))) as unknown as Posted;
     };
+    // The page a run's end signal posts, told from one an earlier end's re-read posts while the run still goes.
+    const released = (page: Posted) => !page.running.includes(SIGNALLED);
     const closeTerminal = (terminal: StubTerminal) => {
       for (const listener of [...closeListeners]) {
         listener(terminal);
@@ -2823,7 +2835,7 @@ test("a run is shown ended on its page the moment its end file stands, the termi
     assert.deepStrictEqual(started.runs.filter((note) => note.mission === SIGNALLED).length, 1, 'its note is posted');
 
     // The runner writes its end file, finished, and waits for a keypress: the page shows the run ended at once.
-    const signalled = await next(() => fs.writeFileSync(first.endFile as string, '{"outcome": "finished", "line": null, "total": null, "skill": null}'));
+    const signalled = await next(() => fs.writeFileSync(first.endFile as string, '{"outcome": "finished", "line": null, "total": null, "skill": null}'), released);
     assert.ok(!signalled.running.includes(SIGNALLED), 'the mission is released at the signal, every action button enabled');
     assert.ok(!signalled.runs.some((note) => note.mission === SIGNALLED), "the run's note goes, so the status area's clock stops");
     assert.strictEqual(signalled.mission.step, 'first-review', 'the diagram stops pulsing and falls back to the step the review commit count decides');
@@ -2845,7 +2857,7 @@ test("a run is shown ended on its page the moment its end file stands, the termi
     // A second run ends at its signal, and a new run is started while its terminal still waits.
     await next(() => send({ type: 'runRecipe', mission: SIGNALLED, recipe: 'Review requirements', variant: 'default' }));
     const second = created[created.length - 1];
-    await next(() => fs.writeFileSync(second.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}'));
+    await next(() => fs.writeFileSync(second.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}'), released);
     assert.deepStrictEqual(runs.waitingMissions(), [SIGNALLED]);
     const at = openWindow(SIGNALLED).posts.length;
     send({ type: 'runRecipe', mission: SIGNALLED, recipe: 'Approve picks and review again', variant: 'default' });
@@ -3016,11 +3028,13 @@ test("what a mission's last run did is posted with every page and with the runni
     type Posted = { running: string[]; lastRuns: Report[] };
     const reportIn = (posted: { lastRuns?: Report[] }) => (posted.lastRuns ?? []).filter((report) => report.mission === REPORTED);
     await pageAfter({ type: 'refresh' }, REPORTED);
-    const next = async (act: () => void): Promise<Posted> => {
+    const next = async (act: () => void, fits?: (page: Posted) => boolean): Promise<Posted> => {
       const at = openWindow(REPORTED).posts.length;
       act();
-      return (await windowPosted(REPORTED, 'page', at)) as unknown as Posted;
+      return (await windowPosted(REPORTED, 'page', at, fits && ((message) => fits(message as unknown as Posted)))) as unknown as Posted;
     };
+    // The page a run's end signal posts, told from one an earlier end's re-read posts while the run still goes.
+    const released = (page: Posted) => !page.running.includes(REPORTED);
     const closeTerminal = (terminal: StubTerminal) => {
       for (const listener of [...closeListeners]) {
         listener(terminal);
@@ -3037,8 +3051,9 @@ test("what a mission's last run did is posted with every page and with the runni
     answer('Manual-answer: Data file format', 'Use CSV. JSON was set aside, since nothing reads it.');
 
     const at = openWindow(REPORTED).posts.length;
-    const ended = await next(() =>
-      fs.writeFileSync(terminal.endFile as string, JSON.stringify({ outcome: 'stopped', line: 2, total: 3, skill: 'provide-alternatives-to-all-open-questions' })),
+    const ended = await next(
+      () => fs.writeFileSync(terminal.endFile as string, JSON.stringify({ outcome: 'stopped', line: 2, total: 3, skill: 'provide-alternatives-to-all-open-questions' })),
+      released,
     );
     const expected: Report[] = [
       {
@@ -3068,7 +3083,7 @@ test("what a mission's last run did is posted with every page and with the runni
     const again = await next(() => send({ type: 'runRecipe', mission: REPORTED, recipe: 'Approve picks and review again', variant: 'default' }));
     assert.deepStrictEqual(reportIn(again), [], "the mission's next run clears it");
     const second = created[created.length - 1];
-    const finished = await next(() => fs.writeFileSync(second.endFile as string, JSON.stringify({ outcome: 'finished', line: null, total: null, skill: null })));
+    const finished = await next(() => fs.writeFileSync(second.endFile as string, JSON.stringify({ outcome: 'finished', line: null, total: null, skill: null })), released);
     assert.deepStrictEqual(reportIn(finished), [{ mission: REPORTED, outcome: 'finished', answered: [] }], 'a run that answered nothing reports none');
     closeTerminal(second);
   } finally {
