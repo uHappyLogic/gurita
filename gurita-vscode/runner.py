@@ -30,10 +30,27 @@ session, above its final one). The line read is the last whole line of the print
 outer whitespace, that is a success, no-op, or stop line of the bundled fixed-line file
 `bundled/fixed_lines.tsv` (one `kind<TAB>line` row per line of the plugin's fixed console line
 table); a verdict-kind line never counts, so the review's convergence line below its first
-line is passed over. The check makes the shell exit unless that line is a success or no-op
-line, and a print holding no such line stops the chain, its last non-blank line reported as
-the line read. Once the shell has exited the runner prints the line the run ended on and the
-recipe line it stopped at, then waits for a keypress before exiting. With
+line is passed over. A line whose print's line read is a success or no-op line lets the chain go
+on; any other has stopped, on a stop line or on a print holding no such line, an empty print
+included, whose last non-blank line is reported as the line read.
+
+A headless line that stopped is run once more, right away, exactly as the recipe wrote it, so in a
+fresh session and never by resuming the stopped one: the runner reads nothing of the line's
+harness, flags, or session and adds nothing to it. The retry stands inside the one composed script,
+as a second copy of the line's `tee` group and check step that runs only when the first check
+stopped: the script hands the first check the exit status its `tee` group ended with
+(`--first-run "$?"`), and that check, on a stopping print, records the line as retried and exits
+with status 75, on which alone the second copy runs, after one line printed to the terminal outside
+the `tee`, `Running step N of TOTAL once more, its first run having stopped: ` and the line's text
+as its marker shows it. A line an interrupt of the run's terminal ended, its `tee` group ending
+with status 130, is not run again: its first check records it as stopped and the shell exits, as a
+shell that ends on the interrupt itself ends the chain early. The second run's print is teed to the
+same run-local file, in place of the first's, and read the same way, and the chain goes on only when
+it ends on a success or no-op line; any other makes the shell exit, and no line is run a third
+time. Once the shell has exited the runner prints the line the run ended on and the
+recipe line it stopped at, and beneath them, for a line that stopped twice, `The line was run
+twice, its first run ending on: ` and the line its first run was read by, then waits for a
+keypress before exiting. With
 `--close-when-finished`, which the extension passes while its auto-close setting is on, a chain
 that ran all its lines exits after its report without waiting, while a chain that stopped or
 ended early still waits. With `--finished-file FILE`, which the extension passes when it runs a
@@ -346,6 +363,10 @@ END_MARK = "end"
 
 CONTINUE = "continue"
 STOP = "stop"
+# A chain line's first run that stopped and is run once more: the outcome its check records, and
+# the exit status by which that check tells the composed script to run the line's second copy.
+RETRY = "retry"
+RETRY_STATUS = 75
 
 TASK_LIST_NAME = "TASKS_TODO.md"
 TASK_HEADING = "## "
@@ -583,6 +604,13 @@ def step_marker(number: int, total: int, line: str, values: Optional[Dict[str, s
     return f"Step {number} of {total}: {show_session_values(line, values or {})}"
 
 
+def retry_marker(number: int, total: int, line: str, values: Optional[Dict[str, str]] = None) -> str:
+    """The line printed to the terminal before a chain's headless line that stopped runs once
+    more, the line's text shown as its step marker shows it."""
+    shown = show_session_values(line, values or {})
+    return f"Running step {number} of {total} once more, its first run having stopped: {shown}"
+
+
 def print_file(run_dir: str, number: int) -> str:
     """The run-local file a headless line's print is teed to."""
     return os.path.join(run_dir, f"out-{number}.txt")
@@ -598,7 +626,12 @@ def compose_script(
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
-    values in `values`, outside a headless line's `tee` group. With `checked` off the script is a
+    values in `values`, outside a headless line's `tee` group. A chain's headless line is followed
+    by its check step, handed the exit status the `tee` group ended with, and by a second copy of
+    the group and the check that runs only when that first check exits with `RETRY_STATUS`: the
+    line stopped, no interrupt having ended it, and is run once more as written, after its retry
+    marker, the second check ending the shell unless the line then ends on a success or no-op
+    line. No third copy stands, so no line is run a third time. With `checked` off the script is a
     task's session, whose print the runner reads itself once the session has ended: its line is
     teed as a headless line whatever its text, a headless retry's line naming no skill, no check
     step follows it, and the line's exit status, that of its `tee`, is recorded in the run-local
@@ -624,10 +657,18 @@ def compose_script(
             else:
                 parts.append(f"}} | command tee {output}")
             if checked:
-                parts.append(
+                checking = (
                     f"{check} --fixed-lines {shlex.quote(fixed_lines)} --output {output}"
-                    f" --verdicts {verdicts} --line {number} || exit 1"
+                    f" --verdicts {verdicts} --line {number}"
                 )
+                parts.append(f'{checking} --first-run "$?" || {{')
+                parts.append(f'[ "$?" -eq {RETRY_STATUS} ] || exit 1')
+                parts.append(f"printf '%s\\n' {shlex.quote(retry_marker(number, total, line, values))}")
+                parts.append("{")
+                parts.append(line)
+                parts.append(f"}} | command tee {output}")
+                parts.append(f"{checking} || exit 1")
+                parts.append("}")
             else:
                 parts.append(f"printf '%s\\n' \"$?\" >| {line_status}")
         else:
@@ -661,7 +702,9 @@ def read_verdicts(run_dir: str) -> List[Tuple[int, str, str]]:
 
 
 def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool]:
-    """The report the run ends on, and whether the chain ran to its end."""
+    """The report the run ends on, and whether the chain ran to its end. A line that stopped on
+    its second run is reported with the line its first run was read by beneath; a shell that
+    exited during a line's second run, after its first was recorded as retried, ended early."""
     total = len(lines)
     progress = read_progress(run_dir)
     records = read_verdicts(run_dir)
@@ -672,8 +715,12 @@ def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool
         return f"recipe line {number} of {total}: {lines[number - 1]}"
 
     if last and last[1] == STOP:
-        ended = read if read is not None else "(the line printed nothing)"
-        return [f"Chain stopped at {at(last[0])}", f"Run ended on: {ended}"], False
+        nothing = "(the line printed nothing)"
+        printed = [f"Chain stopped at {at(last[0])}", f"Run ended on: {read if read is not None else nothing}"]
+        first = records[-2] if len(records) > 1 else None
+        if first and first[0] == last[0] and first[1] == RETRY:
+            printed.append(f"The line was run twice, its first run ending on: {first[2] or nothing}")
+        return printed, False
     if progress == END_MARK:
         if last and last[0] == total:
             ended = read
@@ -840,8 +887,13 @@ def run_chain(lines: List[str], close_when_finished: bool = False, finished_file
     return 0 if finished else 1
 
 
-def run_check(fixed_lines: str, output: str, verdicts: str, number: int) -> int:
-    """The check step: record the verdict on one headless line's print; exit 1 to stop the chain."""
+def run_check(fixed_lines: str, output: str, verdicts: str, number: int, first_run: Optional[int] = None) -> int:
+    """The check step: record the verdict on one headless line's print; exit 1 to stop the chain.
+
+    With `first_run`, the exit status the `tee` group of the line's first run ended with, a
+    stopping print is recorded as retried and the step exits with `RETRY_STATUS`, on which the
+    composed script runs the line once more, unless that status says an interrupt ended the line,
+    which stops the chain as a line's second run does."""
     try:
         fixed = read_fixed_lines(fixed_lines)
     except RunnerError:
@@ -852,9 +904,15 @@ def run_check(fixed_lines: str, output: str, verdicts: str, number: int) -> int:
     except OSError:
         message = ""
     goes_on, line = verdict(message, fixed)
+    if goes_on:
+        outcome, status = CONTINUE, 0
+    elif first_run is None or first_run == INTERRUPTED_STATUS:
+        outcome, status = STOP, 1
+    else:
+        outcome, status = RETRY, RETRY_STATUS
     with open(verdicts, "a", encoding="utf-8") as handle:
-        handle.write(f"{number}\t{CONTINUE if goes_on else STOP}\t{line or ''}\n")
-    return 0 if goes_on else 1
+        handle.write(f"{number}\t{outcome}\t{line or ''}\n")
+    return status
 
 
 def is_task_separator(lines: List[str], index: int) -> bool:
@@ -2206,9 +2264,11 @@ def build_parser() -> argparse.ArgumentParser:
     chain = commands.add_parser(
         "chain",
         help="run the chain's lines, given one argument each after --",
-        description="Run the chain's lines in one shell session, stopping after a headless "
-        "line whose print's last success, no-op, or stop fixed line is not a success or no-op "
-        "line, or whose print holds none.",
+        description="Run the chain's lines in one shell session. A headless line whose print's "
+        "last success, no-op, or stop fixed line is not a success or no-op line, or whose print "
+        "holds none, has stopped: it is run once more as written, in a fresh session, unless an "
+        "interrupt ended it, and the chain stops when that second run stops too. No line is run "
+        "a third time.",
     )
     add_close_when_finished(chain, "the chain ran all its lines")
     chain.add_argument(
@@ -2222,12 +2282,22 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="the check step a chain's script runs after each headless line",
         description="Read the last success, no-op, or stop fixed line of one headless line's "
-        "print, record the verdict, and exit 1 unless the line is a success or no-op fixed line.",
+        "print, record the verdict, and exit 1 unless the line is a success or no-op fixed line. "
+        "With --first-run a stopping print exits 75 instead, the line recorded as retried, for "
+        "the chain's script to run it once more.",
     )
     check.add_argument("--fixed-lines", required=True, metavar="FILE")
     check.add_argument("--output", required=True, metavar="FILE")
     check.add_argument("--verdicts", required=True, metavar="FILE")
     check.add_argument("--line", required=True, type=int, metavar="N")
+    check.add_argument(
+        "--first-run",
+        type=int,
+        metavar="STATUS",
+        help="the print is that of the line's first run, whose tee group ended with exit status "
+        "STATUS: a stopping print exits 75 for the line to be run once more, or 1 when STATUS is "
+        "130, an interrupt having ended the line",
+    )
     loop = commands.add_parser(
         "loop",
         help="the task run: run the remaining tasks one at a time, each under its handed "
@@ -2417,7 +2487,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.result_file,
                 args.close_when_finished,
             )
-        return run_check(args.fixed_lines, args.output, args.verdicts, args.line)
+        return run_check(args.fixed_lines, args.output, args.verdicts, args.line, args.first_run)
     except RunnerError as error:
         sys.stderr.write(f"Error: {error}\n")
         return 1

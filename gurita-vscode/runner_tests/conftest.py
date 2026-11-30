@@ -10,8 +10,11 @@ one that would reopen its session stubbed too, and auto-assign's check of every 
 `runner.main` with the function that would start the assigning line's session stubbed, the only
 processes any of them starts being git, in a repository under
 `tmp_path`, for the commits the resume is judged by, `/bin/sh` running the notify program a
-resumed Codex session is given, as Codex would run it, with a sample payload, and `/bin/sh` running
-the composed script of a task session whose line is a `printf`, to show its `tee` keeping the print.
+resumed Codex session is given, as Codex would run it, with a sample payload, `/bin/sh` running
+the composed script of a task session whose line is a `printf`, to show its `tee` keeping the print,
+and, for the chain's retry, `/bin/sh` running a whole composed chain through `runner.main`, its
+headless line a stand-in `/bin/sh` script that prints what each of its runs is scripted to and its
+check steps this runner started as `runner.py check`.
 The runner's wall clock is replaced for every test by one that reads `timed_lines.FIXED_MOMENT`, so
 the moment a task's sessions hold as `GURITA_STARTED` and its session-file entry holds as `started`
 is known; a test of the task run's times replaces it with a clock of its own.

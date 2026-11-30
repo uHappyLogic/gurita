@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Retry A Stopped Chain Line Once
-
-In `gurita-vscode/runner.py`, run every headless chain line that stops, on a fixed stop line or on a print holding no fixed line, once more exactly as the recipe wrote it, in a fresh session and never by resuming the stopped one, the second run's print teed and checked as the first's and the chain going on only if it ends on a success or no-op line; this is the automatic retry draft entry 3 asks for. The retry stands inside the one composed chain script, as a second copy of the line's tee-and-check group run only when the first check fails, so `runner.py` never reads the line's harness, flags, or session, and no line is run a third time. Verified by a runner test under `gurita-vscode/runner_tests/` driving a line that stops once and then succeeds and one that stops twice, with both pytest runs passing and `gurita-vscode/USAGE.md` describing the retry.
-
----
-
 ## Gap-Check The Alternatives Pass In Chains
 
 After a checked `provide-alternatives-to-all-open-questions` chain line ends on a success or no-op line, have `runner.py`'s check step read the mission's `open_questions.xml` itself with the standard library, the path taken from the line's `--mission` argument, and count any `<open-question>` block holding no `<alternative>` as a failed check, so the line gets its one retry (draft entry 3). A gap still standing after the retry stops the chain exactly as a stop line does: the run reports `Chain stopped at recipe line N of M` with the questions still lacking alternatives as what the line ended on, no later line runs, the terminal waits for a keypress, and the runner exits 1; only this skill's line is gap-checked, in every recipe and on every harness, and nothing under `core/` or in `tests/fixed_console_lines.tsv` changes. Verified by runner tests covering a gap the retry closes, a gap left after it, and a pass leaving none on `Alternatives embedded.` and on a no-op line, with both pytest runs passing and `gurita-vscode/USAGE.md` following.

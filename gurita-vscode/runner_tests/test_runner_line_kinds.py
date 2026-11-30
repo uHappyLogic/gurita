@@ -63,9 +63,11 @@ def test_only_headless_lines_get_a_tee_and_a_check_step(runner, tmp_path):
         'claude "/gurita:complete-all-tasks --mission "$GURITA_PATH""; # interactive',
     ]
     script = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv")
-    assert script.count("command tee") == 1
-    assert script.count(" check ") == 1
+    # The headless line's group stands twice, its second copy the one retry of a line that stopped.
+    assert script.count("command tee") == 2
+    assert script.count(" check ") == 2
+    assert all("--line 2" in row for row in script.splitlines() if " check " in row)
     assert "--line 2 || exit 1" in script
-    for line in lines:
-        assert line in script.splitlines()
+    rows = script.splitlines()
+    assert [rows.count(line) for line in lines] == [1, 2, 1]
 

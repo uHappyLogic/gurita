@@ -702,7 +702,8 @@ process of its own in a terminal of its own:
   run is started, with `--finished-file` naming `finished` in a directory of the extension's own,
   made afresh under the system's temporary directory with a name opening `gurita-chain-`. The
   runner writes that file once both lines finished (see The finished file below). A chain that
-  stopped, its sweep or its derive ending on a stop line, writes none, and nothing follows it.
+  stopped, its sweep or its derive having stopped on its second run too (see A headless line that
+  stopped below), writes none, and nothing follows it.
 - **The Auto-assign step.** As soon as the file stands, whether or not the chain's terminal still
   waits for a keypress, the extension reads the mission's remaining tasks afresh from its
   `TASKS_TODO.md`, as the chain left them, and starts Auto-assign's run on them exactly as the
@@ -1922,8 +1923,10 @@ Each line is one of three kinds, read from its text:
   line of its print that is a success, no-op, or stop line of the plugin's fixed console lines
   is a success or no-op line. The whole print is read because a host may print several messages
   for one line (an interim one each time the skill's background agents wake its session), and
-  lines of the verdict kind, such as the review's convergence line, never count. A print holding
-  no success, no-op, or stop line stops the chain.
+  lines of the verdict kind, such as the review's convergence line, never count. A line that
+  ended on a stop line, or whose print holds no success, no-op, or stop line, has stopped: it is
+  run once more by itself, exactly as written, and the chain stops only when that second run
+  stops too (see A headless line that stopped below).
 - **Interactive** when it ends in a `# interactive` comment: it runs in the terminal as written.
 - **A shell step** otherwise: it runs as written.
 
@@ -1972,6 +1975,46 @@ The runner can also be run by hand outside the editor, from the installed extens
 directory, which holds it beside `bundled/` (for VS Code,
 `~/.vscode/extensions/busyminds.gurita-vscode-<version>/`); `python3 runner.py --help` lists its `chain` command, its `loop`
 command, the task run, and its `assign` command, auto-assign's check, and their arguments.
+
+### A headless line that stopped
+
+A chain's headless line has stopped when its print's last success, no-op, or stop line is a stop
+line, or when its print holds none of the three, an empty print included, such as a session that
+died before its message. The runner runs such a line once more by itself, right away: exactly as
+the recipe wrote it, so in a fresh session of its own, never by resuming the stopped one. It reads
+nothing of the line's harness, flags, or session and adds nothing to it; the second run is a
+second copy of the line, with its output check, inside the chain's one script, reached only when
+the first check found the line stopped. Before it the terminal shows one line naming the step
+and the line's text as the step's marker shows it:
+
+```
+Running step 2 of 4 once more, its first run having stopped: claude -p ...
+```
+
+The second run's print is read exactly as the first's was, by itself, nothing of the first run's
+print counting for it. When it ends on a success or no-op line the chain goes on to its next line
+as if the line had never stopped. When it stops too, on a stop line or on a print holding none,
+the chain stops there and no later line runs: no line is ever run a third time. The report then
+names both runs, the line the run ended on being the second run's:
+
+```
+Chain stopped at recipe line 2 of 4: claude -p ...
+Run ended on: <the line the second run was read by>
+The line was run twice, its first run ending on: <the line the first run was read by>
+```
+
+A run that printed nothing is reported as `(the line printed nothing)`. A chain that stopped this
+way is a stopped chain like any other: its terminal waits for a keypress, it writes no finished
+file, and nothing that would follow it is started.
+
+A line you interrupt yourself (Ctrl+C in the run's terminal) is not run again. Where the shell
+goes on after the interrupt, as bash and `/bin/sh` do, the runner tells the interrupt by the exit
+status the line's `tee` ended with (130) and stops the chain at that line; where the shell itself
+ends on it, as zsh does, the chain is reported as ended early at that line. An interrupt during a
+line's second run ends the chain there too, reported as stopped or as ended early as the shell
+has it, and no later line runs. Only a chain's headless lines are retried this way:
+an interactive line and a shell step run once, and the task run retries a task's session by its
+own rule (see The task run below).
 
 ### The task run
 
