@@ -78,5 +78,9 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A window opens for a mission the extension's own defining run made, as soon as it appears.** Only a mission made by one of the extension's two defining runs, a **New mission** conversation or a **Define mission** run, opens a window by itself, each run noting the live missions when it starts as a **Define mission** run alone does today. The window opens on the first full re-read, made while that run's terminal is still open, that lists a live mission the run did not find when it started; the file and git watchers already prompt that re-read when `requirements.md` appears or the definition commit lands. A mission made in a terminal outside the extension, or arriving with a pull or a branch switch, never opens a window by itself.
 
+### The runner's retry and gap check
+
+- **A stopped chain line is run again in a fresh session.** Every headless chain line that stops, on a fixed stop line or on a print holding no fixed line, is run once more exactly as the recipe wrote it, in a fresh session, never by resuming the stopped one. The second run's print is teed and checked as the first's was, and the chain goes on only if it ends on a success or no-op line. The retry can stand inside the one composed chain script, as a second copy of the line's tee-and-check group run only when the first check fails, so `runner.py` never reads the line's harness, flags, or session.
+
 ## Out of Scope
 
