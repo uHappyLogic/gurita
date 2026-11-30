@@ -82,6 +82,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A mission row's icon carries its state and its description a short step name.** The icon carries the state alone: the steady mission icon while idle, `loading~spin` while the run goes as today, and a distinct icon of its own, such as `bell-dot`, optionally coloured, while the mission waits on the user. The description keeps the step as text under a shortened name out of a compact `STEP_NAMES` (such as `Review`, `Review 2+`, `Derive`, `Execute`, `Finish`), followed by the two counts in a compact form, such as `Derive · 3 Q · 2 T`.
 
+- **A mission-starting row's description shows model and effort only.** The description shows only the selected variant's model and effort, such as `fable · xhigh` or `sonnet · medium`, and drops the harness; a variant whose lines carry no model or effort is still described by its name. The hover text gains a line naming the harness, model, and effort in full above the variant's lines, the **Choose Variant** QuickPick keeps the full three-value form, and the bootstrap offer row takes the same form.
+
 ### The runner's retry and gap check
 
 - **A stopped chain line is run again in a fresh session.** Every headless chain line that stops, on a fixed stop line or on a print holding no fixed line, is run once more exactly as the recipe wrote it, in a fresh session, never by resuming the stopped one. The second run's print is teed and checked as the first's was, and the chain goes on only if it ends on a success or no-op line. The retry can stand inside the one composed chain script, as a second copy of the line's tee-and-check group run only when the first check fails, so `runner.py` never reads the line's harness, flags, or session.
