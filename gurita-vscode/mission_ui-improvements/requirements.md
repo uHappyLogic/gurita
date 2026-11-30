@@ -92,5 +92,9 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A defined mission shows the directory it will hold.** A mission that is defined and not yet started shows the directory its `mission_<slug>/` stands in, worded as a future hold, for example `Will hold gurita-vscode/ once started`, in a wording and look apart from the hold in force a started mission shows, for example `Holds gurita-vscode/`. The statement switches when `missions.py live` first reads the mission `started`.
 
+### The actions and their buttons
+
+- **Each action button reads a short outcome verb phrase.** The six buttons, in today's order from `First run` to `Finish mission`, read `Review requirements`, `Approve picks and review again`, `Derive tasks`, `Derive and complete tasks`, `Complete tasks`, and `Finish mission`: each a verb phrase of two to four words naming what the run produces, in the plugin's own vocabulary, a task being completed, as in `complete-task` and its `Task-completion:` commit, rather than executed. The chain's full sequence, the starting-state exploration, the recording of standing recommendations before deriving, and the auto-assign step move into the note beside the button.
+
 ## Out of Scope
 
