@@ -648,6 +648,36 @@
   </open-question>
   <open-question id="Variants filter result">
     <question>The Settings window of Gurita for VS Code is to get a filter box over Variants, filtering by recipe name, harness, or model, in a list whose recipes are collapsed by default. When the typed text matches the harness or model of some variants of a recipe, what does the list show: only the matching variants, or every variant of a recipe holding a match, and are the recipes shown expanded while the filter holds text?</question>
+    <alternative id="Matching variants expanded">
+      While the filter holds text, a recipe whose name matches is listed with all its variants, and a recipe matched only through the harness or model of some of its variants (any of a variant&apos;s lines counting) is listed with those variants alone; every listed recipe is drawn expanded, recipes with no match are hidden, and clearing the box returns every recipe to the collapse state it held before the text was typed.
+      <advantage>The shortest list that answers the search directly: typing a model such as `opus` shows exactly the variant cards that run it, ready to edit, with no further click.</advantage>
+      <drawback>A recipe looks as if it held fewer variants than it does, its default and its hiding records (which carry no lines and never match) can vanish from view, so Duplicate, Make default, or Reset is done without sight of the variant&apos;s siblings.</drawback>
+    </alternative>
+    <alternative id="Whole recipes expanded, matches marked">
+      While the filter holds text, every recipe holding a match, by its name or by the harness or model of any variant&apos;s line, is listed expanded with all its variants and hiding records, the variants that match marked apart (and, within them, the matching lines); recipes with no match are hidden, and clearing the box returns the recipes to their earlier collapse state.
+      <advantage>Each recipe keeps its whole shape under the filter, default and all, so nothing appears missing and an edit is made with the recipe&apos;s other variants in view, while the marking still points at what matched.</advantage>
+      <drawback>A common harness or model (Claude Code, `sonnet`) matches nearly every recipe, so the expanded list is about as long as the unfiltered one and the filter narrows little; the marking needs styles of its own in the `pane.ts` stylesheet and tests of its own.</drawback>
+    </alternative>
+    <alternative id="Matching variants, collapse kept">
+      While the filter holds text, recipes with no match are hidden, and each remaining recipe keeps its collapse state (collapsed by default), its heading saying how many of its variants match; expanding a recipe matched by harness or model shows only its matching variants, one matched by name all of them.
+      <advantage>The filtered list stays a compact overview of which recipes hold a match and how many, and the filter never overrides the collapse the window and the user have set.</advantage>
+      <drawback>Every search costs a click per recipe before any variant card is seen, so a search for one model&apos;s variants across many recipes means opening each in turn; the heading needs a count line it has nowhere today.</drawback>
+    </alternative>
+    <alternative id="Recipes only narrowed">
+      The filter only hides the recipes holding no match, by name, harness, or model; every remaining recipe keeps its collapse state and, when expanded, shows all its variants and hiding records unmarked, exactly as without the filter.
+      <advantage>The simplest rule to build, test, and document in `USAGE.md`: the filter decides which recipes stand and nothing else, the list&apos;s shape and the collapse behaviour staying as the unfiltered window draws them.</advantage>
+      <drawback>A harness or model match gives no hint of which variant matched: the user must expand the recipe and scan its cards and their lines, so a filter by harness or model finds little beyond what a filter by recipe name already does.</drawback>
+    </alternative>
+    <alternative id="Matches open, others folded">
+      While the filter holds text, every recipe holding a match is drawn expanded; one matched by name shows all its variants, and one matched only by harness or model shows its matching variants in full with the rest of its variants and its hiding records folded beneath them under one line such as `3 other variants`, which opens on a click; clearing the box restores the earlier collapse state.
+      <advantage>The search shows its matches at once while each recipe still says that it holds more, so the default and the siblings are one click away rather than hidden or crowding the list.</advantage>
+      <drawback>It adds a third fold state inside a recipe, beside the recipe&apos;s own collapse, with its own control, wording, focus handling, and tests in a window the draft already calls a mess to find things in.</drawback>
+    </alternative>
+    <alternative id="Expand only variant matches">
+      The match&apos;s place decides the drawing while the filter holds text: a recipe matched by its name stays in its collapse state (collapsed by default) and shows all its variants when opened, while a recipe matched only by the harness or model of some variants is drawn expanded with those variants alone; recipes with no match are hidden, and clearing the box restores the earlier collapse state.
+      <advantage>Each kind of search gets the result it is for: a recipe-name search acts as navigation to a short list of headings, and a harness or model search lays out the matching cards without a click.</advantage>
+      <drawback>Two behaviours behind one box: the same list mixes collapsed and expanded recipes by a rule the user cannot see, and a text matching both a recipe&apos;s name and its variants needs a further precedence rule, which `USAGE.md` must spell out.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Install wording beside Update">
     <question>In the Settings window of Gurita for VS Code a harness row offers `Install` and `Update`, and Claude Code is offered `Install` beside `Update` while any of its three scopes holds no copy of the plugin, on a harness whose every check passes too. `Install` is to be worded for what it does when it stands beside `Update`. What does the control read there?</question>
