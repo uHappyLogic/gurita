@@ -57,7 +57,12 @@
 // whichever pane is shown, `Open questions (4)` and `Tasks (3 remaining)`, the count of the open
 // questions and of the remaining tasks as the page posted draws them, and a header whose document
 // could not be read its bare name, with only the selected pane's content
-// beneath them: the question view in Open questions, and in Tasks two parts, each under a heading of
+// beneath them: the question view in Open questions, and in Tasks first one line summing the
+// mission's progress, `3 of 11 done`, the completed tasks counted against the completed and the
+// remaining together, then ` · 1h 42m 0s spent`, the times of the completed tasks posted with one
+// added up in the task run's form, while at least one is, and ` · 1 untimed`, how many completed
+// tasks the sum leaves out, while some but not all are, the line drawn only while both the remaining
+// and the completed tasks were read, then two parts, each under a heading of
 // its own, first the remaining tasks, each remaining task's heading with its brief beneath it, the
 // brief drawn by the text renderer, all drawn from the parse the extension posts, beneath the part's
 // heading and above the tasks, while the extension posts what the mission's last Auto-assign run
@@ -90,8 +95,8 @@
 // of its own, so the button, starting no run, stays enabled while one is going. The remaining task
 // the extension posts as its task run's task in flight shows a live timer beside its title, the
 // time since the moment the run reached it, in the task run's form (`12m 34s`), ticking each second
-// while the page stays drawn and gone once a page posting none is drawn; every other remaining task
-// shows none. Beneath them stand
+// while the page stays drawn and gone once a page posting none is drawn, and its whole row is
+// highlighted, marked as the current one; every other remaining task shows neither. Beneath them stand
 // the completed tasks behind one Show completed tasks control beside their heading, hidden by
 // default, which shows them, newest first as the missions tool's `tasks <path> --with-body` prints
 // them and the extension posts them, each its title with the time it took beside it when the
@@ -544,6 +549,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SHOW_COMPLETED = 'Show completed tasks';
   const HIDE_COMPLETED = 'Hide completed tasks';
   const NO_COMPLETED_LINE = 'No task is completed.';
+  /** The parts of the Tasks pane's progress summary after their numbers: the tasks done of all, the time the timed ones took, and how many the time leaves out. */
+  const PROGRESS_DONE = 'done';
+  const PROGRESS_SPENT = 'spent';
+  const PROGRESS_UNTIMED = 'untimed';
   /** The name each harness a task runs under is shown by on its assignment line. */
   const HARNESS_NAMES: Record<CliHarness, string> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
   /** What stands between the harness, the model, and the effort on an assignment line, as the side-bar view's rows join them. */
@@ -1526,8 +1535,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The Tasks pane, in two parts, each under a heading of its own: first the remaining tasks, each
-   * in file order, its heading, the task in flight's with its live timer beside its title, beneath
+   * The Tasks pane, opening on the progress summary while one can be drawn, then in two parts, each
+   * under a heading of its own: first the remaining tasks, each
+   * in file order, its heading, the task in flight's row highlighted with its live timer beside its title, beneath
    * it its assignment line when one is posted for it and its
    * pick control beneath the line, and beneath them its brief, drawn by the text renderer, a task
    * with an empty brief its heading, assignment, and pick control alone; then the completed tasks behind one control beside their
@@ -1540,8 +1550,38 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const view = element('section', undefined, 'pane tasks');
     view.setAttribute('role', 'tabpanel');
     view.setAttribute('aria-label', 'Tasks');
+    const progress = drawProgress(mission);
+    if (progress !== undefined) {
+      view.append(progress);
+    }
     view.append(drawRemainingTasks(mission), drawCompletedTasks(mission));
     return view;
+  }
+
+  /**
+   * The line the Tasks pane opens on, summing the mission's progress: the completed tasks counted
+   * against the completed and the remaining together, such as `3 of 11 done`, then, while at least
+   * one completed task is posted with its time, those times added up in the task run's form with
+   * `spent`, and, while some completed tasks but not all are posted with one, how many the sum
+   * leaves out with `untimed`, the parts joined by ` · `. A mission whose completed tasks are not
+   * posted counts none. None while the remaining or the completed tasks could not be read, as no
+   * count would be true.
+   */
+  function drawProgress(mission: Mission): HTMLElement | undefined {
+    const completed = mission.completed ?? { state: 'read', tasks: [] };
+    if (mission.tasks.state !== 'read' || completed.state !== 'read') {
+      return undefined;
+    }
+    const done = completed.tasks.length;
+    const times = completed.tasks.map((task) => task.duration).filter(isMoment);
+    const parts = [`${done} of ${done + mission.tasks.remaining.length} ${PROGRESS_DONE}`];
+    if (times.length > 0) {
+      parts.push(`${shownDuration(times.reduce((sum, each) => sum + each, 0))} ${PROGRESS_SPENT}`);
+      if (times.length < done) {
+        parts.push(`${done - times.length} ${PROGRESS_UNTIMED}`);
+      }
+    }
+    return element('p', parts.join(VALUE_SEPARATOR), 'task-progress');
   }
 
   /**
@@ -1587,10 +1627,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
         if (thinking !== undefined) {
           below.push(thinking);
         }
-        const item = taskItem(task.title, task.brief, 'task', 'task-brief', ...below);
         const flying = mission.inFlight;
-        if (flying !== undefined && flying.title === task.title && isMoment(flying.started)) {
+        const inFlight = flying !== undefined && flying.title === task.title && isMoment(flying.started);
+        const item = taskItem(task.title, task.brief, inFlight ? 'task in-flight' : 'task', 'task-brief', ...below);
+        if (inFlight) {
           (item.children[0] as HTMLElement).append(liveTimer(flying.started));
+          item.setAttribute('aria-current', 'step');
         }
         list.append(item);
       });

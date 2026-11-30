@@ -2150,8 +2150,7 @@ test("the Tasks pane draws each remaining task's heading with its brief beneath 
   page.send(pageOf({ ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), tasks }));
   paneHeader(page, 'tasks').click();
   assert.strictEqual(shownPane(page), 'tasks');
-  const pane = page.root.all().find((each) => each.has('pane') && each.has('tasks')) as FakeElement;
-  const list = (pane.children[0] as FakeElement).children[1] as FakeElement;
+  const list = remainingPart(page).children[1] as FakeElement;
   assert.strictEqual(list.tagName, 'ol');
   const items = list.children as FakeElement[];
   assert.deepStrictEqual(
@@ -2211,7 +2210,7 @@ function assignedPage(remaining: unknown[], assignments?: unknown, running: stri
 
 /** The items of the Remaining tasks list drawn on the page, the Tasks pane shown. */
 function remainingItems(page: Page): FakeElement[] {
-  const part = tasksPane(page).children[0] as FakeElement;
+  const part = remainingPart(page);
   const list = part.children.find((each): each is FakeElement => each instanceof FakeElement && each.tagName === 'ol');
   assert.ok(list !== undefined, 'the remaining tasks are listed');
   return list.children as FakeElement[];
@@ -2319,7 +2318,7 @@ test('a task the extension posts no assignment for draws no line, and the failed
   page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2), { state: 'read', tasks: [ASSIGNED.tasks[1], ASSIGNED.tasks[0]] }));
   assert.deepStrictEqual(remainingItems(page).map(assignmentParts), [undefined, undefined], "an assignment naming another task's title draws no line");
   page.send(assignedPage(ASSIGNED_TASKS.slice(0, 2), { state: 'failed', cause: 'The variant store ~/.gurita/variants.json holds a "defaultAssignment" part that is not an object.' }));
-  const part = tasksPane(page).children[0] as FakeElement;
+  const part = remainingPart(page);
   const failure = part.children[1] as FakeElement;
   assert.ok(failure.has('notice') && failure.has('assignment-failure'), 'the failure stands beneath the heading, above the list');
   assert.deepStrictEqual(
@@ -2546,23 +2545,36 @@ function completedToggle(page: Page): FakeElement {
   return found[0];
 }
 
-/** The completed tasks' part of the Tasks pane. */
-function completedPart(page: Page): FakeElement {
-  return tasksPane(page).children[1] as FakeElement;
+/** The part of the Tasks pane of the class `name`, drawn once. */
+function taskPart(page: Page, name: string): FakeElement {
+  const found = tasksPane(page).children.filter((each): each is FakeElement => each instanceof FakeElement && each.has(name));
+  assert.strictEqual(found.length, 1, `the Tasks pane draws one ${name}`);
+  return found[0];
 }
 
-test('the Tasks pane holds two parts, the remaining tasks under their heading and beneath them the completed tasks behind one control, hidden by default, and no third pane', () => {
+/** The remaining tasks' part of the Tasks pane. */
+function remainingPart(page: Page): FakeElement {
+  return taskPart(page, 'remaining-tasks');
+}
+
+/** The completed tasks' part of the Tasks pane. */
+function completedPart(page: Page): FakeElement {
+  return taskPart(page, 'completed-tasks');
+}
+
+test('the Tasks pane opens on the progress summary, then holds two parts, the remaining tasks under their heading and beneath them the completed tasks behind one control, hidden by default, and no third pane', () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED));
   assert.deepStrictEqual(paneHeaders(page).map((each) => each.dataset.focus), ['pane-questions', 'pane-tasks'], 'the page keeps its two pane headers');
   paneHeader(page, 'tasks').click();
   const pane = tasksPane(page);
   assert.strictEqual(pane.getAttribute('aria-label'), 'Tasks');
-  const parts = pane.children as FakeElement[];
+  const [progress, ...parts] = pane.children as FakeElement[];
+  assert.deepStrictEqual([progress.tagName, progress.className], ['p', 'task-progress'], 'the progress summary opens the pane');
   assert.deepStrictEqual(
     parts.map((each) => each.className),
     ['task-part remaining-tasks', 'task-part completed-tasks'],
-    'the remaining tasks head the pane, the completed tasks beneath them',
+    'the remaining tasks beneath it, the completed tasks beneath them',
   );
   const remainingHeading = parts[0].children[0] as FakeElement;
   assert.deepStrictEqual([remainingHeading.tagName, remainingHeading.textContent], ['h3', 'Remaining tasks']);
@@ -4007,4 +4019,117 @@ test('a task in flight not among the remaining tasks or with a moment not in for
 test("a task's time carries its stylesheet rule", () => {
   const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
   assert.ok(selectors.includes('.task-title .task-time'), 'the stylesheet holds .task-title .task-time');
+});
+
+/** Alpha's page holding `remaining` remaining tasks, the completed tasks `completed` posted, left out when undefined, and the task in flight `inFlight`, left out when undefined. */
+function progressPage(remaining: number, completed: unknown, inFlight?: unknown): unknown {
+  return pageOf(
+    {
+      ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+      tasks: { state: 'read', remaining: Array.from({ length: remaining }, (_, index) => ({ title: `Task ${index + 1}`, brief: '' })) },
+      ...(completed === undefined ? {} : { completed }),
+      ...(inFlight === undefined ? {} : { inFlight }),
+    },
+    inFlight === undefined ? [] : [ALPHA],
+  );
+}
+
+/** The completed tasks read, one per entry of `durations`, each posted with that time or, when undefined, with none. */
+function completedOf(durations: (number | undefined)[]): unknown {
+  return {
+    state: 'read',
+    tasks: durations.map((duration, index) => ({
+      hash: `abc${index}`,
+      date: '2026-11-30',
+      mission: ALPHA,
+      title: `Done ${index + 1}`,
+      bar: '',
+      ...(duration === undefined ? {} : { duration }),
+    })),
+  };
+}
+
+/** The text of the progress summary the Tasks pane opens on, or undefined when it draws none. */
+function progressLine(page: Page): string | undefined {
+  const found = tasksPane(page).children.filter((each): each is FakeElement => each instanceof FakeElement && each.has('task-progress'));
+  assert.ok(found.length <= 1, 'the pane draws at most one summary');
+  if (found.length === 1) {
+    assert.strictEqual(tasksPane(page).children[0], found[0], 'the summary opens the pane');
+  }
+  return found[0]?.textContent;
+}
+
+test('the Tasks pane opens on the progress summary, the timed completed tasks summed and the untimed counted, the time and the count dropped as none or all are timed, and it follows every page posted', () => {
+  const page = loadPage();
+  page.send(progressPage(8, completedOf([3600, undefined, 2520])));
+  paneHeader(page, 'tasks').click();
+  for (const [remaining, completed, expected, why] of [
+    [8, completedOf([3600, undefined, 2520]), '3 of 11 done · 1h 42m 0s spent · 1 untimed', 'some timed: the sum of the timed and the count of the untimed'],
+    [3, completedOf([3600, undefined, undefined, 2520, -5]), '5 of 8 done · 1h 42m 0s spent · 3 untimed', 'a time not in form counts as untimed'],
+    [1, completedOf([754, 34]), '2 of 3 done · 13m 8s spent', 'every completed task timed: the count is dropped'],
+    [2, completedOf([undefined, -5]), '2 of 4 done', 'none timed: the time and the count are both dropped'],
+    [3, completedOf([]), '0 of 3 done', 'none completed: the time and the count are both dropped'],
+    [3, undefined, '0 of 3 done', 'no completed tasks posted counts none'],
+    [0, completedOf([60]), '1 of 1 done · 1m 0s spent', 'no task remaining'],
+    [0, completedOf([]), '0 of 0 done', 'no task at all'],
+  ] as [number, unknown, string, string][]) {
+    page.send(progressPage(remaining, completed));
+    assert.strictEqual(progressLine(page), expected, why);
+  }
+  completedToggle(page).click();
+  assert.strictEqual(progressLine(page), '0 of 0 done', 'showing the completed tasks leaves the summary as it stands');
+});
+
+test('the Tasks pane draws no progress summary while the remaining or the completed tasks could not be read', () => {
+  const page = loadPage();
+  page.send(progressPage(2, { state: 'failed', cause: 'fatal: not a git repository' }));
+  paneHeader(page, 'tasks').click();
+  assert.strictEqual(progressLine(page), undefined, 'the completed tasks unread');
+  page.send(
+    pageOf({
+      ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
+      tasks: { state: 'failed', notice: { file: 'lib/mission_alpha/TASKS_TODO.md', reason: 'missing' } },
+      completed: completedOf([60]),
+    }),
+  );
+  assert.strictEqual(progressLine(page), undefined, 'the remaining tasks unread');
+  page.send(progressPage(2, completedOf([60])));
+  assert.strictEqual(progressLine(page), '1 of 3 done · 1m 0s spent', 'drawn again once both are read');
+});
+
+/** The titles of the Remaining tasks rows drawn highlighted as the task in flight. */
+function highlightedRows(page: Page): string[] {
+  return remainingItems(page)
+    .filter((item) => item.has('in-flight'))
+    .map((item) => {
+      assert.strictEqual(item.getAttribute('aria-current'), 'step', 'the highlighted row is marked as the current one');
+      return (item.children[0] as FakeElement).textContent;
+    });
+}
+
+test('the remaining task posted in flight is highlighted as a row beside its timer, every other row and every completed task not, and the highlight goes once a page posting none is drawn', () => {
+  const page = loadScript('page.js', undefined, { now: () => 1764251405_000 });
+  page.send(inFlightPage({ title: 'Second Task', started: 1764251405 - 754 }));
+  paneHeader(page, 'tasks').click();
+  completedToggle(page).click();
+  assert.deepStrictEqual(highlightedRows(page), ['Second Task']);
+  const highlighted = remainingItems(page).find((item) => item.has('in-flight')) as FakeElement;
+  assert.strictEqual(highlighted.className, 'task in-flight');
+  assert.strictEqual(headingTime(highlighted), '12m 34s', 'the highlighted row keeps its timer');
+  for (const item of remainingItems(page).filter((each) => !each.has('in-flight'))) {
+    assert.strictEqual(item.getAttribute('aria-current'), undefined, 'no other row is marked current');
+  }
+  assert.ok(!completedPart(page).all().some((each) => each.has('in-flight')), 'no completed task is highlighted');
+  page.send(inFlightPage(undefined, []));
+  assert.deepStrictEqual(highlightedRows(page), [], "the run's end, a page posting no task in flight, highlights no row");
+  for (const inFlight of [{ title: 'Gone Task', started: 100 }, { title: 'First Task', started: -1 }, { title: 'First Task' }]) {
+    page.send(inFlightPage(inFlight));
+    assert.deepStrictEqual(highlightedRows(page), [], `${JSON.stringify(inFlight)} highlights no row, as it draws no timer`);
+  }
+});
+
+test('the progress summary and the highlighted row carry their stylesheet rules', () => {
+  const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
+  assert.ok(selectors.includes('.task-progress'), 'the stylesheet holds .task-progress');
+  assert.ok(selectors.includes('.task-list .task.in-flight'), 'the stylesheet holds .task-list .task.in-flight');
 });

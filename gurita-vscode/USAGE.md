@@ -319,8 +319,16 @@ workflow diagram under a heading of its own, **Workflow**, marking where it star
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
 and the recipe's one line of description to its right (see The recipes a page lists), beneath the shipped recipes' rows the four mission-wide actions, each on a row of its own in the same design, its button, its dropdown where it has one, and its note to its right: **Pause execution**, which has no dropdown (see Pausing the task run below), **New task** and **Ask in mission context**, each
 with its dropdown, and **Auto-assign**, which has none (see Auto-assign below), then the project's and your own recipes under their headings, and directly beneath the **Actions** list two panes behind one row of two headers, **Open questions**, holding the question view
-parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks in two parts, each
-under a heading of its own. The first, **Remaining tasks**, heads the pane and holds the remaining
+parsed from `open_questions.xml`, and **Tasks**, holding the mission's tasks. The pane opens on
+one line summing the mission's progress, such as `3 of 11 done · 1h 42m 0s spent · 1 untimed`:
+the completed tasks counted against the completed and the remaining together, then the times of
+the completed tasks whose commits record one (see Each task's time below) added up in the task
+run's form, then how many completed tasks that sum leaves out. When every completed task is
+timed, the untimed count is dropped, as in `2 of 3 done · 13m 8s spent`; when none is timed, or
+none is completed, both the time and the count are dropped and the line reads `3 of 11 done`. The
+line follows every read of the mission's facts, and it is not drawn while the task list or the
+completed tasks could not be read. Beneath it the tasks stand in two parts, each
+under a heading of its own. The first, **Remaining tasks**, holds the remaining
 tasks of `TASKS_TODO.md` in the list's order, each task's `##` heading with its brief, the
 section's text down to its `---` separator, beneath it, drawn by the text renderer the goal uses,
 described below, and between the two one line naming the harness, the model, and the effort the
@@ -329,9 +337,10 @@ remaining tasks' assignments and Picking a task's assignment below; a task whose
 shows its heading, that line, and its pick control alone). While the mission's task run goes, the
 task in flight, the one its session file last reported (see Each task's session below), shows a
 live timer beside its title, such as `12m 34s`, ticking each second from the moment the run
-reached the task, that entry's `started`; it is held in memory only while the run goes, never
-stored, and is gone once the run ends (see When a run ends below), and every other remaining task
-shows no time.
+reached the task, that entry's `started`, and its whole row is highlighted, set off by a coloured
+bar down its left edge on a tinted background; both are held in memory only while the run goes,
+never stored, and are gone once the run ends (see When a run ends below), and every other
+remaining task shows neither.
 Beneath it, **Completed
 tasks** holds the mission's completed tasks behind one **Show completed tasks** button beside its
 heading, hidden by default, which shows them and turns into **Hide completed tasks**, which hides

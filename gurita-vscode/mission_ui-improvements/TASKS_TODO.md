@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Summarize Progress In The Tasks Pane
-
-Open the Tasks pane on a progress summary that counts the completed tasks against all of them, sums the timed completed tasks, and names how many completed tasks it leaves out, such as `3 of 11 done · 1h 42m spent · 1 untimed` (draft entry 17). The untimed count is dropped when every completed task is timed, the time part and the count are both dropped when none is timed or none is completed, leaving `3 of 11 done`, and while a task run goes the task in flight is highlighted as a row, not only by its timer. Verified by page tests pinning each form of the line and the highlighted row, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Organize The Settings Window Sections
 
 In the Settings window, list every recipe under **Variants** in one flat alphabetical list sorted case-insensitively, whatever file or store it comes from and with no grouping by source, each recipe's variants keeping today's order (shipped, the project's, your own, stored, the Deleted entries last), so a recipe is found at once (draft entry 8). Every one of the six sections opens on a line saying what it holds, the three that have none today included, and the sections are set apart visually. Verified by settings page tests pinning the recipe order and each section's line, with `npm test` passing and `gurita-vscode/USAGE.md` following.

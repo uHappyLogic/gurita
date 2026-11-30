@@ -3113,7 +3113,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .pane-tabs button[aria-selected="true"] { border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
   .pane { padding-top: 0.6em; }
   .task-list { margin: 0; padding-left: 1.6em; }
+  .task-progress { margin: 0 0 0.8em; font-weight: 600; font-variant-numeric: tabular-nums; }
   .task-list .task { margin: 0 0 0.8em; }
+  .task-list .task.in-flight { padding: 0.3em 0.6em; border-left: 3px solid var(--vscode-progressBar-background); background: var(--vscode-list-inactiveSelectionBackground); border-radius: 2px; }
   .task-list .task-title { margin: 0; font-size: 1em; }
   .task-title .task-time { margin-left: 0.6em; font-weight: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
   .task-list .task-commit { margin: 0.2em 0; }
