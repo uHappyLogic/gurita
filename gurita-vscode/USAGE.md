@@ -86,7 +86,12 @@ The offer is gone once either file holds the heading: the bootstrap's commit, th
 ### The rows that start a mission
 
 **New mission** runs the `discuss-mission-goal` recipe and **Define mission** the
-`define-mission-goal` recipe. Both rows stand at the top of the tree in every state of the view:
+`define-mission-goal` recipe. A **New mission** run is a conversation that defines the mission
+itself: it proposes a refined goal and a placement, asks you to approve the pair, and on your
+approval invokes `define-mission-goal` in that same session, so no **Define mission** run has to
+follow it. Declining defines nothing, and so does a headless variant of the recipe, whose run ends
+once the two proposals are printed. **Define mission** defines a mission straight from the goal
+and scope you type. Both rows stand at the top of the tree in every state of the view:
 before the first read settles, with no mission live, while the live missions cannot be read, and
 above the mission rows.
 
@@ -107,6 +112,10 @@ above the mission rows.
   of the mission the run defined, the one that re-read lists beyond the missions live when the run
   started, opens by itself, as a click on its new row would open it. A run that defined no mission
   opens nothing, and so does a re-read that fails.
+- A **New mission** run opens no window by itself, also when its conversation defined a mission:
+  the automatic opening is a **Define mission** run's alone. The mission's row appears through the
+  re-reads made anyway, the one that follows the burst of file changes the definition makes or
+  the one made once the run's terminal closes, and a click on that row opens its window.
 - An inline icon action on the row, **Choose Variant**, also offered in the row's context menu,
   opens a QuickPick of the recipe's variants, each by its name with its harness, model, and effort
   beside it and the one selected marked. Picking one changes the remembered selection, kept once
@@ -231,7 +240,9 @@ with its title and described by its path, and opens the picked one's window, or 
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
 is no other entry point: there is no status bar item or keybinding, and the one window that opens
-by itself is the window of the mission a **Define mission** run defined, once its terminal closes. The windows survive a
+by itself is the window of the mission a **Define mission** run defined, once its terminal closes;
+the mission a **New mission** conversation defines on approval gets its row through the next
+re-read and its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
 and tab position it held, its page redrawn from a fresh read of the live missions and its
 question view where you left it, and a window that comes back for a mission whose window is
