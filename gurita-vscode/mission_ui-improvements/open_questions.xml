@@ -180,6 +180,51 @@
   </open-question>
   <open-question id="Held directory display place">
     <question>A mission of Gurita holds its scope, the directory its `mission_&lt;slug&gt;/` directory stands in, from the time it is started until it is finished, against every other mission whose scope equals, contains, or lies under it. Gurita for VS Code is to make a mission say which directory it holds; today a mission page only shows a notice while another started mission holds its scope, and the mission&apos;s own path stands in its side-bar row&apos;s hover text. Where is the held directory stated: on the mission page, and in which part of it, on the side-bar row, or also by the plugin itself in what it prints or writes for a mission?</question>
+    <alternative id="Page title line only">
+      The mission page&apos;s introduction gains one always-shown line beneath the title, beside or under **Show goal**, naming the directory the mission holds (its scope, the directory its `mission_&lt;slug&gt;/` directory stands in, worded as the project root for a root-scoped mission), computed by the extension from the mission&apos;s path. The side-bar row keeps its hover text as it is, and nothing under `core/` changes.
+      <advantage>The hold is stated where the mission is worked on, on every load and whichever pane is shown, at the cost of one line in `pane.ts` and the page script and one passage of `USAGE.md`, with no plugin change, no rebuild of `hosts/`, and no new fixed line.</advantage>
+      <drawback>The side-bar view, where all missions stand together and overlapping scopes would be seen side by side, says nothing more than today&apos;s path in the hover text, and a person working outside the extension learns the hold from nothing but the path; what the line shows on a mission only defined depends on the sibling question on a held directory before start.</drawback>
+    </alternative>
+    <alternative id="Page title line and row hover">
+      The page&apos;s introduction gains the always-shown line naming the held directory beneath the title, and the side-bar row&apos;s hover text, which already carries the mission&apos;s title and path, gains a line naming the same directory. The row&apos;s label and description stay as they are, and nothing under `core/` changes.
+      <advantage>Both of the extension&apos;s surfaces that show a mission name its hold, the side bar without spending any of the row&apos;s width, which a side bar of normal width already cuts off, and the change stays inside the extension.</advantage>
+      <drawback>On the side bar the hold is seen only by hovering a row, one mission at a time, so overlapping scopes among the missions listed are still not seen at a glance; the line and the hover text are one more fact to keep in step in `missionRows.ts`, `pane.ts`, and `USAGE.md`.</drawback>
+    </alternative>
+    <alternative id="Page title line and row description">
+      The page&apos;s introduction gains the always-shown line naming the held directory, and the side-bar row&apos;s description also carries the directory, so every row shows its hold without hovering. Nothing under `core/` changes.
+      <advantage>Every live mission&apos;s hold is visible at a glance in the side bar, which is where two missions with overlapping scopes would stand next to each other.</advantage>
+      <drawback>The description already holds the step and both counts and is cut off at normal width, so adding a path makes it longer still; its viability depends on how the sibling question on the mission row&apos;s compact form settles what the description carries.</drawback>
+    </alternative>
+    <alternative id="Page notice beside hold notice">
+      The page states the held directory among its notices, beneath the run indicator where the notice that another started mission holds this mission&apos;s scope stands today, as a line of its own naming the directory this mission holds. The introduction and the side-bar row stay as they are, and nothing under `core/` changes.
+      <advantage>Both sides of a hold, the directory this mission holds and another mission holding this one&apos;s scope, stand together in one place, so the page explains the scope gate in one reading.</advantage>
+      <drawback>A standing fact of the mission is drawn among messages about what would stop a run, which dilutes them as warnings; where that line ends up depends on how the sibling questions on the notices and status area and on the status area&apos;s placement settle.</drawback>
+    </alternative>
+    <alternative id="Shown with the goal">
+      The held directory is stated in the introduction only while the goal is shown, as a line beneath the title drawn together with the `## Goal` section when **Show goal** is pressed and hidden again with **Hide goal**. The side-bar row and `core/` stay as they are.
+      <advantage>The page&apos;s top stays as compact as today, and the hold is read in the same reveal as the goal, the other fact describing what the mission is about.</advantage>
+      <drawback>The goal is hidden on every load, so the hold is hidden too unless the person thinks to open the goal, which falls short of the mission saying which directory it holds.</drawback>
+    </alternative>
+    <alternative id="Row hover text only">
+      Only the side-bar row&apos;s hover text changes, gaining a line naming the held directory beside the path it already carries; the mission page and `core/` stay as they are.
+      <advantage>The smallest change that states the hold in words, touching one string in `missionRows.ts` and one sentence of `USAGE.md`, with no page space spent.</advantage>
+      <drawback>The page, the surface on which a person works a mission and where the other-mission hold notice already speaks of holds, still says nothing of its own hold, and the hover text is found only by hovering.</drawback>
+    </alternative>
+    <alternative id="Missions tool prints the scope">
+      The page&apos;s introduction gains the always-shown line and the side-bar row&apos;s hover text a line naming the held directory, and the plugin&apos;s missions tool also states it: `missions.py live` prints each live mission&apos;s scope beside its path, state, and title, and the extension reads the directory from that output rather than computing it.
+      <advantage>The scope is defined once, in the plugin tool that already computes it for `gate`, and a person working in a terminal, without the extension, can list which directory every live mission holds.</advantage>
+      <drawback>It changes the output contract of a tool under `core/tools/`, with its tests at both Python versions, the `hosts/` rebuild, and the extension&apos;s parser of `live`, all for a fact that is the mission path&apos;s parent directory and that the extension can compute itself.</drawback>
+    </alternative>
+    <alternative id="Start report names the hold">
+      The page&apos;s introduction gains the always-shown line and the side-bar row&apos;s hover text a line naming the held directory, and the plugin&apos;s skills that start a mission by entering its first tasks, `derive-tasks` and `submit-task`, also name the directory the mission now holds in what they print when that run starts it.
+      <advantage>The person learns of the hold at the moment it begins, in the run that begins it, whether that run was started from the extension or from a terminal.</advantage>
+      <drawback>Each run prints one fixed status line, so naming a path in the start report means new or changed rows in `tests/fixed_console_lines.tsv`, which the extension&apos;s bundle copies and the runner reads, plus a `hosts/` rebuild, and the report is printed once and gone, saying nothing to someone who opens the mission later.</drawback>
+    </alternative>
+    <alternative id="Requirements state the scope">
+      The page&apos;s introduction gains the always-shown line and the side-bar row&apos;s hover text a line naming the held directory, and the plugin also writes the scope into the mission&apos;s `requirements.md`, as a sentence of its Relevant starting state written by `specify-mission-starting-state` naming the directory the mission holds once started.
+      <advantage>The mission&apos;s own document says which directory it holds, so anyone reading it in any editor or on a forge learns the hold without the extension or a tool.</advantage>
+      <drawback>The scope is today recorded nowhere but in the mission&apos;s path, so the sentence is a second record of a derived fact written by a skill under `core/`, with the `hosts/` rebuild that brings, and a mission whose starting state was specified before the change carries no such sentence.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Held directory before start">
     <question>Gurita for VS Code is to make a mission say which directory it holds. A mission holds its scope only once started, that is once tasks were entered in its task list; a mission that is only defined holds nothing yet. What does a mission that is defined and not yet started show: nothing, or the directory it will hold once started, worded apart from a hold in force?</question>
