@@ -214,15 +214,15 @@ test('a failed send is shown as one error notification carrying the cause the op
   const count = created.length;
   failOpen = { error: new Error('Command failed: open claude://code/new'), stderr: 'No application knows how to open URL claude://code/new?q=x.\n' };
   try {
-    await runs.startAction(context, '/project', 'mission_beta/', 'Execute tasks', ['claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive'], { path: 'mission_beta/' });
+    await runs.startAction(context, '/project', 'mission_beta/', 'Complete tasks', ['claude-desktop "/gurita:complete-all-tasks --mission <path>"; # interactive'], { path: 'mission_beta/' });
   } finally {
     failOpen = undefined;
   }
   assert.strictEqual(opened.length, 1, 'the send is the one call made');
   assert.deepStrictEqual(errors, [
-    'The action "Execute tasks" could not be sent to Claude Desktop: No application knows how to open URL claude://code/new?q=x.',
+    'The action "Complete tasks" could not be sent to Claude Desktop: No application knows how to open URL claude://code/new?q=x.',
   ]);
-  assert.strictEqual(errors[0], runs.desktopSendFailed('Execute tasks', 'No application knows how to open URL claude://code/new?q=x.'));
+  assert.strictEqual(errors[0], runs.desktopSendFailed('Complete tasks', 'No application knows how to open URL claude://code/new?q=x.'));
   assert.strictEqual(created.length, count, 'a failed send starts no run in its place');
   assert.deepStrictEqual(runs.runningMissions(), []);
 });
@@ -342,7 +342,7 @@ test("a chain ending in a claude-desktop line runs its earlier lines as a tracke
   events.length = 0;
   let closedCalls = 0;
   const count = created.length;
-  await runs.startAction(context, '/my project', 'lib/mission_alpha/', 'Prepare and Execute tasks', [EARLIER, EARLIER, CHAIN_LAST], { path: 'lib/mission_alpha/' }, () => closedCalls++);
+  await runs.startAction(context, '/my project', 'lib/mission_alpha/', 'Derive and complete tasks', [EARLIER, EARLIER, CHAIN_LAST], { path: 'lib/mission_alpha/' }, () => closedCalls++);
   assert.strictEqual(created.length, count + 1, 'one terminal runs the earlier lines');
   const terminal = created[created.length - 1];
   const file = finishedFileOf(terminal);
@@ -358,7 +358,7 @@ test("a chain ending in a claude-desktop line runs its earlier lines as a tracke
   ], 'the earlier lines alone, built as every run line is; the runner never sees the Desktop word');
   assert.ok(!(terminal.args ?? []).some((arg) => arg.includes('claude-desktop')));
   assert.deepStrictEqual(terminal.env, { GURITA_PATH: 'lib/mission_alpha/' });
-  assert.strictEqual(terminal.name, 'Gurita: Prepare and Execute tasks (lib/mission_alpha/)');
+  assert.strictEqual(terminal.name, 'Gurita: Derive and complete tasks (lib/mission_alpha/)');
   assert.deepStrictEqual(runs.runningMissions(), ['lib/mission_alpha/'], 'an ordinary tracked run');
   assert.deepStrictEqual(events, ['started lib/mission_alpha/']);
   assert.ok(fs.existsSync(path.dirname(file)) && !fs.existsSync(file), 'the finished file is not written yet');
@@ -389,7 +389,7 @@ test('a chain whose earlier lines stopped writes no finished file and sends noth
   opened.length = 0;
   errors.length = 0;
   let closedCalls = 0;
-  await runs.startAction(context, '/project', 'mission_beta/', 'Prepare tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' }, () => closedCalls++);
+  await runs.startAction(context, '/project', 'mission_beta/', 'Derive tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' }, () => closedCalls++);
   const terminal = created[created.length - 1];
   const file = finishedFileOf(terminal);
   assert.deepStrictEqual(terminal.args?.slice(-2), ['--', 'claude -p "/gurita:answer-all-open-questions-with-recommendation --mission ${GURITA_PATH}" --model "fable" --effort high;']);
@@ -405,7 +405,7 @@ test('a chain whose earlier lines stopped writes no finished file and sends noth
 
 test('a chain that finished and closed its terminal by itself before the file was looked for is sent once, at the close', async () => {
   opened.length = 0;
-  await runs.startAction(context, '/project', 'mission_beta/', 'Prepare tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' });
+  await runs.startAction(context, '/project', 'mission_beta/', 'Derive tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' });
   const terminal = created[created.length - 1];
   fs.writeFileSync(finishedFileOf(terminal), '');
   close(terminal);
@@ -420,11 +420,11 @@ test("a chain's failed send is shown as the one error notification, and its run 
   errors.length = 0;
   failOpen = { error: new Error('Command failed: open'), stderr: 'No application knows how to open URL claude://code/new.\n' };
   try {
-    await runs.startAction(context, '/project', 'mission_beta/', 'Prepare tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' });
+    await runs.startAction(context, '/project', 'mission_beta/', 'Derive tasks', [EARLIER, CHAIN_LAST], { path: 'mission_beta/' });
     const terminal = created[created.length - 1];
     fs.writeFileSync(finishedFileOf(terminal), '');
     await until(() => errors.length === 1, 'the failed send is shown');
-    assert.deepStrictEqual(errors, [runs.desktopSendFailed('Prepare tasks', 'No application knows how to open URL claude://code/new.')]);
+    assert.deepStrictEqual(errors, [runs.desktopSendFailed('Derive tasks', 'No application knows how to open URL claude://code/new.')]);
     assert.strictEqual(opened.length, 1, 'the send is the one call made');
     assert.deepStrictEqual(runs.runningMissions(), ['mission_beta/'], 'the earlier lines\' run is still tracked until its terminal closes');
     close(terminal);
@@ -460,7 +460,7 @@ test('a chain ending in a claude-desktop line is refused while its mission runs,
   runs.startChain(context, '/project', 'mission_gamma/', 'review', ['echo review'], { path: 'mission_gamma/' });
   const going = created[created.length - 1];
   const count = created.length;
-  await runs.startAction(context, '/project', 'mission_gamma/', 'Prepare tasks', [EARLIER, CHAIN_LAST], { path: 'mission_gamma/' });
+  await runs.startAction(context, '/project', 'mission_gamma/', 'Derive tasks', [EARLIER, CHAIN_LAST], { path: 'mission_gamma/' });
   assert.strictEqual(created.length, count, 'no terminal is created');
   assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
   close(going);

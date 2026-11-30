@@ -59,7 +59,7 @@ test("outside a local macOS window Claude Desktop's lines are left out whatever 
     [
       '## Recipes',
       '',
-      '### Execute tasks',
+      '### Complete tasks',
       '#### Claude Code',
       '```',
       'claude "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high; # interactive',
@@ -82,7 +82,7 @@ test("outside a local macOS window Claude Desktop's lines are left out whatever 
     '/x/shipped_recipes.md',
   );
   const listed = (disabled: readonly string[]) =>
-    pageRecipes(recipes, ['path'], new Map([['Execute tasks', 'Desktop']]), disabled as never).map((entry) => entry.variants.map((each) => each.name));
+    pageRecipes(recipes, ['path'], new Map([['Complete tasks', 'Desktop']]), disabled as never).map((entry) => entry.variants.map((each) => each.name));
   assert.deepStrictEqual(listed(disabledCommands(enabled, true)), [['Claude Code', 'Desktop']], 'offered, the Desktop variant is listed');
   assert.deepStrictEqual(listed(disabledCommands(enabled, false)), [['Claude Code']], "not offered, it leaves the page's list, a remembered selection of it giving way");
   const button = (disabled: readonly string[]) => {
@@ -104,8 +104,8 @@ test('a harness part not in its form is refused, naming the file', () => {
 test('enabling or disabling a harness keeps every other value of the harness part and of the store as read', () => {
   const store = parseVariantStore(
     JSON.stringify({
-      variants: [{ recipe: 'First run', name: 'Copy', lines: ['echo one'] }],
-      defaults: [{ recipe: 'First run', name: 'Copy', origin: 'stored' }],
+      variants: [{ recipe: 'Review requirements', name: 'Copy', lines: ['echo one'] }],
+      defaults: [{ recipe: 'Review requirements', name: 'Copy', origin: 'stored' }],
       harnesses: { claude: { models: ['opus'] }, kept: ['as', 'read'] },
     }),
     FILE,

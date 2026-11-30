@@ -97,19 +97,19 @@
 // every such message, keeping the pane the person clicked while the mission stays shown.
 // A click on a recipe button starts the selected variant's chain for the window's mission at once,
 // and a recipe or variant the latest answer did not list, selected, on that page starts
-// nothing. A click on `Execute tasks` standing on the task run (`isTaskRun` in `recipes.ts`), its
+// nothing. A click on `Complete tasks` standing on the task run (`isTaskRun` in `recipes.ts`), its
 // shipped variant of no line or the copy a rename makes stand in for it, starts the task run instead: every remaining task's assignment is
 // resolved at the click, as its Remaining tasks row reads it, and handed with the default, while it
 // can be taken, to one runner `loop` started as a terminal's own process at the project root as
 // every run is (`startTaskRun` in `runs.ts`), on its command line, so nothing the extension holds
 // is read after the start, a pick changed meanwhile counting for no running run, and no auto-assign
 // starts with it; a project or own variant joining that recipe runs its lines as a chain. A click on
-// `Prepare and Execute tasks` standing on its shipped variant, the one that ends in the task run
+// `Derive and complete tasks` standing on its shipped variant, the one that ends in the task run
 // (`endsInTaskRun` in `recipes.ts`), runs its two headless lines as a chain with `--finished-file`
 // (`startChainThen` in `runs.ts`), and once that file stands, every line having finished, the
 // mission's remaining tasks are read afresh from its task list and Auto-assign's run starts as a
 // further runner process, as the Auto-assign button starts it, its result read and kept as that
-// button's is, then the task run as the `Execute tasks` button starts it, each run following the one
+// button's is, then the task run as the `Complete tasks` button starts it, each run following the one
 // before it and taking the mission's note over, so the runner runs a chain, an assigning line, or a
 // task run, never two at once. While no `task_assignment_guideline.md` stands the step is skipped,
 // the task run starting at once, handed the notice saying so to print in its end, and the page's
@@ -177,7 +177,7 @@
 // going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
 // enabled. The one exception is the page's Pause execution button, posted with the page and the
 // running missions as enabled only while the mission's held run is a task run (`taskRunMissions` in
-// `runs.ts`), the one `Execute tasks` starts or the last step of `Prepare and Execute tasks`, never
+// `runs.ts`), the one `Complete tasks` starts or the last step of `Derive and complete tasks`, never
 // its chain or its Auto-assign step: a click writes the pause-request file that run's runner `loop`
 // was handed as `--pause-file`, its runner ending the run before its next task while the file stands,
 // and Cancel pause, which the button reads while a pause is pending (`pausingMissions`), removes it,
@@ -2031,7 +2031,7 @@ function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, 
  * its page draws, and the task run starts at once, each task on its saved pick, its kept auto-assign
  * result, or the default, handed `AUTO_ASSIGN_SKIPPED` to print in its end. Otherwise Auto-assign's
  * run starts as a further runner process (`startMissionAutoAssign`), and once its result is read and
- * kept the task run starts as the `Execute tasks` button would start it, every assignment resolved
+ * kept the task run starts as the `Complete tasks` button would start it, every assignment resolved
  * then, only when the step took a task (`tookSomething`): a step that took nothing stops the chain
  * before the task run, told in an error notification, while one that took only some goes on, its
  * left tasks on their pick, an earlier kept result, or the default, the step's own end and the page

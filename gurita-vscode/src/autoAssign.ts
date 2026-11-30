@@ -27,7 +27,7 @@
 // taken entry is kept as its task's auto-assign result (`autoAssignResults`), hashed against the
 // brief the run was handed, so a brief changed while the run went makes the result one that no
 // longer applies; a left task is not touched, keeping its pick, its earlier kept result, or the
-// default. In the chain of `Prepare and Execute tasks` the same run is a step between the chain's
+// default. In the chain of `Derive and complete tasks` the same run is a step between the chain's
 // lines and the task run, skipped while no `task_assignment_guideline.md` stands
 // (`skippedOutcome`, `AUTO_ASSIGN_SKIPPED`), every task then keeping what it had, and the chain goes
 // on to the task run only when the step took a task (`tookSomething`). This module imports nothing

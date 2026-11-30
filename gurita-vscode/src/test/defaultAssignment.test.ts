@@ -68,9 +68,9 @@ test("a default the person sets is written to the store's defaultAssignment part
   assert.deepStrictEqual(readDefaultAssignment(file), { assignment: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' }, set: true });
 
   const kept = {
-    variants: [{ recipe: 'First run', name: 'Neon', lines: ['agy -p "/gurita:x" --model "gemini-4-neon" --effort xhigh;'] }],
-    hidden: [{ recipe: 'First run', name: 'Claude Code', origin: 'shipped' }],
-    defaults: [{ recipe: 'First run', name: 'Neon', origin: 'stored' }],
+    variants: [{ recipe: 'Review requirements', name: 'Neon', lines: ['agy -p "/gurita:x" --model "gemini-4-neon" --effort xhigh;'] }],
+    hidden: [{ recipe: 'Review requirements', name: 'Claude Code', origin: 'shipped' }],
+    defaults: [{ recipe: 'Review requirements', name: 'Neon', origin: 'stored' }],
     harnesses: { antigravity: { enabled: false, addedEfforts: ['low'] }, kept: ['as', 'read'] },
   };
   fs.writeFileSync(file, JSON.stringify({ ...kept, defaultAssignment: { harness: 'claude', model: 'opus', effort: 'high' } }));

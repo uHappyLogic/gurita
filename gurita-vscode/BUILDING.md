@@ -91,7 +91,7 @@ build writes is committed.
 
   It builds and installs the package into a throwaway VS Code profile, seeds a sample project from
   `tests/fixtures/host_project/`, opens its mission from the side-bar view, and runs the
-  `First run` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
+  `Review requirements` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
   `PATH`, so no model session starts and the harness check finds Claude Code's Gurita copy up to
   date. It saves the side-bar still once the mission row shows and the mission-page still once the
   page has filled `derive tasks` with the questions' alternatives and picks drawn, and after the

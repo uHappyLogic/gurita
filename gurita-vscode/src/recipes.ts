@@ -54,14 +54,14 @@
 // before the own group, and the placeholders it
 // cannot fill, hold within that list, and the buttons that run a recipe by its fixed name are untouched by
 // it. In the shipped file every chain declares its one step and spans no other, while the button
-// recipes declare nothing. The shipped `Execute tasks`
+// recipes declare nothing. The shipped `Complete tasks`
 // (`TASK_RUN_RECIPE`) holds its `Stage:` and `Description:` lines and no block, so it reads as a
 // recipe of one variant, `default`, of no line: that shipped variant, or the stored copy a rename
 // makes stand in for it, is the task run (`isTaskRun`), which a mission page draws as an entry of
 // its own kind whose click starts the task run the extension composes from each remaining task's
 // assignment, never a chain; a project or own variant joining the recipe by its heading, or any
 // other stored variant of it, is no task run and is drawn and run as any variant is. The shipped
-// `Prepare and Execute tasks` (`PREPARE_AND_EXECUTE_RECIPE`) holds its two headless lines as one
+// `Derive and complete tasks` (`PREPARE_AND_EXECUTE_RECIPE`) holds its two headless lines as one
 // block, and that shipped variant alone ends in the task run (`endsInTaskRun`): a mission page draws
 // it as a runnable entry so marked, whose click runs its lines as a chain and, once they all
 // finished, Auto-assign and the task run; a project, own, or stored variant of it, a rename's copy
@@ -114,13 +114,13 @@ export const ONE_BLOCK_VARIANT = 'default';
  * The shipped recipe whose button starts the task run: its shipped variant of no line, the one the
  * shipped file's heading with no block reads as, is the task run (`isTaskRun`).
  */
-export const TASK_RUN_RECIPE = 'Execute tasks';
+export const TASK_RUN_RECIPE = 'Complete tasks';
 
 /**
  * The shipped recipe whose chain ends in the task run: its shipped variant, its two headless lines,
  * is followed, once they all finished, by Auto-assign and the task run (`endsInTaskRun`).
  */
-export const PREPARE_AND_EXECUTE_RECIPE = 'Prepare and Execute tasks';
+export const PREPARE_AND_EXECUTE_RECIPE = 'Derive and complete tasks';
 
 /** The marker opening a recipe's stage line, written at column 0 before the step's name. */
 export const STAGE_MARKER = 'Stage:';
@@ -197,7 +197,7 @@ export function variantOrigin(variant: Variant): VariantOrigin {
 
 /**
  * Whether `variant` of `recipe` is the task run: a variant holding no line of the shipped recipe
- * named `Execute tasks` (`TASK_RUN_RECIPE`) that is its shipped `default`, or the stored copy a
+ * named `Complete tasks` (`TASK_RUN_RECIPE`) that is its shipped `default`, or the stored copy a
  * rename in the Settings window made to stand in for that variant. A variant of the project's
  * recipe file or of the person's own joining that recipe, and any other stored variant of it, a
  * duplicate included, is none, and neither is a variant of another recipe, whatever it holds.
@@ -212,7 +212,7 @@ export function isTaskRun(recipe: Recipe, variant: Variant): boolean {
 
 /**
  * Whether `variant` of `recipe` ends in the task run: a variant holding lines of the shipped recipe
- * named `Prepare and Execute tasks` (`PREPARE_AND_EXECUTE_RECIPE`) that is the shipped file's own,
+ * named `Derive and complete tasks` (`PREPARE_AND_EXECUTE_RECIPE`) that is the shipped file's own,
  * whose lines run as a chain followed, once they all finished, by Auto-assign and the task run. A
  * variant of the project's recipe file or of the person's own joining that recipe, every stored
  * variant of it, a rename's copy, a duplicate, and a `custom N` alike, and a variant of another

@@ -565,7 +565,7 @@ const SHIPPED_TEXT = `# Snippets
 
 ## Recipes
 
-### First run
+### Review requirements
 
 #### Claude Code
 \`\`\`
@@ -591,7 +591,7 @@ agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-
 `;
 
 /** The own file the pane reads in the recipe-list test: one recipe joining a shipped one, one of its own. */
-const OWN_TEXT = `### First run
+const OWN_TEXT = `### Review requirements
 \`\`\`
 claude -p "/gurita:review-mission-requirements --mission <path>" --model "sonnet";
 \`\`\`
@@ -640,7 +640,7 @@ test("a mission window is posted its page's recipes in the shipped file's order,
     assert.deepStrictEqual(recipes.recipes, [
       {
         kind: 'runnable',
-        name: 'First run',
+        name: 'Review requirements',
         group: 'shipped',
         lines: [
           'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;',
@@ -680,8 +680,8 @@ test("a mission window is posted its page's recipes in the shipped file's order,
       },
     ]);
     const count = created.length;
-    send({ type: 'runRecipe', mission: GAMMA, recipe: 'First run', variant: 'Claude Code' });
-    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: First run (${GAMMA})`], 'a click runs the listed variant');
+    send({ type: 'runRecipe', mission: GAMMA, recipe: 'Review requirements', variant: 'Claude Code' });
+    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: Review requirements (${GAMMA})`], 'a click runs the listed variant');
   } finally {
     process.env.HOME = home;
   }
@@ -738,7 +738,7 @@ test('a selected variant is remembered per recipe on one mission in workspaceSta
     // The settings view's pick of a default: Antigravity, the second shipped variant.
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
-      JSON.stringify({ defaults: [{ recipe: 'First run', name: 'Antigravity', origin: 'shipped' }] }),
+      JSON.stringify({ defaults: [{ recipe: 'Review requirements', name: 'Antigravity', origin: 'shipped' }] }),
     );
     packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
     packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
@@ -746,7 +746,7 @@ test('a selected variant is remembered per recipe on one mission in workspaceSta
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
     workspaceState.clear();
 
-    let entry = await entryAfter({ type: 'refresh' }, DELTA, 'First run');
+    let entry = await entryAfter({ type: 'refresh' }, DELTA, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'Antigravity', 'with nothing remembered the dropdown stands on the default');
     assert.deepStrictEqual(entry.variants, [
       { name: 'Claude Code', own: false },
@@ -754,40 +754,40 @@ test('a selected variant is remembered per recipe on one mission in workspaceSta
       { name: 'default', own: true },
     ]);
 
-    entry = await entryAfter({ type: 'selectVariant', mission: DELTA, recipe: 'First run', variant: 'default' }, DELTA, 'First run');
-    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [DELTA]: { 'First run': 'default' } });
+    entry = await entryAfter({ type: 'selectVariant', mission: DELTA, recipe: 'Review requirements', variant: 'default' }, DELTA, 'Review requirements');
+    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [DELTA]: { 'Review requirements': 'default' } });
     assert.strictEqual(selectedName(entry), 'default', 'a remembered selection wins over the default');
     assert.deepStrictEqual(entry.lines, ['claude -p "/gurita:review-mission-requirements --mission <path>" --model "sonnet";']);
 
-    entry = await entryAfter({ type: 'refresh' }, DELTA, 'First run');
+    entry = await entryAfter({ type: 'refresh' }, DELTA, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'default', 'the selection is remembered through a re-read');
-    entry = await entryAfter({ type: 'refresh' }, EPSILON, 'First run');
+    entry = await entryAfter({ type: 'refresh' }, EPSILON, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'Antigravity', "another mission's page keeps its own selection, here the default");
 
     const count = created.length;
-    send({ type: 'runRecipe', mission: DELTA, recipe: 'First run', variant: 'Antigravity' });
-    send({ type: 'runRecipe', mission: DELTA, recipe: 'First run', variant: 'No such variant' });
-    send({ type: 'selectVariant', mission: DELTA, recipe: 'First run', variant: 'No such variant' });
-    sendFrom(DELTA, { type: 'selectVariant', mission: 'other/mission_zeta/', recipe: 'First run', variant: 'Claude Code' });
-    sendFrom(EPSILON, { type: 'runRecipe', mission: DELTA, recipe: 'First run', variant: 'default' });
-    sendFrom(EPSILON, { type: 'selectVariant', mission: DELTA, recipe: 'First run', variant: 'Claude Code' });
+    send({ type: 'runRecipe', mission: DELTA, recipe: 'Review requirements', variant: 'Antigravity' });
+    send({ type: 'runRecipe', mission: DELTA, recipe: 'Review requirements', variant: 'No such variant' });
+    send({ type: 'selectVariant', mission: DELTA, recipe: 'Review requirements', variant: 'No such variant' });
+    sendFrom(DELTA, { type: 'selectVariant', mission: 'other/mission_zeta/', recipe: 'Review requirements', variant: 'Claude Code' });
+    sendFrom(EPSILON, { type: 'runRecipe', mission: DELTA, recipe: 'Review requirements', variant: 'default' });
+    sendFrom(EPSILON, { type: 'selectVariant', mission: DELTA, recipe: 'Review requirements', variant: 'Claude Code' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.strictEqual(created.length, count, "a variant the last posted list does not show selected starts nothing, nor a click naming another window's mission");
-    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [DELTA]: { 'First run': 'default' } }, 'nor is remembered');
-    send({ type: 'runRecipe', mission: DELTA, recipe: 'First run', variant: 'default' });
-    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: First run (${DELTA})`], 'the selected variant runs');
+    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [DELTA]: { 'Review requirements': 'default' } }, 'nor is remembered');
+    send({ type: 'runRecipe', mission: DELTA, recipe: 'Review requirements', variant: 'default' });
+    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: Review requirements (${DELTA})`], 'the selected variant runs');
 
     // A default picked afresh leaves the remembered selection standing.
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
-      JSON.stringify({ defaults: [{ recipe: 'First run', name: 'Claude Code', origin: 'shipped' }] }),
+      JSON.stringify({ defaults: [{ recipe: 'Review requirements', name: 'Claude Code', origin: 'shipped' }] }),
     );
-    entry = await entryAfter({ type: 'refresh' }, DELTA, 'First run');
+    entry = await entryAfter({ type: 'refresh' }, DELTA, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'default');
 
     // The remembered variant goes from the own file: it is dropped and the button falls back to the current default.
     fs.writeFileSync(path.join(files, 'recipes.md'), '### Mine everywhere\n```\necho <path>\n```\n');
-    entry = await entryAfter({ type: 'refresh' }, DELTA, 'First run');
+    entry = await entryAfter({ type: 'refresh' }, DELTA, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'Claude Code');
     assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), {}, 'the remembered variant is dropped');
 
@@ -857,7 +857,7 @@ test("each open mission window is posted its own mission's page from the session
     assert.deepStrictEqual(answers[ZETA], { type: 'liveFailure', cause: 'No folder is open in this window.' });
     assert.deepStrictEqual(answers[ZETA_TWO], { type: 'liveFailure', cause: 'No folder is open in this window.' });
     let started = created.length;
-    send({ type: 'runRecipe', mission: ZETA, recipe: 'First run', variant: 'Claude Code' });
+    send({ type: 'runRecipe', mission: ZETA, recipe: 'Review requirements', variant: 'Claude Code' });
     assert.strictEqual(created.length, started, 'a click against a failed read starts nothing');
     let from = zeta.posts.length;
     send({ type: 'ready', mission: ZETA });
@@ -872,7 +872,7 @@ test("each open mission window is posted its own mission's page from the session
     assert.deepStrictEqual(answers[ZETA_TWO], { type: 'notLive', path: ZETA_TWO });
     assert.ok(pane.openMissionWindows().includes(ZETA_TWO), 'the window stays open');
     started = created.length;
-    send({ type: 'runRecipe', mission: ZETA_TWO, recipe: 'First run', variant: 'Claude Code' });
+    send({ type: 'runRecipe', mission: ZETA_TWO, recipe: 'Review requirements', variant: 'Claude Code' });
     assert.strictEqual(created.length, started, 'a click reaching the notice starts nothing');
     from = reopened.posts.length;
     send({ type: 'ready', mission: ZETA_TWO });
@@ -880,8 +880,8 @@ test("each open mission window is posted its own mission's page from the session
     execFileSync('git', ['checkout', '--', ZETA_TWO], { cwd: root, stdio: 'ignore' });
     answers = await refreshed({ [ZETA_TWO]: 'page' });
     assert.strictEqual((answers[ZETA_TWO].mission as { path: string }).path, ZETA_TWO, 'listed again, the window draws its page again');
-    send({ type: 'runRecipe', mission: ZETA_TWO, recipe: 'First run', variant: 'Claude Code' });
-    assert.deepStrictEqual(created.slice(started).map((terminal) => terminal.name), [`Gurita: First run (${ZETA_TWO})`], 'and its clicks run again');
+    send({ type: 'runRecipe', mission: ZETA_TWO, recipe: 'Review requirements', variant: 'Claude Code' });
+    assert.deepStrictEqual(created.slice(started).map((terminal) => terminal.name), [`Gurita: Review requirements (${ZETA_TWO})`], 'and its clicks run again');
 
     // A click a window posts naming another mission starts nothing.
     started = created.length;
@@ -1010,8 +1010,8 @@ test("a mission's window becoming the active editor while its run is going bring
 
     // The run starts from the mission's window, its terminal shown as every run's start shows it.
     const count = created.length;
-    send({ type: 'runRecipe', mission: UPSILON, recipe: 'First run', variant: 'Claude Code' });
-    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: First run (${UPSILON})`]);
+    send({ type: 'runRecipe', mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' });
+    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: Review requirements (${UPSILON})`]);
     const run = created[created.length - 1];
     assert.deepStrictEqual(run.shows, [undefined], "the run's start shows its terminal");
 
@@ -1046,7 +1046,7 @@ test("a mission's window becoming the active editor while its run is going bring
     // A click for the mission whose run is going is refused with the notification and the terminal shown.
     await windowPosted(UPSILON, 'page', 0);
     notifications.length = 0;
-    send({ type: 'runRecipe', mission: UPSILON, recipe: 'First run', variant: 'Claude Code' });
+    send({ type: 'runRecipe', mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' });
     assert.strictEqual(created.length, count + 1, 'the refused click starts nothing');
     assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
     assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'the refusal shows the terminal as before');
@@ -1129,7 +1129,7 @@ test("the Settings window's first opening runs the check once for the session, e
   workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
   workspaceState.clear();
 
-  const before = (await entryAfter({ type: 'refresh' }, ETA, 'First run')) as unknown;
+  const before = (await entryAfter({ type: 'refresh' }, ETA, 'Review requirements')) as unknown;
   assert.deepStrictEqual(checkRuns(stubbed.log), [], "no answer to a mission window's page runs the check");
 
   let from = posted.length;
@@ -1171,13 +1171,13 @@ test("the Settings window's first opening runs the check once for the session, e
     'the reopened window never shows the check running',
   );
 
-  const after = (await entryAfter({ type: 'refresh' }, ETA, 'First run')) as unknown;
-  await entryAfter({ type: 'ready', mission: ETA }, ETA, 'First run');
+  const after = (await entryAfter({ type: 'refresh' }, ETA, 'Review requirements')) as unknown;
+  await entryAfter({ type: 'ready', mission: ETA }, ETA, 'Review requirements');
   assert.strictEqual(checkRuns(stubbed.log).length, 1, 'no later opening, re-read, or Refresh runs the check');
   assert.deepStrictEqual(after, before, "a failed check leaves the mission page's recipes as posted");
   const count = created.length;
-  send({ type: 'runRecipe', mission: ETA, recipe: 'First run', variant: 'Claude Code' });
-  assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: First run (${ETA})`], 'a click runs the lines as written');
+  send({ type: 'runRecipe', mission: ETA, recipe: 'Review requirements', variant: 'Claude Code' });
+  assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: Review requirements (${ETA})`], 'a click runs the lines as written');
 
   fs.writeFileSync(stubbed.print, JSON.stringify({ ...CHECK_PRINT, antigravity: { found: true, installed: false, version: null } }) + '\n');
   from = posted.length;
@@ -1206,7 +1206,7 @@ test("the Settings window's first opening runs the check once for the session, e
   // Neither a mission window created afresh nor a Settings window created afresh runs the check again: only check again does.
   fs.writeFileSync(stubbed.print, JSON.stringify(CHECK_PRINT) + '\n');
   closeWindow(ETA);
-  await entryAfter({ type: 'ready', mission: ETA }, ETA, 'First run');
+  await entryAfter({ type: 'ready', mission: ETA }, ETA, 'Review requirements');
   close(settingsWindow.SETTINGS_VIEW_TYPE);
   from = posted.length;
   showSettings();
@@ -1251,11 +1251,11 @@ test("disabling a harness is stored in the variant store's harness part and leav
     let from = posted.length;
     const initial = await page({ type: 'refresh' });
     assert.deepStrictEqual(shown(initial), [
-      ['First run', ['Claude Code', 'Antigravity'], 'Claude Code'],
+      ['Review requirements', ['Claude Code', 'Antigravity'], 'Claude Code'],
       ['Shell steps', ['default'], 'default'],
       ['Mixed review', ['default'], 'default'],
     ]);
-    await page({ type: 'selectVariant', mission: THETA, recipe: 'First run', variant: 'Antigravity' });
+    await page({ type: 'selectVariant', mission: THETA, recipe: 'Review requirements', variant: 'Antigravity' });
 
     from = posted.length;
     showSettings();
@@ -1280,14 +1280,14 @@ test("disabling a harness is stored in the variant store's harness part and leav
       'the mission-starting control whose only variant runs on Antigravity offers no variant',
     );
     assert.deepStrictEqual(shown(narrowed), [
-      ['First run', ['Claude Code'], 'Claude Code'],
+      ['Review requirements', ['Claude Code'], 'Claude Code'],
       ['Shell steps', ['default'], 'default'],
     ], 'the Antigravity variant leaves the dropdown, the recipe left with none its button, the remembered one giving way to the first listed');
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(store, 'utf8')).harnesses, { antigravity: { enabled: false } });
-    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [THETA]: { 'First run': 'Antigravity' } }, 'the remembered selection is kept');
+    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [THETA]: { 'Review requirements': 'Antigravity' } }, 'the remembered selection is kept');
 
     let count = created.length;
-    send({ type: 'runRecipe', mission: THETA, recipe: 'First run', variant: 'Antigravity' });
+    send({ type: 'runRecipe', mission: THETA, recipe: 'Review requirements', variant: 'Antigravity' });
     send({ type: 'runRecipe', mission: THETA, recipe: 'Mixed review', variant: 'default' });
     await page({ type: 'refresh' });
     assert.strictEqual(created.length, count, 'a click on a left-out variant or recipe is refused');
@@ -1304,7 +1304,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     const again = (await windowPosted(THETA, 'page', windowFrom)).mission as { recipes: { recipes: PostedEntry[] } };
     assert.deepStrictEqual(
       shown(again.recipes.recipes)[0],
-      ['First run', ['Claude Code', 'Antigravity'], 'Antigravity'],
+      ['Review requirements', ['Claude Code', 'Antigravity'], 'Antigravity'],
       'enabled again, the remembered selection comes back',
     );
     assert.strictEqual(pane.startingOffers(context).discussGoal.state, 'offered', 'enabled again, the mission-starting control offers its variant');
@@ -1356,7 +1356,7 @@ codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5 -c model_reasoni
     fs.writeFileSync(
       store,
       JSON.stringify({
-        variants: [{ recipe: 'First run', name: 'Neon', lines: ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-neon" --effort xhigh;'] }],
+        variants: [{ recipe: 'Review requirements', name: 'Neon', lines: ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-neon" --effort xhigh;'] }],
         harnesses: { antigravity: { enabled: false } },
       }),
     );
@@ -1513,14 +1513,14 @@ test('the settings view lists every recipe with its variants and carries out eac
     typedValues.length = 0;
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     const stored = () => JSON.parse(fs.readFileSync(store, 'utf8'));
-    /** Sends `message` and returns the variant list and the First run dropdown on IOTA's page posted after it. */
+    /** Sends `message` and returns the variant list and the Review requirements dropdown on IOTA's page posted after it. */
     const edit = async (message: unknown) => {
       const from = posted.length;
       const windowFrom = openWindow(IOTA).posts.length;
       send(message);
       const recipes = await postedVariants(from);
       const live = (await windowPosted(IOTA, 'page', windowFrom)).mission as { recipes: { recipes: PostedEntry[] } };
-      const firstRun = live.recipes.recipes.find((each) => each.name === 'First run');
+      const firstRun = live.recipes.recipes.find((each) => each.name === 'Review requirements');
       assert.ok(firstRun !== undefined);
       return { recipes, dropdown: firstRun.variants.map((each) => each.name), selected: selectedName(firstRun) };
     };
@@ -1537,12 +1537,12 @@ test('the settings view lists every recipe with its variants and carries out eac
       return created[created.length - 1].args.join(' ');
     };
 
-    await entryAfter({ type: 'refresh' }, IOTA, 'First run');
+    await entryAfter({ type: 'refresh' }, IOTA, 'Review requirements');
     let from = posted.length;
     showSettings();
     let recipes = await postedVariants(from);
     assert.deepStrictEqual(variantRows(recipes), [
-      ['First run', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)'], []],
+      ['Review requirements', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)'], []],
       ['Shell steps', false, ['default (shipped) *'], []],
       ['Mixed review', false, ['default (shipped) *'], []],
       ['discuss-mission-goal', true, ['default (shipped) *', 'default (own)'], []],
@@ -1552,7 +1552,7 @@ test('the settings view lists every recipe with its variants and carries out eac
 
     // Duplicate: the name is asked for in one input box, which refuses an empty name and one the recipe uses.
     typedValues.push(' Fast ');
-    let shown = await edit({ type: 'duplicateVariant', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
+    let shown = await edit({ type: 'duplicateVariant', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
     assert.strictEqual(inputBoxes.length, 1, 'one input box asks for the name');
     let box = inputBoxes[0];
     assert.strictEqual(box.value, undefined, "a duplicate's box opens empty");
@@ -1562,14 +1562,14 @@ test('the settings view lists every recipe with its variants and carries out eac
     assert.strictEqual(box.validateInput(' default'), 'The action recipe already has a variant named default.', 'the refusal names the action recipe');
     assert.strictEqual(box.validateInput('Fast'), undefined);
     assert.deepStrictEqual(stored().variants, [
-      { recipe: 'First run', name: 'Fast', lines: recipes[0].variants[0].lines, from: { name: 'Claude Code', origin: 'shipped' } },
+      { recipe: 'Review requirements', name: 'Fast', lines: recipes[0].variants[0].lines, from: { name: 'Claude Code', origin: 'shipped' } },
     ], 'a duplicate remembers the variant it was made from');
-    assert.deepStrictEqual(variantRows(shown.recipes)[0], ['First run', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)', 'Fast (stored)'], []]);
+    assert.deepStrictEqual(variantRows(shown.recipes)[0], ['Review requirements', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)', 'Fast (stored)'], []]);
     assert.deepStrictEqual(shown.dropdown, ['Claude Code', 'Antigravity', 'default', 'Fast'], "the duplicate reaches the mission page's dropdown");
 
     // Rename: the box opens on the current name; a shipped variant gets a stored copy in its place.
     typedValues.push('Gemini');
-    shown = await edit({ type: 'renameVariant', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' } });
+    shown = await edit({ type: 'renameVariant', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' } });
     box = inputBoxes[1];
     assert.strictEqual(box.value, 'Antigravity', 'a rename opens with the current name filled in');
     assert.ok(box.validateInput !== undefined);
@@ -1580,8 +1580,8 @@ test('the settings view lists every recipe with its variants and carries out eac
     assert.deepStrictEqual(shown.dropdown, ['Claude Code', 'Gemini', 'default', 'Fast'], 'the renamed variant keeps its place');
 
     // Default: a pick on the stored copy; with nothing remembered the page's dropdown stands on it.
-    shown = await edit({ type: 'pickDefault', recipe: 'First run', variant: { name: 'Gemini', origin: 'stored', copies: { name: 'Antigravity', origin: 'shipped' } } });
-    assert.deepStrictEqual(stored().defaults, [{ recipe: 'First run', name: 'Antigravity', origin: 'shipped' }]);
+    shown = await edit({ type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'Gemini', origin: 'stored', copies: { name: 'Antigravity', origin: 'shipped' } } });
+    assert.deepStrictEqual(stored().defaults, [{ recipe: 'Review requirements', name: 'Antigravity', origin: 'shipped' }]);
     assert.deepStrictEqual(variantRows(shown.recipes)[0][2], ['Claude Code (shipped)', 'Gemini (stored of Antigravity) *', 'default (own)', 'Fast (stored)']);
     assert.strictEqual(shown.selected, 'Gemini');
 
@@ -1592,17 +1592,17 @@ test('the settings view lists every recipe with its variants and carries out eac
       ['default', undefined],
       ['Fast', { name: 'Claude Code', origin: 'shipped' }],
     ]);
-    shown = await edit({ type: 'resetVariantLines', recipe: 'First run', variant: { name: 'Gemini', origin: 'stored', copies: { name: 'Antigravity', origin: 'shipped' } } });
+    shown = await edit({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Gemini', origin: 'stored', copies: { name: 'Antigravity', origin: 'shipped' } } });
     assert.deepStrictEqual(variantRows(shown.recipes)[0][2], ['Claude Code (shipped)', 'Gemini (stored of Antigravity) *', 'default (own)', 'Fast (stored)'], 'the reset copy keeps its name, its place, and the pick');
     assert.deepStrictEqual(shown.dropdown, ['Claude Code', 'Gemini', 'default', 'Fast']);
 
     // Delete: a shipped variant gets a hiding record, listed with its reset; the page's dropdown loses it.
-    shown = await edit({ type: 'deleteVariant', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
-    assert.deepStrictEqual(variantRows(shown.recipes)[0], ['First run', false, ['Gemini (stored of Antigravity) *', 'default (own)', 'Fast (stored)'], ['Claude Code (shipped)']]);
+    shown = await edit({ type: 'deleteVariant', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    assert.deepStrictEqual(variantRows(shown.recipes)[0], ['Review requirements', false, ['Gemini (stored of Antigravity) *', 'default (own)', 'Fast (stored)'], ['Claude Code (shipped)']]);
     assert.deepStrictEqual(shown.dropdown, ['Gemini', 'default', 'Fast']);
-    shown = await edit({ type: 'resetVariant', recipe: 'First run', original: { name: 'Claude Code', origin: 'shipped' } });
+    shown = await edit({ type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Claude Code', origin: 'shipped' } });
     assert.deepStrictEqual(shown.dropdown, ['Claude Code', 'Gemini', 'default', 'Fast'], 'reset, the deleted variant shows again');
-    shown = await edit({ type: 'deleteVariant', recipe: 'First run', variant: { name: 'Fast', origin: 'stored' } });
+    shown = await edit({ type: 'deleteVariant', recipe: 'Review requirements', variant: { name: 'Fast', origin: 'stored' } });
     assert.deepStrictEqual(shown.dropdown, ['Claude Code', 'Gemini', 'default'], 'a deleted duplicate leaves the store');
 
     // The fixed-name button runs the default picked in the settings view, its pages posted again with every edit.
@@ -1612,20 +1612,20 @@ test('the settings view lists every recipe with its variants and carries out eac
     assert.match(await discussGoal(), / chain --close-when-finished -- claude /, 'the picked own variant runs');
     recipes = (await edit({ type: 'deleteVariant', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'own' } })).recipes;
     assert.deepStrictEqual(variantRows(recipes)[3], ['discuss-mission-goal', true, ['default (shipped) *'], ['default (own)']]);
-    assert.deepStrictEqual(stored().defaults, [{ recipe: 'First run', name: 'Antigravity', origin: 'shipped' }], 'deleting the picked default drops its pick');
+    assert.deepStrictEqual(stored().defaults, [{ recipe: 'Review requirements', name: 'Antigravity', origin: 'shipped' }], 'deleting the picked default drops its pick');
     assert.match(await discussGoal(), / chain --close-when-finished -- agy /, 'the button falls back to the first listed variant');
 
     // A dismissed box, a message naming no listed variant, or no variant in form writes and posts nothing.
     const before = fs.readFileSync(store, 'utf8');
     const boxes = inputBoxes.length;
     from = posted.length;
-    send({ type: 'renameVariant', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
-    send({ type: 'duplicateVariant', recipe: 'First run', variant: { name: 'No such variant', origin: 'shipped' } });
+    send({ type: 'renameVariant', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    send({ type: 'duplicateVariant', recipe: 'Review requirements', variant: { name: 'No such variant', origin: 'shipped' } });
     send({ type: 'deleteVariant', recipe: 'No such recipe', variant: { name: 'Claude Code', origin: 'shipped' } });
-    send({ type: 'pickDefault', recipe: 'First run', variant: { name: 'Claude Code', origin: 'elsewhere' } });
-    send({ type: 'resetVariant', recipe: 'First run', original: { name: 'Antigravity', origin: 'shipped' } });
-    send({ type: 'resetVariantLines', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
-    send({ type: 'deleteVariant', recipe: 'First run' });
+    send({ type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'elsewhere' } });
+    send({ type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Antigravity', origin: 'shipped' } });
+    send({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    send({ type: 'deleteVariant', recipe: 'Review requirements' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.strictEqual(inputBoxes.length, boxes + 1, 'only the rename of a listed variant asks for a name');
     assert.deepStrictEqual(posted.slice(from), []);
@@ -1668,7 +1668,7 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     const stored = () => JSON.parse(fs.readFileSync(store, 'utf8'));
     /** Sends `message` and returns the variants of `recipe` listed and its entry on KAPPA's page posted after it. */
-    const pick = async (message: unknown, recipe = 'First run') => {
+    const pick = async (message: unknown, recipe = 'Review requirements') => {
       const from = posted.length;
       const windowFrom = openWindow(KAPPA).posts.length;
       send(message);
@@ -1680,7 +1680,7 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
       return { variants: listed.variants as EditedVariant[], entry };
     };
 
-    await entryAfter({ type: 'refresh' }, KAPPA, 'First run');
+    await entryAfter({ type: 'refresh' }, KAPPA, 'Review requirements');
     const from = posted.length;
     showSettings();
     const listed = (await postedVariants(from))[0].variants as EditedVariant[];
@@ -1705,10 +1705,10 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
     ], 'each line running a gurita: skill is posted with its row, the own line without an editor included');
 
     // A model pick on a shipped variant's line: the variant stays as it is, a custom 1 holding the changed line added after the others.
-    let shown = await pick({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 1, kind: 'model', value: 'fable' });
+    let shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 1, kind: 'model', value: 'fable' });
     const changed = shippedLines[1].replace('--model "opus"', '--model "fable"');
     assert.deepStrictEqual(stored().variants, [
-      { recipe: 'First run', name: 'custom 1', lines: [shippedLines[0], changed, shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
+      { recipe: 'Review requirements', name: 'custom 1', lines: [shippedLines[0], changed, shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
     ]);
     assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), [
       ['Claude Code', 'shipped', true],
@@ -1725,13 +1725,13 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
     assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button still runs the shipped lines");
 
     // An effort pick, from the harness's whole effort list, on custom 1 changes it in the store, its name kept.
-    shown = await pick({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'custom 1', origin: 'stored' }, line: 1, kind: 'effort', value: 'xhigh' });
+    shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'stored' }, line: 1, kind: 'effort', value: 'xhigh' });
     assert.strictEqual(stored().variants.length, 1, 'custom 1 is changed in place');
     assert.strictEqual(stored().variants[0].name, 'custom 1', 'a second edit of custom 1 keeps its name');
     assert.strictEqual(stored().variants[0].lines[1], changed.replace('--effort high', '--effort xhigh'));
 
     // An Antigravity line takes its own harness's effort list, and its custom takes the next number.
-    shown = await pick({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' });
+    shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' });
     assert.match(shown.variants[4].lines[0], /--model "gemini-4-argon" --effort high;$/);
     assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [
       ['Claude Code', 'shipped'],
@@ -1759,17 +1759,17 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
     const before = fs.readFileSync(store, 'utf8');
     const quiet = posted.length;
     const copy = { name: 'custom 1', origin: 'stored' };
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 0, kind: 'effort', value: 'max' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 0, kind: 'model', value: 'gemini-4-argon' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 0, kind: 'model', value: 'fable' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'default', origin: 'own' }, line: 0, kind: 'model', value: 'opus' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'default', origin: 'own' }, line: 0, kind: 'effort', value: 'high' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 3, kind: 'model', value: 'opus' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: '0', kind: 'model', value: 'opus' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: copy, line: 0, kind: 'models', value: 'opus' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'effort', value: 'max' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'model', value: 'gemini-4-argon' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'model', value: 'fable' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' }, line: 0, kind: 'model', value: 'opus' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' }, line: 0, kind: 'effort', value: 'high' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 3, kind: 'model', value: 'opus' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: '0', kind: 'model', value: 'opus' });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'models', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
-    send({ type: 'replaceLineValue', recipe: 'First run', variant: { name: 'custom 1', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
-    send({ type: 'resetVariantLines', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' } });
+    send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
+    send({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepStrictEqual(posted.slice(quiet), []);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before);
@@ -1804,52 +1804,52 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     inputBoxes.length = 0;
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     const stored = () => JSON.parse(fs.readFileSync(store, 'utf8'));
-    /** Sends `message` and returns the First run variants listed and the First run entry on SIGMA's page posted after it. */
+    /** Sends `message` and returns the Review requirements variants listed and the Review requirements entry on SIGMA's page posted after it. */
     const pick = async (message: unknown) => {
       const from = posted.length;
       const windowFrom = openWindow(SIGMA).posts.length;
       send(message);
       const recipes = await postedVariants(from);
       const live = (await windowPosted(SIGMA, 'page', windowFrom)).mission as { recipes: { recipes: PostedEntry[] } };
-      const entry = live.recipes.recipes.find((each) => each.name === 'First run');
+      const entry = live.recipes.recipes.find((each) => each.name === 'Review requirements');
       assert.ok(entry !== undefined);
       return { variants: recipes[0].variants as EditedVariant[], entry };
     };
 
-    await entryAfter({ type: 'refresh' }, SIGMA, 'First run');
+    await entryAfter({ type: 'refresh' }, SIGMA, 'Review requirements');
     const from = posted.length;
     showSettings();
     const shippedLines = ((await postedVariants(from))[0].variants as EditedVariant[])[0].lines;
 
     // Claude Code to Antigravity: the prompt and form kept, the first listed model, an effort not offered becoming the first listed,
     // Antigravity's lists starting from its shipped claude-opus-5-5 and high.
-    let shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' });
+    let shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' });
     const onAgy = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "claude-opus-5-5" --effort high;';
     assert.deepStrictEqual(stored().variants, [
-      { recipe: 'First run', name: 'custom 1', lines: [onAgy, shippedLines[1], shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
+      { recipe: 'Review requirements', name: 'custom 1', lines: [onAgy, shippedLines[1], shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
     ], 'a shipped variant gets a custom 1 holding the rewritten line beside it');
     assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [['Claude Code', 'shipped'], ['Antigravity', 'shipped'], ['default', 'own'], ['custom 1', 'stored']]);
     assert.deepStrictEqual(shown.variants[0].lines, shippedLines, 'the shipped variant is unchanged');
     assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, "the redrawn row's dropdowns stand on Antigravity");
     assert.deepStrictEqual(shown.variants[3].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'antigravity' });
     assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button still runs the selected shipped variant");
-    const entry = await entryAfter({ type: 'selectVariant', mission: SIGMA, recipe: 'First run', variant: 'custom 1' }, SIGMA, 'First run');
+    const entry = await entryAfter({ type: 'selectVariant', mission: SIGMA, recipe: 'Review requirements', variant: 'custom 1' }, SIGMA, 'Review requirements');
     assert.strictEqual(selectedName(entry), 'custom 1');
     assert.deepStrictEqual(entry.lines, [onAgy, shippedLines[1], shippedLines[2]], "the page's button runs the rewritten line once custom 1 is selected");
 
     // An offered effort is kept, and custom 1 is changed in place.
     const copy = { name: 'custom 1', origin: 'stored' };
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 1, harness: 'antigravity' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'antigravity' });
     assert.strictEqual(stored().variants.length, 1);
     assert.strictEqual(stored().variants[0].name, 'custom 1', 'a second edit of custom 1 keeps its name');
     assert.strictEqual(stored().variants[0].lines[1], 'agy -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "claude-opus-5-5" --effort high;');
 
     // Antigravity to Claude Code, its medium kept since Claude Code's shipped list offers it, and back again on custom 1.
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' });
     assert.strictEqual(shown.variants[4].name, 'custom 2');
     assert.strictEqual(shown.variants[4].lines[0], 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort medium;');
     assert.deepStrictEqual(shown.variants[4].editors[0], { harness: 'claude', model: 'fable', effort: 'medium', harnesses: LAST_LINE_HARNESSES, ...LAST_LINE });
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'claude' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'claude' });
     const backOnClaude = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort high;';
     assert.strictEqual(shown.variants[3].lines[0], backOnClaude, 'the way back takes the first listed model and keeps the offered effort');
 
@@ -1863,7 +1863,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     let before = fs.readFileSync(store, 'utf8');
     assert.deepStrictEqual(JSON.parse(before).harnesses, { codex: { removedModels: ['gpt-6-luna'], removedEfforts: ['high'] } });
     notifications.length = 0;
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'codex' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'codex' });
     assert.deepStrictEqual(notifications, ['The harness could not be changed: The codex model list offers no model to rewrite a line with.']);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before, 'a refused switch writes nothing');
     assert.strictEqual(shown.variants[3].lines[0], backOnClaude);
@@ -1873,7 +1873,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     const listsFrom = posted.length;
     send({ type: 'addHarnessValue', harness: 'codex', kind: 'model' });
     assert.deepStrictEqual((await postedLists(listsFrom)).codex, { models: ['gpt-5.5'], efforts: [] });
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'codex' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'codex' });
     const onCodex = "codex exec '$gurita:review-mission-requirements --mission <path>' -m \"gpt-5.5\";";
     assert.strictEqual(stored().variants[0].lines[0], onCodex);
     assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'codex', model: 'gpt-5.5', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, 'a Codex line without the override gets no effort dropdown');
@@ -1885,25 +1885,25 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     const effortsFrom = posted.length;
     send({ type: 'addHarnessValue', harness: 'codex', kind: 'effort' });
     assert.deepStrictEqual((await postedLists(effortsFrom)).codex, { models: ['gpt-5.5'], efforts: ['high'] });
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 1, harness: 'codex' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'codex' });
     assert.strictEqual(stored().variants[0].lines[1], "codex exec '$gurita:provide-alternatives-to-all-open-questions --mission <path>' -m \"gpt-5.5\" -c model_reasoning_effort=high;");
     assert.deepStrictEqual(shown.variants[3].editors[1], { harness: 'codex', model: 'gpt-5.5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE });
     inputBoxes.length = 0;
 
     // Codex back to Claude Code: a line without the override takes the first listed effort, the shipped line given back.
-    shown = await pick({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'claude' });
+    shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'claude' });
     assert.strictEqual(shown.variants[3].lines[0], shippedLines[0], 'the round trip gives the shipped line');
 
     // The harness the line runs on, a harness not named, a line without both flags, or a message not in form writes and posts nothing.
     before = fs.readFileSync(store, 'utf8');
     const quiet = posted.length;
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'claude' });
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 1, harness: 'codex' });
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 0, harness: 'agy' });
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'default', origin: 'own' }, line: 0, harness: 'antigravity' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'claude' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'codex' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'agy' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' }, line: 0, harness: 'antigravity' });
     send({ type: 'replaceLineHarness', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: 3, harness: 'antigravity' });
-    send({ type: 'replaceLineHarness', recipe: 'First run', variant: copy, line: '0', harness: 'antigravity' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 3, harness: 'antigravity' });
+    send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: '0', harness: 'antigravity' });
     send({ type: 'replaceLineHarness', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'antigravity' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepStrictEqual(posted.slice(quiet), []);
@@ -2432,13 +2432,13 @@ const STAGED_SHIPPED_TEXT = `# Snippets
 
 ## Recipes
 
-### First run
+### Review requirements
 Stage: first review round
 \`\`\`
 claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;
 \`\`\`
 
-### Approve all standing recommendations and review again
+### Approve picks and review again
 Stage: additional review round
 \`\`\`
 claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;
@@ -2450,7 +2450,7 @@ Stage: additional review round
 agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;
 \`\`\`
 
-### Prepare tasks
+### Derive tasks
 Stage: derive tasks
 \`\`\`
 claude -p "/gurita:derive-tasks --mission <path>" --model "fable" --effort xhigh;
@@ -2460,7 +2460,7 @@ claude -p "/gurita:derive-tasks --mission <path>" --model "fable" --effort xhigh
 const FRESH = 'pkg/mission_fresh/';
 const REVIEWED = 'pkg/mission_reviewed/';
 
-test("a page filling first review round lists the additional review round's recipes beside First run while a question is open, and First run alone for a fresh mission with none", async () => {
+test("a page filling first review round lists the additional review round's recipes beside Review requirements while a question is open, and Review requirements alone for a fresh mission with none", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
@@ -2489,20 +2489,20 @@ test("a page filling first review round lists the additional review round's reci
       assert.strictEqual(page(mission)?.step, 'first-review', `${mission} fills first review round`);
       assert.strictEqual(page(mission)?.additionalRounds, undefined, `${mission} carries no round count`);
     }
-    assert.deepStrictEqual(page(FRESH)?.recipes.recipes.map((entry) => entry.name), ['First run'], 'a fresh mission with no open question lists First run alone');
+    assert.deepStrictEqual(page(FRESH)?.recipes.recipes.map((entry) => entry.name), ['Review requirements'], 'a fresh mission with no open question lists Review requirements alone');
     assert.deepStrictEqual(
       page(REVIEWED)?.recipes.recipes.map((entry) => entry.name),
-      ['First run', 'Approve all standing recommendations and review again', 'Mixed review'],
-      'an open question lists the additional review round beside First run',
+      ['Review requirements', 'Approve picks and review again', 'Mixed review'],
+      'an open question lists the additional review round beside Review requirements',
     );
     const count = created.length;
-    send({ type: 'runRecipe', mission: REVIEWED, recipe: 'Approve all standing recommendations and review again', variant: 'default' });
-    send({ type: 'runRecipe', mission: FRESH, recipe: 'Approve all standing recommendations and review again', variant: 'default' });
-    sendFrom(FRESH, { type: 'runRecipe', mission: REVIEWED, recipe: 'Approve all standing recommendations and review again', variant: 'default' });
+    send({ type: 'runRecipe', mission: REVIEWED, recipe: 'Approve picks and review again', variant: 'default' });
+    send({ type: 'runRecipe', mission: FRESH, recipe: 'Approve picks and review again', variant: 'default' });
+    sendFrom(FRESH, { type: 'runRecipe', mission: REVIEWED, recipe: 'Approve picks and review again', variant: 'default' });
     assert.deepStrictEqual(
       created.slice(count).map((terminal) => terminal.name),
-      [`Gurita: Approve all standing recommendations and review again (${REVIEWED})`],
-      'Approve all standing recommendations and review again runs from the page listing it, and from no other',
+      [`Gurita: Approve picks and review again (${REVIEWED})`],
+      'Approve picks and review again runs from the page listing it, and from no other',
     );
   } finally {
     process.env.HOME = home;
@@ -3248,7 +3248,7 @@ const BY_HAND = 'mission_by_hand/';
 
 const TASK_RUN_MISSION = 'pkg/mission_task_run/';
 
-test("a click on Execute tasks starts the task run: one runner loop for the mission at the project root, handed every remaining task's assignment, its pick, else its kept result, else the default, and the default, on its command line alone", async () => {
+test("a click on Complete tasks starts the task run: one runner loop for the mission at the project root, handed every remaining task's assignment, its pick, else its kept result, else the default, and the default, on its command line alone", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -3294,8 +3294,8 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
     const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
     assert.deepStrictEqual(
       (page.recipes as { recipes: unknown[] }).recipes,
-      [{ kind: 'taskRun', name: 'Execute tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0 }],
-      'the page filling execute tasks draws Execute tasks as the task run, with its description and no variant of its own to pick',
+      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0 }],
+      'the page filling execute tasks draws Complete tasks as the task run, with its description and no variant of its own to pick',
     );
     const rows = [
       'Picked Task: claude fable xhigh by pick',
@@ -3308,11 +3308,11 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
 
     const count = created.length;
     notifications.length = 0;
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
     const started = created.slice(count);
     assert.strictEqual(started.length, 1, 'a click starts one runner for the mission, and no auto-assign beside it');
     const [run] = started;
-    assert.strictEqual(run.name, `Gurita: Execute tasks (${TASK_RUN_MISSION})`);
+    assert.strictEqual(run.name, `Gurita: Complete tasks (${TASK_RUN_MISSION})`);
     assert.strictEqual(run.cwd, root, 'started at the project root, as every run is');
     const handed = [
       '--mission',
@@ -3339,7 +3339,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
     await windowPosted(TASK_RUN_MISSION, 'page', from);
     assert.strictEqual(created.length, count + 1, 'nothing is started for the changed pick');
     assert.deepStrictEqual(withoutPauseFile(run.args), [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 1, 'a second click while the run is going starts nothing');
     assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
     for (const listener of [...closeListeners]) {
@@ -3360,7 +3360,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
       'Changed Brief Task: unassigned',
       'Default Task: claude sonnet medium by pick',
     ]);
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 2);
     const second = created[created.length - 1];
     assert.deepStrictEqual(
@@ -3381,17 +3381,17 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
       listener(second);
     }
 
-    // A project variant joining Execute tasks by its heading is no task run: selected, it runs its lines as a chain.
+    // A project variant joining Complete tasks by its heading is no task run: selected, it runs its lines as a chain.
     fs.writeFileSync(store, JSON.stringify({}));
-    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Execute tasks\n#### Project chain\n```\necho project <path>\n```\n');
+    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Complete tasks\n#### Project chain\n```\necho project <path>\n```\n');
     const joined = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
     assert.deepStrictEqual(
       ((joined.recipes as { recipes: { kind: string; variants: unknown[] }[] }).recipes).map((entry) => [entry.kind, entry.variants]),
       [['taskRun', [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }]]],
     );
-    const selected = await pageAfter({ type: 'selectVariant', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'Project chain' }, TASK_RUN_MISSION);
+    const selected = await pageAfter({ type: 'selectVariant', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'Project chain' }, TASK_RUN_MISSION);
     assert.strictEqual((selected.recipes as { recipes: { kind: string }[] }).recipes[0].kind, 'runnable');
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Execute tasks', variant: 'Project chain' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'Project chain' });
     assert.strictEqual(created.length, count + 3);
     const chain = created[created.length - 1];
     assert.deepStrictEqual(chain.args.slice(0, 3), [RUNNER, 'chain', '--'], 'the project variant runs as a chain');
@@ -3404,7 +3404,7 @@ test("a click on Execute tasks starts the task run: one runner loop for the miss
   }
 });
 
-test("a click on Execute tasks starts nothing and says why while the mission's task list does not read", async () => {
+test("a click on Complete tasks starts nothing and says why while the mission's task list does not read", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -3419,11 +3419,11 @@ test("a click on Execute tasks starts nothing and says why while the mission's t
     fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), '# TASKS TODO\n\n<<<<<<< HEAD\n## A Task\n\nOurs.\n=======\n## Another Task\n\nTheirs.\n>>>>>>> branch\n');
     const page = await pageAfter({ type: 'refresh' }, mission);
     assert.notStrictEqual((page.tasks as { state: string }).state, 'read', 'the task list holds a merge-conflict marker');
-    const listed = (page.recipes as { recipes: { name: string; kind: string }[] }).recipes.find((entry) => entry.name === 'Execute tasks');
+    const listed = (page.recipes as { recipes: { name: string; kind: string }[] }).recipes.find((entry) => entry.name === 'Complete tasks');
     assert.strictEqual(listed?.kind, 'taskRun', 'with no step chosen the page lists every recipe, the task run among them');
     const count = created.length;
     notifications.length = 0;
-    send({ type: 'runRecipe', mission, recipe: 'Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission, recipe: 'Complete tasks', variant: 'default' });
     assert.strictEqual(created.length, count, 'no run starts');
     assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(mission, 'its task list could not be read.')]);
   } finally {
@@ -3476,10 +3476,10 @@ test("Pause execution writes the task run's pause-request file and Cancel pause 
     assert.deepStrictEqual(await carried('page', from), [false, false], 'the page is posted no task run and no pending pause');
     assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), false, 'a click with no run going posts nothing');
 
-    // The task run Execute tasks starts is handed its pause-request file and enables the button.
-    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    // The task run Complete tasks starts is handed its pause-request file and enables the button.
+    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Complete tasks', variant: 'default' });
     const run = created[created.length - 1];
-    assert.strictEqual(run.name, `Gurita: Execute tasks (${PAUSE_MISSION})`);
+    assert.strictEqual(run.name, `Gurita: Complete tasks (${PAUSE_MISSION})`);
     withoutPauseFile(run.args);
     const file = run.args[run.args.length - 1];
     assert.deepStrictEqual([runs.taskRunMissions().includes(PAUSE_MISSION), runs.pausingMissions().includes(PAUSE_MISSION)], [true, false]);
@@ -3515,11 +3515,11 @@ test("Pause execution writes the task run's pause-request file and Cancel pause 
     assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: false }), false, 'a click once the run ended changes nothing');
 
     // A chain is no task run: its page is posted none, and a click writes nothing and posts nothing.
-    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Execute tasks\n#### Project chain\n```\necho project <path>\n```\n');
+    fs.writeFileSync(path.join(root, 'gurita_recipes.md'), '### Complete tasks\n#### Project chain\n```\necho project <path>\n```\n');
     await pageAfter({ type: 'refresh' }, PAUSE_MISSION);
-    await pageAfter({ type: 'selectVariant', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'Project chain' }, PAUSE_MISSION);
+    await pageAfter({ type: 'selectVariant', mission: PAUSE_MISSION, recipe: 'Complete tasks', variant: 'Project chain' }, PAUSE_MISSION);
     const count = created.length;
-    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Execute tasks', variant: 'Project chain' });
+    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Complete tasks', variant: 'Project chain' });
     assert.strictEqual(created.length, count + 1);
     const chain = created[created.length - 1];
     assert.deepStrictEqual(chain.args.slice(0, 3), [context.asAbsolutePath('runner.py'), 'chain', '--close-when-finished']);
@@ -3578,13 +3578,13 @@ test("a task run's session file is read while the run goes and at its terminal's
       }
     };
     const stored = (): unknown => workspaceState.get(TASK_SESSIONS_KEY);
-    /** Starts the task run as Execute tasks does and returns its terminal and the session file it was handed. */
+    /** Starts the task run as Complete tasks does and returns its terminal and the session file it was handed. */
     const start = (): { run: StubTerminal; file: string } => {
       const count = created.length;
-      send({ type: 'runRecipe', mission: SESSIONS_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: SESSIONS_MISSION, recipe: 'Complete tasks', variant: 'default' });
       assert.strictEqual(created.length, count + 1, 'the click starts one runner');
       const run = created[created.length - 1];
-      assert.strictEqual(run.name, `Gurita: Execute tasks (${SESSIONS_MISSION})`);
+      assert.strictEqual(run.name, `Gurita: Complete tasks (${SESSIONS_MISSION})`);
       withoutPauseFile(run.args);
       return { run, file: run.args[run.args.length - 3] };
     };
@@ -3727,7 +3727,7 @@ test("a mission's page is posted a See thinking button for each remaining and co
     // The task run's task in flight: reported before its transcript stands, it gets its button once the transcript is written.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -3833,7 +3833,7 @@ test("a mission's page is posted a See thinking button for each task with a sess
     // The task run's Codex task in flight: reported before its rollout file stands, it gets its button once the file is written.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: CODEX_THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: CODEX_THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -3932,7 +3932,7 @@ test("a mission's page is posted a See thinking button for each task with a sess
     // The task run's Antigravity task in flight: reported before its print is kept, it gets its button once the print stands in the directory the run was handed.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: AGY_THINKING_MISSION, recipe: 'Execute tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: AGY_THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -4195,9 +4195,9 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
 
 const PREPARE_MISSION = 'pkg/mission_prepare_execute/';
 
-/** The lines of the one variant of `Prepare and Execute tasks` the shipped file `file` holds, as written. */
+/** The lines of the one variant of `Derive and complete tasks` the shipped file `file` holds, as written. */
 function prepareAndExecuteLines(file: string): string[] {
-  const recipe = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file).find((each) => each.name === 'Prepare and Execute tasks');
+  const recipe = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file).find((each) => each.name === 'Derive and complete tasks');
   assert.ok(recipe !== undefined && recipe.variants.length === 1);
   return recipe.variants[0].lines;
 }
@@ -4207,7 +4207,7 @@ function titlesHanded(args: readonly string[]): string[] {
   return args.flatMap((arg, index) => (arg === '--title' ? [args[index + 1]] : []));
 }
 
-test("Prepare and Execute tasks runs its two headless lines as a chain with a finished file, then, once it stands, Auto-assign as a further runner and the task run as Execute tasks would, each following the one before: skipped with its notice while no guideline stands, stopping before the task run when the step took nothing, and going on when it took all or some", async () => {
+test("Derive and complete tasks runs its two headless lines as a chain with a finished file, then, once it stands, Auto-assign as a further runner and the task run as Complete tasks would, each following the one before: skipped with its notice while no guideline stands, stopping before the task run when the step took nothing, and going on when it took all or some", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -4262,17 +4262,17 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
       return page;
     };
     /**
-     * Clicks Prepare and Execute tasks and returns the chain's terminal and its finished file, the
+     * Clicks Derive and complete tasks and returns the chain's terminal and its finished file, the
      * runner's `chain` handed the two lines after `--finished-file`, then derives the tasks as its
      * lines would, the session's live read left as it was so they are read afresh from disk.
      */
     const click = (): { chain: StubTerminal; file: string } => {
       const before = created.length;
       notifications.length = 0;
-      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Prepare and Execute tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
       assert.strictEqual(created.length, before + 1, 'a click starts one runner, the chain alone');
       const chain = created[before];
-      assert.strictEqual(chain.name, `Gurita: Prepare and Execute tasks (${PREPARE_MISSION})`);
+      assert.strictEqual(chain.name, `Gurita: Derive and complete tasks (${PREPARE_MISSION})`);
       assert.strictEqual(chain.cwd, root);
       assert.deepStrictEqual(chain.args.slice(0, 4), [RUNNER, 'chain', '--close-when-finished', '--finished-file']);
       assert.strictEqual(chain.args[5], '--');
@@ -4306,7 +4306,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     // The page lists the recipe on its one variant, posted as ending in the task run.
     const page = await reset();
     const listed = (page.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: unknown[] }[] }).recipes.find(
-      (entry) => entry.name === 'Prepare and Execute tasks',
+      (entry) => entry.name === 'Derive and complete tasks',
     );
     assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'default', own: false }]]);
     assert.deepStrictEqual(page.autoAssign, { guideline: false });
@@ -4317,7 +4317,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     let { chain, file } = click();
     fs.writeFileSync(file, '');
     let loop = await next(count + 1);
-    assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`, 'started as the Execute tasks button starts the task run, with no Auto-assign run before it');
+    assert.strictEqual(loop.name, `Gurita: Complete tasks (${PREPARE_MISSION})`, 'started as the Complete tasks button starts the task run, with no Auto-assign run before it');
     assert.strictEqual(loop.cwd, root);
     assert.deepStrictEqual(
       withoutPauseFile(loop.args),
@@ -4336,7 +4336,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
     close(chain);
     assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "the chain's terminal closing later leaves the task run holding it");
     assert.ok(runs.taskRunMissions().includes(PREPARE_MISSION), 'and its pause request with it');
-    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Prepare and Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 2, 'a click while the task run goes starts nothing');
     close(loop);
     assert.ok(!runs.runningMissions().includes(PREPARE_MISSION));
@@ -4378,7 +4378,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
       ['Ship It', 'claude', 'sonnet', 'medium'],
     ], []));
     loop = await next(count + 2);
-    assert.strictEqual(loop.name, `Gurita: Execute tasks (${PREPARE_MISSION})`);
+    assert.strictEqual(loop.name, `Gurita: Complete tasks (${PREPARE_MISSION})`);
     assert.deepStrictEqual(withoutPauseFile(loop.args), loopArgs([
       ['Parse The Input', 'claude', 'fable', 'xhigh', 'auto-assign'],
       ['Write The Docs', 'codex', 'gpt-6-luna', 'high', 'auto-assign'],
@@ -4470,7 +4470,7 @@ test("Prepare and Execute tasks runs its two headless lines as a chain with a fi
   }
 });
 
-test("a variant of the person's own joining Prepare and Execute tasks by its heading runs its lines as a chain alone, with no finished file, no Auto-assign step, and no task run", async () => {
+test("a variant of the person's own joining Derive and complete tasks by its heading runs its lines as a chain alone, with no finished file, no Auto-assign step, and no task run", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -4484,7 +4484,7 @@ test("a variant of the person's own joining Prepare and Execute tasks by its hea
     const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
     const shipped = path.join(__dirname, '..', '..', 'shipped_recipes.md');
     const lines = prepareAndExecuteLines(shipped);
-    fs.writeFileSync(path.join(files, 'recipes.md'), `### Prepare and Execute tasks\n#### Mine\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
+    fs.writeFileSync(path.join(files, 'recipes.md'), `### Derive and complete tasks\n#### Mine\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
     packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
     packaged.set('bundled/shipped_recipes.md', shipped);
     workspace.folders = [{ uri: { fsPath: root } }];
@@ -4495,13 +4495,13 @@ test("a variant of the person's own joining Prepare and Execute tasks by its hea
     }
     const RUNNER = context.asAbsolutePath('runner.py');
     await pageAfter({ type: 'refresh' }, mission);
-    const selected = await pageAfter({ type: 'selectVariant', mission, recipe: 'Prepare and Execute tasks', variant: 'Mine' }, mission);
+    const selected = await pageAfter({ type: 'selectVariant', mission, recipe: 'Derive and complete tasks', variant: 'Mine' }, mission);
     const entry = (selected.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: { name: string }[]; selected: number }[] }).recipes.find(
-      (each) => each.name === 'Prepare and Execute tasks',
+      (each) => each.name === 'Derive and complete tasks',
     );
     assert.deepStrictEqual([entry?.kind, entry?.endsInTaskRun, entry?.variants[entry.selected].name], ['runnable', undefined, 'Mine']);
     const count = created.length;
-    send({ type: 'runRecipe', mission, recipe: 'Prepare and Execute tasks', variant: 'Mine' });
+    send({ type: 'runRecipe', mission, recipe: 'Derive and complete tasks', variant: 'Mine' });
     assert.strictEqual(created.length, count + 1);
     const chain = created[count];
     assert.deepStrictEqual(chain.args.slice(0, 4), [RUNNER, 'chain', '--close-when-finished', '--'], 'run as a chain with no finished file');
@@ -5002,7 +5002,7 @@ test("a mission's page is posted each completed task's time from its commit's Gu
     assert.strictEqual('inFlight' in page, false, 'no task is in flight before a run starts');
 
     const count = created.length;
-    send({ type: 'runRecipe', mission: TIMES_MISSION, recipe: 'Execute tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TIMES_MISSION, recipe: 'Complete tasks', variant: 'default' });
     assert.strictEqual(created.length, count + 1, 'the click starts one runner');
     const run = created[created.length - 1];
     withoutPauseFile(run.args);

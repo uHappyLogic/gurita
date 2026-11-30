@@ -277,9 +277,9 @@ test("each mission's page draws its shipped recipes under Actions with no headin
   const derive = {
     state: 'read',
     recipes: [
-      runnable('Approve all standing recommendations and review again', 'shipped', ['claude -p "/gurita:review-mission-requirements --mission <path>"']),
-      runnable('Prepare tasks', 'shipped', ['claude -p "/gurita:derive-tasks --mission <path>"']),
-      runnable('Prepare tasks (Antigravity)', 'shipped', ['agy -p "/gurita:derive-tasks --mission <path>"']),
+      runnable('Approve picks and review again', 'shipped', ['claude -p "/gurita:review-mission-requirements --mission <path>"']),
+      runnable('Derive tasks', 'shipped', ['claude -p "/gurita:derive-tasks --mission <path>"']),
+      runnable('Derive tasks (Antigravity)', 'shipped', ['agy -p "/gurita:derive-tasks --mission <path>"']),
       runnable('Mine everywhere', 'own', ['echo <path>']),
     ],
   };
@@ -301,7 +301,7 @@ test("each mission's page draws its shipped recipes under Actions with no headin
   };
   const page = loadPage();
   page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: derive })));
-  assert.deepStrictEqual(recipeNames(page), ['Approve all standing recommendations and review again', 'Prepare tasks', 'Prepare tasks (Antigravity)', 'Mine everywhere']);
+  assert.deepStrictEqual(recipeNames(page), ['Approve picks and review again', 'Derive tasks', 'Derive tasks (Antigravity)', 'Mine everywhere']);
   assert.deepStrictEqual(recipeGroups(page), ['Your actions']);
   const section = page.root.all().find((each) => each.has('recipes')) as FakeElement;
   assert.deepStrictEqual(
@@ -310,12 +310,12 @@ test("each mission's page draws its shipped recipes under Actions with no headin
         ? child.children.map((row) => shownName(((row as FakeElement).children[0] as FakeElement).children[0] as FakeElement))
         : child.textContent,
     ),
-    ['Actions', ['Approve all standing recommendations and review again', 'Prepare tasks', 'Prepare tasks (Antigravity)'], 'Your actions', ['Mine everywhere']],
+    ['Actions', ['Approve picks and review again', 'Derive tasks', 'Derive tasks (Antigravity)'], 'Your actions', ['Mine everywhere']],
     'the shipped recipes stand directly under Actions, in the order posted, and the own group below them',
   );
   assert.ok(!recipeGroups(page).includes('Claude Code') && !recipeGroups(page).includes('Antigravity'));
-  named(page, 'Prepare tasks').click();
-  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Prepare tasks', variant: 'default' });
+  named(page, 'Derive tasks').click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Derive tasks', variant: 'default' });
   const beta = loadPage();
   beta.send(pageOf(mission(BETA, 'Beta', { step: 'finish', recipes: finish })));
   assert.deepStrictEqual(recipeNames(beta), [
@@ -336,7 +336,7 @@ test('the project recipes stand under Project actions, directly below the shippe
         recipes: {
           state: 'read',
           recipes: [
-            runnable('Prepare tasks', 'shipped', ['echo shipped <path>']),
+            runnable('Derive tasks', 'shipped', ['echo shipped <path>']),
             runnable('Project review', 'project', ['echo project <path>'], [{ name: 'default', own: false, project: true }]),
             runnable('Mine', 'own', ['echo own <path>']),
           ],
@@ -351,7 +351,7 @@ test('the project recipes stand under Project actions, directly below the shippe
         ? child.children.map((row) => shownName(((row as FakeElement).children[0] as FakeElement).children[0] as FakeElement))
         : child.textContent,
     ),
-    ['Actions', ['Prepare tasks'], 'Project actions', ['Project review'], 'Your actions', ['Mine']],
+    ['Actions', ['Derive tasks'], 'Project actions', ['Project review'], 'Your actions', ['Mine']],
     'the shipped recipes, then the project group, then the own group',
   );
   named(page, 'Project review').click();
@@ -361,7 +361,7 @@ test('the project recipes stand under Project actions, directly below the shippe
     pageOf(
       mission(BETA, 'Beta', {
         step: 'derive',
-        recipes: { state: 'read', recipes: [runnable('Prepare tasks', 'shipped', ['echo <path>']), runnable('Mine', 'own', ['echo <path>'])] },
+        recipes: { state: 'read', recipes: [runnable('Derive tasks', 'shipped', ['echo <path>']), runnable('Mine', 'own', ['echo <path>'])] },
       }),
     ),
   );
@@ -384,30 +384,30 @@ test("a project variant is marked as the project's on its button and in its drop
       pageOf(
         mission(ALPHA, 'Alpha', {
           step: 'derive',
-          recipes: { state: 'read', recipes: [runnable('Prepare tasks', 'shipped', ['echo <path>'], variants, selected)] },
+          recipes: { state: 'read', recipes: [runnable('Derive tasks', 'shipped', ['echo <path>'], variants, selected)] },
         }),
       ),
     );
   send(1);
-  const shown = named(page, 'Prepare tasks');
-  assert.deepStrictEqual(recipeParts(shown), ['Prepare tasks', 'default', 'project'], 'the selected project variant carries its mark beside its name');
-  const dropdown = page.root.querySelector('[data-focus="variant-Prepare tasks"]') as FakeElement;
+  const shown = named(page, 'Derive tasks');
+  assert.deepStrictEqual(recipeParts(shown), ['Derive tasks', 'default', 'project'], 'the selected project variant carries its mark beside its name');
+  const dropdown = page.root.querySelector('[data-focus="variant-Derive tasks"]') as FakeElement;
   assert.deepStrictEqual(
     dropdown.children.map((child) => (child as FakeElement).textContent),
     ['default', 'default (project)', 'default'],
     "only the project's variant is marked in the dropdown",
   );
   send(0);
-  assert.deepStrictEqual(recipeParts(named(page, 'Prepare tasks')), ['Prepare tasks', 'default'], 'a shipped variant carries no mark');
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'default'], 'a shipped variant carries no mark');
   send(2);
-  assert.deepStrictEqual(recipeParts(named(page, 'Prepare tasks')), ['Prepare tasks', 'default'], 'an own variant carries no project mark');
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'default'], 'an own variant carries no project mark');
 });
 
 test("a page with no own recipe draws no Your actions heading, and one with only own recipes no shipped list", () => {
   const page = loadPage();
-  page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [runnable('Prepare tasks', 'shipped', ['echo <path>'])] } })));
+  page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [runnable('Derive tasks', 'shipped', ['echo <path>'])] } })));
   assert.deepStrictEqual(recipeGroups(page), []);
-  assert.deepStrictEqual(recipeNames(page), ['Prepare tasks']);
+  assert.deepStrictEqual(recipeNames(page), ['Derive tasks']);
   const beta = loadPage();
   beta.send(pageOf(mission(BETA, 'Beta', { step: 'derive', recipes: { state: 'read', recipes: [runnable('Mine', 'own', ['echo <path>'])] } })));
   assert.deepStrictEqual(recipeGroups(beta), ['Your actions']);
@@ -424,8 +424,8 @@ test('each action is drawn on a row of its own, its one line of description to t
         recipes: {
           state: 'read',
           recipes: [
-            described(runnable('Prepare tasks', 'shipped', ['echo <path>']), 'Derive the task list.'),
-            runnable('Prepare tasks (Antigravity)', 'shipped', ['agy -p "/gurita:derive-tasks --mission <path>"']),
+            described(runnable('Derive tasks', 'shipped', ['echo <path>']), 'Derive the task list.'),
+            runnable('Derive tasks (Antigravity)', 'shipped', ['agy -p "/gurita:derive-tasks --mission <path>"']),
             described(
               {
                 kind: 'unknown',
@@ -462,12 +462,12 @@ test('each action is drawn on a row of its own, its one line of description to t
     ),
   );
   assert.deepStrictEqual(shape, [
-    [['entry', ['button Prepare tasks', 'dropdown']], ['description', 'Derive the task list.']],
-    [['entry', ['button Prepare tasks (Antigravity)', 'dropdown']]],
+    [['entry', ['button Derive tasks', 'dropdown']], ['description', 'Derive the task list.']],
+    [['entry', ['button Derive tasks (Antigravity)', 'dropdown']]],
     [['entry', ['unknown', 'dropdown']], ['description', 'Something of my own, with `code` kept as typed.']],
   ]);
-  assert.deepStrictEqual(recipeNames(page).slice(0, 2), ['Prepare tasks', 'Prepare tasks (Antigravity)'], 'the buttons keep their names');
-  assert.strictEqual(named(page, 'Prepare tasks').title, 'echo <path>', "the hover text still shows the variant's lines");
+  assert.deepStrictEqual(recipeNames(page).slice(0, 2), ['Derive tasks', 'Derive tasks (Antigravity)'], 'the buttons keep their names');
+  assert.strictEqual(named(page, 'Derive tasks').title, 'echo <path>', "the hover text still shows the variant's lines");
   const rules = stylesheetRules();
   const rule = (selector: string): Map<string, string> => {
     const found = rules.find((each) => each.selectors.includes(selector));
@@ -500,7 +500,7 @@ test("each recipe button shows its name with the selected variant's name beneath
         recipes: {
           state: 'read',
           recipes: [
-            runnable('First run', 'shipped', firstRun, [{ name: 'Claude Code', own: false }]),
+            runnable('Review requirements', 'shipped', firstRun, [{ name: 'Claude Code', own: false }]),
             runnable('Mixed', 'shipped', mixed),
             runnable('Partly read', 'own', ['agy -p "/gurita:finish-mission --mission <path>" --effort low;'], [{ name: 'Mine at low effort', own: true }]),
             runnable('Shell steps', 'shipped', shell),
@@ -509,17 +509,17 @@ test("each recipe button shows its name with the selected variant's name beneath
       }),
     ),
   );
-  assert.deepStrictEqual(recipeParts(named(page, 'First run')), ['First run', 'Claude Code']);
+  assert.deepStrictEqual(recipeParts(named(page, 'Review requirements')), ['Review requirements', 'Claude Code']);
   assert.deepStrictEqual(recipeParts(named(page, 'Mixed')), ['Mixed', 'default']);
   assert.deepStrictEqual(recipeParts(named(page, 'Partly read')), ['Partly read', 'Mine at low effort'], 'the name exactly as the variant is named, with no own mark');
   assert.deepStrictEqual(recipeParts(named(page, 'Shell steps')), ['Shell steps', 'default'], 'a variant of no readable line shows its name too');
-  for (const name of ['First run', 'Mixed', 'Partly read', 'Shell steps']) {
+  for (const name of ['Review requirements', 'Mixed', 'Partly read', 'Shell steps']) {
     const shown = named(page, name);
     assert.ok(!shown.all().some((each) => each.has('recipe-values')), `${name} draws no values line`);
     assert.ok(!recipeParts(shown).some((part) => part.includes(' · ')), `${name} lists no harnesses, models, or efforts`);
     assert.ok(shown.children.some((child) => child instanceof FakeElement && child.has('recipe-variant-name')), `${name} draws the variant's name`);
   }
-  assert.strictEqual(named(page, 'First run').title, firstRun.join('\n'));
+  assert.strictEqual(named(page, 'Review requirements').title, firstRun.join('\n'));
   assert.strictEqual(named(page, 'Mixed').title, mixed.join('\n'));
   assert.strictEqual(named(page, 'Shell steps').title, shell.join('\n'));
 });
@@ -544,7 +544,7 @@ function options(dropdown: FakeElement): [string, string, boolean][] {
     .map((option) => [option.textContent, option.value, option.selected]);
 }
 
-/** The Execute tasks recipe as the extension posts it, its dropdown standing on the variant at `selected`. */
+/** The Complete tasks recipe as the extension posts it, its dropdown standing on the variant at `selected`. */
 function executeTasks(selected: number): unknown {
   const lines = [
     ['claude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;'],
@@ -556,7 +556,7 @@ function executeTasks(selected: number): unknown {
     { name: 'Antigravity', own: false },
     { name: 'Mine', own: true },
   ];
-  return runnable('Execute tasks', 'shipped', lines, variants, selected);
+  return runnable('Complete tasks', 'shipped', lines, variants, selected);
 }
 
 test('every recipe entry has an arrow-only dropdown beside it offering its variants in order by their bare names, on the one selected', () => {
@@ -590,7 +590,7 @@ test('every recipe entry has an arrow-only dropdown beside it offering its varia
   );
   const entries = recipeEntries(page);
   assert.deepStrictEqual(entries.map((entry) => shownName(entry.shown)), [
-    'Execute tasks',
+    'Complete tasks',
     'Shell steps',
     'Odd: unknown placeholder <odd> in /home/someone/.gurita/recipes.md',
   ]);
@@ -612,41 +612,41 @@ test('every recipe entry has an arrow-only dropdown beside it offering its varia
     entries.every((entry) => options(entry.dropdown as FakeElement).every(([text]) => !text.includes('(yours)'))),
     'no option carries an own mark',
   );
-  assert.strictEqual((entries[0].dropdown as FakeElement).getAttribute('aria-label'), 'The variant of Execute tasks');
-  assert.strictEqual((entries[0].dropdown as FakeElement).title, 'The variant of Execute tasks');
+  assert.strictEqual((entries[0].dropdown as FakeElement).getAttribute('aria-label'), 'The variant of Complete tasks');
+  assert.strictEqual((entries[0].dropdown as FakeElement).title, 'The variant of Complete tasks');
 });
 
 test("the button's label and hover text follow the selected variant, and a click runs that variant", () => {
   const page = loadPage();
   const live = (selected: number) => pageOf(mission(ALPHA, 'Alpha', { step: 'execute', recipes: { state: 'read', recipes: [executeTasks(selected)] } }));
   page.send(live(0));
-  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks')), ['Execute tasks', 'Claude Code']);
-  assert.strictEqual(named(page, 'Execute tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;');
+  assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Claude Code']);
+  assert.strictEqual(named(page, 'Complete tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;');
   const before = page.posted.length;
   (recipeEntries(page)[0].dropdown as FakeElement).change('2');
   assert.deepStrictEqual(
     page.posted.slice(before),
-    [{ type: 'selectVariant', mission: ALPHA, recipe: 'Execute tasks', variant: 'Mine' }],
+    [{ type: 'selectVariant', mission: ALPHA, recipe: 'Complete tasks', variant: 'Mine' }],
     'picking a variant posts its name for the recipe on this mission, and nothing runs',
   );
   page.send(live(2));
-  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks')), ['Execute tasks', 'Mine']);
-  assert.strictEqual(named(page, 'Execute tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "sonnet" --effort medium;');
+  assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Mine']);
+  assert.strictEqual(named(page, 'Complete tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "sonnet" --effort medium;');
   assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement).map(([, , picked]) => picked), [false, false, true]);
-  named(page, 'Execute tasks').click();
-  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Execute tasks', variant: 'Mine' });
+  named(page, 'Complete tasks').click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'Mine' });
   page.send(live(1));
-  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks')), ['Execute tasks', 'Antigravity']);
-  named(page, 'Execute tasks').click();
-  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Execute tasks', variant: 'Antigravity' });
+  assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Antigravity']);
+  named(page, 'Complete tasks').click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'Antigravity' });
 });
 
-test('Execute tasks posted as the task run is drawn as a recipe button on default with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
+test('Complete tasks posted as the task run is drawn as a recipe button on default with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
   const page = loadPage();
   const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
   const taskRun = (variants: Choice[] = [{ name: 'default', own: false }], selected = 0): unknown => ({
     kind: 'taskRun',
-    name: 'Execute tasks',
+    name: 'Complete tasks',
     group: 'shipped',
     description,
     variants,
@@ -654,8 +654,8 @@ test('Execute tasks posted as the task run is drawn as a recipe button on defaul
   });
   const live = (entry: unknown, running: string[] = []) => pageOf(mission(ALPHA, 'Alpha', { step: 'execute', recipes: { state: 'read', recipes: [entry] } }), running);
   page.send(live(taskRun()));
-  const button = named(page, 'Execute tasks');
-  assert.deepStrictEqual(recipeParts(button), ['Execute tasks', 'default'], "the button reads its name and its one variant's name, as any recipe of one variant does");
+  const button = named(page, 'Complete tasks');
+  assert.deepStrictEqual(recipeParts(button), ['Complete tasks', 'default'], "the button reads its name and its one variant's name, as any recipe of one variant does");
   assert.ok(button.has('recipe'), 'it takes the recipe buttons\' look');
   assert.strictEqual(
     button.title,
@@ -674,45 +674,45 @@ test('Execute tasks posted as the task run is drawn as a recipe button on defaul
   assert.deepStrictEqual(options(entry.dropdown), [['default', '0', true]], 'offering its one variant, no variant of its own to pick');
   const before = page.posted.length;
   button.click();
-  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Execute tasks', variant: 'default' }]);
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'default' }]);
 
   // A variant joining it, selected, is drawn as the runnable entry the extension posts, its lines in its hover text.
   page.send(
     live({
-      ...(runnable('Execute tasks', 'shipped', ['echo project <path>'], [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }], 1) as object),
+      ...(runnable('Complete tasks', 'shipped', ['echo project <path>'], [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }], 1) as object),
       description,
     }),
   );
-  assert.deepStrictEqual(recipeParts(named(page, 'Execute tasks')), ['Execute tasks', 'Project chain', 'project']);
-  assert.strictEqual(named(page, 'Execute tasks').title, 'echo project <path>');
+  assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Project chain', 'project']);
+  assert.strictEqual(named(page, 'Complete tasks').title, 'echo project <path>');
   page.send(live(taskRun([{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }])));
   assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['default', '0', true], ['Project chain (project)', '1', false]]);
 
   page.send(live(taskRun(), [ALPHA]));
-  assert.strictEqual(named(page, 'Execute tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
+  assert.strictEqual(named(page, 'Complete tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
 });
 
-test('Prepare and Execute tasks posted as ending in the task run is drawn as any recipe button, its hover text its lines followed by what follows them, and a click posting its variant', () => {
+test('Derive and complete tasks posted as ending in the task run is drawn as any recipe button, its hover text its lines followed by what follows them, and a click posting its variant', () => {
   const page = loadPage();
   const lines = [
     'claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;',
     'claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;',
   ];
-  const description = 'Record every standing recommendation, derive the task list, auto-assign the tasks, then complete every task one by one.';
+  const description = "Record every standing recommendation as its question's answer, derive the task list, auto-assign the tasks where the project has an assignment guideline, then complete every task one by one.";
   const entry = (marked: boolean, running: string[] = []) =>
     pageOf(
       mission(ALPHA, 'Alpha', {
         step: 'derive',
         recipes: {
           state: 'read',
-          recipes: [{ ...(runnable('Prepare and Execute tasks', 'shipped', lines) as object), description, ...(marked ? { endsInTaskRun: true } : {}) }],
+          recipes: [{ ...(runnable('Derive and complete tasks', 'shipped', lines) as object), description, ...(marked ? { endsInTaskRun: true } : {}) }],
         },
       }),
       running,
     );
   page.send(entry(true));
-  const button = named(page, 'Prepare and Execute tasks');
-  assert.deepStrictEqual(recipeParts(button), ['Prepare and Execute tasks', 'default']);
+  const button = named(page, 'Derive and complete tasks');
+  assert.deepStrictEqual(recipeParts(button), ['Derive and complete tasks', 'default']);
   assert.ok(button.has('recipe'));
   assert.strictEqual(
     button.title,
@@ -721,11 +721,11 @@ test('Prepare and Execute tasks posted as ending in the task run is drawn as any
   );
   const before = page.posted.length;
   button.click();
-  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Prepare and Execute tasks', variant: 'default' }], 'a click posts its variant as any button does');
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'default' }], 'a click posts its variant as any button does');
   page.send(entry(false));
-  assert.strictEqual(named(page, 'Prepare and Execute tasks').title, lines.join('\n'), 'a variant posted with no mark shows its lines alone');
+  assert.strictEqual(named(page, 'Derive and complete tasks').title, lines.join('\n'), 'a variant posted with no mark shows its lines alone');
   page.send(entry(true, [ALPHA]));
-  assert.strictEqual(named(page, 'Prepare and Execute tasks').disabled, true, 'drawn disabled while a run of the mission goes');
+  assert.strictEqual(named(page, 'Derive and complete tasks').disabled, true, 'drawn disabled while a run of the mission goes');
 });
 
 test('no dropdown stands beside a fixed-name button posted with nothing, and the recipe dropdowns stay enabled while a run goes', () => {
@@ -2448,20 +2448,20 @@ test('the Pause execution button is enabled only while the mission\'s task run g
     const button = pauseButton(page);
     return [button.disabled, shownName(button), button.title];
   };
-  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Complete tasks starts or the one Derive and complete tasks ends in";
   const PAUSE_HOVER = 'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
 
   page.send(pausePage());
   eachPane(page, () => assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], 'disabled while no run goes, its hover saying when it is enabled'));
 
-  // A chain, the earlier lines of Prepare and Execute tasks among them, and an Auto-assign run are runs but no task run.
+  // A chain, the earlier lines of Derive and complete tasks among them, and an Auto-assign run are runs but no task run.
   page.send(pausePage([ALPHA]));
   eachPane(page, () => assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER], 'disabled while a chain or an Auto-assign run goes'));
   assertRunning(page);
   page.send({ type: 'running', missions: [ALPHA], taskRuns: [], pausing: [] });
   assert.deepStrictEqual(state(), [true, 'Pause execution', IDLE_HOVER]);
 
-  // The task run, started by Execute tasks or the one Prepare and Execute tasks ends in.
+  // The task run, started by Complete tasks or the one Derive and complete tasks ends in.
   page.send({ type: 'running', missions: [ALPHA], taskRuns: [ALPHA], pausing: [] });
   eachPane(page, () => assert.deepStrictEqual(state(), [false, 'Pause execution', PAUSE_HOVER], 'enabled while the task run goes'));
   assertRunning(page);
@@ -2519,7 +2519,7 @@ test('a click on Pause execution posts the page\'s mission with pause true, and 
 });
 
 test("the row of the task run's controls shows the pause button's one line of explanation to its right, drawn like a recipe's description, at every step while no run goes and while a run goes, and the pending line in its place while a pause is pending, the hover texts unchanged", () => {
-  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+  const IDLE_HOVER = "Enabled only while this mission's task run is going, the one Complete tasks starts or the one Derive and complete tasks ends in";
   const PAUSE_HOVER = 'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
   const CANCEL_HOVER = 'Withdraw the pause request, so the task run goes on to its next task';
   const shown = (page: Page): string[] =>
@@ -2876,7 +2876,7 @@ test('a harness check or settings message posted to a mission window changes not
 
 test("after a harness is disabled in the Settings window the page draws the list the extension posts: the variant gone from its dropdown and a recipe left with none gone", () => {
   const both = runnable(
-    'Approve all standing recommendations and review again',
+    'Approve picks and review again',
     'shipped',
     ['claude -p "/gurita:review-mission-requirements --mission <path>"'],
     [
@@ -2892,11 +2892,11 @@ test("after a harness is disabled in the Settings window the page draws the list
       .all()
       .filter((each) => each.tagName === 'option')
       .map((each) => each.textContent);
-  assert.deepStrictEqual(recipeNames(page), ['Approve all standing recommendations and review again', 'Gemini review']);
+  assert.deepStrictEqual(recipeNames(page), ['Approve picks and review again', 'Gemini review']);
   assert.deepStrictEqual(options(), ['Claude Code', 'Antigravity', 'default']);
-  const narrowed = runnable('Approve all standing recommendations and review again', 'shipped', (both as { lines: string[] }).lines, [{ name: 'Claude Code', own: false }]);
+  const narrowed = runnable('Approve picks and review again', 'shipped', (both as { lines: string[] }).lines, [{ name: 'Claude Code', own: false }]);
   page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [narrowed] } })));
-  assert.deepStrictEqual(recipeNames(page), ['Approve all standing recommendations and review again']);
+  assert.deepStrictEqual(recipeNames(page), ['Approve picks and review again']);
   assert.deepStrictEqual(options(), ['Claude Code'], 'the left-out variant is gone from the dropdown, and the recipe left with none with its button');
   assert.ok(texts(page).includes('Discuss'), 'the fixed-name buttons are drawn as before');
 });

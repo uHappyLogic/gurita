@@ -1308,7 +1308,7 @@ const VARIANTS = {
     state: 'read',
     recipes: [
       {
-        name: 'First run',
+        name: 'Review requirements',
         group: 'shipped',
         fixed: false,
         variants: [
@@ -1365,7 +1365,7 @@ test('the window lists every recipe the extension posts with its variants, each 
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
     [
-      'First run',
+      'Review requirements',
       [
         [['Gemini', 'stored copy of the shipped variant Antigravity', 'Default'], [...edits, 'Reset']],
         [['default', 'yours'], [...edits, 'Make default']],
@@ -1411,21 +1411,21 @@ test('each variant control posts its edit, naming the variant as listed, and the
   }
   const copy = { name: 'Gemini', origin: 'stored', copies: { name: 'Antigravity', origin: 'shipped' } };
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'duplicateVariant', recipe: 'First run', variant: copy },
-    { type: 'renameVariant', recipe: 'First run', variant: copy },
-    { type: 'deleteVariant', recipe: 'First run', variant: copy },
-    { type: 'resetVariantLines', recipe: 'First run', variant: copy },
-    { type: 'pickDefault', recipe: 'First run', variant: { name: 'default', origin: 'own' } },
-    { type: 'renameVariant', recipe: 'First run', variant: { name: 'Fast', origin: 'stored' } },
-    { type: 'resetVariantLines', recipe: 'First run', variant: { name: 'custom 1', origin: 'stored' } },
-    { type: 'resetVariant', recipe: 'First run', original: { name: 'Claude Code', origin: 'shipped' } },
+    { type: 'duplicateVariant', recipe: 'Review requirements', variant: copy },
+    { type: 'renameVariant', recipe: 'Review requirements', variant: copy },
+    { type: 'deleteVariant', recipe: 'Review requirements', variant: copy },
+    { type: 'resetVariantLines', recipe: 'Review requirements', variant: copy },
+    { type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' } },
+    { type: 'renameVariant', recipe: 'Review requirements', variant: { name: 'Fast', origin: 'stored' } },
+    { type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'stored' } },
+    { type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Claude Code', origin: 'shipped' } },
   ]);
   assert.strictEqual(variantEditRows(page)[0][1].length, 5, 'nothing changes until the extension posts it');
   page.send({
     type: 'variants',
     variants: { state: 'read', recipes: [{ ...VARIANTS.variants.recipes[0], variants: VARIANTS.variants.recipes[0].variants.slice(1), hidden: [] }] },
   });
-  assert.deepStrictEqual(variantEditRows(page).map(([name, rows]) => [name, rows.map((row) => row[0][0])]), [['First run', ['default', 'Fast', 'custom 1']]]);
+  assert.deepStrictEqual(variantEditRows(page).map(([name, rows]) => [name, rows.map((row) => row[0][0])]), [['Review requirements', ['default', 'Fast', 'custom 1']]]);
 });
 
 test("a project variant is marked as the project's, a stored copy of one and a hidden one too, and its controls name it by the origin project", () => {
@@ -1436,7 +1436,7 @@ test("a project variant is marked as the project's, a stored copy of one and a h
       state: 'read',
       recipes: [
         {
-          name: 'First run',
+          name: 'Review requirements',
           group: 'shipped',
           fixed: false,
           variants: [
@@ -1454,7 +1454,7 @@ test("a project variant is marked as the project's, a stored copy of one and a h
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
     [
-      'First run',
+      'Review requirements',
       [
         [['default', 'shipped', 'Default'], edits],
         [['team', "the project's"], [...edits, 'Make default']],
@@ -1472,9 +1472,9 @@ test("a project variant is marked as the project's, a stored copy of one and a h
     found.click();
   }
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'pickDefault', recipe: 'First run', variant: { name: 'team', origin: 'project' } },
-    { type: 'deleteVariant', recipe: 'First run', variant: { name: 'team', origin: 'project' } },
-    { type: 'resetVariant', recipe: 'First run', original: { name: 'slow', origin: 'project' } },
+    { type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'team', origin: 'project' } },
+    { type: 'deleteVariant', recipe: 'Review requirements', variant: { name: 'team', origin: 'project' } },
+    { type: 'resetVariant', recipe: 'Review requirements', original: { name: 'slow', origin: 'project' } },
   ]);
 });
 
@@ -1502,7 +1502,7 @@ const EDITED_VARIANTS = {
     state: 'read',
     recipes: [
       {
-        name: 'First run',
+        name: 'Review requirements',
         group: 'shipped',
         fixed: false,
         variants: [
@@ -1619,9 +1619,9 @@ test("a pick in a line's dropdown posts the line, the kind, and the value, and t
   assert.strictEqual(page.root.querySelector('[data-focus="line-effort-0-2-0"]'), null, 'a Codex line written without the override has no effort dropdown');
   assert.strictEqual(page.root.querySelector('[data-focus="line-model-0-0-1"]'), null, 'a line with --model alone has no model dropdown');
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'replaceLineValue', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' },
-    { type: 'replaceLineValue', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' },
-    { type: 'replaceLineValue', recipe: 'First run', variant: { name: 'Codex', origin: 'own' }, line: 1, kind: 'effort', value: 'medium' },
+    { type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' },
+    { type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' },
+    { type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Codex', origin: 'own' }, line: 1, kind: 'effort', value: 'medium' },
   ], 'a pick of the value the line carries posts nothing');
   assert.strictEqual(lineRows(page)[0][1][1][2], 'fable', 'nothing changes until the extension posts it');
   const copied = { ...EDITED_VARIANTS.variants.recipes[0].variants[0], name: 'Claude Code', origin: 'stored', copies: { name: 'Claude Code', origin: 'shipped' } };
@@ -1643,7 +1643,7 @@ test("a pick in a line's dropdown posts the line, the kind, and the value, and t
   focused(page, 'line-effort-0-0-0').change('high');
   assert.deepStrictEqual(page.posted[page.posted.length - 1], {
     type: 'replaceLineValue',
-    recipe: 'First run',
+    recipe: 'Review requirements',
     variant: { name: 'Claude Code', origin: 'stored', copies: { name: 'Claude Code', origin: 'shipped' } },
     line: 0,
     kind: 'effort',
@@ -1661,7 +1661,7 @@ test("a line posted with Claude Desktop among its harnesses draws it last in its
       state: 'read',
       recipes: [
         {
-          name: 'Execute tasks',
+          name: 'Complete tasks',
           group: 'shipped',
           fixed: false,
           variants: [
@@ -1696,7 +1696,7 @@ test("a line posted with Claude Desktop among its harnesses draws it last in its
   focused(page, 'line-harness-0-0-0').change('claude-desktop');
   focused(page, 'line-harness-0-1-1').change('claude-desktop');
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'replaceLineHarness', recipe: 'Execute tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' },
+    { type: 'replaceLineHarness', recipe: 'Complete tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' },
   ], 'a pick not offered posts nothing');
 });
 
@@ -1711,7 +1711,7 @@ test("a line posted with its form lists each harness together with its form, bot
       state: 'read',
       recipes: [
         {
-          name: 'First run',
+          name: 'Review requirements',
           group: 'shipped',
           fixed: false,
           variants: [
@@ -1747,7 +1747,7 @@ test("a line posted with its form lists each harness together with its form, bot
           hidden: [],
         },
         {
-          name: 'Execute tasks',
+          name: 'Complete tasks',
           group: 'shipped',
           fixed: false,
           variants: [
@@ -1785,12 +1785,12 @@ test("a line posted with its form lists each harness together with its form, bot
   focused(page, 'line-harness-1-0-0').change('codex');
   const first = { name: 'default', origin: 'shipped' };
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'replaceLineHarness', recipe: 'First run', variant: first, line: 1, harness: 'antigravity', form: 'interactive' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: first, line: 1, harness: 'claude', form: 'headless' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: first, line: 0, harness: 'codex', form: 'headless' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Interactive first', origin: 'own' }, line: 0, harness: 'claude', form: 'headless' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Interactive first', origin: 'own' }, line: 1, harness: 'antigravity', form: 'interactive' },
-    { type: 'replaceLineHarness', recipe: 'Execute tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: first, line: 1, harness: 'antigravity', form: 'interactive' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: first, line: 1, harness: 'claude', form: 'headless' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: first, line: 0, harness: 'codex', form: 'headless' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Interactive first', origin: 'own' }, line: 0, harness: 'claude', form: 'headless' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Interactive first', origin: 'own' }, line: 1, harness: 'antigravity', form: 'interactive' },
+    { type: 'replaceLineHarness', recipe: 'Complete tasks', variant: { name: 'Normal difficulty', origin: 'shipped' }, line: 0, harness: 'claude-desktop' },
   ], "the entry a line stands on and an interactive entry on an earlier line post nothing, and Claude Desktop is posted with no form");
 });
 
@@ -1802,7 +1802,7 @@ test('outside a local macOS window Claude Desktop gets no row under Harnesses an
       state: 'read',
       recipes: [
         {
-          name: 'Execute tasks',
+          name: 'Complete tasks',
           group: 'shipped',
           fixed: false,
           variants: [
@@ -1913,15 +1913,15 @@ test("a pick in a line's harness dropdown posts the line and the harness, Codex 
   focused(page, 'line-harness-0-4-2').change('codex');
   focused(page, 'line-harness-0-4-2').change('claude');
   assert.deepStrictEqual(page.posted.slice(count), [
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'codex' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'codex' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Codex', origin: 'own' }, line: 0, harness: 'claude' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Codex', origin: 'own' }, line: 1, harness: 'antigravity' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Other forms', origin: 'own' }, line: 0, harness: 'codex' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Other forms', origin: 'own' }, line: 0, harness: 'antigravity' },
-    { type: 'replaceLineHarness', recipe: 'First run', variant: { name: 'Other forms', origin: 'own' }, line: 2, harness: 'claude' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'codex' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'codex' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Codex', origin: 'own' }, line: 0, harness: 'claude' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Codex', origin: 'own' }, line: 1, harness: 'antigravity' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Other forms', origin: 'own' }, line: 0, harness: 'codex' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Other forms', origin: 'own' }, line: 0, harness: 'antigravity' },
+    { type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Other forms', origin: 'own' }, line: 2, harness: 'claude' },
   ], 'a pick of the harness the line runs on, or of one not offered, posts nothing');
   assert.deepStrictEqual(lineRows(page)[0][1][0], CC_HARNESS, 'nothing changes until the extension posts it');
   const rewritten = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort xhigh;';
@@ -1953,7 +1953,7 @@ test("a pick in a line's harness dropdown posts the line and the harness, Codex 
   focused(page, 'line-harness-0-0-0').change('claude');
   assert.deepStrictEqual(page.posted[page.posted.length - 1], {
     type: 'replaceLineHarness',
-    recipe: 'First run',
+    recipe: 'Review requirements',
     variant: { name: 'Claude Code', origin: 'stored', copies: { name: 'Claude Code', origin: 'shipped' } },
     line: 0,
     harness: 'claude',

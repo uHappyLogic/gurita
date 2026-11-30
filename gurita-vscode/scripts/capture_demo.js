@@ -22,7 +22,7 @@
 //    viewport fixed at 1280 by 800 through the DevTools protocol, which the script also drives
 //    the session through;
 // 5. opens the Gurita view from the activity bar, opens the sample mission's window from its row
-//    in the side-bar view, and starts the `First run` recipe from the mission's page, a drawn
+//    in the side-bar view, and starts the `Review requirements` recipe from the mission's page, a drawn
 //    pointer moving to each control before it is clicked, then waits for the run's terminal to
 //    open and, the run finished, to close by itself, as `gurita.autoCloseFinishedRuns` closes it,
 //    so the page redraws on the run's outcome;
@@ -71,7 +71,7 @@ const SYSTEM_PATH = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 
 const VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 2 };
 const GIF_WIDTH = 1024;
-const RECIPE = 'First run';
+const RECIPE = 'Review requirements';
 const FINISHED_STEP = 'derive tasks';
 const TERMINAL = '.terminal-wrapper .xterm';
 const SETTINGS_ACTION = 'Settings';

@@ -177,7 +177,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Close a run's terminal by itself once the run finishes: a chain that ran all its lines, the task run `Execute tasks` starts once no task remains, or an `Auto-assign` run that took every remaining task, prints its report and exits without waiting for a keypress. A run that stopped, such as a task run stopped at a task or an `Auto-assign` run that left a task, still waits for a keypress. Turned off, every run's terminal waits for a keypress."
+          "markdownDescription": "Close a run's terminal by itself once the run finishes: a chain that ran all its lines, the task run `Complete tasks` starts once no task remains, or an `Auto-assign` run that took every remaining task, prints its report and exits without waiting for a keypress. A run that stopped, such as a task run stopped at a task or an `Auto-assign` run that left a task, still waits for a keypress. Turned off, every run's terminal waits for a keypress."
         }
       }
     }

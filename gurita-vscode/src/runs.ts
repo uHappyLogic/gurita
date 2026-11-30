@@ -17,7 +17,7 @@
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
 // with no task remaining, exits after its report and its terminal closes by itself; a run that
-// stopped still waits for a keypress. The task run, which the `Execute tasks` button starts
+// stopped still waits for a keypress. The task run, which the `Complete tasks` button starts
 // (`startTaskRun`), is the runner's `loop` command, handed every remaining task's assignment and
 // the default on its command line and nothing in its environment, with `--pause-file` naming the
 // pause-request file of its own (`pause.ts`), made afresh for it outside the project and taken away
@@ -36,7 +36,7 @@
 // run is; its result file is looked for while the run goes and once more when its terminal closes,
 // exactly as a chain's finished file is (`watchFile`), and its starter told once, as soon as the
 // file stands or at the latest at that close.
-// The shipped `Prepare and Execute tasks` runs its lines as a chain (`startChainThen`), the runner
+// The shipped `Derive and complete tasks` runs its lines as a chain (`startChainThen`), the runner
 // started with `--finished-file` naming a file of the extension's own, looked for as a Desktop
 // chain's is, and once it stands its starter is told, at most once, so it can start Auto-assign's
 // run and then the task run, each a runner process of its own. A run so started follows the one
@@ -184,7 +184,7 @@ function heldPause(mission: string): PauseRequest | undefined {
 
 /**
  * The paths of the missions whose running runner is a task run, sorted: not a chain or an
- * Auto-assign run, the earlier steps of `Prepare and Execute tasks` included, each of which holds
+ * Auto-assign run, the earlier steps of `Derive and complete tasks` included, each of which holds
  * its mission until the run following it takes the note over.
  */
 export function taskRunMissions(): string[] {

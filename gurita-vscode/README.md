@@ -24,9 +24,9 @@ terminal with one click, and the question view walks the open questions one card
 with its pick, its alternatives, and the buttons that discuss or answer it, beside the mission's
 remaining and completed tasks. Each remaining task shows the harness, model, and effort it runs
 under, picked by you, else assigned by **Auto-assign** following the project's assignment
-guideline, or else your default, and **Execute tasks** starts the task run: one terminal
+guideline, or else your default, and **Complete tasks** starts the task run: one terminal
 that completes the remaining tasks one at a time, each in a session of its own under that
-assignment, and hands a task that stops to you in that task's own session. **Prepare and Execute
+assignment, and hands a task that stops to you in that task's own session. **Derive and complete
 tasks** derives the tasks, runs **Auto-assign** over them while the project has an assignment
 guideline, and then starts that same task run.
 
@@ -42,7 +42,7 @@ effort.
 
 ## See it run
 
-![A sample mission opened from the Gurita side-bar view, and its First run recipe running in a terminal while the mission's page follows it](media/demo.gif)
+![A sample mission opened from the Gurita side-bar view, and its Review requirements recipe running in a terminal while the mission's page follows it](media/demo.gif)
 
 The extension runs only on macOS, Linux, or through Remote-WSL. On native Windows it shows one
 message saying so and leaves its view, windows, and runner inert; in a Remote-WSL window it runs

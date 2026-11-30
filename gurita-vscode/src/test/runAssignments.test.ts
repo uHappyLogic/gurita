@@ -112,9 +112,9 @@ test('once a run\'s three values are set they replace the default for that run a
 test("a run's values are written beside every other part of the store, kept as read, and a harness switch written beside them keeps them", () => {
   const file = storeFile();
   const kept = {
-    variants: [{ recipe: 'First run', name: 'Neon', lines: ['agy -p "/gurita:x" --model "gemini-4-neon" --effort xhigh;'] }],
-    hidden: [{ recipe: 'First run', name: 'Claude Code', origin: 'shipped' }],
-    defaults: [{ recipe: 'First run', name: 'Neon', origin: 'stored' }],
+    variants: [{ recipe: 'Review requirements', name: 'Neon', lines: ['agy -p "/gurita:x" --model "gemini-4-neon" --effort xhigh;'] }],
+    hidden: [{ recipe: 'Review requirements', name: 'Claude Code', origin: 'shipped' }],
+    defaults: [{ recipe: 'Review requirements', name: 'Neon', origin: 'stored' }],
     harnesses: { antigravity: { enabled: false, addedEfforts: ['low'] }, kept: ['as', 'read'] },
     defaultAssignment: { harness: 'claude', model: 'opus', effort: 'xhigh' },
   };

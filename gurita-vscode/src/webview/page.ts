@@ -30,7 +30,7 @@
 // it stand the recipe buttons, then the row of the task run's controls, holding the Pause execution
 // button alone, with no dropdown, drawn on every mission page whichever pane is shown and at every
 // step, enabled only while the extension posts the mission's running runner as a task run, the one
-// `Execute tasks` starts or the one `Prepare and Execute tasks` ends in, and disabled during that
+// `Complete tasks` starts or the one `Derive and complete tasks` ends in, and disabled during that
 // chain's earlier lines and its Auto-assign step, during every other run, and while no run is going:
 // its click posts the page's mission to ask for a pause, the extension writing the pause-request
 // file the run's runner was handed, and while the extension posts a pause pending it reads Cancel
@@ -115,11 +115,11 @@
 // `project` beneath its name, carries that variant's lines as written in its
 // hover text, and starts that variant's chain for the page's mission when clicked, and a selected
 // variant holding a placeholder the extension does not know is shown as a non-runnable entry
-// naming it and its file. `Execute tasks` standing on its shipped variant, the task run, is drawn as
+// naming it and its file. `Complete tasks` standing on its shipped variant, the task run, is drawn as
 // any recipe's button, its variant's name, `default` as shipped, beneath its name, with a hover text saying that it
 // starts the task run, every remaining task in a session of its own under the assignment its row
 // shows, since it runs no line of its own, and its click posts that variant as any button's does.
-// `Prepare and Execute tasks` standing on its shipped variant, posted as the one that ends in the
+// `Derive and complete tasks` standing on its shipped variant, posted as the one that ends in the
 // task run, is drawn as any recipe's button, its hover text its lines followed by a line saying that
 // Auto-assign, skipped while no guideline stands, and the task run follow them once they finished.
 // The five buttons on a mission's page outside the recipe list, which run a
@@ -513,7 +513,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const PROJECT_GROUP_HEADING = 'Project actions';
   /** The mark a variant of the project's recipe file carries beside its name, on a button and in a dropdown. */
   const PROJECT_VARIANT_MARK = 'project';
-  /** The hover text of the task run's button, `Execute tasks` on its shipped variant, which runs no line of its own. */
+  /** The hover text of the task run's button, `Complete tasks` on its shipped variant, which runs no line of its own. */
   const TASK_RUN_HOVER =
     'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now';
   /** What the hover text of the variant that ends in the task run says beneath its lines. */
@@ -534,7 +534,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     'Stop the task run once its current task has finished, before it starts the next one; the task in flight is never interrupted';
   const CANCEL_PAUSE_HOVER = 'Withdraw the pause request, so the task run goes on to its next task';
   const PAUSE_IDLE_HOVER =
-    "Enabled only while this mission's task run is going, the one Execute tasks starts or the one Prepare and Execute tasks ends in";
+    "Enabled only while this mission's task run is going, the one Complete tasks starts or the one Derive and complete tasks ends in";
   /** The line the page shows beside the pause button while a pause of the mission's task run is pending. */
   const PAUSE_PENDING_LINE = 'A pause is requested: the task run ends once its current task has finished, before the next one starts.';
   /** The one line of explanation the page shows beside the pause button while no pause is pending, drawn like a recipe's description. */
@@ -1150,8 +1150,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * its right one line of explanation, drawn like a recipe's description, saying what a pause does
    * and that the task in flight is never interrupted, shown at every step whether a run goes or
    * not, or, while a pause is pending, the line saying so in its place. The button is enabled only while the
-   * extension posts the mission's running runner as a task run, the one `Execute tasks` starts or
-   * the one `Prepare and Execute tasks` ends in, and drawn disabled during that chain's earlier
+   * extension posts the mission's running runner as a task run, the one `Complete tasks` starts or
+   * the one `Derive and complete tasks` ends in, and drawn disabled during that chain's earlier
    * lines and its Auto-assign step, during every other run, and while no run is going. It reads
    * Pause execution, its click posting the page's mission with `pause` true, so the extension writes
    * the run's pause-request file, and, while the extension posts a pause pending, Cancel pause, its

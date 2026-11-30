@@ -5,7 +5,7 @@ model session.
 
 Stdlib only, Python 3.9 or later. It takes the command line a recipe line gives `claude` (the
 prompt `/gurita:<skill> --mission <path>`, with or without `-p`, and any further flags, which it
-ignores), carries out a scripted version of the four skills of the shipped `First run` recipe on
+ignores), carries out a scripted version of the four skills of the shipped `Review requirements` recipe on
 the seeded sample mission, from the project root the run starts in, and ends its print on the
 skill's fixed console line, so the runner's check reads the line a real run would end on:
 

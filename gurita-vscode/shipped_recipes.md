@@ -12,7 +12,7 @@ A `Description:` line beside it, once for the whole recipe, gives the one line o
 
 ## Recipes
 
-Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Execute tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment. `Prepare and Execute tasks` holds its two headless lines alone: once they all finished, the extension runs Auto-assign, skipped while no `task_assignment_guideline.md` stands, and then the task run.
+Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Complete tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment. `Derive and complete tasks` holds its two headless lines alone: once they all finished, the extension runs Auto-assign, skipped while no `task_assignment_guideline.md` stands, and then the task run.
 
 On Antigravity:
 Run every line from the project root: `agy` uses the working directory as its workspace, so no `--add-dir` is needed.
@@ -21,9 +21,9 @@ These models go up to `high` only, so a `claude` line's `xhigh` becomes `high` h
 Model mapping: `fable` → `gemini-4-argon`, `opus` → `claude-opus-5-5`.
 `agy -i` is the interactive counterpart of a bare `claude "..."` (starts with the prompt, keeps the session open).
 
-### First run
+### Review requirements
 Stage: first review round
-Description: Explore the starting state, review the requirements, then annotate every open question with alternatives and a recommendation.
+Description: Explore the project's starting state and write it into the requirements, review the requirements for open questions, then give every open question its alternatives and a recommended pick.
 ```
 claude -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
 claude -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
@@ -31,9 +31,9 @@ claude -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" 
 claude "/gurita:recommend-all-open-questions --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
-### Approve all standing recommendations and review again
+### Approve picks and review again
 Stage: additional review round
-Description: Record every standing recommendation as its answer, review again, and annotate the questions the review raises.
+Description: Record every standing recommendation, the pick each open question carries, as that question's answer, review the requirements again, then give the questions that review raises their alternatives and a recommended pick.
 
 #### default
 ```
@@ -43,23 +43,23 @@ claude -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" 
 claude "/gurita:recommend-all-open-questions --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
-### Prepare tasks
+### Derive tasks
 Stage: derive tasks
-Description: Record every standing recommendation as its answer, then derive the mission's task list.
+Description: Record every standing recommendation as its question's answer first, then derive the mission's task list from the requirements.
 ```
 claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
 claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
 ```
 
-### Prepare and Execute tasks
+### Derive and complete tasks
 Stage: derive tasks
-Description: Record every standing recommendation, derive the task list, auto-assign the tasks, then complete every task one by one.
+Description: Record every standing recommendation as its question's answer, derive the task list, auto-assign the tasks where the project has an assignment guideline, then complete every task one by one.
 ```
 claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
 claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
 ```
 
-### Execute tasks
+### Complete tasks
 Stage: execute tasks
 Description: Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.
 

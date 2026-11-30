@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Rename The Shipped Action Recipes
-
-Rename the six shipped recipes of `gurita-vscode/shipped_recipes.md`, in today's order from `First run` to `Finish mission`, to `Review requirements`, `Approve picks and review again`, `Derive tasks`, `Derive and complete tasks`, `Complete tasks`, and `Finish mission`, the `TASK_RUN_RECIPE` and `PREPARE_AND_EXECUTE_RECIPE` constants in `recipes.ts` taking the new names, and restate in each recipe's `Description:` note what the short name leaves out: the chain's full sequence, the starting-state exploration, the recording of standing recommendations before deriving, and the auto-assign step (draft entry 6). No alias, no button label apart from the recipe's name, and no migration is added, and `gurita-vscode/USAGE.md` states per renamed recipe that nothing stored or selected under the old name is carried over and that what the user keeps is moved by hand in the Settings window, as it already does for `Requirements iteration`. Verified by `npm test` passing with every source, test, script, and document under `gurita-vscode/` naming a recipe by its new name, the old names standing only in those `USAGE.md` statements.
-
----
-
 ## Move Mission-Wide Buttons Into The Actions List
 
 On the mission page, give each of `Pause execution`, `New task`, `Ask in mission context`, and `Auto-assign` a row of its own beneath the step's recipe rows in the Actions list, in the recipe rows' design: its button, its dropdown where it has one (`New task` and `Ask in mission context`), and a note to its right, completing the button-plus-note-per-row design of draft entry 6. The three new notes are fixed text the page carries, `Pause execution` keeps its pending-pause line in place of its note, `Auto-assign`'s note says why it is disabled while no `task_assignment_guideline.md` stands, and the `controls mission-actions` row in `src/webview/page.ts` goes. Verified by page tests pinning the four rows, their notes, and the pending-pause line, with `npm test` passing and `gurita-vscode/USAGE.md` following.

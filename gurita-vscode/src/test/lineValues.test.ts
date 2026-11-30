@@ -40,7 +40,7 @@ const CLAUDE_LINE =
   'claude -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;';
 /**
  * An interactive Claude Code line running `complete-all-tasks`, as a recipe of a person's own runs
- * it by hand now that the shipped `Execute tasks` holds no line, its button starting the task run.
+ * it by hand now that the shipped `Complete tasks` holds no line, its button starting the task run.
  */
 const CLAUDE_INTERACTIVE_LINE =
   'claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive';
@@ -189,7 +189,7 @@ const CLAUDE_OFFER = { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', '
 const CODEX_OFFER = { models: ['gpt-5.5', 'gpt-5.4'], efforts: ['high', 'medium', 'low'] };
 
 test('a harness pick rewrites a claude line onto agy in both forms, keeping its prompt, taking the first model, and keeping an offered effort', () => {
-  const headless = shippedRecipe('First run').variants[0].lines[0];
+  const headless = shippedRecipe('Review requirements').variants[0].lines[0];
   assert.strictEqual(headless, 'claude -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;');
   assert.strictEqual(
     rewriteHarness(headless, 'agy', AGY_OFFER),
@@ -641,7 +641,7 @@ test('a Claude Desktop line runs in a terminal with its opening word replaced by
 });
 
 test('a headless line is rewritten to its interactive form and back on each CLI, the # interactive mark added and dropped', () => {
-  const headless = shippedRecipe('First run').variants[0].lines[0];
+  const headless = shippedRecipe('Review requirements').variants[0].lines[0];
   const interactive = 'claude "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive';
   assert.strictEqual(readForm(headless), 'headless');
   assert.strictEqual(rewriteForm(headless, 'interactive'), interactive);
