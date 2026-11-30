@@ -124,8 +124,25 @@ class StubEventEmitter<T> {
 const workspace = { folders: undefined as { uri: { fsPath: string } }[] | undefined };
 const packaged = new Map<string, string>();
 
-/** The window's remote name as the stub's editor reports it: `undefined`, a local window, unless a test sets one. */
-const env = { remoteName: undefined as string | undefined };
+/** The text the extension last put on the clipboard. */
+let clipboardText: string | undefined;
+
+/** The window's remote name as the stub's editor reports it: `undefined`, a local window, unless a test sets one, and its clipboard. */
+const env = {
+  remoteName: undefined as string | undefined,
+  clipboard: {
+    writeText: (text: string) => {
+      clipboardText = text;
+      return Promise.resolve();
+    },
+  },
+};
+
+/** The files the extension opened in an editor, by path, an open of a missing one failing as the editor's does. */
+const shownDocuments: string[] = [];
+
+/** The commands of the editor's own the extension ran, with their arguments. */
+const executed: { id: string; args: unknown[] }[] = [];
 
 const stub = {
   env,
@@ -148,6 +165,10 @@ const stub = {
     registerCommand(id: string, run: (...args: unknown[]) => unknown) {
       commands.set(id, run);
       return disposable;
+    },
+    executeCommand(id: string, ...args: unknown[]) {
+      executed.push({ id, args });
+      return Promise.resolve(undefined);
     },
   },
   workspace: {
@@ -249,6 +270,13 @@ const stub = {
     showInputBox: (options: { prompt: string }) => {
       inputPrompts.push(options.prompt);
       return Promise.resolve(inputAnswers.shift());
+    },
+    showTextDocument: (uri: { fsPath: string }) => {
+      if (!fs.existsSync(uri.fsPath)) {
+        return Promise.reject(new Error(`cannot open ${uri.fsPath}`));
+      }
+      shownDocuments.push(uri.fsPath);
+      return Promise.resolve({});
     },
     showQuickPick: <T extends StubPickItem>(items: T[], options: { title?: string }) => {
       quickPicks.push({ items, options });
@@ -681,7 +709,7 @@ test("the two mission-starting rows are described by the remembered variant's mo
   assert.ok(define.tooltip?.startsWith('Define mission\nAction: define-mission-goal\nVariant: default\nClaude Code · sonnet · medium\nclaude '), define.tooltip);
   assert.strictEqual(define.command?.command, 'gurita.defineMission');
   assert.strictEqual(define.contextValue, missionTree.STARTING_ROW_CONTEXT);
-  assert.strictEqual(item('Alpha mission').contextValue, undefined, 'a mission row offers no variant action');
+  assert.notStrictEqual(item('Alpha mission').contextValue, missionTree.STARTING_ROW_CONTEXT, 'a mission row offers no variant action');
 });
 
 test('a click on Define mission asks for the goal and then the scope and runs the variant its row shows, for no mission', async () => {
@@ -833,6 +861,93 @@ test('the manifest offers the variant action inline and in the context menu of t
   const when = `view == ${missionTree.MISSIONS_VIEW} && viewItem == ${missionTree.STARTING_ROW_CONTEXT}`;
   assert.ok(entries.some((entry: { when: string; group?: string }) => entry.when === when && entry.group === 'inline'), 'offered inline');
   assert.ok(entries.some((entry: { when: string; group?: string }) => entry.when === when && entry.group !== 'inline'), 'offered in the context menu');
+});
+
+/** The row element of the live mission labelled `label`, as the editor hands it to a context-menu command. */
+function missionElement(label: string): unknown {
+  const found = provider.getChildren().find((row) => provider.getTreeItem(row).label === label);
+  assert.ok(found !== undefined, `no row labelled ${label}`);
+  return found;
+}
+
+test("a mission row carries the context value of its context menu, which the mission-starting rows do not", () => {
+  for (const label of ['Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission']) {
+    assert.strictEqual(item(label).contextValue, missionTree.MISSION_ROW_CONTEXT);
+  }
+  for (const label of STARTING_LABELS) {
+    assert.strictEqual(item(label).contextValue, missionTree.STARTING_ROW_CONTEXT);
+  }
+  assert.notStrictEqual(missionTree.MISSION_ROW_CONTEXT, missionTree.STARTING_ROW_CONTEXT);
+});
+
+test("the context menu's open entries open the mission's requirements.md and TASKS_TODO.md, a file that cannot be opened told in an error notification", async () => {
+  shownDocuments.length = 0;
+  await commands.get(missionTree.OPEN_REQUIREMENTS_COMMAND)?.(missionElement('Alpha mission'));
+  await commands.get(missionTree.OPEN_TASKS_COMMAND)?.(missionElement('Beta mission'));
+  assert.deepStrictEqual(shownDocuments, [path.join(root, ALPHA, 'requirements.md'), path.join(root, BETA, 'TASKS_TODO.md')]);
+  fs.renameSync(path.join(root, GAMMA, 'TASKS_TODO.md'), path.join(root, GAMMA, 'moved.md'));
+  try {
+    const before = errors.length;
+    await commands.get(missionTree.OPEN_TASKS_COMMAND)?.(missionElement('Gamma mission'));
+    assert.strictEqual(shownDocuments.length, 2, 'a missing file opens nothing');
+    assert.deepStrictEqual(errors.slice(before), [
+      missionTree.openFailure(`${GAMMA}TASKS_TODO.md`, `cannot open ${path.join(root, GAMMA, 'TASKS_TODO.md')}`),
+    ]);
+  } finally {
+    fs.renameSync(path.join(root, GAMMA, 'moved.md'), path.join(root, GAMMA, 'TASKS_TODO.md'));
+  }
+  await commands.get(missionTree.OPEN_REQUIREMENTS_COMMAND)?.(missionElement('Define mission'));
+  await commands.get(missionTree.OPEN_REQUIREMENTS_COMMAND)?.();
+  assert.strictEqual(shownDocuments.length, 2, 'run with no mission row, the command opens nothing');
+});
+
+test("the context menu's reveal entry selects the mission's directory in the Explorer through the editor's own command", async () => {
+  executed.length = 0;
+  await commands.get(missionTree.REVEAL_MISSION_COMMAND)?.(missionElement('Alpha mission'));
+  assert.deepStrictEqual(executed, [{ id: missionTree.REVEAL_IN_EXPLORER, args: [{ fsPath: path.join(root, 'lib', 'mission_alpha') }] }]);
+  await commands.get(missionTree.REVEAL_MISSION_COMMAND)?.(missionElement('New mission'));
+  assert.strictEqual(executed.length, 1, 'run with no mission row, the command reveals nothing');
+});
+
+test("the context menu's copy entry puts the mission's path on the clipboard as the live read prints it, trailing slash included", async () => {
+  clipboardText = undefined;
+  await commands.get(missionTree.COPY_MISSION_PATH_COMMAND)?.(missionElement('Alpha mission'));
+  assert.strictEqual(clipboardText, ALPHA);
+  await commands.get(missionTree.COPY_MISSION_PATH_COMMAND)?.(missionElement('Beta mission'));
+  assert.strictEqual(clipboardText, BETA);
+  await commands.get(missionTree.COPY_MISSION_PATH_COMMAND)?.(missionElement('Define mission'));
+  assert.strictEqual(clipboardText, BETA, 'run with no mission row, the command copies nothing');
+});
+
+test("the manifest offers the four entries in the mission rows' context menu, in order, and hides their commands from the Command Palette", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const ordered = [
+    [missionTree.OPEN_REQUIREMENTS_COMMAND, 'Open requirements.md'],
+    [missionTree.OPEN_TASKS_COMMAND, 'Open TASKS_TODO.md'],
+    [missionTree.REVEAL_MISSION_COMMAND, 'Reveal in Explorer View'],
+    [missionTree.COPY_MISSION_PATH_COMMAND, 'Copy Mission Path'],
+  ];
+  const when = `view == ${missionTree.MISSIONS_VIEW} && viewItem == ${missionTree.MISSION_ROW_CONTEXT}`;
+  const entries: { command: string; when: string; group?: string }[] = manifest.contributes.menus['view/item/context'].filter(
+    (entry: { when: string }) => entry.when === when,
+  );
+  assert.deepStrictEqual(
+    entries.map((entry) => entry.command),
+    ordered.map(([command]) => command),
+    'the mission rows offer exactly the four entries',
+  );
+  const groups = entries.map((entry) => entry.group ?? '');
+  assert.ok(groups.every((group) => group !== '' && group !== 'inline'), 'each stands in the context menu, none inline');
+  assert.deepStrictEqual([...groups].sort(), groups, 'in the order open, open, reveal, copy');
+  for (const [command, title] of ordered) {
+    const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === command);
+    assert.ok(contributed !== undefined, `${command} is contributed`);
+    assert.strictEqual(contributed.title, title);
+    assert.ok(
+      manifest.contributes.menus.commandPalette.some((entry: { command: string; when: string }) => entry.command === command && entry.when === 'false'),
+      `${command} is hidden from the Command Palette`,
+    );
+  }
 });
 
 test('the refresh command re-reads the live missions, a mission defined since the last read gaining its row and one finished since losing it', async () => {

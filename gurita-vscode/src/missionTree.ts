@@ -17,7 +17,12 @@
 // that wait, and is taken away while none does. A click on a
 // mission row does nothing beyond running the open-mission command with the mission's path, which
 // opens that mission's own window in the editor area (`pane.ts`), or reveals it when one is already
-// open. The Command Palette offers the same command as Gurita: Open Mission…, run there with no
+// open. A mission row's `contextValue` gives it a context menu of four entries, each a hidden
+// command run with the row: Open requirements.md and Open TASKS_TODO.md open that file of the
+// mission in an editor, a file that cannot be opened told in an error notification; Reveal in
+// Explorer View selects the mission's directory in the Explorer; and Copy Mission Path puts the
+// mission's path on the clipboard exactly as `missions.py live` prints it, trailing slash included,
+// the form `--mission` takes. The Command Palette offers the same command as Gurita: Open Mission…, run there with no
 // path: it waits for the session's live read to settle, starting it when nothing has, lists the
 // live missions in a QuickPick in the order the read printed them, each labelled with its title and
 // described by its path, and opens or reveals the picked one's window, a dismissed QuickPick opening
@@ -72,6 +77,7 @@
 // its hover text.
 
 import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
@@ -154,6 +160,29 @@ export const PICK_VARIANT_COMMAND = 'gurita.pickStartingVariant';
 
 /** The `contextValue` of a mission-starting row and of the bootstrap offer row, which the manifest's `view/item/context` entries match. */
 export const STARTING_ROW_CONTEXT = 'gurita.startingRow';
+
+/** The `contextValue` of a live mission's row, which the manifest's `view/item/context` entries of its context menu match. */
+export const MISSION_ROW_CONTEXT = 'gurita.missionRow';
+
+/** The hidden command of a mission row's context-menu entry opening the mission's `requirements.md`. */
+export const OPEN_REQUIREMENTS_COMMAND = 'gurita.openMissionRequirements';
+
+/** The hidden command of a mission row's context-menu entry opening the mission's `TASKS_TODO.md`. */
+export const OPEN_TASKS_COMMAND = 'gurita.openMissionTasks';
+
+/** The hidden command of a mission row's context-menu entry revealing the mission's directory in the Explorer. */
+export const REVEAL_MISSION_COMMAND = 'gurita.revealMission';
+
+/** The hidden command of a mission row's context-menu entry copying the mission's path. */
+export const COPY_MISSION_PATH_COMMAND = 'gurita.copyMissionPath';
+
+/** VS Code's own command selecting a resource in the Explorer, which Reveal in Explorer View runs. */
+export const REVEAL_IN_EXPLORER = 'revealInExplorer';
+
+/** The error notification telling that the mission file `file` could not be opened, its cause following. */
+export function openFailure(file: string, cause: string): string {
+  return `${file} could not be opened: ${cause}`;
+}
 
 /** The icon of each mission-starting row and of the bootstrap offer row. */
 export const STARTING_ICONS: Readonly<Record<StartingButton, string>> = {
@@ -363,7 +392,8 @@ export function startingItem(row: StartingRow): vscode.TreeItem {
 
 /**
  * The tree item drawing the row `row`: a leaf whose click runs the open-mission command with the
- * mission's path, opening that mission's window or revealing it when it is open.
+ * mission's path, opening that mission's window or revealing it when it is open, its
+ * `contextValue` offering the four entries of its context menu.
  */
 export function rowItem(row: MissionRow): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
@@ -371,8 +401,52 @@ export function rowItem(row: MissionRow): vscode.TreeItem {
   item.description = row.description;
   item.tooltip = row.tooltip;
   item.iconPath = new vscode.ThemeIcon(row.state === 'running' ? RUNNING_ICON : row.state === 'waiting' ? WAITING_ICON : MISSION_ICON);
+  item.contextValue = MISSION_ROW_CONTEXT;
   item.command = { command: OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [row.path] };
   return item;
+}
+
+/**
+ * The mission path of `element` when it is a live mission's row and the session's live read has
+ * read the project root, with that root; undefined otherwise, the context-menu commands then doing
+ * nothing.
+ */
+function rowMission(element: unknown): { root: string; mission: string } | undefined {
+  const root = sessionRoot();
+  const row = element as TreeRow | undefined;
+  return root === undefined || row?.kind !== 'mission' ? undefined : { root, mission: row.row.path };
+}
+
+/**
+ * Opens the file `file` of the mission whose row is `element` in an editor, telling in an error
+ * notification when it cannot be opened, such as when it is missing.
+ */
+export async function openMissionFile(element: unknown, file: string): Promise<void> {
+  const found = rowMission(element);
+  if (found === undefined) {
+    return;
+  }
+  try {
+    await vscode.window.showTextDocument(vscode.Uri.file(path.join(found.root, found.mission, file)));
+  } catch (error) {
+    void vscode.window.showErrorMessage(openFailure(`${found.mission}${file}`, error instanceof Error ? error.message : String(error)));
+  }
+}
+
+/** Selects the directory of the mission whose row is `element` in the Explorer. */
+export async function revealMission(element: unknown): Promise<void> {
+  const found = rowMission(element);
+  if (found !== undefined) {
+    await vscode.commands.executeCommand(REVEAL_IN_EXPLORER, vscode.Uri.file(path.resolve(found.root, found.mission)));
+  }
+}
+
+/** Puts the path of the mission whose row is `element` on the clipboard as `missions.py live` prints it, trailing slash included. */
+export async function copyMissionPath(element: unknown): Promise<void> {
+  const row = element as TreeRow | undefined;
+  if (row?.kind === 'mission') {
+    await vscode.env.clipboard.writeText(row.row.path);
+  }
 }
 
 /** The tree item drawing the Finished missions row: collapsed by default, its children the finished missions. */
@@ -517,6 +591,10 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
         startLiveRead(context);
       }
     }),
+    vscode.commands.registerCommand(OPEN_REQUIREMENTS_COMMAND, (element?: unknown) => openMissionFile(element, 'requirements.md')),
+    vscode.commands.registerCommand(OPEN_TASKS_COMMAND, (element?: unknown) => openMissionFile(element, 'TASKS_TODO.md')),
+    vscode.commands.registerCommand(REVEAL_MISSION_COMMAND, (element?: unknown) => revealMission(element)),
+    vscode.commands.registerCommand(COPY_MISSION_PATH_COMMAND, (element?: unknown) => copyMissionPath(element)),
     vscode.commands.registerCommand(PICK_VARIANT_COMMAND, (element?: TreeRow) => {
       startLiveRead(context);
       return element?.kind === 'starting' ? pickStartingVariant(context, element.row.button) : undefined;

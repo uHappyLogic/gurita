@@ -103,6 +103,26 @@
         "command": "gurita.openFinishedMission",
         "title": "Open Finished Mission",
         "category": "Gurita"
+      },
+      {
+        "command": "gurita.openMissionRequirements",
+        "title": "Open requirements.md",
+        "category": "Gurita"
+      },
+      {
+        "command": "gurita.openMissionTasks",
+        "title": "Open TASKS_TODO.md",
+        "category": "Gurita"
+      },
+      {
+        "command": "gurita.revealMission",
+        "title": "Reveal in Explorer View",
+        "category": "Gurita"
+      },
+      {
+        "command": "gurita.copyMissionPath",
+        "title": "Copy Mission Path",
+        "category": "Gurita"
       }
     ],
     "menus": {
@@ -135,6 +155,26 @@
           "command": "gurita.pickStartingVariant",
           "when": "view == gurita.missions && viewItem == gurita.startingRow",
           "group": "navigation"
+        },
+        {
+          "command": "gurita.openMissionRequirements",
+          "when": "view == gurita.missions && viewItem == gurita.missionRow",
+          "group": "1_open@1"
+        },
+        {
+          "command": "gurita.openMissionTasks",
+          "when": "view == gurita.missions && viewItem == gurita.missionRow",
+          "group": "1_open@2"
+        },
+        {
+          "command": "gurita.revealMission",
+          "when": "view == gurita.missions && viewItem == gurita.missionRow",
+          "group": "2_reveal@1"
+        },
+        {
+          "command": "gurita.copyMissionPath",
+          "when": "view == gurita.missions && viewItem == gurita.missionRow",
+          "group": "3_copy@1"
         }
       ],
       "commandPalette": [
@@ -160,6 +200,22 @@
         },
         {
           "command": "gurita.openFinishedMission",
+          "when": "false"
+        },
+        {
+          "command": "gurita.openMissionRequirements",
+          "when": "false"
+        },
+        {
+          "command": "gurita.openMissionTasks",
+          "when": "false"
+        },
+        {
+          "command": "gurita.revealMission",
+          "when": "false"
+        },
+        {
+          "command": "gurita.copyMissionPath",
           "when": "false"
         }
       ]

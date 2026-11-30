@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add A Context Menu To Mission Rows
-
-Give the side-bar view's mission rows a context menu of four actions, open the mission's `requirements.md`, open its `TASKS_TODO.md`, reveal the mission in the Explorer, and copy the mission's path, where today only the rows that start a mission have one (draft entry 20). The rows gain a `contextValue` and the manifest's `view/item/context` menu their entries. Verified by tests pinning each command against the `vscode` stub and the manifest's entries, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Open A Window For A Newly Defined Mission
 
 Open a mission's window by itself for a mission made by either of the extension's two defining runs, a **New mission** conversation or a **Define mission** run, each noting the live missions when it starts: the window opens on the first full re-read, made while that run's terminal is still open, that lists a live mission the run did not find at its start (draft entry 2). A mission made in a terminal outside the extension, or arriving with a pull or a branch switch, never opens a window by itself. Verified by tests pinning the opening for both runs and its absence for a mission no defining run made, with `npm test` passing and `gurita-vscode/USAGE.md` following, its two statements that the automatic opening is a **Define mission** run's alone reversed.

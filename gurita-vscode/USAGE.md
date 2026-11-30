@@ -182,7 +182,23 @@ A click on a mission row does nothing beyond opening that mission's own window i
 (see The mission windows below), or bringing it forward when it is already open. The command
 behind the click (`gurita.openMission`) is also offered by the Command Palette as
 **Gurita: Open Mission…**, which lists the live missions in a QuickPick, each by its title and
-path, and opens the picked one's window (see The mission windows below). Showing the view for
+path, and opens the picked one's window (see The mission windows below).
+
+A mission row's context menu, opened by right-clicking it, offers four entries:
+
+- **Open requirements.md** and **Open TASKS_TODO.md** open that file of the mission in an
+  editor. A file that cannot be opened, such as one that is missing, opens nothing and is told in
+  an error notification naming its path.
+- **Reveal in Explorer View** selects the mission's directory in the Explorer.
+- **Copy Mission Path** puts the mission's path on the clipboard exactly as `missions.py live`
+  prints it, trailing slash included, for example `gurita-vscode/mission_ui-improvements/`, the
+  form a skill's `--mission` takes.
+
+Their commands (`gurita.openMissionRequirements`, `gurita.openMissionTasks`,
+`gurita.revealMission`, and `gurita.copyMissionPath`) are hidden from the Command Palette, and the
+rows that start a mission do not offer them.
+
+Showing the view for
 the first time starts the
 extension's read of the live missions, as running a Gurita command does, and the tree is
 redrawn on every re-read (after each burst of file events, each refresh, and each run's end)
