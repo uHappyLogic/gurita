@@ -1,8 +1,10 @@
 // What the side-bar view's row of one live mission shows, out of the session's live read: its
-// label, the mission's title; its description, the next workflow step's name followed by the
+// label, the mission's title; its description, the next workflow step's short name followed by the
 // counts of its open questions and its remaining tasks in a compact form such as
-// `Derive tasks · 3 questions · 2 tasks`; whether its run is going, which its icon shows; and its
-// tooltip, the mission's title and path with all five facts spelled out in full beneath them. Each
+// `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; whether its run is
+// going, which its icon shows; and its tooltip, the mission's title and path with all five facts
+// spelled out in full beneath them, the step under its full name, giving whatever the description
+// shortens. Each
 // step or count that could not be read is replaced, on its own, by the one fixed placeholder in
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
@@ -18,8 +20,19 @@ export const UNREAD = '?';
 /** The separator between the description's three slots. */
 export const SLOT_SEPARATOR = ' · ';
 
-/** The name each workflow step is shown under on a row. */
+/** The short name each workflow step is shown under in a row's description. */
 export const STEP_NAMES: Readonly<Record<WorkflowStep, string>> = {
+  define: 'Define',
+  'first-review': 'Review',
+  'additional-review': 'Review 2+',
+  derive: 'Derive',
+  execute: 'Execute',
+  'follow-up': 'Follow up',
+  finish: 'Finish',
+};
+
+/** The full name each workflow step is spelled out under in a row's tooltip. */
+export const STEP_FULL_NAMES: Readonly<Record<WorkflowStep, string>> = {
   define: 'Define',
   'first-review': 'First review round',
   'additional-review': 'Additional review round',
@@ -28,6 +41,12 @@ export const STEP_NAMES: Readonly<Record<WorkflowStep, string>> = {
   'follow-up': 'Follow up tasks',
   finish: 'Finish',
 };
+
+/** The letter the count of open questions carries in a row's description. */
+export const QUESTIONS_MARK = 'Q';
+
+/** The letter the count of remaining tasks carries in a row's description. */
+export const TASKS_MARK = 'T';
 
 /** The cause the tooltip names for a step left unchosen by a failed git read. */
 export const GIT_READ_FAILED = 'the git read of its review commits failed';
@@ -38,7 +57,7 @@ export interface MissionRow {
   path: string;
   /** The mission's title. */
   label: string;
-  /** The step's name and the two counts, each slot unread shown as the placeholder. */
+  /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder. */
   description: string;
   /** The title, the path, and the five facts spelled out in full, each unread one with its cause. */
   tooltip: string;
@@ -52,11 +71,6 @@ export function noticeCause(notice: DocumentNotice): string {
     return `${notice.file} is missing`;
   }
   return notice.message === undefined || notice.message === '' ? `${notice.file} does not parse` : `${notice.file} does not parse: ${notice.message}`;
-}
-
-/** A count with its noun, singular for one. */
-function counted(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
 }
 
 /**
@@ -80,19 +94,20 @@ export function stepCause(documents: MissionDocuments): string {
  */
 export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, running: boolean): MissionRow {
   const step = workflow.step === undefined ? undefined : STEP_NAMES[workflow.step];
+  const fullStep = workflow.step === undefined ? undefined : STEP_FULL_NAMES[workflow.step];
   const questions = documents.questions.state === 'read' ? documents.questions.questions.length : undefined;
   const tasks = documents.tasks.state === 'read' ? documents.tasks.remaining.length : undefined;
 
   const description = [
     step ?? UNREAD,
-    questions === undefined ? `${UNREAD} questions` : counted(questions, 'question', 'questions'),
-    tasks === undefined ? `${UNREAD} tasks` : counted(tasks, 'task', 'tasks'),
+    `${questions ?? UNREAD} ${QUESTIONS_MARK}`,
+    `${tasks ?? UNREAD} ${TASKS_MARK}`,
   ].join(SLOT_SEPARATOR);
 
   const tooltip = [
     mission.title,
     mission.path,
-    `Next step: ${step ?? `not read (${stepCause(documents)})`}`,
+    `Next step: ${fullStep ?? `not read (${stepCause(documents)})`}`,
     `Open questions: ${documents.questions.state === 'read' ? questions : `not read (${noticeCause(documents.questions.notice)})`}`,
     `Remaining tasks: ${documents.tasks.state === 'read' ? tasks : `not read (${noticeCause(documents.tasks.notice)})`}`,
     `Run: ${running ? 'going' : 'not going'}`,

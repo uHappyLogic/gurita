@@ -67,10 +67,11 @@ the plugin wrote leaves the row standing. The row needs a project root, so it st
 live missions have been read.
 
 - The row is drawn as the two rows that start a mission are (see The rows that start a mission
-  below): its description shows the harness, model, and effort of the variant remembered for its
-  recipe, for example `Claude Code · sonnet · medium` for the shipped one, and its hover text says
-  why the row stands, then names the recipe, as `Action: init-mission-base-workflow`, and the
-  variant, with its lines beneath them.
+  below): its description shows the model and effort of the variant remembered for its recipe,
+  for example `sonnet · medium` for the shipped one, and its hover text says why the row stands,
+  then names the recipe, as `Action: init-mission-base-workflow`, and the variant, then the
+  variant's harness, model, and effort in full, as `Claude Code · sonnet · medium`, with its
+  lines beneath them.
 - A click on the row runs that variant of the shipped button recipe named by its skill,
   `init-mission-base-workflow`, whose one line is
   `claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;`.
@@ -96,14 +97,17 @@ before the first read settles, with no mission live, while the live missions can
 above the mission rows.
 
 - The row's label is its control's name.
-- Its description shows the harness, model, and effort of the variant remembered for its recipe,
-  read from that variant's lines, for example `Claude Code · sonnet · medium` for the shipped
-  `define-mission-goal`. A variant whose lines carry different values names each once, separated
-  by commas, a value no line carries is left out (a Codex line written without its effort
-  override has no effort), and a variant
-  whose lines carry none of the three is described by its name.
-- Its hover text names the recipe, as `Action: <name>`, and the variant, with the variant's
-  lines as written beneath them.
+- Its description shows the model and effort of the variant remembered for its recipe, read from
+  that variant's lines, for example `sonnet · medium` for the shipped `define-mission-goal` and
+  `fable · xhigh` for the shipped `discuss-mission-goal`. The harness is left out, so that the
+  description fits a side bar of normal width. A variant whose lines carry different values
+  names each once, separated by commas, a value no line carries is left out (a Codex line
+  written without its effort override has no effort), and a variant whose lines carry neither a
+  model nor an effort is described by its name.
+- Its hover text names the recipe, as `Action: <name>`, and the variant, then the variant's
+  harness, model, and effort in full on one line, for example `Claude Code · sonnet · medium`,
+  with the variant's lines as written beneath it. A variant whose lines carry none of the three
+  has no such line.
 - A click on the row runs that variant: it asks for the goal in the input panel and, for
   **Define mission**, then the scope in VS Code's own input box, as a mission page's buttons ask
   for theirs, and starts the run, which belongs to no mission, at the project root. **Cancel** or
@@ -118,7 +122,7 @@ above the mission rows.
   the one made once the run's terminal closes, and a click on that row opens its window.
 - An inline icon action on the row, **Choose Variant**, also offered in the row's context menu,
   opens a QuickPick of the recipe's variants, each by its name with its harness, model, and effort
-  beside it and the one selected marked. Picking one changes the remembered selection, kept once
+  beside it in full, as the hover text names them, and the one selected marked. Picking one changes the remembered selection, kept once
   per project as a map from recipe name to variant name, and starts no run; dismissing the
   QuickPick changes nothing. The row shows the pick at once.
 - The QuickPick offers only the variants the row can run, so a variant holding a placeholder the
@@ -134,10 +138,12 @@ Command Palette.
 ### The mission rows
 
 - The row's label is the mission's title.
-- Its description is the next workflow step's name followed by the counts of its open questions
-  and its remaining tasks, in a compact form such as `Derive tasks · 3 questions · 2 tasks`. The
-  step is one of **First review round**, **Additional review round**, **Derive tasks**,
-  **Execute tasks**, and **Finish**, chosen as a mission window's workflow diagram chooses its
+- Its description is the next workflow step's short name followed by the counts of its open
+  questions and its remaining tasks, each count with one letter, `Q` for questions and `T` for
+  tasks, in a compact form such as `Derive · 3 Q · 2 T`, short enough to fit a side bar of
+  normal width. The step is one of **First review round**, **Additional review round**,
+  **Derive tasks**, **Execute tasks**, and **Finish**, shown as `Review`, `Review 2+`, `Derive`,
+  `Execute`, and `Finish`, and chosen as a mission window's workflow diagram chooses its
   filled block: while a run the extension started for the mission goes, the step the running
   recipe's `Stage:` line declares, such as **Additional review round** throughout a run of
   `Approve picks and review again`, and from the run's end the step its documents and review
@@ -146,10 +152,10 @@ Command Palette.
   file, or its terminal closes should that come first (see When a run ends below), and is a
   steady mission icon otherwise.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
-  next step, the number of open questions, the number of remaining tasks, and whether a run is
-  going.
+  next step under its full name, the number of open questions, the number of remaining tasks,
+  and whether a run is going.
 - Each step or count that could not be read is replaced, on its own, by `?` in its slot, for
-  example `? · ? questions · 2 tasks` when `open_questions.xml` is missing, and the facts that
+  example `? · ? Q · 2 T` when `open_questions.xml` is missing, and the facts that
   did read are drawn as usual, so a failed read never shows as a zero count. The hover text then
   names the cause of each: the file that is missing or does not parse, with its path, or for the
   step a failed git read of the mission's `Requirements-review:` commits. The row gets no

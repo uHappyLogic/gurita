@@ -465,18 +465,18 @@ test("the tree is created under the manifest's view id, and nothing is read befo
   }
 });
 
-test("each row is a leaf labelled with the title, described by the step and both counts, with the path and five facts in its tooltip, its click running the open-mission command with its path", () => {
+test("each row is a leaf labelled with the title, described by the short step name and both counts, with the path and five facts in full in its tooltip, its click running the open-mission command with its path", () => {
   const alpha = item('Alpha mission');
   assert.strictEqual(alpha.collapsibleState, stub.TreeItemCollapsibleState.None);
   assert.deepStrictEqual(alpha.command, { command: missionTree.OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [ALPHA] });
   assert.strictEqual(alpha.id, ALPHA);
-  assert.strictEqual(alpha.description, 'First review round · 2 questions · 0 tasks');
+  assert.strictEqual(alpha.description, 'Review · 2 Q · 0 T');
   assert.strictEqual(
     alpha.tooltip,
     ['Alpha mission', ALPHA, 'Next step: First review round', 'Open questions: 2', 'Remaining tasks: 0', 'Run: not going'].join('\n'),
   );
   assert.strictEqual(alpha.iconPath?.id, missionTree.MISSION_ICON);
-  assert.strictEqual(item('Beta mission').description, 'Execute tasks · 0 questions · 1 task');
+  assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 1 T');
 });
 
 test("a click on a mission's row opens that mission's own window in the editor area, a second click revealing it, and several missions' windows open at once", async () => {
@@ -580,12 +580,12 @@ test('with no mission live or while the live read fails, Open Mission… opens n
 
 test('a step or count that could not be read shows the placeholder in its own slot, with the cause in the hover text and no other icon', () => {
   const gamma = item('Gamma mission');
-  assert.strictEqual(gamma.description, '? · ? questions · 0 tasks');
+  assert.strictEqual(gamma.description, '? · ? Q · 0 T');
   assert.ok(gamma.tooltip?.includes(`\nNext step: not read (${GAMMA}open_questions.xml is missing)\n`), gamma.tooltip);
   assert.ok(gamma.tooltip?.includes(`\nOpen questions: not read (${GAMMA}open_questions.xml is missing)\n`), gamma.tooltip);
   assert.strictEqual(gamma.iconPath?.id, missionTree.MISSION_ICON);
   const delta = item('Delta mission');
-  assert.strictEqual(delta.description, '? · 0 questions · ? tasks');
+  assert.strictEqual(delta.description, '? · 0 Q · ? T');
   assert.ok(delta.tooltip?.includes(`\nRemaining tasks: not read (${DELTA}TASKS_TODO.md does not parse: `), delta.tooltip);
   assert.ok(delta.tooltip?.includes(`\nNext step: not read (${DELTA}TASKS_TODO.md does not parse: `), delta.tooltip);
   assert.strictEqual(delta.iconPath?.id, missionTree.MISSION_ICON);
@@ -606,20 +606,20 @@ test("a run's start and end each redraw the tree, its mission's row spinning whi
 });
 
 test("while a run goes the mission's row names the step its recipe declares, and the step its documents and review commits choose once it ends", async () => {
-  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks');
+  assert.strictEqual(item('Alpha mission').description, 'Review · 2 Q · 0 T');
   const before = redraws;
   runs.startChain(context, root, ALPHA, 'Approve picks and review again', ['echo review'], { path: ALPHA });
   assert.strictEqual(redraws, before + 1, "the run's start redraws the tree");
-  assert.strictEqual(item('Alpha mission').description, 'Additional review round · 2 questions · 0 tasks', "the shipped recipe's stage is the row's step");
+  assert.strictEqual(item('Alpha mission').description, 'Review 2+ · 2 Q · 0 T', "the shipped recipe's stage is the row's step");
   assert.ok(item('Alpha mission').tooltip?.includes('\nNext step: Additional review round\n'));
-  assert.strictEqual(item('Beta mission').description, 'Execute tasks · 0 questions · 1 task', "another mission's row keeps its own step");
+  assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 1 T', "another mission's row keeps its own step");
   assert.ok(closeTerminal !== undefined);
   closeTerminal(terminals[terminals.length - 1]);
-  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks', "the run's end gives the step back to the review commit count");
+  assert.strictEqual(item('Alpha mission').description, 'Review · 2 Q · 0 T', "the run's end gives the step back to the review commit count");
   await until(() => redraws >= before + 3, "the re-read after the run's end redraws the tree");
 
   runs.startChain(context, root, ALPHA, 'review', ['echo review'], { path: ALPHA });
-  assert.strictEqual(item('Alpha mission').description, 'First review round · 2 questions · 0 tasks', 'a run whose recipe declares no step leaves the chosen one');
+  assert.strictEqual(item('Alpha mission').description, 'Review · 2 Q · 0 T', 'a run whose recipe declares no step leaves the chosen one');
   closeTerminal(terminals[terminals.length - 1]);
   await until(() => redraws >= before + 6, "the re-read after the second run's end redraws the tree");
 });
@@ -630,14 +630,14 @@ test('a burst of file events and the refresh command each re-read and redraw the
   for (const listener of documentWatchers()[0].listeners.change) {
     listener({ fsPath: path.join(root, BETA, 'TASKS_TODO.md') });
   }
-  await until(() => redraws > before && item('Beta mission').description === 'Execute tasks · 0 questions · 2 tasks', 'the burst redraws the row');
+  await until(() => redraws > before && item('Beta mission').description === 'Execute · 0 Q · 2 T', 'the burst redraws the row');
   fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), '<open-questions/>\n');
   const again = redraws;
   const refresh = commands.get(missionTree.REFRESH_COMMAND);
   assert.ok(refresh !== undefined);
   refresh();
   await until(() => redraws > again, 'the refresh redraws the tree');
-  assert.strictEqual(item('Alpha mission').description, 'First review round · 0 questions · 0 tasks');
+  assert.strictEqual(item('Alpha mission').description, 'Review · 0 Q · 0 T');
 });
 
 test('the view shows no mission live and a failed read through its message with no row, and a read with missions clears it', async () => {
@@ -664,15 +664,16 @@ test('the view shows no mission live and a failed read through its message with 
   );
 });
 
-test("the two mission-starting rows are described by the remembered variant's harness, model, and effort, and a click runs it", () => {
+test("the two mission-starting rows are described by the remembered variant's model and effort, their hover text naming the harness, model, and effort in full above its lines, and a click runs it", () => {
   const discuss = item('New mission');
   assert.strictEqual(discuss.collapsibleState, stub.TreeItemCollapsibleState.None);
-  assert.strictEqual(discuss.description, 'Claude Code · fable · xhigh');
+  assert.strictEqual(discuss.description, 'fable · xhigh');
   assert.strictEqual(discuss.contextValue, missionTree.STARTING_ROW_CONTEXT);
   assert.strictEqual(discuss.command?.command, 'gurita.newMission');
-  assert.ok(discuss.tooltip?.startsWith('New mission\nAction: discuss-mission-goal\nVariant: default\nclaude '), discuss.tooltip);
+  assert.ok(discuss.tooltip?.startsWith('New mission\nAction: discuss-mission-goal\nVariant: default\nClaude Code · fable · xhigh\nclaude '), discuss.tooltip);
   const define = item('Define mission');
-  assert.strictEqual(define.description, 'Claude Code · sonnet · medium', "the recipe's default stands with nothing remembered");
+  assert.strictEqual(define.description, 'sonnet · medium', "the recipe's default stands with nothing remembered");
+  assert.ok(define.tooltip?.startsWith('Define mission\nAction: define-mission-goal\nVariant: default\nClaude Code · sonnet · medium\nclaude '), define.tooltip);
   assert.strictEqual(define.command?.command, 'gurita.defineMission');
   assert.strictEqual(define.contextValue, missionTree.STARTING_ROW_CONTEXT);
   assert.strictEqual(item('Alpha mission').contextValue, undefined, 'a mission row offers no variant action');
@@ -725,15 +726,15 @@ test("a QuickPick pick changes the remembered variant and the row's description 
   );
   assert.strictEqual(quickPicks[0].options.title, 'define-mission-goal');
   assert.strictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), undefined, 'a dismissed QuickPick remembers nothing');
-  assert.strictEqual(item('Define mission').description, 'Claude Code · sonnet · medium');
+  assert.strictEqual(item('Define mission').description, 'sonnet · medium');
 
   nextPick = 'quick';
   await commands.get(missionTree.PICK_VARIANT_COMMAND)?.(defineRow);
   assert.deepStrictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), { 'define-mission-goal': 'quick' }, 'the pick is remembered once per project');
   assert.ok(redraws > redrawn, 'the pick redraws the tree');
-  assert.strictEqual(item('Define mission').description, 'Antigravity · gemini-4-argon · low');
-  assert.ok(item('Define mission').tooltip?.endsWith(`\nVariant: quick\n${QUICK_LINE}`), item('Define mission').tooltip);
-  assert.strictEqual(item('New mission').description, 'Claude Code · fable · xhigh', 'the other row keeps its variant');
+  assert.strictEqual(item('Define mission').description, 'gemini-4-argon · low');
+  assert.ok(item('Define mission').tooltip?.endsWith(`\nVariant: quick\nAntigravity · gemini-4-argon · low\n${QUICK_LINE}`), item('Define mission').tooltip);
+  assert.strictEqual(item('New mission').description, 'fable · xhigh', 'the other row keeps its variant');
   assert.strictEqual(terminals.length, before, 'a pick starts no run');
   nextPick = undefined;
   await commands.get(missionTree.PICK_VARIANT_COMMAND)?.(defineRow);
@@ -747,10 +748,22 @@ test("a QuickPick pick changes the remembered variant and the row's description 
   closeTerminal?.(run);
 });
 
-test('a row describes a variant whose lines carry no harness by its name, and one with no variant to run by why', () => {
+test('a row describes a variant whose lines carry neither model nor effort by its name, and one with no variant to run by why', () => {
   const offered = { state: 'offered' as const, recipe: 'r', variants: [{ name: 'plain', lines: ['echo hi'] }], selected: 0 };
-  assert.strictEqual(startingRows.startingRow('discussGoal', 'New mission', offered).description, 'plain');
-  assert.strictEqual(startingRows.variantValues(['claude -p "x" --model a --effort high;', 'codex exec -m b "y"']), 'Claude Code, Codex · a, b · high');
+  const plain = startingRows.startingRow('discussGoal', 'New mission', offered);
+  assert.strictEqual(plain.description, 'plain');
+  assert.strictEqual(plain.tooltip, 'New mission\nAction: r\nVariant: plain\necho hi', 'lines carrying none of the three add no line to the hover text');
+  const bare = { state: 'offered' as const, recipe: 'r', variants: [{ name: 'bare', lines: ['codex exec "y"'] }], selected: 0 };
+  const bareRow = startingRows.startingRow('discussGoal', 'New mission', bare);
+  assert.strictEqual(bareRow.description, 'bare', 'a harness alone leaves the row described by the variant name');
+  assert.strictEqual(bareRow.tooltip, 'New mission\nAction: r\nVariant: bare\nCodex\ncodex exec "y"', 'while the hover text still names the harness');
+  const mixedLines = ['claude -p "x" --model a --effort high;', 'codex exec -m b "y"'];
+  assert.strictEqual(startingRows.variantValues(mixedLines), 'Claude Code, Codex · a, b · high');
+  assert.strictEqual(startingRows.modelAndEffort(mixedLines), 'a, b · high');
+  assert.strictEqual(startingRows.modelAndEffort(['codex exec -m b "y"']), 'b', 'a model alone is the whole description');
+  const mixed = startingRows.startingRow('defineMission', 'Define mission', { state: 'offered', recipe: 'r', variants: [{ name: 'mixed', lines: mixedLines }], selected: 0 }, 'A note.');
+  assert.strictEqual(mixed.description, 'a, b · high');
+  assert.strictEqual(mixed.tooltip, ['Define mission', 'A note.', 'Action: r', 'Variant: mixed', 'Claude Code, Codex · a, b · high', ...mixedLines].join('\n'));
   const disabled = startingRows.startingRow('defineMission', 'Define mission', { state: 'disabled', recipe: 'r', cause: 'Every variant is off.' });
   assert.strictEqual(disabled.description, startingRows.DISABLED_DESCRIPTION);
   assert.strictEqual(disabled.tooltip, 'Define mission\nEvery variant is off.');
@@ -1161,7 +1174,7 @@ test("the bootstrap offer row is drawn as the mission-starting rows are, from th
   const row = bootstrapRow();
   assert.ok(row !== undefined);
   assert.strictEqual(row.collapsibleState, stub.TreeItemCollapsibleState.None);
-  assert.strictEqual(row.description, 'Claude Code · sonnet · medium');
+  assert.strictEqual(row.description, 'sonnet · medium');
   assert.strictEqual(
     row.tooltip,
     [
@@ -1169,6 +1182,7 @@ test("the bootstrap offer row is drawn as the mission-starting rows are, from th
       bootstrapOffer.BOOTSTRAP_REASON,
       'Action: init-mission-base-workflow',
       'Variant: default',
+      'Claude Code · sonnet · medium',
       'claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;',
     ].join('\n'),
   );
@@ -1235,7 +1249,7 @@ test('the bootstrap offer row stands beneath the plugin notice row, whatever har
     window.receive?.({ type: 'setHarnessEnabled', harness, enabled: true });
     await until(() => redraws > before, `enabling ${harness} redraws the tree`);
   }
-  assert.strictEqual(bootstrapRow()?.description, 'Claude Code · sonnet · medium');
+  assert.strictEqual(bootstrapRow()?.description, 'sonnet · medium');
   await contextFiles({ claude: BOOTSTRAPPED });
   assert.strictEqual(bootstrapRow(), undefined);
 });

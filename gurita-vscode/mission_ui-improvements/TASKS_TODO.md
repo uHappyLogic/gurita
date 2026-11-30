@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Compact The Side-Bar Row Descriptions
-
-Make the side-bar rows' descriptions fit a side bar of normal width (draft entry 18): a mission row's description names its step by a shortened name out of a compact `STEP_NAMES` (such as `Review`, `Review 2+`, `Derive`, `Execute`, `Finish`) followed by the two counts in a compact form, such as `Derive · 3 Q · 2 T`, and a mission-starting row's and the bootstrap offer row's show only the selected variant's model and effort, such as `fable · xhigh` or `sonnet · medium`, a variant whose lines carry neither still described by its name. The starting rows' hover text gains a line naming the harness, model, and effort in full above the variant's lines, and the **Choose Variant** QuickPick keeps the full three-value form. Verified by row tests pinning the descriptions and hover texts, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Show Waiting Missions In The Side Bar
 
 Give a mission row an icon of its own, such as `bell-dot`, while the mission waits on the user, apart from the steady mission icon while idle and `loading~spin` while its run goes, and give the `gurita.missions` view a badge counting the missions that wait (draft entry 19). A mission waits in exactly two states: recommendations standing to be approved, every open question carrying a pick at the `derive tasks` step with questions still open, and a run that stopped, from the moment it stops until its terminal is closed, held only in the extension's in-memory note; every other state is merely idle, a mission no run can start for included. Verified by tree tests pinning the icon and the badge count in each waiting and idle state, with `npm test` passing and `gurita-vscode/USAGE.md` following.

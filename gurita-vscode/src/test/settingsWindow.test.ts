@@ -484,7 +484,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
     pane.receive?.({ type: 'ready' });
     return postedOf(pane, 'page').length > 0;
   }, "the mission's window draws the live read");
-  assert.strictEqual(rowDescription('Define mission'), 'Claude Code · sonnet · medium', "the recipe's shipped default stands");
+  assert.strictEqual(rowDescription('Define mission'), 'sonnet · medium', "the recipe's shipped default stands");
 
   let redraws = 0;
   tree.onDidChangeTreeData(() => {
@@ -500,7 +500,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
   );
   assert.deepStrictEqual(listed?.variants.filter((each) => each.isDefault).map((each) => each.name), ['quick'], 'the window lists the default picked');
   assert.ok(redraws > 0, 'the tree is redrawn');
-  assert.strictEqual(rowDescription('Define mission'), 'Antigravity · gemini-4-argon · low', 'the Define mission row describes the default picked');
+  assert.strictEqual(rowDescription('Define mission'), 'gemini-4-argon · low', 'the Define mission row describes the default picked');
 
   redraws = 0;
   from = window.posted.length;
@@ -508,7 +508,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
   sendSettings({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: false });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0 && postedOf(pane, 'page', paneFrom).length > 0, "the harness edit is posted to the Settings window and the mission's window");
   assert.ok(redraws > 0, 'the tree is redrawn');
-  assert.strictEqual(rowDescription('Define mission'), 'Claude Code · sonnet · medium', 'the row falls back off the disabled harness at once');
+  assert.strictEqual(rowDescription('Define mission'), 'sonnet · medium', 'the row falls back off the disabled harness at once');
   const narrowed = postedOf(pane, 'page', paneFrom)[0];
   assert.ok(
     !JSON.stringify(narrowed.mission).includes('agy '),
@@ -516,7 +516,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
   );
 
   // With Claude Code disabled too, neither row has a variant left to run, and both say so at once.
-  assert.strictEqual(rowDescription('New mission'), 'Claude Code · fable · xhigh');
+  assert.strictEqual(rowDescription('New mission'), 'fable · xhigh');
   from = window.posted.length;
   sendSettings({ type: 'setHarnessEnabled', harness: 'claude', enabled: false });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0, 'the harness edit is posted to the window');
@@ -525,7 +525,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
   from = window.posted.length;
   sendSettings({ type: 'setHarnessEnabled', harness: 'claude', enabled: true });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0, 'the harness edit is posted to the window');
-  assert.strictEqual(rowDescription('New mission'), 'Claude Code · fable · xhigh');
+  assert.strictEqual(rowDescription('New mission'), 'fable · xhigh');
 });
 
 test('the refresh command re-reads the open Settings window, its lists posted afresh and the check left as it stands', async () => {
