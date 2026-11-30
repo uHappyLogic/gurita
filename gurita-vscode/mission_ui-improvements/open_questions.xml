@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Run-end notification condition">
-    <question>Gurita for VS Code is to show a notification when a mission&apos;s run ends, saying whether it finished or stopped and offering an `Open mission` action, at least while the mission&apos;s window is not the active editor. Is the notification shown for every run&apos;s end, or only while the mission&apos;s window is not the active editor or the VS Code window is not focused?</question>
-    <applied-principle>Check tier claims against the live environment</applied-principle>
-    <recommendation option="Page not active or unfocused">It covers both ways of not watching, another editor and another application, so the toast is waiting when the user comes back from either, and it spares the user who is looking at the page, where the status area already says how the run ended; both flags are ones the editor exposes at the extension&apos;s engine version, the panel&apos;s `active` and `vscode.window.state.focused`.</recommendation>
-    <alternative id="Page not active or unfocused">
-      The notification is shown when, at the run&apos;s end, the mission&apos;s window is not the active editor or the VS Code window is not focused (`vscode.window.state.focused` is false). It is held back only when the user is plausibly looking at the mission page.
-      <advantage>It covers both ways of not watching, another editor or another application, while sparing the user who is watching the page. The toast is then waiting in the editor when they return, which matches the entry&apos;s reason that &quot;the page has to be watched&quot;.</advantage>
-      <drawback>Two conditions to read and test against the `vscode` stub. The focus flag only shows whether the window is focused, not whether anyone is watching it, so a focused window can still be unattended. And because the toast is drawn inside VS Code, an unfocused user sees it only when they return; it is not an OS-level alert.</drawback>
-    </alternative>
-    <alternative id="Every run end">
-      The notification is shown for every notified run&apos;s end, whatever editor is active and whether or not the VS Code window has focus; no attention check is made when the run ends.
-      <advantage>Simplest and fully predictable: one code path in the close handler of `runs.ts`, no read of the panel&apos;s `active` flag or of `vscode.window.state.focused`, and the user can rely on every run end being announced, including one they glanced away from inside the same editor.</advantage>
-      <drawback>A user already watching the mission page gets a toast that repeats what the page shows, with an `Open mission` action that opens what is already open. How much this adds depends on the sibling questions on when a stopped run is notified (a stopped run&apos;s terminal closes only once the user presses a key in it) and on what the page&apos;s status area reports.</drawback>
-    </alternative>
-    <alternative id="Page not active">
-      The notification is shown only while the mission&apos;s window is not the active editor when the run ends, read from its webview panel&apos;s `active` flag. Whether the VS Code window has focus is not checked, so a run that ends while the mission page is the active editor of an unfocused VS Code window raises no notification.
-      <advantage>The narrowest form the draft&apos;s entry 16 allows: it uses only state the extension already tracks per panel (`onDidChangeViewState` in `pane.ts`), and it never shows `Open mission` for a page that is already the active editor.</advantage>
-      <drawback>It misses a common case. A user who starts a long chain from the mission page and switches to another application leaves that page as the active editor, so nothing is waiting for them when they come back unless the page itself says so.</drawback>
-    </alternative>
-    <alternative id="Stops always, finishes when unattended">
-      The condition depends on how the run ended. A run that stopped is always notified. A run that finished is notified only while the mission&apos;s window is not the active editor or the VS Code window is not focused.
-      <advantage>The outcome that needs the user&apos;s action, a stop, is never missed, even for someone watching the page. A routine success stays quiet when the page already shows it, so toasts are kept for what matters.</advantage>
-      <drawback>The rule is harder to explain in `USAGE.md`, because whether a run&apos;s end is notified depends on both its outcome and the user&apos;s focus. It also needs the close handler to know whether the run finished or stopped, which it does not read today (the runner exits 0 or 1, and `exitStatus` goes unread for chains and task runs). How much the always-notified stop is worth depends on the sibling question on when a stopped run&apos;s notification is shown, since its terminal closes only after a keypress in it.</drawback>
-    </alternative>
-    <alternative id="Setting chooses condition">
-      A new `gurita.*` setting, beside `gurita.autoCloseFinishedRuns`, chooses between notifying every run&apos;s end and notifying only while the mission&apos;s window is not the active editor or the VS Code window is not focused. The second is the default.
-      <advantage>Users who want every end announced and users who want quiet while watching both get their way, without the extension having to pick one rule for everyone.</advantage>
-      <drawback>It adds a setting to the manifest, the tests, and `USAGE.md` for a minor preference, and both behaviours must be built and kept working. It also makes the mission bigger than the draft&apos;s entry asks for, in a mission that already carries 26 entries.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Stopped run notice moment">
     <question>Gurita for VS Code is to notify when a run ends, saying whether it finished or stopped. The extension learns that a run ended only when its terminal closes, and a run that stopped keeps its terminal open until a key is pressed in it, as does a finished run while the setting `gurita.autoCloseFinishedRuns` is off. When is the notification shown for such a run: at the moment the runner&apos;s work ends, which needs a signal from the runner before its terminal closes, or only once the terminal is closed?</question>
     <recommendation option="At work end by signal file">A stopped run is the end that most needs the person, and its terminal closes only after a keypress, so a notice at the close would come after they already found it; a file the runner writes at its end is the form `--finished-file`, `--result-file`, and `--session-file` already use, and the stop report stays open in the terminal to be read.</recommendation>
@@ -491,7 +461,6 @@
   </open-question>
   <open-question id="Notified run kinds">
     <question>Gurita for VS Code is to notify when a run ends, saying whether it finished or stopped, with an `Open mission` action. The extension starts several kinds of run: a recipe&apos;s chain, the task run, Auto-assign, the runs a question card&apos;s buttons start (a typed answer, an answer with an alternative, a discussion), the conversations New task and Ask in mission context, and the New mission and Define mission runs, which belong to no mission. Which kinds end with a notification?</question>
-    <depends-on question="Run-end notification condition" option="Page not active or unfocused"/>
     <recommendation option="Unattended runs and card answers">Whether a run notifies is then read off the run itself, a headless line whose end the person did not make, with no list of kinds to learn or keep in step, so a card answer that stops is told as a chain&apos;s stop is; a conversation the person ends themselves in its terminal is never echoed back to them.</recommendation>
     <alternative id="Unattended runs and card answers">
       Every run of a mission that holds a headless line notifies: every recipe chain, the task run, Auto-assign (`Prepare and Execute tasks` once, at its end or at the step that stopped), and the question card&apos;s typed answer and answer with an alternative. The runs made of one interactive line alone, the card&apos;s discussion, New task, and Ask in mission context, notify nothing, nor do New mission, Define mission, and the runs that belong to no live mission.

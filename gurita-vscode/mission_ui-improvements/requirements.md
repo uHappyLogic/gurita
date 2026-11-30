@@ -126,5 +126,9 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **A task run's status line adds the title of the task in flight.** While a task run goes, the status area names the recipe, the clock since the action's start, and the title of the task in flight, taken from the session file's last report as the row's timer takes it today. The task's own clock and its place among the tasks are left out, the clock already ticking on the task's **Remaining tasks** row.
 
+### Run-end notifications
+
+- **The notification shows only while the page is not active or the window is not focused.** A run's end is notified when, at that moment, the mission's window is not the active editor or the VS Code window is not focused (`vscode.window.state.focused` is false). It is held back only when the user is plausibly looking at the mission page.
+
 ## Out of Scope
 
