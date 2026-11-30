@@ -11,7 +11,14 @@
 // mission windows draw it: it is posted to every open window when a run starts, when its terminal
 // closes, and with every redraw, and the page of a mission with a running runner shows every action
 // button disabled and its workflow diagram's filled block pulsing, the diagram filling the noted
-// step and the page listing that step's recipes, as the mission's side-bar row names it. As a
+// step and the page listing that step's recipes, as the mission's side-bar row names it. Kept in
+// memory beside each mission's run terminal too, and posted with the running missions, is the action
+// it was started as (`runNotes`): the recipe's name, the variant's name where the click ran one, and
+// the moment the action started, which the page's status area names and counts its clock from; a run
+// following another keeps the note of the run it follows, so the status area of `Derive and complete
+// tasks` names that action and counts from its chain's start through its Auto-assign step and its
+// task run. The page's `Show terminal` control brings the run's terminal forward and gives it the
+// focus (`bringRunTerminal`). As a
 // fallback, a click that still reaches the extension for that mission starts nothing and queues
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
@@ -127,6 +134,29 @@ export function autoCloseFinishedRuns(): boolean {
  */
 const running = new RunningRuns<vscode.Terminal, WorkflowStep>();
 
+/**
+ * The action a mission's run was started as, kept in memory beside its terminal: the recipe's name,
+ * the name of the variant the click ran, where it ran one, and the moment the action started, in
+ * whole seconds since the Unix epoch.
+ */
+export interface RunNote {
+  recipe: string;
+  variant?: string;
+  started: number;
+}
+
+/** The note of a mission's running run as the mission windows are posted it, with the mission's path. */
+export interface PostedRun extends RunNote {
+  mission: string;
+}
+
+/**
+ * The note of each mission's run, by its terminal, set when the run starts and never cleared, so a
+ * run following another, started after the terminal of the run it follows closed, still finds that
+ * run's note; a closed terminal's note goes with the terminal.
+ */
+const notes = new WeakMap<vscode.Terminal, RunNote>();
+
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
@@ -201,6 +231,22 @@ export function runningStage(mission: string): WorkflowStep | undefined {
   return running.stage(mission);
 }
 
+/**
+ * The note of every mission's running run, sorted by the mission's path: the action it was started
+ * as, the variant the click ran where it ran one, and the moment the action started.
+ */
+export function runNotes(): PostedRun[] {
+  const posted: PostedRun[] = [];
+  for (const mission of running.missions()) {
+    const terminal = running.terminal(mission);
+    const note = terminal === undefined ? undefined : notes.get(terminal);
+    if (note !== undefined) {
+      posted.push({ mission, ...note });
+    }
+  }
+  return posted;
+}
+
 /** The pause request of the task run the mission at `mission` holds, or undefined while its held run is none or another kind. */
 function heldPause(mission: string): PauseRequest | undefined {
   const terminal = running.terminal(mission);
@@ -266,6 +312,16 @@ export function showRunTerminal(mission: string): void {
 }
 
 /**
+ * Brings the terminal of the running runner of the mission at `mission` forward and gives it the
+ * focus, as the page's `Show terminal` control asks, and returns whether the mission has one.
+ */
+export function bringRunTerminal(mission: string): boolean {
+  const terminal = running.terminal(mission);
+  terminal?.show();
+  return terminal !== undefined;
+}
+
+/**
  * Starts the runner's `chain` over a recipe's lines for the mission at `mission`, unless a run for
  * that mission is running, or, `mission` undefined, for no mission, as a mission-starting row
  * does. Every optional placeholder with an empty value is dropped from the lines, every known
@@ -273,6 +329,7 @@ export function showRunTerminal(mission: string): void {
  * placeholder name, are set only in the terminal's environment. The run
  * starts at `root`, the project root, or where the terminal starts by default when undefined.
  * `closed`, when given, is called once the run's terminal closes, ahead of the `ended` listener.
+ * `variant`, when given, is the name of the variant the click ran, noted beside the run's terminal.
  */
 export function startChain(
   context: vscode.ExtensionContext,
@@ -282,8 +339,9 @@ export function startChain(
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
   closed?: () => void,
+  variant?: string,
 ): void {
-  const terminal = launchChain(context, root, mission, recipe, lines, values);
+  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant);
   if (terminal !== undefined && closed !== undefined) {
     closers.set(terminal, closed);
   }
@@ -291,8 +349,8 @@ export function startChain(
 
 /**
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
- * `finishedFile` when given, and returns its terminal, or undefined when a run for `mission` is
- * running and nothing started.
+ * `finishedFile` when given, noted with the variant named `variant` when given, and returns its
+ * terminal, or undefined when a run for `mission` is running and nothing started.
  */
 function launchChain(
   context: vscode.ExtensionContext,
@@ -302,13 +360,14 @@ function launchChain(
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
   finishedFile?: string,
+  variant?: string,
 ): vscode.Terminal | undefined {
   if (mission !== undefined && refuseWhileRunning(mission)) {
     return undefined;
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
-  return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values));
+  return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, { variant });
 }
 
 /** The name the finished file's directory of a chain that ends in the task run opens with. */
@@ -321,8 +380,9 @@ export const CHAIN_SIGNAL_PREFIX = 'gurita-chain-';
  * `gurita-chain-`, and calls `next` with the chain's terminal at most once: as soon as that file
  * stands, every line having finished, while the run goes or, at the latest, when its terminal
  * closes, never when it closed with none standing, a chain that stopped or ended early. The file's
- * directory is taken away once it was looked for the last time. Returns whether the chain started;
- * a directory that cannot be made starts nothing and throws.
+ * directory is taken away once it was looked for the last time. The run is noted with the variant
+ * named `variant` when given. Returns whether the chain started; a directory that cannot be made
+ * starts nothing and throws.
  */
 export function startChainThen(
   context: vscode.ExtensionContext,
@@ -332,12 +392,13 @@ export function startChainThen(
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
   next: (chain: vscode.Terminal) => void,
+  variant?: string,
 ): boolean {
   if (refuseWhileRunning(mission)) {
     return false;
   }
   const finished = finishedSignal(CHAIN_SIGNAL_PREFIX);
-  const terminal = launchChain(context, root, mission, recipe, lines, values, finished.file);
+  const terminal = launchChain(context, root, mission, recipe, lines, values, finished.file, variant);
   if (terminal === undefined) {
     finished.remove();
     return false;
@@ -383,7 +444,7 @@ export function desktopPromptTooLong(recipe: string, length: number): string {
  * a chain with `values` and `closed`, after one notice saying the prompt was too long for Claude
  * Desktop. The promise settles once a one-line variant's send is known, a failed send shown in one
  * error notification carrying the cause the opener reported, and at once for a chain, whose later
- * send is shown the same way.
+ * send is shown the same way. A run it starts is noted with the variant named `variant` when given.
  */
 export async function startAction(
   context: vscode.ExtensionContext,
@@ -393,10 +454,11 @@ export async function startAction(
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
   closed?: () => void,
+  variant?: string,
 ): Promise<void> {
   const line = desktopLine(lines);
   if (line === undefined) {
-    startChain(context, root, mission, recipe, lines, values, closed);
+    startChain(context, root, mission, recipe, lines, values, closed, variant);
     return;
   }
   if (mission !== undefined && refuseWhileRunning(mission)) {
@@ -407,7 +469,7 @@ export async function startAction(
   const fallback = desktopFallbackLine(line);
   if (tooLongForDesktop(prompt) && fallback !== undefined) {
     void vscode.window.showInformationMessage(desktopPromptTooLong(recipe, prompt.length));
-    startChain(context, root, mission, recipe, [...earlier, fallback], values, closed);
+    startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant);
     return;
   }
   const send = async (): Promise<void> => {
@@ -427,7 +489,7 @@ export async function startAction(
     void vscode.window.showErrorMessage(desktopSendFailed(recipe, error instanceof Error ? error.message : String(error)));
     return;
   }
-  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file);
+  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant);
   if (terminal === undefined) {
     finished.remove();
     return;
@@ -486,7 +548,8 @@ function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (st
  * named after the action `recipe`, its environment holding no value of the extension's. While it
  * goes the result file `stands` tells of is looked for as a chain's finished file is, and `settle`
  * is called exactly once, with whether it stood: as soon as it stands, or at the latest when the
- * terminal closes. Returns the run's terminal, or undefined when it did not start.
+ * terminal closes. A run following another keeps that run's note, its action, variant, and start.
+ * Returns the run's terminal, or undefined when it did not start.
  */
 export function startAssignRun(
   context: vscode.ExtensionContext,
@@ -501,7 +564,7 @@ export function startAssignRun(
   if (refuseWhileRunning(mission, follows)) {
     return undefined;
   }
-  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {});
+  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows });
   watchFile(terminal, stands, settle);
   return terminal;
 }
@@ -523,8 +586,9 @@ export function startAssignRun(
  * `FINISHED_POLL_MS`, and once more when the terminal closes, and each session it reports is
  * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`), the
  * task reported last held in memory as the run's task in flight (`missionTaskInFlight`) until the
- * terminal closes. Returns whether the run started; a directory that cannot be made starts nothing
- * and throws.
+ * terminal closes. The run is noted with the variant named `variant` when given, and a run following
+ * another keeps that run's note, its action, variant, and start. Returns whether the run started; a
+ * directory that cannot be made starts nothing and throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -533,6 +597,7 @@ export function startTaskRun(
   recipe: string,
   args: readonly string[],
   follows?: vscode.Terminal,
+  variant?: string,
 ): boolean {
   if (refuseWhileRunning(mission, follows)) {
     return false;
@@ -549,7 +614,7 @@ export function startTaskRun(
   launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
     sessionReads.set(terminal, readSessions(context, mission, report));
-  });
+  }, { variant, follows });
   return true;
 }
 
@@ -598,9 +663,10 @@ export function runnerFile(context: vscode.ExtensionContext): string {
 
 /**
  * Creates the run's terminal, the runner its own process, holds it as the run of `mission`, noted
- * with the step the `stage` listener gives for the action `recipe`, calls `held` with it, when
- * given, before the `started` listener is told, so what it notes is posted with the run's start,
- * and shows it.
+ * with the step the `stage` listener gives for the action `recipe` and, beside it, the run's note:
+ * the note of the run of `follows`, when given and noted, and otherwise the action `recipe`, the
+ * variant named `variant` when given, and the moment now. Calls `held` with it, when given, before
+ * the `started` listener is told, so what it notes is posted with the run's start, and shows it.
  */
 function launch(
   root: string | undefined,
@@ -609,6 +675,7 @@ function launch(
   args: string[],
   env: Record<string, string>,
   held?: (terminal: vscode.Terminal) => void,
+  about: { variant?: string; follows?: vscode.Terminal } = {},
 ): vscode.Terminal {
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
@@ -619,6 +686,10 @@ function launch(
     isTransient: true,
   });
   running.hold(mission, terminal, mission === undefined ? undefined : listeners?.stage?.(recipe));
+  if (mission !== undefined) {
+    const followed = about.follows === undefined ? undefined : notes.get(about.follows);
+    notes.set(terminal, followed ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
+  }
   held?.(terminal);
   terminal.show();
   listeners?.started();

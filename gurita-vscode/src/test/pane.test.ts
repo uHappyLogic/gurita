@@ -984,7 +984,7 @@ test("a mission window's tab is titled with its mission's title alone, every col
 const UPSILON = 'pkg/mission_upsilon/';
 const PHI = 'mission_phi/';
 
-test("a mission's window becoming the active editor while its run is going brings that run's terminal forward without taking the focus, by every route", async () => {
+test("a mission's window becoming the active editor while its run is going brings that run's terminal forward without taking the focus, by every route, and its Show terminal control with the focus", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
@@ -1010,10 +1010,30 @@ test("a mission's window becoming the active editor while its run is going bring
 
     // The run starts from the mission's window, its terminal shown as every run's start shows it.
     const count = created.length;
+    const before = Math.floor(Date.now() / 1000);
+    const from = windowOf.get(UPSILON)?.posts.length ?? 0;
+    const fromPhi = windowOf.get(PHI)?.posts.length ?? 0;
     send({ type: 'runRecipe', mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' });
     assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), [`Gurita: Review requirements (${UPSILON})`]);
     const run = created[created.length - 1];
     assert.deepStrictEqual(run.shows, [undefined], "the run's start shows its terminal");
+
+    // Every window is posted the run's note with the running missions, the line its status area names.
+    const after = Math.floor(Date.now() / 1000);
+    pane.postRunning();
+    sendFrom(UPSILON, { type: 'ready' });
+    for (const mission of [UPSILON, PHI]) {
+      const running = await windowPosted(mission, 'running', mission === UPSILON ? from : fromPhi);
+      const notes = (running.runs as { mission: string; recipe: string; variant?: string; started: number }[]).filter((note) => note.mission === UPSILON);
+      assert.deepStrictEqual(
+        notes.map(({ started, ...rest }) => rest),
+        [{ mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' }],
+        'the note names the action and the variant the click ran',
+      );
+      assert.ok(notes[0].started >= before && notes[0].started <= after, "the note's start is the moment the run started");
+    }
+    const page = await windowPosted(UPSILON, 'page', from);
+    assert.deepStrictEqual(page.runs, (await windowPosted(UPSILON, 'running', from)).runs, 'the page is posted the same note');
 
     // A click on its editor tab, or keyboard navigation between editors, makes the window active.
     activate(phi);
@@ -1038,10 +1058,14 @@ test("a mission's window becoming the active editor while its run is going bring
     assert.ok(reopened.active);
     assert.deepStrictEqual(run.shows, [undefined, true, true, true, true], 'a window opened afresh brings the terminal forward');
 
-    // The page posts no message of its own for the terminal: a stray one does nothing.
+    // A stray message does nothing; the status area's Show terminal control brings the terminal
+    // forward and gives it the focus, and one naming a mission the window does not show does nothing.
     sendFrom(UPSILON, { type: 'missionTab', mission: UPSILON });
-    sendFrom(UPSILON, { type: 'showTerminal', mission: UPSILON });
     assert.deepStrictEqual(run.shows, [undefined, true, true, true, true]);
+    sendFrom(UPSILON, { type: 'showTerminal', mission: UPSILON });
+    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'the control shows the terminal, the focus going to it');
+    sendFrom(UPSILON, { type: 'showTerminal', mission: PHI });
+    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'a click naming another mission does nothing');
 
     // A click for the mission whose run is going is refused with the notification and the terminal shown.
     await windowPosted(UPSILON, 'page', 0);
@@ -1049,7 +1073,7 @@ test("a mission's window becoming the active editor while its run is going bring
     send({ type: 'runRecipe', mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' });
     assert.strictEqual(created.length, count + 1, 'the refused click starts nothing');
     assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
-    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'the refusal shows the terminal as before');
+    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined, undefined], 'the refusal shows the terminal as before');
   } finally {
     process.env.HOME = home;
   }

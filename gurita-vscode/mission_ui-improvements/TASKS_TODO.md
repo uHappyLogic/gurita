@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Name The Run In A Status Area
-
-Turn the run indicator beneath the workflow diagram into the mission page's one status area, reworked visually so it is easy to spot: while a run goes its headline names the run's recipe, its variant, and the clock since the action's start, adds during a task run the title of the task in flight, taken from the session file's last report, and carries a `Show terminal` control bringing the run's terminal forward (draft entries 12, 14, and 15). The headline sticks to the top edge once scrolled past (`position: sticky; top: 0` with an opaque background), the area holds run messages only, the two stop notices staying beneath it as their own bordered column and Auto-assign's result notice beneath the **Remaining tasks** heading, and the extension keeps the recipe, variant, and start time in memory beside the run's terminal. Verified by tests pinning the posted run line and the control's effect, with `npm test` passing and `gurita-vscode/USAGE.md` following, its statement that no control brings the terminal forward reversed.
-
----
-
 ## Treat A Run As Ended At Its Signal
 
 Hand every run the extension starts for a mission the runner's end-signal file, look for it with the polling `watchFile` in `runs.ts` already runs, and show the run as ended on the page the moment the file stands: the run's clock stops, the diagram stops pulsing and falls back to the step the review commit count decides, and every action button is enabled while the run's terminal still waits on its keypress, a finished run with `gurita.autoCloseFinishedRuns` off included. The in-memory note is split in two, the mission released from its held run at the signal while the terminal stays noted until it closes, and a new run of that mission started meanwhile disposes of that terminal first. Verified by tests pinning the page's posts at the signal, at the terminal's close, and at a new run over a waiting terminal, with `npm test` passing and `gurita-vscode/USAGE.md` following.

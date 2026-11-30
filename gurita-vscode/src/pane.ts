@@ -176,10 +176,13 @@
 // nothing. While a chain started for a mission is running, from its start until its terminal
 // closes, that mission's page draws every action button on it disabled, its recipe buttons, its
 // question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, pulses its
-// workflow diagram's filled block, and shows beneath the diagram the run indicator, saying that the
-// mission is waiting for its run's terminal to close, whose space is reserved while no run is
-// going, so its showing moves nothing on the page, while its two pane headers and every other mission's window stay
-// enabled. A run's start and its terminal's close post every shown window its page afresh from the
+// workflow diagram's filled block, and shows beneath the diagram its status area, whose headline
+// names the action the run was started as, the variant the click ran, and the clock since the
+// action started, out of the run's note posted with the running missions (`runNotes` in `runs.ts`),
+// adds during a task run the title of the task in flight, and carries a `Show terminal` control,
+// whose click brings the run's terminal forward and gives it the focus (`bringRunTerminal`), the
+// headline's space reserved while no run is going, so its showing moves nothing on the page, while
+// its two pane headers and every other mission's window stay enabled. A run's start and its terminal's close post every shown window its page afresh from the
 // session's live read (`postPages`), so the block the running recipe declares is filled, and its
 // recipes listed, from the run's start, and the step the documents and the review commits choose
 // is back from its end. The one exception is the page's Pause execution button, posted with the page and the
@@ -212,8 +215,8 @@
 // window becomes the active editor while that mission's run is going, whether opened afresh by a
 // click on its row, revealed by one, or reached through its editor tab or keyboard navigation
 // between editors, read from the panel's view-state change, that run's terminal is brought
-// forward without taking the focus; nothing on the page or in the side-bar view draws a control
-// for it. When a run's terminal
+// forward without taking the focus, and the `Show terminal` control of the page's status area
+// brings it forward on a click, the focus going to it. When a run's terminal
 // closes the live missions are re-read and the fresh parse posted to every shown window; when the
 // run was a Define mission run and that re-read lists a mission the live read did not list when the
 // run started, the window of that mission opens by itself, as a click on its row would open it.
@@ -286,10 +289,13 @@ import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
 import {
+  PostedRun,
+  bringRunTerminal,
   missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
   runningMissions,
+  runNotes,
   runningStage,
   setPause,
   showRunTerminal,
@@ -379,7 +385,8 @@ type PageMessage =
   | { type: 'removePick'; mission: string; title: string }
   | { type: 'autoAssign'; mission: string }
   | { type: 'pauseExecution'; mission: string; pause: boolean }
-  | { type: 'seeThinking'; mission: string; title: string };
+  | { type: 'seeThinking'; mission: string; title: string }
+  | { type: 'showTerminal'; mission: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -530,6 +537,8 @@ type WindowMessage =
       taskRuns: string[];
       /** The paths of the missions whose task run has a pause pending; the page shows it while its mission's is among them. */
       pausing: string[];
+      /** The note of every mission's running run, the action, variant, and start its status area names. */
+      runs: PostedRun[];
     }
   | {
       /** The failure state, drawn in place of the whole page while the live read fails. */
@@ -549,6 +558,8 @@ type WindowMessage =
       taskRuns: string[];
       /** The paths of the missions whose task run has a pause pending, whose pages show it. */
       pausing: string[];
+      /** The note of every mission's running run, the action, variant, and start its status area names. */
+      runs: PostedRun[];
     };
 
 /**
@@ -806,7 +817,8 @@ function endSession(): void {
 /**
  * Posts the paths of the missions with a running runner to every open mission window, so the page
  * of a mission among them is drawn as running, with those of the missions whose run is a task run
- * and those whose task run has a pause pending, so its Pause execution button follows. A hidden
+ * and those whose task run has a pause pending, so its Pause execution button follows, and the note
+ * of each running run, which the page's status area names (`runNotes`). A hidden
  * window holds no page, and the next redraw, answering the ready message its page posts when shown
  * again, carries them instead.
  */
@@ -814,8 +826,9 @@ export function postRunning(): void {
   const missions = runningMissions();
   const taskRuns = taskRunMissions();
   const pausing = pausingMissions();
+  const runs = runNotes();
   for (const each of windows.values()) {
-    void post(each.panel, { type: 'running', missions, taskRuns, pausing });
+    void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs });
   }
   watchThinking();
 }
@@ -1003,6 +1016,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         pauseExecution(win, message.mission, message.pause);
       } else if (message?.type === 'seeThinking') {
         openPostedThinking(context, win, message.mission, message.title);
+      } else if (message?.type === 'showTerminal') {
+        showPostedTerminal(win, message.mission);
       }
     },
     undefined,
@@ -1708,7 +1723,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   };
   thinkingContext = context;
   watchThinking();
-  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions() };
+  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions(), runs: runNotes() };
 }
 
 /**
@@ -1924,6 +1939,18 @@ function postedFor(win: MissionWindow, mission: unknown): Posted | undefined {
 }
 
 /**
+ * A click on the `Show terminal` control of the status area of the mission window `win`'s page, for
+ * the mission at `mission`: brings that mission's run terminal forward and gives it the focus
+ * (`bringRunTerminal`). A mission the window does not show, or one with no run going, changes nothing.
+ */
+function showPostedTerminal(win: MissionWindow, mission: unknown): void {
+  const posted = postedFor(win, mission);
+  if (posted !== undefined) {
+    bringRunTerminal(posted.mission);
+  }
+}
+
+/**
  * The entry of the recipe named `recipe` the latest answer listed on the page of the mission window
  * `win`, for the mission at `mission`, when its dropdown stood on the variant named `variant`;
  * undefined otherwise, so the window starts no variant its last posted list lacks.
@@ -1947,12 +1974,13 @@ function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission
   if (posted === undefined || listed === undefined) {
     return;
   }
+  const chosen = selectedChoice(listed).name;
   if (listed.kind === 'taskRun') {
-    startMissionTaskRun(context, posted.root, posted.mission, listed.name);
+    startMissionTaskRun(context, posted.root, posted.mission, listed.name, chosen);
   } else if (listed.kind === 'runnable' && listed.endsInTaskRun === true) {
-    startPrepareAndExecute(context, posted.root, posted.mission, listed.name, listed.lines);
+    startPrepareAndExecute(context, posted.root, posted.mission, listed.name, listed.lines, chosen);
   } else if (listed.kind === 'runnable') {
-    void startAction(context, posted.root, posted.mission, listed.name, listed.lines, { path: posted.mission });
+    void startAction(context, posted.root, posted.mission, listed.name, listed.lines, { path: posted.mission }, undefined, chosen);
   }
 }
 
@@ -1969,10 +1997,10 @@ export function taskRunNotStarted(mission: string, cause: string): string {
  * afresh, and the mission's task commits the session's live read holds, and the whole set, with the
  * default while it can be taken, is handed to one runner `loop` on its command line
  * (`taskRunHanding`, `taskRunArguments`), nothing being read after it starts and no auto-assign
- * starting with it. A task list that does not read, or settings that cannot be read, start nothing
- * and are told in an error notification.
+ * starting with it, the run noted with the variant named `variant`. A task list that does not read,
+ * or settings that cannot be read, start nothing and are told in an error notification.
  */
-function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mission: string, recipe: string): void {
+function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, variant: string): void {
   if (refuseWhileRunning(mission)) {
     return;
   }
@@ -1981,7 +2009,7 @@ function startMissionTaskRun(context: vscode.ExtensionContext, root: string, mis
     void vscode.window.showErrorMessage(taskRunNotStarted(mission, 'its task list could not be read.'));
     return;
   }
-  handTaskRun(context, root, mission, recipe, tasks.remaining);
+  handTaskRun(context, root, mission, recipe, tasks.remaining, undefined, [], variant);
 }
 
 /** The runner's option of `loop` carrying one line the task run prints in its end. */
@@ -1995,8 +2023,9 @@ const TASK_RUN_NOTICE = '--notice';
  * commits the session's live read holds, with the default while it can be taken, and each line of
  * `notices` for the run to print in its end (`--notice`), all on one runner `loop`'s command line
  * (`taskRunHanding`, `taskRunArguments`), started unless a run other than the one of `follows`, the
- * run it follows when given, holds the mission. Settings that cannot be read start nothing and are
- * told in an error notification. Returns whether the run started.
+ * run it follows when given, holds the mission, and noted with the variant named `variant` when
+ * given. Settings that cannot be read start nothing and are told in an error notification. Returns
+ * whether the run started.
  */
 function handTaskRun(
   context: vscode.ExtensionContext,
@@ -2006,6 +2035,7 @@ function handTaskRun(
   remaining: readonly RemainingTask[],
   follows?: vscode.Terminal,
   notices: readonly string[] = [],
+  variant?: string,
 ): boolean {
   const settings = readAssignmentSettings(context, root);
   if (settings.state === 'failed') {
@@ -2015,7 +2045,7 @@ function handTaskRun(
   const facts = assignmentFacts(context, settings, current?.completions.get(mission));
   const args = [...taskRunArguments(mission, taskRunHanding(mission, remaining, facts)), ...notices.flatMap((notice) => [TASK_RUN_NOTICE, notice])];
   try {
-    return startTaskRun(context, root, mission, recipe, args, follows);
+    return startTaskRun(context, root, mission, recipe, args, follows, variant);
   } catch (error) {
     void vscode.window.showErrorMessage(taskRunNotStarted(mission, `its pause request or session file could not be made: ${error instanceof Error ? error.message : String(error)}`));
     return false;
@@ -2065,12 +2095,13 @@ export const STEP_TOOK_NOTHING = 'its Auto-assign step took nothing.';
  * its one value, unless a run for that mission is going: the runner's `chain` with `--finished-file`
  * (`startChainThen`), and once that file stands, every line having finished, the next step at once,
  * whether or not the chain's terminal still waits for a keypress (`afterChain`). A chain that stopped
- * or ended early writes no file and leads to nothing more. A finished file whose directory cannot be
- * made starts nothing and is told in an error notification.
+ * or ended early writes no file and leads to nothing more. The chain is noted with the variant named
+ * `variant`, the runs following it keeping its note. A finished file whose directory cannot be made
+ * starts nothing and is told in an error notification.
  */
-function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, lines: readonly string[]): void {
+function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, mission: string, recipe: string, lines: readonly string[], variant: string): void {
   try {
-    startChainThen(context, root, mission, recipe, lines, { path: mission }, (chain) => afterChain(context, root, mission, chain));
+    startChainThen(context, root, mission, recipe, lines, { path: mission }, (chain) => afterChain(context, root, mission, chain), variant);
   } catch (error) {
     void vscode.window.showErrorMessage(chainNotStarted(recipe, mission, error instanceof Error ? error.message : String(error)));
   }
@@ -2452,17 +2483,24 @@ const PANEL_VALUES: Record<string, string> = {
  * button posted as refused, its recipe unreadable or one it cannot run, is told in an error
  * notification naming the cause, and every other click yields nothing.
  */
-function postedButton(posts: ButtonPosts | undefined, button: FixedButton, variant: unknown): { name: string; lines: string[] } | undefined {
+function postedButton(posts: ButtonPosts | undefined, button: FixedButton, variant: unknown): PostedButtonRun | undefined {
   return postedRun(posts?.[button], variant);
 }
 
+/** What a fixed-name button's click runs: the recipe's name, the name of the variant it stood on, and that variant's lines. */
+export interface PostedButtonRun {
+  name: string;
+  variant: string;
+  lines: string[];
+}
+
 /**
- * The recipe's name and the lines a fixed-name button posted as `post` runs when clicked with its
- * dropdown standing on the variant named `variant`: only when it was posted standing on that
- * variant. A button posted as refused is told in an error notification naming the cause, and
- * every other click yields nothing.
+ * The recipe's name, the variant's name, and the lines a fixed-name button posted as `post` runs
+ * when clicked with its dropdown standing on the variant named `variant`: only when it was posted
+ * standing on that variant. A button posted as refused is told in an error notification naming
+ * the cause, and every other click yields nothing.
  */
-export function postedRun(post: ButtonPost | undefined, variant: unknown): { name: string; lines: string[] } | undefined {
+export function postedRun(post: ButtonPost | undefined, variant: unknown): PostedButtonRun | undefined {
   if (post?.state === 'refused') {
     void vscode.window.showErrorMessage(post.cause);
     return undefined;
@@ -2470,7 +2508,7 @@ export function postedRun(post: ButtonPost | undefined, variant: unknown): { nam
   if (post?.state !== 'offered' || post.variants[post.selected] !== variant) {
     return undefined;
   }
-  return { name: post.recipe, lines: [...post.lines] };
+  return { name: post.recipe, variant: post.variants[post.selected], lines: [...post.lines] };
 }
 
 /**
@@ -2547,7 +2585,7 @@ async function runQuestionButton(
   if (typed === undefined) {
     return;
   }
-  await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, 'Short Title': question, ...typed });
+  await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, 'Short Title': question, ...typed }, undefined, recipe.variant);
 }
 
 /**
@@ -2575,11 +2613,16 @@ function runAlternativeButton(
   if (recipe === undefined) {
     return;
   }
-  void startAction(context, posted.root, mission, recipe.name, recipe.lines, {
-    path: mission,
-    'Short Title': question,
-    'Alternative Id': alternative,
-  });
+  void startAction(
+    context,
+    posted.root,
+    mission,
+    recipe.name,
+    recipe.lines,
+    { path: mission, 'Short Title': question, 'Alternative Id': alternative },
+    undefined,
+    recipe.variant,
+  );
 }
 
 /**
@@ -2615,7 +2658,7 @@ async function runMissionAction(
   if (typed === undefined) {
     return;
   }
-  await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, ...typed });
+  await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, ...typed }, undefined, recipe.variant);
 }
 
 /**
@@ -2795,7 +2838,10 @@ function nonce(): string {
  * centered column of equal width joined by the arrows turned downward, a block's name breaking onto
  * a second line only when the window is narrower than the block itself; the dashed, solid, filled, and pulsing
  * block rules hold in both layouts, as do those of a passed block, muted in the description colour
- * with a check before its name, and of a skipped one, muted and struck through with no check. The run indicator beneath the diagram keeps its space while it
+ * with a check before its name, and of a skipped one, muted and struck through with no check. The
+ * status area beneath the diagram sticks to the top edge once the page is scrolled past it
+ * (`position: sticky; top: 0`), over the editor's opaque background, its headline drawn as one
+ * bordered, wrapping row with a thick left edge in the focus colour, and keeps its space while it
  * is out of sight, hidden under its `idle` class by `visibility` rather than taken out of the
  * layout, so its showing and hiding moves nothing on the page. The notices of what would stop a
  * run, beneath it, stand in one column, each with the notice's bordered left edge, the holders' paths
@@ -2879,8 +2925,15 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .workflow.vertical .flow { flex-direction: column; align-items: stretch; gap: 0.2em; max-width: 100%; }
   .workflow.vertical .block { white-space: normal; text-align: center; }
   .workflow.vertical .arrow { align-self: center; transform: rotate(90deg); }
-  .run-indicator { margin: 0 0 0.5em; text-align: center; font-style: italic; color: var(--vscode-descriptionForeground); }
-  .run-indicator.idle { visibility: hidden; }
+  .status-area { position: sticky; top: 0; z-index: 2; margin: 0 0 0.5em; background: var(--vscode-editor-background); }
+  .status-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 0.8em; min-height: 2.2em; padding: 0.3em 0.8em; border: 1px solid var(--vscode-focusBorder); border-left-width: 4px; background: var(--vscode-editor-background); box-sizing: border-box; }
+  .status-headline.idle { visibility: hidden; }
+  .status-headline .status-state { font-weight: bold; color: var(--vscode-focusBorder); }
+  .status-headline .status-recipe { font-weight: bold; }
+  .status-headline .status-variant, .status-headline .status-clock { color: var(--vscode-descriptionForeground); }
+  .status-headline .status-clock { font-variant-numeric: tabular-nums; }
+  .status-headline .status-task { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+  .status-headline button.show-terminal { margin-left: auto; }
   .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }

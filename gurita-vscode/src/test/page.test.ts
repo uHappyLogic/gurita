@@ -1240,49 +1240,105 @@ test('a run posted as started draws the page running, and its terminal closing d
   assertIdle(page);
 });
 
-const RUN_INDICATOR_LINE = "This mission is waiting for its run's terminal to close.";
-
-/** The page's run indicator, of which exactly one is drawn, and its place among the page's parts. */
-function runIndicator(page: Page): { indicator: FakeElement; place: number; parts: string[] } {
-  const found = page.root.all().filter((each) => each.has('run-indicator'));
-  assert.strictEqual(found.length, 1, 'the page draws one run indicator');
+/** The page's status area, of which exactly one is drawn, its headline, and its place among the page's parts. */
+function statusArea(page: Page): { area: FakeElement; headline: FakeElement; place: number; parts: string[] } {
+  const found = page.root.all().filter((each) => each.has('status-area'));
+  assert.strictEqual(found.length, 1, 'the page draws one status area');
+  const headline = found[0].all().find((each) => each.has('status-headline'));
+  assert.ok(headline !== undefined, 'the status area holds its headline');
   const drawn = page.root.all().find((each) => each.has('page'));
   assert.ok(drawn !== undefined);
   const parts = drawn.children.filter((child): child is FakeElement => child instanceof FakeElement);
-  return { indicator: found[0], place: parts.indexOf(found[0]), parts: parts.map((each) => each.className) };
+  return { area: found[0], headline, place: parts.indexOf(found[0]), parts: parts.map((each) => each.className) };
 }
 
-test("a running mission's page shows the run indicator beneath the diagram, and an idle one keeps its place out of sight", () => {
+/** The texts of the headline's parts in order, the control's label among them. */
+function headlineParts(headline: FakeElement): string[] {
+  return headline.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => child.textContent);
+}
+
+/** The note of Alpha's running run as the extension posts it. */
+function alphaRun(started: number, variant?: string): unknown {
+  return { mission: ALPHA, recipe: 'Review requirements', ...(variant === undefined ? {} : { variant }), started };
+}
+
+test("a running mission's status area beneath the diagram shows its headline, and an idle one keeps its place out of sight", () => {
   const page = loadPage();
   page.send(alphaPage([]));
-  const idle = runIndicator(page);
-  assert.strictEqual(idle.indicator.textContent, RUN_INDICATOR_LINE, 'the idle indicator keeps its line, so its space is the same');
-  assert.strictEqual(idle.indicator.has('idle'), true, 'the indicator is out of sight while no run is going');
-  assert.strictEqual(idle.indicator.getAttribute('aria-hidden'), 'true');
-  assert.ok(idle.parts[idle.place - 1].split(' ').includes('workflow'), 'the indicator stands directly beneath the diagram');
-  page.send({ type: 'running', missions: [ALPHA] });
-  const shown = runIndicator(page);
-  assert.strictEqual(shown.indicator.textContent, RUN_INDICATOR_LINE);
-  assert.strictEqual(shown.indicator.has('idle'), false, 'the indicator shows while the run is going');
-  assert.strictEqual(shown.indicator.getAttribute('aria-hidden'), 'false');
-  assert.strictEqual(shown.indicator.getAttribute('role'), 'status');
-  assert.strictEqual(shown.place, idle.place, 'the indicator stands at the same place in both states');
-  assert.deepStrictEqual(shown.parts.map((each) => each.replace(' idle', '')), idle.parts.map((each) => each.replace(' idle', '')), 'no part of the page moves');
+  const idle = statusArea(page);
+  assert.strictEqual(idle.headline.has('idle'), true, 'the headline is out of sight while no run is going');
+  assert.strictEqual(idle.headline.getAttribute('aria-hidden'), 'true');
+  assert.ok(!idle.headline.all().some((each) => each.tagName === 'button'), 'an idle headline draws no control');
+  assert.ok(idle.parts[idle.place - 1].split(' ').includes('workflow'), 'the status area stands directly beneath the diagram');
+  page.send({ type: 'running', missions: [ALPHA], runs: [alphaRun(Math.floor(Date.now() / 1000))] });
+  const shown = statusArea(page);
+  assert.strictEqual(shown.headline.has('idle'), false, 'the headline shows while the run is going');
+  assert.strictEqual(shown.headline.getAttribute('aria-hidden'), 'false');
+  assert.strictEqual(shown.headline.getAttribute('role'), 'status');
+  assert.strictEqual(shown.place, idle.place, 'the status area stands at the same place in both states');
+  assert.deepStrictEqual(shown.parts, idle.parts, 'no part of the page moves');
   page.send({ type: 'running', missions: [] });
-  assert.strictEqual(runIndicator(page).indicator.has('idle'), true, 'the terminal closing hides it again');
+  assert.strictEqual(statusArea(page).headline.has('idle'), true, 'the terminal closing hides it again');
   page.send(pageOf(mission(BETA, 'Beta'), [ALPHA]));
-  assert.strictEqual(runIndicator(page).indicator.has('idle'), true, "another mission's run shows nothing on this page");
+  assert.strictEqual(statusArea(page).headline.has('idle'), true, "another mission's run shows nothing on this page");
 });
 
-test("the stylesheet reserves the run indicator's space while it is out of sight", () => {
+test("the status area's headline names the run's action, its variant, and the clock since the action started, ticking each second", () => {
+  let now = 1764251405_000;
+  const page = loadScript('page.js', undefined, { now: () => now });
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [alphaRun(1764251405 - 75, 'Opus deep')] });
+  const { headline } = statusArea(page);
+  assert.deepStrictEqual(headlineParts(headline), ['Running', 'Review requirements', 'Opus deep', '1m 15s', 'Show terminal']);
+  const clock = headline.all().find((each) => each.has('status-clock'));
+  assert.ok(clock !== undefined);
+  assert.strictEqual(page.intervals(), 1, 'one interval ticks the clock');
+  now += 5000;
+  page.tick();
+  assert.strictEqual(clock.textContent, '1m 20s', 'five seconds later it shows five seconds more');
+  page.send({ type: 'running', missions: [ALPHA], runs: [{ mission: ALPHA, recipe: 'Auto-assign', started: 1764251405 }] });
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Auto-assign', '5s', 'Show terminal'], 'a run whose click ran no variant names none');
+  page.send({ type: 'running', missions: [ALPHA], runs: [{ mission: BETA, recipe: 'review', started: 1764251405 }] });
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'A run', 'Show terminal'], 'a run posted with no note of its own is still shown going');
+  page.send({ type: 'running', missions: [] });
+  assert.strictEqual(page.intervals(), 0, "the run's end stops the ticking");
+});
+
+test("during a task run the headline adds the title of the task in flight, the one whose row draws the live timer", () => {
+  let now = 1764251405_000;
+  const page = loadScript('page.js', undefined, { now: () => now });
+  const run = { mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'default', started: 1764251405 - 3700 };
+  page.send({ ...(inFlightPage({ title: 'Second Task', started: 1764251405 - 60 }) as Record<string, unknown>), runs: [run], taskRuns: [ALPHA] });
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Derive and complete tasks', 'default', '1h 1m 40s', 'Task: Second Task', 'Show terminal']);
+  page.send({ ...(inFlightPage({ title: 'Gone Task', started: 100 }) as Record<string, unknown>), runs: [run] });
+  assert.deepStrictEqual(
+    headlineParts(statusArea(page).headline),
+    ['Running', 'Derive and complete tasks', 'default', '1h 1m 40s', 'Show terminal'],
+    'a task in flight not among the remaining tasks is not named',
+  );
+});
+
+test("the status area's Show terminal control stays enabled while the run goes and posts the mission, so the extension brings its terminal forward", () => {
+  const page = loadPage();
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [alphaRun(1764251405)] });
+  const show = named(page, 'Show terminal');
+  assert.strictEqual(show.disabled, false, 'it starts nothing, so it is never disabled');
+  show.click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'showTerminal', mission: ALPHA });
+});
+
+test("the stylesheet sticks the status area to the top edge over an opaque background and reserves its headline's space while it is out of sight", () => {
   const rules = stylesheetRules();
-  const hidden = rules.filter((rule) => rule.selectors.some((selector) => selector.includes('run-indicator')));
-  assert.ok(hidden.length > 0, 'the stylesheet holds rules for the indicator');
-  const idle = hidden.find((rule) => rule.selectors.includes('.run-indicator.idle'));
-  assert.ok(idle !== undefined, 'the stylesheet holds a rule for the idle indicator');
-  assert.strictEqual(idle.declarations.get('visibility'), 'hidden', 'the idle indicator is hidden by visibility, keeping its space');
-  for (const rule of hidden) {
-    assert.ok(!rule.declarations.has('display'), `${rule.selectors.join(', ')} takes the indicator out of no layout`);
+  const area = rules.find((rule) => rule.selectors.includes('.status-area'));
+  assert.ok(area !== undefined, 'the stylesheet holds a rule for the status area');
+  assert.strictEqual(area.declarations.get('position'), 'sticky');
+  assert.strictEqual(area.declarations.get('top'), '0');
+  assert.strictEqual(area.declarations.get('background'), 'var(--vscode-editor-background)', 'its background is opaque, the content scrolling beneath it hidden');
+  const headline = rules.filter((rule) => rule.selectors.some((selector) => selector.startsWith('.status-headline') && !selector.includes(' ')));
+  const idle = headline.find((rule) => rule.selectors.includes('.status-headline.idle'));
+  assert.ok(idle !== undefined, 'the stylesheet holds a rule for the idle headline');
+  assert.strictEqual(idle.declarations.get('visibility'), 'hidden', 'the idle headline is hidden by visibility, keeping its space');
+  for (const rule of [area, ...headline]) {
+    assert.ok(rule.declarations.get('display') !== 'none', `${rule.selectors.join(', ')} takes the headline out of no layout`);
     assert.ok(!rule.declarations.has('height') && !rule.declarations.has('max-height'), `${rule.selectors.join(', ')} collapses no space`);
   }
 });
@@ -1333,7 +1389,7 @@ test('the scope notice shows while another started mission holds the scope, nami
   assert.ok(held.gate !== undefined, 'the scope notice is drawn');
   assert.strictEqual(held.changes, undefined, 'the changes notice is not');
   assert.deepStrictEqual(noticeTexts(held.gate), [GATE_NOTICE_LINE, 'lib/mission_holder/', 'lib/sub/mission_other/']);
-  assert.ok(held.parts[held.place - 1].split(' ').includes('run-indicator'), 'the notices stand directly beneath the run indicator');
+  assert.ok(held.parts[held.place - 1].split(' ').includes('status-area'), 'the notices stand directly beneath the status area, as their own column');
   assert.ok(held.parts[held.place + 1].split(' ').includes('recipes'), 'and above the recipes');
   page.send(stoppedPage({ gate: { state: 'free' }, changes: [] }));
   assert.strictEqual(stopNotices(page).sections, 0, 'the notice is gone once the gate is free');

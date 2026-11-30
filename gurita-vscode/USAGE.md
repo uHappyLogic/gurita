@@ -432,20 +432,43 @@ run below), while **Derive and complete tasks** on its shipped variant adds bene
 follows them (see Derive and complete tasks below). While a run started for a mission is going, until its
 terminal closes, that mission's page shows it: every action button on the page (the recipe
 buttons, the buttons on the question card and its alternatives,
-**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram an
-indicator says that the mission is waiting for its run's terminal to close. **Pause execution** is
+**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram the
+status area names the run, as described below. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
-task run below). The indicator's space
-is kept on the page whether or not a run is going, so its showing and hiding moves none of the
-page's content. The recipe dropdowns
+task run below). The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **See thinking** button (see Seeing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **See thinking** button (see Seeing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
 is shown.
 
-Beneath the run indicator, a mission's page shows what would stop a run before you start it, as up to two
+Beneath the workflow diagram stands the mission page's status area, the one place the page holds
+messages about a run, and nothing else moves into it. While a run started for the mission goes,
+its headline, drawn in a bordered row with a thick left edge in the theme's focus colour, reads
+`Running`, then the name of the action you started, then the name of the variant the click ran
+(left out for **Auto-assign**, which runs no variant), then a clock counting, each second, the time
+since the action started, such as `Running  Review requirements  Claude Code  2m 13s`. During a
+task run the headline adds the title of the task in flight, such as `Task: Write the parser`,
+the same task whose row under **Remaining tasks** shows its own live timer, taken from the run's
+session file as that timer is. **Derive and complete tasks** stays named, with its variant and its
+clock, through its chain, its Auto-assign step, and its task run, the clock counting from the
+chain's start. At the headline's right end stands **Show terminal**, enabled while the run goes:
+a click brings the run's terminal forward and gives it the focus, so you can read it or type into
+it. The extension keeps the action's name, the variant, and the start time in memory beside the
+run's terminal, so a window closed and opened again during the run shows them too; nothing is
+written to disk.
+
+The headline sticks to the top edge of the window: while the page is scrolled to its top it sits
+in its place beneath the diagram, and once you scroll past it, it stays pinned at the top over the
+content scrolling beneath it, on the editor's own background. Its space is kept on the page
+whether or not a run is going, so its showing and hiding moves none of the page's content.
+
+The status area holds run messages only. The notices of what would stop a run stand beneath it as
+their own bordered column, and Auto-assign's notice of its last run stays beneath the
+**Remaining tasks** heading (see Auto-assign below).
+
+Beneath the status area, a mission's page shows what would stop a run before you start it, as up to two
 notices, each only while its condition holds and gone with the next re-read once it no longer
 does. The first stands while the mission's scope is held:
 `The scope is held by another started mission or could not be checked, so a run that derives, adds, or completes tasks would stop.`
@@ -466,8 +489,8 @@ disable nothing: a run started while one shows stops as the plugin stops it.
 Each time a mission's window becomes the active editor while that mission's run is going, the
 run's terminal comes forward without taking the focus, so the window stays active: whether you
 reach the window by a click on its row in the side-bar view, a click on its editor tab, or
-keyboard navigation between editors, and when a click on its row opens it afresh. Neither the
-side-bar view nor the mission's page draws a control for bringing the terminal forward.
+keyboard navigation between editors, and when a click on its row opens it afresh. To bring it
+forward with the focus, click **Show terminal** in the page's status area.
 
 The live missions are re-read by themselves after each run, once the run's terminal closes,
 and on changes to any mission's `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md`. Git

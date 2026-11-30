@@ -125,7 +125,7 @@ function runCapture(context: vscode.ExtensionContext, mission: string, win: Fini
   if (run === undefined) {
     return;
   }
-  void startAction(context, win.root, mission, run.name, run.lines, { path: mission });
+  void startAction(context, win.root, mission, run.name, run.lines, { path: mission }, undefined, run.variant);
 }
 
 /**

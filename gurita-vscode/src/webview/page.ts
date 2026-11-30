@@ -166,10 +166,16 @@
 // every redraw, the page draws every action button on it disabled, its recipe buttons,
 // its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, the
 // Pause execution button alone enabled while the run is a task run, its
-// workflow diagram's filled block pulses, and the run indicator beneath the diagram shows its one
-// line, that the mission is waiting for its run's terminal to close. The indicator is drawn on
-// every page, kept out of sight while no run is going, so its space is reserved whether or not it
-// shows and a run starting or ending moves none of the page's content. Beneath the indicator stand
+// workflow diagram's filled block pulses, and the status area beneath the diagram shows its
+// headline, the one place the page holds run messages: `Running`, the action the run was started
+// as, the variant the click ran where it ran one, and the clock since the action started, ticking
+// each second, out of the run's note the extension posts with the running missions, during a task
+// run the title of the task in flight, as the extension posts it for the row's live timer, and a
+// `Show terminal` control, enabled while the run goes, whose click posts the mission and the
+// extension brings the run's terminal forward and gives it the focus. The headline sticks to the
+// top edge of the window once the page is scrolled past it, over an opaque background, and is drawn
+// on every page, kept out of sight while no run is going, so its space is reserved whether or not it
+// shows and a run starting or ending moves none of the page's content. Beneath the status area stand
 // the notices of what would stop a run before it is started, as the extension posts them with the
 // mission, each drawn only while its condition holds and nothing drawn while neither does: one while
 // the scope gate is not free, another started mission holding the scope or the gate not checked, the
@@ -414,10 +420,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[] }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[] }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[] };
+    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[] };
+
+  /** The note of a mission's running run: the action it was started as, the variant the click ran where it ran one, and the moment the action started, in whole seconds since the Unix epoch. */
+  interface RunNote {
+    mission: string;
+    recipe: string;
+    variant?: string;
+    started: number;
+  }
 
   /** Where a mission's question view stands: the Short Title shown and its place in the list. */
   interface Position {
@@ -441,8 +455,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const HIDE_GOAL = 'Hide goal';
   /** The heading drawn above the workflow diagram. */
   const WORKFLOW_HEADING = 'Workflow';
-  /** The run indicator's one line, shown beneath the workflow diagram while a run started for the mission blocks the page. */
-  const RUN_INDICATOR_LINE = "This mission is waiting for its run's terminal to close.";
+  /** The word opening the status area's headline while a run goes for the mission. */
+  const RUNNING_WORD = 'Running';
+  /** The label of the status area's control bringing the run's terminal forward. */
+  const SHOW_TERMINAL = 'Show terminal';
+  /** The word before the title of a task run's task in flight on the status area's headline. */
+  const TASK_WORD = 'Task:';
+  /** The name the headline gives a run the extension posted no note for. */
+  const UNNAMED_RUN = 'A run';
   /** The heading of the notices of what would stop a run, drawn only while at least one holds. */
   const STOPS_HEADING = 'What would stop a run';
   /** The scope notice's line, the holders or the gate's error line beneath it. */
@@ -577,6 +597,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let taskRuns = new Set<string>();
   /** The paths of the missions whose task run has a pause pending; the page shows it while its mission's is among them. */
   let pausing = new Set<string>();
+  /** The note of each mission's running run, by the mission's path, which its status area names. */
+  let runs = new Map<string, RunNote>();
   /** What the window last drew from the extension's answer: nothing yet, its mission's page, the failure state, or the no-longer-live notice. */
   let drawn: 'nothing' | 'page' | 'failure' | 'notLive' = 'nothing';
   /** The card drawn on the page, so a dependency link can scroll to the card it jumped to. */
@@ -955,20 +977,50 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The run indicator beneath the workflow diagram: its one line, saying that the mission is
-   * waiting for its run's terminal to close, drawn on every page whether or not a run is going, so
-   * its space is always reserved, and kept out of sight and out of the accessibility tree under the
-   * `idle` class while `busy` is false, a run going or ending moving none of the page's content.
+   * The status area beneath the workflow diagram, the one place the page holds run messages, and its
+   * headline, which the stylesheet makes stick to the top edge once the page is scrolled past it.
+   * While `busy`, a run going for `mission`, the headline names it: `Running`, the action of its note
+   * `run`, the variant the click ran where it ran one, the clock since the action started, a live
+   * timer, the title of the task in flight while the mission's task run has one among its remaining
+   * tasks, the one whose row draws the live timer (`taskInFlight`), and the
+   * `Show terminal` control, whose click posts the mission so the extension brings the run's
+   * terminal forward. The headline is drawn on every page whether or not a run is going, so its
+   * space is always reserved, kept out of sight and out of the accessibility tree under the `idle`
+   * class while no run goes, a run going or ending moving none of the page's content.
    */
-  function drawRunIndicator(busy: boolean): HTMLElement {
-    const indicator = element('p', RUN_INDICATOR_LINE, busy ? 'run-indicator' : 'run-indicator idle');
-    indicator.setAttribute('role', 'status');
-    indicator.setAttribute('aria-hidden', String(!busy));
-    return indicator;
+  function drawStatusArea(mission: Mission, busy: boolean, run: RunNote | undefined): HTMLElement {
+    const area = element('section', undefined, 'status-area');
+    area.setAttribute('aria-label', 'Run status');
+    const headline = element('div', undefined, busy ? 'status-headline' : 'status-headline idle');
+    headline.setAttribute('role', 'status');
+    headline.setAttribute('aria-hidden', String(!busy));
+    if (busy) {
+      headline.append(element('span', RUNNING_WORD, 'status-state'), element('span', run?.recipe ?? UNNAMED_RUN, 'status-recipe'));
+      if (run?.variant !== undefined) {
+        headline.append(element('span', run.variant, 'status-variant'));
+      }
+      if (run !== undefined && isMoment(run.started)) {
+        const clock = liveTimer(run.started, 'status-clock');
+        clock.setAttribute('aria-label', 'Time since the action started');
+        headline.append(clock);
+      }
+      const flying = taskInFlight(mission);
+      if (flying !== undefined) {
+        headline.append(element('span', `${TASK_WORD} ${flying}`, 'status-task'));
+      }
+      const show = button(SHOW_TERMINAL, 'control show-terminal', () => vscode.postMessage({ type: 'showTerminal', mission: mission.path }));
+      show.title = "Bring this run's terminal forward";
+      show.dataset.focus = 'show-terminal';
+      headline.append(show);
+    } else {
+      headline.append(element('span', RUNNING_WORD, 'status-state'));
+    }
+    area.append(headline);
+    return area;
   }
 
   /**
-   * The notices of what would stop a run of the mission, beneath the run indicator, each drawn only
+   * The notices of what would stop a run of the mission, beneath the status area, each drawn only
    * while its condition holds: the scope notice while the scope gate is not free, the paths of the
    * missions holding the scope or the gate's error line beneath its line, and the changes notice
    * while `requirements.md` or `open_questions.xml` holds an uncommitted change, the
@@ -1524,6 +1576,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return item;
   }
 
+  /**
+   * The title of the task in flight of the mission's task run, as the extension posts it, while it
+   * is among the mission's remaining tasks with a moment in form, the task whose row draws the live
+   * timer; undefined otherwise.
+   */
+  function taskInFlight(mission: Mission): string | undefined {
+    const flying = mission.inFlight;
+    if (flying === undefined || !isMoment(flying.started) || mission.tasks.state !== 'read') {
+      return undefined;
+    }
+    return mission.tasks.remaining.some((task) => task.title === flying.title) ? flying.title : undefined;
+  }
+
   /** Whether `value` is a whole number of seconds not below zero, a time or a moment as the extension posts one. */
   function isMoment(value: unknown): value is number {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -1539,8 +1604,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * as `shownDuration` gives it, held among the page's timers so each tick of the interval
    * `keepTicking` stands sets it afresh.
    */
-  function liveTimer(started: number): HTMLElement {
-    const node = element('span', shownDuration(nowSeconds() - started), 'task-time task-timer');
+  function liveTimer(started: number, className = 'task-time task-timer'): HTMLElement {
+    const node = element('span', shownDuration(nowSeconds() - started), className);
     node.setAttribute('aria-label', 'Time since the task run reached this task');
     timers.push({ node, started });
     return node;
@@ -1764,7 +1829,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const page = element('section', undefined, 'page');
     page.setAttribute('aria-label', mission.title);
     const busy = running.has(mission.path);
-    page.append(drawIntroduction(mission), drawWorkflow(mission.step, mission.additionalRounds, busy), drawRunIndicator(busy));
+    page.append(drawIntroduction(mission), drawWorkflow(mission.step, mission.additionalRounds, busy), drawStatusArea(mission, busy, runs.get(mission.path)));
     const stops = drawStops(mission.stops);
     if (stops !== undefined) {
       page.append(stops);
@@ -1844,6 +1909,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       running = new Set(message.running ?? []);
       taskRuns = new Set(message.taskRuns ?? []);
       pausing = new Set(message.pausing ?? []);
+      runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       drawn = 'page';
       draw();
     } else if (message.type === 'liveFailure') {
@@ -1862,6 +1928,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       running = new Set(message.missions);
       taskRuns = new Set(message.taskRuns ?? []);
       pausing = new Set(message.pausing ?? []);
+      runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       draw();
     }
   });
