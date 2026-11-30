@@ -76,6 +76,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The question area has no cap.** The question area always takes the height of the longest open question of the mission as drawn at the window's current width, measured in the page script and recomputed when the window is resized or the question set changes. No question ever scrolls inside it, and the `overflow-y: auto` of `.card .question-text` in `pane.ts` goes.
 
+- **The pick block stands only while the question has no pick.** With a pick the separate block goes and the pick's rationale is drawn inside the recommended alternative, beneath its text and above its advantages and drawbacks, under its badge. The block's slot is kept only for the two states no badge can carry: a one-line `No pick yet` while the question has no pick, and the stray-pick warning while the pick names no alternative of the question.
+
 ### The side-bar view
 
 - **A window opens for a mission the extension's own defining run made, as soon as it appears.** Only a mission made by one of the extension's two defining runs, a **New mission** conversation or a **Define mission** run, opens a window by itself, each run noting the live missions when it starts as a **Define mission** run alone does today. The window opens on the first full re-read, made while that run's terminal is still open, that lists a live mission the run did not find when it started; the file and git watchers already prompt that re-read when `requirements.md` appears or the definition commit lands. A mission made in a terminal outside the extension, or arriving with a pull or a branch switch, never opens a window by itself.
