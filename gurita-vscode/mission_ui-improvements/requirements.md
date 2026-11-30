@@ -120,6 +120,8 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **Recipes stand in one flat alphabetical list.** Under **Variants** every recipe, whatever file or store it comes from, stands in one alphabetical list sorted case-insensitively, with no grouping by source. Each recipe's variants keep today's order: shipped, the project's, your own, stored, the Deleted entries last.
 
+- **Collapse state is kept for the window's life.** The state of each section and each recipe is saved with the webview's `setState`, beside the fixed state the page already saves to name the Settings window, and read back with `getState` on every load. It survives hiding and showing the tab and a restart or window reload that restores the open window; a window that is closed and opened again starts from the defaults.
+
 ### The status area
 
 - **The answered line is read from the run's answer commits.** The extension notes the repository's HEAD when a run starts and, once it ends, reads the commits made since whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`, as it already reads `Task-completion:` subjects from `git log`. The Short Title is the rest of the subject; the short form of the answer is the alternative id that opens the body before its ` — ` for the first two, and for a typed answer the opening of the free-text body, cut to its first sentence or a fixed length. The question document is not compared before and after the run, and the plugin's answer skills write no new record.
