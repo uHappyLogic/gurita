@@ -2,6 +2,27 @@
 
 The release notes of Gurita for VS Code, one entry per version published to the Visual Studio Marketplace and Open VSX, newest first.
 
+## 0.5.0 — 2026-11-30
+
+### UI improvements
+
+- The mission page's question cards now show every alternative in full, with colour-coded advantages and drawbacks. The recommended alternative is marked and listed first, and the question area is sized to the longest question.
+- The page has an Actions list of recipes renamed after their outcomes, with one primary button per step and the four mission-wide actions as rows. The diagram marks passed steps and the correct review round, and the page shows the directory the mission holds and a progress summary in the Tasks pane.
+- A sticky status area names the running recipe and the task in flight, and reports how the last run ended and which questions it answered. A notification announces a run's end.
+- The runner retries a stopped headless chain line once in a fresh session, and stops the chain when the alternatives pass leaves an open question without alternatives.
+- In the side bar, rows have compact descriptions, a waiting-on-you icon and view badge, and a context menu. A mission's window opens when the extension's own defining run creates it.
+- The Settings window has section navigation, collapsing sections, an alphabetical recipe list with a filter, chips for models and efforts, and harness status icons and toggles. A harness that cannot run is dimmed.
+- The usage reference, the listing README, the screenshots, and the demo follow every change.
+
+### Per-task assignment
+
+- Every remaining task now has a harness, model, and effort, shown in the Remaining tasks list. Each comes from a hand pick saved per person in workspace storage, from Auto-assign following the project-root `task_assignment_guideline.md`, or from the default set in the Settings window.
+- A guideline run writes or updates `task_assignment_guideline.md` from completed tasks, and Auto-assign's output is checked entry by entry before it is used.
+- Execute tasks and Prepare and Execute tasks end in the shipped task run, which runs each task under its assignment. A stopped task is retried headless, then resumed interactively for the person, and the run can pause between tasks.
+- Every commit made in a task's session carries `Gurita-Harness`, `Gurita-Model`, `Gurita-Effort`, `Gurita-Source`, `Gurita-Resume`, and `Gurita-Duration` trailers.
+- The mission window shows each task's time, reports each task's session, and opens a See thinking window for Claude Code, Codex, and Antigravity sessions.
+- The looped recipes and the named single-task lines are gone, replaced by the task run.
+
 ## 0.4.0 — 2026-11-26
 
 ### Claude Desktop harness
