@@ -10,11 +10,13 @@ import {
   WORKFLOW_STEPS,
   additionalRounds,
   countReviewSubjects,
+  countStartingStateSubjects,
   defaultPane,
   missionWorkflow,
   nextStep,
   reviewCount,
   runningWorkflow,
+  startingStateCommitted,
 } from '../workflow';
 
 const MISSION = 'lib/mission_alpha/';
@@ -313,4 +315,73 @@ test("another mission's review commits and a body mention are not counted", asyn
 test('a git read that fails reads as unknown', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-workflow-')));
   assert.strictEqual(await reviewCount(root, MISSION), undefined);
+});
+
+test('a starting-state subject counts only for the mission path exactly', () => {
+  assert.strictEqual(countStartingStateSubjects(`Starting-state: ${MISSION}\n`, MISSION), 1);
+  assert.strictEqual(countStartingStateSubjects(`Starting-state: ${MISSION}\nStarting-state: ${MISSION}\r\n`, MISSION), 2);
+  assert.strictEqual(countStartingStateSubjects('Starting-state: lib/mission_alpha_two/\n', MISSION), 0);
+  assert.strictEqual(countStartingStateSubjects(`Requirements-review: ${MISSION}\n`, MISSION), 0);
+  assert.strictEqual(countStartingStateSubjects('', MISSION), 0);
+});
+
+test("git holding a starting-state commit for the mission, whoever made it, reads as its first run made, and another mission's or a body mention does not", async () => {
+  assert.strictEqual(await startingStateCommitted(repository(`Mission-definition: ${MISSION}`), MISSION), false);
+  assert.strictEqual(await startingStateCommitted(repository(`Mission-definition: ${MISSION}`, `Starting-state: ${MISSION}`), MISSION), true);
+  assert.strictEqual(
+    await startingStateCommitted(repository(`Mission-definition: ${MISSION}`, `Starting-state: ${MISSION}`, `Starting-state: ${MISSION}`), MISSION),
+    true,
+    'a refresh landing a second one changes nothing',
+  );
+  const other = repository(
+    `Mission-definition: ${MISSION}`,
+    'Starting-state: lib/mission_alpha_two/',
+    `Requirements-review: ${MISSION}\n\nStarting-state: ${MISSION}`,
+  );
+  assert.strictEqual(await startingStateCommitted(other, MISSION), false);
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-workflow-')));
+  assert.strictEqual(await startingStateCommitted(root, MISSION), undefined, 'a git read that fails reads as unknown');
+});
+
+test('the starting-state commit is read only while the first review round is chosen, and only a commit read as standing makes the first run', async () => {
+  let reads = 0;
+  const reviews = (value: number | undefined) => async () => value;
+  const starting = (value: boolean | undefined) => async () => {
+    reads += 1;
+    return value;
+  };
+  assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(0), starting(true)), {
+    step: 'first-review',
+    defaultPane: 'questions',
+    firstRunMade: true,
+  });
+  assert.deepStrictEqual(await missionWorkflow('defined', open(true, true, false), reviews(0), starting(true)), {
+    step: 'first-review',
+    defaultPane: 'questions',
+    firstRunMade: true,
+  });
+  assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(0), starting(false)), { step: 'first-review', defaultPane: 'questions' });
+  assert.deepStrictEqual(
+    await missionWorkflow('defined', empty(false), reviews(0), starting(undefined)),
+    { step: 'first-review', defaultPane: 'questions' },
+    'a failed read leaves the first run unmade',
+  );
+  assert.strictEqual(reads, 4);
+  assert.deepStrictEqual(await missionWorkflow('defined', open(true, true, false), reviews(1), starting(true)), {
+    step: 'additional-review',
+    defaultPane: 'questions',
+  });
+  assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(1), starting(true)), { step: 'derive', defaultPane: 'tasks' });
+  assert.deepStrictEqual(await missionWorkflow('started', empty(true), reviews(0), starting(true)), { step: 'execute', defaultPane: 'questions' });
+  assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(undefined), starting(true)), { defaultPane: 'questions' });
+  assert.strictEqual(reads, 4, 'no other step reads it');
+  assert.deepStrictEqual(await missionWorkflow('defined', empty(false), reviews(0)), { step: 'first-review', defaultPane: 'questions' }, 'no reader means no first run made');
+});
+
+test("while a run goes the running recipe's step decides the list alone, the first run made dropped, and once none goes it stands", () => {
+  const chosen = { step: 'first-review' as const, defaultPane: 'questions' as const, firstRunMade: true as const };
+  assert.deepStrictEqual(runningWorkflow(chosen, 'first-review'), { step: 'first-review', defaultPane: 'questions' });
+  assert.deepStrictEqual(runningWorkflow(chosen, 'additional-review'), { step: 'additional-review', defaultPane: 'questions' });
+  assert.strictEqual(runningWorkflow(chosen, undefined), chosen);
+  assert.deepStrictEqual(chosen, { step: 'first-review', defaultPane: 'questions', firstRunMade: true }, 'the chosen workflow is left as it stands');
 });

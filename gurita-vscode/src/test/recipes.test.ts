@@ -990,9 +990,12 @@ function staged(): Recipe[] {
   return parseOwnRecipes(text, OWN);
 }
 
-/** The names of the recipes of `staged` a page whose diagram fills `step` lists, `questionsOpen` whether a question of its mission is open. */
-function listedAt(step: WorkflowStep | undefined, questionsOpen = false): string[] {
-  return stageRecipes(staged(), step, questionsOpen).map((recipe) => recipe.name);
+/**
+ * The names of the recipes of `staged` a page whose diagram fills `step` lists, `questionsOpen`
+ * whether a question of its mission is open and `firstRunMade` whether a starting-state commit stands for it.
+ */
+function listedAt(step: WorkflowStep | undefined, questionsOpen = false, firstRunMade = false): string[] {
+  return stageRecipes(staged(), step, questionsOpen, firstRunMade).map((recipe) => recipe.name);
 }
 
 test('a page whose diagram fills a step lists the recipes declaring it and every undeclared recipe', () => {
@@ -1035,6 +1038,16 @@ test("first review round lists the additional review round's recipes beside its 
   assert.deepStrictEqual(listedAt('derive', true), listedAt('derive'), 'nor changes the pair of derive tasks');
   assert.deepStrictEqual(listedAt('finish', true), listedAt('finish'));
   assert.deepStrictEqual(listedAt(undefined, true), listedAt(undefined));
+});
+
+test("once the first run is made, first review round lists the additional review round's recipes in place of its own, whether or not a question is open", () => {
+  assert.deepStrictEqual(listedAt('first-review', false, true), ['Undeclared', 'additional review round', 'Unknown stage']);
+  assert.deepStrictEqual(listedAt('first-review', true, true), ['Undeclared', 'additional review round', 'Unknown stage']);
+  for (const step of [...WORKFLOW_STEPS.filter((each) => each !== 'first-review'), undefined]) {
+    for (const questionsOpen of [false, true]) {
+      assert.deepStrictEqual(listedAt(step, questionsOpen, true), listedAt(step, questionsOpen), `a made first run changes nothing at ${String(step)}`);
+    }
+  }
 });
 
 test('an undeclared recipe is listed whatever the step, and a page with no step chosen lists every recipe in order', () => {
@@ -1085,6 +1098,13 @@ test('each step lists exactly the shipped chains that fit it, and no step chosen
     [['shipped', 'Review requirements'], ...review],
     'a first review round with a question open lists Approve picks and review again beside Review requirements',
   );
+  for (const questionsOpen of [false, true]) {
+    assert.deepStrictEqual(
+      pageRecipes(stageRecipes(recipes, 'first-review', questionsOpen, true), ['path']).map((entry) => [entry.group, entry.name]),
+      review,
+      'once a starting-state commit stands, first review round lists Approve picks and review again in place of Review requirements',
+    );
+  }
   assert.deepStrictEqual(at('additional-review'), review, 'the additional review round lists Approve picks and review again alone');
   assert.deepStrictEqual(at('derive'), [
     ['shipped', 'Approve picks and review again'],

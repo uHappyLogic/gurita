@@ -49,7 +49,9 @@
 // lists only the recipes that fit the step its diagram fills: those declaring that step, beside them
 // the additional review round's when derive tasks is filled, or when first review round is while
 // any question is open, and follow up tasks' when finish is, and every undeclared recipe whatever
-// the step, while a page whose step could not be chosen lists every
+// the step; once a `Starting-state:` commit stands for a mission filling first review round, its
+// first run made, the additional review round's recipes are listed in place of the first review
+// round's, while a page whose step could not be chosen lists every
 // recipe; the page's other rules, the shipped recipes before the project group and the project group
 // before the own group, and the placeholders it
 // cannot fill, hold within that list, and the buttons that run a recipe by its fixed name are untouched by
@@ -348,20 +350,28 @@ export const OPEN_QUESTION_PAIRED_STAGES: ReadonlyMap<WorkflowStep, WorkflowStep
  * The recipes a mission page whose workflow diagram fills `step` lists, in the order given: every
  * recipe declaring `step`, every recipe declaring the step `PAIRED_STAGES` pairs with it, while
  * `questionsOpen` holds every recipe declaring the step `OPEN_QUESTION_PAIRED_STAGES` pairs with
- * it, and every undeclared recipe. A page whose step could not be chosen, `step` left undefined,
- * lists every recipe.
+ * it, and every undeclared recipe. Once `firstRunMade` holds at the first review round, a
+ * `Starting-state:` commit standing for the mission, the recipes declaring the first review round,
+ * `Review requirements` among them, are listed no more, and those declaring the step
+ * `OPEN_QUESTION_PAIRED_STAGES` pairs with it, `Approve picks and review again` among them, are
+ * listed in their place whether or not a question is open, so the rest of a first run that stopped
+ * after its starting-state line is left to them. A page whose step could not be chosen, `step`
+ * left undefined, lists every recipe.
  */
 export function stageRecipes<T extends { stage?: WorkflowStep }>(
   recipes: readonly T[],
   step: WorkflowStep | undefined,
   questionsOpen = false,
+  firstRunMade = false,
 ): T[] {
   if (step === undefined) {
     return [...recipes];
   }
-  const paired = PAIRED_STAGES.get(step) ?? (questionsOpen ? OPEN_QUESTION_PAIRED_STAGES.get(step) : undefined);
+  const made = firstRunMade && step === 'first-review';
+  const own = made ? undefined : step;
+  const paired = PAIRED_STAGES.get(step) ?? (questionsOpen || made ? OPEN_QUESTION_PAIRED_STAGES.get(step) : undefined);
   return recipes.filter(
-    (recipe) => recipe.stage === undefined || recipe.stage === step || (paired !== undefined && recipe.stage === paired),
+    (recipe) => recipe.stage === undefined || (own !== undefined && recipe.stage === own) || (paired !== undefined && recipe.stage === paired),
   );
 }
 

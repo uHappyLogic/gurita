@@ -2523,6 +2523,73 @@ test("a page filling first review round lists the additional review round's reci
   }
 });
 
+/** The missions of the first-run test: one whose starting-state line committed nothing, and two with a `Starting-state:` commit, one with a question open. */
+const UNMADE = 'pkg/mission_unmade/';
+const MADE = 'pkg/mission_made/';
+const MADE_OPEN = 'pkg/mission_made_open/';
+
+test("a page filling first review round lists Review requirements only while git holds no Starting-state commit for the mission, and Approve picks and review again in its place once one stands, whoever made it", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  try {
+    const root = project(UNMADE, MADE, MADE_OPEN);
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Starting-state: ${MADE}`);
+    fs.writeFileSync(path.join(root, MADE_OPEN, 'open_questions.xml'), ONE_QUESTION);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', `Starting-state: ${MADE_OPEN}`);
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Starting-state: pkg/mission_other/', '-m', `Starting-state: ${UNMADE}`);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), STAGED_SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    type Page = { path: string; step?: string; recipes: { state: string; recipes: { name: string }[] } };
+    const missions = [UNMADE, MADE, MADE_OPEN];
+    const from = missions.map((mission) => openWindow(mission).posts.length);
+    send({ type: 'refresh' });
+    const pages = new Map<string, Page>();
+    for (const [index, mission] of missions.entries()) {
+      pages.set(mission, (await windowPosted(mission, 'page', from[index])).mission as Page);
+    }
+    const listed = (mission: string) => pages.get(mission)?.recipes.recipes.map((entry) => entry.name);
+    for (const mission of missions) {
+      assert.strictEqual(pages.get(mission)?.step, 'first-review', `${mission}, with no review commit, fills first review round`);
+    }
+    assert.deepStrictEqual(
+      listed(UNMADE),
+      ['Review requirements'],
+      "with no Starting-state commit of its own, another mission's or a body mention not counting, Review requirements is listed to be run again whole",
+    );
+    assert.deepStrictEqual(
+      listed(MADE),
+      ['Approve picks and review again', 'Mixed review'],
+      'a Starting-state commit, made here by hand, lists the additional review round in place of Review requirements',
+    );
+    assert.deepStrictEqual(listed(MADE_OPEN), ['Approve picks and review again', 'Mixed review'], 'and so it does with a question open');
+    const count = created.length;
+    send({ type: 'runRecipe', mission: MADE, recipe: 'Review requirements', variant: 'default' });
+    send({ type: 'runRecipe', mission: UNMADE, recipe: 'Approve picks and review again', variant: 'default' });
+    send({ type: 'runRecipe', mission: MADE, recipe: 'Approve picks and review again', variant: 'default' });
+    assert.deepStrictEqual(
+      created.slice(count).map((terminal) => terminal.name),
+      [`Gurita: Approve picks and review again (${MADE})`],
+      'a recipe runs only from a page listing it',
+    );
+    const after = from.map((_, index) => windowOf.get(missions[index])?.posts.length ?? 0);
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Starting-state: ${UNMADE}`);
+    send({ type: 'refresh' });
+    const unmade = (await windowPosted(UNMADE, 'page', after[0])).mission as Page;
+    assert.deepStrictEqual(
+      unmade.recipes.recipes.map((entry) => entry.name),
+      ['Approve picks and review again', 'Mixed review'],
+      'once its Starting-state commit lands, Review requirements leaves the list',
+    );
+  } finally {
+    process.env.HOME = home;
+  }
+});
+
 /** The missions of the running-stage test: one fresh, whose review run lands its first review commit, and one with a question open. */
 const STAGED_FRESH = 'pkg/mission_staged_fresh/';
 const STAGED_OPEN = 'pkg/mission_staged_open/';

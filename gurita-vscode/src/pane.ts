@@ -66,7 +66,9 @@
 // project root the live read read, and the person's own recipe file: only those whose
 // declared stage is the step its diagram fills, beside them the additional review round's when
 // derive tasks is filled, or when first review round is while any question of the mission is open,
-// and follow up tasks' when finish is, and every undeclared recipe, or every
+// and follow up tasks' when finish is, and every undeclared recipe, the additional review round's in
+// place of the first review round's once git holds a `Starting-state:` commit for the mission
+// (`startingStateCommitted`, read beside the review commits), or every
 // recipe when no step is chosen, laid out within that by the page's other rules, the shipped
 // recipes in the shipped file's order followed by its project group and its own group, and the leaving off of a recipe
 // holding a placeholder the page cannot fill. While the live read fails, every open window is
@@ -297,7 +299,7 @@ import {
   startTaskRun,
   taskRunMissions,
 } from './runs';
-import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount, runningWorkflow } from './workflow';
+import { MissionWorkflow, WorkflowStep, missionWorkflow, reviewCount, runningWorkflow, startingStateCommitted } from './workflow';
 import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
@@ -1094,10 +1096,16 @@ function unwatch(): void {
 
 /**
  * What the page of the live mission `mission` draws from its documents `documents` as read and the
- * review commits git holds for it: its diagram's step and count and the pane it opens on.
+ * review and starting-state commits git holds for it: its diagram's step and count, the pane it
+ * opens on, and whether its first run is made.
  */
 function readWorkflow(root: string, mission: LiveMission, documents: MissionDocuments): Promise<MissionWorkflow> {
-  return missionWorkflow(mission.state, documents.facts, () => reviewCount(root, mission.path));
+  return missionWorkflow(
+    mission.state,
+    documents.facts,
+    () => reviewCount(root, mission.path),
+    () => startingStateCommitted(root, mission.path),
+  );
 }
 
 /**
@@ -1322,7 +1330,8 @@ function withAssignments(assignments: AssignmentPart | undefined): { assignments
 /**
  * The recipe list the page of a mission whose diagram fills `step` shows, out of the merged list
  * `read`: the recipes `stageRecipes` keeps for that step, `questionsOpen` whether any question of
- * the mission is open, every recipe when `step` is undefined, as `pageRecipes` lists them for a page holding its mission's path, each recipe's dropdown on the
+ * the mission is open and `firstRunMade` whether a `Starting-state:` commit stands for it, every
+ * recipe when `step` is undefined, as `pageRecipes` lists them for a page holding its mission's path, each recipe's dropdown on the
  * variant `remembered` names for it, every variant with a line on a disabled harness left out. A
  * failed read is posted to the page as it stands.
  */
@@ -1330,12 +1339,14 @@ function missionRecipes(
   read: RecipeRead,
   step: WorkflowStep | undefined,
   questionsOpen: boolean,
+  firstRunMade: boolean,
   remembered: ReadonlyMap<string, string>,
 ): RecipePart {
   if (read.state === 'failed') {
     return read;
   }
-  return { state: 'read', recipes: pageRecipes(stageRecipes(read.recipes, step, questionsOpen), PAGE_PLACEHOLDERS, remembered, read.disabled) };
+  const listed = stageRecipes(read.recipes, step, questionsOpen, firstRunMade);
+  return { state: 'read', recipes: pageRecipes(listed, PAGE_PLACEHOLDERS, remembered, read.disabled) };
 }
 
 /** The dropdown selections the project's `workspaceState` remembers, by mission path and recipe name. */
@@ -1669,7 +1680,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     completed,
     ...withAssignments(missionAssignments(context, mission.path, documents.tasks, shown.settings, shown.completions.get(mission.path))),
     autoAssign: autoAssignPart(shown.root, mission.path),
-    recipes: missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, remembered),
+    recipes: missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, workflow.firstRunMade === true, remembered),
     buttons: fixed.entries,
     alternativeButtons: perAlternative.entries,
     thinking: [...thinking.keys()],

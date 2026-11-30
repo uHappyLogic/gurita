@@ -1664,6 +1664,21 @@ running recipe declares:
   take there instead of moving on;
 - every undeclared recipe, whatever the step.
 
+When **first review round** is filled and git holds a `Starting-state: <path>` commit for the
+mission, reachable from `HEAD`, the mission's first run is made: the page lists every recipe
+declaring **additional review round** in place of those declaring **first review round**, whether
+or not a question is open, so `Review requirements` is offered only while no first run was made.
+The extension reads that commit with a `git log --grep` on the marker, beside the
+`Requirements-review:` commits, and any such commit counts, whoever made it: a run of
+`Review requirements`, another recipe or variant holding the starting-state line, or
+`specify-mission-starting-state` run by hand in a terminal. Neither the extension nor the runner
+records anything of its own for it. A starting-state line that committed nothing leaves
+`Review requirements` listed, to be run again whole; a run that stopped on a later line leaves its
+rest to `Approve picks and review again`, whose review, alternatives, and recommendation lines
+cover exactly what remained. While a run the extension started goes, the step the running recipe
+declares decides the list alone, so a starting-state commit the run lands takes nothing off the
+list until it ends.
+
 A page whose diagram fills no block, because a document or the git read the choice needs did not
 read, lists every recipe. The page's other rules hold within that list as described below: the
 shipped recipes come first, the project's under **Project actions** below them, and your own under
@@ -1877,8 +1892,9 @@ A page filling **derive tasks** thus lists
 `Approve picks and review again`, `Derive tasks`, and
 `Derive and complete tasks`; one filling **first review round** lists
 `Approve picks and review again` beside `Review requirements` while a question is open, such as on a mission
-holding a question before its first review commit stands, and `Review requirements` alone on a fresh mission with no open
-question; one filling **additional review round**, such as a mission whose first review left
+holding a question before its first review commit stands, `Review requirements` alone on a fresh mission with no open
+question, and `Approve picks and review again` alone once a `Starting-state:` commit stands for the
+mission; one filling **additional review round**, such as a mission whose first review left
 questions lacking alternatives or a pick, lists `Approve picks and review again` alone; one
 filling **execute tasks** lists `Complete tasks`; and one filling **finish** lists
 `Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file

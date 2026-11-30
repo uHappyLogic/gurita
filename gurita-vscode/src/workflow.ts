@@ -20,7 +20,14 @@
 // or more, read for every mission whatever its step. The same count chooses the pane a mission's
 // page opens on beneath its two pane headers: Tasks when git holds at least one review commit for
 // the mission and no question is open, and Open questions otherwise, a failed git read or a
-// question document that did not read included. This module imports nothing from `vscode`.
+// question document that did not read included. Beside the review commits, while the step chosen
+// is the first review round, git is read for a `Starting-state: <path>` commit of the mission, the
+// commit the first line of `Review requirements` lands: once one stands, whoever made it, the
+// mission's first run is made (`firstRunMade`), and its page lists the additional review round's
+// recipes in place of the first review round's (`stageRecipes` in `recipes.ts`); a starting-state
+// line that committed nothing, or a git read that failed, leaves the first run unmade. While a run
+// goes, the running recipe's step decides the list alone. This module imports nothing from
+// `vscode`.
 
 import { execFile } from 'node:child_process';
 import { DocumentFacts } from './documents';
@@ -44,6 +51,9 @@ export const OPTIONAL_STEPS: readonly WorkflowStep[] = ['additional-review', 'fo
 
 /** The subject marker of the commit a review pass that changed something lands. */
 export const REVIEW_MARKER = 'Requirements-review:';
+
+/** The subject marker of the commit a starting-state pass that changed something lands. */
+export const STARTING_STATE_MARKER = 'Starting-state:';
 
 /**
  * The step to run next for a mission in state `state` with the document facts `facts`, each left
@@ -86,10 +96,45 @@ export function additionalRounds(reviews: number | undefined): number | undefine
   return reviews !== undefined && reviews >= 2 ? reviews - 1 : undefined;
 }
 
+/** The number of lines of a `git log --format=%s` print that are exactly `<marker> <missionPath>`. */
+function countSubjects(print: string, marker: string, missionPath: string): number {
+  const subject = `${marker} ${missionPath}`;
+  return print.split('\n').filter((line) => line.replace(/\r$/, '').trim() === subject).length;
+}
+
 /** The number of lines of a `git log --format=%s` print that are the review subject of the mission at `missionPath`. */
 export function countReviewSubjects(print: string, missionPath: string): number {
-  const subject = `${REVIEW_MARKER} ${missionPath}`;
-  return print.split('\n').filter((line) => line.replace(/\r$/, '').trim() === subject).length;
+  return countSubjects(print, REVIEW_MARKER, missionPath);
+}
+
+/** The number of lines of a `git log --format=%s` print that are the starting-state subject of the mission at `missionPath`. */
+export function countStartingStateSubjects(print: string, missionPath: string): number {
+  return countSubjects(print, STARTING_STATE_MARKER, missionPath);
+}
+
+/**
+ * The number of `<marker> <missionPath>` commits reachable from `HEAD` in the project at `root`,
+ * found by a `git log --grep` on the subject and counted by `count`, undefined when git could not
+ * be read.
+ */
+function subjectCount(
+  root: string,
+  marker: string,
+  missionPath: string,
+  count: (print: string, missionPath: string) => number,
+  git: string,
+): Promise<number | undefined> {
+  const subject = `${marker} ${missionPath}`;
+  return new Promise((resolve) => {
+    execFile(
+      git,
+      ['log', '--no-merges', '--format=%s', '--fixed-strings', `--grep=${subject}`],
+      { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout) => {
+        resolve(error ? undefined : count(stdout, missionPath));
+      },
+    );
+  });
 }
 
 /**
@@ -97,17 +142,16 @@ export function countReviewSubjects(print: string, missionPath: string): number 
  * at `root`, undefined when git could not be read.
  */
 export function reviewCount(root: string, missionPath: string, git = 'git'): Promise<number | undefined> {
-  const subject = `${REVIEW_MARKER} ${missionPath}`;
-  return new Promise((resolve) => {
-    execFile(
-      git,
-      ['log', '--no-merges', '--format=%s', '--fixed-strings', `--grep=${subject}`],
-      { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
-      (error, stdout) => {
-        resolve(error ? undefined : countReviewSubjects(stdout, missionPath));
-      },
-    );
-  });
+  return subjectCount(root, REVIEW_MARKER, missionPath, countReviewSubjects, git);
+}
+
+/**
+ * Whether git holds a `Starting-state: <missionPath>` commit reachable from `HEAD` in the project
+ * at `root`, whoever made it, undefined when git could not be read.
+ */
+export async function startingStateCommitted(root: string, missionPath: string, git = 'git'): Promise<boolean | undefined> {
+  const count = await subjectCount(root, STARTING_STATE_MARKER, missionPath, countStartingStateSubjects, git);
+  return count === undefined ? undefined : count >= 1;
 }
 
 /** One of the two panes beneath a mission page's pane headers: Open questions or Tasks. */
@@ -126,37 +170,52 @@ export function defaultPane(facts: DocumentFacts, reviews: number | undefined): 
 /**
  * What a mission's page draws from its state, its documents' facts, and git's review commits: the
  * diagram's filled block and the count its additional review round carries, each left out when
- * there is none, and the pane the page opens on.
+ * there is none, the pane the page opens on, and, while the first review round is filled, whether
+ * its first run is made, a `Starting-state:` commit standing for it, left out when it is not.
  */
 export interface MissionWorkflow {
   step?: WorkflowStep;
   additionalRounds?: number;
   defaultPane: MissionPane;
+  firstRunMade?: true;
 }
 
 /**
  * What the page and the side-bar row of a mission draw while a run the extension started goes for
  * it: `workflow` with its step replaced by `stage`, the step the running recipe's `Stage:` line
- * declares, so the diagram fills that block and the page lists that step's recipes; `workflow` as
- * the documents and the review commits chose it when `stage` is undefined, no run going or the
- * running recipe declaring no step. The count and the default pane stay as chosen.
+ * declares, so the diagram fills that block and the page lists that step's recipes, whether the
+ * first run is made dropped so a starting-state commit the run lands moves no recipe off the list;
+ * `workflow` as the documents and the review commits chose it when `stage` is undefined, no run
+ * going or the running recipe declaring no step. The count and the default pane stay as chosen.
  */
 export function runningWorkflow(workflow: MissionWorkflow, stage: WorkflowStep | undefined): MissionWorkflow {
-  return stage === undefined ? workflow : { ...workflow, step: stage };
+  if (stage === undefined) {
+    return workflow;
+  }
+  const running: MissionWorkflow = { ...workflow, step: stage };
+  delete running.firstRunMade;
+  return running;
 }
 
-/** What the page of a mission draws from git's review commits, read once through `readReviews`. */
+/**
+ * What the page of a mission draws from git's review commits, read once through `readReviews`, and,
+ * only while the step chosen is the first review round, from its starting-state commit, read once
+ * through `readStartingState`, a failed read leaving the first run unmade.
+ */
 export async function missionWorkflow(
   state: string,
   facts: DocumentFacts,
   readReviews: () => Promise<number | undefined>,
+  readStartingState: () => Promise<boolean | undefined> = async () => false,
 ): Promise<MissionWorkflow> {
   const reviews = await readReviews();
   const step = nextStep(state, facts, reviews);
   const rounds = additionalRounds(reviews);
+  const made = step === 'first-review' && (await readStartingState()) === true;
   return {
     ...(step === undefined ? {} : { step }),
     ...(rounds === undefined ? {} : { additionalRounds: rounds }),
     defaultPane: defaultPane(facts, reviews),
+    ...(made ? { firstRunMade: true as const } : {}),
   };
 }

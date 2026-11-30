@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## List The First Review Chain Only Once
-
-List the `Review requirements` recipe, the former `First run`, on a mission page only while git holds no `Starting-state: <path>` commit for the mission reachable from `HEAD`, read beside the `Requirements-review:` count in `src/workflow.ts` by a `git log --grep` on the marker, so the chain is offered only while no first run was made (draft entry 4). Any such commit counts whoever made it, the extension and the runner record nothing new, a starting-state line that committed nothing leaves the recipe listed to be run again whole, and a run that stopped on a later line leaves its rest to `Approve picks and review again`. Verified by tests pinning the page's list with and without the commit, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Mark Passed Steps In The Workflow Diagram
 
 Draw the steps the workflow diagram has already passed, the blocks before the filled one, muted with a check, so progress reads at a glance and not only the step to run next (draft entry 13). An optional block keeps the look of a step to come while the page still offers it: `additional review round` is marked only from `execute tasks` on, with the check when two or more review commits stand and as skipped otherwise, `follow up tasks` is never marked, and no new git read is made. Verified by page tests pinning every block's look for each filled step, with `npm test` passing and `gurita-vscode/USAGE.md` following.
