@@ -883,6 +883,42 @@ test("the window draws each harness's model list and effort list, Codex's includ
   );
 });
 
+test('each model and effort is drawn as a chip with a small remove control, and each list has one add control after its chips', () => {
+  const page = loadSettings();
+  page.send(harnessListsMessage(LISTS));
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  const rows = view.all().filter((each) => each.has('value-list'));
+  assert.strictEqual(rows.length, 6, 'two lists for each of the three harnesses');
+  for (const row of rows) {
+    const chips = row.all().filter((each) => each.has('value'));
+    for (const chip of chips) {
+      assert.strictEqual(chip.tagName, 'li');
+      assert.ok(chip.has('chip'), `${chip.dataset.value} is drawn as a chip`);
+      const value = chip.dataset.value as string;
+      const controls = chip.all().filter((each) => each.tagName === 'button');
+      assert.strictEqual(controls.length, 1, 'a chip holds one control');
+      const [remove] = controls;
+      assert.ok(remove.has('chip-remove'), 'the chip holds its small remove control');
+      assert.strictEqual(remove.textContent, '×');
+      assert.strictEqual(remove.getAttribute('aria-label'), `Remove ${value}`);
+      assert.ok(!['recipe', 'action', 'control'].some((kind) => remove.has(kind)), 'the remove control is no full-size push button');
+      assert.ok(chip.all().some((each) => each.has('value-name') && each.textContent === value), 'the chip shows its value');
+    }
+    const adds = row.all().filter((each) => each.tagName === 'button' && !each.has('chip-remove'));
+    assert.deepStrictEqual(
+      adds.map((each) => each.textContent),
+      [row.dataset.kind === 'model' ? 'Add model' : 'Add effort'],
+      'one add control per list',
+    );
+    assert.strictEqual(row.children[row.children.length - 1], adds[0], 'the add control follows the chips');
+  }
+  assert.ok(!buttons(page).some((each) => each.textContent === 'Remove'), 'no full-size Remove button stands beside any value');
+  const rules = stylesheetRules();
+  assert.ok(rules.some((rule) => rule.selectors.includes('.value-list li.chip') && rule.declarations.has('border-radius')), 'a chip is drawn rounded');
+  assert.ok(rules.some((rule) => rule.selectors.includes('.value-list button.chip-remove') && rule.declarations.has('background')), 'the remove control has a look of its own');
+});
+
 test('an add or remove control posts its edit and the lists change only when the extension posts them again', () => {
   const page = loadSettings();
   page.send(harnessListsMessage(LISTS));
@@ -2059,7 +2095,7 @@ test("a line running a gurita: skill is drawn as the skill's bare name, an inter
 /** The push button classes, every one drawn with the one shared look. */
 const PUSH_CLASSES = ['recipe', 'action', 'control'];
 
-test('every push button the window draws carries one class of the one shared look, the collapse toggles being no push buttons', () => {
+test("every push button the window draws carries one class of the one shared look, the collapse toggles and the chips' remove controls being no push buttons", () => {
   const page = loadSettings();
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -2067,15 +2103,15 @@ test('every push button the window draws carries one class of the one shared loo
   page.send(VARIANTS);
   const seen = new Set<string>();
   for (const each of buttons(page)) {
-    if (each.has('toggle')) {
-      assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle carries no push button class');
+    if (each.has('toggle') || each.has('chip-remove')) {
+      assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 0, 'a collapse toggle or a chip\'s remove control carries no push button class');
       continue;
     }
     const name = shownName(each);
     assert.strictEqual(PUSH_CLASSES.filter((kind) => each.has(kind)).length, 1, `${name} carries exactly one push button class`);
     seen.add(name);
   }
-  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Disable', 'Enable', 'Remove', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
+  for (const name of ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset', 'Disable', 'Enable', 'Add model', 'Add effort', 'Check again', 'Install', 'Update', 'Write the guideline']) {
     assert.ok(seen.has(name), `${name} is drawn as a push button`);
   }
   const rules = stylesheetRules();

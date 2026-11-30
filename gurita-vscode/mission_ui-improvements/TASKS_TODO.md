@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Draw Models And Efforts As Chips
-
-Under **Models and efforts** in the Settings window, draw each model and each effort as a chip with a small remove control, with one add control per list, in place of a full-size **Remove** button beside every value (draft entry 23). Every removal and addition is still written to `~/.gurita/variants.json` as today. Verified by settings page tests pinning the chips and what their remove and add controls send, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Clarify The Settings Harness Rows
 
 Make each harness row of the Settings window clearer (draft entry 24): a status icon for a passing and for a failing check, a toggle in place of the `Enabled` or `Disabled` text with its **Disable** or **Enable** button, and no row wrapping its toggle onto a second line. Claude Code's install control reads `Install at another scope…` where it stands beside **Update**, its hover text naming the free scopes as `drawInstall` does today and the scope pick unchanged, and still reads `Install` where it stands alone, as on Antigravity and Codex. Verified by settings page tests pinning the icons, the toggle, and both install wordings, with `npm test` passing and `gurita-vscode/USAGE.md` following.
@@ -20,7 +14,7 @@ In the Settings window, dim the models and efforts block of a harness that canno
 
 ## Give The Buttons A Hierarchy
 
-Give the push buttons a hierarchy in place of their one look (draft entry 26): on a mission page exactly one button is primary, the first recipe in the page's list order (the shipped file's order, then the project's recipes, then your own) that declares the step the diagram fills, and none when no listed recipe declares it or the diagram fills no block. Every other push button that is not destructive is secondary, on the mission page and in the Settings window, which has no primary button at all, and the destructive ones (`Delete`, `Remove`, `Reset`) are styled apart. Verified by page and settings tests pinning each button's rank at each filled step, with `npm test` passing and `gurita-vscode/USAGE.md` following, its statement that every push button has one look reversed.
+Give the push buttons a hierarchy in place of their one look (draft entry 26): on a mission page exactly one button is primary, the first recipe in the page's list order (the shipped file's order, then the project's recipes, then your own) that declares the step the diagram fills, and none when no listed recipe declares it or the diagram fills no block. Every other push button that is not destructive is secondary, on the mission page and in the Settings window, which has no primary button at all, and the destructive ones (`Delete`, `Reset`) are styled apart, the small `×` remove control on each model and effort chip under **Models and efforts** keeping its own unfilled look. Verified by page and settings tests pinning each button's rank at each filled step, with `npm test` passing and `gurita-vscode/USAGE.md` following, its statement that every push button has one look reversed.
 
 ---
 

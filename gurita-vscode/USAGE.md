@@ -496,10 +496,11 @@ one the recipe buttons carry, with a clearly visible 1px outline in the theme's 
 colour, or its foreground colour where the theme sets none, so each button stands out against the
 page and its own fill alike. That covers the recipe buttons, the question card's
 **Discuss** and **Answer**, every **Answer with this alternative**, **New task**, **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**, **Show goal** and **Hide goal**, **Show completed tasks** and **Hide completed tasks**, every **Remove pick**, every **See thinking**, and **First**, **Previous**, and **Next**, and in the Settings
-window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**, and
-**Remove**, **Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
+window its edit controls (**Enable** and **Disable**, **Add model**, **Add effort**,
+**Duplicate**, **Rename**, **Delete**, **Make default**, and **Reset**), **Check
 again**, and **Write the guideline** or **Update the guideline**. A disabled button is drawn faded. The two pane headers, the links of a card's
-dependencies, and the completed tasks' **Open commit** links keep their own unfilled look.
+dependencies, the completed tasks' **Open commit** links, and the small remove control on each
+model and effort chip under **Models and efforts** keep their own unfilled look.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
 The long ones, an answer, an issue description, and for the side-bar view's rows a goal, are
@@ -1402,10 +1403,11 @@ window opens in three layers, and the extension queries no harness for any of th
 The list keeps no record of which model takes which effort. Claude Desktop has no model or effort
 list, since no value a line could carry for it reaches a Desktop session (see Variants below).
 
-Each entry has a **Remove** control, which takes it out of the offer, a shipped entry included,
-and each list an **Add model** or **Add effort** control, which asks for an entry the list does not
-offer yet in VS Code's own input box; the box refuses an empty entry and one the list already
-offers. Your additions and removals are stored as an overlay on the merged lists in the
+Each entry is drawn as a chip, a small rounded label holding the value and a small **×** remove
+control (named `Remove <value>`), which takes the entry out of the offer, a shipped entry
+included; no full-size **Remove** button stands beside a value. Each list has one **Add model** or
+**Add effort** control after its chips, which asks for an entry the list does not offer yet in VS
+Code's own input box; the box refuses an empty entry and one the list already offers. Your additions and removals are stored as an overlay on the merged lists in the
 `harnesses` part of `~/.gurita/variants.json`, as `addedModels`, `removedModels`, `addedEfforts`,
 and `removedEfforts` beside the harness's `enabled` state: an addition follows the merged entries
 in the order you added it, and a removal leaves the offer even while a shipped list or a line

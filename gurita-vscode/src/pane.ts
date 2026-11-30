@@ -3070,10 +3070,13 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .harness-list .harness-source pre { margin: 0.2em 0; white-space: pre-wrap; }
   .harness-list .harness-enabled { margin-left: auto; display: flex; align-items: center; gap: 0.5em; white-space: nowrap; }
   .harness-lists h5 { margin: 0.5em 0 0.2em; font-size: 1em; }
-  .value-list { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
+  .value-list { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
   .value-list .value-label { min-width: 5em; opacity: 0.8; }
   .value-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4em; }
-  .value-list li.value { display: inline-flex; align-items: center; gap: 0.3em; border: 1px solid var(--vscode-panel-border); padding: 0 0 0 0.4em; }
+  .value-list li.chip { display: inline-flex; align-items: center; gap: 0.2em; border: 1px solid var(--vscode-panel-border); border-radius: 1em; padding: 0.05em 0.25em 0.05em 0.65em; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+  .value-list button.chip-remove { background: none; border: none; border-radius: 50%; color: inherit; padding: 0; width: 1.3em; height: 1.3em; line-height: 1; cursor: pointer; font: inherit; opacity: 0.75; }
+  .value-list button.chip-remove:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
+  .value-list button.chip-remove:focus-visible { outline: 1px solid var(--vscode-focusBorder); opacity: 1; }
   .value-list li.value-empty { opacity: 0.7; }
   .default-assignment .assignment-note { margin: 0.2em 0; opacity: 0.8; }
   .default-assignment .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }

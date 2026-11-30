@@ -342,7 +342,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the window says of the model and effort lists beneath their heading. */
   const LISTS_LINE = "The models and efforts each harness's dropdowns offer, kept for all your projects.";
   const LISTS_FAILURE_LINE = 'The model and effort lists could not be read.';
-  const REMOVE_LABEL = 'Remove';
+  /** What a chip's small remove control shows. */
+  const CHIP_REMOVE_MARK = '×';
   const NO_ENTRY_LINE = 'No entry';
   const DEFAULT_HEADING = 'Default task assignment';
   const DEFAULT_FAILURE_LINE = 'The default task assignment could not be read.';
@@ -885,8 +886,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The window's part of model and effort lists: the line saying what it holds, then the cause they could not be read, or for
-   * each harness its model list and its effort list, each entry
-   * with its remove control and each list with its add control.
+   * each harness its model list and its effort list, each entry a chip holding its value and a small remove control, and
+   * each list followed by its one add control.
    */
   function drawLists(): HTMLElement {
     const [part, body] = openSection('harness-values', LISTS_HEADING, LISTS_LINE);
@@ -916,9 +917,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
         row.append(element('span', label, 'value-label'));
         const list = element('ul');
         for (const value of entries) {
-          const item = element('li', undefined, 'value');
+          const item = element('li', undefined, 'value chip');
           item.dataset.value = value;
-          const remove = button(REMOVE_LABEL, 'action', () => vscode.postMessage({ type: 'removeHarnessValue', harness: key, kind, value }));
+          const remove = button(CHIP_REMOVE_MARK, 'chip-remove', () => vscode.postMessage({ type: 'removeHarnessValue', harness: key, kind, value }));
+          remove.setAttribute('aria-label', `Remove ${value}`);
           remove.title = `Remove ${value} from the ${name} ${kind} list`;
           remove.dataset.focus = `remove-${kind}-${key}-${value}`;
           item.append(element('span', value, 'value-name'), remove);
