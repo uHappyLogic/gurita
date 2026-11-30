@@ -90,5 +90,7 @@ Eight finished missions stood in this scope, and four of them made what the entr
 
 - **The held directory stands on the page's title line and in the row's hover text.** The mission page's introduction gains an always-shown line beneath the title naming the directory the mission holds, and the side-bar row's hover text, which already carries the mission's title and path, gains a line naming the same directory. The extension computes the directory as the parent of the mission's path; the row's label and description stay as they are, and nothing under `core/` changes.
 
+- **A defined mission shows the directory it will hold.** A mission that is defined and not yet started shows the directory its `mission_<slug>/` stands in, worded as a future hold, for example `Will hold gurita-vscode/ once started`, in a wording and look apart from the hold in force a started mission shows, for example `Holds gurita-vscode/`. The statement switches when `missions.py live` first reads the mission `started`.
+
 ## Out of Scope
 
