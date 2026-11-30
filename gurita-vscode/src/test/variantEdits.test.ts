@@ -23,6 +23,7 @@ import {
   duplicateVariant,
   lineEditor,
   linePlace,
+  lineMatch,
   lineRow,
   pickDefault,
   renameVariant,
@@ -921,6 +922,36 @@ test("a line running a gurita: skill on a known harness is drawn as the skill's 
   ]) {
     assert.strictEqual(lineRow(line), undefined, `${line} keeps its text`);
   }
+});
+
+test("what the filter box matches a line by is the harness of a line of a known harness and the model it carries, whether or not the line gets an editor", () => {
+  assert.deepStrictEqual(
+    lineMatch('claude -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;'),
+    { harness: 'claude', model: 'fable' },
+  );
+  assert.deepStrictEqual(lineMatch('agy -i "/gurita:recommend-all-open-questions --mission <path>" --model "gemini-4-argon"; # interactive'), {
+    harness: 'antigravity',
+    model: 'gemini-4-argon',
+  }, 'a line without an effort, which gets no editor, still carries its model');
+  assert.deepStrictEqual(lineMatch("codex exec '$gurita:complete-task --mission <path> <Task Title>' -m gpt-5.5;"), { harness: 'codex', model: 'gpt-5.5' });
+  assert.deepStrictEqual(lineMatch('claude -p "Summarize the mission";'), { harness: 'claude' }, 'a line of a known harness running no skill and carrying no model');
+  assert.deepStrictEqual(lineMatch('claude-desktop "/gurita:finish-mission --mission <path>"; # interactive'), { harness: 'claude-desktop' });
+  for (const line of ['echo <path>', 'gemini -p "/gurita:finish-mission --mission <path>" --model "pro" --effort high;']) {
+    assert.strictEqual(lineMatch(line), undefined, `${line} is matched by no harness or model`);
+  }
+});
+
+test('every line of every shipped recipe is posted with what the filter box matches it by', () => {
+  const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const listed = settingsRecipes(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json', []);
+  for (const recipe of listed) {
+    for (const variant of recipe.variants) {
+      assert.deepStrictEqual(variant.matches, variant.lines.map((line) => lineMatch(line) ?? null), `${recipe.name}: one match or null per line`);
+    }
+  }
+  const firstRun = listed.find((recipe) => recipe.name === 'Review requirements');
+  assert.ok(firstRun !== undefined);
+  assert.ok(firstRun.variants[0].matches.every((match) => match !== null && match.harness === 'claude' && match.model !== undefined));
 });
 
 test('every line of every shipped recipe gets the row its text gives', () => {

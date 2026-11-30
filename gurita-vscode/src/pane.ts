@@ -2947,7 +2947,8 @@ function nonce(): string {
  * scrolled to beneath that row, its heading larger than the headings inside it and the line saying
  * what it holds muted beneath that heading; a section's and a recipe's heading carry their collapse
  * toggle before their text as a bare mark, the whole heading clickable, and whatever a collapsed
- * one hides is taken out of the layout; and each variant
+ * one hides is taken out of the layout; the filter box above the recipes under Variants takes the
+ * theme's input colours, its line when nothing matches muted and in italics; and each variant
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
@@ -3057,6 +3058,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .settings button.toggle { order: -1; background: none; border: none; color: inherit; padding: 0 0.2em; min-width: 1.2em; cursor: pointer; font: inherit; }
   .settings button.toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .settings .section-line { margin: 0.2em 0 0.7em; opacity: 0.8; }
+  .settings input.variant-filter { box-sizing: border-box; width: 100%; max-width: 32em; margin: 0 0 0.8em; padding: 0.3em 0.5em; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); }
+  .settings input.variant-filter:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  .settings .variant-filter-empty { opacity: 0.8; font-style: italic; }
   .harness-list { list-style: none; margin: 0 0 0.5em; padding: 0; }
   .harness-list li { display: flex; flex-wrap: wrap; gap: 0.8em; padding: 0.2em 0; }
   .harness-list .harness-name { font-weight: 600; min-width: 8em; }

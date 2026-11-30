@@ -45,8 +45,10 @@
 // variant's last, and stores the changed line as a model or effort pick is stored. Each line is also posted
 // with the row it is drawn as (`lineRow`): a line of a known harness whose first command runs a
 // `gurita:` skill is drawn as the skill's name, marked interactive when the line is not headless,
-// with its harness beside it, and every other line keeps its text. This module imports nothing
-// from `vscode`.
+// with its harness beside it, and every other line keeps its text, and with what the settings
+// view's filter box matches it by (`lineMatch`): the harness of a line of a known harness and the
+// model it carries, whether or not the line gets an editor. This module imports nothing from
+// `vscode`.
 
 import { CLI_HARNESSES, CliHarnessKey, DESKTOP_HARNESS, HARNESSES, Harness as CheckedHarness } from './harnessCheck';
 import {
@@ -289,6 +291,33 @@ export function lineRow(line: string): LineRow | undefined {
   return { skill, interactive: !isHeadless(line), harness };
 }
 
+/**
+ * What the settings view's filter box matches one line by: the key of the harness it runs on and
+ * the model it carries, where it carries one.
+ */
+export interface LineMatch {
+  harness: CheckedHarness['key'];
+  model?: string;
+}
+
+/**
+ * What the filter box matches `line` by: for a line of a known harness, Claude Desktop included,
+ * its harness and the model it carries, read as `readLine` reads them, whether or not the line gets
+ * a line editor; undefined for every other line, a shell step and a command the extension does not
+ * know included, which no harness or model matches.
+ */
+export function lineMatch(line: string): LineMatch | undefined {
+  const read = readLine(line);
+  if (read === undefined) {
+    return undefined;
+  }
+  const harness = HARNESSES.find((each) => each.cli === read.harness)?.key;
+  if (harness === undefined) {
+    return undefined;
+  }
+  return read.model === undefined ? { harness } : { harness, model: read.model };
+}
+
 /** One variant as the settings view lists it, with what it may be reset to. */
 export interface SettingsVariant extends VariantTarget {
   /** The variant's lines as written. */
@@ -297,6 +326,8 @@ export interface SettingsVariant extends VariantTarget {
   editors: (LineEditor | null)[];
   /** The row each of its lines is drawn as, in the lines' order, null for a line drawn as its text. */
   rows: (LineRow | null)[];
+  /** What the filter box matches each of its lines by, in the lines' order, null for a line of no known harness. */
+  matches: (LineMatch | null)[];
   /** Whether it is its recipe's default, picked or, while no pick stands, its first listed variant. */
   isDefault: boolean;
   /** For a stored variant, the variant it was made from, whose lines its reset returns it to, left out when none is listed or held. */
@@ -377,6 +408,7 @@ function settingsVariants(
       lines: [...variant.lines],
       editors: variant.lines.map((line, index) => lineEditor(line, desktopOffered && linePlace(variant, index) === 'last', linePlace(variant, index)) ?? null),
       rows: variant.lines.map((line) => lineRow(line) ?? null),
+      matches: variant.lines.map((line) => lineMatch(line) ?? null),
       isDefault: variant === standing,
       ...(resettable ? { from: source } : {}),
     };

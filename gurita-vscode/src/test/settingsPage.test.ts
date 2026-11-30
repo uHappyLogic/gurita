@@ -120,16 +120,16 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   const view = settingsView(page);
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
-    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)),
-    [],
-    'nothing is typed on the window',
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)).map((each) => each.className),
+    ['variant-filter'],
+    'nothing is typed on the window but the filter box above the recipes',
   );
   assert.deepStrictEqual(
     [...new Set(view.all().map((each) => each.tagName))].filter(
-      (tag) => !['section', 'nav', 'a', 'h3', 'h4', 'h5', 'div', 'p', 'pre', 'ul', 'li', 'span', 'code', 'button', 'select', 'option'].includes(tag),
+      (tag) => !['section', 'nav', 'a', 'h3', 'h4', 'h5', 'div', 'p', 'pre', 'ul', 'li', 'span', 'code', 'button', 'select', 'option', 'input'].includes(tag),
     ),
     [],
-    'the window holds text, buttons, and dropdowns only, beside the anchors to its sections',
+    'the window holds text, buttons, and dropdowns only, beside the anchors to its sections and the filter box',
   );
   assert.deepStrictEqual(
     view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
@@ -877,9 +877,9 @@ test("the window draws each harness's model list and effort list, Codex's includ
   const view = settingsView(page);
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
-    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)),
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
     [],
-    'nothing is typed on the page',
+    'nothing is typed on the page but the filter box',
   );
 });
 
@@ -977,7 +977,11 @@ test('the window draws the default task assignment as its harness, model, and ef
   ], "a value the harness's list lacks is offered as the default carries it");
   const view = settingsView(page);
   assert.ok(view !== undefined);
-  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+  assert.deepStrictEqual(
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
+    [],
+    'nothing is typed on the page but the filter box',
+  );
 });
 
 test('outside a local macOS window the default task assignment offers the same enabled CLIs, Claude Desktop never among them', () => {
@@ -1135,7 +1139,11 @@ test("the window draws each of the two runs the extension owns with its harness,
   ], 'a disabled harness leaves both harness dropdowns');
   const view = settingsView(page);
   assert.ok(view !== undefined);
-  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+  assert.deepStrictEqual(
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
+    [],
+    'nothing is typed on the page but the filter box',
+  );
 });
 
 test('outside a local macOS window the two runs offer the same enabled CLIs, Claude Desktop never among them', () => {
@@ -1271,7 +1279,11 @@ test('the window draws the task assignment guideline part beneath the two runs: 
     texts: ['Task assignment guideline', GUIDELINE_PART_LINE, GUIDELINE_NO_FOLDER_LINE],
     buttons: [['Write the guideline', true]],
   }, 'with no folder open there is no project root, and the control is drawn disabled');
-  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+  assert.deepStrictEqual(
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
+    [],
+    'nothing is typed on the page but the filter box',
+  );
 });
 
 test('while the extension posts a guideline run as going, the part names the write it makes and draws its control disabled, until it posts that none is, an install or update run leaving it enabled', () => {
@@ -1389,9 +1401,9 @@ test('the window lists every recipe the extension posts, in alphabetical order, 
   const view = settingsView(page);
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
-    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)),
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
     [],
-    'nothing is typed on the page',
+    'nothing is typed on the page but the filter box',
   );
 });
 
@@ -1601,7 +1613,11 @@ test("the line editor draws each line as its row, a line with both --model and -
   ], 'the dropdowns follow the lists the extension posts');
   const view = settingsView(page);
   assert.ok(view !== undefined);
-  assert.deepStrictEqual(view.all().filter((each) => ['input', 'textarea'].includes(each.tagName)), [], 'nothing is typed on the page');
+  assert.deepStrictEqual(
+    view.all().filter((each) => ['input', 'textarea'].includes(each.tagName) && !each.has('variant-filter')),
+    [],
+    'nothing is typed on the page but the filter box',
+  );
   assert.deepStrictEqual(variantEditRows(page)[0][1].map((row) => row[1]), [
     ['Duplicate', 'Rename', 'Delete'],
     ['Duplicate', 'Rename', 'Delete', 'Make default'],
@@ -2189,10 +2205,16 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
     ['h4', 'p', 'body'],
     'the section holds its heading, its line, and its body',
   );
+  const body = children[2].children.filter((child): child is FakeElement => child instanceof FakeElement);
   assert.deepStrictEqual(
-    children[2].children.map((child) => (child instanceof FakeElement && child.has('variant-recipe') ? 'recipe' : 'other')),
+    body.map((child) => child.className),
+    ['variant-filter', 'variant-recipes'],
+    'the body holds the filter box, then the list of recipes',
+  );
+  assert.deepStrictEqual(
+    body[1].children.map((child) => (child instanceof FakeElement && child.has('variant-recipe') ? 'recipe' : 'other')),
     Array.from({ length: 9 }, () => 'recipe'),
-    'the recipes stand directly in the body beneath the heading and its line, with no group heading or block between them',
+    'the recipes stand directly in their list beneath the filter box, with no group heading or block between them',
   );
   assert.deepStrictEqual(
     part[0].all().filter((each) => ['h4', 'h5'].includes(each.tagName)).map((each) => each.textContent),
@@ -2523,4 +2545,194 @@ test('on every load the page reads the saved state back with getState, drawing e
   fresh.send(VARIANTS);
   assert.deepStrictEqual(sectionStates(fresh), ALL_SECTIONS_OPEN, 'a window closed and opened again, holding no state, starts from the defaults');
   assert.deepStrictEqual(recipeStates(fresh), ALL_RECIPES_CLOSED);
+});
+
+const CODEX_FINISH_LINE = "codex exec '$gurita:finish-mission --mission <path>' -m gpt-5.5 -c model_reasoning_effort=high;";
+const OPUS_LINE = 'claude -p "/gurita:finish-mission --mission <path>" --model opus --effort high;';
+const SONNET_LINE = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model sonnet;';
+
+/**
+ * A variant list the filter box narrows, each line posted with what the filter matches it by: a
+ * chain whose variants run on Antigravity, on Claude Code, and on a shell step then Claude Code's
+ * sonnet, with a deleted variant; a button recipe on Claude Code's opus and on Codex; and an own
+ * recipe of one shell step.
+ */
+const FILTERABLE = {
+  type: 'variants',
+  variants: {
+    state: 'read',
+    recipes: [
+      {
+        name: 'Review requirements',
+        group: 'shipped',
+        fixed: false,
+        variants: [
+          { name: 'Gemini', origin: 'shipped', lines: [AGY_LINE], matches: [{ harness: 'antigravity', model: 'gemini-4-argon' }], isDefault: true },
+          { name: 'default', origin: 'shipped', lines: [CLAUDE_LINE], matches: [{ harness: 'claude', model: 'fable' }], isDefault: false },
+          { name: 'Two steps', origin: 'stored', lines: ['echo <path>', SONNET_LINE], matches: [null, { harness: 'claude', model: 'sonnet' }], isDefault: false },
+        ],
+        hidden: [{ name: 'Claude Code', origin: 'shipped' }],
+      },
+      {
+        name: 'Finish mission',
+        group: 'shipped',
+        fixed: true,
+        variants: [
+          { name: 'default', origin: 'shipped', lines: [OPUS_LINE], matches: [{ harness: 'claude', model: 'opus' }], isDefault: true },
+          { name: 'Codex', origin: 'shipped', lines: [CODEX_FINISH_LINE], matches: [{ harness: 'codex', model: 'gpt-5.5' }], isDefault: false },
+        ],
+        hidden: [],
+      },
+      { name: 'Mine everywhere', group: 'own', fixed: false, variants: [{ name: 'default', origin: 'own', lines: ['echo <path>'], matches: [null], isDefault: true }], hidden: [] },
+    ],
+  },
+};
+
+/** The filter box above the recipes under Variants. */
+function filterBox(page: Page): FakeElement {
+  const found = sectionOf(page, 'variant-edits').all().filter((each) => each.tagName === 'input');
+  assert.strictEqual(found.length, 1, 'one filter box');
+  return found[0];
+}
+
+/** Each recipe listed under Variants: its name, whether it is drawn expanded, and its variants' names, the deleted ones marked. */
+function listedRecipes(page: Page): [string, boolean, string[]][] {
+  const states = recipeStates(page);
+  return sectionOf(page, 'variant-edits')
+    .all()
+    .filter((each) => each.has('variant-recipe'))
+    .map((block) => [
+      block.dataset.recipe,
+      states[block.dataset.recipe],
+      block
+        .all()
+        .filter((item) => item.has('variant'))
+        .map((item) => (item.has('deleted') ? `${item.dataset.variant} (deleted)` : item.dataset.variant)),
+    ]);
+}
+
+/** Every recipe of `FILTERABLE` as drawn with no filter and nothing toggled: all listed whole, collapsed. */
+const UNFILTERED: [string, boolean, string[]][] = [
+  ['Finish mission', false, ['default', 'Codex']],
+  ['Mine everywhere', false, ['default']],
+  ['Review requirements', false, ['Gemini', 'default', 'Two steps', 'Claude Code (deleted)']],
+];
+
+test('under Variants a filter box stands above the recipes, empty, listing every recipe whole until text is typed', () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  const box = filterBox(page);
+  assert.strictEqual(box.type, 'search');
+  assert.strictEqual(box.value, '');
+  assert.strictEqual(box.getAttribute('aria-label'), 'Filter the recipes by recipe name, harness, or model');
+  assert.strictEqual(box.title, 'Filter the recipes by recipe name, harness, or model');
+  assert.strictEqual((box as unknown as { placeholder: string }).placeholder, 'Filter by recipe, harness, or model');
+  assert.strictEqual(box.dataset.focus, 'variant-filter', 'it keeps the focus through a redraw');
+  const body = sectionOf(page, 'variant-edits').all().find((each) => each.has('section-body'));
+  assert.ok(body !== undefined);
+  assert.strictEqual(body.children[0], box, 'the box stands first in the section, above the recipes');
+  assert.deepStrictEqual(listedRecipes(page), UNFILTERED);
+  box.input('   ');
+  assert.deepStrictEqual(listedRecipes(page), UNFILTERED, 'blanks alone filter nothing');
+  assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'filtering posts nothing to the extension');
+
+  const before = loadSettings();
+  assert.deepStrictEqual(sectionOf(before, 'variant-edits').all().filter((each) => each.tagName === 'input'), [], 'no box stands before the variants are posted');
+  before.send({ type: 'variants', variants: { state: 'failed', cause: 'unreadable' } });
+  assert.deepStrictEqual(sectionOf(before, 'variant-edits').all().filter((each) => each.tagName === 'input'), [], 'nor while they could not be read');
+});
+
+test("a recipe whose name matches the filter is listed with all its variants, the deleted ones included, expanded, and every recipe with no match is hidden", () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  filterBox(page).input('REVIEW');
+  assert.deepStrictEqual(listedRecipes(page), [['Review requirements', true, ['Gemini', 'default', 'Two steps', 'Claude Code (deleted)']]], 'a match ignores case');
+  filterBox(page).input('mission');
+  assert.deepStrictEqual(listedRecipes(page), [['Finish mission', true, ['default', 'Codex']]], 'a part of the name matches, a recipe matched by name listing every variant');
+});
+
+test("a recipe matched only through the harness or model of some of its variants is listed with those variants alone, expanded, any of a variant's lines counting", () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  filterBox(page).input('antigravity');
+  assert.deepStrictEqual(listedRecipes(page), [['Review requirements', true, ['Gemini']]], "a harness's name matches the variants with a line on it, no deleted one among them");
+  filterBox(page).input('codex');
+  assert.deepStrictEqual(listedRecipes(page), [['Finish mission', true, ['Codex']]]);
+  filterBox(page).input('Claude code');
+  assert.deepStrictEqual(listedRecipes(page), [
+    ['Finish mission', true, ['default']],
+    ['Review requirements', true, ['default', 'Two steps']],
+  ], "the harness's name as the window shows it, a capital and its small letter counting as one");
+  filterBox(page).input('sonnet');
+  assert.deepStrictEqual(listedRecipes(page), [['Review requirements', true, ['Two steps']]], "a model on a variant's later line counts, a line without an effort included");
+  filterBox(page).input('gpt-5');
+  assert.deepStrictEqual(listedRecipes(page), [['Finish mission', true, ['Codex']]], 'a part of a model matches');
+  filterBox(page).input('opus');
+  assert.deepStrictEqual(listedRecipes(page), [['Finish mission', true, ['default']]]);
+  filterBox(page).input('codex');
+  const focus = sectionOf(page, 'variant-edits')
+    .all()
+    .filter((each) => each.tagName === 'button' && each.dataset.focus?.startsWith('variant-duplicate-'))
+    .map((each) => each.dataset.focus);
+  assert.deepStrictEqual(focus, ['variant-duplicate-1-1'], "a listed variant's controls keep the focus key of its place in what was posted");
+});
+
+test('a filter matching nothing hides every recipe and says so, and a redraw from what the extension posts keeps the filter', () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  filterBox(page).input('nothing like it');
+  assert.deepStrictEqual(listedRecipes(page), []);
+  assert.ok(texts(page).includes('No recipe, harness, or model matches the filter.'));
+  assert.ok(sectionOf(page, 'variant-edits').all().some((each) => each.has('variant-filter-empty')));
+  filterBox(page).input('codex');
+  assert.ok(!texts(page).includes('No recipe, harness, or model matches the filter.'), 'the line goes once a recipe matches');
+  page.send(CHECKED);
+  page.send(FILTERABLE);
+  assert.strictEqual(filterBox(page).value, 'codex', 'the box keeps its text through a redraw');
+  assert.deepStrictEqual(listedRecipes(page), [['Finish mission', true, ['Codex']]], 'and the list stays filtered');
+});
+
+test('clearing the filter returns every recipe to the collapse state it held before the text was typed, a toggle made while filtering left unsaved', () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  const review = sectionOf(page, 'variant-edits').all().find((each) => each.has('variant-recipe') && each.dataset.recipe === 'Review requirements');
+  assert.ok(review !== undefined);
+  toggleOf(review.children[0] as FakeElement).click();
+  const held = { window: 'settings', sections: {}, recipes: { 'Review requirements': true } };
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], held);
+  const before = recipeStates(page);
+  assert.deepStrictEqual(before, { 'Finish mission': false, 'Mine everywhere': false, 'Review requirements': true });
+
+  filterBox(page).input('e');
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': true, 'Mine everywhere': true, 'Review requirements': true }, 'every listed recipe is drawn expanded');
+  const finish = sectionOf(page, 'variant-edits').all().find((each) => each.has('variant-recipe') && each.dataset.recipe === 'Finish mission');
+  assert.ok(finish !== undefined);
+  toggleOf(finish.children[0] as FakeElement).click();
+  const filteredReview = sectionOf(page, 'variant-edits').all().find((each) => each.has('variant-recipe') && each.dataset.recipe === 'Review requirements');
+  assert.ok(filteredReview !== undefined);
+  toggleOf(filteredReview.children[0] as FakeElement).click();
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': false, 'Mine everywhere': true, 'Review requirements': false }, 'a recipe can be toggled while filtering');
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], held, 'a toggle made while filtering is not saved');
+  page.send(FILTERABLE);
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': false, 'Mine everywhere': true, 'Review requirements': false }, 'a redraw keeps it while the text stands');
+  filterBox(page).input('ex');
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': true }, 'new text draws every listed recipe expanded again');
+
+  filterBox(page).input('');
+  assert.deepStrictEqual(recipeStates(page), before, 'clearing the box returns each recipe to its state before the text was typed');
+  assert.deepStrictEqual(listedRecipes(page).map(([name, , variants]) => [name, variants]), UNFILTERED.map(([name, , variants]) => [name, variants]), 'and lists every recipe whole');
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], held);
+  page.send(FILTERABLE);
+  assert.deepStrictEqual(recipeStates(page), before, 'a redraw after clearing keeps it');
+});
+
+test('the filter box takes the theme input colours and its no-match line is muted', () => {
+  const rules = stylesheetRules();
+  const box = rules.filter((rule) => rule.selectors.includes('.settings input.variant-filter'));
+  assert.strictEqual(box.length, 1);
+  assert.strictEqual(box[0].declarations.get('color'), 'var(--vscode-input-foreground)');
+  assert.strictEqual(box[0].declarations.get('background'), 'var(--vscode-input-background)');
+  const empty = rules.filter((rule) => rule.selectors.includes('.settings .variant-filter-empty'));
+  assert.strictEqual(empty.length, 1);
+  assert.strictEqual(empty[0].declarations.get('opacity'), '0.8');
 });

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add A Filter Box To Variants
-
-Give **Variants** in the Settings window a filter box filtering by recipe name, harness, or model (draft entry 22): while it holds text, a recipe whose name matches is listed with all its variants, a recipe matched only through the harness or model of some of its variants, any of a variant's lines counting, with those variants alone, every listed recipe is drawn expanded, and recipes with no match are hidden. Clearing the box returns every recipe to the collapse state it held before the text was typed. Verified by settings page tests pinning each kind of match and the collapse state after clearing, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Draw Models And Efforts As Chips
 
 Under **Models and efforts** in the Settings window, draw each model and each effort as a chip with a small remove control, with one add control per list, in place of a full-size **Remove** button beside every value (draft entry 23). Every removal and addition is still written to `~/.gurita/variants.json` as today. Verified by settings page tests pinning the chips and what their remove and add controls send, with `npm test` passing and `gurita-vscode/USAGE.md` following.

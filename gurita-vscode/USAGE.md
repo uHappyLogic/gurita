@@ -1595,6 +1595,22 @@ stand in for), and the recipe's default is marked
 that its default is the variant its button runs until another variant is selected in the dropdown
 beside the button.
 
+Above the recipes stands a filter box, the one place in the window you type into, empty when the
+window opens. While it holds text other than blanks it narrows the list to what the text matches,
+a capital and its small letter counting as one: the text is looked for in each recipe's name, in
+the name of the harness each variant's lines run on as the window shows it (`Claude Code`,
+`Antigravity`, `Codex`, `Claude Desktop`), and in the model each line carries, whether or not the
+line gets a model dropdown. A recipe whose name matches is listed with all its variants, the
+**Deleted** ones included; a recipe matched only through the harness or model of some of its
+variants is listed with those variants alone, a variant matching when any one of its lines does, so
+`sonnet` finds a two-line variant whose second line runs on `sonnet`; every other recipe is hidden,
+and a line, `No recipe, harness, or model matches the filter.`, says so when none is left. Every
+recipe listed is drawn expanded, whatever its collapse state; you can still collapse one while
+filtering, but that lasts only until the text changes and is never saved. Clearing the box lists
+every recipe again, each in the collapse state it held before you typed. The text stays in the box
+while the window redraws, and filtering changes nothing the window stores in
+`~/.gurita/variants.json` or anywhere else.
+
 Each variant has these controls, every one carried out in your per-user variant store,
 `~/.gurita/variants.json`, and never in the shipped file, the project's recipe file, or your own
 recipe file:

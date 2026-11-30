@@ -130,6 +130,18 @@
 // each section and each recipe toggled away from its default, saved again on every toggle; the
 // state survives hiding and showing the tab and a restart or reload that restores the open window,
 // while a window closed and opened again starts from the defaults.
+//
+// Above the recipes under Variants stands a filter box, the one control on the window typed into.
+// While it holds text other than blanks, the recipes are filtered by it, a match being the text
+// found, case-insensitively, in a recipe's name, a harness's name as the window shows it, or a
+// model: a recipe whose name matches is listed with all its variants, the deleted ones included, a
+// recipe matched only through the harness or model of some of its variants, any of a variant's
+// lines counting, with those variants alone, and every other recipe is hidden, a line saying so
+// when none is left. Every listed recipe is drawn expanded, whatever its saved state; a recipe
+// toggled while the box holds text is drawn as toggled until the text changes, and nothing toggled
+// then is saved. Clearing the box draws every recipe in the state it held before the text was
+// typed. The text is kept, in memory alone, across every redraw while the window's page stands,
+// and the box keeps the focus and the caret through a redraw the extension's posting causes.
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -228,6 +240,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     editors?: (LineEditor | null)[];
     /** The row each line is drawn as, in the lines' order, null for a line drawn as its text. */
     rows?: (LineRow | null)[];
+    /** What the filter box matches each line by, in the lines' order, null for a line of no known harness. */
+    matches?: (LineMatch | null)[];
     isDefault: boolean;
     /** For a stored variant, the variant it was made from, whose lines its reset returns it to. */
     from?: { name: string; origin: VariantOrigin };
@@ -238,6 +252,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     skill: string;
     interactive: boolean;
     harness: string;
+  }
+
+  /** What the filter box matches one line by: its harness's key and the model it carries. */
+  interface LineMatch {
+    harness: string;
+    model?: string;
   }
 
   /**
@@ -365,6 +385,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the window says of the variants beneath their heading. */
   const VARIANTS_LINE = 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
+  /** What the filter box above the recipes is called, and what it shows while empty. */
+  const FILTER_LABEL = 'Filter the recipes by recipe name, harness, or model';
+  const FILTER_PLACEHOLDER = 'Filter by recipe, harness, or model';
+  /** What the window says while the filter's text matches no recipe. */
+  const NO_MATCH_LINE = 'No recipe, harness, or model matches the filter.';
   const DUPLICATE_LABEL = 'Duplicate';
   const RENAME_LABEL = 'Rename';
   const DELETE_LABEL = 'Delete';
@@ -455,9 +480,39 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return expanded.sections[name] ?? true;
   }
 
-  /** Whether the recipe named `name` is expanded under Variants: as last toggled, else collapsed by default. */
+  /** The text typed in the filter box above the recipes, kept across redraws; empty while nothing is. */
+  let filterText = '';
+
+  /**
+   * Each listed recipe toggled, by its name, while the filter box holds its present text, kept
+   * apart from the saved state and emptied whenever the text changes.
+   */
+  let filteredExpansion: Record<string, boolean> = {};
+
+  /** The filter's text as matched: trimmed and in small letters; empty while the box holds nothing but blanks. */
+  function filterNeedle(): string {
+    return filterText.trim().toLowerCase();
+  }
+
+  /**
+   * Whether the recipe named `name` is expanded under Variants: while the filter box holds text,
+   * as toggled since the text was typed, else expanded; otherwise as last toggled, else collapsed by
+   * default.
+   */
   function recipeExpanded(name: string): boolean {
+    if (filterNeedle() !== '') {
+      return filteredExpansion[name] ?? true;
+    }
     return expanded.recipes[name] ?? false;
+  }
+
+  /** Records the recipe named `name` toggled `open`: apart from the saved state while the filter box holds text. */
+  function rememberRecipe(name: string, open: boolean): void {
+    if (filterNeedle() !== '') {
+      filteredExpansion[name] = open;
+    } else {
+      expanded.recipes[name] = open;
+    }
   }
   /** The harness check the extension last posted; undefined until one is posted. */
   let harnessCheck: HarnessCheck | undefined;
@@ -1285,9 +1340,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * recipe, in one alphabetical list, with its variants in the order posted, each named with where it comes from and whether it is the default,
    * and its duplicate, rename, delete, and default controls, a stored variant's reset control too,
    * returning its lines to those of the variant it was made from, and
-   * after them each variant a hiding record hides, with its reset control. Beneath each listed
-   * variant stands its line editor. Every control posts its edit; the list is redrawn only from
-   * what the extension posts.
+   * after them each variant a hiding record hides, with its reset control, beneath the filter box
+   * that narrows them. Beneath each listed variant stands its line editor. Every control posts its
+   * edit; the list is redrawn only from what the extension posts and from the filter's text.
    */
   function drawVariants(): HTMLElement {
     const [part, body] = openSection('variant-edits', VARIANTS_HEADING, VARIANTS_LINE);
@@ -1302,7 +1357,27 @@ declare function acquireVsCodeApi(): VsCodeApi;
       body.append(box);
       return part;
     }
-    for (const [recipe, recipeIndex] of alphabetical(read.recipes)) {
+    const list = element('div', undefined, 'variant-recipes');
+    list.append(...drawRecipes(read.recipes));
+    body.append(drawFilter(read.recipes, list), list);
+    return part;
+  }
+
+  /**
+   * The recipes `recipes` as the window lists them under Variants, in one alphabetical list, with
+   * their variants in the order posted, each named with where it comes from and whether it is the
+   * default, and after them each variant a hiding record hides: while the filter box holds text,
+   * the recipes and variants it matches alone, each recipe expanded until toggled, or the line
+   * saying none matches.
+   */
+  function drawRecipes(recipes: readonly SettingsRecipe[]): HTMLElement[] {
+    const needle = filterNeedle();
+    const drawn: HTMLElement[] = [];
+    for (const [recipe, recipeIndex] of alphabetical(recipes)) {
+      const kept = filtered(recipe, needle);
+      if (kept === undefined) {
+        continue;
+      }
       const block = element('div', undefined, 'variant-recipe');
       block.dataset.recipe = recipe.name;
       const title = element('h5', recipe.name);
@@ -1315,10 +1390,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       const list = element('ul', undefined, 'variant-list');
       shown.push(list);
-      recipe.variants.forEach((variant, variantIndex) => {
+      for (const variantIndex of kept.variants) {
+        const variant = recipe.variants[variantIndex];
         list.append(drawVariantItem(recipe.name, variant, `variant-%-${recipeIndex}-${variantIndex}`, `${recipeIndex}-${variantIndex}`));
-      });
-      recipe.hidden.forEach((hidden, hiddenIndex) => {
+      }
+      (kept.hidden ? recipe.hidden : []).forEach((hidden, hiddenIndex) => {
         list.append(
           drawHiddenItem(hidden, `variant-reset-${recipeIndex}-hidden-${hiddenIndex}`, {
             type: 'resetVariant',
@@ -1329,11 +1405,73 @@ declare function acquireVsCodeApi(): VsCodeApi;
       });
       block.append(list);
       collapseToggle(block, title, recipe.name, `toggle-recipe-${recipeIndex}`, shown, () => recipeExpanded(recipe.name), (open) => {
-        expanded.recipes[recipe.name] = open;
+        rememberRecipe(recipe.name, open);
       });
-      body.append(block);
+      drawn.push(block);
     }
-    return part;
+    if (drawn.length === 0 && needle !== '') {
+      drawn.push(element('p', NO_MATCH_LINE, 'variant-filter-empty'));
+    }
+    return drawn;
+  }
+
+  /** Whether `text` holds the filter's matched text `needle`, a capital and its small letter counting as one. */
+  function holds(text: string, needle: string): boolean {
+    return text.toLowerCase().includes(needle);
+  }
+
+  /**
+   * Whether the filter's matched text `needle` matches the variant `variant` through any of its
+   * lines: the name of the harness a line runs on, as the window shows it, or the model it carries.
+   */
+  function variantMatches(variant: SettingsVariant, needle: string): boolean {
+    return (variant.matches ?? []).some((match) => {
+      if (match === null) {
+        return false;
+      }
+      const harness = HARNESSES.find(([key]) => key === match.harness)?.[1] ?? match.harness;
+      return holds(harness, needle) || (match.model !== undefined && holds(match.model, needle));
+    });
+  }
+
+  /**
+   * What the filter lists of the recipe `recipe` while it matches `needle`: every variant and every
+   * hidden one when its name matches, else the indices of the variants matched through a line and
+   * none of the hidden ones, or undefined when nothing of it matches and it is hidden. With an empty
+   * `needle` every recipe is listed whole.
+   */
+  function filtered(recipe: SettingsRecipe, needle: string): { variants: number[]; hidden: boolean } | undefined {
+    const every = recipe.variants.map((_, index) => index);
+    if (needle === '' || holds(recipe.name, needle)) {
+      return { variants: every, hidden: true };
+    }
+    const matched = every.filter((index) => variantMatches(recipe.variants[index], needle));
+    return matched.length === 0 ? undefined : { variants: matched, hidden: false };
+  }
+
+  /**
+   * The filter box above the recipes, standing on the text typed so far: each change of its text
+   * keeps it, forgets what was toggled under the text before, and redraws the recipes into `list`
+   * from `recipes`, the box itself kept as it stands.
+   */
+  function drawFilter(recipes: readonly SettingsRecipe[], list: HTMLElement): HTMLInputElement {
+    const box = element('input', undefined, 'variant-filter');
+    box.type = 'search';
+    box.value = filterText;
+    box.placeholder = FILTER_PLACEHOLDER;
+    box.title = FILTER_LABEL;
+    box.setAttribute('aria-label', FILTER_LABEL);
+    box.setAttribute('spellcheck', 'false');
+    box.dataset.focus = 'variant-filter';
+    box.addEventListener('input', () => {
+      if (box.value === filterText) {
+        return;
+      }
+      filterText = box.value;
+      filteredExpansion = {};
+      list.replaceChildren(...drawRecipes(recipes));
+    });
+    return box;
   }
 
   /**
@@ -1448,16 +1586,25 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return view;
   }
 
-  /** Redraws the whole window in place, keeping the scroll position and the focus on the control that held it. */
+  /**
+   * Redraws the whole window in place, keeping the scroll position and the focus on the control
+   * that held it, the filter box keeping its caret too.
+   */
   function draw(): void {
     const scrolled = window.scrollY;
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const focused = active?.dataset.focus;
+    const caret = active !== undefined && 'selectionStart' in active ? (active as HTMLInputElement) : undefined;
+    const [start, end] = [caret?.selectionStart ?? null, caret?.selectionEnd ?? null];
     root.replaceChildren(drawSettings());
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
-      const again = root.querySelector<HTMLButtonElement>(`[data-focus="${focused}"]`);
+      const again = root.querySelector<HTMLButtonElement | HTMLInputElement>(`[data-focus="${focused}"]`);
       if (again !== null && !again.disabled) {
         again.focus();
+        if ('setSelectionRange' in again && start !== null && end !== null) {
+          again.setSelectionRange(start, end);
+        }
       }
     }
   }
