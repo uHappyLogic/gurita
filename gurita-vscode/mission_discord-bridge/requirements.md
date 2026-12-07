@@ -72,6 +72,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The connection mark is a word beside the title.** While the project's bridge holds its Gateway connection, every open mission page draws a short label, such as `Discord` or `Connected to Discord`, optionally preceded by a glyph, as a muted tag in the title row after **Show goal**. It is drawn and removed in place with the connection, moving nothing else on the page, and it needs no icon font the page does not load. A project never connected draws its title row as today.
 
+- **A connection that is down is said in words naming the cause.** While a connected project's connection is not up, every open mission page says in words, where the mark stands, which of two down states it is in. Reconnecting means the network is gone or the Gateway closed and the client is retrying, so the connection will come back by itself. Refused means Discord rejected the token or the bot's access, which needs the person, and its line points to the Settings window's Discord section. Each state is drawn the moment the connection's events show it and taken away when the connection comes up.
+
 ### Actions taken from Discord
 
 - **A goal typed in Discord is capped at one modal input.** The goal's modal, Define mission's and New mission's alike, holds one paragraph input whose maximum length is set to Discord's 4,000 characters, so Discord's own client accepts nothing longer, and the input's label says that a longer goal is defined at the machine. Nothing else is built: no inputs are joined and no message or attached file is read, and a goal past 4,000 characters is typed into the editor's Goal panel as today.
