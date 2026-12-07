@@ -118,6 +118,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The bridge repairs what a refused request shows gone and notifies of the rest.** When a post or an edit is refused between clicks, the bridge recreates by itself what is gone, messages, threads, and mission and standing channels, but never the category. For what it cannot repair, a withdrawn permission, the bot removed from the server, a deleted category, or a repair that is itself refused, it shows one VS Code notification per fault, which names the fault and opens the Settings window's Discord section, where the check and Set up Discord stand. The mission page's notices stay those of what would stop a run.
 
+- **Every request creating a channel passes the category's overwrites verbatim.** At Set up Discord and whenever a mission's channel is made later, each request creating a channel under the project's category passes the category's permission overwrites as they stand at that moment, read afresh from the category by its kept id and unchanged. Nothing is assumed about what Discord would start the channel with, and a request refused over an overwrite outside the bot's permissions is a refusal the owner is told of, the overwrites never masked to get past it.
+
 ### Tests, media, and documents
 
 - **Re-recording the media is a task of this mission.** It is ordered after every task that changes the Settings window or any other UI the media show, beside the documents following the change. It runs `scripts/capture_demo.js` as it stands and commits the four files it writes together: `demo.gif`, `sidebar-view.png`, `mission-page.png`, and `settings-window.png`. The capture shows no Discord section beyond the new anchor, and no other media is added.
