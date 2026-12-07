@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## End An Interactive Chain Line On Request
-
-Give `chain` an end-session request file, handed as `--pause-file` is handed to the task run: while the session shell runs the runner polls for that file, and on finding it sends SIGTERM to the interactive line's process group, the terminal's foreground group under the `-i` shell's job control, then SIGKILL five seconds later, as it closes a stopped task's reopened session. The shell goes on to its end mark and the run is reported finished, as a leave at the machine is, nothing is typed into the run's terminal, and a run handed no such file polls for nothing. Verified by runner tests ending a stand-in interactive line through the file, one that ignores SIGTERM among them, and pinning the finished end file, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Confirm The WebSocket Floor Of The Engine
 
 Confirm from VS Code's release record which Node the `1.107.0` floor ships and whether it exposes the global `WebSocket` the Gateway client is to be written against: keep `engines.vscode` at `^1.107.0` if it does, and otherwise raise it to the first version whose Node does, the `@types/vscode` pin and `BUILDING.md`'s requirements following the floor. State the confirmed version and its Node where `BUILDING.md` states the floor, `package.json` keeping `devDependencies` only. Verified by the release record named in the task's verified bar, and by `npm ci`, `npm test`, and `npm run package` passing on Node 22.

@@ -21,7 +21,10 @@ running the id hook's command with `CLAUDE_CODE_BRIDGE_SESSION_ID` set and unset
 interactive line's `claude` is a stand-in placed first on `PATH` that records the arguments it is
 handed, and, for Remote Control on the task run's reopened session, `/bin/sh` running every hook its
 resume line's `--settings` JSON registers, as the stand-in for the session's process runs them at its
-turn.
+turn, and, for the end-session request, a fresh interpreter running `runner.main` on a
+pseudo-terminal of its own, whose whole chain runs under each interactive shell of the sh, bash, zsh
+family found on the machine, its interactive line a stand-in `/bin/sh` script that sleeps until it
+is ended.
 The runner's wall clock is replaced for every test by one that reads `timed_lines.FIXED_MOMENT`, so
 the moment a task's sessions hold as `GURITA_STARTED` and its session-file entry holds as `started`
 is known; a test of the task run's times replaces it with a clock of its own.

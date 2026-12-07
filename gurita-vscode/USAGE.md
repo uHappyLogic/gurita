@@ -2839,6 +2839,32 @@ written afresh. A task reopened on Antigravity or Codex is reopened exactly as w
 every headless session and its retry are the same either way, and without the option the `claude
 --resume` line is exactly the one shown under The task run.
 
+### Ending an interactive session on request
+
+The `chain` command also takes the option `--end-session-file FILE`, naming an end-session request
+file, through which a chain's interactive session can be ended from outside its terminal, with
+nothing typed into it, as `--pause-file` lets the task run be paused (see Pausing the task run
+above). Like the progress file, the option is meant only for the runs of a project connected to
+Discord; the extension hands it to none of the runs it starts today, and the runner itself never
+writes FILE.
+
+While the chain's shell runs, the runner looks for FILE five times a second. When it finds FILE
+while an interactive line runs, it removes FILE and ends that line: an interactive shell keeps each
+line it runs in a process group of its own, the terminal's foreground group while the line runs, and
+the runner sends that group, the line's command and every process it started, SIGTERM, then SIGKILL
+when a process of it still stands five seconds later, as it closes a task session reopened for you
+(see The task run above). The shell then goes on past the line exactly as when you leave the session
+yourself, to the chain's next line or to its end, so a chain whose last line is the one ended
+reports `Chain finished after recipe line …` and its end file's `outcome` is `finished`.
+
+FILE found while no line runs, or while a headless line or a shell step runs, is removed and ends
+nothing, so each request ends at most one session. While an interactive line runs with no process
+group of its own, before its process has started, or under `/bin/sh` with no startup files, the
+shell used when `$SHELL` is unset or names a shell outside the sh, bash, zsh family, which runs no
+job control, FILE is left standing and looked at again, so it ends nothing there either. A FILE that
+cannot be removed stops the looking for the rest of the run, so no later line is ended by it.
+Without the option the runner looks for nothing.
+
 ## Sending an action to Claude Desktop
 
 An action whose selected variant's last line opens with `claude-desktop` (see Variants above)
