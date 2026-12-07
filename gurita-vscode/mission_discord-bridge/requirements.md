@@ -68,5 +68,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 ## Decisions
 
+### The mission page
+
+- **The connection mark is a word beside the title.** While the project's bridge holds its Gateway connection, every open mission page draws a short label, such as `Discord` or `Connected to Discord`, optionally preceded by a glyph, as a muted tag in the title row after **Show goal**. It is drawn and removed in place with the connection, moving nothing else on the page, and it needs no icon font the page does not load. A project never connected draws its title row as today.
+
 ## Out of Scope
 

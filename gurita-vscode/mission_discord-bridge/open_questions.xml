@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Connection mark place and form">
-    <question>While a project&apos;s Discord bridge holds its Gateway connection, every open mission window carries a mark on its mission&apos;s page saying the connection is active, drawn the moment the connection comes up and taken away the moment it goes down, and a project never connected draws its page as today, with no place kept for a mark. The page holds, in order, the title with Show goal and the line naming the directory, the workflow diagram, the status area with its sticky headline, the notices of what would stop a run, the Actions list, and the Open questions and Tasks panes. Where on the page does the mark stand, and what is it: an icon, a word, or a line of text?</question>
-    <recommendation option="Word beside the title">A short muted label in the title row reads at a glance without a hover on the part of the page a person looks at before stepping away, moves nothing when it comes or goes, needs no icon font the page does not load, and has words to change when the connection is down.</recommendation>
-    <alternative id="Word beside the title">
-      A short label, such as `Discord` or `Connected to Discord`, optionally preceded by a glyph, drawn as a muted tag in the title row after Show goal. It is drawn and removed in place with the connection.
-      <advantage>It can be read at a glance without hovering, and it stands where the page opens and where a person looks before stepping away. Being inline, it moves no content when it comes or goes.</advantage>
-      <drawback>It shares the title row with titles of any length. In a narrow window it wraps, and a wrap moves the content below it. It scrolls out of sight once the page is scrolled.</drawback>
-    </alternative>
-    <alternative id="Icon beside the title">
-      An icon alone, drawn in the introduction&apos;s title row after Show goal, with a hover text such as `Connected to Discord` saying what it means. It is drawn and removed in place as the connection comes up and goes down, and an unconnected project&apos;s title row is drawn as today.
-      <advantage>The smallest change to the page: it sits in a row that is already there, so its coming and going moves nothing vertically, and an unconnected page is exactly today&apos;s.</advantage>
-      <drawback>Its meaning is read only on hover or by already knowing it. The page script loads no icon font (the side-bar tree&apos;s codicons are not available in the webview), so it has to be a Unicode glyph or inline SVG. It scrolls away with the introduction. If the sibling question on a dropped connection settles on saying it in words, an icon alone has no words to change into.</drawback>
-    </alternative>
-    <alternative id="Line beneath the directory">
-      A full line of text of its own in the introduction, beneath the `Holds &lt;dir&gt;` line, saying what the connection does, such as `Connected to Discord: this mission is reported there and takes actions from the listed users.` It is styled like that line.
-      <advantage>It is the only form that says what the connection means as well as that it is up. It matches the page&apos;s existing fixed lines in the introduction and needs no hover and no new visual vocabulary.</advantage>
-      <drawback>Because no space is kept for it on an unconnected page, everything beneath it moves down a line when the connection comes up and back up when it goes down. That can happen at any moment, independent of the re-read, and possibly mid-click. It also scrolls away with the introduction.</drawback>
-    </alternative>
-    <alternative id="Word in the sticky headline">
-      A short label such as `Discord`, at the end of the status area&apos;s sticky headline. While the project is connected, the headline is shown even when no run goes and no last run is posted, holding the mark alone.
-      <advantage>The headline&apos;s space is already reserved on every page, so the mark coming and going moves nothing. It is the one element that stays in sight while the page is scrolled, so the fact is visible wherever the person is on the page.</advantage>
-      <drawback>It breaks the headline&apos;s present rule of being the one place for run messages, hidden while no run and no last run stand. An opaque bar then sticks at the top of a connected page even when idle, mixing a project-wide fact into a per-run line. The page script&apos;s headline logic and its description in `USAGE.md` change accordingly.</drawback>
-    </alternative>
-    <alternative id="Icon in the sticky headline">
-      An icon alone, with hover text, at the end of the status area&apos;s sticky headline. The headline is shown while the project is connected even with no run going and no last run posted.
-      <advantage>It stays in sight at every scroll position in the headline&apos;s reserved space, without a shift, while taking almost no room from the run text the headline carries during a run.</advantage>
-      <drawback>It carries both the icon&apos;s costs (meaning only on hover, a glyph or inline SVG because the webview has no icon font) and the headline&apos;s (a bar shown on an idle page, a project-wide fact in the run line).</drawback>
-    </alternative>
-    <alternative id="Word beside the Actions heading">
-      A short label such as `Also from Discord`, drawn beside the **Actions** list&apos;s heading while the connection is active. Nothing is drawn there on an unconnected project.
-      <advantage>It ties the mark to what it promises, that the actions listed beneath it can be clicked from Discord too. Being inline in an existing heading, it moves no content.</advantage>
-      <drawback>The Actions list stands below the diagram, the status area, and the notices, so the mark is neither where the page opens nor sticky. A person can step away without having looked at it. It also speaks only to clicks reaching the mission, not to the mission reporting out.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Goal past the modal limit">
     <question>In Discord a value a button needs is typed into a modal, whose text input holds at most 4,000 characters and which holds at most five inputs, where the editor&apos;s input panel has no limit. A mission&apos;s goal, typed for Define mission, is the one value that may be longer. How is a goal past 4,000 characters taken from Discord: refused with the word that such a mission is defined at the machine, typed across several of the modal&apos;s inputs and joined, taken from a message or an attached file in the channel, or some other way?</question>
     <recommendation option="Cap at one input">Most goals fit one input, this mission&apos;s own at about a thousand characters, and every way past 4,000 adds a component, a message read, or text held between clicks against the draft&apos;s statement that Discord holds no state, so the rare longer goal is defined at the machine.</recommendation>
@@ -551,7 +517,6 @@
   </open-question>
   <open-question id="Connection down on the page">
     <question>A project connected to Discord can lose its Gateway connection while its window stays open, the network gone or the token refused, and a click in Discord then reaches nothing. Does a mission page of such a project say in words that the connection is down, or is the absence of the mark that an active connection draws the only sign, the page then looking exactly as the page of a project never connected?</question>
-    <depends-on question="Connection mark place and form" option="Word beside the title"/>
     <recommendation option="Words naming the cause">A client that reconnects correctly already has to tell a close it retries from a refused token, so naming those two states where the mark stands adds no grace period to choose and test, always tells a connected project that is down from one never connected, and shows a routine resume as reconnecting for a moment.</recommendation>
     <alternative id="Words naming the cause">
       While a connected project&apos;s connection is not up, every open mission page says in words which of the down states it is in. Reconnecting means the network is gone or the Gateway closed and the client is retrying, so it will come back by itself. Refused means Discord rejected the token or the bot&apos;s access, which needs the person, and the line points to the Settings window&apos;s Discord section. Each state is drawn the moment the connection&apos;s events show it, and taken away when the connection comes up.
