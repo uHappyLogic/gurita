@@ -92,5 +92,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The Gateway client is written against the editor's built-in `WebSocket`, and the floor is confirmed.** The client uses the global `WebSocket` of the editor's own Node, the bridge itself writing the Gateway's hello, identify, heartbeat, resume, and reconnect. `engines.vscode` is set to the oldest VS Code whose Node is confirmed from its release record to expose that global: kept at `^1.107.0` if 1.107.0's Node is confirmed to have it, raised to the first version that does otherwise, with the `@types/vscode` pin following the floor. `package.json` keeps `devDependencies` only, the VSIX carries no library, and the build stays `tsc` alone.
 
+- **The extension activates at startup in every window and goes on only where the project is connected.** `package.json` adds `onStartupFinished` beside its three present activation events, so the extension activates in every window shortly after the window has started. `activate` then checks whether this project is connected, from the token in secret storage and the values kept outside the project, and only where it is connected does it start the live read and bring up the bridge. Anywhere else it registers what it registers today and leaves the live read to wait for the side-bar view's first showing or a Gurita command's first run.
+
 ## Out of Scope
 
