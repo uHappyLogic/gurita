@@ -108,5 +108,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **A no-mission run is handed an end file only on a connected project.** A run started for no mission is handed `--end-file` only when its project is connected to Discord at the run's start, whether the click came from the `new-mission` channel or from the machine, and the bridge reports the end when the file stands. A project not connected starts such runs exactly as today, with no end file, ending at the terminal's close. At the machine, the extension's own handling of such a run stays on the terminal's close in either case.
 
+- **The runner's two new reports are written only on a connected project's runs and serve Discord alone.** The runner writes the line a stopped run ended on into the end file, and the step a chain has reached into a progress file beside it, only on a connected project's runs, when the extension passes it the new argument or mode. Otherwise it writes today's end file and no progress file. The mission page reads neither on any project: the status area and the last run's report stay as they are, and the terminal prints exactly what it prints today.
+
 ## Out of Scope
 
