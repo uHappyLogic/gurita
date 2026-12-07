@@ -86,6 +86,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **An answered or pruned question's card is edited down to a bare line.** Once a question is gone from the read, its card's message is edited down to the question and one line saying it is no longer open, the same for an answered and a pruned question, its alternatives and buttons removed. The message is not deleted, and it does not say how the question was answered.
 
+- **Elapsed time is shown by Discord's relative timestamp.** A run's message and the in-flight task's message carry the start as Discord's relative timestamp markup (`<t:UNIX:R>`, read as "started 12 minutes ago"), written once when the message is posted or the task begins, and each client draws it live. The bridge makes no edit for time's sake: its edits stay those a passing line or task makes anyway, and the edit made at a task's or run's end replaces the timestamp with the finished duration as the page's `shownDuration` gives it.
+
 ### Interactive sessions and Remote Control
 
 - **The id hook is registered on every event from the session's start to the end of a turn.** The hook is handed through the line's `--settings`, as the runner already hands a reopened task session its `Stop` hook, and is registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span. Each event runs the same command, and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writes it into the run's file. No trial by hand is made of which event first sees the variable.
