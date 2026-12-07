@@ -88,5 +88,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The Remote Control flag is added by the runner, and no stored line holds it.** While the project is connected, the extension passes the runner one extra input at the run's start, the session name plus the file the id hook writes to, to `chain` and to `loop` alike, as a new option or a `GURITA_*` variable. As `runner.py` builds a chain's script, it adds `--remote-control NAME`, with the `--settings` hook that reports the remote session's id, to every interactive line whose command is `claude`, and it adds the same words to the `claude --resume` line it builds for a stopped task's reopened session. When the project is not connected, the extension passes nothing, so the runner builds every line exactly as it does today, and no shipped, project, or stored variant is edited.
 
+### Connection, activation, and settings
+
+- **The Gateway client is written against the editor's built-in `WebSocket`, and the floor is confirmed.** The client uses the global `WebSocket` of the editor's own Node, the bridge itself writing the Gateway's hello, identify, heartbeat, resume, and reconnect. `engines.vscode` is set to the oldest VS Code whose Node is confirmed from its release record to expose that global: kept at `^1.107.0` if 1.107.0's Node is confirmed to have it, raised to the first version that does otherwise, with the `@types/vscode` pin following the floor. `package.json` keeps `devDependencies` only, the VSIX carries no library, and the build stays `tsc` alone.
+
 ## Out of Scope
 
