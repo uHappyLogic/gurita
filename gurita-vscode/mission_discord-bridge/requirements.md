@@ -84,5 +84,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The id hook is registered on every event from the session's start to the end of a turn.** The hook is handed through the line's `--settings`, as the runner already hands a reopened task session its `Stop` hook, and is registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span. Each event runs the same command, and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writes it into the run's file. No trial by hand is made of which event first sees the variable.
 
+- **End session has the runner signal the session's process group, and the run is reported finished.** End session writes a request file the runner is handed for the run, as it is handed `--pause-file`. While the session shell runs, the runner polls for that file, and on finding it sends SIGTERM to the interactive line's process group, the terminal's foreground group under the `-i` shell's job control, then SIGKILL five seconds later, as it closes a stopped task's reopened session. The shell goes on to its end mark and the run is reported finished, as a leave at the machine is. Nothing is typed into the run's terminal.
+
 ## Out of Scope
 
