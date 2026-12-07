@@ -76,5 +76,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **A goal typed in Discord is capped at one modal input.** The goal's modal, Define mission's and New mission's alike, holds one paragraph input whose maximum length is set to Discord's 4,000 characters, so Discord's own client accepts nothing longer, and the input's label says that a longer goal is defined at the machine. Nothing else is built: no inputs are joined and no message or attached file is read, and a goal past 4,000 characters is typed into the editor's Goal panel as today.
 
+### What Discord shows
+
+- **A question's message shows the listing, and the whole card is shown on request.** The one message per open question shows the question, the recommended alternative first with the pick's rationale, and the other alternatives' what-it-is texts, each cut with a mark only where it passes its share of the message, with a **Show full card** button beside the answer buttons. A click on that button is answered with the whole card, its advantages, drawbacks, dependencies, and applied principles included, as a reply seen only by whoever clicked, continued in follow-up replies where it passes one message's limit. Nothing more is posted into the thread.
+
 ## Out of Scope
 
