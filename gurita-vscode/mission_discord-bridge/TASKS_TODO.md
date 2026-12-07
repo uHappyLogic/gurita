@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Remote Control To Interactive Chain Lines
-
-Give the runner's `chain` command one extra input as new options, the session name plus the file an id hook writes to, which the extension will pass only while the project is connected: building the chain's script, the runner adds `--remote-control NAME` and a `--settings` hook to every interactive line whose command is `claude`, the hook registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span, each event running the same command and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writing it into that file. Handed nothing, the runner builds every line exactly as it does today, an interactive line on another harness stands as written either way, no shipped, project, or stored variant is edited, and no trial by hand is made of which event first sees the variable. Verified by runner tests pinning the composed script with and without the input and running the hook's command under `/bin/sh` with the variable set and unset, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add Remote Control To Reopened Task Sessions
 
 Give the `loop` command the same input as the chain's and, when it is handed, add `--remote-control NAME` and the id hook to the `claude --resume` line the runner builds for a stopped task's reopened session, in that line's one `--settings` JSON beside the `Stop` hook marking a turn's end, so a task that goes to the person on Claude Code can be reached over the network. A task reopened on Antigravity or Codex is reopened as today, and handed nothing the runner builds the line exactly as it does today. Verified by runner tests pinning the resume line of each harness with and without the input and the id the hook's command writes, the turn-end marker still written, with both pytest runs passing and `gurita-vscode/USAGE.md` following.

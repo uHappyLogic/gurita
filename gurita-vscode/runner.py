@@ -6,7 +6,7 @@ print it checks.
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
-    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] -- LINE...
+    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] -- LINE...
     runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--progress-file FILE] [--close-when-finished]
 
@@ -22,7 +22,7 @@ and not escaped) shown as the value the session holds for it, a reference to a v
 session does not hold left as written; nothing else in the line is expanded, the marker is
 printed quoted, and the line that runs stays as written. The marker stands outside the `tee`
 below, so it never reaches the file a check step reads. Shell steps and interactive lines stand
-in the script as written. Each headless line's output goes through `tee` to the terminal and to a run-local
+in the script as written, an interactive `claude` line handed `--remote-control` below aside. Each headless line's output goes through `tee` to the terminal and to a run-local
 file, and is followed by a check step, this runner started as `runner.py check`, which reads
 that line's verdict from the whole print the file holds, since a host may print several
 messages for one line (an interim message each time the skill's background agents wake its
@@ -390,6 +390,30 @@ nothing the terminal shows, the run going on. Auto-assign's check writes nothing
 `--progress-file` the end file holds its four fields alone, no progress file is written, and the
 composed script is the same; with it or without it the terminal shows exactly the same, and the
 session file and the reopened session's line and environment are the same.
+
+`--remote-control NAME FILE`, which `chain` takes and the extension hands only on the runs of a
+project connected to Discord, hands the name a chain's interactive Claude Code sessions are started
+under for Remote Control and the id file their hook writes the remote session's id into, FILE taken
+as an absolute path from where the runner was started; a blank NAME or FILE is refused with one
+`Error:` line before anything runs. As the runner composes the chain's script it adds, to every
+interactive line whose command, its first word, is `claude`, right after that word, the Remote
+Control flag and a `--settings` JSON carrying the id hook, for that one session alone:
+
+    claude --remote-control NAME --settings JSON "/gurita:..." ... # interactive
+
+NAME and JSON are written shell-quoted. JSON registers one command hook on each of `SessionStart`,
+`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PermissionDenied`, `PostToolUse`,
+`Notification`, `SubagentStart`, `SubagentStop`, `PreCompact`, `PostCompact`, and `Stop`, every
+event running the same command, which the session's hooks run with `CLAUDE_CODE_BRIDGE_SESSION_ID`
+in their environment while it is connected to Remote Control: when that variable is set and FILE
+does not stand, the command writes its value, one line, into FILE whole at once, a file named after
+FILE and the shell's process id written beside it and renamed over it, so the first event to find
+the variable set writes the id and no later one rewrites it; it prints nothing, discards a failure
+to write, and always exits 0. Which event first sees the variable is left to the session. The
+runner neither makes nor removes FILE. A headless line, a shell step, and an interactive line on
+another harness (`agy`, `codex`, or any first word but `claude`) stand as written, the step marker
+shows every line as the recipe wrote it, and with no `--remote-control` the composed script is
+exactly the same as before the option was.
 """
 
 import argparse
@@ -545,6 +569,28 @@ NOTIFY_THREAD_FIELD = "thread-id"
 TURN_POLL_SECONDS = 0.5
 CLOSE_GRACE_SECONDS = 5.0
 KILL_GRACE_SECONDS = 2.0
+# Remote Control, added only on a connected project's runs: the flag added to an interactive line
+# whose command is `claude`, with the session's name, the line's first word it is added after, the
+# variable Claude Code sets in its hooks' environment while the session is connected to Remote
+# Control, and the hook events, from the session's start to the end of a turn, each of which runs
+# the one command that writes that variable's value into the run's id file.
+REMOTE_CONTROL_FLAG = "--remote-control"
+CLAUDE_COMMAND = re.compile(r"^\s*claude(?=\s|$)")
+BRIDGE_SESSION_VARIABLE = "CLAUDE_CODE_BRIDGE_SESSION_ID"
+REMOTE_ID_EVENTS = (
+    "SessionStart",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PermissionRequest",
+    "PermissionDenied",
+    "PostToolUse",
+    "Notification",
+    "SubagentStart",
+    "SubagentStop",
+    "PreCompact",
+    "PostCompact",
+    "Stop",
+)
 # The subject of the commit that marks a task completed, before the task's title.
 COMPLETION_SUBJECT = "Task-completion: "
 # The settings every git read of the runner's runs under, whatever the person's configuration says.
@@ -759,6 +805,70 @@ def print_file(run_dir: str, number: int) -> str:
     return os.path.join(run_dir, f"out-{number}.txt")
 
 
+class RemoteControl(NamedTuple):
+    """What a connected project's run is handed for Remote Control: the name its sessions are
+    started under and the id file their hook writes the remote session's id into."""
+
+    name: str
+    id_file: str
+
+
+def read_remote_control(handed: Optional[List[str]]) -> Optional[RemoteControl]:
+    """The `--remote-control NAME FILE` pair as the run holds it, FILE made absolute, or None when
+    none was handed; a blank name or file is refused."""
+    if handed is None:
+        return None
+    name, id_file = handed
+    if not name.strip():
+        raise RunnerError("--remote-control needs a session name that is not blank")
+    if not id_file.strip():
+        raise RunnerError("--remote-control needs an id file that is not blank")
+    return RemoteControl(name, os.path.abspath(id_file))
+
+
+def remote_id_command(id_file: str) -> str:
+    """The one command every event of the id hook runs: when `CLAUDE_CODE_BRIDGE_SESSION_ID` is set
+    and the id file does not stand yet, it writes the variable's value, one line, into the file whole
+    at once (a file beside it, named after it and the shell's process id, renamed over it), so the
+    first event to find the variable set writes it and none after it rewrites it. It prints nothing,
+    a failure to write is discarded and leaves nothing beside the file, and it always exits 0, so it
+    never blocks or changes the session."""
+    target = shlex.quote(id_file)
+    beside = f"{target}.$$"
+    value = f'"${BRIDGE_SESSION_VARIABLE}"'
+    return (
+        f"[ -z {value} ] || [ -e {target} ]"
+        f" || {{ printf '%s\\n' {value} >| {beside} && command mv -f {beside} {target}; }} 2>/dev/null"
+        f" || command rm -f {beside} 2>/dev/null; exit 0"
+    )
+
+
+def remote_id_settings(id_file: str) -> str:
+    """The `--settings` JSON an interactive Claude Code line is given on a connected project's run,
+    for that one session alone, so nothing in the person's configuration changes: on each event of
+    `REMOTE_ID_EVENTS` one hook running `remote_id_command`."""
+    hook = {"type": "command", "command": remote_id_command(id_file)}
+    return json.dumps(
+        {"hooks": {event: [{"hooks": [hook]}] for event in REMOTE_ID_EVENTS}}, separators=(",", ":")
+    )
+
+
+def with_remote_control(line: str, remote: Optional[RemoteControl]) -> str:
+    """The chain's line as its script runs it: with `remote`, an interactive line whose first word is
+    `claude` has `--remote-control NAME --settings JSON` added right after that word, NAME and the id
+    hook's JSON shell-quoted; every other line, and every line with no `remote`, as written."""
+    if remote is None or line_kind(line) != INTERACTIVE:
+        return line
+    command = CLAUDE_COMMAND.match(line)
+    if command is None:
+        return line
+    added = (
+        f" {REMOTE_CONTROL_FLAG} {shlex.quote(remote.name)}"
+        f" --settings {shlex.quote(remote_id_settings(remote.id_file))}"
+    )
+    return line[: command.end()] + added + line[command.end() :]
+
+
 def compose_script(
     lines: List[str],
     run_dir: str,
@@ -767,6 +877,7 @@ def compose_script(
     checked: bool = True,
     kept: Optional[str] = None,
     progress_file: Optional[str] = None,
+    remote: Optional[RemoteControl] = None,
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
@@ -782,7 +893,9 @@ def compose_script(
     status file instead, so the runner can tell a line an interrupt ended. With `kept`, a task
     session's print is teed, appended, to that file as well, an Antigravity task's kept print. With
     `progress_file`, a chain's progress file, the script writes it as each line starts, before the
-    line's marker, whole at once (see `progress_step`)."""
+    line's marker, whole at once (see `progress_step`). With `remote`, a connected project's Remote
+    Control, each interactive line whose command is `claude` runs with the flag and the id hook
+    added (see `with_remote_control`), its marker still showing the line as written."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
     line_status = shlex.quote(os.path.join(run_dir, LINE_STATUS_FILE))
@@ -824,7 +937,7 @@ def compose_script(
             else:
                 parts.append(f"printf '%s\\n' \"$?\" >| {line_status}")
         else:
-            parts.append(line)
+            parts.append(with_remote_control(line, remote))
     parts.append(f"printf '%s\\n' {END_MARK} >| {progress}")
     return "\n".join(parts) + "\n"
 
@@ -1123,17 +1236,22 @@ def run_chain(
     finished_file: Optional[str] = None,
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
+    remote: Optional[RemoteControl] = None,
 ) -> int:
     """Run the chain's lines in one shell session and report how it ended. With `progress_file` the
     script writes that file as each line starts, and the end file holds, beside its four fields, the
     line a chain that stopped or ended early ended on, the text its report prints after
-    `Run ended on: `; the terminal is shown the same either way."""
+    `Run ended on: `; the terminal is shown the same either way. With `remote` each interactive line
+    whose command is `claude` runs for Remote Control under its name, with the hook writing the remote
+    session's id into its file."""
     fixed_lines = FIXED_LINES_FILE
     if any(line_kind(line) == HEADLESS for line in lines):
         read_fixed_lines(fixed_lines)
     run_dir = tempfile.mkdtemp(prefix="gurita-run-")
     try:
-        script = compose_script(lines, run_dir, fixed_lines, dict(os.environ), progress_file=progress_file)
+        script = compose_script(
+            lines, run_dir, fixed_lines, dict(os.environ), progress_file=progress_file, remote=remote
+        )
         process = subprocess.Popen(session_shell(dict(os.environ)) + ["-c", script])
         status = wait_for_shell(process)
         printed, finished = report(lines, run_dir, status)
@@ -2648,6 +2766,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_end_file(chain)
     add_progress_file(chain, "FILE is written whole at once as each line starts, holding its line, total, and skill")
+    chain.add_argument(
+        "--remote-control",
+        nargs=2,
+        metavar=("NAME", "FILE"),
+        help="handed only on a connected project's runs: add --remote-control NAME and a --settings "
+        "hook right after the command of every interactive line whose command is claude, the hook "
+        f"run on {', '.join(REMOTE_ID_EVENTS)}, the first event to find {BRIDGE_SESSION_VARIABLE} "
+        "set writing it into FILE; every other line, and the step markers, stand as written",
+    )
     chain.add_argument("lines", nargs="+", metavar="LINE")
     check = commands.add_parser(
         "check",
@@ -2853,7 +2980,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if args.command == "chain":
             return run_chain(
-                args.lines, args.close_when_finished, args.finished_file, args.end_file, args.progress_file
+                args.lines,
+                args.close_when_finished,
+                args.finished_file,
+                args.end_file,
+                args.progress_file,
+                read_remote_control(args.remote_control),
             )
         if args.command == "loop":
             return run_loop(

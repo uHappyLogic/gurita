@@ -2785,6 +2785,39 @@ changes nothing the terminal shows, and the run goes on. Auto-assign writes noth
 Without the option the end file holds its four fields alone and no progress file is written; the
 session file, the reopened session's line, and the terminal's print are the same either way.
 
+### Remote Control on interactive lines
+
+The `chain` command also takes the option `--remote-control NAME FILE`, through which an interactive
+Claude Code session of the chain is started for Claude Code's Remote Control, so it can be reached
+over the network, under the session name NAME, and reports the remote session's id into FILE. Like
+the progress file, the option is meant only for the runs of a project connected to Discord; the
+extension hands it to none of the runs it starts today. No recipe line carries the flag, and no
+shipped, project, or stored variant is edited for it: the runner adds it as it composes the chain's
+script.
+
+With the option, every interactive line whose command, its first word, is `claude` runs with two
+things added right after that word, `--remote-control NAME` and a `--settings` JSON that hands that
+one session a hook, nothing in your Claude Code configuration changing:
+
+```
+claude --remote-control 'gurita mission_alpha' --settings '{"hooks":{"SessionStart":[...],...}}' "/gurita:discuss-open-question --mission pkg/mission_alpha/ ..." --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
+```
+
+The hook is registered on every event from the session's start to the end of a turn, `SessionStart`,
+`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PermissionDenied`, `PostToolUse`,
+`Notification`, `SubagentStart`, `SubagentStop`, `PreCompact`, `PostCompact`, and `Stop`, and each
+runs the same command. While the session is connected to Remote Control, Claude Code sets
+`CLAUDE_CODE_BRIDGE_SESSION_ID` in its hooks' environment, and the first event to find it set writes
+its value, one line, into FILE, whole at once, a file named after FILE written beside it and renamed
+over it; no later event rewrites it. Which event first sees the variable is left to the session. The
+command prints nothing, a FILE that cannot be written is passed over, and it always exits 0, so it
+never holds up or changes the session. The runner neither makes nor removes FILE, and a blank NAME or
+FILE is refused before anything runs.
+
+A headless line, a shell step, and an interactive line on another harness, such as `agy -i` or
+`codex`, stand as written either way, and each step marker still shows the line as the recipe wrote
+it, without the added words. Without the option every line runs exactly as written.
+
 ## Sending an action to Claude Desktop
 
 An action whose selected variant's last line opens with `claude-desktop` (see Variants above)
