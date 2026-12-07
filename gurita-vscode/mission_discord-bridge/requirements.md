@@ -86,5 +86,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **End session has the runner signal the session's process group, and the run is reported finished.** End session writes a request file the runner is handed for the run, as it is handed `--pause-file`. While the session shell runs, the runner polls for that file, and on finding it sends SIGTERM to the interactive line's process group, the terminal's foreground group under the `-i` shell's job control, then SIGKILL five seconds later, as it closes a stopped task's reopened session. The shell goes on to its end mark and the run is reported finished, as a leave at the machine is. Nothing is typed into the run's terminal.
 
+- **The Remote Control flag is added by the runner, and no stored line holds it.** While the project is connected, the extension passes the runner one extra input at the run's start, the session name plus the file the id hook writes to, to `chain` and to `loop` alike, as a new option or a `GURITA_*` variable. As `runner.py` builds a chain's script, it adds `--remote-control NAME`, with the `--settings` hook that reports the remote session's id, to every interactive line whose command is `claude`, and it adds the same words to the `claude --resume` line it builds for a stopped task's reopened session. When the project is not connected, the extension passes nothing, so the runner builds every line exactly as it does today, and no shipped, project, or stored variant is edited.
+
 ## Out of Scope
 
