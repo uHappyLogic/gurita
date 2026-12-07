@@ -2417,7 +2417,7 @@ handed, all of them given on its command line, and a run started by hand is give
 extension gives, through the same flags:
 
 ```
-python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--print-dir <dir>] [--end-file <file>] [--close-when-finished]
+python3 runner.py loop --mission <path> [--task <Task Title> <harness> <model> <effort> <source>]... [--default <harness> <model> <effort>] [--notice <text>]... [--pause-file <file>] [--session-file <file>] [--print-dir <dir>] [--end-file <file>] [--progress-file <file>] [--close-when-finished]
 ```
 
 Each `--task` group hands one task its assignment: the task's title as its `##` heading reads, its
@@ -2719,6 +2719,53 @@ or `null` for a shell step or any line invoking none; every other end holds the 
 file that cannot be written is reported in one line beneath the report, or beneath the `Error:`
 line of a refused run, `The end file <FILE> could not be written: <reason>`, and a run handed no
 `--end-file` writes nothing.
+
+### The progress file
+
+Each of the runner's three commands also takes the option `--progress-file FILE`, naming a file
+beside the end file, through which a reader that cannot see the run's terminal learns two things
+the terminal alone shows otherwise: the line a stopped run ended on, and the step a chain has
+reached. The option is meant only for the runs of a project connected to Discord; the extension
+hands it to none of the runs it starts today, and neither the mission page nor the status area
+reads what it adds. With or without it the terminal shows exactly the same.
+
+With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as
+the terminal prints it:
+
+```
+{
+  "outcome": "stopped",
+  "line": 2,
+  "total": 3,
+  "skill": "derive-tasks",
+  "ended_on": "No task matches the given name."
+}
+```
+
+For a chain that stopped or ended early it is the text its report prints after `Run ended on: `,
+such as `(the line printed nothing)` or `(no headless line read)` where no line was read. For a task
+run stopped at a task whose headless session ran, it is the line that task's last headless
+session, its first one or its headless retry, is reported as having ended on, the text after
+`Task session ended on: ` or `Headless retry ended on: `, or that report line whole for a session
+that ended early, such as `Task session ended early, its shell exiting with status 130`; the task's
+session reopened for you does not change it. Every other end holds `null`: a finished run, a task
+run paused on request, stopped at a task with no assignment, or unable to read its task list, every
+Auto-assign run, and a refused run.
+
+A chain also writes FILE as each of its lines starts, before that line's step marker, whole at
+once, a file whose name opens `.gurita-progress-` written beside it and renamed over it, so a reader
+that finds FILE standing reads all of it. It holds one JSON object on one line:
+
+```
+{"line": 2, "total": 3, "skill": "derive-tasks"}
+```
+
+`line` is the number of the line starting, `total` the number of the chain's lines, and `skill` the
+skill that line invokes, read as the end file reads it, or `null` for a shell step or any line
+invoking none. A line run once more after it stopped writes nothing new, and FILE is left as the
+last line to start wrote it. A file that cannot be written changes nothing the terminal shows, and
+the chain goes on. The task run and Auto-assign write nothing into FILE. Without the option the end
+file holds its four fields alone and no progress file is written.
 
 ## Sending an action to Claude Desktop
 

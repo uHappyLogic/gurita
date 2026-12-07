@@ -6,9 +6,9 @@ print it checks.
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
-    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--close-when-finished]
-    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--close-when-finished]
+    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] -- LINE...
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--close-when-finished]
+    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--progress-file FILE] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
 interactive when it ends in a `# interactive` comment, headless when it otherwise holds a
@@ -352,6 +352,33 @@ line its report names, `total` the number of its lines, and `skill` the skill th
 its name after `gurita:` (`/gurita:` or `$gurita:`), or null for a line invoking none; every other
 end holds the three as null. A file that cannot be written is reported in one line beneath the
 report, or, for a refusal, beneath its `Error:` line. With no `--end-file` nothing is written.
+
+`--progress-file FILE`, which each of the three commands takes and the extension hands only on the
+runs of a project connected to Discord, hands the path of a progress file beside the end file, and
+with it the runner reports two things the terminal alone shows otherwise. The end file holds a fifth
+field, `ended_on`, the line a stopped run ended on, as the terminal prints it:
+
+    {"outcome": OUTCOME, "line": N or null, "total": M or null, "skill": SKILL or null, "ended_on": TEXT or null}
+
+For a chain that stopped or ended early it is the text the report prints after `Run ended on: `,
+and for a task run stopped at a task whose headless session ran, the line that task's last headless
+session, its first one or its headless retry, is reported as having ended on, the text after
+`Task session ended on: ` or `Headless retry ended on: `, or that report line whole for a session
+that ended early, such as `Task session ended early, its shell exiting with status 130`; every other
+end, a finished run, a paused run, a task with no assignment, an unreadable task list, an assign
+run, and a refusal, holds it as null. And a chain writes FILE as each of its lines starts, before
+that line's step marker, whole at once, a file whose name opens with `.gurita-progress-` written
+beside it and renamed over it, so a reader that finds FILE standing reads all of it, holding one
+JSON object, UTF-8 and on one line, of the step the chain has reached:
+
+    {"line": N, "total": M, "skill": SKILL or null}
+
+`line` is the number of the line starting, `total` the number of the chain's lines, and `skill` the
+skill that line invokes, read as the end file reads it, or null. FILE is left as the last line to
+start wrote it, and one that cannot be written changes nothing the terminal shows, the chain going
+on. The task run and auto-assign's check write nothing into FILE. With no `--progress-file` the end
+file holds its four fields alone, no progress file is written, and the composed script is the same;
+with it or without it the terminal shows exactly the same.
 """
 
 import argparse
@@ -407,6 +434,16 @@ SKILL_INVOCATION = re.compile(r"[/$]gurita:([A-Za-z0-9_-]+)")
 FINISHED_OUTCOME = "finished"
 STOPPED_OUTCOME = "stopped"
 END_FILE_PREFIX = ".gurita-end-"
+# The field an end file holds beside those four only when the run is handed a progress file: the line
+# a stopped run ended on, as the terminal prints it after the prefix a chain's report gives it, or
+# after the one a task's headless session or headless retry is reported with.
+ENDED_ON_FIELD = "ended_on"
+RUN_ENDED_ON = "Run ended on: "
+SESSION_ENDED_ON = "Task session ended on: "
+RETRY_ENDED_ON = "Headless retry ended on: "
+NOTHING_PRINTED = "(the line printed nothing)"
+# The prefix of the file a chain's progress file is written as, beside it, before it is renamed over it.
+PROGRESS_FILE_PREFIX = ".gurita-progress-"
 ALTERNATIVES_PASS = re.compile(r"[/$]gurita:provide-alternatives-to-all-open-questions(?![A-Za-z0-9_-])")
 MISSION_FLAG = "--mission"
 QUESTIONS_FILE = "open_questions.xml"
@@ -718,6 +755,7 @@ def compose_script(
     values: Optional[Dict[str, str]] = None,
     checked: bool = True,
     kept: Optional[str] = None,
+    progress_file: Optional[str] = None,
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
@@ -731,7 +769,9 @@ def compose_script(
     teed as a headless line whatever its text, a headless retry's line naming no skill, no check
     step follows it, and the line's exit status, that of its `tee`, is recorded in the run-local
     status file instead, so the runner can tell a line an interrupt ended. With `kept`, a task
-    session's print is teed, appended, to that file as well, an Antigravity task's kept print."""
+    session's print is teed, appended, to that file as well, an Antigravity task's kept print. With
+    `progress_file`, a chain's progress file, the script writes it as each line starts, before the
+    line's marker, whole at once (see `progress_step`)."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
     line_status = shlex.quote(os.path.join(run_dir, LINE_STATUS_FILE))
@@ -740,7 +780,10 @@ def compose_script(
     )
     total = len(lines)
     parts = []
+    written = progress_beside(progress_file) if progress_file is not None else None
     for number, line in enumerate(lines, start=1):
+        if written is not None:
+            parts.append(progress_step(progress_file, written, number, total, line))
         parts.append(f"printf '%s\\n' {number} >| {progress}")
         parts.append(f"printf '%s\\n' {shlex.quote(step_marker(number, total, line, values))}")
         if not checked or line_kind(line) == HEADLESS:
@@ -773,6 +816,33 @@ def compose_script(
             parts.append(line)
     parts.append(f"printf '%s\\n' {END_MARK} >| {progress}")
     return "\n".join(parts) + "\n"
+
+
+def progress_document(number: int, total: int, line: str) -> Dict[str, object]:
+    """The JSON object a chain's progress file holds once its line `number` has started: that line's
+    number, the number of the chain's lines, and the skill the line invokes, or None for one invoking
+    none."""
+    return {"line": number, "total": total, "skill": line_skill(line)}
+
+
+def progress_beside(path: str) -> str:
+    """The file a chain's progress file is written as, beside it, before it is renamed over it: one
+    name for the whole run, opening with `PROGRESS_FILE_PREFIX`, which no other run shares."""
+    directory = os.path.dirname(os.path.abspath(path))
+    return os.path.join(directory, f"{PROGRESS_FILE_PREFIX}{uuid.uuid4().hex}")
+
+
+def progress_step(path: str, written: str, number: int, total: int, line: str) -> str:
+    """The script's step writing a chain's progress file at `path` as its line `number` starts, whole
+    at once: the document, on one line, is written to `written`, beside it, and renamed over it, so a
+    reader that finds `path` standing reads all of it. A file that cannot be written changes nothing
+    the terminal shows, the shell's own complaint discarded, and the chain goes on."""
+    text = json.dumps(progress_document(number, total, line), ensure_ascii=False)
+    target, beside = shlex.quote(os.path.abspath(path)), shlex.quote(written)
+    return (
+        f"{{ printf '%s\\n' {shlex.quote(text)} >| {beside} && command mv -f {beside} {target}; }} 2>/dev/null"
+        f" || command rm -f {beside} 2>/dev/null"
+    )
 
 
 def read_progress(run_dir: str) -> Optional[str]:
@@ -813,8 +883,8 @@ def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool
         return f"recipe line {number} of {total}: {lines[number - 1]}"
 
     if last and last[1] == STOP:
-        nothing = "(the line printed nothing)"
-        printed = [f"Chain stopped at {at(last[0])}", f"Run ended on: {read if read is not None else nothing}"]
+        nothing = NOTHING_PRINTED
+        printed = [f"Chain stopped at {at(last[0])}", f"{RUN_ENDED_ON}{read if read is not None else nothing}"]
         first = records[-2] if len(records) > 1 else None
         if first and first[0] == last[0] and first[1] == RETRY:
             printed.append(f"The line was run twice, its first run ending on: {first[2] or nothing}")
@@ -826,14 +896,14 @@ def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool
             ended = "an interactive line, which prints no final message to read"
         else:
             ended = "a shell step, which is not read"
-        return [f"Chain finished after {at(total)}", f"Run ended on: {ended}"], True
+        return [f"Chain finished after {at(total)}", f"{RUN_ENDED_ON}{ended}"], True
     if progress and progress.isdigit() and 1 <= int(progress) <= total:
         where = at(int(progress))
     else:
         where = "its first line"
     return [
         f"Chain ended early, its shell exiting with status {status}, at {where}",
-        f"Run ended on: {read if read is not None else '(no headless line read)'}",
+        f"{RUN_ENDED_ON}{read if read is not None else '(no headless line read)'}",
     ], False
 
 
@@ -995,6 +1065,25 @@ def end_document(
     }
 
 
+def with_ended_on(document: Dict[str, object], progress_file: Optional[str], ended_on: Optional[str]) -> Dict[str, object]:
+    """The end file's object as the run writes it: for a run handed a progress file, a connected
+    project's run, with `ended_on` beside the four fields, the line a stopped run ended on or None;
+    for any other run, the four fields alone, as before the progress file was."""
+    if progress_file is None:
+        return document
+    return {**document, ENDED_ON_FIELD: ended_on}
+
+
+def reported_text(printed: List[str], *prefixes: str) -> Optional[str]:
+    """The text after the first of `prefixes` that a line of `printed` opens with, the first such line
+    taken; None when no line opens with one."""
+    for line in printed:
+        for prefix in prefixes:
+            if line.startswith(prefix):
+                return line[len(prefix) :]
+    return None
+
+
 def write_end_file(path: Optional[str], document: Dict[str, object]) -> List[str]:
     """Write the end file at `path` whole at once, a file written beside it and renamed over it, so
     a reader that finds it standing reads all of it; the line reporting a failure, as a list of at
@@ -1021,17 +1110,23 @@ def run_chain(
     close_when_finished: bool = False,
     finished_file: Optional[str] = None,
     end_file: Optional[str] = None,
+    progress_file: Optional[str] = None,
 ) -> int:
+    """Run the chain's lines in one shell session and report how it ended. With `progress_file` the
+    script writes that file as each line starts, and the end file holds, beside its four fields, the
+    line a chain that stopped or ended early ended on, the text its report prints after
+    `Run ended on: `; the terminal is shown the same either way."""
     fixed_lines = FIXED_LINES_FILE
     if any(line_kind(line) == HEADLESS for line in lines):
         read_fixed_lines(fixed_lines)
     run_dir = tempfile.mkdtemp(prefix="gurita-run-")
     try:
-        script = compose_script(lines, run_dir, fixed_lines, dict(os.environ))
+        script = compose_script(lines, run_dir, fixed_lines, dict(os.environ), progress_file=progress_file)
         process = subprocess.Popen(session_shell(dict(os.environ)) + ["-c", script])
         status = wait_for_shell(process)
         printed, finished = report(lines, run_dir, status)
-        ended = chain_end(lines, run_dir, finished)
+        ended_on = None if finished else reported_text(printed, RUN_ENDED_ON)
+        ended = with_ended_on(chain_end(lines, run_dir, finished), progress_file, ended_on)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     if finished and finished_file is not None:
@@ -1335,6 +1430,16 @@ class TaskEnd(NamedTuple):
     interrupted: bool = False
     on_fixed_line: bool = False
 
+    @property
+    def ended_on(self) -> Optional[str]:
+        """The line the session is reported as having ended on, the text its first reported line
+        gives after `Task session ended on: ` or `Headless retry ended on: `, or, for a session
+        that ended early, that line whole, as the terminal prints it; None when nothing is
+        reported."""
+        if not self.printed:
+            return None
+        return reported_text(self.printed[:1], SESSION_ENDED_ON, RETRY_ENDED_ON) or self.printed[0]
+
 
 def read_text(path: str) -> Optional[str]:
     """A run-local file's text, None when it cannot be read."""
@@ -1407,7 +1512,7 @@ def task_completed(ran_to_end: bool, read: Optional[str]) -> bool:
 def task_report(left: SessionPrint, read: Optional[str], session_id: Optional[str]) -> List[str]:
     """What a task's session is reported as having ended on, and the id it left."""
     if left.ran_to_end:
-        ended = f"Task session ended on: {read if read else '(the line printed nothing)'}"
+        ended = f"{SESSION_ENDED_ON}{read if read else NOTHING_PRINTED}"
     else:
         ended = f"Task session ended early, its shell exiting with status {left.status}"
     return [ended, f"Task session id: {session_id if session_id else 'none left'}"]
@@ -1633,7 +1738,7 @@ def retry_notice(session_id: str) -> List[str]:
 def retry_report(left: SessionPrint, read: Optional[str]) -> List[str]:
     """What a task's headless retry is reported as having ended on."""
     if left.ran_to_end:
-        return [f"Headless retry ended on: {read if read else '(the line printed nothing)'}"]
+        return [f"{RETRY_ENDED_ON}{read if read else NOTHING_PRINTED}"]
     return [f"Headless retry ended early, its shell exiting with status {left.status}"]
 
 
@@ -2038,6 +2143,15 @@ def run_took_line(started: int) -> str:
     return f"Run took {shown_duration(elapsed_since(started))}"
 
 
+class TaskStop(NamedTuple):
+    """How a task stopped the run: the lines the run ends on, and the line the task's last headless
+    session, its first one or its headless retry, is reported as having ended on, the line an end
+    file names for a run handed a progress file."""
+
+    ending: List[str]
+    ended_on: Optional[str]
+
+
 def carry_out_task(
     mission: str,
     title: str,
@@ -2047,19 +2161,16 @@ def carry_out_task(
     fixed: Dict[str, str],
     sessions: SessionFile,
     prints: KeptPrints,
-) -> Optional[List[str]]:
+) -> Optional[TaskStop]:
     """Carry one reached task to its end for the run, its headless session, its one headless retry,
     and its interactive resume, every session holding `started`, the moment the run reached it, and
-    the task judged against `reached`, the HEAD recorded then; the lines the run ends on when the
-    task stopped it, None when the task completed."""
+    the task judged against `reached`, the HEAD recorded then; how the task stopped the run, None
+    when the task completed."""
     end = run_task(mission, title, chosen, started, fixed, sessions, prints)
     say(end.printed)
     if not end.completed and end.session_id is None:
-        return [
-            f"Loop stopped after task: {title}",
-            f"It did not end on {TASK_COMPLETED}",
-            no_id_notice(chosen),
-        ]
+        ending = [f"Loop stopped after task: {title}", f"It did not end on {TASK_COMPLETED}", no_id_notice(chosen)]
+        return TaskStop(ending, end.ended_on)
     if not end.completed and not end.interrupted and not end.on_fixed_line:
         say(retry_notice(end.session_id))
         end = retry_task(mission, title, chosen, end.session_id, started, fixed, prints)
@@ -2070,19 +2181,21 @@ def carry_out_task(
         opened, answered = ask_after_interrupt(title)
         say([answered])
         if not opened:
-            return [
+            ending = [
                 f"Loop stopped after task: {title}",
                 "Its session was interrupted, and the run was stopped at the question.",
             ]
+            return TaskStop(ending, end.ended_on)
     say(reopened_notice(title, end.session_id))
     completed_now = partial(completion_committed, reached, title)
     resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now)
     say(resumed_report(chosen, end.session_id, resumed))
     if not resumed.closed and not completed_now():
-        return [
+        ending = [
             f"Loop stopped after task: {title}",
             f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
         ]
+        return TaskStop(ending, end.ended_on)
     say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
     return None
 
@@ -2097,7 +2210,12 @@ def run_loop(
     session_file: Optional[str] = None,
     print_dir: Optional[str] = None,
     end_file: Optional[str] = None,
+    progress_file: Optional[str] = None,
 ) -> int:
+    """Run the mission's remaining tasks one session each and report how the run ended. With
+    `progress_file` the end file holds, beside its four fields, the line the task that stopped the
+    run had its last headless session end on, None for any other end; the terminal is shown the same
+    either way."""
     run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
@@ -2107,6 +2225,7 @@ def run_loop(
     completed = 0
     finished = False
     paused = False
+    ended_on: Optional[str] = None
     while True:
         try:
             remaining = read_tasks(mission)
@@ -2133,10 +2252,10 @@ def run_loop(
         stopped = carry_out_task(mission, title, chosen, started, reached, fixed, sessions, prints)
         say([took_line(started)])
         if stopped is not None:
-            ending = stopped
+            ending, ended_on = stopped
             break
         completed += 1
-    failure = write_end_file(end_file, end_document(finished))
+    failure = write_end_file(end_file, with_ended_on(end_document(finished), progress_file, ended_on))
     say(["", *ending, f"Tasks completed: {completed}", run_took_line(run_started), *(notices or []), *failure])
     close_or_wait(finished or paused, close_when_finished)
     return 0 if finished else 1
@@ -2397,7 +2516,11 @@ def run_assign(
     result_file: str,
     close_when_finished: bool = False,
     end_file: Optional[str] = None,
+    progress_file: Optional[str] = None,
 ) -> int:
+    """Run the assigning line, check every entry of its print, and report what was taken and left.
+    With `progress_file` the end file holds `ended_on` beside its four fields, always None, since an
+    assign run ends on no line read; the terminal is shown the same either way."""
     if not line.strip():
         raise RunnerError("the assigning line is blank")
     remaining = handed_titles(titles)
@@ -2410,7 +2533,7 @@ def run_assign(
     checked = check_entries(left.output, remaining, lists, assign_line_failure(left))
     failure = write_result_file(result_file, checked)
     finished = failure is None and checked.line_failure is None and not checked.left
-    ended = write_end_file(end_file, end_document(finished))
+    ended = write_end_file(end_file, with_ended_on(end_document(finished), progress_file, None))
     printed = assign_report(checked, len(remaining))
     if failure is not None:
         printed.append(failure)
@@ -2427,6 +2550,16 @@ def add_end_file(parser: argparse.ArgumentParser) -> None:
         "refusal included, before its report and any keypress wait, holding the outcome (finished "
         "or stopped) and, for a chain that stopped or ended early, its recipe line's number, the "
         "number of its lines, and that line's skill",
+    )
+
+
+def add_progress_file(parser: argparse.ArgumentParser, written: str) -> None:
+    parser.add_argument(
+        "--progress-file",
+        metavar="FILE",
+        help="the progress file, handed only on a connected project's runs: with it the end file "
+        f"also holds ended_on, the line a stopped run ended on, or null, and {written}; the "
+        "terminal is shown the same either way",
     )
 
 
@@ -2467,6 +2600,7 @@ def build_parser() -> argparse.ArgumentParser:
         "a chain that stopped or ended early writes nothing",
     )
     add_end_file(chain)
+    add_progress_file(chain, "FILE is written whole at once as each line starts, holding its line, total, and skill")
     chain.add_argument("lines", nargs="+", metavar="LINE")
     check = commands.add_parser(
         "check",
@@ -2601,6 +2735,7 @@ def build_parser() -> argparse.ArgumentParser:
         "and the run; made when it does not stand",
     )
     add_end_file(loop)
+    add_progress_file(loop, "the task run writes nothing into FILE")
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",
@@ -2658,6 +2793,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="the file the entries taken and the tasks left are written to, once the line has ended",
     )
     add_end_file(assign)
+    add_progress_file(assign, "auto-assign's check writes nothing into FILE")
     return parser
 
 
@@ -2665,7 +2801,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "chain":
-            return run_chain(args.lines, args.close_when_finished, args.finished_file, args.end_file)
+            return run_chain(
+                args.lines, args.close_when_finished, args.finished_file, args.end_file, args.progress_file
+            )
         if args.command == "loop":
             return run_loop(
                 args.mission,
@@ -2677,6 +2815,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.session_file,
                 args.print_dir,
                 args.end_file,
+                args.progress_file,
             )
         if args.command == "assign":
             return run_assign(
@@ -2688,12 +2827,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.result_file,
                 args.close_when_finished,
                 args.end_file,
+                args.progress_file,
             )
         return run_check(
             args.fixed_lines, args.output, args.verdicts, args.line, args.first_run, args.alternatives_of
         )
     except RunnerError as error:
-        failure = write_end_file(getattr(args, "end_file", None), end_document(False))
+        refused = with_ended_on(end_document(False), getattr(args, "progress_file", None), None)
+        failure = write_end_file(getattr(args, "end_file", None), refused)
         sys.stderr.write("".join(f"{line}\n" for line in [f"Error: {error}", *failure]))
         return 1
 

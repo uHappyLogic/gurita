@@ -1,0 +1,416 @@
+"""The progress file: with `--progress-file FILE`, which the extension hands only on the runs of a
+project connected to Discord, each of the runner's three commands writes into its end file, beside
+the four fields it holds, `ended_on`, the line a stopped run ended on as the terminal prints it (a
+chain's `Run ended on: ` text, the line a stopped task's last headless session is reported as having
+ended on), or null; and a chain writes FILE as each of its lines starts, whole at once, holding the
+step it has reached. Without the option the end file holds its four fields alone and no progress
+file is written, and either way the terminal is shown exactly the same.
+
+The chains here run for real through `runner.main`: the session shell is `/bin/sh`, `SHELL` being
+unset, running the composed script, whose check steps are this runner started as `runner.py check`.
+The headless line is a stand-in, a `/bin/sh` script under `tmp_path` holding a `gurita:` invocation
+as its argument, which copies the progress file as it stands when the line runs, counts its runs,
+and prints the print scripted for each; a shell step copies the progress file in the same way. The
+task run is driven through `runner.main` with the function that starts each task's headless
+session, `run_task_session`, replaced by a stub returning the print a real session would, the one
+that reopens a session for the person, `start_resumed_session`, by a stand-in process the person
+leaves at once, and the one reading the answer to the question after an interrupt, `read_answer`,
+by a stub; git alone is started, in a directory holding no repository, so no `HEAD` is recorded and
+no completion commit counts. Auto-assign's session is a stub returning a canned print."""
+
+import json
+import shlex
+
+import pytest
+
+from timed_lines import untimed
+
+STOP_LINE = "No task matches the given name."
+SUCCESS_LINE = "Task completed."
+NO_FIXED_LINE = "The session ended before its message."
+
+MISSION = "mission_sample/"
+ASSIGN_LINE = "claude -p 'Assign the tasks.' --model opus --effort high"
+ENABLED = ["--harness", "claude", "--model", "claude", "opus", "--effort", "claude", "high"]
+
+# The four fields the end file holds without the option.
+TODAYS_FIELDS = ["outcome", "line", "total", "skill"]
+
+STAND_IN = """#!/bin/sh
+dir=$(dirname "$0")
+echo run >> "$dir/runs"
+count=$(wc -l < "$dir/runs" | tr -d ' ')
+cp "$dir/files/progress.json" "$dir/seen-1-$count" 2>/dev/null
+cat "$dir/print-$count"
+"""
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def files(tmp_path):
+    """The directory the end file and the progress file stand in, as the extension makes one per run."""
+    directory = tmp_path / "files"
+    directory.mkdir()
+    return directory
+
+
+# The chain, run for real under /bin/sh with a stand-in line.
+
+
+class Chain:
+    """A chain of a stand-in headless line and the shell steps given after it, run through
+    `runner.main`; each line copies the progress file as it stands when the line runs."""
+
+    def __init__(self, runner, tmp_path, files, capfd):
+        self.runner = runner
+        self.dir = tmp_path
+        self.files = files
+        self.capfd = capfd
+        self.cli = tmp_path / "stand-in.sh"
+        self.cli.write_text(STAND_IN, encoding="utf-8")
+        self.headless = f'/bin/sh {shlex.quote(str(self.cli))} -p "/gurita:derive-tasks --mission m/"'
+        self.progress = files / "progress.json"
+        self.end = files / "end.json"
+
+    def step(self, number, then=""):
+        """A shell step copying the progress file as line `number`, then running `then`."""
+        seen = shlex.quote(str(self.dir / f"seen-{number}"))
+        return f"cp {shlex.quote(str(self.progress))} {seen} 2>/dev/null; {then or ':'}"
+
+    def run(self, lines, prints=(), progress=True):
+        """Run the chain with the stand-in printing `prints`, one per run, its earlier records taken
+        away first; the exit status and everything the run wrote to the terminal, its standard
+        output and then its standard error."""
+        assert self.runner.line_kind(self.headless) == self.runner.HEADLESS
+        for path in [*self.dir.glob("seen-*"), self.dir / "runs", *self.files.iterdir()]:
+            if path.exists():
+                path.unlink()
+        for number, text in enumerate(prints, start=1):
+            (self.dir / f"print-{number}").write_text(text, encoding="utf-8")
+        handed = ["--end-file", str(self.end)] + (["--progress-file", str(self.progress)] if progress else [])
+        status = self.runner.main(["chain", *handed, "--", *lines])
+        captured = self.capfd.readouterr()
+        return status, captured.out + captured.err
+
+    def seen(self, name):
+        """The progress file as the line that copied it to `name` found it, None when none stood."""
+        path = self.dir / name
+        return read_json(path) if path.exists() else None
+
+
+@pytest.fixture
+def chain(runner, monkeypatch, fixed_lines_file, tmp_path, files, capfd):
+    monkeypatch.delenv("SHELL", raising=False)
+    monkeypatch.setattr(runner, "FIXED_LINES_FILE", str(fixed_lines_file))
+    monkeypatch.setattr(runner, "wait_for_key", lambda: None)
+    return Chain(runner, tmp_path, files, capfd)
+
+
+def test_a_finished_chain_writes_each_line_s_step_as_it_starts_and_a_null_ended_on(chain):
+    lines = [chain.headless, chain.step(2)]
+    status, out = chain.run(lines, [f"Working.\n{SUCCESS_LINE}\n"])
+    assert status == 0, out
+    assert chain.seen("seen-1-1") == {"line": 1, "total": 2, "skill": "derive-tasks"}
+    assert chain.seen("seen-2") == {"line": 2, "total": 2, "skill": None}
+    assert read_json(chain.progress) == {"line": 2, "total": 2, "skill": None}, "left as the last line wrote it"
+    assert read_json(chain.end) == {"outcome": "finished", "line": None, "total": None, "skill": None, "ended_on": None}
+    assert sorted(path.name for path in chain.files.iterdir()) == ["end.json", "progress.json"], "nothing left beside"
+
+
+def test_a_stopped_chain_s_end_file_holds_the_line_its_report_prints_after_run_ended_on(chain):
+    lines = [chain.step(1), chain.headless, chain.step(3)]
+    status, out = chain.run(lines, [f"{STOP_LINE}\n", f"{NO_FIXED_LINE}\n"])
+    assert status == 1, out
+    assert f"Run ended on: {NO_FIXED_LINE}" in out.splitlines()
+    assert read_json(chain.end) == {
+        "outcome": "stopped",
+        "line": 2,
+        "total": 3,
+        "skill": "derive-tasks",
+        "ended_on": NO_FIXED_LINE,
+    }
+    assert chain.seen("seen-1") == {"line": 1, "total": 3, "skill": None}
+    assert chain.seen("seen-1-1") == chain.seen("seen-1-2") == {"line": 2, "total": 3, "skill": "derive-tasks"}
+    assert chain.seen("seen-3") is None, "the later line never ran"
+    assert read_json(chain.progress) == {"line": 2, "total": 3, "skill": "derive-tasks"}
+
+
+def test_a_line_that_printed_nothing_is_named_as_the_report_names_it(chain):
+    status, out = chain.run([chain.headless], ["", ""])
+    assert status == 1, out
+    assert read_json(chain.end)["ended_on"] == "(the line printed nothing)"
+
+
+def test_a_chain_ended_early_names_the_last_line_read_or_none_read(chain):
+    status, out = chain.run([chain.step(1, "exit 3"), chain.step(2)])
+    assert status == 1, out
+    assert "Run ended on: (no headless line read)" in out.splitlines()
+    assert read_json(chain.end) == {
+        "outcome": "stopped",
+        "line": 1,
+        "total": 2,
+        "skill": None,
+        "ended_on": "(no headless line read)",
+    }
+    status, out = chain.run([chain.headless, chain.step(2, "exit 3")], [f"{SUCCESS_LINE}\n"])
+    assert status == 1, out
+    assert read_json(chain.end)["ended_on"] == SUCCESS_LINE
+    assert read_json(chain.progress) == {"line": 2, "total": 2, "skill": None}
+
+
+def test_without_the_option_the_end_file_is_today_s_and_no_progress_file_is_written(chain):
+    status, out = chain.run([chain.step(1), chain.headless], [f"{STOP_LINE}\n", f"{STOP_LINE}\n"], progress=False)
+    assert status == 1, out
+    assert list(read_json(chain.end)) == TODAYS_FIELDS
+    assert read_json(chain.end) == {"outcome": "stopped", "line": 2, "total": 2, "skill": "derive-tasks"}
+    assert [path.name for path in chain.files.iterdir()] == ["end.json"]
+    assert chain.seen("seen-1") is None and chain.seen("seen-1-1") is None
+
+
+@pytest.mark.parametrize(
+    "prints",
+    [[f"Working.\n{SUCCESS_LINE}\n"], [f"{STOP_LINE}\n", f"{NO_FIXED_LINE}\n"]],
+    ids=["finished", "stopped"],
+)
+def test_the_terminal_is_shown_the_same_with_the_option_and_without_it(chain, prints):
+    lines = [chain.step(1), chain.headless, chain.step(3)]
+    with_it = chain.run(lines, prints)
+    without_it = chain.run(lines, prints, progress=False)
+    assert with_it == without_it
+    assert ".gurita-progress-" not in with_it[1]
+
+
+def test_a_progress_file_that_cannot_be_written_changes_nothing_the_terminal_shows(chain, tmp_path):
+    lines = [chain.step(1), chain.headless]
+    chain.progress = tmp_path / "missing" / "progress.json"
+    with_it = chain.run(lines, [f"{SUCCESS_LINE}\n"])
+    without_it = chain.run(lines, [f"{SUCCESS_LINE}\n"], progress=False)
+    assert with_it == without_it
+    assert with_it[0] == 0
+    assert not chain.progress.parent.exists()
+
+
+# The composed script.
+
+
+def test_the_script_writes_the_progress_file_whole_before_each_line_s_marker(runner, tmp_path):
+    lines = ["echo one", 'claude -p "/gurita:finish-mission --mission m/"']
+    target = tmp_path / "files" / "progress.json"
+    script = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv", progress_file=str(target))
+    rows = script.splitlines()
+    steps = [index for index, row in enumerate(rows) if " command mv -f " in row]
+    assert len(steps) == 2
+    beside = shlex.split(rows[steps[0]].split(" && ")[1])[3]
+    assert beside.startswith(f"{target.parent}/.gurita-progress-")
+    for number, index in enumerate(steps, start=1):
+        assert rows[index + 1].startswith(f"printf '%s\\n' {number} >| ")
+        assert rows[index + 2].startswith(f"printf '%s\\n' 'Step {number} of 2: ")
+        assert shlex.quote(beside) in rows[index] and shlex.quote(str(target)) in rows[index]
+        assert rows[index].endswith("2>/dev/null")
+    written = shlex.split(rows[steps[1]].split(" >| ")[0].lstrip("{ "))[2]
+    assert written == '{"line": 2, "total": 2, "skill": "finish-mission"}', "one line, written whole"
+
+
+def test_without_a_progress_file_the_script_is_the_same(runner, tmp_path):
+    lines = ["echo one", 'claude -p "/gurita:derive-tasks --mission m/"', 'claude "/gurita:ask"; # interactive']
+    assert runner.compose_script(lines, str(tmp_path), "f.tsv", progress_file=None) == runner.compose_script(
+        lines, str(tmp_path), "f.tsv"
+    )
+    assert "progress.json" not in runner.compose_script(lines, str(tmp_path), "f.tsv")
+
+
+# The task run.
+
+
+class Process:
+    """A stand-in for a session reopened for the person, which the person leaves at once."""
+
+    pid = 4242
+
+    def wait(self, timeout=None):
+        return 0
+
+
+def session(runner, message, ran_to_end=True, status=0, interrupted=False, harness="claude"):
+    """What a headless session leaves: on Claude Code its plain print, whose id the runner chose; on
+    Antigravity a stream-json print whose result event carries the message and which names no
+    conversation, so the session left no id."""
+    said = f"Working on the task.\n\n{message}\n" if message else ""
+    if harness == "antigravity":
+        said = json.dumps({"event": "result", "result": {"response": said}}) + "\n" if ran_to_end else ""
+    return runner.SessionPrint(status, ran_to_end, said, None, interrupted)
+
+
+@pytest.fixture
+def loop(runner, monkeypatch, tmp_path, files, fixed_lines_file, capsys):
+    """Run the task run over one task with the scripted headless sessions; git alone is started, in
+    a directory holding no repository."""
+    real_popen = runner.subprocess.Popen
+
+    def only_git(args, *rest, **kwargs):
+        if isinstance(args, (list, tuple)) and args and args[0] == "git":
+            return real_popen(args, *rest, **kwargs)
+        raise AssertionError(f"a test started a process other than git: {args!r}")
+
+    monkeypatch.setattr(runner.subprocess, "Popen", only_git)
+    monkeypatch.setattr(runner, "FIXED_LINES_FILE", str(fixed_lines_file))
+    monkeypatch.setattr(runner, "wait_for_key", lambda: None)
+    monkeypatch.setattr(runner, "start_resumed_session", lambda line, values: Process())
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    root = tmp_path / "project"
+    (root / MISSION).mkdir(parents=True)
+    monkeypatch.chdir(root)
+
+    def run(prints, harness="claude", answer=None, progress=True, tasks=("Add The Parser",), default=True):
+        body = "".join(f"## {title}\n\nWork on it.\n\n---\n\n" for title in tasks)
+        (root / MISSION / "TASKS_TODO.md").write_text("# TASKS TODO\n\n" + body, encoding="utf-8")
+        for path in files.iterdir():
+            path.unlink()
+        scripted = list(prints)
+        monkeypatch.setattr(runner, "run_task_session", lambda line, values, run_dir, kept=None: scripted.pop(0))
+        monkeypatch.setattr(runner, "read_answer", lambda: answer)
+        handed = ["--default", harness, "opus", "high"] if default else []
+        handed += ["--end-file", str(files / "end.json")]
+        handed += ["--progress-file", str(files / "progress.json")] if progress else []
+        status = runner.main(["loop", "--mission", MISSION, *handed])
+        assert not scripted, "every scripted session ran"
+        return status, untimed(capsys.readouterr().out)
+
+    return run
+
+
+def test_a_task_whose_session_left_no_id_names_the_line_its_session_ended_on(runner, loop, files):
+    status, out = loop([session(runner, STOP_LINE, harness="antigravity")], harness="antigravity")
+    assert status == 1, out
+    assert f"Task session ended on: {STOP_LINE}" in out.splitlines()
+    assert read_json(files / "end.json") == {
+        "outcome": "stopped",
+        "line": None,
+        "total": None,
+        "skill": None,
+        "ended_on": STOP_LINE,
+    }
+    assert [path.name for path in files.iterdir()] == ["end.json"], "the task run writes no progress file"
+
+
+def test_a_task_whose_session_ended_early_names_its_ended_early_line_whole(runner, loop, files):
+    status, out = loop([session(runner, "", ran_to_end=False, status=2, harness="antigravity")], harness="antigravity")
+    assert status == 1, out
+    ended = "Task session ended early, its shell exiting with status 2"
+    assert ended in out.splitlines()
+    assert read_json(files / "end.json")["ended_on"] == ended
+
+
+def test_a_task_the_person_left_without_its_commit_names_its_headless_retry_s_line(runner, loop, files):
+    status, out = loop([session(runner, NO_FIXED_LINE), session(runner, STOP_LINE)])
+    assert status == 1, out
+    assert f"Task session ended on: {NO_FIXED_LINE}" in out.splitlines()
+    assert f"Headless retry ended on: {STOP_LINE}" in out.splitlines()
+    assert "No commit Task-completion: Add The Parser was made after the run reached it." in out.splitlines()
+    assert read_json(files / "end.json")["ended_on"] == STOP_LINE
+
+
+def test_a_task_the_person_left_without_its_commit_names_its_session_s_line(runner, loop, files):
+    status, out = loop([session(runner, STOP_LINE)])
+    assert status == 1, out
+    assert "Task session reopened for you by its id: " in out
+    assert read_json(files / "end.json")["ended_on"] == STOP_LINE
+
+
+def test_an_interrupted_task_stopped_at_the_question_names_its_ended_early_line(runner, loop, files):
+    status, out = loop([session(runner, "", ran_to_end=False, status=130, interrupted=True)], answer="s")
+    assert status == 1, out
+    assert "Its session was interrupted, and the run was stopped at the question." in out.splitlines()
+    assert read_json(files / "end.json")["ended_on"] == "Task session ended early, its shell exiting with status 130"
+
+
+def test_a_finished_task_run_and_one_stopped_before_any_session_name_no_line(runner, loop, files):
+    status, out = loop([], tasks=())
+    assert status == 0, out
+    assert read_json(files / "end.json") == {"outcome": "finished", "line": None, "total": None, "skill": None, "ended_on": None}
+    status, out = loop([], default=False)
+    assert status == 1, out
+    assert "It has no assignment." in out.splitlines()
+    assert read_json(files / "end.json")["ended_on"] is None
+
+
+def test_without_the_option_a_stopped_task_run_writes_today_s_end_file_and_the_same_terminal(runner, loop, files):
+    with_it = loop([session(runner, STOP_LINE, harness="antigravity")], harness="antigravity")
+    assert read_json(files / "end.json")["ended_on"] == STOP_LINE
+    without_it = loop([session(runner, STOP_LINE, harness="antigravity")], harness="antigravity", progress=False)
+    assert with_it == without_it
+    assert list(read_json(files / "end.json")) == TODAYS_FIELDS
+    assert read_json(files / "end.json") == {"outcome": "stopped", "line": None, "total": None, "skill": None}
+    assert [path.name for path in files.iterdir()] == ["end.json"]
+
+
+def test_a_paused_task_run_names_no_line(runner, loop, files, monkeypatch):
+    monkeypatch.setattr(runner, "pause_requested", lambda path: True)
+    status, out = loop([])
+    assert status == 1, out
+    assert "Loop paused on request before task: Add The Parser" in out.splitlines()
+    assert read_json(files / "end.json")["ended_on"] is None
+
+
+# Auto-assign and a refusal.
+
+
+def run_assign(runner, monkeypatch, tmp_path, files, output, progress=True):
+    monkeypatch.setattr(runner, "run_assign_session", lambda line, run_dir: runner.AssignPrint(0, "0\n", output))
+    monkeypatch.setattr(runner, "wait_for_key", lambda: None)
+    for path in files.iterdir():
+        path.unlink()
+    handed = ["--end-file", str(files / "end.json")]
+    handed += ["--progress-file", str(files / "progress.json")] if progress else []
+    return runner.main(
+        ["assign", "--line", ASSIGN_LINE, "--title", "Add The Parser", *ENABLED, "--result-file", str(tmp_path / "r.json"), *handed]
+    )
+
+
+@pytest.mark.parametrize(
+    "output, outcome",
+    [
+        ('Task assignment: {"title": "Add The Parser", "harness": "claude", "model": "opus", "effort": "high"}\n', "finished"),
+        ("I could not decide.\n", "stopped"),
+    ],
+)
+def test_an_assign_run_names_no_line_and_writes_no_progress_file(runner, monkeypatch, tmp_path, files, capsys, output, outcome):
+    status = run_assign(runner, monkeypatch, tmp_path, files, output)
+    with_it = capsys.readouterr().out
+    assert status == (0 if outcome == "finished" else 1)
+    assert read_json(files / "end.json") == {"outcome": outcome, "line": None, "total": None, "skill": None, "ended_on": None}
+    assert [path.name for path in files.iterdir()] == ["end.json"]
+    run_assign(runner, monkeypatch, tmp_path, files, output, progress=False)
+    assert capsys.readouterr().out == with_it
+    assert list(read_json(files / "end.json")) == TODAYS_FIELDS
+
+
+def test_a_refused_run_handed_the_option_names_no_line(runner, files, capsys):
+    status = runner.main(
+        ["loop", "--mission", MISSION, "--default", "claude", "", "high", "--end-file", str(files / "end.json"), "--progress-file", str(files / "progress.json")]
+    )
+    assert status == 1
+    assert capsys.readouterr().err.startswith("Error: ")
+    assert read_json(files / "end.json") == {"outcome": "stopped", "line": None, "total": None, "skill": None, "ended_on": None}
+
+
+# The help and the docstring.
+
+
+@pytest.mark.parametrize("command", ["chain", "loop", "assign"])
+def test_every_command_s_help_lists_the_progress_file(runner, capsys, command):
+    with pytest.raises(SystemExit):
+        runner.main([command, "--help"])
+    assert "--progress-file FILE" in capsys.readouterr().out
+
+
+def test_the_module_docstring_gives_the_option_in_every_usage_line_and_both_forms(runner):
+    doc = runner.__doc__
+    for command in ("chain", "loop", "assign"):
+        usage = next(line for line in doc.splitlines() if line.strip().startswith(f"runner.py {command} "))
+        assert "[--progress-file FILE]" in usage
+    assert '"skill": SKILL or null, "ended_on": TEXT or null}' in doc
+    assert '{"line": N, "total": M, "skill": SKILL or null}' in doc

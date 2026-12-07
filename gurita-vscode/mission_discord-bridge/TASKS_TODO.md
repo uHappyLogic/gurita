@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report A Stopped Line And Chain Progress
-
-In `gurita-vscode/runner.py`, give every command that writes an end file one new option naming a progress file beside it, which the extension will pass only on a connected project's runs: with it the end file also holds the line a stopped run ended on, the text the terminal prints as `Run ended on: …` or as the line a stopped task's session ended on, and a chain writes the step it has reached into the progress file, whole at once, as each line starts. Without the option the runner writes today's end file and no progress file, and either way the terminal prints exactly what it prints today, since both reports serve Discord alone, which cannot show a terminal. Verified by runner tests under `gurita-vscode/runner_tests/` reading both files after finished and stopped runs with the option and pinning today's end file without it, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Report A Task Reopened For The Person
 
 Have the task run write into the progress file a connected project's run hands it that the task in flight was reopened for the person, with its title, its harness, and the line its session ended on, written whole at once when the interactive resume starts and taken back when that task ends, so Discord can say that a task waits on the person while the run still goes and its end file does not yet stand. A run handed no progress file writes nothing new, and the session file, the terminal's print, and the resume itself stay as they are. Verified by runner tests of a stopped task reopened on each of the three harnesses with and without the option, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
