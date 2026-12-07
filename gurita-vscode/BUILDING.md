@@ -9,7 +9,10 @@ listings show, links to. This file and `USAGE.md` are kept out of the package.
 
 - VS Code 1.107.0 or later (the manifest declares `engines.vscode` `^1.107.0`), or an editor
   built on VS Code 1.107.0 or later, with its `code` command on `PATH` for the command-line
-  install.
+  install. The floor is set by the global `WebSocket` the Discord bridge is written against:
+  VS Code 1.107.0 ships Electron 39.2.3 with Node 22.21.1, as its release record, the
+  `cgmanifest.json` of VS Code's `1.107.0` tag, states, and its extension host exposes
+  `WebSocket` as a global.
 - Node 22 through nvm under `$HOME/.nvm`, to build and package. Node is needed only for the
   build; the installed extension needs no Node install of its own.
 - `python3`, 3.9 or later, on `PATH`: the extension runs the bundled missions tool and its own
