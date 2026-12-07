@@ -80,5 +80,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **A question's message shows the listing, and the whole card is shown on request.** The one message per open question shows the question, the recommended alternative first with the pick's rationale, and the other alternatives' what-it-is texts, each cut with a mark only where it passes its share of the message, with a **Show full card** button beside the answer buttons. A click on that button is answered with the whole card, its advantages, drawbacks, dependencies, and applied principles included, as a reply seen only by whoever clicked, continued in follow-up replies where it passes one message's limit. Nothing more is posted into the thread.
 
+### Interactive sessions and Remote Control
+
+- **The id hook is registered on every event from the session's start to the end of a turn.** The hook is handed through the line's `--settings`, as the runner already hands a reopened task session its `Stop` hook, and is registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span. Each event runs the same command, and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writes it into the run's file. No trial by hand is made of which event first sees the variable.
+
 ## Out of Scope
 
