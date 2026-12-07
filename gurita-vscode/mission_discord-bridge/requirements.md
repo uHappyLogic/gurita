@@ -124,5 +124,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **Re-recording the media is a task of this mission.** It is ordered after every task that changes the Settings window or any other UI the media show, beside the documents following the change. It runs `scripts/capture_demo.js` as it stands and commits the four files it writes together: `demo.gif`, `sidebar-view.png`, `mission-page.png`, and `settings-window.png`. The capture shows no Discord section beyond the new anchor, and no other media is added.
 
+- **Discord's stand-in is scripted fakes of the client's transport inside the test process.** No server is built. The bridge's client takes its socket factory and its request function as parameters, the global `WebSocket` and `fetch` by default, and each test passes fakes. A fake socket delivers the Gateway messages the test scripts and records what the client sends, and a fake request function returns the HTTP replies the test scripts. `node:test`'s mock timers drive the heartbeat interval and `retry_after`, so a test covers a withheld ACK, Reconnect, Invalid Session and Resume, a 429, and a 403 or 404 without waiting, and, as in the extension's current tests, no network connection is opened.
+
 ## Out of Scope
 
