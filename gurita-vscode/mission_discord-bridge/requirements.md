@@ -94,5 +94,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The extension activates at startup in every window and goes on only where the project is connected.** `package.json` adds `onStartupFinished` beside its three present activation events, so the extension activates in every window shortly after the window has started. `activate` then checks whether this project is connected, from the token in secret storage and the values kept outside the project, and only where it is connected does it start the live read and bring up the bridge. Anywhere else it registers what it registers today and leaves the live read to wait for the side-bar view's first showing or a Gurita command's first run.
 
+- **The bridge's three settings are kept in workspace storage beside the ids.** The server id, the category name, and the list of Discord user ids that may act go into `context.workspaceState`, the storage VS Code keeps for the open workspace, under one key of the bridge's own, beside the category's and channels' ids and the six keys the extension keeps there today. VS Code keys that store by the workspace as it was opened, so the extension needs no project key of its own, and Disconnect clears the ids from that same store.
+
 ## Out of Scope
 
