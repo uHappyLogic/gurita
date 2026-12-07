@@ -82,6 +82,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **A mention names every listed user.** In each of the two waiting states, recommendations standing to be approved and a run that stopped, the mention names every Discord user id on the list of who may act, whoever started the run and wherever the state was entered from. No further value is kept for it, and no starter is remembered beside a run.
 
+- **The goal stands in a message of its own.** The bridge posts the mission's goal as a message of its own in the channel's timeline when it makes the channel, just before the pinned status message, so that the timeline beneath the status message still holds only the stage lines, and pins it beside the status message. The goal's message is edited in place when a re-read finds the goal changed, and a goal longer than one message is continued in the next, as a finished mission's summary is continued in finished-missions.
+
 ### Interactive sessions and Remote Control
 
 - **The id hook is registered on every event from the session's start to the end of a turn.** The hook is handed through the line's `--settings`, as the runner already hands a reopened task session its `Stop` hook, and is registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span. Each event runs the same command, and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writes it into the run's file. No trial by hand is made of which event first sees the variable.
