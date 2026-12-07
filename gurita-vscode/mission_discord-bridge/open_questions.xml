@@ -243,6 +243,36 @@
   </open-question>
   <open-question id="Card of an answered question">
     <question>The bridge posts each open question into a review round&apos;s thread as a card, one message with the question, its alternatives, and its answer buttons, and it redraws every message on each re-read of the missions. Once a question is answered or pruned, its block is gone from the read. What becomes of its card&apos;s message: edited to say the question was answered and how, its buttons removed, edited to a bare line that it is no longer open, or deleted from the thread?</question>
+    <alternative id="Collapsed to its outcome">
+      On the first re-read that no longer holds the question&apos;s block, its card&apos;s message is edited down to the question and one line saying how it closed: answered with an alternative, with the recommendation, or by hand, as the question&apos;s `Alternative-answer:`, `Recommendation-answer:`, or `Manual-answer:` commit names it, or dropped by a review when no answer commit names it. The alternatives and every button are removed.
+      <advantage>The thread reads as the round&apos;s record at a glance: every card still in it either can be acted on or says in one line what became of it, and an answered card is told apart from a pruned one, as the round&apos;s opening line listing the answers it recorded already does.</advantage>
+      <drawback>The live read no longer holds anything about the question, so how it closed has to be read from git history by its Short Title, a source beyond the read the draft&apos;s &quot;Discord holds no state&quot; draws every message from. The alternatives a person weighed also leave the thread.</drawback>
+    </alternative>
+    <alternative id="Full card with its outcome">
+      The card&apos;s message keeps the question and every alternative as last drawn, its buttons are removed, and a line naming how the question closed, read from its answer commit or a review&apos;s dropping it as in the collapsed form, is added at its head.
+      <advantage>The thread keeps the whole of what was weighed beside what was chosen, so a person reading a round back in Discord sees the alternatives without opening the mission&apos;s history.</advantage>
+      <drawback>It needs the same read of git history beyond the live read, and a round&apos;s thread stays as long as it was while open, closed cards as large as open ones, so the questions still waiting are harder to pick out on a phone.</drawback>
+    </alternative>
+    <alternative id="Bare no-longer-open line">
+      The card&apos;s message is edited down to the question and one line saying it is no longer open, the same for an answered and a pruned question, its alternatives and buttons removed.
+      <advantage>It is drawn from the live read alone, the question&apos;s absence being all it needs, so it holds to &quot;Discord holds no state&quot; with no second source; how a question fired from the card was answered is already posted beneath it by that run.</advantage>
+      <drawback>The card says nothing of the outcome, so a question answered at the machine or by a chain, or dropped by a review, leaves the thread with no word of what became of it apart from the round&apos;s opening line.</drawback>
+    </alternative>
+    <alternative id="Full card marked not open">
+      The card&apos;s message keeps the question and every alternative as last drawn, its buttons are removed, and a line saying it is no longer open is added, with no word of whether it was answered or pruned.
+      <advantage>It keeps what was weighed in the thread while still drawing from the live read alone, with no read of git history.</advantage>
+      <drawback>It carries both costs of the other forms: the thread stays as long as when the questions were open, and a reader still cannot tell from the card what was decided.</drawback>
+    </alternative>
+    <alternative id="Deleted from the thread">
+      The card&apos;s message is deleted on the first re-read that no longer holds the question&apos;s block, answered and pruned alike, so a round&apos;s thread holds cards only for the questions still open.
+      <advantage>What stands in the thread is exactly what can still be acted on, mirroring the mission page&apos;s Open questions pane, and nothing beyond the live read is needed.</advantage>
+      <drawback>A run fired from the card reports beneath it, so deleting the card strands those messages with no question above them, and the thread loses every trace of the question except the round&apos;s opening line. A deletion also cannot be undone if the question returns to the read, such as after a branch switch or a reset, when the card is posted afresh at the thread&apos;s end.</drawback>
+    </alternative>
+    <alternative id="Answered kept, pruned deleted">
+      A card whose question was answered is edited to its outcome, collapsed to the question and the line naming how it was answered, its buttons removed, while a card whose question a review dropped, with no answer commit naming it, is deleted.
+      <advantage>The thread keeps a record of every decision the round made and nothing of the questions that turned out not to need one, so it reads as the round&apos;s decisions alone.</advantage>
+      <drawback>It needs the git-history read to tell answered from pruned, and a pruned card&apos;s deletion strands any discussion run reported beneath it and cannot be undone if the question returns to the read.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Elapsed time in Discord">
     <question>On the mission page a run&apos;s clock and the timer of the task in flight tick by themselves. In Discord a run&apos;s message shows its elapsed time and a task&apos;s message its timer, and a message changes only when the bridge edits it, under Discord&apos;s rate limits. How does that time advance: by Discord&apos;s own relative timestamp, written once and drawn live by each client, by an edit at a fixed interval, or only at the edits the bridge makes anyway as a line or a task passes?</question>
