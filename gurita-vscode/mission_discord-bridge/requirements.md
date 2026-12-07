@@ -104,5 +104,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The bridge's three settings are kept in workspace storage beside the ids.** The server id, the category name, and the list of Discord user ids that may act go into `context.workspaceState`, the storage VS Code keeps for the open workspace, under one key of the bridge's own, beside the category's and channels' ids and the six keys the extension keeps there today. VS Code keys that store by the workspace as it was opened, so the extension needs no project key of its own, and Disconnect clears the ids from that same store.
 
+### Runs and the runner's reports
+
+- **A no-mission run is handed an end file only on a connected project.** A run started for no mission is handed `--end-file` only when its project is connected to Discord at the run's start, whether the click came from the `new-mission` channel or from the machine, and the bridge reports the end when the file stands. A project not connected starts such runs exactly as today, with no end file, ending at the terminal's close. At the machine, the extension's own handling of such a run stays on the terminal's close in either case.
+
 ## Out of Scope
 
