@@ -1,17 +1,28 @@
-"""Remote Control on a chain's interactive lines: with `--remote-control NAME FILE`, which the extension
-hands only on the runs of a project connected to Discord, the runner adds `--remote-control NAME` and a
+"""Remote Control on a chain's interactive lines and on the task run's reopened sessions: with
+`--remote-control NAME FILE`, which the extension hands only on the runs of a project connected to
+Discord, `chain` adds `--remote-control NAME` and a
 `--settings` JSON carrying the id hook right after the command of every interactive line whose command
 is `claude`, the hook registered on every event from the session's start to the end of a turn, each
 running the one command that writes `CLAUDE_CODE_BRIDGE_SESSION_ID`, the first time an event finds it
 set, into FILE. Every other line, the step markers, and a script composed with no such option stand
-exactly as before.
+exactly as before. `loop` handed the same option adds `--remote-control NAME` to the `claude
+--resume` line it builds for a Claude Code task session reopened for the person, and the id hook to
+that line's one `--settings` JSON beside the `Stop` hook marking a turn's end, and removes FILE once
+that session has ended; the Antigravity and Codex resume lines, and every resume line with no such
+option, stand exactly as before.
 
 The composed script is pinned through `compose_script` with and without the input. The id hook's
 command is run as a session's hooks would run it, by `/bin/sh`, with the variable set and unset. One
 chain runs for real through `runner.main`, `SHELL` unset so its session shell is `/bin/sh`, its
 interactive line's `claude` a stand-in placed first on `PATH` that records the arguments it was
 started with, so the hook's JSON is read back as the CLI would be handed it, after the composed
-script's quoting, and its command run from there."""
+script's quoting, and its command run from there. The resume line is pinned through `resume_line` on
+each harness with and without the input, and the task run is driven through `runner.main` in the
+git project `test_runner_resume.py` sets up, its headless sessions stubbed as there and the
+reopened session's process a stand-in that, at the person's one turn, runs by `/bin/sh` every hook
+command its line's `--settings` JSON registers on `SessionStart` and then on `Stop`, with
+`CLAUDE_CODE_BRIDGE_SESSION_ID` set as a Remote Control session's hooks hold it, so both the id
+written and the turn marker are read back from what the hooks themselves wrote."""
 
 import json
 import os
@@ -21,6 +32,23 @@ import subprocess
 import sys
 
 import pytest
+
+from test_runner_resume import (  # noqa: F401  (fixtures the task run's tests use)
+    MISSION,
+    RESUME_LINES,
+    TURN_END_SETTINGS,
+    Headless,
+    chosen_ids,
+    complete,
+    default,
+    project,
+    started,
+    stopped,
+)
+
+# Every process the reopened session's stand-in starts, the hooks' `/bin/sh`, is started through the
+# real `Popen`, which the project fixture refuses for anything but git.
+REAL_POPEN = subprocess.Popen
 
 NAME = "gurita mission_sample"
 CLAUDE_LINE = (
@@ -218,15 +246,22 @@ def test_chain_s_help_lists_the_option(runner, capsys):
     assert "--remote-control NAME FILE" in out
 
 
-@pytest.mark.parametrize("command", ["loop", "assign"])
-def test_no_other_command_takes_the_option_yet(runner, capsys, command):
+def test_loop_s_help_lists_the_option(runner, capsys):
     with pytest.raises(SystemExit):
-        runner.main([command, "--help"])
+        runner.main(["loop", "--help"])
+    out = capsys.readouterr().out
+    assert "--remote-control NAME FILE" in out
+
+
+def test_assign_does_not_take_the_option(runner, capsys):
+    with pytest.raises(SystemExit):
+        runner.main(["assign", "--help"])
     assert "--remote-control" not in capsys.readouterr().out
 
 
-def test_the_module_docstring_gives_the_option_in_chain_s_usage_line(runner):
-    usage = next(line for line in runner.__doc__.splitlines() if line.strip().startswith("runner.py chain "))
+@pytest.mark.parametrize("command", ["chain", "loop"])
+def test_the_module_docstring_gives_the_option_in_the_usage_line_of_chain_and_loop(runner, command):
+    usage = next(line for line in runner.__doc__.splitlines() if line.strip().startswith(f"runner.py {command} "))
     assert "[--remote-control NAME FILE]" in usage
     for event in EVENTS:
         assert f"`{event}`" in runner.__doc__
@@ -243,6 +278,19 @@ def test_a_blank_name_or_file_is_refused_before_anything_runs(runner, tmp_path, 
     monkeypatch.setattr(runner, "run_chain", lambda *args: pytest.fail("the chain ran"))
     end = tmp_path / "end.json"
     status = runner.main(["chain", "--end-file", str(end), "--remote-control", *handed, "--", CLAUDE_LINE])
+    captured = capfd.readouterr()
+    assert status == 1
+    assert captured.out == ""
+    assert captured.err.startswith("Error: --remote-control needs a") and reason in captured.err
+    assert len(captured.err.splitlines()) == 1
+    assert json.loads(end.read_text(encoding="utf-8"))["outcome"] == "stopped"
+
+
+@pytest.mark.parametrize("handed, reason", [(["", "id.txt"], "session name"), ([NAME, " "], "id file")])
+def test_loop_refuses_a_blank_name_or_file_before_anything_runs(runner, tmp_path, capfd, monkeypatch, handed, reason):
+    monkeypatch.setattr(runner, "run_loop", lambda *args: pytest.fail("the task run ran"))
+    end = tmp_path / "end.json"
+    status = runner.main(["loop", "--mission", "m/", "--end-file", str(end), "--remote-control", *handed])
     captured = capfd.readouterr()
     assert status == 1
     assert captured.out == ""
@@ -318,3 +366,241 @@ def test_the_same_chain_without_the_input_hands_the_session_its_line_as_written(
         "--effort",
         "xhigh",
     ]
+
+
+# The task run's reopened session: the resume line each harness is given.
+
+TURN_MARK_COMMAND = 'echo turn >> "$GURITA_TURN_MARKER"'
+ASSIGNMENTS = {
+    "claude": ("claude", "opus", "high"),
+    "antigravity": ("antigravity", "claude-opus-5-5", "high"),
+    "codex": ("codex", "gpt-6-luna", "high"),
+}
+
+
+def assignment(runner, harness):
+    return runner.Assignment(*ASSIGNMENTS[harness], "pick")
+
+
+def test_without_the_input_the_claude_code_resume_line_is_exactly_today_s(runner):
+    line = runner.resume_line(assignment(runner, "claude"), "S-1")
+    assert line == runner.resume_line(assignment(runner, "claude"), "S-1", None, None)
+    assert line == (
+        "claude --resume S-1 --dangerously-skip-permissions --model opus --effort high"
+        f" --settings '{TURN_END_SETTINGS}'"
+    )
+    assert "--remote-control" not in line and VARIABLE not in line
+
+
+def test_with_the_input_the_claude_code_resume_line_gains_the_flag_before_its_one_settings(
+    runner, remote, id_file
+):
+    line = runner.resume_line(assignment(runner, "claude"), "S-1", remote=remote)
+    settings = runner.turn_end_settings(str(id_file))
+    assert line == (
+        "claude --resume S-1 --dangerously-skip-permissions --model opus --effort high"
+        f" --remote-control {shlex.quote(NAME)} --settings {shlex.quote(settings)}"
+    )
+    words = shlex.split(line)
+    assert words.count("--settings") == 1 and words.count("--remote-control") == 1
+    assert words[words.index("--remote-control") + 1] == NAME
+
+
+def test_the_one_settings_json_holds_the_turn_end_hook_and_the_id_hook_on_every_event(runner, remote, id_file):
+    settings = settings_of(runner, runner.resume_line(assignment(runner, "claude"), "S-1", remote=remote))
+    assert list(settings) == ["hooks"]
+    assert list(settings["hooks"]) == EVENTS
+    id_group = {"hooks": [{"type": "command", "command": runner.remote_id_command(str(id_file))}]}
+    turn_group = {"hooks": [{"type": "command", "command": TURN_MARK_COMMAND}]}
+    for event in EVENTS[:-1]:
+        assert settings["hooks"][event] == [id_group]
+    assert settings["hooks"]["Stop"] == [turn_group, id_group]
+
+
+@pytest.mark.parametrize("harness, hook_dir", [("antigravity", "/run/turn-hook"), ("codex", None)])
+def test_the_antigravity_and_codex_resume_lines_are_the_same_with_the_input(runner, remote, harness, hook_dir):
+    chosen = assignment(runner, harness)
+    line = runner.resume_line(chosen, "c-1", hook_dir, remote)
+    assert line == runner.resume_line(chosen, "c-1", hook_dir)
+    assert "--remote-control" not in line and VARIABLE not in line
+
+
+def run_hooks(settings, event, environ):
+    """Run, by /bin/sh as Claude Code runs a command hook, every hook `settings` registers on
+    `event`, in order, each in `environ`; every one must print nothing and exit 0."""
+    for group in settings["hooks"].get(event, []):
+        for hook in group["hooks"]:
+            process = REAL_POPEN(
+                ["/bin/sh", "-c", hook["command"]],
+                env=environ,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            out, err = process.communicate()
+            assert (process.returncode, out, err) == (0, b"", b"")
+
+
+def test_the_resume_line_s_stop_hooks_write_the_turn_marker_and_the_id(runner, tmp_path, remote, id_file):
+    marker = tmp_path / "turn-ends.txt"
+    settings = settings_of(runner, runner.resume_line(assignment(runner, "claude"), "S-1", remote=remote))
+    environ = dict(os.environ, GURITA_TURN_MARKER=str(marker), **{VARIABLE: "cse_resumed"})
+    run_hooks(settings, "Stop", environ)
+    assert marker.read_text(encoding="utf-8") == "turn\n"
+    assert id_file.read_text(encoding="utf-8") == "cse_resumed\n"
+
+
+def test_without_the_variable_the_stop_hooks_still_write_the_turn_marker_and_no_id(runner, tmp_path, remote, id_file):
+    marker = tmp_path / "turn-ends.txt"
+    settings = settings_of(runner, runner.resume_line(assignment(runner, "claude"), "S-1", remote=remote))
+    environ = {key: value for key, value in os.environ.items() if key != VARIABLE}
+    environ["GURITA_TURN_MARKER"] = str(marker)
+    run_hooks(settings, "Stop", environ)
+    assert marker.read_text(encoding="utf-8") == "turn\n"
+    assert not id_file.exists()
+
+
+# The task run's reopened session, run through `runner.main`.
+
+
+class RemoteSession:
+    """A stand-in for a reopened session's process. At its first wait the person takes one turn: the
+    session's hooks run as Claude Code runs them, those its line's `--settings` JSON registers on
+    `SessionStart`, then the task completed (its section out and its commit made), then those on
+    `Stop`, each in the session's environment with `CLAUDE_CODE_BRIDGE_SESSION_ID` set to
+    `remote_id`; what the marker file and the id file hold right after the turn is kept. A session
+    whose line gives it no hook is left by the person at its next wait; one the run closes exits."""
+
+    pid = 4242
+
+    def __init__(self, line, values, remote_id, id_file):
+        self.values = values
+        words = shlex.split(line)
+        self.settings = json.loads(words[words.index("--settings") + 1]) if "--settings" in words else None
+        self.remote_id = remote_id
+        self.id_file = id_file
+        self.turned = False
+        self.exited = None
+        self.marked = None
+        self.id_written = None
+        self.closed = False
+
+    def wait(self, timeout=None):
+        assert timeout is not None
+        if self.exited is not None:
+            return self.exited
+        if not self.turned:
+            self.turned = True
+            environ = dict(os.environ, **self.values, **{VARIABLE: self.remote_id})
+            if self.settings is not None:
+                run_hooks(self.settings, "SessionStart", environ)
+            complete(self.values["GURITA_TASK_TITLE"])
+            if self.settings is not None:
+                run_hooks(self.settings, "Stop", environ)
+            marker = self.values["GURITA_TURN_MARKER"]
+            self.marked = open(marker, encoding="utf-8").read() if os.path.exists(marker) else None
+            self.id_written = self.id_file.read_text(encoding="utf-8") if self.id_file.exists() else None
+            raise subprocess.TimeoutExpired("session", timeout)
+        if self.settings is None:
+            self.exited = 0
+            return self.exited
+        raise subprocess.TimeoutExpired("session", timeout)
+
+    def terminate(self):
+        self.closed = True
+        self.exited = -15
+
+    def kill(self):
+        self.exited = -9
+
+
+class Reopened:
+    """A stand-in for `start_resumed_session`: records each reopened session's line and returns a
+    `RemoteSession`, the n-th one's remote session id `cse_n`."""
+
+    def __init__(self, id_file):
+        self.id_file = id_file
+        self.lines = []
+        self.sessions = []
+
+    def __call__(self, line, values):
+        self.lines.append(line)
+        self.sessions.append(RemoteSession(line, values, f"cse_{len(self.sessions) + 1}", self.id_file))
+        return self.sessions[-1]
+
+
+@pytest.fixture
+def reopened(runner, monkeypatch, tmp_path):
+    ids = tmp_path / "ids"
+    ids.mkdir()
+    stand_in = Reopened(ids / "remote-id.txt")
+    monkeypatch.setattr(runner, "start_resumed_session", stand_in)
+    return stand_in
+
+
+def run_task_run(runner, capsys, monkeypatch, harness, extra=()):
+    headless = Headless(runner, [stopped(), stopped()])
+    monkeypatch.setattr(runner, "run_task_session", headless)
+    status = runner.main(["loop", "--mission", MISSION, *default(harness), *extra])
+    return status, capsys.readouterr().out
+
+
+def test_a_task_reopened_on_claude_code_runs_for_remote_control_and_its_hooks_write_the_id_and_the_marker(
+    runner, capsys, monkeypatch, started, reopened
+):
+    started("Add the Parser")
+    id_file = reopened.id_file
+    status, out = run_task_run(runner, capsys, monkeypatch, "claude", ["--remote-control", NAME, str(id_file)])
+    assert status == 0, out
+    (line,) = reopened.lines
+    settings = runner.turn_end_settings(str(id_file))
+    assert line == (
+        "claude --resume session-1 --dangerously-skip-permissions --model opus --effort high"
+        f" --remote-control {shlex.quote(NAME)} --settings {shlex.quote(settings)}"
+    )
+    (session,) = reopened.sessions
+    assert session.id_written == "cse_1\n"
+    assert session.marked == "turn\n", "the turn-end marker is still written"
+    assert session.closed, "the run closed the session at the end of the turn that completed the task"
+    assert "Task completed by the commit: Task-completion: Add the Parser" in out
+    assert not id_file.exists(), "the id file is removed once the session has ended"
+
+
+def test_each_task_reopened_in_one_run_writes_its_own_session_s_id(runner, capsys, monkeypatch, started, reopened):
+    started("Add the Parser", "Write the README")
+    id_file = reopened.id_file
+    status, out = run_task_run(runner, capsys, monkeypatch, "claude", ["--remote-control", NAME, str(id_file)])
+    assert status == 0, out
+    assert [session.id_written for session in reopened.sessions] == ["cse_1\n", "cse_2\n"]
+    assert [session.marked for session in reopened.sessions] == ["turn\n", "turn\n"]
+    assert not id_file.exists()
+
+
+def test_without_the_input_the_reopened_claude_code_session_is_reopened_as_today(
+    runner, capsys, monkeypatch, started, reopened
+):
+    started("Add the Parser")
+    status, out = run_task_run(runner, capsys, monkeypatch, "claude")
+    assert status == 0, out
+    assert reopened.lines == [RESUME_LINES["claude"]]
+    (session,) = reopened.sessions
+    assert session.marked == "turn\n"
+    assert session.id_written is None
+
+
+@pytest.mark.parametrize("harness", ["antigravity", "codex"])
+def test_a_task_reopened_on_antigravity_or_codex_is_reopened_as_today_with_the_input(
+    runner, capsys, monkeypatch, started, reopened, harness
+):
+    started("Add the Parser")
+    id_file = reopened.id_file
+    status, out = run_task_run(runner, capsys, monkeypatch, harness, ["--remote-control", NAME, str(id_file)])
+    assert status == 0, out
+    (line,) = reopened.lines
+    assert "--remote-control" not in line and VARIABLE not in line
+    if harness == "codex":
+        assert line == RESUME_LINES["codex"]
+    else:
+        assert line.startswith("agy --conversation conversation-1 --dangerously-skip-permissions") and " --add-dir " in line
+    assert reopened.sessions[0].id_written is None
+    assert not id_file.exists()

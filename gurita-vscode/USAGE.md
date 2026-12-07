@@ -2499,6 +2499,10 @@ agy --conversation <id> --dangerously-skip-permissions --model <model> --effort 
 codex resume <thread_id> --dangerously-bypass-approvals-and-sandbox -m <model> -c model_reasoning_effort=<effort> -c '<notify program>'
 ```
 
+On a run handed `--remote-control`, the Claude Code line also carries the Remote Control flag and
+the hook reporting the remote session's id, as Remote Control on interactive lines below describes;
+the other two lines stay as shown.
+
 Its environment holds the task's record with `GURITA_RESUME` set to `person`, a headless retry
 before it included, so every commit you make there records the resume as yours, and
 `GURITA_TURN_MARKER`, naming a marker file in a
@@ -2787,17 +2791,18 @@ session file, the reopened session's line, and the terminal's print are the same
 
 ### Remote Control on interactive lines
 
-The `chain` command also takes the option `--remote-control NAME FILE`, through which an interactive
-Claude Code session of the chain is started for Claude Code's Remote Control, so it can be reached
-over the network, under the session name NAME, and reports the remote session's id into FILE. Like
-the progress file, the option is meant only for the runs of a project connected to Discord; the
-extension hands it to none of the runs it starts today. No recipe line carries the flag, and no
-shipped, project, or stored variant is edited for it: the runner adds it as it composes the chain's
-script.
+The `chain` and `loop` commands also take the option `--remote-control NAME FILE`, through which an
+interactive Claude Code session of the run, a chain's interactive line or a task session reopened
+for you, is started for Claude Code's Remote Control, so it can be reached over the network, under
+the session name NAME, and reports the remote session's id into FILE. Like the progress file, the
+option is meant only for the runs of a project connected to Discord; the extension hands it to none
+of the runs it starts today. No recipe line carries the flag, and no shipped, project, or stored
+variant is edited for it: the runner adds it as it composes the chain's script and as it builds a
+reopened task session's line.
 
-With the option, every interactive line whose command, its first word, is `claude` runs with two
-things added right after that word, `--remote-control NAME` and a `--settings` JSON that hands that
-one session a hook, nothing in your Claude Code configuration changing:
+In a chain handed the option, every interactive line whose command, its first word, is `claude`
+runs with two things added right after that word, `--remote-control NAME` and a `--settings` JSON
+that hands that one session a hook, nothing in your Claude Code configuration changing:
 
 ```
 claude --remote-control 'gurita mission_alpha' --settings '{"hooks":{"SessionStart":[...],...}}' "/gurita:discuss-open-question --mission pkg/mission_alpha/ ..." --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
@@ -2811,12 +2816,28 @@ runs the same command. While the session is connected to Remote Control, Claude 
 its value, one line, into FILE, whole at once, a file named after FILE written beside it and renamed
 over it; no later event rewrites it. Which event first sees the variable is left to the session. The
 command prints nothing, a FILE that cannot be written is passed over, and it always exits 0, so it
-never holds up or changes the session. The runner neither makes nor removes FILE, and a blank NAME or
+never holds up or changes the session. A chain neither makes nor removes FILE, and a blank NAME or
 FILE is refused before anything runs.
 
 A headless line, a shell step, and an interactive line on another harness, such as `agy -i` or
 `codex`, stand as written either way, and each step marker still shows the line as the recipe wrote
 it, without the added words. Without the option every line runs exactly as written.
+
+In the task run, the same option changes only the line that reopens a stopped Claude Code task
+session for you, as The task run above describes it: `--remote-control NAME` is added before the
+line's `--settings`, and that line's one JSON carries the same id hook, on the same events, beside
+the `Stop` hook that marks a turn's end, `Stop` running the turn-end hook first and the id hook
+after it, so the run still sees each turn end and closes the session as before:
+
+```
+claude --resume <uuid> --dangerously-skip-permissions --model <model> --effort <effort> --remote-control 'gurita mission_alpha' --settings '{"hooks":{"SessionStart":[...],...,"Stop":[<turn-end hook>,<id hook>]}}'
+```
+
+Once that session has ended, whether the run closed it or you left it, the run removes FILE, so FILE
+names only a session still open and the id of the next task reopened for you in the same run is
+written afresh. A task reopened on Antigravity or Codex is reopened exactly as without the option,
+every headless session and its retry are the same either way, and without the option the `claude
+--resume` line is exactly the one shown under The task run.
 
 ## Sending an action to Claude Desktop
 

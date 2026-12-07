@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Remote Control To Reopened Task Sessions
-
-Give the `loop` command the same input as the chain's and, when it is handed, add `--remote-control NAME` and the id hook to the `claude --resume` line the runner builds for a stopped task's reopened session, in that line's one `--settings` JSON beside the `Stop` hook marking a turn's end, so a task that goes to the person on Claude Code can be reached over the network. A task reopened on Antigravity or Codex is reopened as today, and handed nothing the runner builds the line exactly as it does today. Verified by runner tests pinning the resume line of each harness with and without the input and the id the hook's command writes, the turn-end marker still written, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## End An Interactive Chain Line On Request
 
 Give `chain` an end-session request file, handed as `--pause-file` is handed to the task run: while the session shell runs the runner polls for that file, and on finding it sends SIGTERM to the interactive line's process group, the terminal's foreground group under the `-i` shell's job control, then SIGKILL five seconds later, as it closes a stopped task's reopened session. The shell goes on to its end mark and the run is reported finished, as a leave at the machine is, nothing is typed into the run's terminal, and a run handed no such file polls for nothing. Verified by runner tests ending a stand-in interactive line through the file, one that ignores SIGTERM among them, and pinning the finished end file, with both pytest runs passing and `gurita-vscode/USAGE.md` following.

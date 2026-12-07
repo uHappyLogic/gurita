@@ -7,7 +7,7 @@ Stdlib only, Python 3.9 or later, shipped in the extension's package beside its 
 directory and runnable by hand outside the editor.
 
     runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--close-when-finished]
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--progress-file FILE] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -391,13 +391,13 @@ nothing the terminal shows, the run going on. Auto-assign's check writes nothing
 composed script is the same; with it or without it the terminal shows exactly the same, and the
 session file and the reopened session's line and environment are the same.
 
-`--remote-control NAME FILE`, which `chain` takes and the extension hands only on the runs of a
-project connected to Discord, hands the name a chain's interactive Claude Code sessions are started
-under for Remote Control and the id file their hook writes the remote session's id into, FILE taken
-as an absolute path from where the runner was started; a blank NAME or FILE is refused with one
-`Error:` line before anything runs. As the runner composes the chain's script it adds, to every
-interactive line whose command, its first word, is `claude`, right after that word, the Remote
-Control flag and a `--settings` JSON carrying the id hook, for that one session alone:
+`--remote-control NAME FILE`, which `chain` and `loop` take and the extension hands only on the runs
+of a project connected to Discord, hands the name a run's interactive Claude Code sessions are
+started under for Remote Control and the id file their hook writes the remote session's id into,
+FILE taken as an absolute path from where the runner was started; a blank NAME or FILE is refused
+with one `Error:` line before anything runs. As the runner composes the chain's script it adds, to
+every interactive line whose command, its first word, is `claude`, right after that word, the
+Remote Control flag and a `--settings` JSON carrying the id hook, for that one session alone:
 
     claude --remote-control NAME --settings JSON "/gurita:..." ... # interactive
 
@@ -409,11 +409,25 @@ in their environment while it is connected to Remote Control: when that variable
 does not stand, the command writes its value, one line, into FILE whole at once, a file named after
 FILE and the shell's process id written beside it and renamed over it, so the first event to find
 the variable set writes the id and no later one rewrites it; it prints nothing, discards a failure
-to write, and always exits 0. Which event first sees the variable is left to the session. The
-runner neither makes nor removes FILE. A headless line, a shell step, and an interactive line on
+to write, and always exits 0. Which event first sees the variable is left to the session. A
+chain neither makes nor removes FILE. A headless line, a shell step, and an interactive line on
 another harness (`agy`, `codex`, or any first word but `claude`) stand as written, the step marker
 shows every line as the recipe wrote it, and with no `--remote-control` the composed script is
 exactly the same as before the option was.
+
+`loop` handed the option adds the same words to the `claude --resume` line it builds for a Claude
+Code task session reopened for the person: `--remote-control NAME` before the line's `--settings`,
+whose one JSON then carries the id hook on those same events beside the `Stop` hook marking a
+turn's end, `Stop` holding the turn-end hook's group first and the id hook's after it, so the turn
+marker is still written as before:
+
+    claude --resume ID --dangerously-skip-permissions --model MODEL --effort EFFORT --remote-control NAME --settings JSON
+
+Once that session has ended, whether the run closed it or the person left it, the run removes FILE,
+so FILE names only a session still open and the next reopened session's id is written afresh; one
+that was never written or cannot be removed changes nothing the terminal shows. The Antigravity and
+Codex resume lines and every headless session, its retry included, are the same with the option
+or without it, and with no `--remote-control` the `claude --resume` line is exactly as before.
 """
 
 import argparse
@@ -843,14 +857,18 @@ def remote_id_command(id_file: str) -> str:
     )
 
 
+def remote_id_hooks(id_file: str) -> Dict[str, List[Dict[str, object]]]:
+    """The id hook as a `--settings` JSON's `hooks` object holds it: on each event of
+    `REMOTE_ID_EVENTS`, in that order, one group of one hook running `remote_id_command`."""
+    hook = {"type": "command", "command": remote_id_command(id_file)}
+    return {event: [{"hooks": [hook]}] for event in REMOTE_ID_EVENTS}
+
+
 def remote_id_settings(id_file: str) -> str:
     """The `--settings` JSON an interactive Claude Code line is given on a connected project's run,
     for that one session alone, so nothing in the person's configuration changes: on each event of
     `REMOTE_ID_EVENTS` one hook running `remote_id_command`."""
-    hook = {"type": "command", "command": remote_id_command(id_file)}
-    return json.dumps(
-        {"hooks": {event: [{"hooks": [hook]}] for event in REMOTE_ID_EVENTS}}, separators=(",", ":")
-    )
+    return json.dumps({"hooks": remote_id_hooks(id_file)}, separators=(",", ":"))
 
 
 def with_remote_control(line: str, remote: Optional[RemoteControl]) -> str:
@@ -1906,12 +1924,18 @@ def retry_task(
     return TaskEnd(retry_report(left, read), completed, session_id, left.interrupted, on_fixed_line)
 
 
-def turn_end_settings() -> str:
+def turn_end_settings(id_file: Optional[str] = None) -> str:
     """The `--settings` JSON a Claude Code resume line carries, for that one session alone, so
     nothing in the person's configuration changes: one `Stop` hook, run at the end of each turn,
-    whose command only appends a line to the marker file."""
-    hook = {"type": "command", "command": TURN_MARK_COMMAND}
-    return json.dumps({"hooks": {"Stop": [{"hooks": [hook]}]}}, separators=(",", ":"))
+    whose command only appends a line to the marker file. Given `id_file`, on a connected project's
+    run, the same JSON also carries the id hook (see `remote_id_hooks`), its `Stop` holding the
+    turn-end hook's group first and the id hook's group after it."""
+    turn_end = {"hooks": [{"type": "command", "command": TURN_MARK_COMMAND}]}
+    if id_file is None:
+        return json.dumps({"hooks": {"Stop": [turn_end]}}, separators=(",", ":"))
+    hooks = remote_id_hooks(id_file)
+    hooks["Stop"] = [turn_end, *hooks["Stop"]]
+    return json.dumps({"hooks": hooks}, separators=(",", ":"))
 
 
 def turn_end_hooks() -> str:
@@ -1944,7 +1968,9 @@ def turn_end_notify() -> str:
     return "notify=" + json.dumps(program, separators=(",", ":"))
 
 
-def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = None) -> str:
+def resume_line(
+    chosen: Assignment, session_id: str, hook_dir: Optional[str] = None, remote: Optional[RemoteControl] = None
+) -> str:
     """The interactive line that reopens a task's session by its id, under the task's model and
     effort so the record its commits carry stays true and with the permission flag its headless
     line carries, every value shell-quoted: `claude --resume ID --dangerously-skip-permissions
@@ -1953,7 +1979,10 @@ def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = N
     EFFORT --add-dir DIR`, its `--add-dir` adding `hook_dir`, the directory whose hooks file carries
     the session's end-of-turn hook, or `codex resume ID --dangerously-bypass-approvals-and-sandbox
     -m MODEL -c model_reasoning_effort=EFFORT -c NOTIFY`, its second `-c` setting the session's
-    end-of-turn `notify` program, with no `--dangerously-bypass-hook-trust`."""
+    end-of-turn `notify` program, with no `--dangerously-bypass-hook-trust`. With `remote`, on a
+    connected project's run, the Claude Code line carries `--remote-control NAME` before its
+    `--settings`, whose one JSON then holds the id hook beside the end-of-turn hook
+    (`turn_end_settings`); the Antigravity and Codex lines are the same with it or without it."""
     head = (
         f"{RESUME_LINE_HEADS[chosen.harness]} {shlex.quote(session_id)}"
         f" {RESUME_BYPASS_FLAGS[chosen.harness]}"
@@ -1964,7 +1993,12 @@ def resume_line(chosen: Assignment, session_id: str, hook_dir: Optional[str] = N
         return f"{head} -m {model} -c {effort} -c {shlex.quote(turn_end_notify())}"
     line = f"{head} --model {model} --effort {shlex.quote(chosen.effort)}"
     if chosen.harness == CLAUDE:
-        return f"{line} --settings {shlex.quote(turn_end_settings())}"
+        if remote is None:
+            return f"{line} --settings {shlex.quote(turn_end_settings())}"
+        return (
+            f"{line} {REMOTE_CONTROL_FLAG} {shlex.quote(remote.name)}"
+            f" --settings {shlex.quote(turn_end_settings(remote.id_file))}"
+        )
     if hook_dir is None:
         raise ValueError("an Antigravity resume line needs the directory its hook is read from")
     return f"{line} --add-dir {shlex.quote(hook_dir)}"
@@ -2078,7 +2112,13 @@ def watch_resumed_session(
 
 
 def resume_task(
-    mission: str, title: str, chosen: Assignment, session_id: str, started: int, completed: Callable[[], bool]
+    mission: str,
+    title: str,
+    chosen: Assignment,
+    session_id: str,
+    started: int,
+    completed: Callable[[], bool],
+    remote: Optional[RemoteControl] = None,
 ) -> ResumeEnd:
     """Reopen a stopped task's session for the person, in a run directory of its own outside the
     project that is removed once the session has ended, its environment holding the task's record,
@@ -2087,7 +2127,10 @@ def resume_task(
     read from the directory written for it there; wait on it to the end of each turn, a Codex
     session's turn ending only at a line naming `session_id`, the thread it was resumed by, closing
     it at the end of the turn after which `completed` reads the task as completed, and otherwise
-    until its process has exited."""
+    until its process has exited. With `remote`, on a connected project's run, a Claude Code session
+    is reopened for Remote Control (see `resume_line`), and once it has ended the id file is
+    removed, so it names only a session still open and the next reopened session's id is written
+    afresh."""
     values = session_values(mission, title, chosen, started)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
@@ -2096,10 +2139,21 @@ def resume_task(
     thread_id = session_id if chosen.harness == CODEX else None
     try:
         hook_dir = write_turn_hook(run_dir) if chosen.harness == ANTIGRAVITY else None
-        process = start_resumed_session(resume_line(chosen, session_id, hook_dir), values)
+        process = start_resumed_session(resume_line(chosen, session_id, hook_dir, remote), values)
         return watch_resumed_session(process, marker, completed, thread_id)
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
+        if remote is not None and chosen.harness == CLAUDE:
+            take_back_id_file(remote.id_file)
+
+
+def take_back_id_file(id_file: str) -> None:
+    """Remove the id file a reopened Claude Code session's id hook wrote, once that session has
+    ended; one that was never written, or cannot be removed, changes nothing the terminal shows."""
+    try:
+        os.remove(id_file)
+    except OSError:
+        pass
 
 
 def git_output(arguments: List[str]) -> Optional[str]:
@@ -2319,13 +2373,15 @@ def carry_out_task(
     sessions: SessionFile,
     prints: KeptPrints,
     progress_file: Optional[str] = None,
+    remote: Optional[RemoteControl] = None,
 ) -> Optional[TaskStop]:
     """Carry one reached task to its end for the run, its headless session, its one headless retry,
     and its interactive resume, every session holding `started`, the moment the run reached it, and
     the task judged against `reached`, the HEAD recorded then; how the task stopped the run, None
     when the task completed. With `progress_file`, the file stands, naming the task, its harness, and
     the line its session ended on, from the moment its session is reopened for the person until the
-    task ends."""
+    task ends. With `remote` a Claude Code session reopened for the person is reopened for Remote
+    Control too (see `resume_task`)."""
     end = run_task(mission, title, chosen, started, fixed, sessions, prints)
     say(end.printed)
     if not end.completed and end.session_id is None:
@@ -2350,7 +2406,7 @@ def carry_out_task(
     completed_now = partial(completion_committed, reached, title)
     write_reopened(progress_file, title, chosen.harness, end.ended_on)
     try:
-        resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now)
+        resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now, remote)
         say(resumed_report(chosen, end.session_id, resumed))
         if not resumed.closed and not completed_now():
             ending = [
@@ -2375,12 +2431,15 @@ def run_loop(
     print_dir: Optional[str] = None,
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
+    remote: Optional[RemoteControl] = None,
 ) -> int:
     """Run the mission's remaining tasks one session each and report how the run ended. With
     `progress_file` the end file holds, beside its four fields, the line the task that stopped the
     run had its last headless session end on, None for any other end, and the progress file stands
     while a stopped task's session is reopened for the person (see `carry_out_task`); the terminal
-    is shown the same either way."""
+    is shown the same either way. With `remote` each Claude Code session reopened for the person
+    runs for Remote Control under its name, with the hook writing the remote session's id into its
+    file (see `resume_task`); every headless session is the same either way."""
     run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
@@ -2414,7 +2473,9 @@ def run_loop(
         started = whole_seconds(wall_clock())
         reached = current_head()
         say(["", f"Task: {title}", started_line(started), describe_assignment(chosen)])
-        stopped = carry_out_task(mission, title, chosen, started, reached, fixed, sessions, prints, progress_file)
+        stopped = carry_out_task(
+            mission, title, chosen, started, reached, fixed, sessions, prints, progress_file, remote
+        )
         say([took_line(started)])
         if stopped is not None:
             ending, ended_on = stopped
@@ -2728,6 +2789,17 @@ def add_progress_file(parser: argparse.ArgumentParser, written: str) -> None:
     )
 
 
+def add_remote_control(parser: argparse.ArgumentParser, added: str, unchanged: str) -> None:
+    parser.add_argument(
+        "--remote-control",
+        nargs=2,
+        metavar=("NAME", "FILE"),
+        help=f"handed only on a connected project's runs: {added}, the hook run on "
+        f"{', '.join(REMOTE_ID_EVENTS)}, the first event to find {BRIDGE_SESSION_VARIABLE} set "
+        f"writing it into FILE; {unchanged}",
+    )
+
+
 def add_close_when_finished(parser: argparse.ArgumentParser, ended: str) -> None:
     parser.add_argument(
         "--close-when-finished",
@@ -2766,14 +2838,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_end_file(chain)
     add_progress_file(chain, "FILE is written whole at once as each line starts, holding its line, total, and skill")
-    chain.add_argument(
-        "--remote-control",
-        nargs=2,
-        metavar=("NAME", "FILE"),
-        help="handed only on a connected project's runs: add --remote-control NAME and a --settings "
-        "hook right after the command of every interactive line whose command is claude, the hook "
-        f"run on {', '.join(REMOTE_ID_EVENTS)}, the first event to find {BRIDGE_SESSION_VARIABLE} "
-        "set writing it into FILE; every other line, and the step markers, stand as written",
+    add_remote_control(
+        chain,
+        "add --remote-control NAME and a --settings hook right after the command of every "
+        "interactive line whose command is claude",
+        "every other line, and the step markers, stand as written",
     )
     chain.add_argument("lines", nargs="+", metavar="LINE")
     check = commands.add_parser(
@@ -2914,6 +2983,14 @@ def build_parser() -> argparse.ArgumentParser:
         "FILE is written whole at once as a stopped task's session is reopened for the person, holding "
         "its title, harness, and ended_on, and removed when that task ends",
     )
+    add_remote_control(
+        loop,
+        "add --remote-control NAME to the claude --resume line of a Claude Code task session "
+        "reopened for the person, and the id hook to that line's one --settings JSON beside its "
+        "end-of-turn Stop hook",
+        "FILE is removed once that session has ended, and the Antigravity and Codex resume lines "
+        "and every headless line stand as they do without the option",
+    )
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",
@@ -2999,6 +3076,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.print_dir,
                 args.end_file,
                 args.progress_file,
+                read_remote_control(args.remote_control),
             )
         if args.command == "assign":
             return run_assign(
