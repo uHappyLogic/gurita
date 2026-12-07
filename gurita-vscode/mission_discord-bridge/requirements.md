@@ -110,5 +110,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Four finished missions 
 
 - **The runner's two new reports are written only on a connected project's runs and serve Discord alone.** The runner writes the line a stopped run ended on into the end file, and the step a chain has reached into a progress file beside it, only on a connected project's runs, when the extension passes it the new argument or mode. Otherwise it writes today's end file and no progress file. The mission page reads neither on any project: the status area and the last run's report stay as they are, and the terminal prints exactly what it prints today.
 
+### Channels and refused requests
+
+- **The bridge repairs what a refused request shows gone and notifies of the rest.** When a post or an edit is refused between clicks, the bridge recreates by itself what is gone, messages, threads, and mission and standing channels, but never the category. For what it cannot repair, a withdrawn permission, the bot removed from the server, a deleted category, or a repair that is itself refused, it shows one VS Code notification per fault, which names the fault and opens the Settings window's Discord section, where the check and Set up Discord stand. The mission page's notices stay those of what would stop a run.
+
 ## Out of Scope
 
