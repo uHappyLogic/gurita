@@ -1,6 +1,6 @@
 ## Purpose
 
-This node is for maintainers of `ideas/`, the design drafts that precede any mission, versioned so that they can be revised in the open. Two drafts stand here. `benchmark.md` designs a benchmark that is a separate project, taking Gurita as an input and measuring it across scenarios, each a way of delivering one project paired with one model strategy. `kepala.md` drafts the name of an orchestrator that would run the plugin's missions, Kepala, the head of the octopus whose arms are Gurita, together with a potential outline of its work. A draft is neither a mission nor a decision: nothing in the plugin reads it, no skill or tool writes it, and nothing in it binds work until a mission's recorded decisions take it up.
+This node is for maintainers of `ideas/`, the design drafts that precede any mission, versioned so that they can be revised in the open. Three drafts stand here. `benchmark.md` designs a benchmark that is a separate project, taking Gurita as an input and measuring it across scenarios, each a way of delivering one project paired with one model strategy. `kepala.md` drafts the name of an orchestrator that would run the plugin's missions, Kepala, the head of the octopus whose arms are Gurita, together with a potential outline of its work. `discord.md` drafts a bridge between the VS Code extension and a Discord server, through which the extension reports its missions and runs and a person away from the machine fires a mission page's actions and opens an interactive session over the network. A draft is neither a mission nor a decision: nothing in the plugin reads it, no skill or tool writes it, and nothing in it binds work until a mission's recorded decisions take it up.
 
 ## Rules
 
@@ -12,4 +12,5 @@ This node is for maintainers of `ideas/`, the design drafts that precede any mis
 ## Pointers
 
 - → `ideas/benchmark.md` — The benchmark design: scenarios, the operator standing in for the stakeholder, scoring, and the two phases. Read it before any work on measuring the plugin.
+- → `ideas/discord.md` — The Discord bridge: how each kind of run is reported and started from Discord, and Remote Control for interactive sessions. Read it before any work on reaching the extension from outside the machine.
 - → `ideas/kepala.md` — The orchestrator's name, what was checked and rejected, and a potential outline of its work. Read it before any work on running missions above the plugin.
