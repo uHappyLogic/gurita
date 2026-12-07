@@ -355,7 +355,7 @@ report, or, for a refusal, beneath its `Error:` line. With no `--end-file` nothi
 
 `--progress-file FILE`, which each of the three commands takes and the extension hands only on the
 runs of a project connected to Discord, hands the path of a progress file beside the end file, and
-with it the runner reports two things the terminal alone shows otherwise. The end file holds a fifth
+with it the runner reports three things the terminal alone shows otherwise. The end file holds a fifth
 field, `ended_on`, the line a stopped run ended on, as the terminal prints it:
 
     {"outcome": OUTCOME, "line": N or null, "total": M or null, "skill": SKILL or null, "ended_on": TEXT or null}
@@ -376,9 +376,20 @@ JSON object, UTF-8 and on one line, of the step the chain has reached:
 `line` is the number of the line starting, `total` the number of the chain's lines, and `skill` the
 skill that line invokes, read as the end file reads it, or null. FILE is left as the last line to
 start wrote it, and one that cannot be written changes nothing the terminal shows, the chain going
-on. The task run and auto-assign's check write nothing into FILE. With no `--progress-file` the end
-file holds its four fields alone, no progress file is written, and the composed script is the same;
-with it or without it the terminal shows exactly the same.
+on. And the task run writes FILE as it reopens a stopped task's session for the person, whole at
+once in the same way, holding one JSON object, UTF-8 and on one line, of the task waiting on the
+person:
+
+    {"title": TITLE, "harness": HARNESS, "ended_on": TEXT or null}
+
+`title` is the task's title, `harness` the harness its session runs on, and `ended_on` the line its
+last headless session is reported as having ended on, as the end file names it for a run stopped
+at that task. The run removes FILE when that task ends, completed or stopping the run, so FILE
+stands only while the person's session is open; one that cannot be written or removed changes
+nothing the terminal shows, the run going on. Auto-assign's check writes nothing into FILE. With no
+`--progress-file` the end file holds its four fields alone, no progress file is written, and the
+composed script is the same; with it or without it the terminal shows exactly the same, and the
+session file and the reopened session's line and environment are the same.
 """
 
 import argparse
@@ -1001,11 +1012,12 @@ def wait_for_shell(process: "subprocess.Popen[bytes]") -> int:
     return wait_noting_interrupts(process)[0]
 
 
-def write_whole(path: str, document: object, prefix: str, named: str) -> Optional[str]:
-    """Write `document` as indented UTF-8 JSON to `path` whole at once, a file whose name opens with
-    `prefix` written beside it and renamed over it, so a reader that finds `path` standing reads all
-    of it; the line reporting a failure, opening with `named`, or None."""
-    text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+def write_whole(path: str, document: object, prefix: str, named: str, indent: Optional[int] = 2) -> Optional[str]:
+    """Write `document` as UTF-8 JSON, indented by `indent` or on one line for None, to `path` whole
+    at once, a file whose name opens with `prefix` written beside it and renamed over it, so a reader
+    that finds `path` standing reads all of it; the line reporting a failure, opening with `named`,
+    or None."""
+    text = json.dumps(document, indent=indent, ensure_ascii=False) + "\n"
     try:
         handle, written = tempfile.mkstemp(prefix=prefix, dir=os.path.dirname(os.path.abspath(path)))
     except OSError as error:
@@ -2143,6 +2155,33 @@ def run_took_line(started: int) -> str:
     return f"Run took {shown_duration(elapsed_since(started))}"
 
 
+def reopened_document(title: str, harness: str, ended_on: Optional[str]) -> Dict[str, object]:
+    """The JSON object a task run's progress file holds while a stopped task's session is reopened for
+    the person: the task's title, its harness, and the line its last headless session is reported as
+    having ended on, the end file's `ended_on` for a run stopped at it, or None."""
+    return {"title": title, "harness": harness, ENDED_ON_FIELD: ended_on}
+
+
+def write_reopened(progress_file: Optional[str], title: str, harness: str, ended_on: Optional[str]) -> None:
+    """Write the task run's progress file, when it was handed one, whole at once as a stopped task's
+    session is reopened for the person, a file whose name opens with `PROGRESS_FILE_PREFIX` written
+    beside it and renamed over it; one that cannot be written changes nothing the terminal shows."""
+    if progress_file is not None:
+        write_whole(progress_file, reopened_document(title, harness, ended_on), PROGRESS_FILE_PREFIX, "", None)
+
+
+def take_back_reopened(progress_file: Optional[str]) -> None:
+    """Remove the task run's progress file, when it was handed one, as the task whose session was
+    reopened for the person ends; one that cannot be removed, or stands no longer, changes nothing
+    the terminal shows."""
+    if progress_file is None:
+        return
+    try:
+        os.remove(progress_file)
+    except OSError:
+        pass
+
+
 class TaskStop(NamedTuple):
     """How a task stopped the run: the lines the run ends on, and the line the task's last headless
     session, its first one or its headless retry, is reported as having ended on, the line an end
@@ -2161,11 +2200,14 @@ def carry_out_task(
     fixed: Dict[str, str],
     sessions: SessionFile,
     prints: KeptPrints,
+    progress_file: Optional[str] = None,
 ) -> Optional[TaskStop]:
     """Carry one reached task to its end for the run, its headless session, its one headless retry,
     and its interactive resume, every session holding `started`, the moment the run reached it, and
     the task judged against `reached`, the HEAD recorded then; how the task stopped the run, None
-    when the task completed."""
+    when the task completed. With `progress_file`, the file stands, naming the task, its harness, and
+    the line its session ended on, from the moment its session is reopened for the person until the
+    task ends."""
     end = run_task(mission, title, chosen, started, fixed, sessions, prints)
     say(end.printed)
     if not end.completed and end.session_id is None:
@@ -2188,16 +2230,20 @@ def carry_out_task(
             return TaskStop(ending, end.ended_on)
     say(reopened_notice(title, end.session_id))
     completed_now = partial(completion_committed, reached, title)
-    resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now)
-    say(resumed_report(chosen, end.session_id, resumed))
-    if not resumed.closed and not completed_now():
-        ending = [
-            f"Loop stopped after task: {title}",
-            f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
-        ]
-        return TaskStop(ending, end.ended_on)
-    say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
-    return None
+    write_reopened(progress_file, title, chosen.harness, end.ended_on)
+    try:
+        resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now)
+        say(resumed_report(chosen, end.session_id, resumed))
+        if not resumed.closed and not completed_now():
+            ending = [
+                f"Loop stopped after task: {title}",
+                f"No commit {COMPLETION_SUBJECT}{title} was made after the run reached it.",
+            ]
+            return TaskStop(ending, end.ended_on)
+        say([f"Task completed by the commit: {COMPLETION_SUBJECT}{title}"])
+        return None
+    finally:
+        take_back_reopened(progress_file)
 
 
 def run_loop(
@@ -2214,8 +2260,9 @@ def run_loop(
 ) -> int:
     """Run the mission's remaining tasks one session each and report how the run ended. With
     `progress_file` the end file holds, beside its four fields, the line the task that stopped the
-    run had its last headless session end on, None for any other end; the terminal is shown the same
-    either way."""
+    run had its last headless session end on, None for any other end, and the progress file stands
+    while a stopped task's session is reopened for the person (see `carry_out_task`); the terminal
+    is shown the same either way."""
     run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
@@ -2249,7 +2296,7 @@ def run_loop(
         started = whole_seconds(wall_clock())
         reached = current_head()
         say(["", f"Task: {title}", started_line(started), describe_assignment(chosen)])
-        stopped = carry_out_task(mission, title, chosen, started, reached, fixed, sessions, prints)
+        stopped = carry_out_task(mission, title, chosen, started, reached, fixed, sessions, prints, progress_file)
         say([took_line(started)])
         if stopped is not None:
             ending, ended_on = stopped
@@ -2735,7 +2782,11 @@ def build_parser() -> argparse.ArgumentParser:
         "and the run; made when it does not stand",
     )
     add_end_file(loop)
-    add_progress_file(loop, "the task run writes nothing into FILE")
+    add_progress_file(
+        loop,
+        "FILE is written whole at once as a stopped task's session is reopened for the person, holding "
+        "its title, harness, and ended_on, and removed when that task ends",
+    )
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",

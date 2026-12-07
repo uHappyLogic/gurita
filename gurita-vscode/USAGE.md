@@ -2723,9 +2723,9 @@ line of a refused run, `The end file <FILE> could not be written: <reason>`, and
 ### The progress file
 
 Each of the runner's three commands also takes the option `--progress-file FILE`, naming a file
-beside the end file, through which a reader that cannot see the run's terminal learns two things
-the terminal alone shows otherwise: the line a stopped run ended on, and the step a chain has
-reached. The option is meant only for the runs of a project connected to Discord; the extension
+beside the end file, through which a reader that cannot see the run's terminal learns three things
+the terminal alone shows otherwise: the line a stopped run ended on, the step a chain has reached,
+and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord; the extension
 hands it to none of the runs it starts today, and neither the mission page nor the status area
 reads what it adds. With or without it the terminal shows exactly the same.
 
@@ -2764,8 +2764,26 @@ that finds FILE standing reads all of it. It holds one JSON object on one line:
 skill that line invokes, read as the end file reads it, or `null` for a shell step or any line
 invoking none. A line run once more after it stopped writes nothing new, and FILE is left as the
 last line to start wrote it. A file that cannot be written changes nothing the terminal shows, and
-the chain goes on. The task run and Auto-assign write nothing into FILE. Without the option the end
-file holds its four fields alone and no progress file is written.
+the chain goes on.
+
+The task run writes FILE as it reopens a stopped task's session for you, whole at once in the same
+way, so a reader can say that a task waits on you while the run still goes and its end file does
+not yet stand. It holds one JSON object on one line:
+
+```
+{"title": "Add The Parser", "harness": "claude", "ended_on": "No task matches the given name."}
+```
+
+`title` is the task's title, `harness` the harness its session runs on (`claude`, `antigravity`,
+or `codex`), and `ended_on` the line its last headless session is reported as having ended on, the
+same text the end file names for a run stopped at that task, an interrupted session's ended-early
+line included when you chose to open it at the question. The run removes FILE when that task ends,
+whether the commit completing it was made and the run goes on with the next task or the run stops
+there, so FILE stands only while your session is open. A file that cannot be written or removed
+changes nothing the terminal shows, and the run goes on. Auto-assign writes nothing into FILE.
+
+Without the option the end file holds its four fields alone and no progress file is written; the
+session file, the reopened session's line, and the terminal's print are the same either way.
 
 ## Sending an action to Claude Desktop
 

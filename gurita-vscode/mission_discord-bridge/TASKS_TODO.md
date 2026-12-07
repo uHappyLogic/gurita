@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report A Task Reopened For The Person
-
-Have the task run write into the progress file a connected project's run hands it that the task in flight was reopened for the person, with its title, its harness, and the line its session ended on, written whole at once when the interactive resume starts and taken back when that task ends, so Discord can say that a task waits on the person while the run still goes and its end file does not yet stand. A run handed no progress file writes nothing new, and the session file, the terminal's print, and the resume itself stay as they are. Verified by runner tests of a stopped task reopened on each of the three harnesses with and without the option, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add Remote Control To Interactive Chain Lines
 
 Give the runner's `chain` command one extra input as new options, the session name plus the file an id hook writes to, which the extension will pass only while the project is connected: building the chain's script, the runner adds `--remote-control NAME` and a `--settings` hook to every interactive line whose command is `claude`, the hook registered on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, and the subagent, permission, and compaction events in that span, each event running the same command and the first to find `CLAUDE_CODE_BRIDGE_SESSION_ID` set writing it into that file. Handed nothing, the runner builds every line exactly as it does today, an interactive line on another harness stands as written either way, no shipped, project, or stored variant is edited, and no trial by hand is made of which event first sees the variable. Verified by runner tests pinning the composed script with and without the input and running the hook's command under `/bin/sh` with the variable set and unset, with both pytest runs passing and `gurita-vscode/USAGE.md` following.
