@@ -23,13 +23,17 @@
 //
 // `MissionChannelKeeper` runs one keeping at a time: a call made while one runs waits for it and
 // then runs once with the latest values, however many calls came meanwhile, so no two runs make a
-// channel for one mission. It tells each refusal at **Set up Discord** and, on a re-read, only a
-// refusal it has not told for that mission since that mission's last success or the last setup, so
-// a fault standing across re-reads is told once rather than on every one.
+// channel or post a message for one mission. Handed the live missions' faces, each keeping goes on,
+// once the channels are kept, to the goal and status messages pinned in them
+// (`discordMessages.ts`), the keeper holding what this window last drew of them. It tells each
+// refusal at **Set up Discord** and, on a re-read, only a refusal it has not told for that mission
+// since that mission's last keeping met none or the last setup, so a fault standing across re-reads
+// is told once rather than on every one.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
 import { TEXT_CHANNEL } from './discordSetup';
+import { DrawnMessages, MissionFace, keepMissionMessages } from './discordMessages';
 import { rememberIds, storedBridgeState } from './discordStore';
 import type { LiveMission } from './live';
 
@@ -95,6 +99,8 @@ export interface KeepInput {
   rest: DiscordRest;
   workspaceState: WorkspaceStorage;
   live: readonly LiveMission[];
+  /** What each live mission's pinned messages draw, in the read's order; while not given, no message is kept. */
+  faces?: readonly MissionFace[];
 }
 
 /** A mission whose channel could not be made, with the refusal's line. */
@@ -171,8 +177,10 @@ export async function keepMissionChannels(input: KeepInput): Promise<KeepOutcome
 export class MissionChannelKeeper {
   private running: Promise<void> | undefined;
   private next: { input: KeepInput; atSetup: boolean; waiting: Promise<ChannelRefusal[]>; settle: (told: ChannelRefusal[]) => void } | undefined;
-  /** The refusal last told for each mission, by its path. */
-  private readonly told = new Map<string, string>();
+  /** The refusals last told for each mission, by its path. */
+  private readonly told = new Map<string, Set<string>>();
+  /** What this window last drew of each mission's pinned messages, by its path. */
+  private readonly drawn = new Map<string, DrawnMessages>();
 
   /** Keeps the channels of `input.live`, once any keeping running has ended, answering with the refusals to tell. */
   keep(input: KeepInput, atSetup = false): Promise<ChannelRefusal[]> {
@@ -214,15 +222,28 @@ export class MissionChannelKeeper {
       this.told.clear();
     }
     const outcome = await keepMissionChannels(input);
-    for (const made of outcome.made) {
-      this.told.delete(made.mission);
-    }
-    const tell: ChannelRefusal[] = [];
-    for (const refusal of outcome.refused) {
-      if (atSetup || this.told.get(refusal.mission) !== refusal.text) {
-        tell.push(refusal);
+    const refused = [...outcome.refused];
+    const kept = new Set(input.live.map((mission) => mission.path));
+    if (input.faces !== undefined) {
+      refused.push(
+        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup })),
+      );
+      for (const mission of Object.keys(storedBridgeState(input.workspaceState).missionChannels)) {
+        kept.add(mission);
       }
-      this.told.set(refusal.mission, refusal.text);
+    }
+    const met = new Map<string, Set<string>>();
+    for (const refusal of refused) {
+      met.set(refusal.mission, (met.get(refusal.mission) ?? new Set()).add(refusal.text));
+    }
+    const tell = refused.filter((refusal) => atSetup || !(this.told.get(refusal.mission)?.has(refusal.text) ?? false));
+    for (const mission of kept) {
+      const texts = met.get(mission);
+      if (texts === undefined) {
+        this.told.delete(mission);
+      } else {
+        this.told.set(mission, texts);
+      }
     }
     return tell;
   }

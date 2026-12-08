@@ -16,11 +16,12 @@
 // sessions, which this module never reads or writes: the bridge's three settings, the target
 // server's id, the category's name, and the list of Discord user ids that may act, and the ids the
 // bridge remembers once set up, the category's, those of its two standing channels, `new-mission`
-// and `finished-missions`, and each mission's channel's by the mission path it belongs to. A
-// project is connected when its token is held, its server id is set, and the category's id is
+// and `finished-missions`, each mission's channel's by the mission path it belongs to, and the
+// ids of the messages pinned in a mission's channel, its goal's (one per part, in order) and its
+// status message's, by the same path, written only once one is posted. A project is connected when its token is held, its server id is set, and the category's id is
 // remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
-// again.
+// again. Forgetting a mission's channel forgets its messages' ids with it.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -63,6 +64,12 @@ export interface BridgeIds {
   missionChannels: Record<string, string>;
 }
 
+/** The ids of the messages pinned in a mission's channel: its goal's, one per part in order, and its status message's. */
+export interface MissionMessages {
+  goal: string[];
+  status?: string;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -71,6 +78,8 @@ export interface BridgeState extends BridgeIds {
   categoryName?: string;
   /** The Discord user ids that may act, each once, in the order they were given. */
   actingUsers: string[];
+  /** The ids of each mission's pinned messages, by its path, left out while none is kept. */
+  missionMessages?: Record<string, MissionMessages>;
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -133,7 +142,37 @@ export function readBridgeState(value: unknown): BridgeState {
       }
     }
   }
+  if (isRecord(value.missionMessages)) {
+    const messages: Record<string, MissionMessages> = {};
+    for (const [mission, kept] of Object.entries(value.missionMessages)) {
+      const read = readMissionMessages(kept);
+      if (mission !== '' && read !== undefined) {
+        put(messages, mission, read);
+      }
+    }
+    if (Object.keys(messages).length > 0) {
+      state.missionMessages = messages;
+    }
+  }
   return state;
+}
+
+/** The message ids a stored value holds for one mission, its fields not in form passed over, undefined when it holds none. */
+function readMissionMessages(value: unknown): MissionMessages | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const messages: MissionMessages = { goal: Array.isArray(value.goal) ? value.goal.filter(isDiscordId) : [] };
+  if (isDiscordId(value.status)) {
+    messages.status = value.status;
+  }
+  return messages.goal.length > 0 || messages.status !== undefined ? messages : undefined;
+}
+
+/** The message ids kept for the mission at `mission`, none when none are kept. */
+export function missionMessages(state: BridgeState, mission: string): MissionMessages {
+  const kept = state.missionMessages !== undefined && Object.prototype.hasOwnProperty.call(state.missionMessages, mission) ? state.missionMessages[mission] : undefined;
+  return kept === undefined ? { goal: [] } : { goal: [...kept.goal], ...(kept.status === undefined ? {} : { status: kept.status }) };
 }
 
 /** The bridge's state the project's `workspaceState` holds as it stands. */
@@ -160,6 +199,15 @@ function written(state: BridgeState): Record<string, unknown> {
     put(channels, mission, id);
   }
   value.missionChannels = channels;
+  const messages: Record<string, MissionMessages> = {};
+  for (const [mission, kept] of Object.entries(state.missionMessages ?? {})) {
+    if (kept.goal.length > 0 || kept.status !== undefined) {
+      put(messages, mission, { goal: [...kept.goal], ...(kept.status === undefined ? {} : { status: kept.status }) });
+    }
+  }
+  if (Object.keys(messages).length > 0) {
+    value.missionMessages = messages;
+  }
   return value;
 }
 
@@ -237,7 +285,29 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
   });
 }
 
-/** Forgets the channel remembered for the mission at `mission`, every other id kept. */
+/**
+ * Remembers the ids of the messages pinned in the channel of the mission at `mission`, replacing
+ * those kept for it before; ids that are none, an empty goal and no status, forget its entry.
+ */
+export function rememberMissionMessages(workspaceState: WorkspaceStorage, mission: string, messages: MissionMessages): Promise<BridgeState> {
+  if (mission === '' || !messages.goal.every(isDiscordId) || (messages.status !== undefined && !isDiscordId(messages.status))) {
+    throw new DiscordStoreError(`Not a mission path and message ids: ${JSON.stringify(mission)}, ${JSON.stringify(messages)}.`);
+  }
+  return updateState(workspaceState, (state) => {
+    const kept: Record<string, MissionMessages> = {};
+    for (const [each, ids] of Object.entries(state.missionMessages ?? {})) {
+      if (each !== mission) {
+        put(kept, each, ids);
+      }
+    }
+    if (messages.goal.length > 0 || messages.status !== undefined) {
+      put(kept, mission, { goal: [...messages.goal], ...(messages.status === undefined ? {} : { status: messages.status }) });
+    }
+    return { ...state, missionMessages: kept };
+  });
+}
+
+/** Forgets the channel remembered for the mission at `mission`, and its messages' ids, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const missionChannels: Record<string, string> = {};
@@ -246,7 +316,13 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
         put(missionChannels, each, id);
       }
     }
-    return { ...state, missionChannels };
+    const kept: Record<string, MissionMessages> = {};
+    for (const [each, ids] of Object.entries(state.missionMessages ?? {})) {
+      if (each !== mission) {
+        put(kept, each, ids);
+      }
+    }
+    return { ...state, missionChannels, missionMessages: kept };
   });
 }
 
@@ -254,6 +330,7 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
 export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: {} };
+    delete next.missionMessages;
     delete next.categoryId;
     delete next.newMissionChannelId;
     delete next.finishedMissionsChannelId;

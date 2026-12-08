@@ -1,0 +1,275 @@
+// The two messages pinned in each mission's channel of a connected project, importing nothing from
+// `vscode`: the mission's goal, a message of its own, and the status message beneath it. When the
+// bridge makes a mission's channel (`discordChannels.ts`) it posts the goal and then the status
+// message into the channel's timeline and pins both, so that the timeline beneath the status
+// message holds only what later tasks post there.
+//
+// - The goal's message opens with `**Goal**` and holds the `## Goal` body of the mission's
+//   `requirements.md` as it stands, its own Markdown kept. A goal past Discord's 2,000 characters
+//   for one message is continued in the next, each part cut at the last line break, else the last
+//   space, in the second half of the limit, and each part is pinned. It is edited in place when a re-read finds the
+//   goal changed: each part's message edited, a part the goal grew by posted and pinned, and a part
+//   it no longer fills removed. While `requirements.md` does not read, the goal is left as posted,
+//   and none is posted until it reads.
+// - The status message carries the mission's facts as its side-bar row's hover text spells them out
+//   (`missionRow` in `missionRows.ts`): the title, set in bold, the path, the directory it holds,
+//   the next step, the counts of open questions and remaining tasks, and whether a run is going,
+//   each written so Discord's Markdown shows it as written. It is redrawn on every re-read, an edit
+//   sent only where what it draws changed since this window last drew it.
+// - A mission whose channel is kept but which the live read no longer lists, having left it without
+//   a finish, has its status message say that it is not in the checked-out tree, with no button on
+//   it, and drawn again from the read when the mission returns; its goal's message is left as it
+//   stands.
+//
+// A message whose id is kept is edited in place, never posted again, except at **Set up Discord**:
+// there every kept message is edited and pinned afresh whatever it shows, and one Discord answers is
+// gone (404) is posted and pinned anew, its new id kept, so a repeated setup restores a status
+// message or a goal's part deleted or unpinned in Discord. Between setups any refused request is
+// answered as a refusal for its mission and the next re-read draws it again. Every post and edit
+// allows no mention, so nothing in a goal or a title notifies anyone. Each posted message's id is
+// kept in the bridge's store (`rememberMissionMessages` in `discordStore.ts`) the moment it is
+// posted.
+
+import type { WorkspaceStorage } from './assignmentStores';
+import type { ChannelRefusal } from './discordChannels';
+import type { DiscordRest } from './discordRest';
+import { MissionMessages, missionMessages, rememberMissionMessages, storedBridgeState } from './discordStore';
+
+/** The most characters Discord takes in one message's content. */
+export const MESSAGE_LIMIT = 2000;
+/** The line the goal's first message opens with. */
+export const GOAL_HEADING = '**Goal**';
+/** What the goal's message says while the goal is empty. */
+export const EMPTY_GOAL = 'No goal is written.';
+/** What the status message of a mission gone from the live read without a finish says beneath its path. */
+export const NOT_IN_TREE =
+  'This mission is not in the checked-out tree: its directory left the live missions without a finish, after a branch switch, a pull, or a reset. This message is drawn again when the mission returns.';
+
+/** What the bridge draws for one live mission: its path, its goal while `requirements.md` reads, and its status message's text. */
+export interface MissionFace {
+  path: string;
+  goal?: string;
+  status: string;
+}
+
+/** What this window last drew of one mission's messages: its goal's text and its status message's. */
+export interface DrawnMessages {
+  goal?: string;
+  status?: string;
+}
+
+/**
+ * `text`, one line, with every mark Discord's Markdown reads escaped by a backslash, a list's
+ * opening dash or plus among them, so it shows as written.
+ */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\*_~`|>#[\]<]/g, (mark) => `\\${mark}`).replace(/^(\s*)([-+])/, '$1\\$2');
+}
+
+/** The status message of a live mission out of its row's hover text: its first line, the title, in bold, every line shown as written. */
+export function statusText(tooltip: string): string {
+  const [title, ...rest] = tooltip.split('\n');
+  return [`**${escapeMarkdown(title)}**`, ...rest.map(escapeMarkdown)].join('\n');
+}
+
+/** The status message of the mission at `path`, gone from the live read without a finish. */
+export function goneStatusText(path: string): string {
+  return `**${escapeMarkdown(path)}**\n${NOT_IN_TREE}`;
+}
+
+/**
+ * The goal's messages for the goal `goal`: the heading and the goal, continued in further parts
+ * where they pass 2,000 characters, each part cut at its last line break, else its last space,
+ * within the limit and past its half, and hard at the limit where it holds neither there.
+ */
+export function goalParts(goal: string): string[] {
+  const body = goal.trim();
+  let rest = [...`${GOAL_HEADING}\n\n${body === '' ? EMPTY_GOAL : body}`];
+  const parts: string[] = [];
+  while (rest.length > MESSAGE_LIMIT) {
+    const window = rest.slice(0, MESSAGE_LIMIT + 1);
+    const half = MESSAGE_LIMIT / 2;
+    const atLine = window.lastIndexOf('\n');
+    const atSpace = window.lastIndexOf(' ');
+    const cutAt = atLine > half ? atLine : atSpace > half ? atSpace : MESSAGE_LIMIT;
+    parts.push(rest.slice(0, cutAt).join('').trimEnd());
+    rest = [...rest.slice(cutAt).join('').replace(/^\s+/, '')];
+  }
+  parts.push(rest.join(''));
+  return parts.filter((part, index) => index === 0 || part !== '');
+}
+
+/** What one keeping of the messages is handed: the request layer, the store, the live missions' faces, and this window's last drawing. */
+export interface MessagesInput {
+  rest: DiscordRest;
+  workspaceState: WorkspaceStorage;
+  live: readonly MissionFace[];
+  /** What this window last drew of each mission's messages, by its path, updated by the keeping. */
+  drawn: Map<string, DrawnMessages>;
+  /** Whether the keeping is the one **Set up Discord** makes, which edits and pins every kept message afresh and posts anew one gone. */
+  atSetup: boolean;
+}
+
+/** A message's body: its content, and no mention allowed. */
+function messageBody(content: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { content, allowed_mentions: { parse: [] }, ...extra };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The refusals one mission's keeping meets, collected in order. */
+type Refused = string[];
+
+/** Posts `body` into the channel and pins it, answering with its id, undefined when the post was refused. */
+async function postPinned(rest: DiscordRest, channelId: string, body: Record<string, unknown>, what: string, refused: Refused): Promise<string | undefined> {
+  const posted = await rest.post(`/channels/${channelId}/messages`, body, `post ${what}`);
+  if (!posted.ok) {
+    refused.push(posted.refusal.text);
+    return undefined;
+  }
+  const id = isRecord(posted.data) && typeof posted.data.id === 'string' ? posted.data.id : undefined;
+  if (id === undefined) {
+    refused.push(`Discord gave no message for ${what}.`);
+    return undefined;
+  }
+  const pinned = await rest.pin(channelId, id, `pin ${what}`);
+  if (!pinned.ok) {
+    refused.push(pinned.refusal.text);
+  }
+  return id;
+}
+
+/**
+ * Keeps one message drawn as `body`: posts and pins it where no id is kept, and otherwise edits it
+ * in place, at a setup pinning it afresh and posting it anew where Discord answers it is gone.
+ * Answers with the id kept for it afterwards, and whether it now shows `body`.
+ */
+async function keepMessage(
+  rest: DiscordRest,
+  channelId: string,
+  id: string | undefined,
+  body: Record<string, unknown>,
+  atSetup: boolean,
+  what: string,
+  refused: Refused,
+): Promise<{ id: string | undefined; shown: boolean }> {
+  if (id === undefined) {
+    const posted = await postPinned(rest, channelId, body, what, refused);
+    return { id: posted, shown: posted !== undefined };
+  }
+  const edited = await rest.edit(`/channels/${channelId}/messages/${id}`, body, `edit ${what}`);
+  if (!edited.ok) {
+    if (atSetup && edited.refusal.missing) {
+      const posted = await postPinned(rest, channelId, body, what, refused);
+      return { id: posted ?? id, shown: posted !== undefined };
+    }
+    refused.push(edited.refusal.text);
+    return { id, shown: false };
+  }
+  if (atSetup) {
+    const pinned = await rest.pin(channelId, id, `pin ${what}`);
+    if (!pinned.ok) {
+      refused.push(pinned.refusal.text);
+    }
+  }
+  return { id, shown: true };
+}
+
+/** Keeps the goal's parts for `goal`, answering with the ids kept and whether every part now shows it. */
+async function keepGoal(
+  input: MessagesInput,
+  channelId: string,
+  path: string,
+  kept: string[],
+  goal: string,
+  refused: Refused,
+): Promise<{ ids: string[]; shown: boolean }> {
+  const parts = goalParts(goal);
+  const ids: string[] = [];
+  let shown = true;
+  for (const [index, part] of parts.entries()) {
+    const what = parts.length > 1 ? `part ${index + 1} of the goal of the mission ${path}` : `the goal of the mission ${path}`;
+    const outcome = await keepMessage(input.rest, channelId, kept[index], messageBody(part), input.atSetup, what, refused);
+    shown &&= outcome.shown;
+    if (outcome.id === undefined) {
+      break;
+    }
+    ids.push(outcome.id);
+  }
+  for (const surplus of kept.slice(parts.length)) {
+    const removed = await input.rest.remove(`/channels/${channelId}/messages/${surplus}`, `remove a part the goal of the mission ${path} no longer fills`);
+    if (!removed.ok && !removed.refusal.missing) {
+      refused.push(removed.refusal.text);
+      ids.push(surplus);
+      shown = false;
+    }
+  }
+  return { ids, shown };
+}
+
+/** Keeps one mission's messages in the channel `channelId`: its goal where `goal` is given, and its status message drawn as `status`. */
+async function keepMission(
+  input: MessagesInput,
+  path: string,
+  channelId: string,
+  goal: string | undefined,
+  status: Record<string, unknown>,
+  refused: Refused,
+): Promise<void> {
+  const drawn = { ...(input.drawn.get(path) ?? {}) };
+  let kept: MissionMessages = missionMessages(storedBridgeState(input.workspaceState), path);
+  if (goal !== undefined && (kept.goal.length === 0 || input.atSetup || drawn.goal !== goal)) {
+    const outcome = await keepGoal(input, channelId, path, kept.goal, goal, refused);
+    kept = { ...kept, goal: outcome.ids };
+    await rememberMissionMessages(input.workspaceState, path, kept);
+    if (outcome.shown) {
+      drawn.goal = goal;
+    } else {
+      delete drawn.goal;
+    }
+  }
+  const content = status.content as string;
+  if (kept.status === undefined || input.atSetup || drawn.status !== content) {
+    const outcome = await keepMessage(input.rest, channelId, kept.status, status, input.atSetup, `the status message of the mission ${path}`, refused);
+    kept = { goal: kept.goal, ...(outcome.id === undefined ? {} : { status: outcome.id }) };
+    await rememberMissionMessages(input.workspaceState, path, kept);
+    if (outcome.shown) {
+      drawn.status = content;
+    } else {
+      delete drawn.status;
+    }
+  }
+  input.drawn.set(path, drawn);
+}
+
+/**
+ * Keeps the goal and status messages of every mission holding a channel: the live missions' drawn
+ * from their faces, and those whose channel is kept but which the live read no longer lists told
+ * that they are not in the checked-out tree. Answers with the refusals met, in order, each with the
+ * mission it was met for.
+ */
+export async function keepMissionMessages(input: MessagesInput): Promise<ChannelRefusal[]> {
+  const refusals: ChannelRefusal[] = [];
+  const channels = storedBridgeState(input.workspaceState).missionChannels;
+  const listed = new Set(input.live.map((face) => face.path));
+  for (const face of input.live) {
+    const channelId = Object.prototype.hasOwnProperty.call(channels, face.path) ? channels[face.path] : undefined;
+    if (channelId === undefined) {
+      continue;
+    }
+    const refused: Refused = [];
+    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused);
+    refusals.push(...refused.map((text) => ({ mission: face.path, text })));
+  }
+  for (const [path, channelId] of Object.entries(channels)) {
+    if (listed.has(path)) {
+      continue;
+    }
+    const refused: Refused = [];
+    await keepMission(input, path, channelId, undefined, messageBody(goneStatusText(path), { components: [] }), refused);
+    refusals.push(...refused.map((text) => ({ mission: path, text })));
+  }
+  return refusals;
+}

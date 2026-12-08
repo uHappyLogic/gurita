@@ -1970,9 +1970,16 @@ const SERVER_ID = '1300000000000000004';
 const BOT_ROLE_ID = '1300000000000000099';
 
 /** One server's channels the stand-in keeps, by id, and the requests that changed them. */
-function standInDiscord(options: { botInServer?: boolean } = {}): { channels: Map<string, Record<string, unknown>>; writes: [string, string, any][] } {
+function standInDiscord(options: { botInServer?: boolean } = {}): {
+  channels: Map<string, Record<string, unknown>>;
+  writes: [string, string, any][];
+  messages: Map<string, { id: string; content: string }[]>;
+  pins: Set<string>;
+} {
   const channels = new Map<string, Record<string, unknown>>();
   const writes: [string, string, any][] = [];
+  const messages = new Map<string, { id: string; content: string }[]>();
+  const pins = new Set<string>();
   let next = 1500000000000000000n;
   discordHandler = (method, route, body) => {
     if (method !== 'GET') {
@@ -2002,9 +2009,29 @@ function standInDiscord(options: { botInServer?: boolean } = {}): { channels: Ma
       const standing = channels.get(id);
       return standing === undefined ? { status: 404, body: { message: 'Unknown Channel', code: 10003 } } : { status: 200, body: standing };
     }
+    const posting = /^\/channels\/([0-9]+)\/messages$/.exec(route)?.[1];
+    if (posting !== undefined && method === 'POST' && channels.has(posting)) {
+      const message = { id: (next++).toString(), content: body.content as string };
+      messages.set(posting, [...(messages.get(posting) ?? []), message]);
+      return { status: 200, body: message };
+    }
+    const editing = /^\/channels\/([0-9]+)\/messages\/([0-9]+)$/.exec(route);
+    const edited = editing === null ? undefined : (messages.get(editing[1]) ?? []).find((each) => each.id === editing[2]);
+    if (editing !== null && method === 'PATCH') {
+      if (edited === undefined) {
+        return { status: 404, body: { message: 'Unknown Message', code: 10008 } };
+      }
+      edited.content = body.content as string;
+      return { status: 200, body: edited };
+    }
+    const pinning = /^\/channels\/([0-9]+)\/messages\/pins\/([0-9]+)$/.exec(route);
+    if (pinning !== null && method === 'PUT' && (messages.get(pinning[1]) ?? []).some((each) => each.id === pinning[2])) {
+      pins.add(pinning[2]);
+      return { status: 204, body: undefined };
+    }
     return undefined;
   };
-  return { channels, writes };
+  return { channels, writes, messages, pins };
 }
 
 /** Sends Set up Discord and answers with the section posted once the setup ended, having seen it posted while it ran. */
@@ -2041,7 +2068,8 @@ test('Set up Discord creates the category and its two channels, remembers their 
       remembered: true,
       run: { state: 'passed', categoryName: 'Gurita missions', steps: STEP_NAMES.map((step) => ({ step, passed: true })) },
     });
-    assert.deepStrictEqual(discord.writes.map(([method, , body]) => [method, body.name, body.type]), [
+    const creations = () => discord.writes.filter(([method, route]) => method === 'POST' && route === `/guilds/${SERVER_ID}/channels`);
+    assert.deepStrictEqual(creations().map(([method, , body]) => [method, body.name, body.type]), [
       ['POST', 'Gurita missions', 4],
       ['POST', 'new-mission', 0],
       ['POST', 'finished-missions', 0],
@@ -2058,6 +2086,12 @@ test('Set up Discord creates the category and its two channels, remembers their 
       "the live mission's channel is made in the category, its topic its title and path, with the category's overwrites",
     );
     assert.deepStrictEqual(kept.missionChannels, { [ALPHA]: alphaChannel.id }, "its id is kept beside the mission's path");
+    const alphaMessages = discord.messages.get(alphaChannel.id as string) ?? [];
+    assert.strictEqual(alphaMessages.length, 2, "the mission's goal and its status message are posted into its channel");
+    assert.match(alphaMessages[0].content, /^\*\*Goal\*\*\n\n/, 'the goal first');
+    assert.match(alphaMessages[1].content, /^\*\*Alpha mission\*\*\n/, 'the status message after it');
+    assert.ok(alphaMessages.every((each) => discord.pins.has(each.id)), 'both pinned');
+    assert.deepStrictEqual(kept.missionMessages, { [ALPHA]: { goal: [alphaMessages[0].id], status: alphaMessages[1].id } });
     assert.strictEqual(gatewaySockets.length, 1, 'the Gateway connection is opened');
     assert.strictEqual(gatewaySockets[0].sent[0].d.token, BOT_TOKEN, 'under the bot token');
     assert.strictEqual(gatewaySockets[0].closedWith, undefined, 'and stands');
@@ -2069,7 +2103,19 @@ test('Set up Discord creates the category and its two channels, remembers their 
     discord.writes.length = 0;
     const again = await setUpClicked(window);
     assert.strictEqual(again.setup.run.state, 'passed');
-    assert.deepStrictEqual(discord.writes, [], 'a repeated click creates nothing while everything stands');
+    assert.deepStrictEqual(
+      discord.writes.filter(([method]) => method === 'POST'),
+      [],
+      'a repeated click creates nothing while everything stands, editing and pinning the standing messages afresh',
+    );
+    discord.messages.set(alphaChannel.id as string, alphaMessages.slice(0, 1));
+    discord.writes.length = 0;
+    await setUpClicked(window);
+    const restored = discord.messages.get(alphaChannel.id as string) ?? [];
+    assert.strictEqual(restored.length, 2, 'a status message deleted in Discord is posted again by a repeated setup');
+    assert.ok(discord.pins.has(restored[1].id), 'and pinned');
+    assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, any>).missionMessages[ALPHA].status, restored[1].id);
+    discord.writes.length = 0;
     assert.strictEqual(gatewaySockets.length, 1, 'and opens no second session');
 
     const disconnected = await discordAfter(window, { type: 'disconnectDiscord' });
@@ -2084,7 +2130,7 @@ test('Set up Discord creates the category and its two channels, remembers their 
     const second = await setUpClicked(window);
     assert.strictEqual(second.setup.run.state, 'passed');
     assert.deepStrictEqual(
-      (discord.writes as [string, string, any][]).map(([method, , body]) => [method, body.name, body.type]),
+      creations().map(([method, , body]) => [method, body.name, body.type]),
       [['POST', 'alpha', 0]],
       "the second setup finds the category and its standing channels by name, while the mission's channel, known by its id alone, is made afresh",
     );
@@ -2118,7 +2164,7 @@ test("a live mission's channel Discord refuses to create at Set up Discord is to
     assert.deepStrictEqual(notifications.filter((each) => each.kind === 'error').slice(errors), [
       {
         kind: 'error',
-        message: `Gurita could not make the Discord channel of the mission ${ALPHA}. Discord refused to create the channel of the mission ${ALPHA}: 403 Missing Permissions (50013).`,
+        message: `Gurita could not keep the Discord channel of the mission ${ALPHA}. Discord refused to create the channel of the mission ${ALPHA}: 403 Missing Permissions (50013).`,
       },
     ]);
     const refused = discord.writes.filter(([, , body]) => body.name === 'alpha');

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Pin The Goal And Status Messages
-
-When the bridge makes a mission's channel, post the mission's goal as a message of its own and then the status message, pinning both: the status message carries the mission's facts as its row's hover text spells them out (the path, the directory it holds, the next step, the counts of open questions and remaining tasks, whether a run is going) and is edited in place on every re-read, while the goal's message is edited in place when a re-read finds the goal changed, a goal longer than one message continued in the next. A mission that left the live read without a finish has its status message say that it is not in the checked-out tree, carrying no button, and redrawn when the mission returns. Verified by tests pinning both messages and their pins for a new channel, a changed goal, a goal past one message's 2,000 characters, a status message restored by a repeated **Set up Discord**, and a mission gone and returned, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Open A Thread Per Stage
 
 Have the bridge make one thread per stage in a mission's channel, named by the step's full name (First review round, Additional review round, Derive tasks, Execute tasks, Finish), when the mission first reaches that stage and never ahead of it, at **Set up Discord** only the thread of the stage the mission stands at, and post one line into the channel's timeline each time the mission moves to another stage, the status message linking to the current stage's thread. Every further review round shares the Additional review round thread, each round opened there by a line of its own, and the bridge never closes or reopens a thread, a mission stepping back into a stage posting into the thread it already has. Verified by tests walking a mission through its stages and back from execution into a review round, pinning the threads made, the timeline's lines, and the status message's link, with `npm test` passing and `gurita-vscode/USAGE.md` following.

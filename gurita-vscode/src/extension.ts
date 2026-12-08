@@ -15,7 +15,7 @@
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
-import { registerMissionChannels } from './discordMissions';
+import { keepMissionChannelsNow, registerMissionChannels } from './discordMissions';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
@@ -78,6 +78,7 @@ export function activate(context: vscode.ExtensionContext): void {
       postRunning();
       postPages(context);
       tree.redraw();
+      void keepMissionChannelsNow(context);
     },
     ended: () => {
       postRunning();

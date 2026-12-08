@@ -1949,8 +1949,9 @@ While the setup runs the row says `Setting up Discord…` with both buttons disa
 row lists each step it reached, `✓` before each that passed and `✗` before the one that failed,
 with the cause, and once every step passed it says `Every check passes: the category NAME is set
 up and connected.` The outcome stays shown until the next setup or a **Disconnect**. The click can
-be repeated: it creates no second category or channel, repairs what is missing, and keeps the
-connection standing rather than opening a second one. **Disconnect** forgets the ids of the
+be repeated: it creates no second category or channel, repairs what is missing, a mission's goal or
+status message deleted in Discord among it, and keeps the connection standing rather than opening a
+second one. **Disconnect** forgets the ids of the
 category and its channels and closes the connection, the bot going offline. It deletes nothing in
 Discord, where the category and its channels stand until you remove them, so a later **Set up
 Discord** finds them again by the category's name; the token, the server, the category's name, and
@@ -1990,6 +1991,31 @@ tells it afresh. A mission that leaves the live missions without a finish, its d
 the checked-out tree, keeps its channel, which stands again for it when it returns. A
 **Disconnect** forgets the missions' channels with the other ids, so the next **Set up Discord**
 makes each live mission a new channel, the one before left standing in Discord.
+
+When it makes a mission's channel the extension posts two messages into it and pins both, the
+goal first and the status message just after it, so the channel's pins hold them whatever is posted
+beneath:
+
+- **The goal** is a message of its own, opening with **Goal** and holding the Goal section of the
+  mission's `requirements.md`, its own formatting kept. A goal longer than one Discord message's
+  2,000 characters is continued in the next, cut at a line break or else a space, each part pinned.
+  When a re-read finds the goal changed, its message is edited in place; a goal grown by a part has
+  the part posted and pinned, and one shrunk has the part it no longer fills removed. While
+  `requirements.md` does not read, the goal stands as last posted.
+- **The status message** carries the mission's facts as its row's hover text in the side-bar view
+  spells them out: its title in bold, its path, the directory it holds, the next step, the number
+  of open questions and of remaining tasks, and whether a run is going. It is edited in place on
+  every re-read and at every run's start, a request being sent only where what it shows changed.
+
+While a mission is gone from the live missions without a finish, its status message says, beneath
+its path, that the mission is not in the checked-out tree, carrying no button, and its goal is left
+as it stands; when the mission returns the status message is drawn again from the read. Nothing in
+either message mentions or notifies anyone. Where Discord refuses a post, an edit, or a pin, an
+error notification names the mission and the refusal, told once until it changes as for a channel,
+and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
+message it keeps afresh, so one unpinned in Discord is pinned again, and one deleted in Discord, the
+goal's or the status message, is posted and pinned anew; between setups a deleted message is told
+as a refusal and not posted again.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
