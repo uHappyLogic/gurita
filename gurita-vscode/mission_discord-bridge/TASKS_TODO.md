@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open A Thread Per Stage
-
-Have the bridge make one thread per stage in a mission's channel, named by the step's full name (First review round, Additional review round, Derive tasks, Execute tasks, Finish), when the mission first reaches that stage and never ahead of it, at **Set up Discord** only the thread of the stage the mission stands at, and post one line into the channel's timeline each time the mission moves to another stage, the status message linking to the current stage's thread. Every further review round shares the Additional review round thread, each round opened there by a line of its own, and the bridge never closes or reopens a thread, a mission stepping back into a stage posting into the thread it already has. Verified by tests walking a mission through its stages and back from execution into a review round, pinning the threads made, the timeline's lines, and the status message's link, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Post Open Questions As Cards
 
 Once a mission's recommendations stand to be approved, post its open questions into the review round's thread, one message per question: the question, the recommended alternative first with the pick's rationale, and the other alternatives' what-it-is texts, each cut with a mark only where it passes its share of the message, within a message's 2,000 characters and an embed description's 4,096. Each card is redrawn from the read, and once its question is gone from it, answered or pruned alike, the message is edited down to the question and one line saying it is no longer open, its alternatives and buttons removed, never deleted and never saying how the question was answered. Verified by tests pinning a card for short and over-long alternatives, its redraw on a changed pick, and the bare line after an answer and after a prune, with `npm test` passing and `gurita-vscode/USAGE.md` following.

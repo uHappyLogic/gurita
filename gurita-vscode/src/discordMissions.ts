@@ -6,7 +6,9 @@
 // pinned in each (`discordMessages.ts`), drawn from the same read: the goal from the mission's
 // `requirements.md` as the read holds it, and the status message from the mission's side-bar row
 // (`missionRow` in `missionRows.ts`, given the run facts the tree gives it), so it says whether a
-// run is going exactly as the row's hover text does. A run's start, which no re-read follows, keeps them too. A project not connected, its
+// run is going exactly as the row's hover text does, and the threads of the stages it has reached
+// (`discordStages.ts`), its stage being the step the read draws, the running recipe's while a run
+// goes. A run's start, which no re-read follows, keeps them too. A project not connected, its
 // token, its server, or its category's id missing, sends nothing, and neither does a read still
 // pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
@@ -57,7 +59,12 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
       changed: (stops?.changes?.length ?? 0) > 0,
     });
     const goal = documents.introduction.state === 'read' ? documents.introduction.goal : undefined;
-    return { path: mission.path, ...(goal === undefined ? {} : { goal }), status: statusText(row.tooltip) };
+    return {
+      path: mission.path,
+      ...(goal === undefined ? {} : { goal }),
+      status: statusText(row.tooltip),
+      ...(workflow.step === undefined ? {} : { step: workflow.step }),
+    };
   });
   const refused = await keeper.keep(
     { rest: restFor(token), workspaceState: context.workspaceState, live: read.missions.map((each) => each.mission), faces },

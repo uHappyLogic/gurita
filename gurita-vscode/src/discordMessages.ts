@@ -14,8 +14,13 @@
 // - The status message carries the mission's facts as its side-bar row's hover text spells them out
 //   (`missionRow` in `missionRows.ts`): the title, set in bold, the path, the directory it holds,
 //   the next step, the counts of open questions and remaining tasks, and whether a run is going,
-//   each written so Discord's Markdown shows it as written. It is redrawn on every re-read, an edit
-//   sent only where what it draws changed since this window last drew it.
+//   each written so Discord's Markdown shows it as written, and beneath them a line linking the
+//   thread of the stage the mission stands at, once that thread stands (`discordStages.ts`). It is
+//   redrawn on every re-read, an edit sent only where what it draws changed since this window last
+//   drew it. The stage's threads and timeline lines are kept between the two: after the status
+//   message where it already stands, so a move redraws it once with its new link, and just after it
+//   is first posted where it did not, so the timeline beneath it holds only the stage lines, the
+//   status message then edited to link the thread just made.
 // - A mission whose channel is kept but which the live read no longer lists, having left it without
 //   a finish, has its status message say that it is not in the checked-out tree, with no button on
 //   it, and drawn again from the read when the mission returns; its goal's message is left as it
@@ -33,7 +38,9 @@
 import type { WorkspaceStorage } from './assignmentStores';
 import type { ChannelRefusal } from './discordChannels';
 import type { DiscordRest } from './discordRest';
+import { keepMissionStage, stageLinkLine } from './discordStages';
 import { MissionMessages, missionMessages, rememberMissionMessages, storedBridgeState } from './discordStore';
+import type { WorkflowStep } from './workflow';
 
 /** The most characters Discord takes in one message's content. */
 export const MESSAGE_LIMIT = 2000;
@@ -45,11 +52,20 @@ export const EMPTY_GOAL = 'No goal is written.';
 export const NOT_IN_TREE =
   'This mission is not in the checked-out tree: its directory left the live missions without a finish, after a branch switch, a pull, or a reset. This message is drawn again when the mission returns.';
 
-/** What the bridge draws for one live mission: its path, its goal while `requirements.md` reads, and its status message's text. */
+/**
+ * What the bridge draws for one live mission: its path, its goal while `requirements.md` reads, its
+ * status message's text, and the step it stands at as the live read draws it, while one is chosen.
+ */
 export interface MissionFace {
   path: string;
   goal?: string;
   status: string;
+  step?: WorkflowStep;
+}
+
+/** The status message's content: `status`, and beneath it the line linking the current stage's thread while one stands. */
+export function statusWithStage(status: string, threadId: string | undefined): string {
+  return threadId === undefined ? status : `${status}\n${stageLinkLine(threadId)}`;
 }
 
 /** What this window last drew of one mission's messages: its goal's text and its status message's. */
@@ -209,7 +225,11 @@ async function keepGoal(
   return { ids, shown };
 }
 
-/** Keeps one mission's messages in the channel `channelId`: its goal where `goal` is given, and its status message drawn as `status`. */
+/**
+ * Keeps one mission's messages in the channel `channelId`: its goal where `goal` is given, and its
+ * status message drawn as `status`; for a live mission, `stage` given, its stage's threads and lines
+ * too, the status message linking the current stage's thread.
+ */
 async function keepMission(
   input: MessagesInput,
   path: string,
@@ -217,6 +237,7 @@ async function keepMission(
   goal: string | undefined,
   status: Record<string, unknown>,
   refused: Refused,
+  stage?: { step: WorkflowStep | undefined },
 ): Promise<void> {
   const drawn = { ...(input.drawn.get(path) ?? {}) };
   let kept: MissionMessages = missionMessages(storedBridgeState(input.workspaceState), path);
@@ -230,15 +251,29 @@ async function keepMission(
       delete drawn.goal;
     }
   }
-  const content = status.content as string;
-  if (kept.status === undefined || input.atSetup || drawn.status !== content) {
-    const outcome = await keepMessage(input.rest, channelId, kept.status, status, input.atSetup, `the status message of the mission ${path}`, refused);
-    kept = { goal: kept.goal, ...(outcome.id === undefined ? {} : { status: outcome.id }) };
-    await rememberMissionMessages(input.workspaceState, path, kept);
-    if (outcome.shown) {
-      drawn.status = content;
-    } else {
-      delete drawn.status;
+  const keepStage = (): Promise<string | undefined> =>
+    keepMissionStage({ rest: input.rest, workspaceState: input.workspaceState, path, channelId, step: stage?.step }, refused);
+  const keepStatus = async (threadId: string | undefined, atSetup: boolean): Promise<void> => {
+    const content = stage === undefined ? (status.content as string) : statusWithStage(status.content as string, threadId);
+    if (kept.status === undefined || atSetup || drawn.status !== content) {
+      const outcome = await keepMessage(input.rest, channelId, kept.status, { ...status, content }, atSetup, `the status message of the mission ${path}`, refused);
+      kept = { goal: kept.goal, ...(outcome.id === undefined ? {} : { status: outcome.id }) };
+      await rememberMissionMessages(input.workspaceState, path, kept);
+      if (outcome.shown) {
+        drawn.status = content;
+      } else {
+        delete drawn.status;
+      }
+    }
+  };
+  if (stage === undefined) {
+    await keepStatus(undefined, input.atSetup);
+  } else if (kept.status !== undefined) {
+    await keepStatus(await keepStage(), input.atSetup);
+  } else {
+    await keepStatus(undefined, input.atSetup);
+    if (kept.status !== undefined) {
+      await keepStatus(await keepStage(), false);
     }
   }
   input.drawn.set(path, drawn);
@@ -260,7 +295,7 @@ export async function keepMissionMessages(input: MessagesInput): Promise<Channel
       continue;
     }
     const refused: Refused = [];
-    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused);
+    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused, { step: face.step });
     refusals.push(...refused.map((text) => ({ mission: face.path, text })));
   }
   for (const [path, channelId] of Object.entries(channels)) {

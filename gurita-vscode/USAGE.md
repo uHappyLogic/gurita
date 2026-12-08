@@ -2004,15 +2004,41 @@ beneath:
   `requirements.md` does not read, the goal stands as last posted.
 - **The status message** carries the mission's facts as its row's hover text in the side-bar view
   spells them out: its title in bold, its path, the directory it holds, the next step, the number
-  of open questions and of remaining tasks, and whether a run is going. It is edited in place on
-  every re-read and at every run's start, a request being sent only where what it shows changed.
+  of open questions and of remaining tasks, and whether a run is going, and beneath them `Current
+  stage:` linking the thread of the stage the mission stands at. It is edited in place on every
+  re-read and at every run's start, a request being sent only where what it shows changed.
+
+Each stage of a mission has a thread in its channel, named by the step's full name: **First review
+round**, **Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**. The stage
+is the step the mission's workflow diagram fills, so while a run goes it is the step its recipe's
+`Stage:` line declares, exactly as the page and the row show it, and a step that could not be chosen
+moves nothing. A thread is made when the mission first reaches its stage, never ahead of it, so a
+channel holds as many threads as its mission has seen stages, and **Set up Discord** makes for a
+mission only the thread of the stage it stands at, the stages it has passed getting none afterwards.
+Beneath the two pinned messages the channel's timeline holds one line each time the mission moves
+to another stage, the first saying which stage it stands at when its channel is made:
+
+- **A stage reached for the first time** has its line, `Moved to Derive tasks.`, start the thread,
+  which hangs beneath it.
+- **A stage the mission steps back into**, as from execution back into a review round, has its line,
+  `Moved back to Additional review round:`, link the thread it already has, and no thread is made.
+- **Every further review round** shares the **Additional review round** thread, each entry into that
+  stage opening a round there with a line of its own, `Round 2 of the additional review opens
+  here.`, numbered in the order the thread saw them.
+
+The extension never closes, archives, or reopens a thread: Discord archives one nobody has written
+in for a week and opens it again by itself when a message is posted into it, so the thread of a
+stage the mission has passed fades from the channel and comes back when the mission returns to it.
+A refused line, thread, or round is told as any refusal is and tried again at the next re-read,
+nothing posted twice: a thread is started from the line already posted for it, and a line deleted
+before its thread could start is posted anew.
 
 While a mission is gone from the live missions without a finish, its status message says, beneath
 its path, that the mission is not in the checked-out tree, carrying no button, and its goal is left
 as it stands; when the mission returns the status message is drawn again from the read. Nothing in
-either message mentions or notifies anyone. Where Discord refuses a post, an edit, or a pin, an
-error notification names the mission and the refusal, told once until it changes as for a channel,
-and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
+either message, a stage line, or a round's line mentions or notifies anyone. Where Discord refuses a
+post, an edit, or a pin, an error notification names the mission and the refusal, told once until
+it changes as for a channel, and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
 message it keeps afresh, so one unpinned in Discord is pinned again, and one deleted in Discord, the
 goal's or the status message, is posted and pinned anew; between setups a deleted message is told
 as a refusal and not posted again.

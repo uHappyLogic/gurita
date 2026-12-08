@@ -1975,8 +1975,11 @@ function standInDiscord(options: { botInServer?: boolean } = {}): {
   writes: [string, string, any][];
   messages: Map<string, { id: string; content: string }[]>;
   pins: Set<string>;
+  threads: Map<string, Record<string, unknown>>;
 } {
   const channels = new Map<string, Record<string, unknown>>();
+  /** The threads started from a message, by id, kept apart since a server's channel list holds none. */
+  const threads = new Map<string, Record<string, unknown>>();
   const writes: [string, string, any][] = [];
   const messages = new Map<string, { id: string; content: string }[]>();
   const pins = new Set<string>();
@@ -2010,7 +2013,7 @@ function standInDiscord(options: { botInServer?: boolean } = {}): {
       return standing === undefined ? { status: 404, body: { message: 'Unknown Channel', code: 10003 } } : { status: 200, body: standing };
     }
     const posting = /^\/channels\/([0-9]+)\/messages$/.exec(route)?.[1];
-    if (posting !== undefined && method === 'POST' && channels.has(posting)) {
+    if (posting !== undefined && method === 'POST' && (channels.has(posting) || threads.has(posting))) {
       const message = { id: (next++).toString(), content: body.content as string };
       messages.set(posting, [...(messages.get(posting) ?? []), message]);
       return { status: 200, body: message };
@@ -2029,9 +2032,15 @@ function standInDiscord(options: { botInServer?: boolean } = {}): {
       pins.add(pinning[2]);
       return { status: 204, body: undefined };
     }
+    const starting = /^\/channels\/([0-9]+)\/messages\/([0-9]+)\/threads$/.exec(route);
+    if (starting !== null && method === 'POST' && (messages.get(starting[1]) ?? []).some((each) => each.id === starting[2])) {
+      const made = { id: starting[2], type: 11, parent_id: starting[1], name: body.name };
+      threads.set(made.id, made);
+      return { status: 201, body: made };
+    }
     return undefined;
   };
-  return { channels, writes, messages, pins };
+  return { channels, writes, messages, pins, threads };
 }
 
 /** Sends Set up Discord and answers with the section posted once the setup ended, having seen it posted while it ran. */
@@ -2087,11 +2096,17 @@ test('Set up Discord creates the category and its two channels, remembers their 
     );
     assert.deepStrictEqual(kept.missionChannels, { [ALPHA]: alphaChannel.id }, "its id is kept beside the mission's path");
     const alphaMessages = discord.messages.get(alphaChannel.id as string) ?? [];
-    assert.strictEqual(alphaMessages.length, 2, "the mission's goal and its status message are posted into its channel");
+    assert.strictEqual(alphaMessages.length, 3, "the mission's goal, its status message, and the line of the stage it stands at are posted into its channel");
     assert.match(alphaMessages[0].content, /^\*\*Goal\*\*\n\n/, 'the goal first');
     assert.match(alphaMessages[1].content, /^\*\*Alpha mission\*\*\n/, 'the status message after it');
-    assert.ok(alphaMessages.every((each) => discord.pins.has(each.id)), 'both pinned');
+    assert.ok(alphaMessages.slice(0, 2).every((each) => discord.pins.has(each.id)), 'both pinned');
+    assert.ok(!discord.pins.has(alphaMessages[2].id), 'the stage line is not pinned');
     assert.deepStrictEqual(kept.missionMessages, { [ALPHA]: { goal: [alphaMessages[0].id], status: alphaMessages[1].id } });
+    const [stageThread, ...moreThreads] = [...discord.threads.values()];
+    assert.deepStrictEqual(moreThreads, [], 'only the thread of the stage the mission stands at is made');
+    assert.strictEqual(alphaMessages[2].content, `The mission stands at **${stageThread.name}**.`);
+    assert.deepStrictEqual([stageThread.id, stageThread.parent_id], [alphaMessages[2].id, alphaChannel.id], 'started from the stage line in the channel');
+    assert.match(alphaMessages[1].content, new RegExp(`\nCurrent stage: <#${stageThread.id}>$`), 'the status message links the thread');
     assert.strictEqual(gatewaySockets.length, 1, 'the Gateway connection is opened');
     assert.strictEqual(gatewaySockets[0].sent[0].d.token, BOT_TOKEN, 'under the bot token');
     assert.strictEqual(gatewaySockets[0].closedWith, undefined, 'and stands');
@@ -2108,13 +2123,18 @@ test('Set up Discord creates the category and its two channels, remembers their 
       [],
       'a repeated click creates nothing while everything stands, editing and pinning the standing messages afresh',
     );
-    discord.messages.set(alphaChannel.id as string, alphaMessages.slice(0, 1));
+    discord.messages.set(
+      alphaChannel.id as string,
+      alphaMessages.filter((each) => each.id !== alphaMessages[1].id),
+    );
     discord.writes.length = 0;
     await setUpClicked(window);
     const restored = discord.messages.get(alphaChannel.id as string) ?? [];
-    assert.strictEqual(restored.length, 2, 'a status message deleted in Discord is posted again by a repeated setup');
-    assert.ok(discord.pins.has(restored[1].id), 'and pinned');
-    assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, any>).missionMessages[ALPHA].status, restored[1].id);
+    assert.strictEqual(restored.length, 3, 'a status message deleted in Discord is posted again by a repeated setup');
+    assert.ok(discord.pins.has(restored[2].id), 'and pinned');
+    assert.match(restored[2].content, new RegExp(`\nCurrent stage: <#${stageThread.id}>$`), 'still linking the stage thread');
+    assert.strictEqual(discord.threads.size, 1, 'no thread is made again');
+    assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, any>).missionMessages[ALPHA].status, restored[2].id);
     discord.writes.length = 0;
     assert.strictEqual(gatewaySockets.length, 1, 'and opens no second session');
 

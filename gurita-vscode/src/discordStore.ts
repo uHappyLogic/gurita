@@ -18,10 +18,13 @@
 // bridge remembers once set up, the category's, those of its two standing channels, `new-mission`
 // and `finished-missions`, each mission's channel's by the mission path it belongs to, and the
 // ids of the messages pinned in a mission's channel, its goal's (one per part, in order) and its
-// status message's, by the same path, written only once one is posted. A project is connected when its token is held, its server id is set, and the category's id is
-// remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
+// status message's, by the same path, written only once one is posted, and each mission's stages
+// (`MissionStages`), by the same path: the stage its channel's timeline last announced, the id of
+// the thread kept for each stage it has reached, the stage line still awaiting its thread, and the
+// rounds opened in the additional review round's thread. A project is connected when its token is
+// held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
-// again. Forgetting a mission's channel forgets its messages' ids with it.
+// again. Forgetting a mission's channel forgets its messages' ids and its stages with it.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -32,6 +35,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceStorage } from './assignmentStores';
+import { WORKFLOW_STEPS, type WorkflowStep } from './workflow';
 
 /** The `workspaceState` key the bridge's settings, slot, and ids are kept under. */
 export const BRIDGE_KEY = 'gurita.discordBridge';
@@ -70,6 +74,20 @@ export interface MissionMessages {
   status?: string;
 }
 
+/**
+ * What the bridge keeps of a mission's stages: the stage its channel's timeline last announced, the
+ * thread kept for each stage the mission has reached, by its step, the id of the stage line posted
+ * for `stage` whose thread is still to be started from it, whether a round is still to be opened in
+ * the additional review round's thread, and how many rounds were opened there.
+ */
+export interface MissionStages {
+  stage?: WorkflowStep;
+  threads: Partial<Record<WorkflowStep, string>>;
+  opening?: string;
+  roundDue?: true;
+  rounds?: number;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -80,6 +98,8 @@ export interface BridgeState extends BridgeIds {
   actingUsers: string[];
   /** The ids of each mission's pinned messages, by its path, left out while none is kept. */
   missionMessages?: Record<string, MissionMessages>;
+  /** Each mission's stages, by its path, left out while none is kept. */
+  missionStages?: Record<string, MissionStages>;
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -154,7 +174,80 @@ export function readBridgeState(value: unknown): BridgeState {
       state.missionMessages = messages;
     }
   }
+  if (isRecord(value.missionStages)) {
+    const stages: Record<string, MissionStages> = {};
+    for (const [mission, kept] of Object.entries(value.missionStages)) {
+      const read = readMissionStages(kept);
+      if (mission !== '' && read !== undefined) {
+        put(stages, mission, read);
+      }
+    }
+    if (Object.keys(stages).length > 0) {
+      state.missionStages = stages;
+    }
+  }
   return state;
+}
+
+function isStep(value: unknown): value is WorkflowStep {
+  return typeof value === 'string' && (WORKFLOW_STEPS as readonly string[]).includes(value);
+}
+
+/** Whether `stages` holds anything worth keeping. */
+function holdsStages(stages: MissionStages): boolean {
+  return stages.stage !== undefined || Object.keys(stages.threads).length > 0 || stages.opening !== undefined || stages.roundDue === true || stages.rounds !== undefined;
+}
+
+/** `stages` as it is written: its fields in a fixed order, an unset one left out. */
+function writtenStages(stages: MissionStages): MissionStages {
+  const threads: Partial<Record<WorkflowStep, string>> = {};
+  for (const step of WORKFLOW_STEPS) {
+    const id = stages.threads[step];
+    if (id !== undefined) {
+      threads[step] = id;
+    }
+  }
+  return {
+    ...(stages.stage === undefined ? {} : { stage: stages.stage }),
+    threads,
+    ...(stages.opening === undefined ? {} : { opening: stages.opening }),
+    ...(stages.roundDue === true ? { roundDue: true as const } : {}),
+    ...(stages.rounds === undefined ? {} : { rounds: stages.rounds }),
+  };
+}
+
+/** The stages a stored value holds for one mission, its fields not in form passed over, undefined when it holds none. */
+function readMissionStages(value: unknown): MissionStages | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const stages: MissionStages = { threads: {} };
+  if (isStep(value.stage)) {
+    stages.stage = value.stage;
+  }
+  if (isRecord(value.threads)) {
+    for (const step of WORKFLOW_STEPS) {
+      if (isDiscordId(value.threads[step])) {
+        stages.threads[step] = value.threads[step];
+      }
+    }
+  }
+  if (isDiscordId(value.opening)) {
+    stages.opening = value.opening;
+  }
+  if (value.roundDue === true) {
+    stages.roundDue = true;
+  }
+  if (typeof value.rounds === 'number' && Number.isSafeInteger(value.rounds) && value.rounds >= 0) {
+    stages.rounds = value.rounds;
+  }
+  return holdsStages(stages) ? stages : undefined;
+}
+
+/** The stages kept for the mission at `mission`, none when none are kept. */
+export function missionStages(state: BridgeState, mission: string): MissionStages {
+  const kept = state.missionStages !== undefined && Object.prototype.hasOwnProperty.call(state.missionStages, mission) ? state.missionStages[mission] : undefined;
+  return kept === undefined ? { threads: {} } : writtenStages({ ...kept, threads: { ...kept.threads } });
 }
 
 /** The message ids a stored value holds for one mission, its fields not in form passed over, undefined when it holds none. */
@@ -207,6 +300,15 @@ function written(state: BridgeState): Record<string, unknown> {
   }
   if (Object.keys(messages).length > 0) {
     value.missionMessages = messages;
+  }
+  const stages: Record<string, MissionStages> = {};
+  for (const [mission, kept] of Object.entries(state.missionStages ?? {})) {
+    if (holdsStages(kept)) {
+      put(stages, mission, writtenStages(kept));
+    }
+  }
+  if (Object.keys(stages).length > 0) {
+    value.missionStages = stages;
   }
   return value;
 }
@@ -307,7 +409,36 @@ export function rememberMissionMessages(workspaceState: WorkspaceStorage, missio
   });
 }
 
-/** Forgets the channel remembered for the mission at `mission`, and its messages' ids, every other id kept. */
+/**
+ * Remembers the stages of the mission at `mission`, replacing those kept for it before; stages
+ * holding nothing forget its entry.
+ */
+export function rememberMissionStages(workspaceState: WorkspaceStorage, mission: string, stages: MissionStages): Promise<BridgeState> {
+  const ids = [...Object.values(stages.threads), ...(stages.opening === undefined ? [] : [stages.opening])];
+  const steps = [...Object.keys(stages.threads), ...(stages.stage === undefined ? [] : [stages.stage])];
+  if (
+    mission === '' ||
+    !ids.every(isDiscordId) ||
+    !steps.every(isStep) ||
+    (stages.rounds !== undefined && !(Number.isSafeInteger(stages.rounds) && stages.rounds >= 0))
+  ) {
+    throw new DiscordStoreError(`Not a mission path and its stages: ${JSON.stringify(mission)}, ${JSON.stringify(stages)}.`);
+  }
+  return updateState(workspaceState, (state) => {
+    const kept: Record<string, MissionStages> = {};
+    for (const [each, held] of Object.entries(state.missionStages ?? {})) {
+      if (each !== mission) {
+        put(kept, each, held);
+      }
+    }
+    if (holdsStages(stages)) {
+      put(kept, mission, writtenStages(stages));
+    }
+    return { ...state, missionStages: kept };
+  });
+}
+
+/** Forgets the channel remembered for the mission at `mission`, its messages' ids, and its stages, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const missionChannels: Record<string, string> = {};
@@ -322,7 +453,13 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
         put(kept, each, ids);
       }
     }
-    return { ...state, missionChannels, missionMessages: kept };
+    const stages: Record<string, MissionStages> = {};
+    for (const [each, held] of Object.entries(state.missionStages ?? {})) {
+      if (each !== mission) {
+        put(stages, each, held);
+      }
+    }
+    return { ...state, missionChannels, missionMessages: kept, missionStages: stages };
   });
 }
 
@@ -331,6 +468,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: {} };
     delete next.missionMessages;
+    delete next.missionStages;
     delete next.categoryId;
     delete next.newMissionChannelId;
     delete next.finishedMissionsChannelId;
