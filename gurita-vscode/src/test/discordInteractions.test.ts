@@ -15,6 +15,7 @@ import {
   STALE,
   type ClickedMessage,
   type DrawnButton,
+  type ShowingButton,
   type InteractionDesk,
   answerInteraction,
   buttonKey,
@@ -420,4 +421,45 @@ test('a modal submission for a button asking nothing is refused as not a button 
   assert.deepStrictEqual(started, []);
   assert.strictEqual(discord.sent[0].body.data.content, NOT_A_BUTTON);
   assert.deepStrictEqual(withValues(RECIPE, { note: 'x' }), RECIPE, 'an action taking no values is left unchanged');
+});
+
+const FOLLOW_UP = `POST /webhooks/${APPLICATION}/interaction-token`;
+
+/** A card's Show full card, showing `shows`. */
+function showing(shows: string[]): ShowingButton {
+  return { key: buttonKey({ kind: 'showFullCard', mission: MISSION, question: 'Listing' }, { message: 'card' }), label: 'Show full card', shows };
+}
+
+test("Show full card starts nothing and is answered with the whole card, seen only by whoever clicked, a card past one message continued in follow-up replies, and nothing posted where anyone else sees it", async () => {
+  const parts = ['**Open question: Listing**\nWhat should Listing be?', '**Full card**\nFull card is how it would be done.', '**Principles applied**\n- Keep it small.'];
+  const button = showing(parts);
+  const { discord, started, redrawn, handed } = desk([drawn(), button]);
+  assert.strictEqual(await answerInteraction(click(button.key), handed), 'shown');
+  assert.deepStrictEqual(started, [], 'nothing is started');
+  assert.deepStrictEqual(redrawn, []);
+  assert.deepStrictEqual(discord.routes(), [CALLBACK, FOLLOW_UP, FOLLOW_UP], "the first part through the click's callback, each further one as a follow-up reply");
+  const ephemeral = (content: string) => ({ content, flags: EPHEMERAL, allowed_mentions: { parse: [] } });
+  assert.deepStrictEqual(discord.sent[0].body, { type: CALLBACK_TYPE.message, data: ephemeral(parts[0]) });
+  assert.deepStrictEqual(
+    discord.sent.slice(1).map((each) => each.body),
+    parts.slice(1).map(ephemeral),
+    'every follow-up is seen only by whoever clicked',
+  );
+  assert.ok(discord.routes().every((route) => route.includes('interaction-token')), 'nothing is posted into the thread, only replies to the click');
+
+  const one = desk([showing([parts[0]])]);
+  assert.strictEqual(await answerInteraction(click(one.handed.buttons()[0].key), one.handed), 'shown');
+  assert.deepStrictEqual(one.discord.routes(), [CALLBACK], 'a card within one message is one reply');
+});
+
+test('Show full card is refused to a user not on the list, and a modal submission keyed as it is refused as not a button of the bridge, showing nothing', async () => {
+  const button = showing(['The card.']);
+  const unlisted = desk([button]);
+  assert.strictEqual(await answerInteraction(click(button.key, UNLISTED), unlisted.handed), 'unlisted');
+  assert.deepStrictEqual(unlisted.discord.sent.map((each) => each.body.data.content), [NOT_LISTED]);
+
+  const submitted = desk([button]);
+  assert.strictEqual(await answerInteraction(click(button.key, LISTED, { type: 5, data: { custom_id: button.key, components: [] } }), submitted.handed), 'not-a-button');
+  assert.deepStrictEqual(submitted.discord.sent.map((each) => each.body.data.content), [NOT_A_BUTTON]);
+  assert.deepStrictEqual(submitted.started, []);
 });

@@ -12,11 +12,29 @@
 // - **What a card shows.** Its content names the question by its Short Title and holds its text;
 //   its one embed's description lists the alternatives, the recommended one first with the pick's
 //   rationale beneath its what-it-is text, the others after it in the document's order with their
-//   what-it-is texts. Advantages, drawbacks, dependencies, and applied principles are not shown.
+//   what-it-is texts. Advantages, drawbacks, dependencies, and applied principles are left to the
+//   full card.
 //   The content stays within Discord's 2,000 characters and the description within its 4,096 by
 //   sharing each limit among the texts (`fitParts`): a text within its share is shown whole, and
 //   only a text passing it is cut, ending with `…`, the share of the shorter texts left over going
 //   to the longer ones.
+// - **Its buttons.** Beneath it stand the buttons the question's card on the mission page draws
+//   (`cardButtons`): **Answer with this alternative** once per alternative, in the listing's order
+//   and naming its Alternative Id, as many as four rows of five hold, the card saying how many more
+//   stand on the mission page only, then on a row of their own **Answer**, opening the answer's
+//   modal, **Discuss**, opening the optional note's modal (`discordModals.ts`), and **Show full
+//   card**. Each starting button stands on the variant its dropdown on the page selects, per mission,
+//   question, and alternative for Answer with this alternative and per mission and recipe for Answer
+//   and Discuss (`cardActions` in `pane.ts`), named in parentheses where its recipe offers more than
+//   one, its key drawn for the card and that variant (`buttonKey` in `discordInteractions.ts`), so a
+//   button drawn before the selection changed is stale; a click runs the page's own start
+//   (`startPageAction`) with the question's Short Title and, for an alternative, its Alternative Id.
+// - **The full card.** **Show full card** starts nothing: a click is answered with the whole card
+//   (`fullCardParts`), as the mission page draws it, the question, the pick, every alternative with
+//   its text, the pick's rationale, its advantages and drawbacks, the dependencies, and the applied
+//   principles, as replies seen only by whoever clicked, the first carrying as much as one message
+//   holds and follow-up replies the rest (`messageParts` in `discordMessages.ts`), nothing more being
+//   posted into the thread.
 // - **Redrawn from the read.** On every re-read each card whose question the read holds is drawn
 //   again from it, an edit sent only where what it draws changed since this window last drew it, so
 //   a changed pick moves the alternative it names first. Once its question is gone from the read,
@@ -34,10 +52,14 @@
 // thread. Every post and edit allows no mention.
 
 import type { WorkspaceStorage } from './assignmentStores';
+import { ROWS_LIMIT, ROW_LIMIT, buttonRows, fitLabel, leftOutLine, variantLabel } from './discordButtons';
+import { type ActionButton, type DrawnButton, type ShowingButton, buttonKey } from './discordInteractions';
 import type { DiscordRest } from './discordRest';
-import { MESSAGE_LIMIT } from './discordMessages';
+import { MESSAGE_LIMIT, messageParts } from './discordMessages';
 import { QuestionCard, missionCards, rememberQuestionCard, storedBridgeState } from './discordStore';
+import type { CardActions, CardVariant } from './pane';
 import type { Question } from './questions';
+import { QUESTION_BUTTONS } from './typedValues';
 
 /** The most characters Discord takes in an embed's description. */
 export const EMBED_DESCRIPTION_LIMIT = 4096;
@@ -55,6 +77,13 @@ export const RATIONALE_LABEL = "Pick's rationale: ";
 export const NO_PICK = 'No pick yet.';
 /** What a card's description says while the question carries no alternative. */
 export const NO_ALTERNATIVES = 'No alternatives yet.';
+/** The labels of a card's buttons, the page's own; an alternative's names its Alternative Id after its label. */
+export const ALTERNATIVE_LABEL = 'Answer with this alternative';
+export const ANSWER_LABEL = 'Answer';
+export const DISCUSS_LABEL = 'Discuss';
+export const SHOW_FULL_CARD_LABEL = 'Show full card';
+/** The rows a card's alternatives' buttons may take, the last row kept for Answer, Discuss, and Show full card. */
+export const ALTERNATIVE_ROWS = ROWS_LIMIT - 1;
 
 /** One part of a message: fixed text, shown as written, or a text cut to its share where it passes it. */
 export type Part = { fixed: string } | { text: string };
@@ -118,9 +147,14 @@ function headParts(title: string, question: string): Part[] {
   return [{ fixed: `**${CARD_HEADING}` }, { text: title }, { fixed: '**\n' }, { text: question }];
 }
 
-/** A card's content: the question's Short Title and its text, within one message's 2,000 characters. */
-export function cardContent(question: Pick<Question, 'id' | 'question'>): string {
-  return fitParts(headParts(question.id, question.question), MESSAGE_LIMIT);
+/**
+ * A card's content: the question's Short Title and its text, within one message's 2,000 characters,
+ * and beneath them, while `leftOut` alternatives' buttons stand on the mission page only, the line
+ * saying how many.
+ */
+export function cardContent(question: Pick<Question, 'id' | 'question'>, leftOut = 0): string {
+  const line = leftOutLine(leftOut);
+  return fitParts([...headParts(question.id, question.question), ...(line === undefined ? [] : [{ fixed: `\n${line}` }])], MESSAGE_LIMIT);
 }
 
 /** A closed card's content: the question's Short Title, its text, and the line saying it is no longer open. */
@@ -174,9 +208,135 @@ function messageBody(content: string, extra: Record<string, unknown>): Record<st
   return { content, allowed_mentions: { parse: [] }, ...extra };
 }
 
-/** The body a card is posted or edited with for the open question `question`. */
-export function cardBody(question: Question): Record<string, unknown> {
-  return messageBody(cardContent(question), { embeds: [{ description: cardDescription(question) }] });
+/** The body a card is posted or edited with for the open question `question`, carrying `buttons` where given. */
+export function cardBody(question: Question, buttons?: CardButtons): Record<string, unknown> {
+  return messageBody(cardContent(question, buttons?.leftOut ?? 0), {
+    embeds: [{ description: cardDescription(question) }],
+    ...(buttons === undefined ? {} : { components: cardComponents(buttons) }),
+  });
+}
+
+/** The alternatives of `question` in the order its card lists them: the recommended one first, the others in the document's order. */
+function listedAlternatives(question: Pick<Question, 'recommendation' | 'alternatives'>): Question['alternatives'] {
+  const pick = question.recommendation;
+  const recommended = pick === undefined ? -1 : question.alternatives.findIndex((alternative) => alternative.id === pick.option);
+  const order = [...question.alternatives];
+  if (recommended > 0) {
+    order.unshift(...order.splice(recommended, 1));
+  }
+  return order;
+}
+
+/** The buttons a question's card draws: the alternatives' first, as many as their rows hold, then Answer, Discuss, and Show full card, and how many alternatives' buttons were left out. */
+export interface CardButtons {
+  alternatives: ActionButton[];
+  rest: DrawnButton[];
+  leftOut: number;
+}
+
+/** The label of a starting button named `name`, its variant `chosen` named where its recipe offers more than one. */
+function chosenLabel(name: string, chosen: CardVariant | undefined): string {
+  return fitLabel(variantLabel(name, chosen?.variant, chosen?.variants ?? 0));
+}
+
+/**
+ * The buttons the card of the open question `question` of the mission at `mission` draws, its
+ * page's card buttons standing on the variants `actions` gives (`cardActions` in `pane.ts`), none
+ * while it is undefined: Answer with this alternative for each alternative in the listing's order,
+ * as many as `ALTERNATIVE_ROWS` rows hold, then Answer and Discuss, each asking in a modal for the
+ * values the page's click asks for, and Show full card, answered with `fullCardParts`.
+ */
+export function cardButtons(mission: string, question: Question, actions: CardActions | undefined): CardButtons {
+  if (actions === undefined) {
+    return { alternatives: [], rest: [], leftOut: 0 };
+  }
+  const room = ALTERNATIVE_ROWS * ROW_LIMIT;
+  const listed = listedAlternatives(question);
+  const alternatives = listed.slice(0, room).map((alternative): ActionButton => {
+    const chosen = actions.alternatives.get(alternative.id);
+    const action = { kind: 'alternativeButton', mission, question: question.id, alternative: alternative.id } as const;
+    return {
+      key: buttonKey(action, { message: 'card', variant: chosen?.variant }),
+      label: chosenLabel(`${ALTERNATIVE_LABEL}: ${alternative.id}`, chosen),
+      action,
+    };
+  });
+  const asking = (button: 'answerQuestion' | 'discussQuestion', name: string, chosen: CardVariant): ActionButton => {
+    const action = { kind: 'questionButton', button, mission, question: question.id, values: {} } as const;
+    return {
+      key: buttonKey(action, { message: 'card', variant: chosen.variant }),
+      label: chosenLabel(name, chosen),
+      action,
+      asks: QUESTION_BUTTONS[button].typed,
+    };
+  };
+  const showing: ShowingButton = {
+    key: buttonKey({ kind: 'showFullCard', mission, question: question.id }, { message: 'card' }),
+    label: SHOW_FULL_CARD_LABEL,
+    shows: fullCardParts(question),
+  };
+  return {
+    alternatives,
+    rest: [asking('answerQuestion', ANSWER_LABEL, actions.answer), asking('discussQuestion', DISCUSS_LABEL, actions.discuss), showing],
+    leftOut: Math.max(0, listed.length - room),
+  };
+}
+
+/** Every button of `buttons`, the alternatives' first. */
+export function allCardButtons(buttons: CardButtons): DrawnButton[] {
+  return [...buttons.alternatives, ...buttons.rest];
+}
+
+/** A card's components: the alternatives' rows, then the row of Answer, Discuss, and Show full card. */
+export function cardComponents(buttons: CardButtons): Record<string, unknown>[] {
+  return [...buttonRows(buttons.alternatives), ...buttonRows(buttons.rest)];
+}
+
+/**
+ * The whole card of the open question `question`, as its card on the mission page draws it: the
+ * Short Title and the question; the pick where no alternative can carry it, `No pick yet.` or a pick
+ * naming no alternative with its rationale; the alternatives, the recommended one first, marked,
+ * each with its text, the recommended one's the pick's rationale, and its advantages and drawbacks;
+ * the dependencies; and the applied principles. Every text is shown whole.
+ */
+export function fullCardText(question: Question): string {
+  const pick = question.recommendation;
+  const recommended = pick === undefined ? undefined : question.alternatives.find((alternative) => alternative.id === pick.option);
+  const blocks: string[] = [`**${CARD_HEADING}${question.id}**\n${question.question}`];
+  if (pick === undefined) {
+    blocks.push(NO_PICK);
+  } else if (recommended === undefined) {
+    blocks.push(`**Pick:** ${pick.option} (names no alternative of this question)\n${pick.rationale}`);
+  }
+  if (question.alternatives.length === 0) {
+    blocks.push(NO_ALTERNATIVES);
+  } else {
+    blocks.push('**Alternatives**');
+    for (const alternative of listedAlternatives(question)) {
+      const lines = [alternative === recommended ? `**${alternative.id}** · ${RECOMMENDED}` : `**${alternative.id}**`];
+      if (alternative.text !== '') {
+        lines.push(alternative.text);
+      }
+      if (alternative === recommended && pick !== undefined) {
+        lines.push(`*${RATIONALE_LABEL}*${pick.rationale}`);
+      }
+      lines.push(...alternative.advantages.map((advantage) => `- **Advantage:** ${advantage}`));
+      lines.push(...alternative.drawbacks.map((drawback) => `- **Drawback:** ${drawback}`));
+      blocks.push(lines.join('\n'));
+    }
+  }
+  if (question.dependsOn.length > 0) {
+    blocks.push(['**Depends on**', ...question.dependsOn.map((dependency) => `- ${dependency.question} assuming ${dependency.option}`)].join('\n'));
+  }
+  if (question.principles.length > 0) {
+    blocks.push(['**Principles applied**', ...question.principles.map((principle) => `- ${principle}`)].join('\n'));
+  }
+  return blocks.join('\n\n');
+}
+
+/** The whole card of `question` as the replies Show full card is answered with, each within one message's 2,000 characters. */
+export function fullCardParts(question: Question): string[] {
+  return messageParts(fullCardText(question));
 }
 
 /** The body a card is edited down with once its question, `title`, whose text was `question`, is gone: its embed and its buttons removed. */
@@ -209,6 +369,8 @@ export interface CardInput {
   drawn: Map<string, string>;
   /** Whether the keeping is the one **Set up Discord** makes, which edits every open card afresh and posts anew one gone. */
   atSetup: boolean;
+  /** Each open question's card buttons, by its Short Title, a card drawn with none where left out. */
+  buttons?: ReadonlyMap<string, CardButtons>;
 }
 
 /** Posts the card `body` into the channel or thread `channelId`, answering with its message's id, undefined when refused. */
@@ -252,7 +414,7 @@ export async function keepQuestionCards(input: CardInput, refused: string[]): Pr
   for (const question of questions) {
     listed.add(question.id);
     const what = `the card of the question ${question.id} of the mission ${path}`;
-    const body = cardBody(question);
+    const body = cardBody(question, input.buttons?.get(question.id));
     const shown = JSON.stringify(body);
     const card = Object.prototype.hasOwnProperty.call(kept, question.id) ? kept[question.id] : undefined;
     if (card === undefined) {

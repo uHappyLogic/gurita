@@ -3,18 +3,32 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { MissionChannelKeeper } from '../discordChannels';
 import {
+  ALTERNATIVE_LABEL,
+  ALTERNATIVE_ROWS,
+  ANSWER_LABEL,
   CUT_MARK,
+  type CardButtons,
+  DISCUSS_LABEL,
   EMBED_DESCRIPTION_LIMIT,
   NO_LONGER_OPEN,
   RATIONALE_LABEL,
   RECOMMENDED,
+  SHOW_FULL_CARD_LABEL,
+  allCardButtons,
+  cardButtons,
+  cardComponents,
   cardContent,
   cardDescription,
   closedContent,
   cutToShare,
+  fullCardParts,
+  fullCardText,
   shares,
 } from '../discordCards';
+import { BUTTON_STYLE, COMPONENT, ROW_LIMIT, leftOutLine } from '../discordButtons';
+import { buttonKey } from '../discordInteractions';
 import { MESSAGE_LIMIT, type MissionFace, missionFace, statusText } from '../discordMessages';
+import type { CardActions } from '../pane';
 import type { MissionDocuments } from '../documents';
 import { missionRow } from '../missionRows';
 import { BRIDGE_KEY, disconnect, forgetMissionChannel, missionCards, readBridgeState, rememberIds, storedBridgeState } from '../discordStore';
@@ -208,6 +222,8 @@ interface Reading {
   questions?: Question[];
   picksStand: boolean;
   reviewStep?: WorkflowStep;
+  /** Each question's card buttons, by its Short Title, drawn with none where left out. */
+  buttons?: ReadonlyMap<string, CardButtons>;
 }
 
 function face(reading: Reading): MissionFace {
@@ -219,6 +235,7 @@ function face(reading: Reading): MissionFace {
     ...(reading.questions === undefined ? {} : { questions: reading.questions }),
     picksStand: reading.picksStand,
     reviewStep: reading.reviewStep ?? 'first-review',
+    ...(reading.buttons === undefined ? {} : { cardButtons: reading.buttons }),
   };
 }
 
@@ -545,4 +562,144 @@ test("the face a mission is drawn with holds its open questions, says its picks 
   assert.strictEqual(missionFace({ mission: BRIDGE, documents: documents([]), workflow: derive }, idle).picksStand, false, 'not with no question open');
   const unread = missionFace({ mission: BRIDGE, documents: documents(undefined), workflow: derive }, idle);
   assert.ok(!('questions' in unread) && unread.picksStand === false, 'an unread document gives no questions');
+});
+
+/** What a card's page draws of its buttons: Answer on one variant, Discuss on `discuss` of two, and each of `ids` on its variant of `alternative`. */
+function actionsFor(ids: string[], discuss = 'opus', alternative: Record<string, string> = {}): CardActions {
+  return {
+    answer: { variant: 'default', variants: 1 },
+    discuss: { variant: discuss, variants: 2 },
+    alternatives: new Map(ids.map((id) => [id, { variant: alternative[id] ?? 'default', variants: alternative[id] === undefined ? 1 : 2 }])),
+  };
+}
+
+test("a card draws Answer with this alternative once per alternative, in the listing's order, then Answer, Discuss, and Show full card on a row of their own, each starting the page's action with the Short Title and the Alternative Id", () => {
+  const ids = ['Full card', 'Listing only', 'Attached file'];
+  const asked = question(LISTING, ids, 'Listing only');
+  const buttons = cardButtons(BRIDGE.path, asked, actionsFor(ids, 'opus', { 'Attached file': 'sonnet' }));
+  assert.deepStrictEqual(allCardButtons(buttons).map((button) => button.label), [
+    `${ALTERNATIVE_LABEL}: Listing only`,
+    `${ALTERNATIVE_LABEL}: Full card`,
+    `${ALTERNATIVE_LABEL}: Attached file (sonnet)`,
+    ANSWER_LABEL,
+    `${DISCUSS_LABEL} (opus)`,
+    SHOW_FULL_CARD_LABEL,
+  ], 'the recommended alternative first, as the listing; a variant named only where its recipe offers more than one');
+  assert.deepStrictEqual(
+    buttons.alternatives.map((button) => button.action),
+    ['Listing only', 'Full card', 'Attached file'].map((alternative) => ({ kind: 'alternativeButton', mission: BRIDGE.path, question: LISTING, alternative })),
+    'each alternative starts Answer with this alternative with its Short Title and Alternative Id',
+  );
+  assert.ok(buttons.alternatives.every((button) => button.asks === undefined), 'an alternative asks for nothing');
+  const [answer, discuss, show] = buttons.rest;
+  assert.ok('action' in answer && 'action' in discuss && 'shows' in show);
+  assert.deepStrictEqual(answer.action, { kind: 'questionButton', button: 'answerQuestion', mission: BRIDGE.path, question: LISTING, values: {} });
+  assert.deepStrictEqual(answer.asks, ['answer text'], "Answer opens the answer's modal");
+  assert.deepStrictEqual(discuss.action, { kind: 'questionButton', button: 'discussQuestion', mission: BRIDGE.path, question: LISTING, values: {} });
+  assert.deepStrictEqual(discuss.asks, ['note'], "Discuss opens the optional note's modal");
+  assert.deepStrictEqual(show.shows, fullCardParts(asked), 'Show full card shows the whole card');
+  assert.strictEqual(buttons.leftOut, 0);
+
+  assert.deepStrictEqual(cardComponents(buttons), [
+    {
+      type: COMPONENT.row,
+      components: buttons.alternatives.map((button) => ({ type: COMPONENT.button, style: BUTTON_STYLE.secondary, label: button.label, custom_id: button.key })),
+    },
+    {
+      type: COMPONENT.row,
+      components: buttons.rest.map((button) => ({ type: COMPONENT.button, style: BUTTON_STYLE.secondary, label: button.label, custom_id: button.key })),
+    },
+  ]);
+  const keys = allCardButtons(buttons).map((button) => button.key);
+  assert.strictEqual(new Set(keys).size, keys.length, 'every button carries a key of its own');
+  assert.strictEqual(buttons.alternatives[2].key, buttonKey(buttons.alternatives[2].action, { message: 'card', variant: 'sonnet' }), 'a key is drawn for the card and the variant selected');
+
+  const reselected = cardButtons(BRIDGE.path, asked, actionsFor(ids, 'sonnet', { 'Attached file': 'opus' }));
+  assert.notStrictEqual(reselected.rest[1].key, discuss.key, 'another variant selected for Discuss makes the button drawn before stale');
+  assert.notStrictEqual(reselected.alternatives[2].key, buttons.alternatives[2].key, 'and for an alternative');
+  assert.strictEqual(reselected.alternatives[0].key, buttons.alternatives[0].key, 'a button whose variant stands keeps its key');
+  assert.strictEqual(reselected.rest[0].key, answer.key);
+  assert.strictEqual(reselected.rest[2].key, show.key);
+
+  assert.deepStrictEqual(cardButtons(BRIDGE.path, asked, undefined), { alternatives: [], rest: [], leftOut: 0 }, 'a mission the read does not list draws none');
+  const none = cardButtons(BRIDGE.path, question(SCOPE, []), actionsFor([]));
+  assert.deepStrictEqual(allCardButtons(none).map((button) => button.label), [ANSWER_LABEL, `${DISCUSS_LABEL} (opus)`, SHOW_FULL_CARD_LABEL], 'a question with no alternative draws the three alone');
+});
+
+test("the alternatives past four rows of buttons are left out, the last row kept for Answer, Discuss, and Show full card, and the card says how many stand on the mission page only", () => {
+  const ids = Array.from({ length: ALTERNATIVE_ROWS * ROW_LIMIT + 3 }, (_, index) => `Alternative ${index + 1}`);
+  const asked = question(SCOPE, ids);
+  const buttons = cardButtons(BRIDGE.path, asked, actionsFor(ids));
+  assert.strictEqual(buttons.alternatives.length, 20);
+  assert.strictEqual(buttons.leftOut, 3);
+  const rows = cardComponents(buttons) as { components: { label: string }[] }[];
+  assert.deepStrictEqual(rows.map((row) => row.components.length), [5, 5, 5, 5, 3], "within Discord's five rows of five");
+  assert.deepStrictEqual(rows[4].components.map((each) => each.label), [ANSWER_LABEL, `${DISCUSS_LABEL} (opus)`, SHOW_FULL_CARD_LABEL]);
+  assert.strictEqual(cardContent(asked, buttons.leftOut), `**Open question: ${SCOPE}**\nWhat should ${SCOPE} be?\n${leftOutLine(3)}`);
+  assert.strictEqual(leftOutLine(3), '3 more actions stand on the mission page only.');
+
+  const long = cardButtons(BRIDGE.path, question(SCOPE, ['x'.repeat(120)]), actionsFor(['x'.repeat(120)]));
+  assert.strictEqual([...long.alternatives[0].label].length, 80, "a label past Discord's 80 characters is cut");
+  assert.ok(long.alternatives[0].label.endsWith('…'));
+});
+
+test("Show full card's card holds the question, every alternative whole with its advantages and drawbacks, the pick's rationale, the dependencies, and the applied principles, a card past one message continued in further parts", () => {
+  const asked: Question = {
+    ...question(LISTING, ['Full card', 'Listing only'], 'Listing only'),
+    dependsOn: [{ question: SCOPE, option: 'Narrow' }],
+    principles: ['Keep it small.', 'Say it once.'],
+  };
+  assert.strictEqual(
+    fullCardText(asked),
+    [
+      `**Open question: ${LISTING}**\nWhat should ${LISTING} be?`,
+      '**Alternatives**',
+      `**Listing only** · ${RECOMMENDED}\nListing only is how it would be done.\n*${RATIONALE_LABEL}*Listing only fits the goal best.\n- **Advantage:** Listing only is quick.\n- **Drawback:** Listing only is narrow.`,
+      '**Full card**\nFull card is how it would be done.\n- **Advantage:** Full card is quick.\n- **Drawback:** Full card is narrow.',
+      `**Depends on**\n- ${SCOPE} assuming Narrow`,
+      '**Principles applied**\n- Keep it small.\n- Say it once.',
+    ].join('\n\n'),
+  );
+  assert.deepStrictEqual(fullCardParts(asked), [fullCardText(asked)], 'a card within one message is one reply');
+  assert.ok(fullCardText(question(SCOPE, ['Narrow'])).includes('No pick yet.'));
+  assert.ok(fullCardText({ ...question(SCOPE, ['Narrow']), recommendation: { option: 'Wide', rationale: 'Wide is best.' } }).includes('**Pick:** Wide (names no alternative of this question)\nWide is best.'));
+  assert.ok(fullCardText(question(SCOPE, [])).includes('No alternatives yet.'));
+
+  const sentence = 'This alternative is argued at length so the card passes one message. ';
+  const long: Question = {
+    ...asked,
+    alternatives: asked.alternatives.map((alternative) => ({ ...alternative, text: sentence.repeat(25).trim(), advantages: [sentence.repeat(10).trim()], drawbacks: [sentence.repeat(10).trim()] })),
+  };
+  const parts = fullCardParts(long);
+  assert.ok(parts.length > 1, 'a card past one message is continued');
+  for (const part of parts) {
+    assert.ok([...part].length <= MESSAGE_LIMIT, 'each reply within 2,000 characters');
+    assert.ok(!part.endsWith(CUT_MARK), 'nothing is cut with a mark');
+  }
+  const squeezed = (text: string) => text.replace(/\s+/g, ' ');
+  assert.strictEqual(squeezed(parts.join(' ')), squeezed(fullCardText(long)), 'the replies together hold the whole card, every text whole');
+  assert.ok(parts.join(' ').includes('**Principles applied**'), 'down to the applied principles');
+});
+
+test("a card is posted with its buttons and redrawn where a selection changes them, and a card no longer open is edited down with its buttons removed", async () => {
+  const at = await world();
+  await at.read({ step: 'first-review', questions: [], picksStand: false });
+  const ids = ['Full card', 'Listing only'];
+  const asked = [question(LISTING, ids, 'Listing only')];
+  const drawnWith = (discuss: string) => new Map([[LISTING, cardButtons(BRIDGE.path, asked[0], actionsFor(ids, discuss))]]);
+  await at.read({ step: 'derive', questions: asked, picksStand: true, buttons: drawnWith('opus') });
+  const posted = at.card(LISTING);
+  assert.deepStrictEqual(posted.components, cardComponents(drawnWith('opus').get(LISTING) as CardButtons));
+
+  const before = at.discord.writes().length;
+  await at.read({ step: 'derive', questions: asked, picksStand: true, buttons: drawnWith('opus') });
+  assert.strictEqual(at.discord.writes().length, before, 'a re-read drawing the same buttons sends nothing');
+  await at.read({ step: 'derive', questions: asked, picksStand: true, buttons: drawnWith('sonnet') });
+  const edits = at.discord.writes().slice(before);
+  assert.deepStrictEqual(edits.map((each) => `${each.method} ${each.route}`), [`PATCH /channels/${at.discord.thread('First review round').id}/messages/${posted.id}`], 'the card is edited in place');
+  assert.deepStrictEqual(at.card(LISTING).components, cardComponents(drawnWith('sonnet').get(LISTING) as CardButtons));
+
+  await at.read({ step: 'derive', questions: [], picksStand: false, buttons: new Map() });
+  assert.deepStrictEqual(at.card(LISTING).components, [], 'a card no longer open carries no button');
+  assert.ok(at.card(LISTING).content.endsWith(NO_LONGER_OPEN));
 });

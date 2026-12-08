@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Answer And Discuss From A Question Card
-
-Give each question card its buttons: **Answer with this alternative** once per alternative, **Answer**, opening the answer's modal, **Discuss**, opening the optional note's modal, and **Show full card**. A click on **Show full card** is answered with the whole card, its advantages, drawbacks, dependencies, and applied principles included, as a reply seen only by whoever clicked, continued in follow-up replies where it passes one message's limit, nothing more being posted into the thread. Verified by tests pinning a card's buttons, the run each starts with its Short Title and Alternative Id, and the full card's replies for a card past one message, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Start Missions From The New-Mission Channel
 
 Fill the standing `new-mission` channel with what belongs to no mission: the two rows that start a mission, as buttons, each opening the goal's modal, and the bootstrap offer while the project is not bootstrapped. A run started for no mission is handed `--end-file` only when its project is connected to Discord at the run's start, whether the click came from `new-mission` or from the machine, the bridge reporting the end in that channel when the file stands, while the extension's own handling of such a run stays on the terminal's close in either case and a project not connected starts it exactly as today, with no end file. Verified by tests pinning the channel's message with and without the bootstrap offer, the runner's arguments for a no-mission run on a connected and an unconnected project, and the end reported from the file, with `npm test` passing and `gurita-vscode/USAGE.md` following.

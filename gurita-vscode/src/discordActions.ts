@@ -17,7 +17,8 @@
 //   a typed value named, like a recipe, with their variant selected where they offer more than one. Discord takes five rows
 //   of five buttons on a message, so at most `RECIPE_ROWS` rows hold recipes, the mission-wide row
 //   always kept, and the recipes past them are left out, the status message saying how many stand
-//   on the mission page only.
+//   on the mission page only. The rows, the labels' fitting, and that line are laid out as every
+//   message's buttons are (`discordButtons.ts`).
 // - **The key.** Each button's `custom_id` is its key (`buttonKey` in `discordInteractions.ts`),
 //   drawn for the status message and, for a recipe, New task, and Ask in mission context, the
 //   variant selected, so a button drawn before
@@ -32,19 +33,17 @@
 //   they always have.
 
 import { desktopLine } from './desktop';
-import { type DrawnButton, buttonKey } from './discordInteractions';
+import { ROWS_LIMIT, ROW_LIMIT, buttonRows, fitLabel, variantLabel } from './discordButtons';
+import { type ActionButton, buttonKey } from './discordInteractions';
 import { readLine } from './lineValues';
 import type { MissionAction, PageAction, StatusActions } from './pane';
 import { isInteractive } from './recipes';
 import { MISSION_ACTIONS } from './typedValues';
 
-/** The most buttons Discord takes on one row, and the most rows on one message. */
-export const ROW_LIMIT = 5;
-export const ROWS_LIMIT = 5;
+export { BUTTON_STYLE, COMPONENT, LABEL_LIMIT, ROWS_LIMIT, ROW_LIMIT, leftOutLine } from './discordButtons';
+
 /** The rows the recipe buttons may take, the last row kept for the mission-wide actions. */
 export const RECIPE_ROWS = ROWS_LIMIT - 1;
-/** The most characters Discord takes in a button's label. */
-export const LABEL_LIMIT = 80;
 
 /** The labels of the mission-wide actions, the page's own. */
 export const NEW_TASK_LABEL = 'New task';
@@ -55,10 +54,6 @@ export const AUTO_ASSIGN_LABEL = 'Auto-assign';
 const MISSION_ACTION_LABELS: Readonly<Record<MissionAction, string>> = { discussTask: NEW_TASK_LABEL, askMission: ASK_MISSION_LABEL };
 export const PAUSE_LABEL = 'Pause execution';
 export const CANCEL_PAUSE_LABEL = 'Cancel pause';
-
-/** Discord's component types and button styles the status message uses. */
-export const COMPONENT = { row: 1, button: 2 } as const;
-export const BUTTON_STYLE = { primary: 1, secondary: 2 } as const;
 
 /** The refusal of a variant whose last line goes to Claude Desktop. */
 export const DESKTOP_REFUSAL =
@@ -90,7 +85,7 @@ export function discordRefusal(lines: readonly string[]): string | undefined {
 }
 
 /** A button of a status message: what a click is resolved by, and whether it is drawn in the primary style. */
-export interface StatusButton extends DrawnButton {
+export interface StatusButton extends ActionButton {
   primary: boolean;
 }
 
@@ -101,20 +96,9 @@ export interface StatusButtons {
   leftOut: number;
 }
 
-/** `label` within Discord's 80 characters, cut with `…` where it passes them. */
-function fitLabel(label: string): string {
-  const characters = [...label];
-  return characters.length <= LABEL_LIMIT ? label : `${characters.slice(0, LABEL_LIMIT - 1).join('')}…`;
-}
-
 /** A button starting `action`, drawn for `drawnFor`, labelled `label`, its modal asking for `asks` where given. */
 function statusButton(action: PageAction, drawnFor: Record<string, unknown>, label: string, primary = false, asks?: readonly string[]): StatusButton {
   return { key: buttonKey(action, { message: 'status', ...drawnFor }), label: fitLabel(label), action, primary, ...(asks === undefined ? {} : { asks }) };
-}
-
-/** `name` with `variant` in parentheses where its recipe offers more than one variant. */
-function variantLabel(name: string, variant: string | undefined, variants: number): string {
-  return variant !== undefined && variants > 1 ? `${name} (${variant})` : name;
 }
 
 /**
@@ -158,34 +142,7 @@ export function allButtons(buttons: StatusButtons): StatusButton[] {
   return [...buttons.recipes, ...buttons.missionWide];
 }
 
-/** One button as Discord's component. */
-function component(button: StatusButton): Record<string, unknown> {
-  return {
-    type: COMPONENT.button,
-    style: button.primary ? BUTTON_STYLE.primary : BUTTON_STYLE.secondary,
-    label: button.label,
-    custom_id: button.key,
-  };
-}
-
-/** `buttons` in rows of five, as Discord's action rows. */
-function rows(buttons: readonly StatusButton[]): Record<string, unknown>[] {
-  const laid: Record<string, unknown>[] = [];
-  for (let at = 0; at < buttons.length; at += ROW_LIMIT) {
-    laid.push({ type: COMPONENT.row, components: buttons.slice(at, at + ROW_LIMIT).map(component) });
-  }
-  return laid;
-}
-
 /** The status message's components: the recipes' rows, then the mission-wide actions' row. */
 export function statusComponents(buttons: StatusButtons): Record<string, unknown>[] {
-  return [...rows(buttons.recipes), ...rows(buttons.missionWide)];
-}
-
-/** The line a status message carries beneath its facts while `leftOut` recipes stand on the mission page only, none while none do. */
-export function leftOutLine(leftOut: number): string | undefined {
-  if (leftOut <= 0) {
-    return undefined;
-  }
-  return `${leftOut} more ${leftOut === 1 ? 'action stands' : 'actions stand'} on the mission page only.`;
+  return [...buttonRows(buttons.recipes), ...buttonRows(buttons.missionWide)];
 }

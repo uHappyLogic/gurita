@@ -2046,11 +2046,26 @@ posted in the order of `open_questions.xml`, each question once, and stay where 
 - **A card shows the listing.** It opens with **Open question:** and the question's Short Title,
   then the question; beneath it, in an embed, the recommended alternative first, marked
   `Recommended`, with its text and the pick's rationale, then every other alternative with its text.
-  Advantages, drawbacks, dependencies, and applied principles are left to the mission page. The
+  Advantages, drawbacks, dependencies, and applied principles are left to the full card. The
   question stays within a message's 2,000 characters and the alternatives within an embed
   description's 4,096 by sharing each limit among the texts: a text within its share is shown
   whole, and only one passing it is cut, ending with `…`, what the shorter texts leave going to the
   longer ones.
+- **A card carries the card's buttons.** Beneath the listing stand the buttons the question's card
+  on the mission page draws: **Answer with this alternative** once per alternative, in the
+  listing's order, each naming its Alternative Id, as `Answer with this alternative: keep`; then, on
+  a row of their own, **Answer**, **Discuss**, and **Show full card**. Each starting button runs on
+  the variant its dropdown on the page selects, per alternative for Answer with this alternative and
+  per mission for Answer and Discuss, naming it in parentheses where its recipe offers more than one,
+  and once another is selected the button is stale and its card is redrawn. A click starts what the
+  page's button starts, with the question's Short Title and, for an alternative, its Alternative Id.
+  Discord holds five rows of five buttons, so beyond four rows of alternatives the rest are left out
+  and the card says how many stand on the mission page only.
+- **Show full card shows the whole card to you alone.** A click starts nothing: it is answered with
+  the whole card as the mission page draws it, the question, every alternative whole with its
+  advantages and drawbacks, the pick's rationale, the dependencies, and the applied principles, as a
+  reply seen only by whoever clicked, continued in further such replies where it passes one
+  message's 2,000 characters. Nothing more is posted into the thread.
 - **A card is redrawn from the read.** On every re-read a card whose question is still open is
   drawn again from `open_questions.xml`, edited in place only where what it shows changed, so a
   changed pick moves the alternative it names first.
@@ -2079,7 +2094,7 @@ as a refusal and not posted again, save a card whose question is no longer open,
 Clicks in Discord reach the extension over the bot's Gateway connection, so they are taken only
 while the bridge is up in a window of the project, and each is answered within Discord's three
 seconds with a reply seen only by whoever clicked, saying that the action started or that it was
-refused and why, and nothing more:
+refused and why, and nothing more, save **Show full card**, whose reply is the card:
 
 - **Who may act.** A click from a Discord user whose id is not under **Who may act** is answered
   `You are not on this project's list of who may act, so nothing was started.`, whatever the
@@ -2118,7 +2133,8 @@ actions:
 A button whose run needs a typed value, an answer, an issue, a goal, a question, a discussion note,
 or a scope, opens a Discord modal asking for the same values the page's click asks for, in the same
 order, each under a short label with the page's own prompt beneath it: **New task** asks for the
-issue and **Ask in mission context** for the question. The click itself starts nothing. The modal's
+issue, **Ask in mission context** for the question, a card's **Answer** for the answer, and its
+**Discuss** for the optional note. The click itself starts nothing. The modal's
 **Submit** is the input panel's **Run**: the submission is checked as a click is, its user against
 **Who may act** and its button against those drawn now, so a modal left open while the mission moved
 on is stale, and then starts the action, a required value holding nothing but blanks refused in the

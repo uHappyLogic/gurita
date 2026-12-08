@@ -1,9 +1,10 @@
 // The Discord bridge's intake of interactions, importing nothing from `vscode`: every click on a
 // button the bridge draws reaches the extension over the Gateway, as an `INTERACTION_CREATE`
 // dispatch of the one connection the window holds (`discordBridge.ts`), and is answered over HTTPS,
-// through the interaction's own callback, within Discord's three seconds. The answer only
-// acknowledges: it says, seen only by whoever clicked, that the action started, or that it was
-// refused and why, and nothing else.
+// through the interaction's own callback, within Discord's three seconds. The answer to a button
+// starting an action only acknowledges: it says, seen only by whoever clicked, that the action
+// started, or that it was refused and why, and nothing else. A button showing what a message holds
+// in full, a question card's **Show full card**, starts nothing: it is answered with what it shows.
 //
 // - **Who may act.** An interaction is taken only from a Discord user id on the project's list of
 //   who may act (`actingUsers` in `discordStore.ts`). Any other is refused, whatever the server's
@@ -32,10 +33,15 @@
 //   and the key against the buttons drawn now, a key no longer among them stale; it then starts the
 //   button's action with the values as submitted, exactly as typed, and is answered as a click on a
 //   button asking nothing is. Dismissing the modal sends nothing, so nothing starts.
+// - **What a button shows.** A button carrying the messages it shows (`shows`), once the user and
+//   the key pass, starts nothing and is answered at once with the first of them, seen only by
+//   whoever clicked, each further one following as a follow-up reply seen only by that user, so
+//   nothing is posted where anyone else sees it.
 // - **The token serves the answer alone.** The interaction's token is used for its callback and,
-//   where the answer was deferred, the one edit of that answer, and is held nowhere after it:
-//   whatever a run reports afterwards is posted as the bot's own message, never through the
-//   interaction's token, which Discord lets serve for fifteen minutes only.
+//   where the answer was deferred, the one edit of that answer, or, for a button that shows, its
+//   follow-up replies, and is held nowhere after it: whatever a run reports afterwards is posted as
+//   the bot's own message, never through the interaction's token, which Discord lets serve for
+//   fifteen minutes only.
 //
 // Every answer allows no mention. An interaction of a kind the bridge draws nothing for, such as a
 // slash command, or a modal's submission for a button asking nothing, is refused in words; one carrying no id or token, which nothing could answer, is
@@ -88,17 +94,38 @@ export function refusedAnswer(label: string, refusal: string): string {
 }
 
 /**
- * A button the bridge draws from the session's current read: the key its `custom_id` carries, the
- * label it shows, and the action a click on it starts; for a button whose run needs typed values,
- * the values its modal asks for, in order (`asks`), the action then carrying none until the
- * modal's submission fills them.
+ * A button the bridge draws from the session's current read that starts an action: the key its
+ * `custom_id` carries, the label it shows, and the action a click on it starts; for a button whose
+ * run needs typed values, the values its modal asks for, in order (`asks`), the action then
+ * carrying none until the modal's submission fills them.
  */
-export interface DrawnButton {
+export interface ActionButton {
   key: string;
   label: string;
   action: PageAction;
   asks?: readonly string[];
 }
+
+/** What a button that shows names, for its key: a question card's **Show full card**, by its mission and Short Title. */
+export interface ShownCard {
+  kind: 'showFullCard';
+  mission: string;
+  question: string;
+}
+
+/**
+ * A button the bridge draws from the session's current read that starts nothing and shows: the key
+ * its `custom_id` carries, the label it shows, and the messages a click on it is answered with, in
+ * order, each within one message's limit.
+ */
+export interface ShowingButton {
+  key: string;
+  label: string;
+  shows: readonly string[];
+}
+
+/** A button the bridge draws from the session's current read: one starting an action, or one that shows. */
+export type DrawnButton = ActionButton | ShowingButton;
 
 /** `action` carrying `values` as its typed values, for an action that takes any; any other unchanged. */
 export function withValues(action: PageAction, values: Readonly<Record<string, string>>): PageAction {
@@ -127,7 +154,7 @@ function canonical(value: unknown): string {
  * states give equal keys, so a key drawn from one read resolves against a later read that would draw
  * the same button, and against none once what it was drawn for has changed.
  */
-export function buttonKey(action: PageAction, drawnFor: unknown): string {
+export function buttonKey(action: PageAction | ShownCard, drawnFor: unknown): string {
   const digest = createHash('sha256').update(canonical({ action, drawnFor })).digest('base64url');
   return `${KEY_PREFIX}${digest.slice(0, KEY_DIGEST_LENGTH)}`;
 }
@@ -155,9 +182,10 @@ export interface InteractionDesk {
 
 /**
  * What an interaction came to: started, refused by the start, a modal opened to ask for typed
- * values, from an unlisted user, on a stale button, not a button, or passed over.
+ * values, answered with what its button shows, from an unlisted user, on a stale button, not a
+ * button, or passed over.
  */
-export type InteractionOutcome = 'started' | 'refused' | 'asked' | 'unlisted' | 'stale' | 'not-a-button' | 'passed';
+export type InteractionOutcome = 'started' | 'refused' | 'asked' | 'shown' | 'unlisted' | 'stale' | 'not-a-button' | 'passed';
 
 /** The fields of an interaction the intake reads. */
 interface Interaction {
@@ -214,13 +242,35 @@ function answerBody(words: string): Record<string, unknown> {
   return { content: words, flags: EPHEMERAL, allowed_mentions: { parse: [] } };
 }
 
-/** Answers the interaction with `words` through its callback. */
-async function answer(rest: DiscordRest, interaction: Interaction, words: string): Promise<void> {
-  await rest.post(
+/** Answers the interaction with `words` through its callback, settling with whether Discord took it. */
+async function answer(rest: DiscordRest, interaction: Interaction, words: string): Promise<boolean> {
+  const answered = await rest.post(
     `/interactions/${encodeURIComponent(interaction.id)}/${encodeURIComponent(interaction.token)}/callback`,
     { type: CALLBACK_TYPE.message, data: answerBody(words) },
     'answer a click',
   );
+  return answered.ok;
+}
+
+/**
+ * Answers the interaction with the messages `shows`: the first through its callback, each further one
+ * as a follow-up reply, all seen only by whoever clicked; the follow-ups stop at the first refused.
+ */
+async function show(rest: DiscordRest, interaction: Interaction, shows: readonly string[]): Promise<void> {
+  const [first, ...further] = shows.length === 0 ? [''] : shows;
+  if (!(await answer(rest, interaction, first)) || interaction.applicationId === undefined) {
+    return;
+  }
+  for (const words of further) {
+    const followed = await rest.post(
+      `/webhooks/${encodeURIComponent(interaction.applicationId)}/${encodeURIComponent(interaction.token)}`,
+      answerBody(words),
+      'continue the answer to a click',
+    );
+    if (!followed.ok) {
+      return;
+    }
+  }
 }
 
 /** The words the start's outcome is answered with, for the button labelled `label`. */
@@ -240,7 +290,8 @@ async function started(desk: InteractionDesk, action: PageAction): Promise<Actio
 /**
  * Answers the interaction `data`, an `INTERACTION_CREATE` dispatch's, as the module's header
  * states: refused at once from a user not listed, whatever the roles, or on a stale key, the
- * message then redrawn; a click on a button asking for typed values answered with its modal,
+ * message then redrawn; a click on a button that shows answered with what it shows, starting
+ * nothing; a click on a button asking for typed values answered with its modal,
  * starting nothing; otherwise its button's action started, with the values a modal's submission
  * carries, and the outcome answered, within the deadline or through a deferred answer edited once
  * the start settles. Settles with what it came to, once every request it makes has been answered.
@@ -264,6 +315,14 @@ export async function answerInteraction(data: unknown, desk: InteractionDesk): P
     await answer(desk.rest, interaction, STALE);
     desk.redraw(interaction.message);
     return 'stale';
+  }
+  if ('shows' in button) {
+    if (submitted) {
+      await answer(desk.rest, interaction, NOT_A_BUTTON);
+      return 'not-a-button';
+    }
+    await show(desk.rest, interaction, button.shows);
+    return 'shown';
   }
   if (submitted && button.asks === undefined) {
     await answer(desk.rest, interaction, NOT_A_BUTTON);

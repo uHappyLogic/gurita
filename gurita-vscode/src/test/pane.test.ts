@@ -17,6 +17,7 @@ import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY, rememberAlternativeSelection } from '../selections';
 import { refusedAnswer, startedAnswer } from '../discordInteractions';
 import { BRIDGE_KEY, storeToken } from '../discordStore';
+import { ALTERNATIVE_LABEL, ANSWER_LABEL, DISCUSS_LABEL, SHOW_FULL_CARD_LABEL, allCardButtons, cardButtons, fullCardParts } from '../discordCards';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -6304,6 +6305,154 @@ test("a mission's status message in Discord draws the buttons its page lists for
     assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_DERIVE, recipe: 'Codex Chain' }), { state: 'started' });
     assert.strictEqual(created.length, count + 1);
     closeTerminal(created[created.length - 1]);
+    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.HOME = home;
+  }
+});
+
+test("a question's card in Discord draws Answer with this alternative per alternative, Answer, Discuss, and Show full card, each on the variant its page selects, and a click starts the page's own run with the Short Title and the Alternative Id, Answer and Discuss through their modals, while Show full card starts nothing and answers with the whole card", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const realFetch = globalThis.fetch;
+  try {
+    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS);
+    windowFreeSetup(root, fakeHome);
+    await readListing(STATUS_QUESTIONS, STATUS_TASKS);
+
+    const read = pane.sessionRead();
+    assert.ok(read.state === 'read');
+    const documents = read.missions.find((each) => each.mission.path === STATUS_QUESTIONS)?.documents;
+    assert.ok(documents !== undefined && documents.questions.state === 'read');
+    const question = documents.questions.questions[0];
+    assert.strictEqual(question.id, 'Pane Layout');
+
+    // What the card draws, from the page's own selections: the shipped default where nothing is selected.
+    const actions = pane.cardActions(context, STATUS_QUESTIONS);
+    assert.ok(actions !== undefined);
+    assert.deepStrictEqual([...actions.keys()], ['Pane Layout']);
+    const card = actions.get('Pane Layout');
+    assert.ok(card !== undefined);
+    assert.strictEqual(card.answer.variants, 1, 'Answer offers the shipped variant alone');
+    assert.strictEqual(card.discuss.variants, 2, 'Discuss offers the shipped variant and Gemini');
+    assert.deepStrictEqual([...card.alternatives.keys()], ['keep', 'drop']);
+    const shipped = card.alternatives.get('drop')?.variant;
+    assert.ok(shipped !== undefined && shipped !== 'Sonnet', 'each alternative stands on the default');
+    assert.strictEqual(pane.cardActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
+    assert.deepStrictEqual(pane.cardActions(context, STATUS_TASKS), new Map(), 'a mission holding no open question draws no card');
+
+    const drawnCard = () => cardButtons(STATUS_QUESTIONS, question, pane.cardActions(context, STATUS_QUESTIONS)?.get('Pane Layout'));
+    const before = drawnCard();
+    assert.deepStrictEqual(allCardButtons(before).map((button) => button.label), [
+      `${ALTERNATIVE_LABEL}: keep (${shipped})`,
+      `${ALTERNATIVE_LABEL}: drop (${shipped})`,
+      ANSWER_LABEL,
+      `${DISCUSS_LABEL} (${card.discuss.variant})`,
+      SHOW_FULL_CARD_LABEL,
+    ]);
+
+    // Another variant selected on the page for one alternative: its button names it, and the one drawn before is stale.
+    workspaceState.set(ALTERNATIVE_SELECTIONS_KEY, rememberAlternativeSelection({}, STATUS_QUESTIONS, 'Pane Layout', 'drop', 'Sonnet'));
+    const after = drawnCard();
+    assert.strictEqual(after.alternatives[1].label, `${ALTERNATIVE_LABEL}: drop (Sonnet)`);
+    assert.notStrictEqual(after.alternatives[1].key, before.alternatives[1].key, 'a changed selection makes the button drawn before stale');
+    assert.strictEqual(after.alternatives[0].key, before.alternatives[0].key, "the other alternative's button stands");
+
+    // The project connected, one user listed, and Discord's transport a fake recording every answer.
+    const secrets = new Map<string, string>();
+    const discordContext = {
+      ...context,
+      secrets: {
+        get: (key: string) => Promise.resolve(secrets.get(key)),
+        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
+        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
+      },
+    } as unknown as import('vscode').ExtensionContext;
+    const LISTED = '3300000000000000003';
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
+    await storeToken(discordContext, 'bot-token');
+    const sent: { url: string; body: { type?: number; data?: Record<string, unknown>; content?: string; flags?: number } }[] = [];
+    globalThis.fetch = (async (url: string, init: { body?: string }) => {
+      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
+      sent.push({ url: String(url), body: JSON.parse(init.body ?? '{}') });
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    notifications.length = 0;
+    const opened = { panels: panels.length, boxes: inputBoxes.length };
+    const drawnKeys = new Set(discordMissions.drawnButtons(discordContext).map((each) => each.key));
+    for (const button of allCardButtons(after)) {
+      assert.ok(drawnKeys.has(button.key), `a click on ${button.label} resolves against the buttons the bridge draws`);
+    }
+    assert.ok(!drawnKeys.has(before.alternatives[1].key), 'the stale one does not');
+
+    const interaction = (type: number, data: Record<string, unknown>) => ({
+      id: '7700000000000000007',
+      application_id: '1100000000000000001',
+      type,
+      token: 'interaction-token',
+      data,
+      member: { user: { id: LISTED } },
+      message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
+    });
+    /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
+    const take = async (data: Record<string, unknown>) => {
+      const count = created.length;
+      const from = sent.length;
+      await discordMissions.takeInteraction(discordContext, data);
+      assert.strictEqual(sent.length, from + 1, 'answered once');
+      return { callback: sent[sent.length - 1].body, started: created.slice(count) };
+    };
+    const submit = (key: string, name: string, value: string) =>
+      interaction(5, { custom_id: key, components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: name, value } }] });
+
+    // Answer with this alternative: the page's run, on the variant selected, with the Short Title and the Alternative Id.
+    const alternative = await take(interaction(3, { custom_id: after.alternatives[1].key }));
+    assert.strictEqual(alternative.callback.data?.content, `Started: ${ALTERNATIVE_LABEL}: drop (Sonnet).`);
+    assert.strictEqual(alternative.started.length, 1);
+    assert.strictEqual(alternative.started[0].env?.GURITA_PATH, STATUS_QUESTIONS);
+    assert.strictEqual(alternative.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
+    assert.strictEqual(alternative.started[0].env?.GURITA_ALTERNATIVE_ID, 'drop');
+    assert.ok(alternative.started[0].args.join(' ').includes('--model "sonnet"'), 'the Sonnet variant selected for that alternative runs');
+    closeTerminal(alternative.started[0]);
+
+    // Answer: its modal, then the page's run with the Short Title and the answer as typed.
+    const answer = after.rest[0];
+    assert.ok('asks' in answer && answer.asks !== undefined);
+    const answerModal = await take(interaction(3, { custom_id: answer.key }));
+    assert.strictEqual(answerModal.callback.type, 9, 'answered with a modal');
+    assert.deepStrictEqual((answerModal.callback.data?.components as { component: { custom_id: string } }[]).map((each) => each.component.custom_id), ['answer text']);
+    assert.deepStrictEqual(answerModal.started, [], 'the click starts nothing');
+    const answered = await take(submit(answer.key, 'answer text', 'Keep it, "as is".\n'));
+    assert.strictEqual(answered.callback.data?.content, startedAnswer(ANSWER_LABEL));
+    assert.strictEqual(answered.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
+    assert.strictEqual(answered.started[0].env?.GURITA_ANSWER_TEXT, 'Keep it, "as is".\n');
+    assert.ok(answered.started[0].args.join(' ').includes('/gurita:answer-open-question --mission ${GURITA_PATH} ${GURITA_SHORT_TITLE}. ${GURITA_ANSWER_TEXT}'));
+    closeTerminal(answered.started[0]);
+
+    // Discuss: its modal asking for the optional note, then the page's run with the Short Title.
+    const discuss = after.rest[1];
+    const discussModal = await take(interaction(3, { custom_id: discuss.key }));
+    assert.strictEqual(discussModal.callback.type, 9);
+    const noteInput = (discussModal.callback.data?.components as { component: { custom_id: string; required: boolean } }[])[0].component;
+    assert.deepStrictEqual([noteInput.custom_id, noteInput.required], ['note', false], 'the note is optional');
+    const discussed = await take(submit(discuss.key, 'note', ''));
+    assert.strictEqual(discussed.callback.data?.content, startedAnswer(discuss.label));
+    assert.strictEqual(discussed.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
+    assert.ok(discussed.started[0].args.join(' ').includes('/gurita:discuss-open-question --mission ${GURITA_PATH} ${GURITA_SHORT_TITLE}'));
+    closeTerminal(discussed.started[0]);
+
+    // Show full card: the whole card, seen only by whoever clicked, nothing started.
+    const shown = await take(interaction(3, { custom_id: after.rest[2].key }));
+    assert.deepStrictEqual(shown.callback, {
+      type: 4,
+      data: { content: fullCardParts(question)[0], flags: 64, allowed_mentions: { parse: [] } },
+    });
+    assert.ok(String(shown.callback.data?.content).includes('**keep**\nKeep it.'));
+    assert.deepStrictEqual(shown.started, []);
+
+    assert.deepStrictEqual({ panels: panels.length, boxes: inputBoxes.length }, opened, 'no input panel or box was opened at the machine');
     assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
   } finally {
     globalThis.fetch = realFetch;

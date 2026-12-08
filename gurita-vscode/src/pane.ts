@@ -3312,6 +3312,61 @@ export function statusActions(context: vscode.ExtensionContext, mission: string)
 }
 
 /**
+ * The variant a button of a question card stands on, as its dropdown on the page shows it, and how
+ * many its recipe offers; no variant where the page draws the button disabled or cannot read its
+ * recipe.
+ */
+export interface CardVariant {
+  variant?: string;
+  variants: number;
+}
+
+/**
+ * What a question's card in Discord draws of the buttons its card on the mission page draws: Answer
+ * and Discuss, each on the variant selected for it per mission and recipe, and each alternative's
+ * Answer with this alternative on the variant selected for it per mission, question, and
+ * alternative, by Alternative Id.
+ */
+export interface CardActions {
+  answer: CardVariant;
+  discuss: CardVariant;
+  alternatives: ReadonlyMap<string, CardVariant>;
+}
+
+/**
+ * What the question cards of the mission at `mission` draw of their page's card buttons, by each
+ * open question's Short Title, from the session's live read as it stands, the recipes and
+ * selections as the page drawn now would show them; none while `open_questions.xml` does not read,
+ * and undefined while the read lists no such mission. Nothing is read from disk.
+ */
+export function cardActions(context: vscode.ExtensionContext, mission: string): Map<string, CardActions> | undefined {
+  if (current === undefined || !current.live.some((each) => each.path === mission)) {
+    return undefined;
+  }
+  const shown = current;
+  const documents = shown.documents.get(mission) as MissionDocuments;
+  const cards = new Map<string, CardActions>();
+  if (documents.questions.state !== 'read') {
+    return cards;
+  }
+  const remembered = missionSelections(liveSelections(context, shown.live, shown.recipes), mission);
+  const chosen = liveAlternativeSelections(context, shown.recipes);
+  const variantOf = (post: ButtonPost): CardVariant =>
+    post.state === 'offered' ? { variant: post.variants[post.selected], variants: post.variants.length } : { variants: 0 };
+  const answer = variantOf(fixedButton(shown.recipes, 'answerQuestion', remembered.get(BUTTON_RECIPES.answerQuestion)).post);
+  const discuss = variantOf(fixedButton(shown.recipes, 'discussQuestion', remembered.get(BUTTON_RECIPES.discussQuestion)).post);
+  for (const question of documents.questions.questions) {
+    const alternatives = new Map<string, CardVariant>();
+    for (const alternative of question.alternatives) {
+      const selected = alternativeSelection(chosen, mission, question.id, alternative.id);
+      alternatives.set(alternative.id, variantOf(fixedButton(shown.recipes, 'answerWithAlternative', selected).post));
+    }
+    cards.set(question.id, { answer, discuss, alternatives });
+  }
+  return cards;
+}
+
+/**
  * Asks for a pause of the task run the mission at `mission` holds, `pause` true, or withdraws it,
  * false (`setPause`), posting every open window the running missions afresh, as the page's Pause
  * execution and Cancel pause do; undefined once done, and otherwise the words `pauseNotChanged`

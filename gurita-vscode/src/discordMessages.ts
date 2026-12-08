@@ -24,7 +24,8 @@
 //   status message then edited to link the thread just made.
 // - The question cards (`discordCards.ts`) are kept last, once the stage's threads stand: a card
 //   for each open question once the mission's recommendations stand, posted into the review round's
-//   thread, each redrawn from the read and edited down once its question is gone.
+//   thread, each redrawn from the read, with the buttons given with the mission's face, and edited
+//   down once its question is gone.
 // - A mission whose channel is kept but which the live read no longer lists, having left it without
 //   a finish, has its status message say that it is not in the checked-out tree, with no button on
 //   it, and drawn again from the read when the mission returns; its goal's message is left as it
@@ -40,7 +41,7 @@
 // posted.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import { keepQuestionCards } from './discordCards';
+import { type CardButtons, keepQuestionCards } from './discordCards';
 import type { ChannelRefusal } from './discordChannels';
 import type { MissionDocuments } from './documents';
 import type { LiveMission } from './live';
@@ -79,6 +80,8 @@ export interface MissionFace {
   reviewStep?: WorkflowStep;
   /** The status message's buttons as Discord's components (`statusComponents` in `discordActions.ts`), left out where it draws none. */
   components?: readonly Record<string, unknown>[];
+  /** Each open question's card buttons (`cardButtons` in `discordCards.ts`), by its Short Title, a card drawn with none where left out. */
+  cardButtons?: ReadonlyMap<string, CardButtons>;
 }
 
 /** One live mission as the session's live read holds it, with what would stop its runs as last read (`SessionMission` in `pane.ts`). */
@@ -146,12 +149,20 @@ export function goneStatusText(path: string): string {
 
 /**
  * The goal's messages for the goal `goal`: the heading and the goal, continued in further parts
- * where they pass 2,000 characters, each part cut at its last line break, else its last space,
- * within the limit and past its half, and hard at the limit where it holds neither there.
+ * where they pass 2,000 characters, as `messageParts` cuts them.
  */
 export function goalParts(goal: string): string[] {
   const body = goal.trim();
-  let rest = [...`${GOAL_HEADING}\n\n${body === '' ? EMPTY_GOAL : body}`];
+  return messageParts(`${GOAL_HEADING}\n\n${body === '' ? EMPTY_GOAL : body}`);
+}
+
+/**
+ * `text` as messages: whole where it holds 2,000 characters or fewer, else continued in further
+ * parts, each cut at its last line break, else its last space, within the limit and past its half,
+ * and hard at the limit where it holds neither there.
+ */
+export function messageParts(text: string): string[] {
+  let rest = [...text];
   const parts: string[] = [];
   while (rest.length > MESSAGE_LIMIT) {
     const window = rest.slice(0, MESSAGE_LIMIT + 1);
@@ -346,6 +357,7 @@ async function keepMission(
         threadId: (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? stageThread,
         drawn: cards,
         atSetup: input.atSetup,
+        ...(face.cardButtons === undefined ? {} : { buttons: face.cardButtons }),
       },
       refused,
     );

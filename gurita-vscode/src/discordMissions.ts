@@ -9,9 +9,10 @@
 // run is going exactly as the row's hover text does, and the threads of the stages it has reached
 // (`discordStages.ts`), its stage being the step the read draws, the running recipe's while a run
 // goes, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
-// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`), and the
+// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`), the
 // status message's buttons (`discordActions.ts`), drawn from what the mission's page lists
-// (`statusActions` in `pane.ts`). Every time the running missions are posted afresh, a run's start,
+// (`statusActions` in `pane.ts`), and each card's buttons (`cardButtons` in `discordCards.ts`), drawn
+// from what the question's card on the page draws (`cardActions` in `pane.ts`). Every time the running missions are posted afresh, a run's start,
 // which no re-read follows, its end, and a pause requested or withdrawn, keeps them too. A project not connected, its token, its server,
 // or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
@@ -29,12 +30,13 @@
 import * as vscode from 'vscode';
 import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponents } from './discordActions';
 import { onBridgeDispatch } from './discordBridge';
+import { type CardButtons, allCardButtons, cardButtons } from './discordCards';
 import { MissionChannelKeeper } from './discordChannels';
 import { ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
-import { missionFace } from './discordMessages';
+import { type ReadMission, missionFace } from './discordMessages';
 import { restFor } from './discordSettings';
 import { connected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
-import { onRunningPosted, onSessionRead, sessionRead, startPageAction, statusActions } from './pane';
+import { cardActions, onRunningPosted, onSessionRead, sessionRead, startPageAction, statusActions } from './pane';
 import { runningMissions, stoppedMissions } from './runs';
 
 /** The one keeper of the window's mission channels. */
@@ -71,7 +73,12 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
     const face = missionFace(each, { running: running.has(each.mission.path), stopped: stopped.has(each.mission.path) });
     const buttons = statusButtons(each.mission.path, statusActions(context, each.mission.path));
     const line = leftOutLine(buttons.leftOut);
-    return { ...face, ...(line === undefined ? {} : { status: `${face.status}\n${line}` }), components: statusComponents(buttons) };
+    return {
+      ...face,
+      ...(line === undefined ? {} : { status: `${face.status}\n${line}` }),
+      components: statusComponents(buttons),
+      cardButtons: missionCardButtons(context, each),
+    };
   });
   const refused = await keeper.keep(
     { rest: restFor(token), workspaceState: context.workspaceState, live: read.missions.map((each) => each.mission), faces },
@@ -80,6 +87,19 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   for (const refusal of refused) {
     void vscode.window.showErrorMessage(channelRefusedMessage(refusal.mission, refusal.text));
   }
+}
+
+/** The card buttons of each open question of the live mission `read`, by its Short Title, none while `open_questions.xml` does not read. */
+function missionCardButtons(context: vscode.ExtensionContext, read: ReadMission): Map<string, CardButtons> {
+  const buttons = new Map<string, CardButtons>();
+  if (read.documents.questions.state !== 'read') {
+    return buttons;
+  }
+  const actions = cardActions(context, read.mission.path);
+  for (const question of read.documents.questions.questions) {
+    buttons.set(question.id, cardButtons(read.mission.path, question, actions?.get(question.id)));
+  }
+  return buttons;
 }
 
 /**
@@ -97,14 +117,18 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
  * the key its `custom_id` carries (`buttonKey` in `discordInteractions.ts`): a click is resolved
  * against this list alone, so each message drawing a button draws it through the function that
  * lists it here, and a key found in none is a stale button. The status messages draw theirs
- * (`statusButtons` in `discordActions.ts`).
+ * (`statusButtons` in `discordActions.ts`) and the question cards theirs (`cardButtons` in
+ * `discordCards.ts`), every open question's whether or not its card is posted.
  */
 export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
   const read = sessionRead();
   if (read.state !== 'read') {
     return [];
   }
-  return read.missions.flatMap((each) => allButtons(statusButtons(each.mission.path, statusActions(context, each.mission.path))));
+  return read.missions.flatMap((each) => [
+    ...allButtons(statusButtons(each.mission.path, statusActions(context, each.mission.path))),
+    ...[...missionCardButtons(context, each).values()].flatMap(allCardButtons),
+  ]);
 }
 
 /** Redraws the messages of the mission the message `message` stands in, every mission's where none is found, from the session's read. */
