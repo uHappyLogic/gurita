@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Start Page Actions Without A Window
-
-Open the mission page's action handlers in `src/pane.ts` to a caller holding no window, so that Discord is a second surface and never a second runner: given a mission of the current read, an action (a listed recipe, a card's **Answer**, **Answer with this alternative**, or **Discuss**, **New task**, **Ask in mission context**, Auto-assign, a pause or its withdrawal, either row that starts a mission, the bootstrap, **Capture principles**), and its typed values already in hand, the new entry resolves the recipe and the variant selected exactly as a click does, starts the run through the same `startAction`, `startChainThen`, `startAssignRun`, `startTaskRun`, and `setPause`, closing a waiting terminal first as a new run from the page does, and returns that it started or the refusal in the page's own words. The page's own clicks keep their path, their check against the latest answer posted, and VS Code's input UI. Verified by pane tests starting each action through the new entry and pinning each refusal's words against the page's, with `npm test` passing.
-
----
-
 ## Take Interactions From Listed Users Only
 
 Have the bridge take Discord's interactions over the Gateway and answer each within three seconds over HTTPS, the answer only acknowledging that the action started or refusing and saying why: an interaction from a user id not on the list of who may act is refused whatever the server's roles say, and every button carries in its `custom_id`, within 100 characters, a short key the bridge resolves against the current read, so a button that outlived the state it was drawn for starts nothing, the bridge saying that the message is stale and redrawing it. Whatever a run reports afterwards is posted as the bot's own message, never through the interaction's token. Verified by tests scripting an interaction from a listed user, from an unlisted one, and on a stale button, mock timers pinning the three seconds, with `npm test` passing and `gurita-vscode/USAGE.md` following.
