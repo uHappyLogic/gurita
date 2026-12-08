@@ -2608,6 +2608,7 @@ const DISCORD_HELD = {
   serverId: '1300000000000000004',
   category: { name: 'Gurita missions', set: true },
   actingUsers: ['1400000000000000005', '1400000000000000006'],
+  setup: { remembered: true },
 };
 
 /** No value of the Discord section posted: no token, no server, the folder's name as the category's, and no one who may act. */
@@ -2615,6 +2616,7 @@ const DISCORD_EMPTY = {
   credential: { state: 'none' },
   category: { name: 'gurita', set: false },
   actingUsers: [],
+  setup: { remembered: false },
 };
 
 /** Each row of the Discord section, by its kind: its texts other than its label and its buttons' names, with whether each is disabled. */
@@ -2647,11 +2649,12 @@ test('with no value set the Discord section offers Set token, Add the bot to a s
     server: { texts: ['No server is set.'], buttons: [['Pick a server', false]] },
     category: { texts: ['gurita', "The project folder's name, until you change it."], buttons: [['Change', false]] },
     users: { texts: ['No one: nothing can be clicked in Discord until a user is listed.'], buttons: [['Add user', false]] },
+    setup: { texts: ['Not set up.'], buttons: [['Set up Discord', false], ['Disconnect', true]] },
   });
   assert.deepStrictEqual(
     sectionOf(page, 'discord').all().filter((each) => each.has('discord-value')).map((each) => each.children[0] instanceof FakeElement ? (each.children[0] as FakeElement).textContent : ''),
-    ['Bot', 'Server', 'Category', 'Who may act'],
-    'the four values, each under its label, in that order',
+    ['Bot', 'Server', 'Category', 'Who may act', 'Connection'],
+    'the four values, each under its label, in that order, then the connection',
   );
   page.send(discordMessage({ ...DISCORD_EMPTY, category: { set: false } }));
   assert.deepStrictEqual(discordRows(page).category.texts, ['No folder is open, so no name stands until you set one.'], 'with no folder no name stands');
@@ -2671,6 +2674,7 @@ test("with every value set the Discord section shows the application the token b
       texts: ['1400000000000000005', '1400000000000000006'],
       buttons: [['×', false], ['×', false], ['Add user', false]],
     },
+    setup: { texts: ['Set up: the category and its channels are remembered.'], buttons: [['Set up Discord', false], ['Disconnect', false]] },
   });
   const section = sectionOf(page, 'discord');
   const remove = section.all().find((each) => each.tagName === 'button' && each.textContent === 'Remove');
@@ -2702,7 +2706,7 @@ test("each Discord control posts its request to the extension, and the section c
   const page = loadSettings();
   page.send(discordMessage(DISCORD_HELD));
   const before = page.posted.length;
-  for (const label of ['Replace', 'Remove', 'Add the bot to a server', 'Pick a server', 'Change', "Use the folder's name", 'Add user']) {
+  for (const label of ['Replace', 'Remove', 'Add the bot to a server', 'Pick a server', 'Change', "Use the folder's name", 'Add user', 'Set up Discord', 'Disconnect']) {
     named(page, label).click();
   }
   const chip = sectionOf(page, 'discord').all().find((each) => each.has('chip-remove'));
@@ -2716,12 +2720,77 @@ test("each Discord control posts its request to the extension, and the section c
     { type: 'setDiscordCategory' },
     { type: 'resetDiscordCategory' },
     { type: 'addDiscordUser' },
+    { type: 'setUpDiscord' },
+    { type: 'disconnectDiscord' },
     { type: 'removeDiscordUser', user: '1400000000000000005' },
   ]);
   assert.strictEqual(discordRows(page).credential.texts[0], 'A token is held for the application Gurita bridge.', 'nothing is drawn until the extension posts it');
   page.send(discordMessage(DISCORD_EMPTY));
   named(page, 'Set token').click();
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'setDiscordToken' }, 'Set token asks for the token as Replace does');
+});
+
+/** The rows Set up Discord drew beneath the Connection row: each one's mark, its text, and whether it failed. */
+function setupSteps(page: Page): [string, string, boolean][] {
+  return sectionOf(page, 'discord')
+    .all()
+    .filter((each) => each.tagName === 'li' && each.dataset.passed !== undefined)
+    .map((each) => [
+      (each.children[0] as FakeElement).textContent,
+      (each.children[1] as FakeElement).textContent,
+      each.has('failed'),
+    ]);
+}
+
+test('while Set up Discord runs the Connection row says so with both its buttons disabled, and no step is drawn', () => {
+  const page = loadSettings();
+  page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: false, run: { state: 'going' } } }));
+  assert.deepStrictEqual(discordRows(page).setup, { texts: ['Setting up Discord…'], buttons: [['Set up Discord', true], ['Disconnect', true]] });
+  assert.deepStrictEqual(setupSteps(page), []);
+});
+
+test('once every step passed the Connection row names the category and each step is drawn with ✓, Disconnect offered', () => {
+  const page = loadSettings();
+  const steps = [
+    'Read the application the token belongs to',
+    'Check the bot is in the server, holding its permissions',
+    'Take or create the category',
+    'Create new-mission and finished-missions where missing',
+    'Remember the ids',
+    'Open the Gateway connection',
+  ];
+  page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, run: { state: 'passed', categoryName: 'Gurita missions', steps: steps.map((step) => ({ step, passed: true })) } } }));
+  assert.deepStrictEqual(discordRows(page).setup, {
+    texts: ['Every check passes: the category Gurita missions is set up and connected.'],
+    buttons: [['Set up Discord', false], ['Disconnect', false]],
+  });
+  assert.deepStrictEqual(setupSteps(page), steps.map((step) => ['✓', step, false]));
+});
+
+test('a setup that stopped draws each step passed with ✓ and the one that failed with ✗ and its cause, in the error colour', () => {
+  const page = loadSettings();
+  page.send(discordMessage({
+    ...DISCORD_EMPTY,
+    setup: {
+      remembered: false,
+      run: {
+        state: 'failed',
+        steps: [
+          { step: 'Read the application the token belongs to', passed: true },
+          { step: 'Check the bot is in the server, holding its permissions', passed: false, cause: 'The bot is not in the server 1300000000000000004.' },
+        ],
+      },
+    },
+  }));
+  assert.deepStrictEqual(discordRows(page).setup, {
+    texts: ['The setup stopped at a step that failed.'],
+    buttons: [['Set up Discord', false], ['Disconnect', false]],
+  });
+  assert.deepStrictEqual(setupSteps(page), [
+    ['✓', 'Read the application the token belongs to', false],
+    ['✗', 'Check the bot is in the server, holding its permissions: The bot is not in the server 1300000000000000004.', true],
+  ]);
+  assert.ok(sectionOf(page, 'discord').all().some((each) => each.has('discord-connection') && each.has('failed')));
 });
 
 /** Each of the window's seven sections: its own class, its heading, and the line it opens on. */

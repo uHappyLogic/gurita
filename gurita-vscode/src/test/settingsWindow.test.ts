@@ -1619,12 +1619,15 @@ interface DiscordRequestSent {
 const discordRequests: DiscordRequestSent[] = [];
 /** The reply Discord gives each route, by `METHOD /route`, a status and a JSON body; an unscripted route is never reached. */
 const discordReplies = new Map<string, { status: number; body: unknown }>();
+/** Answers a request ahead of the replies by route, where a test sets it: a stateful stand-in for Discord, or undefined to fall through. */
+let discordHandler: ((method: string, route: string, body: any) => { status: number; body: unknown } | undefined) | undefined;
 const DISCORD_API = 'https://discord.com/api/v10';
-(globalThis as { fetch: unknown }).fetch = (url: string, init: { method: string; headers: Record<string, string> }) => {
+(globalThis as { fetch: unknown }).fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
   assert.ok(url.startsWith(DISCORD_API), `only Discord's API is reached, not ${url}`);
   const route = url.slice(DISCORD_API.length);
   discordRequests.push({ method: init.method, route, headers: init.headers });
-  const reply = discordReplies.get(`${init.method} ${route}`);
+  const reply =
+    discordHandler?.(init.method, route, init.body === undefined ? undefined : JSON.parse(init.body)) ?? discordReplies.get(`${init.method} ${route}`);
   if (reply === undefined) {
     return Promise.reject(new Error('no reply scripted'));
   }
@@ -1670,6 +1673,7 @@ function clearDiscord(): void {
   secretStore.clear();
   discordReplies.clear();
   discordRequests.length = 0;
+  discordHandler = undefined;
   inputAnswers.length = 0;
   pickAnswers.length = 0;
   openedLinks.length = 0;
@@ -1684,6 +1688,7 @@ test("the Discord section is posted with each ready message, with no token, no s
     credential: { state: 'none' },
     category: { name: path.basename(root), set: false },
     actingUsers: [],
+    setup: { remembered: false },
   });
   assert.deepStrictEqual(discordRequests, [], 'with no token held nothing is read from Discord');
 });
@@ -1892,6 +1897,203 @@ test('each Discord user id that may act is typed in an input box refusing what i
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepStrictEqual(postedOf(window, 'discord', from), [], 'an id not listed removes and posts nothing');
   } finally {
+    clearDiscord();
+  }
+});
+
+// Set up Discord's tests: Discord stands as a stateful stand-in answering the setup's requests from
+// one server's channels, and the Gateway as a fake global `WebSocket` that says Hello and, once
+// identified, READY, or closes refusing the token, so no network connection is opened.
+
+/** Every Gateway socket the extension opened, with what it sent and the code it was closed with. */
+const gatewaySockets: { url: string; sent: { op: number; d: any }[]; closedWith?: number }[] = [];
+/** How the fake Gateway answers an identify: READY, or a close refusing the token. */
+let gatewayAnswer: 'ready' | 'refuse' = 'ready';
+(globalThis as { WebSocket: unknown }).WebSocket = class {
+  onopen: ((event: unknown) => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+  private readonly record: (typeof gatewaySockets)[number];
+  constructor(url: string) {
+    this.record = { url, sent: [] };
+    gatewaySockets.push(this.record);
+    setImmediate(() => this.onmessage?.({ data: JSON.stringify({ op: 10, d: { heartbeat_interval: 41_250 } }) }));
+  }
+  send(data: string): void {
+    const payload = JSON.parse(data) as { op: number; d: any };
+    this.record.sent.push(payload);
+    if (payload.op === 2) {
+      setImmediate(() =>
+        gatewayAnswer === 'ready'
+          ? this.onmessage?.({ data: JSON.stringify({ op: 0, t: 'READY', s: 1, d: { session_id: 'session', resume_gateway_url: 'wss://resume.example' } }) })
+          : this.onclose?.({ code: 4004 }),
+      );
+    }
+  }
+  close(code?: number): void {
+    this.record.closedWith = code;
+  }
+};
+
+/** Keeps BOT_TOKEN as the project's bot's token, as Set token would. */
+async function storeTokenForTest(): Promise<void> {
+  const { storeToken } = require('../discordStore') as typeof import('../discordStore');
+  await storeToken(context, BOT_TOKEN);
+}
+
+const SERVER_ID = '1300000000000000004';
+const BOT_ROLE_ID = '1300000000000000099';
+
+/** One server's channels the stand-in keeps, by id, and the requests that changed them. */
+function standInDiscord(options: { botInServer?: boolean } = {}): { channels: Map<string, Record<string, unknown>>; writes: [string, string, any][] } {
+  const channels = new Map<string, Record<string, unknown>>();
+  const writes: [string, string, any][] = [];
+  let next = 1500000000000000000n;
+  discordHandler = (method, route, body) => {
+    if (method !== 'GET') {
+      writes.push([method, route, body]);
+    }
+    if (method === 'GET' && route === '/applications/@me') {
+      return { status: 200, body: { ...APPLICATION, bot: { id: APPLICATION.id } } };
+    }
+    if (method === 'GET' && route === `/guilds/${SERVER_ID}/members/${APPLICATION.id}`) {
+      return options.botInServer === false
+        ? { status: 404, body: { message: 'Unknown Guild', code: 10004 } }
+        : { status: 200, body: { roles: [BOT_ROLE_ID] } };
+    }
+    if (method === 'GET' && route === `/guilds/${SERVER_ID}/roles`) {
+      return { status: 200, body: [{ id: SERVER_ID, permissions: '0' }, { id: BOT_ROLE_ID, permissions: '2252109051382800' }] };
+    }
+    if (method === 'GET' && route === `/guilds/${SERVER_ID}/channels`) {
+      return { status: 200, body: [...channels.values()] };
+    }
+    if (method === 'POST' && route === `/guilds/${SERVER_ID}/channels`) {
+      const made = { id: (next++).toString(), guild_id: SERVER_ID, parent_id: null, ...body };
+      channels.set(made.id, made);
+      return { status: 201, body: made };
+    }
+    const id = /^\/channels\/([0-9]+)$/.exec(route)?.[1];
+    if (id !== undefined && method === 'GET') {
+      const standing = channels.get(id);
+      return standing === undefined ? { status: 404, body: { message: 'Unknown Channel', code: 10003 } } : { status: 200, body: standing };
+    }
+    return undefined;
+  };
+  return { channels, writes };
+}
+
+/** Sends Set up Discord and answers with the section posted once the setup ended, having seen it posted while it ran. */
+async function setUpClicked(window: StubPanel): Promise<Record<string, any>> {
+  const from = window.posted.length;
+  sendSettings({ type: 'setUpDiscord' });
+  await until(() => postedOf(window, 'discord', from).some((each) => (each.discord as any).setup.run?.state !== 'going'), 'the setup ends');
+  const posted = postedOf(window, 'discord', from).map((each) => each.discord as Record<string, any>);
+  assert.deepStrictEqual(posted[0].setup.run, { state: 'going' }, 'the section is posted while the setup runs');
+  return posted[posted.length - 1];
+}
+
+const STEP_NAMES = [
+  'Read the application the token belongs to',
+  'Check the bot is in the server, holding its permissions',
+  'Take or create the category',
+  'Create new-mission and finished-missions where missing',
+  'Remember the ids',
+  'Open the Gateway connection',
+];
+
+test('Set up Discord creates the category and its two channels, remembers their ids, connects, and shows every check passing with the category; Disconnect forgets the ids and closes the connection, deleting nothing, and a second setup finds them again', async () => {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  try {
+    const window = discordWindow();
+    await storeTokenForTest();
+    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
+    const discord = standInDiscord();
+
+    const shown = await setUpClicked(window);
+    assert.deepStrictEqual(shown.setup, {
+      remembered: true,
+      run: { state: 'passed', categoryName: 'Gurita missions', steps: STEP_NAMES.map((step) => ({ step, passed: true })) },
+    });
+    assert.deepStrictEqual(discord.writes.map(([method, , body]) => [method, body.name, body.type]), [
+      ['POST', 'Gurita missions', 4],
+      ['POST', 'new-mission', 0],
+      ['POST', 'finished-missions', 0],
+    ]);
+    const kept = workspaceStore.get('gurita.discordBridge') as Record<string, string>;
+    const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
+    assert.strictEqual(kept.categoryId, category.id);
+    assert.ok(kept.newMissionChannelId !== undefined && kept.finishedMissionsChannelId !== undefined);
+    assert.strictEqual(gatewaySockets.length, 1, 'the Gateway connection is opened');
+    assert.strictEqual(gatewaySockets[0].sent[0].d.token, BOT_TOKEN, 'under the bot token');
+    assert.strictEqual(gatewaySockets[0].closedWith, undefined, 'and stands');
+
+    const from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    assert.deepStrictEqual((await postedDiscord(window, from)).setup, shown.setup, "the outcome is posted again with each reading of the section");
+
+    discord.writes.length = 0;
+    const again = await setUpClicked(window);
+    assert.strictEqual(again.setup.run.state, 'passed');
+    assert.deepStrictEqual(discord.writes, [], 'a repeated click creates nothing while everything stands');
+    assert.strictEqual(gatewaySockets.length, 1, 'and opens no second session');
+
+    const disconnected = await discordAfter(window, { type: 'disconnectDiscord' });
+    assert.deepStrictEqual(disconnected.setup, { remembered: false });
+    const forgotten = workspaceStore.get('gurita.discordBridge') as Record<string, unknown>;
+    assert.strictEqual(forgotten.categoryId, undefined);
+    assert.strictEqual(forgotten.newMissionChannelId, undefined);
+    assert.strictEqual(forgotten.serverId, SERVER_ID, 'the settings are kept');
+    assert.strictEqual(gatewaySockets[0].closedWith, 1000, 'the connection is closed, the bot going offline');
+    assert.deepStrictEqual(discord.writes, [], 'nothing in Discord is deleted');
+
+    const second = await setUpClicked(window);
+    assert.strictEqual(second.setup.run.state, 'passed');
+    assert.deepStrictEqual(discord.writes, [], 'the second setup finds the category and its channels by name and creates nothing');
+    assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, string>).categoryId, category.id);
+    assert.strictEqual(gatewaySockets.length, 2, 'and connects again');
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test('a setup that fails at a step shows the steps passed and the one that failed with its cause, nothing created or remembered after it', async () => {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  try {
+    const window = discordWindow();
+    const none = await setUpClicked(window);
+    assert.deepStrictEqual(none.setup, {
+      remembered: false,
+      run: { state: 'failed', steps: [{ step: STEP_NAMES[0], passed: false, cause: "No bot's token is held for this project." }] },
+    });
+
+    await storeTokenForTest();
+    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID });
+    const discord = standInDiscord({ botInServer: false });
+    const outside = await setUpClicked(window);
+    assert.strictEqual(outside.setup.run.state, 'failed');
+    assert.deepStrictEqual(outside.setup.run.steps.map((each: { passed: boolean }) => each.passed), [true, false]);
+    assert.match(outside.setup.run.steps[1].cause, new RegExp(`^The bot is not in the server ${SERVER_ID}: add it through Add the bot to a server\\.`));
+    assert.deepStrictEqual(discord.writes, []);
+    assert.strictEqual(gatewaySockets.length, 0, 'no connection is opened');
+
+    standInDiscord();
+    gatewayAnswer = 'refuse';
+    const refused = await setUpClicked(window);
+    assert.deepStrictEqual(refused.setup.run.steps.map((each: { step: string; passed: boolean }) => [each.step, each.passed]), STEP_NAMES.map((step, index) => [step, index < 5]));
+    assert.match(refused.setup.run.steps[5].cause, /^Discord refused the Gateway connection/);
+    assert.strictEqual(refused.setup.remembered, true, 'the ids are remembered before the connection is opened');
+    assert.strictEqual(refused.setup.run.categoryName, undefined);
+  } finally {
+    gatewayAnswer = 'ready';
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
     clearDiscord();
   }
 });

@@ -145,6 +145,13 @@
 // already listed, and removed by its chip's control. Add the bot to a server reads the application
 // afresh and opens its authorization link in the browser. A value the store refuses, or a read
 // Discord refuses where the click needs it, is told in an error notification, nothing written.
+// Set up Discord runs the setup's steps (`discordSetup.ts`) with the values standing, its last
+// step opening the window's Gateway connection (`discordBridge.ts`) and waiting for it to come up,
+// and the section is posted while it runs and again with how it ended: every step passed, with the
+// category's name, or the steps passed and the first that failed, named with its cause. The
+// outcome is kept for the session and posted with every reading of the section until the next
+// setup or a Disconnect, which forgets the category's and channels' ids, closes the connection,
+// and deletes nothing in Discord. A second click while a setup runs starts nothing.
 //
 // The Settings window open before a restart or a window reload comes back in the editor group and
 // tab position it held, through a `WebviewPanelSerializer` for its view type: its page saves one
@@ -209,11 +216,14 @@ import {
   setActingUsers,
   setCategoryName,
   setServerId,
+  disconnect,
   storeToken,
   storedBridgeState,
   storedToken,
 } from './discordStore';
 import { DiscordApplication, authorizationLink, folderCategoryName, readApplication, readServers, restFor } from './discordSettings';
+import { SETUP_STEP_NAMES, setUpDiscord } from './discordSetup';
+import { closeBridge, openBridge, settled } from './discordBridge';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -272,7 +282,9 @@ type SettingsPageMessage =
   | { type: 'setDiscordCategory' }
   | { type: 'resetDiscordCategory' }
   | { type: 'addDiscordUser' }
-  | { type: 'removeDiscordUser'; user: string };
+  | { type: 'removeDiscordUser'; user: string }
+  | { type: 'setUpDiscord' }
+  | { type: 'disconnectDiscord' };
 
 /** The harness check as the Settings window shows it: running, or what it gave. */
 type HarnessCheck = { state: 'running' } | CheckResult;
@@ -328,6 +340,23 @@ interface DiscordSettings {
   serverId?: string;
   category: { name?: string; set: boolean };
   actingUsers: string[];
+  setup: DiscordSetupShown;
+}
+
+/**
+ * One step of Set up Discord as the section shows it: what it does, and whether it passed or
+ * failed, with the cause of a failure.
+ */
+type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
+
+/**
+ * Set up Discord as the section shows it: whether the category's and channels' ids are
+ * remembered, so that Disconnect has something to forget, and the setup of this session, running
+ * or ended, with each step it reached, and the category's name once every step passed.
+ */
+interface DiscordSetupShown {
+  remembered: boolean;
+  run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
 }
 
 /** A message the extension posts to the Settings window's page. */
@@ -417,6 +446,7 @@ export function registerSettingsWindow(context: vscode.ExtensionContext): void {
     void guidelineChanged(context);
   });
   context.subscriptions.push(
+    { dispose: closeBridge },
     vscode.commands.registerCommand(SETTINGS_COMMAND, () => openSettings(context)),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreSettings(context, panel, state),
@@ -516,6 +546,10 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void addDiscordUser(context, created);
       } else if (message?.type === 'removeDiscordUser') {
         void removeDiscordUser(context, created, message.user);
+      } else if (message?.type === 'setUpDiscord') {
+        void setUpDiscordClicked(context, created);
+      } else if (message?.type === 'disconnectDiscord') {
+        void disconnectDiscord(context, created);
       }
     },
     undefined,
@@ -1401,6 +1435,7 @@ async function readDiscordSettings(context: vscode.ExtensionContext): Promise<Di
     ...(state.serverId === undefined ? {} : { serverId: state.serverId }),
     category: { ...(name === undefined ? {} : { name }), set: state.categoryName !== undefined },
     actingUsers: state.actingUsers,
+    setup: { remembered: state.categoryId !== undefined, ...(setupShown === undefined ? {} : { run: setupShown }) },
   };
 }
 
@@ -1603,6 +1638,62 @@ async function addDiscordUser(context: vscode.ExtensionContext, target: vscode.W
   } catch (error) {
     discordNotWritten('list of who may act', error);
   }
+  await postDiscord(context, target);
+}
+
+/** The setup of this session as the section shows it, running or ended, until the next setup or a Disconnect. */
+let setupShown: DiscordSetupShown['run'];
+
+/**
+ * Runs Set up Discord with the values standing, posting the section while it runs and again with
+ * how it ended. The last step opens the window's Gateway connection under the token and waits for
+ * it to come up. A click while a setup runs starts nothing.
+ */
+async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target || setupShown?.state === 'going') {
+    return;
+  }
+  setupShown = { state: 'going' };
+  await postDiscord(context, target);
+  const storage = bridgeStorage(context);
+  const state = storedBridgeState(storage.workspaceState);
+  const token = await storedToken(storage);
+  let run: NonNullable<DiscordSetupShown['run']>;
+  try {
+    const outcome = await setUpDiscord({
+      token,
+      serverId: state.serverId,
+      categoryName: state.categoryName ?? folderCategoryName(await startingRoot()),
+      workspaceState: storage.workspaceState,
+      rest: restFor(token ?? ''),
+      connect: () => settled(openBridge(token ?? '')),
+    });
+    const steps: DiscordStepShown[] = outcome.passed.map((step) => ({ step: SETUP_STEP_NAMES[step], passed: true }));
+    if (outcome.ok) {
+      run = { state: 'passed', categoryName: outcome.categoryName, steps };
+    } else {
+      steps.push({ step: SETUP_STEP_NAMES[outcome.failed], passed: false, cause: outcome.cause });
+      run = { state: 'failed', steps };
+    }
+  } catch (error) {
+    run = { state: 'failed', steps: [{ step: 'Set up Discord', passed: false, cause: error instanceof Error ? error.message : String(error) }] };
+  }
+  setupShown = run;
+  await postDiscord(context, target);
+}
+
+/**
+ * Disconnects the project: forgets the category's and channels' ids, closes the window's Gateway
+ * connection, and forgets the setup shown, then posts the section again. Nothing in Discord is
+ * deleted, so a later Set up Discord finds the category again by its name.
+ */
+async function disconnectDiscord(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target || setupShown?.state === 'going') {
+    return;
+  }
+  await disconnect(context.workspaceState);
+  closeBridge();
+  setupShown = undefined;
   await postDiscord(context, target);
 }
 

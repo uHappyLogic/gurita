@@ -1900,8 +1900,47 @@ value, each under its label:
   listed.` **Add user** asks for an id in an input box refusing anything but a Discord id and an id
   already listed.
 
+- **Connection.** **Set up Discord** and **Disconnect**, with a line saying `Not set up.`, or `Set
+  up: the category and its channels are remembered.` while the ids of an earlier setup are kept.
+
 Every value you set or remove is written at once and the section posted again; a dismissed box or
 pick changes nothing.
+
+**Set up Discord** is the one click that connects the project. It runs these steps in order and
+stops at the first that fails, naming it:
+
+1. **Read the application the token belongs to**, for its bot's user id.
+2. **Check the bot is in the server, holding its permissions**: the bot's membership of the target
+   server and the permissions its roles and `@everyone` give it there, each of the eight the
+   authorization link asks for (Administrator counting as every one). A bot not in the server says
+   to add it through **Add the bot to a server**, and a lacking permission is named.
+3. **Take or create the category.** While no id is held for the project, on the first click and
+   after a **Disconnect**, a category already standing in the server under the configured name is
+   taken as the project's, keeping the visibility it has; where none stands it is created private,
+   its request denying View Channels to everyone and allowing it to the bot, which leaves the bot
+   and the server's administrators able to see it. Once an id is held the category is known by it:
+   it is renamed in place where you changed the configured name since, and created afresh where it
+   was deleted in Discord.
+4. **Create new-mission and finished-missions where missing**, in the category. A channel whose id
+   is held stands wherever it was moved and whatever it was renamed to, and is created again only
+   where it was deleted; while no id is held, one standing in the category under its name is taken.
+   Each channel is created with the category's permission overwrites, read afresh from the category
+   and passed unchanged, so it stays synced with the category.
+5. **Remember the ids** of the category and its two channels, kept for the open workspace.
+6. **Open the Gateway connection** under the bot's token, the bot showing online while it stands.
+   The step fails where Discord refuses the token or the bot's access, or where the connection is
+   not up within 30 seconds, in which case it goes on retrying by itself.
+
+While the setup runs the row says `Setting up Discord…` with both buttons disabled. When it ends the
+row lists each step it reached, `✓` before each that passed and `✗` before the one that failed,
+with the cause, and once every step passed it says `Every check passes: the category NAME is set
+up and connected.` The outcome stays shown until the next setup or a **Disconnect**. The click can
+be repeated: it creates no second category or channel, repairs what is missing, and keeps the
+connection standing rather than opening a second one. **Disconnect** forgets the ids of the
+category and its channels and closes the connection, the bot going offline. It deletes nothing in
+Discord, where the category and its channels stand until you remove them, so a later **Set up
+Discord** finds them again by the category's name; the token, the server, the category's name, and
+who may act are kept.
 
 ## Recipes
 

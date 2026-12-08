@@ -139,7 +139,11 @@
 // folder's name; and the Discord user ids that may act, each a chip with its remove control,
 // with an Add user control, and a line saying no one may act while the list is empty. Each
 // control posts its request to the extension, which asks for what is typed in VS Code's own input
-// box or quick pick, writes it, and posts the section again.
+// box or quick pick, writes it, and posts the section again. Last, under Connection, Set up Discord
+// and Disconnect, the first drawn disabled while a setup runs and the second while no ids are
+// remembered and no setup runs, and beneath them the setup of this session: a line while it runs,
+// then one row per step it reached, `✓` before each that passed and `✗` before the one that
+// failed, with its cause, and once every step passed a line naming the category.
 //
 // Beneath the window's heading a row of anchors, one per section named by its heading, in the
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
@@ -344,12 +348,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'held'; application: DiscordApplication; link: string }
     | { state: 'held'; cause: string };
 
+  /** One step of Set up Discord as the extension posts it: what it does, and whether it passed, with a failure's cause. */
+  type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
+
+  /** Set up Discord as the extension posts it: whether ids are remembered, and the setup of this session, running or ended. */
+  interface DiscordSetupShown {
+    remembered: boolean;
+    run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
+  }
+
   /** The Discord section's values, as the extension posts them. */
   interface DiscordSettings {
     credential: DiscordCredential;
     serverId?: string;
     category: { name?: string; set: boolean };
     actingUsers: string[];
+    setup: DiscordSetupShown;
   }
 
   type SettingsMessage =
@@ -471,11 +485,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const DISCORD_LINE = 'Connects this project to a Discord server through a bot of its own: its token, the server, the category, and who may act, kept for this project alone.';
   const DISCORD_READING_LINE = 'Reading the Discord settings…';
   /** Each of the section's four values, by its kind, with its label. */
-  const DISCORD_LABELS: Record<'credential' | 'server' | 'category' | 'users', string> = {
+  const DISCORD_LABELS: Record<'credential' | 'server' | 'category' | 'users' | 'setup', string> = {
     credential: 'Bot',
     server: 'Server',
     category: 'Category',
     users: 'Who may act',
+    setup: 'Connection',
   };
   const NO_TOKEN_LINE = "No bot's token is held.";
   const SET_TOKEN_LABEL = 'Set token';
@@ -494,6 +509,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the window says while no Discord user may act. */
   const NO_USER_LINE = 'No one: nothing can be clicked in Discord until a user is listed.';
   const ADD_USER_LABEL = 'Add user';
+  const SET_UP_DISCORD_LABEL = 'Set up Discord';
+  const DISCONNECT_LABEL = 'Disconnect';
+  /** What the window says while no setup ran this session and no ids are remembered. */
+  const NOT_SET_UP_LINE = 'Not set up.';
+  /** What the window says while no setup ran this session and the ids of an earlier one are remembered. */
+  const SET_UP_LINE = 'Set up: the category and its channels are remembered.';
+  /** What the window says while a setup runs. */
+  const SETTING_UP_LINE = 'Setting up Discord…';
   /** The control that updates a harness's installed Gurita copy. */
   const UPDATE_LABEL = 'Update';
   /** The control that installs the Gurita plugin on a harness, where it stands alone on its row. */
@@ -1785,6 +1808,38 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const users = discordRow('users', list, addUser);
     users.className = 'discord-value value-list';
     body.append(users);
+
+    const run = read.setup.run;
+    const going = run?.state === 'going';
+    const connection = element(
+      'span',
+      going ? SETTING_UP_LINE : run?.state === 'passed' ? `Every check passes: the category ${run.categoryName} is set up and connected.` : run?.state === 'failed' ? 'The setup stopped at a step that failed.' : read.setup.remembered ? SET_UP_LINE : NOT_SET_UP_LINE,
+      run?.state === 'failed' ? 'discord-connection failed' : 'discord-connection',
+    );
+    connection.dataset.setup = run?.state ?? (read.setup.remembered ? 'remembered' : 'none');
+    const setupControls = element('span', undefined, 'discord-actions');
+    const setUp = button(SET_UP_DISCORD_LABEL, 'action', () => vscode.postMessage({ type: 'setUpDiscord' }));
+    setUp.title = 'Take or create the category and its two standing channels in the server, remember their ids, and connect';
+    setUp.disabled = going;
+    setUp.dataset.focus = 'discord-set-up';
+    const disconnect = button(DISCONNECT_LABEL, 'action', () => vscode.postMessage({ type: 'disconnectDiscord' }));
+    disconnect.title = 'Forget the category and its channels and close the connection, deleting nothing in Discord';
+    disconnect.disabled = going || (!read.setup.remembered && run === undefined);
+    disconnect.dataset.focus = 'discord-disconnect';
+    setupControls.append(setUp, disconnect);
+    body.append(discordRow('setup', connection, setupControls));
+    if (run !== undefined && run.state !== 'going') {
+      const steps = element('ul', undefined, 'discord-steps');
+      for (const each of run.steps) {
+        const item = element('li', undefined, each.passed ? 'passed' : 'failed');
+        item.dataset.passed = String(each.passed);
+        const icon = element('span', each.passed ? PASSED_MARK : FAILED_MARK, each.passed ? 'harness-icon passed' : 'harness-icon failed');
+        icon.setAttribute('aria-hidden', 'true');
+        item.append(icon, element('span', each.passed ? each.step : `${each.step}: ${each.cause}`, 'discord-step'));
+        steps.append(item);
+      }
+      body.append(steps);
+    }
     return part;
   }
 

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Set Up Discord In One Click
-
-Add **Set up Discord** and **Disconnect** to the Discord section, the click running these steps in order and stopping at the first that fails, naming it: read the application the token belongs to; check the bot is in the target server holding its permissions; while no id is held, take the category standing under the configured name or create it with View Channels denied to everyone and allowed to the bot; create `new-mission` and `finished-missions` in it where missing, each request passing the category's permission overwrites verbatim; remember the ids; open the Gateway connection; and show that every check passes, with the category's name. A repeated click creates no second category but repairs what is missing, creates the category afresh where it was deleted, and renames it where the configured name changed, while **Disconnect** forgets the ids and closes the connection, deleting nothing in Discord. Verified by tests scripting Discord's replies for a first click, a category found by name, a failure at each step, a repeated click after a deletion and after a rename, and a Disconnect followed by a second setup, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Draw The Discord Check
 
 Draw a check in the Discord section as the harness check is drawn, one row per fact with `✓` or `✗` before its text: the credential reads, the bot is in the target server, it holds each permission, the category and its two standing channels stand and are open to the bot, and the connection is up, a failed row saying what to do, such as adding the bot through the link, and the category's row only reporting that it stands or is missing, **Set up Discord** beside it being the way to create it. The check itself takes and creates nothing in Discord and carries no row for Remote Control. Verified by settings tests pinning every row passing and each failing in turn against scripted replies, no creating request sent, with `npm test` passing and `gurita-vscode/USAGE.md` following.

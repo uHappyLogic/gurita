@@ -3135,6 +3135,14 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .discord .unset, .discord .discord-note { opacity: 0.8; font-style: italic; }
   .discord .discord-reading { opacity: 0.8; }
   .discord .discord-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.3em; }
+  .discord .discord-connection { min-width: 0; overflow-wrap: anywhere; }
+  .discord .discord-connection.failed, .discord .discord-steps li.failed .discord-step { color: var(--vscode-errorForeground); }
+  .discord .discord-steps { list-style: none; margin: 0.2em 0 0 7.5em; padding: 0; }
+  .discord .discord-steps li { display: flex; align-items: baseline; gap: 0.4em; padding: 0.1em 0; }
+  .discord .discord-steps .harness-icon { font-weight: bold; }
+  .discord .discord-steps .harness-icon.passed { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+  .discord .discord-steps .harness-icon.failed { color: var(--vscode-errorForeground); }
+  .discord .discord-step { min-width: 0; overflow-wrap: anywhere; }
   .pager { display: flex; align-items: center; gap: 0.8em; margin-bottom: 0.5em; }
   .pager .counter { font-variant-numeric: tabular-nums; min-width: 4em; text-align: center; }
   .card { border: 1px solid var(--vscode-panel-border); padding: 0.6em 0.8em; }
