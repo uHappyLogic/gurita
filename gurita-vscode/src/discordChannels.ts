@@ -19,7 +19,9 @@
 // the bot's permissions among them, is answered as a refusal the owner is told of, the overwrites
 // never masked or the request retried to get past it, and no id is kept for the mission, so the
 // next re-read tries again. A mission that leaves the live read without a finish keeps its channel
-// and its id: nothing is removed or forgotten here.
+// and its id: nothing is removed or forgotten here. A mission that leaves it by its finish has its
+// channel removed by the keeping itself (`discordFinished.ts`), handed the finished missions' read,
+// before any channel is made or message kept, so no message is drawn into a channel being removed.
 //
 // `MissionChannelKeeper` runs one keeping at a time: a call made while one runs waits for it and
 // then runs once with the latest values, however many calls came meanwhile, so no two runs make a
@@ -37,6 +39,7 @@ import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
 import { TEXT_CHANNEL } from './discordSetup';
 import type { PicksMention } from './discordCards';
+import { type FinishesInput, keepFinishedMissions } from './discordFinished';
 import { DrawnMessages, MissionFace, keepMissionMessages } from './discordMessages';
 import { rememberIds, storedBridgeState } from './discordStore';
 import type { LiveMission } from './live';
@@ -105,6 +108,8 @@ export interface KeepInput {
   live: readonly LiveMission[];
   /** What each live mission's pinned messages draw, in the read's order; while not given, no message is kept. */
   faces?: readonly MissionFace[];
+  /** How the finished missions are read and which missions have a run going; while not given, no finish is kept. */
+  finishes?: Pick<FinishesInput, 'read' | 'busy'>;
 }
 
 /** A mission whose channel could not be made, with the refusal's line. */
@@ -240,9 +245,27 @@ export class MissionChannelKeeper {
     if (atSetup) {
       this.told.clear();
     }
+    const refused: ChannelRefusal[] = [];
+    if (input.finishes !== undefined) {
+      const finished = await keepFinishedMissions({
+        rest: input.rest,
+        workspaceState: input.workspaceState,
+        live: input.live.map((mission) => mission.path),
+        ...input.finishes,
+      });
+      refused.push(...finished.refused);
+      for (const mission of finished.removed) {
+        this.drawn.delete(mission);
+        this.picks.delete(mission);
+        this.told.delete(mission);
+      }
+    }
     const outcome = await keepMissionChannels(input);
-    const refused = [...outcome.refused];
+    refused.push(...outcome.refused);
     const kept = new Set(input.live.map((mission) => mission.path));
+    for (const refusal of refused) {
+      kept.add(refusal.mission);
+    }
     if (input.faces !== undefined) {
       refused.push(
         ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks })),

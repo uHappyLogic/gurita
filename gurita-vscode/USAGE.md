@@ -1996,7 +1996,8 @@ an overwrite naming a permission the bot does not hold among the causes, an erro
 names the mission and Discord's refusal; the overwrites are never trimmed to get past it, and the
 next re-read tries again, telling the same refusal once until it changes, while a **Set up Discord**
 tells it afresh. A mission that leaves the live missions without a finish, its directory gone from
-the checked-out tree, keeps its channel, which stands again for it when it returns. A
+the checked-out tree, keeps its channel, which stands again for it when it returns; only a finish
+removes a channel (see The finished-missions channel below). A
 **Disconnect** forgets the missions' channels with the other ids, so the next **Set up Discord**
 makes each live mission a new channel, the one before left standing in Discord.
 
@@ -2328,7 +2329,7 @@ nothing is posted while **Who may act** names no one.
 in four messages: the two posted as the mission comes to wait on you, when its recommendations come
 to stand and when a run stops, the reply handing a stopped task to you, and the message of a chain's
 closing interactive session, with its link. Every other message it posts, in a mission's channel,
-its threads, or `new-mission`, is posted silently, with Discord's `@silent` flag, so it shows in
+its threads, `new-mission`, or `finished-missions`, is posted silently, with Discord's `@silent` flag, so it shows in
 the timeline but sends no push or desktop notification, and an edit notifies no one. Clicks are
 answered as replies seen only by whoever clicked.
 
@@ -2364,6 +2365,39 @@ error notification names the channel and Discord's refusal, once until the refus
 afresh at a **Set up Discord**, which also edits and pins the message afresh and posts it anew where
 it was deleted in Discord; a refused post of a run's end is told the same way each time. A
 **Disconnect** forgets the message with the channel's id.
+
+The `finished-missions` channel holds the missions finished since the project was connected. A
+finished mission keeps no channel: its description is posted here and its channel is removed.
+
+- **What tells the extension.** Only the mission being listed finished, by its `Mission-finish:`
+  commit, as the Finished missions row in the side-bar view lists it. The finished missions are
+  read at a re-read of the live missions that finds a mission whose channel is kept gone from them,
+  so the re-read that first lists a mission finished is the one that posts it. A mission gone
+  without a finish keeps its channel, and so does one whose run is still going, the `Finish
+  mission` run itself among them, until that run ends.
+- **What is posted.** One message per mission: its title in bold, its path, `Finished on` and the
+  day it was finished, and the summary its finish commit's body holds, as the finished mission's
+  window shows it, a summary longer than one message's 2,000 characters continued in the next. The
+  last message carries **Capture principles**, whose click starts what the button of a finished
+  mission's window starts, on the variant picked for it there, and is refused where that click
+  would be. Nothing in it mentions anyone, and it is posted silently.
+- **What is removed.** The mission's channel, with every thread in it, once its whole description
+  stands here, and never before. Discord cannot undo the removal, and whatever was written in its
+  threads goes with it, so the channels standing are the live missions' and this channel holds the
+  finished ones.
+- **Only missions finished since the connection.** A mission is posted here only while its channel
+  is kept, that is when it was live while the project was connected, and only when its finish is no
+  older than the day before its channel was made, so an older finish of a mission path used again
+  never removes the newer mission's channel. The missions finished before stand in the git log and
+  under the Finished missions row alone.
+
+Each description is posted once and each channel removed once. Where Discord refuses a part of the
+description, the channel stays, an error notification names the mission and the refusal, told once
+until it changes, and the next re-read posts the rest of the description, never a part twice, and
+then removes the channel; a refused removal is told the same way and tried again alone, and a
+channel already deleted in Discord counts as removed. A report of a run of the mission refused once
+its channel was removed is not told. A **Disconnect** forgets the descriptions with the other ids,
+so their **Capture principles** buttons answer as stale from then on.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

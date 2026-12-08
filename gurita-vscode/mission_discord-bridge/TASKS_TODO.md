@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Post Finished Missions And Remove Channels
-
-Tell the bridge of a mission's finish, with its summary, at the re-read that first lists it finished by its `Mission-finish:` commit, nothing else counting as a finish: the bridge posts one message into `finished-missions` holding the mission's title, its path, the day it was finished, and the summary, a summary longer than a message continued in the next, with **Capture principles** on it, started as a finished mission's window starts it, and only once that description stands does it remove the mission's channel with every thread in it. The description is posted once and the channel removed once, and only for missions finished since the project was connected. Verified by tests pinning the post and the removal for a finished mission, a long summary, a refused post leaving the channel standing, a second re-read doing nothing, and a mission finished before the connection, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Repair What A Refused Request Shows Gone
 
 When a post or an edit is refused between clicks, have the bridge recreate by itself what the refusal shows gone, messages, threads, and mission and standing channels, but never the category, and for what it cannot repair, a withdrawn permission, the bot removed from the server, a deleted category, or a repair that is itself refused, show one VS Code notification per fault, naming the fault and opening the Settings window's Discord section, where the check and **Set up Discord** stand. The mission page's notices stay those of what would stop a run. Verified by tests scripting a 404 for a deleted message, thread, mission channel, and standing channel, each recreated and redrawn, and a 403, a removed bot, and a deleted category each raising exactly one notification, with `npm test` passing and `gurita-vscode/USAGE.md` following.

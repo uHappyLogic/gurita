@@ -17,6 +17,15 @@
 // or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
 //
+// Each keeping also keeps the finishes (`discordFinished.ts`): where a mission whose channel is kept
+// is gone from the read and no run of it is going, the finished missions are read afresh from the
+// project root the session's read reads (`readFinishedMissions` and `readFinishedSummary` in
+// `finishedMissions.ts`), and each listed finished has its description posted into
+// `finished-missions`, carrying **Capture principles**, and then its channel removed. Those buttons
+// are among those a click resolves against for as long as the store keeps their descriptions. A
+// refusal met in reporting a run of a mission whose channel is no longer kept, removed by its finish
+// while the run's last report was still on its way, is not told.
+//
 // While the bridge stands, each interaction its Gateway connection receives is answered here
 // (`answerInteraction` in `discordInteractions.ts`), under the token held for the project at the
 // click and against the list of who may act as the store holds it then: a button's action is started
@@ -66,12 +75,14 @@ import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponent
 import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type CardButtons, allCardButtons, cardButtons } from './discordCards';
 import { MissionChannelKeeper } from './discordChannels';
+import { type FinishedRecord, finishedCaptureButtons } from './discordFinished';
 import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
 import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
 import { RunReports, endSessionButtons, readProgressLine } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
+import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
 import {
   cardActions,
   onRunningPosted,
@@ -146,7 +157,13 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
     };
   });
   const refused = await keeper.keep(
-    { rest: restFor(token), workspaceState: context.workspaceState, live: read.missions.map((each) => each.mission), faces },
+    {
+      rest: restFor(token),
+      workspaceState: context.workspaceState,
+      live: read.missions.map((each) => each.mission),
+      faces,
+      finishes: { read: (gone) => readFinishedRecords(context, gone), busy: running },
+    },
     atSetup,
   );
   for (const refusal of refused) {
@@ -160,6 +177,37 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   for (const text of told) {
     void vscode.window.showErrorMessage(newMissionRefusedMessage(text));
   }
+}
+
+/**
+ * Which of the missions at `gone` the record lists finished, each with its title, its finish's day,
+ * and its summary, read with the bundled missions tool from the project root the session's read
+ * reads, the newest finish of a path taken; undefined while no root is known or the list does not
+ * read, and a mission whose summary does not read, or reads as live again, left out until it does.
+ */
+async function readFinishedRecords(context: vscode.ExtensionContext, gone: readonly string[]): Promise<FinishedRecord[] | undefined> {
+  const root = sessionRoot();
+  if (root === undefined) {
+    return undefined;
+  }
+  const tool = context.asAbsolutePath('bundled/missions.py');
+  const listed = await readFinishedMissions(root, tool);
+  if (listed.state !== 'read') {
+    return undefined;
+  }
+  const records: FinishedRecord[] = [];
+  for (const path of gone) {
+    const finish = listed.missions.find((each) => each.path === path);
+    if (finish === undefined) {
+      continue;
+    }
+    const summary = await readFinishedSummary(root, tool, path);
+    if (summary.state !== 'read' || summary.summary.date === 'live') {
+      continue;
+    }
+    records.push({ path, title: finish.title, date: finish.date, summary: summary.summary.summary });
+  }
+  return records;
 }
 
 /** The card buttons of each open question of the live mission `read`, by its Short Title, none while `open_questions.xml` does not read. */
@@ -197,10 +245,15 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
  * whether or not the read has settled, and the message of each chain's interactive session still
  * open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
  * `runs.ts`, a click writing that chain's end-session request file through `requestEndSession`),
- * drawn whatever the read.
+ * and the **Capture principles** of each finished mission's description kept in `finished-missions`
+ * (`finishedCaptureButtons` in `discordFinished.ts`), both drawn whatever the read.
  */
 export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
-  const starting = [...newMissionButtonsNow(context), ...endSessionButtons(endableSessions(), requestEndSession)];
+  const starting = [
+    ...newMissionButtonsNow(context),
+    ...endSessionButtons(endableSessions(), requestEndSession),
+    ...finishedCaptureButtons(storedBridgeState(context.workspaceState)),
+  ];
   const read = sessionRead();
   if (read.state !== 'read') {
     return starting;
@@ -295,7 +348,11 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
       return { rest: restFor(token), workspaceState: context.workspaceState };
     },
     keep: () => keepMissionChannelsNow(context),
-    refused: (mission, text) => void vscode.window.showErrorMessage(channelRefusedMessage(mission, text)),
+    refused: (mission, text) => {
+      if (Object.prototype.hasOwnProperty.call(storedBridgeState(context.workspaceState).missionChannels, mission)) {
+        void vscode.window.showErrorMessage(channelRefusedMessage(mission, text));
+      }
+    },
     progress: (mission) => {
       const root = sessionRoot();
       return root === undefined ? Promise.resolve(undefined) : readProgressLine(root, context.asAbsolutePath('bundled/missions.py'), mission);
