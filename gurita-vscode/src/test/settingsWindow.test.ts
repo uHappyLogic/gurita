@@ -2045,11 +2045,19 @@ test('Set up Discord creates the category and its two channels, remembers their 
       ['POST', 'Gurita missions', 4],
       ['POST', 'new-mission', 0],
       ['POST', 'finished-missions', 0],
+      ['POST', 'alpha', 0],
     ]);
-    const kept = workspaceStore.get('gurita.discordBridge') as Record<string, string>;
+    const kept = workspaceStore.get('gurita.discordBridge') as Record<string, any>;
     const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
     assert.strictEqual(kept.categoryId, category.id);
     assert.ok(kept.newMissionChannelId !== undefined && kept.finishedMissionsChannelId !== undefined);
+    const alphaChannel = [...discord.channels.values()].find((each) => each.name === 'alpha') as Record<string, unknown>;
+    assert.deepStrictEqual(
+      [alphaChannel.parent_id, alphaChannel.topic, alphaChannel.permission_overwrites],
+      [category.id, `Alpha mission — ${ALPHA}`, category.permission_overwrites],
+      "the live mission's channel is made in the category, its topic its title and path, with the category's overwrites",
+    );
+    assert.deepStrictEqual(kept.missionChannels, { [ALPHA]: alphaChannel.id }, "its id is kept beside the mission's path");
     assert.strictEqual(gatewaySockets.length, 1, 'the Gateway connection is opened');
     assert.strictEqual(gatewaySockets[0].sent[0].d.token, BOT_TOKEN, 'under the bot token');
     assert.strictEqual(gatewaySockets[0].closedWith, undefined, 'and stands');
@@ -2075,9 +2083,49 @@ test('Set up Discord creates the category and its two channels, remembers their 
 
     const second = await setUpClicked(window);
     assert.strictEqual(second.setup.run.state, 'passed');
-    assert.deepStrictEqual(discord.writes, [], 'the second setup finds the category and its channels by name and creates nothing');
+    assert.deepStrictEqual(
+      (discord.writes as [string, string, any][]).map(([method, , body]) => [method, body.name, body.type]),
+      [['POST', 'alpha', 0]],
+      "the second setup finds the category and its standing channels by name, while the mission's channel, known by its id alone, is made afresh",
+    );
     assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, string>).categoryId, category.id);
     assert.strictEqual(gatewaySockets.length, 2, 'and connects again');
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test("a live mission's channel Discord refuses to create at Set up Discord is told in an error notification naming the mission and the refusal, the setup passing and no id kept", async () => {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  try {
+    const window = discordWindow();
+    await storeTokenForTest();
+    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
+    const discord = standInDiscord();
+    const standIn = discordHandler;
+    discordHandler = (method, route, body) =>
+      method === 'POST' && body?.name === 'alpha'
+        ? (discord.writes.push([method, route, body]), { status: 403, body: { message: 'Missing Permissions', code: 50013 } })
+        : standIn?.(method, route, body);
+    const errors = notifications.filter((each) => each.kind === 'error').length;
+
+    const shown = await setUpClicked(window);
+    assert.strictEqual(shown.setup.run.state, 'passed', "the setup's steps pass");
+    assert.deepStrictEqual(notifications.filter((each) => each.kind === 'error').slice(errors), [
+      {
+        kind: 'error',
+        message: `Gurita could not make the Discord channel of the mission ${ALPHA}. Discord refused to create the channel of the mission ${ALPHA}: 403 Missing Permissions (50013).`,
+      },
+    ]);
+    const refused = discord.writes.filter(([, , body]) => body.name === 'alpha');
+    assert.strictEqual(refused.length, 1, 'the refused request is not sent again');
+    const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
+    assert.deepStrictEqual(refused[0][2].permission_overwrites, category.permission_overwrites, 'it carried the overwrites unmasked');
+    assert.deepStrictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, unknown>).missionChannels, {}, 'no id is kept');
   } finally {
     sendSettings({ type: 'disconnectDiscord' });
     await new Promise((resolve) => setTimeout(resolve, 20));

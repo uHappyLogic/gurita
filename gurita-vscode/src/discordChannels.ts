@@ -1,0 +1,229 @@
+// The channel each live mission keeps in a connected project's Discord category, importing nothing
+// from `vscode`. While the project is connected, at **Set up Discord** and on every re-read of the
+// session's live read, the bridge makes a text channel in the category for each live mission that
+// has none, in the order the read lists them:
+//
+// - Its name is the mission's slug, the name of its directory after `mission_`, and where another
+//   live mission of the same read shares that slug, the slug followed by `—` and the mission's
+//   scope, as the mission windows' tabs add the scope to a title two live missions share, in the
+//   form Discord gives a text channel's name: lowercased, a space or a slash written as `-`, and cut
+//   to Discord's 100 characters. The name is given once, when the channel is made, and never again.
+// - Its topic is the mission's title and its path, cut to Discord's 1,024 characters.
+// - Its id is kept beside the mission's path in the bridge's store (`discordStore.ts`), so the
+//   channel is known by its id alone and never by its name: one renamed or moved in Discord is the
+//   mission's still, and a mission holding an id is never given a second channel.
+//
+// Every request creating a channel passes the category's permission overwrites verbatim as they
+// stand at that moment, read afresh from the category by its kept id just before, nothing assumed
+// about what Discord would start the channel with. A refused request, one over an overwrite outside
+// the bot's permissions among them, is answered as a refusal the owner is told of, the overwrites
+// never masked or the request retried to get past it, and no id is kept for the mission, so the
+// next re-read tries again. A mission that leaves the live read without a finish keeps its channel
+// and its id: nothing is removed or forgotten here.
+//
+// `MissionChannelKeeper` runs one keeping at a time: a call made while one runs waits for it and
+// then runs once with the latest values, however many calls came meanwhile, so no two runs make a
+// channel for one mission. It tells each refusal at **Set up Discord** and, on a re-read, only a
+// refusal it has not told for that mission since that mission's last success or the last setup, so
+// a fault standing across re-reads is told once rather than on every one.
+
+import type { WorkspaceStorage } from './assignmentStores';
+import type { DiscordRest } from './discordRest';
+import { TEXT_CHANNEL } from './discordSetup';
+import { rememberIds, storedBridgeState } from './discordStore';
+import type { LiveMission } from './live';
+
+/** What a mission's directory name opens with, the slug following it. */
+export const MISSION_PREFIX = 'mission_';
+/** What stands between the slug and the scope in a channel's name where two live missions share a slug. */
+export const CHANNEL_SCOPE_SEPARATOR = '—';
+/** The longest name Discord takes for a channel. */
+export const CHANNEL_NAME_LIMIT = 100;
+/** The longest topic Discord takes for a text channel. */
+export const CHANNEL_TOPIC_LIMIT = 1024;
+
+/** The slug of the mission at `path`: its directory's name after `mission_`, or the whole name where it does not open so. */
+export function missionSlug(path: string): string {
+  const name = path.replace(/\/+$/, '').split('/').pop() ?? '';
+  return name.startsWith(MISSION_PREFIX) ? name.slice(MISSION_PREFIX.length) : name;
+}
+
+/** The scope of the mission at `path`, the directory holding its own, `.` for one standing at the root, as the tabs give it. */
+export function missionScope(path: string): string {
+  const parts = path.replace(/\/+$/, '').split('/');
+  return parts.length > 1 ? parts.slice(0, -1).join('/') : '.';
+}
+
+/** `text` cut to `limit` characters, counted as code points. */
+function cut(text: string, limit: number): string {
+  const points = [...text];
+  return points.length <= limit ? text : points.slice(0, limit).join('');
+}
+
+/** `name` in the form Discord gives a text channel's name: lowercased, each run of spaces or slashes written as `-`, cut to 100 characters. */
+export function channelForm(name: string): string {
+  return cut(name.toLowerCase().replace(/[\s/]+/g, '-'), CHANNEL_NAME_LIMIT);
+}
+
+/**
+ * The channel's name of each live mission in `live`, by its path: its slug, and while another live
+ * mission carries the same slug, the slug followed by the separator and the mission's scope.
+ */
+export function missionChannelNames(live: readonly LiveMission[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const mission of live) {
+    const slug = missionSlug(mission.path);
+    counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  }
+  return new Map(
+    live.map((mission) => {
+      const slug = missionSlug(mission.path);
+      const shared = (counts.get(slug) ?? 0) > 1;
+      return [mission.path, channelForm(shared ? `${slug}${CHANNEL_SCOPE_SEPARATOR}${missionScope(mission.path)}` : slug)];
+    }),
+  );
+}
+
+/** The topic of a mission's channel: its title and its path, the title cut where the whole passes Discord's 1,024 characters. */
+export function missionChannelTopic(mission: Pick<LiveMission, 'path' | 'title'>): string {
+  const tail = ` — ${mission.path}`;
+  return `${cut(mission.title, Math.max(0, CHANNEL_TOPIC_LIMIT - [...tail].length))}${tail}`;
+}
+
+/** What one keeping is handed: the request layer, the store the ids are kept in, and the live missions read. */
+export interface KeepInput {
+  rest: DiscordRest;
+  workspaceState: WorkspaceStorage;
+  live: readonly LiveMission[];
+}
+
+/** A mission whose channel could not be made, with the refusal's line. */
+export interface ChannelRefusal {
+  mission: string;
+  text: string;
+}
+
+/** What one keeping did: the channels it made, by mission path and id, and the missions it could not make one for. */
+export interface KeepOutcome {
+  made: { mission: string; channelId: string }[];
+  refused: ChannelRefusal[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Makes a channel in the project's category for each live mission in `input.live` holding none,
+ * keeping each made channel's id beside its mission's path at once; a project whose server or
+ * category is not remembered gets nothing made. Each creating request carries the category's
+ * permission overwrites read afresh just before it, and a refusal is answered, never retried.
+ */
+export async function keepMissionChannels(input: KeepInput): Promise<KeepOutcome> {
+  const outcome: KeepOutcome = { made: [], refused: [] };
+  const state = storedBridgeState(input.workspaceState);
+  const { serverId, categoryId } = state;
+  if (serverId === undefined || categoryId === undefined) {
+    return outcome;
+  }
+  const names = missionChannelNames(input.live);
+  for (const mission of input.live) {
+    if (Object.prototype.hasOwnProperty.call(storedBridgeState(input.workspaceState).missionChannels, mission.path)) {
+      continue;
+    }
+    const category = await input.rest.read(`/channels/${categoryId}`, "read the category's permission overwrites");
+    if (!category.ok) {
+      outcome.refused.push({ mission: mission.path, text: category.refusal.text });
+      continue;
+    }
+    const overwrites = isRecord(category.data) && Array.isArray(category.data.permission_overwrites) ? category.data.permission_overwrites : [];
+    const created = await input.rest.post(
+      `/guilds/${serverId}/channels`,
+      {
+        name: names.get(mission.path),
+        type: TEXT_CHANNEL,
+        parent_id: categoryId,
+        topic: missionChannelTopic(mission),
+        permission_overwrites: overwrites,
+      },
+      `create the channel of the mission ${mission.path}`,
+    );
+    if (!created.ok) {
+      outcome.refused.push({ mission: mission.path, text: created.refusal.text });
+      continue;
+    }
+    const channelId = isRecord(created.data) && typeof created.data.id === 'string' ? created.data.id : undefined;
+    if (channelId === undefined) {
+      outcome.refused.push({ mission: mission.path, text: `Discord gave no channel for the mission ${mission.path}.` });
+      continue;
+    }
+    await rememberIds(input.workspaceState, { missionChannels: { [mission.path]: channelId } });
+    outcome.made.push({ mission: mission.path, channelId });
+  }
+  return outcome;
+}
+
+/**
+ * Runs `keepMissionChannels` one keeping at a time and answers with the refusals to tell: every
+ * refusal of a keeping made for **Set up Discord**, and of one made for a re-read only those not
+ * told for their mission since its channel was last made or the last setup.
+ */
+export class MissionChannelKeeper {
+  private running: Promise<void> | undefined;
+  private next: { input: KeepInput; atSetup: boolean; waiting: Promise<ChannelRefusal[]>; settle: (told: ChannelRefusal[]) => void } | undefined;
+  /** The refusal last told for each mission, by its path. */
+  private readonly told = new Map<string, string>();
+
+  /** Keeps the channels of `input.live`, once any keeping running has ended, answering with the refusals to tell. */
+  keep(input: KeepInput, atSetup = false): Promise<ChannelRefusal[]> {
+    if (this.running === undefined) {
+      return this.start(input, atSetup);
+    }
+    if (this.next === undefined) {
+      let settle: (told: ChannelRefusal[]) => void = () => undefined;
+      const waiting = new Promise<ChannelRefusal[]>((resolve) => {
+        settle = resolve;
+      });
+      this.next = { input, atSetup, waiting, settle };
+    } else {
+      this.next.input = input;
+      this.next.atSetup ||= atSetup;
+    }
+    return this.next.waiting;
+  }
+
+  private start(input: KeepInput, atSetup: boolean): Promise<ChannelRefusal[]> {
+    const run = this.run(input, atSetup);
+    this.running = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    void this.running.then(() => {
+      this.running = undefined;
+      const queued = this.next;
+      this.next = undefined;
+      if (queued !== undefined) {
+        void this.start(queued.input, queued.atSetup).then(queued.settle, () => queued.settle([]));
+      }
+    });
+    return run;
+  }
+
+  private async run(input: KeepInput, atSetup: boolean): Promise<ChannelRefusal[]> {
+    if (atSetup) {
+      this.told.clear();
+    }
+    const outcome = await keepMissionChannels(input);
+    for (const made of outcome.made) {
+      this.told.delete(made.mission);
+    }
+    const tell: ChannelRefusal[] = [];
+    for (const refusal of outcome.refused) {
+      if (atSetup || this.told.get(refusal.mission) !== refusal.text) {
+        tell.push(refusal);
+      }
+      this.told.set(refusal.mission, refusal.text);
+    }
+    return tell;
+  }
+}

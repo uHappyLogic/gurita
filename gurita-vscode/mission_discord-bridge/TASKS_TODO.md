@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep A Channel Per Live Mission
-
-While the project is connected, at **Set up Discord** and on every re-read, have the bridge make a channel in the project's category for each live mission that has none, named by the mission's slug with the scope added where two live missions share one, as the mission windows' tabs add it, its topic the mission's title and path, and its id kept beside the mission's path so it is known by id and never by name. Every request creating a channel passes the category's permission overwrites verbatim as they stand at that moment, read afresh from the category by its kept id, a request refused over an overwrite outside the bot's permissions being a refusal the owner is told of and never masked, and a mission that leaves the live read without a finish keeps its channel. Verified by tests scripting the replies for a first mission, two missions sharing a slug, a channel renamed in Discord, a refused creation, and a mission gone from the read, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Pin The Goal And Status Messages
 
 When the bridge makes a mission's channel, post the mission's goal as a message of its own and then the status message, pinning both: the status message carries the mission's facts as its row's hover text spells them out (the path, the directory it holds, the next step, the counts of open questions and remaining tasks, whether a run is going) and is edited in place on every re-read, while the goal's message is edited in place when a re-read finds the goal changed, a goal longer than one message continued in the next. A mission that left the live read without a finish has its status message say that it is not in the checked-out tree, carrying no button, and redrawn when the mission returns. Verified by tests pinning both messages and their pins for a new channel, a changed goal, a goal past one message's 2,000 characters, a status message restored by a repeated **Set up Discord**, and a mission gone and returned, with `npm test` passing and `gurita-vscode/USAGE.md` following.

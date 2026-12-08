@@ -1968,6 +1968,29 @@ nothing at all.
 Once the connection is opened, every open mission page shows its state in the title row, after
 **Show goal**: connected, reconnecting, or refused (see The mission windows).
 
+While the project is connected, each live mission has a channel of its own in the category. A
+**Set up Discord** whose steps all passed, and after it every re-read of the live missions, makes
+one for each live mission that has none, before the setup's outcome is shown:
+
+- **Its name** is the mission's slug, the name of its directory after `mission_`, such as
+  `discord-bridge`. Where two live missions share a slug, each new channel's name adds the
+  mission's scope after `—`, as the mission windows' tabs add it, such as `docs—gurita-vscode`,
+  written as Discord writes a text channel's name, lowercased, with a space or a slash as `-`.
+- **Its topic** is the mission's title and its path.
+- **Its id** is remembered beside the mission's path, and the channel is known by that id alone,
+  never by its name: rename it or move it in Discord and it stays the mission's, the extension
+  neither renaming it back nor making a second one.
+
+Each channel is created with the category's permission overwrites as they stand at that moment,
+read afresh from the category just before and passed unchanged. Where Discord refuses the request,
+an overwrite naming a permission the bot does not hold among the causes, an error notification
+names the mission and Discord's refusal; the overwrites are never trimmed to get past it, and the
+next re-read tries again, telling the same refusal once until it changes, while a **Set up Discord**
+tells it afresh. A mission that leaves the live missions without a finish, its directory gone from
+the checked-out tree, keeps its channel, which stands again for it when it returns. A
+**Disconnect** forgets the missions' channels with the other ids, so the next **Set up Discord**
+makes each live mission a new channel, the one before left standing in Discord.
+
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
 row in the error colour saying what to do. The rows, in order:

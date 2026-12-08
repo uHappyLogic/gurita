@@ -151,7 +151,9 @@
 // category's name, or the steps passed and the first that failed, named with its cause. The
 // outcome is kept for the session and posted with every reading of the section until the next
 // setup or a Disconnect, which forgets the category's and channels' ids, closes the connection,
-// and deletes nothing in Discord. A second click while a setup runs starts nothing.
+// and deletes nothing in Discord. A second click while a setup runs starts nothing. A setup whose
+// steps all passed then makes, before its outcome is posted, a channel for each live mission
+// holding none (`discordMissions.ts`), each refusal told in an error notification.
 //
 // Beside Set up Discord stands the section's check (`discordCheck.ts`), one row per fact the bridge
 // rests on, each passed or failed: the token reads, the bot is in the server, it holds each
@@ -235,6 +237,7 @@ import { DiscordApplication, authorizationLink, folderCategoryName, readApplicat
 import { SETUP_STEP_NAMES, setUpDiscord } from './discordSetup';
 import { bridgeClient, closeBridge, openBridge, settled } from './discordBridge';
 import { DiscordCheckRow, checkDiscord } from './discordCheck';
+import { keepMissionChannelsNow } from './discordMissions';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -1708,6 +1711,9 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
     }
   } catch (error) {
     run = { state: 'failed', steps: [{ step: 'Set up Discord', passed: false, cause: error instanceof Error ? error.message : String(error) }] };
+  }
+  if (run.state === 'passed') {
+    await keepMissionChannelsNow(context, true);
   }
   setupShown = run;
   await postDiscord(context, target);
