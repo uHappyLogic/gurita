@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Write The Discord Gateway Client
-
-Add to the extension host a Gateway client written against the editor's built-in `WebSocket`, bringing no library and no bundler: it takes its socket factory as a parameter, the global `WebSocket` by default, writes the Gateway's hello, identify, heartbeat, resume, and reconnect itself, shows the project's bot online for exactly as long as it is connected, and tells its listeners each change among up, reconnecting (the network gone or the Gateway closed, the client retrying by itself), and refused (Discord rejected the token or the bot's access, which needs the person). Verified by `node:test` tests in which a fake socket delivers the Gateway messages the test scripts and records what the client sends, mock timers driving the heartbeat interval, covering a withheld ACK, Reconnect, and Invalid Session and Resume without waiting and with no network connection opened, with `npm test` passing.
-
----
-
 ## Write The Discord Request Layer
 
 Add the bridge's request layer over Discord's HTTP API, taking its request function as a parameter, the global `fetch` by default: every read, post, edit, pin, and removal the bridge makes goes out through it under the bot's token, a 429 is waited out for its `retry_after` and sent again, and a 403 or 404 comes back to the caller as a refusal naming what was refused, neither retried nor dropped. Verified by `node:test` tests in which a fake request function returns the HTTP replies the test scripts and mock timers drive `retry_after`, covering a 429 and a 403 or 404 without waiting and with no network connection opened, with `npm test` passing.
