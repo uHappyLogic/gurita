@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show The Connection On Mission Pages
-
-On every open mission page, draw the label `Connected to Discord` as a muted tag in the title row after **Show goal** while the project's bridge holds its Gateway connection, and where the mark stands say in words which of two down states a connected project is in: Reconnecting, the network gone or the Gateway closed and the client retrying by itself, or Refused, Discord having rejected the token or the bot's access, its line pointing to the Settings window's Discord section. Each is drawn and taken away in place at the moment the connection's events show it, not at a re-read, moving nothing else on the page and needing no icon font the page does not load, and a project never connected draws its title row as today. Verified by page and pane tests pinning the title row in each of the four states and its redraw on each connection event, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Keep A Channel Per Live Mission
 
 While the project is connected, at **Set up Discord** and on every re-read, have the bridge make a channel in the project's category for each live mission that has none, named by the mission's slug with the scope added where two live missions share one, as the mission windows' tabs add it, its topic the mission's title and path, and its id kept beside the mission's path so it is known by id and never by name. Every request creating a channel passes the category's permission overwrites verbatim as they stand at that moment, read afresh from the category by its kept id, a request refused over an overwrite outside the bot's permissions being a refusal the owner is told of and never masked, and a mission that leaves the live read without a finish keeps its channel. Verified by tests scripting the replies for a first mission, two missions sharing a slug, a channel renamed in Discord, a refused creation, and a mission gone from the read, with `npm test` passing and `gurita-vscode/USAGE.md` following.

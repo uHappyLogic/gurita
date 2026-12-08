@@ -30,6 +30,8 @@ export class FakeElement {
   readonly style: Record<string, string> = {};
   readonly attributes = new Map<string, string>();
   children: (FakeElement | FakeText)[] = [];
+  /** The element this one was last appended to, as the browser's `parentElement`, while it stands there. */
+  parentElement: FakeElement | null = null;
   private readonly listeners = new Map<string, ((event: unknown) => void)[]>();
 
   /**
@@ -70,10 +72,39 @@ export class FakeElement {
 
   append(...nodes: (FakeElement | FakeText)[]): void {
     this.children.push(...nodes);
+    this.adopt(nodes);
   }
 
   replaceChildren(...nodes: (FakeElement | FakeText)[]): void {
     this.children = [...nodes];
+    this.adopt(nodes);
+  }
+
+  /** Takes the element out of its parent, as the browser's `remove` does. */
+  remove(): void {
+    const parent = this.parentElement;
+    if (parent !== null) {
+      parent.children = parent.children.filter((child) => child !== this);
+      this.parentElement = null;
+    }
+  }
+
+  /** Puts `node` in the element's place in its parent, as the browser's `replaceWith` does with one node. */
+  replaceWith(node: FakeElement): void {
+    const parent = this.parentElement;
+    if (parent !== null) {
+      parent.children = parent.children.map((child) => (child === this ? node : child));
+      node.parentElement = parent;
+      this.parentElement = null;
+    }
+  }
+
+  private adopt(nodes: (FakeElement | FakeText)[]): void {
+    for (const node of nodes) {
+      if (node instanceof FakeElement) {
+        node.parentElement = this;
+      }
+    }
   }
 
   get childElementCount(): number {

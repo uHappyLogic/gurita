@@ -5694,3 +5694,111 @@ test("a mission's page is posted each completed task's time from its commit's Gu
     process.env.HOME = home;
   }
 });
+
+// The Discord connection mark's posts: the bridge's Gateway client against a fake global
+// `WebSocket` whose messages each test delivers, so no network connection is opened.
+
+/** A Gateway socket the bridge opened, the test delivering Discord's messages and closes to it. */
+class MarkSocket {
+  static made: MarkSocket[] = [];
+  onopen: ((event: unknown) => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+
+  constructor(readonly url: string) {
+    MarkSocket.made.push(this);
+  }
+
+  send(_data: string): void {}
+
+  close(_code?: number): void {}
+
+  deliver(payload: object): void {
+    this.onmessage?.({ data: JSON.stringify(payload) });
+  }
+
+  /** Hello, then READY: the session is ready, the connection up. */
+  comeUp(): void {
+    this.deliver({ op: 10, d: { heartbeat_interval: 41_250 } });
+    this.deliver({ op: 0, t: 'READY', s: 1, d: { session_id: 'session', resume_gateway_url: 'wss://resume.example' } });
+  }
+}
+
+const MARKED = 'pkg/mission_marked/';
+const MARK_TWO = 'mission_marked_two/';
+
+test("every open mission window is posted each change of the Discord bridge's state the moment its events show it, and every page carries the state standing, none for a project never connected", async () => {
+  const home = process.env.HOME;
+  const realSocket = (globalThis as { WebSocket?: unknown }).WebSocket;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  (globalThis as { WebSocket: unknown }).WebSocket = MarkSocket;
+  const bridge = require('../discordBridge') as typeof import('../discordBridge');
+  try {
+    const root = project(MARKED, MARK_TWO);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    const [omega, two] = [openWindow(MARKED), openWindow(MARK_TWO)];
+    const opened = [omega.posts.length, two.posts.length];
+    send({ type: 'refresh' });
+    await windowPosted(MARKED, 'page', opened[0], (message) => (message.mission as { path?: string }).path === MARKED);
+    await windowPosted(MARK_TWO, 'page', opened[1], (message) => (message.mission as { path?: string }).path === MARK_TWO);
+    /** The page posted next to the window of `mission` in answer to its ready message. */
+    const pageNow = async (mission: string): Promise<Record<string, unknown>> => {
+      const from = openWindow(mission).posts.length;
+      send({ type: 'ready', mission });
+      return windowPosted(mission, 'page', from);
+    };
+    /** Each window's posts from the counts `from`, taken at once, with no wait for a re-read. */
+    const since = (from: [number, number]): [Record<string, unknown>[], Record<string, unknown>[]] => [omega.posts.slice(from[0]), two.posts.slice(from[1])];
+    const counts = (): [number, number] => [omega.posts.length, two.posts.length];
+
+    // A project never connected: no state is posted, and the page carries none.
+    assert.strictEqual(bridge.bridgeState(), undefined);
+    assert.ok(!('discord' in (await pageNow(MARKED))), 'a page of a project never connected carries no state');
+    assert.ok(!omega.posts.some((message) => message.type === 'discord'), 'and no state is posted to it');
+
+    // Refused: Discord rejects the token before the session is ready.
+    let from = counts();
+    bridge.openBridge('token');
+    assert.deepStrictEqual(since(from), [[], []], 'a client that has told nothing yet posts nothing');
+    MarkSocket.made[0].deliver({ op: 10, d: { heartbeat_interval: 41_250 } });
+    MarkSocket.made[0].onclose?.({ code: 4004 });
+    assert.deepStrictEqual(since(from), [[{ type: 'discord', state: 'refused' }], [{ type: 'discord', state: 'refused' }]], 'posted to every open window at once');
+    assert.strictEqual((await pageNow(MARK_TWO)).discord, 'refused', 'a page posted afterwards carries the state standing');
+
+    // Closed: the state is taken away.
+    from = counts();
+    bridge.closeBridge();
+    assert.deepStrictEqual(since(from), [[{ type: 'discord' }], [{ type: 'discord' }]]);
+    assert.ok(!('discord' in (await pageNow(MARKED))));
+
+    // Up, then Reconnecting, then closed again, each posted the moment the client tells it.
+    bridge.openBridge('token');
+    from = counts();
+    MarkSocket.made[1].comeUp();
+    assert.deepStrictEqual(since(from), [[{ type: 'discord', state: 'up' }], [{ type: 'discord', state: 'up' }]]);
+    assert.strictEqual((await pageNow(MARKED)).discord, 'up');
+    from = counts();
+    MarkSocket.made[1].onclose?.({ code: 1006 });
+    assert.deepStrictEqual(since(from), [[{ type: 'discord', state: 'reconnecting' }], [{ type: 'discord', state: 'reconnecting' }]]);
+    assert.strictEqual((await pageNow(MARK_TWO)).discord, 'reconnecting');
+    from = counts();
+    bridge.closeBridge();
+    assert.deepStrictEqual(since(from), [[{ type: 'discord' }], [{ type: 'discord' }]], 'the retry is dropped with the bridge');
+    assert.ok(!('discord' in (await pageNow(MARK_TWO))));
+    assert.ok(
+      [...omega.posts, ...two.posts].filter((message) => message.type === 'discord').every((message) => Object.keys(message).every((key) => key === 'type' || key === 'state')),
+      'a state post carries the state alone, nothing of the page',
+    );
+  } finally {
+    bridge.closeBridge();
+    (globalThis as { WebSocket?: unknown }).WebSocket = realSocket;
+    process.env.HOME = home;
+  }
+});

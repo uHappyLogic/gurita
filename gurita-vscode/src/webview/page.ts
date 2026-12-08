@@ -10,6 +10,16 @@
 // directory the mission holds, the parent of its path as the extension posts it: `Holds <dir>` for a
 // started mission, the hold in force, and `Will hold <dir> once started` for a defined one, muted
 // and in italics, a future hold, switching when the live read first reads the mission started. The
+// title row also holds, after the Show goal control, the project's Discord connection mark while the
+// extension posts a state of the project's bridge, and nothing while it posts none, as for a project
+// never connected: the muted tag `Connected to Discord` while the bridge holds its Gateway
+// connection, and in its place the words of a connection that is down, `Discord: reconnecting` while
+// the network is gone or the Gateway closed and the client retries by itself, or `Discord refused
+// the connection: see Settings › Discord` once Discord rejected the token or the bot's access, which
+// needs the person in the Settings window's Discord section. Each state the extension posts is drawn,
+// reworded, or taken away in place at once, the mark's own node alone replaced, with no redraw of
+// the page; the mark is words with no glyph, so it needs no icon font, and the stylesheet gives it no
+// width of its own in the row and clips it to one line, so drawing it moves nothing else. The
 // Show goal control shows the whole goal beneath them, drawn by the text renderer, and turns into Hide goal, which hides it again,
 // whatever the goal's length, with no clamp and no overflow measurement. The goal is hidden on
 // every load of the page: whether it is shown is held in this script's memory only, through the
@@ -448,10 +458,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; discord?: DiscordState }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] };
+    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] }
+    | { type: 'discord'; state?: DiscordState };
+
+  /** The state of the project's Discord bridge as the extension posts it, which the title row's mark draws. */
+  type DiscordState = 'up' | 'reconnecting' | 'refused';
 
   /** The note of a mission's running run: the action it was started as, the variant the click ran where it ran one, and the moment the action started, in whole seconds since the Unix epoch. */
   interface RunNote {
@@ -497,6 +511,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The labels of the introduction's control while the goal is hidden and while it is shown. */
   const SHOW_GOAL = 'Show goal';
   const HIDE_GOAL = 'Hide goal';
+  /** The words of the title row's Discord connection mark in each state of the bridge, and its hover text. */
+  const DISCORD_MARKS: Record<DiscordState, [string, string]> = {
+    up: ['Connected to Discord', "This project's Discord bridge holds its connection: the bot is online"],
+    reconnecting: [
+      'Discord: reconnecting',
+      'The network is gone or Discord closed the connection: the bridge is retrying by itself, and the connection comes back without you',
+    ],
+    refused: [
+      'Discord refused the connection: see Settings › Discord',
+      "Discord rejected the bot's token or its access, so the bridge stopped retrying: open the Settings window's Discord section to check and set it up again",
+    ],
+  };
   /** The heading drawn above the workflow diagram. */
   const WORKFLOW_HEADING = 'Workflow';
   /** The word opening the status area's headline while a run goes for the mission. */
@@ -658,6 +684,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let runs = new Map<string, RunNote>();
   /** What the last run of each mission did, by the mission's path, which its status area reports once no run goes. */
   let lastRuns = new Map<string, LastRun>();
+  /** The state of the project's Discord bridge the extension last posted, none while it posts none. */
+  let discord: DiscordState | undefined;
+  /** The title row of the page as last drawn and the connection mark standing in it, so a posted state is drawn there in place. */
+  let titleRow: HTMLElement | undefined;
+  let markNode: HTMLElement | undefined;
   /** What the window last drew from the extension's answer: nothing yet, its mission's page, the failure state, or the no-longer-live notice. */
   let drawn: 'nothing' | 'page' | 'failure' | 'notLive' = 'nothing';
   /** The card drawn on the page, so a dependency link can scroll to the card it jumped to. */
@@ -955,6 +986,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     toggle.setAttribute('aria-expanded', String(shown));
     toggle.dataset.focus = 'goal-toggle';
     head.append(element('h2', title, 'mission-title'), toggle);
+    const mark = drawDiscordMark();
+    if (mark !== undefined) {
+      head.append(mark);
+    }
+    titleRow = head;
+    markNode = mark;
     section.append(head);
     if (mission.hold !== undefined) {
       const hold = element('p', mission.hold, `hold ${mission.state === 'started' ? 'hold-started' : 'hold-defined'}`);
@@ -974,6 +1011,43 @@ declare function acquireVsCodeApi(): VsCodeApi;
       section.append(goal);
     }
     return section;
+  }
+
+  /**
+   * The title row's Discord connection mark for the state last posted: a muted tag holding the
+   * state's words, its class naming the state, with the hover text saying what it means; nothing
+   * while no state is posted.
+   */
+  function drawDiscordMark(): HTMLElement | undefined {
+    if (discord === undefined) {
+      return undefined;
+    }
+    const [words, hover] = DISCORD_MARKS[discord];
+    const mark = element('span', undefined, `discord-mark discord-${discord}`);
+    mark.setAttribute('role', 'status');
+    mark.title = hover;
+    mark.append(element('span', words, 'discord-tag'));
+    return mark;
+  }
+
+  /**
+   * Draws the state last posted into the title row in place: the mark standing is replaced by the
+   * new one, or removed, or the new one appended after the goal control, and nothing else on the
+   * page is touched. A window showing no page draws nothing now, and its next page carries the state.
+   */
+  function redrawDiscordMark(): void {
+    if (drawn !== 'page' || titleRow === undefined) {
+      return;
+    }
+    const mark = drawDiscordMark();
+    if (markNode !== undefined && mark !== undefined) {
+      markNode.replaceWith(mark);
+    } else if (markNode !== undefined) {
+      markNode.remove();
+    } else if (mark !== undefined) {
+      titleRow.append(mark);
+    }
+    markNode = mark;
   }
 
   /** Shows the goal of the mission at `mission` when it is hidden and hides it when it is shown. */
@@ -2133,6 +2207,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** Draws, in place of the whole page, the failure line with the cause beneath it, and nothing else. */
   function drawFailure(cause: string): void {
+    titleRow = undefined;
+    markNode = undefined;
     diagram = undefined;
     card = undefined;
     questionArea = undefined;
@@ -2146,6 +2222,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** Draws, in place of the whole page, the one fixed notice that the window's mission is no longer live, and nothing else. */
   function drawNotLive(): void {
+    titleRow = undefined;
+    markNode = undefined;
     diagram = undefined;
     card = undefined;
     questionArea = undefined;
@@ -2171,6 +2249,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       pausing = new Set(message.pausing ?? []);
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
+      discord = message.discord;
       drawn = 'page';
       draw();
     } else if (message.type === 'liveFailure') {
@@ -2192,6 +2271,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
       draw();
+    } else if (message.type === 'discord') {
+      discord = message.state;
+      redrawDiscordMark();
     }
   });
 

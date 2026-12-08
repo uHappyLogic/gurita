@@ -3957,6 +3957,103 @@ test("the introduction falls back to the live title, and draws a missing goal's 
   assert.deepStrictEqual(notice.all().filter((each) => each.tagName === 'p').map((each) => each.textContent), [`${ALPHA}requirements.md is missing.`]);
 });
 
+/** The title row's Discord connection mark, or undefined while none is drawn. */
+function discordMark(page: Page): FakeElement | undefined {
+  const head = introduction(page).children[0] as FakeElement;
+  const found = (head.children as FakeElement[]).filter((each) => each.has('discord-mark'));
+  assert.ok(found.length <= 1, 'the title row holds at most one mark');
+  return found[0];
+}
+
+/** The words of each state of the bridge the mark draws, a down state's naming its cause. */
+const DISCORD_WORDS: Record<string, string> = {
+  up: 'Connected to Discord',
+  reconnecting: 'Discord: reconnecting',
+  refused: 'Discord refused the connection: see Settings › Discord',
+};
+
+test("the title row draws the Discord mark after the goal control in each of the bridge's states, and nothing for a project never connected", () => {
+  for (const state of [undefined, 'up', 'reconnecting', 'refused']) {
+    const page = loadPage();
+    const message = introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }) as Record<string, unknown>;
+    page.send(state === undefined ? message : { ...message, discord: state });
+    const head = introduction(page).children[0] as FakeElement;
+    const drawn = (head.children as FakeElement[]).map((each) => [each.tagName, renderedText(each)]);
+    if (state === undefined) {
+      assert.deepStrictEqual(drawn, [['h2', 'Alpha mission'], ['button', 'Show goal']], 'a project never connected draws its title row as today');
+      continue;
+    }
+    assert.deepStrictEqual(drawn, [['h2', 'Alpha mission'], ['button', 'Show goal'], ['span', DISCORD_WORDS[state]]], `the ${state} mark stands after Show goal`);
+    const mark = discordMark(page) as FakeElement;
+    assert.ok(mark.has(`discord-${state}`), mark.className);
+    assert.strictEqual(mark.getAttribute('role'), 'status', 'a change of the mark is announced');
+    assert.ok(mark.title.length > 0, 'its hover text says what it means');
+    assert.deepStrictEqual(mark.all().slice(1).map((each) => each.className), ['discord-tag'], 'words in one muted tag, with no icon');
+    assert.ok(!mark.all().some((each) => /codicon/.test(each.className)), 'no icon font is needed');
+  }
+  const refused = loadPage();
+  refused.send({ ...(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }) as Record<string, unknown>), discord: 'refused' });
+  assert.match(renderedText(discordMark(refused) as FakeElement), /Settings › Discord/, "a refused connection's line points to the Settings window's Discord section");
+  assert.match((discordMark(refused) as FakeElement).title, /Settings window's Discord section/);
+});
+
+test('each posted state of the bridge is drawn, reworded, and taken away in place, the mark alone replaced and nothing else on the page redrawn', () => {
+  const page = loadPage();
+  page.send({ ...(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }) as Record<string, unknown>), hold: 'Holds lib/' });
+  goalToggle(page).click();
+  goalToggle(page).focus();
+  const before = page.root.all();
+  const kept = (): FakeElement[] => page.root.all().filter((each) => !each.has('discord-mark') && !each.has('discord-tag'));
+  for (const state of ['up', 'reconnecting', 'refused', 'up', undefined, 'reconnecting', undefined]) {
+    page.send(state === undefined ? { type: 'discord' } : { type: 'discord', state });
+    const now = kept();
+    assert.ok(now.length === before.length && now.every((node, index) => node === before[index]), `every other node of the page stands as it was, in order, after ${state ?? 'none'}`);
+    const mark = discordMark(page);
+    assert.strictEqual(mark === undefined ? undefined : renderedText(mark), state === undefined ? undefined : DISCORD_WORDS[state]);
+    const head = introduction(page).children[0] as FakeElement;
+    assert.strictEqual(head.children.length, state === undefined ? 2 : 3, 'the mark stands last in the title row, once');
+    assert.strictEqual(goalToggle(page).focused, true, 'the goal control keeps the focus');
+    assert.strictEqual(goalToggle(page).textContent, 'Hide goal', 'the goal stays shown');
+  }
+  assert.deepStrictEqual(page.posted, [{ type: 'ready' }], 'the mark posts nothing to the extension');
+});
+
+test('a state posted while the page shows no mission page draws nothing, and the next page draws the state it carries', () => {
+  for (const between of [{ type: 'liveFailure', cause: 'Error: no' }, { type: 'notLive', path: ALPHA }]) {
+    const page = loadPage();
+    page.send({ ...(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }) as Record<string, unknown>), discord: 'up' });
+    page.send(between);
+    const shown = page.root.all();
+    page.send({ type: 'discord', state: 'refused' });
+    const now = page.root.all();
+    assert.ok(now.length === shown.length && now.every((node, index) => node === shown[index]), `nothing is drawn over ${between.type}`);
+    page.send({ ...(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }) as Record<string, unknown>), discord: 'refused' });
+    assert.strictEqual(renderedText(discordMark(page) as FakeElement), DISCORD_WORDS.refused);
+    page.send({ type: 'discord' });
+    assert.strictEqual(discordMark(page), undefined);
+  }
+  const fresh = loadPage();
+  fresh.send({ type: 'discord', state: 'up' });
+  assert.deepStrictEqual(fresh.root.children, [], 'a page not drawn yet draws nothing for a state');
+});
+
+test('the mark takes no width of its own in the title row and is clipped to one line, so it wraps and moves nothing else', () => {
+  const rule = stylesheetRules().find((each) => each.selectors.includes('.discord-mark'));
+  assert.ok(rule !== undefined, 'the stylesheet draws the mark');
+  assert.strictEqual(rule.declarations.get('flex'), '1 1 0', 'a zero basis, growing only into the room left');
+  assert.strictEqual(rule.declarations.get('min-width'), '0');
+  assert.strictEqual(rule.declarations.get('margin-left'), '-0.8em', "its margin takes back the row's gap");
+  assert.strictEqual(rule.declarations.get('text-indent'), '0.8em');
+  assert.strictEqual(rule.declarations.get('white-space'), 'nowrap');
+  assert.strictEqual(rule.declarations.get('overflow'), 'hidden');
+  assert.strictEqual(rule.declarations.get('text-overflow'), 'ellipsis');
+  const head = stylesheetRules().find((each) => each.selectors.includes('.introduction-head'));
+  assert.strictEqual(head?.declarations.get('gap'), '0.8em', "the gap the mark's margin takes back");
+  for (const each of stylesheetRules().filter((one) => one.selectors.some((selector) => selector.includes('discord')))) {
+    assert.ok(![...each.declarations.keys()].some((property) => property === 'font-family'), 'no icon font is loaded for the mark');
+  }
+});
+
 test('the workflow diagram carries a heading of its own above its blocks', () => {
   const page = diagramPage({ step: 'derive' });
   const section = page.root.all().find((each) => each.has('workflow')) as FakeElement;

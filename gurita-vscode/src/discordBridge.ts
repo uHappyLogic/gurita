@@ -7,14 +7,52 @@
 // opens a new one. The client is the module's alone, read by `bridgeClient`, and its socket comes
 // from the client's own default, the editor's global `WebSocket`, so the tests stand a fake in for
 // that global and open no network connection. The module imports nothing from `vscode`.
+//
+// The bridge's state is the state its client last told, `up`, `reconnecting`, or `refused`, and
+// none while no client stands or the one standing has told nothing yet; `onBridgeState` tells its
+// listeners each change of it, whichever client brings it, at the moment the client's events show
+// it, and none when the bridge is closed, so the mission pages (`pane.ts`) draw the connection mark
+// from the events and never wait for a re-read.
 
-import { GatewayClient, GatewayState } from './discordGateway';
+import { Disposable, GatewayClient, GatewayState } from './discordGateway';
 
 /** How long the setup waits for the connection to come up or be refused before naming the step failed. */
 export const CONNECTION_WAIT_MS = 30_000;
 
 /** The Gateway client the bridge holds, and the token it was opened under, while it stands. */
-let held: { client: GatewayClient; token: string } | undefined;
+let held: { client: GatewayClient; token: string; watching: Disposable } | undefined;
+
+/** The listeners told each change of the bridge's state. */
+const stateListeners = new Set<(state: GatewayState | undefined) => void>();
+
+/** The bridge's state as its listeners were last told it. */
+let told: GatewayState | undefined;
+
+/** The state the bridge's client last told, or undefined while none stands or it has told nothing yet. */
+export function bridgeState(): GatewayState | undefined {
+  return held?.client.state;
+}
+
+/**
+ * Calls the listener with each change of the bridge's state, never twice with the same state in a
+ * row: each state its client tells, and undefined once the bridge is closed or replaced.
+ */
+export function onBridgeState(listener: (state: GatewayState | undefined) => void): Disposable {
+  stateListeners.add(listener);
+  return { dispose: () => stateListeners.delete(listener) };
+}
+
+/** Tells the listeners the bridge's state as it stands now, when it changed since they were last told. */
+function tellState(): void {
+  const now = bridgeState();
+  if (now === told) {
+    return;
+  }
+  told = now;
+  for (const listener of [...stateListeners]) {
+    listener(now);
+  }
+}
 
 /** The Gateway client the bridge holds open, or undefined while none is. */
 export function bridgeClient(): GatewayClient | undefined {
@@ -32,7 +70,7 @@ export function openBridge(token: string): GatewayClient {
   }
   closeBridge();
   const client = new GatewayClient({ token });
-  held = { client, token };
+  held = { client, token, watching: client.onState(tellState) };
   client.start();
   return client;
 }
@@ -41,7 +79,9 @@ export function openBridge(token: string): GatewayClient {
 export function closeBridge(): void {
   const closing = held;
   held = undefined;
+  closing?.watching.dispose();
   closing?.client.close();
+  tellState();
 }
 
 /**

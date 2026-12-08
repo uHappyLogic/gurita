@@ -386,7 +386,20 @@ consecutive `- ` lines as a bulleted list, and text between two backticks as cod
 links, headings, and numbered lists show as plain text. The goal is hidden every time the page
 loads: it stays shown through every redraw while the page stays shown, but whether it is shown is
 not saved, so opening the window again, showing it again after it was hidden, or the failure
-state or the notice below standing in between, hides it afresh. The mission-wide actions stand in the **Actions** list rather than inside either pane, so
+state or the notice below standing in between, hides it afresh. On a project connected to Discord
+(see Discord under The Settings window), the title row also carries, after **Show goal**, the
+connection's mark, the same on every open mission page: the muted tag `Connected to Discord` while
+the bridge holds its Gateway connection, the bot online. While the connection is down the tag says
+which of two states it is in instead: `Discord: reconnecting` while the network is gone or Discord
+closed the connection and the bridge retries by itself, so it comes back without you, and
+`Discord refused the connection: see Settings › Discord`, in the warning colour, once Discord
+rejected the bot's token or its access, which needs you in the Settings window's Discord section;
+each tag's hover text says what it means. The mark changes the moment the connection's events show
+the change, not at the next re-read, and only the mark is redrawn: it takes no room of its own in
+the row, growing into what the title and the button leave and cut short with an ellipsis where that
+is too little, so nothing else on the page moves. It is words alone, with no icon. A project never
+connected, and one whose connection was closed by **Disconnect**, draws no mark, and while the
+connection is still opening for the first time none is drawn either. The mission-wide actions stand in the **Actions** list rather than inside either pane, so
 **Pause execution**, **New task**, **Ask in mission context**, and **Auto-assign** are drawn on every mission page whichever pane is
 shown and whatever step the diagram fills, and on a page whose recipe list could not be read
 too, their four rows then standing beneath that list's notice. Each note is fixed text the page
@@ -1951,6 +1964,9 @@ Settings window being shown, and the connection closes with the window. In any o
 extension starts nothing at startup, reading no mission and opening no connection until the
 side-bar view is first shown or a Gurita command first runs, and in a native Windows window it does
 nothing at all.
+
+Once the connection is opened, every open mission page shows its state in the title row, after
+**Show goal**: connected, reconnecting, or refused (see The mission windows).
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

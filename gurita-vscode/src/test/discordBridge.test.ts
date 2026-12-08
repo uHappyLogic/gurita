@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import * as assert from 'node:assert';
-import { CONNECTION_WAIT_MS, bridgeClient, closeBridge, openBridge, settled } from '../discordBridge';
+import { CONNECTION_WAIT_MS, bridgeClient, bridgeState, closeBridge, onBridgeState, openBridge, settled } from '../discordBridge';
 import { ENDING_CLOSE_CODE, GATEWAY_URL } from '../discordGateway';
 
 // The window's bridge connection against a fake global `WebSocket`, the one the Gateway client
@@ -93,4 +93,34 @@ test('waiting on the connection answers timeout when it neither comes up nor is 
   t.mock.timers.tick(1);
   await Promise.resolve();
   assert.strictEqual(answer, 'timeout');
+});
+
+test("the bridge's state is told on each change its client's events show, none once closed or replaced, and a replaced client's events are told no more", (t) => {
+  fresh(t);
+  const told: (string | undefined)[] = [];
+  const listening = onBridgeState((state) => told.push(state));
+  t.after(() => listening.dispose());
+  assert.strictEqual(bridgeState(), undefined, 'no state while no bridge stands');
+  openBridge('token-a');
+  assert.deepStrictEqual(told, [], 'a client that has told nothing yet tells nothing');
+  const first = FakeSocket.made[0];
+  first.comeUp();
+  assert.deepStrictEqual(told, ['up']);
+  assert.strictEqual(bridgeState(), 'up');
+  openBridge('token-a');
+  assert.deepStrictEqual(told, ['up'], 'a second opening under the same token tells nothing');
+  first.onclose?.({ code: 1006 });
+  assert.deepStrictEqual(told, ['up', 'reconnecting']);
+  openBridge('token-b');
+  assert.deepStrictEqual(told, ['up', 'reconnecting', undefined], 'a changed token closes the old client, its state taken away');
+  first.comeUp();
+  assert.deepStrictEqual(told, ['up', 'reconnecting', undefined], "the replaced client's events are told no more");
+  const second = FakeSocket.made[FakeSocket.made.length - 1];
+  second.deliver({ op: 10, d: { heartbeat_interval: 41_250 } });
+  second.onclose?.({ code: 4004 });
+  assert.deepStrictEqual(told, ['up', 'reconnecting', undefined, 'refused']);
+  closeBridge();
+  assert.deepStrictEqual(told, ['up', 'reconnecting', undefined, 'refused', undefined]);
+  closeBridge();
+  assert.deepStrictEqual(told, ['up', 'reconnecting', undefined, 'refused', undefined], 'a bridge already closed tells nothing');
 });

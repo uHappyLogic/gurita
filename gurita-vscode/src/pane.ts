@@ -249,6 +249,12 @@
 // re-reads everything through the same debounce. The refresh command re-reads everything, as a
 // fallback. Every re-read the session keeps, a full one or a burst's, is told to the
 // side-bar view's tree (`missionTree.ts`), which redraws its rows from it.
+//
+// Beside the live read, every page message carries the state of the project's Discord bridge
+// (`discordBridge.ts`), up, reconnecting, or refused, left out while no bridge stands or it has told
+// nothing yet, and each change of that state is posted to every open mission window at the moment
+// the bridge's events show it, never at a re-read, so the page draws, takes away, or rewords its
+// title row's connection mark in place; a project never connected posts no state.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -297,6 +303,8 @@ import { Harness } from './lineValues';
 import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
+import { bridgeState, onBridgeState } from './discordBridge';
+import { GatewayState } from './discordGateway';
 import {
   PostedLastRun,
   PostedRun,
@@ -555,6 +563,8 @@ type WindowMessage =
       runs: PostedRun[];
       /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
       lastRuns: PostedLastRun[];
+      /** The state of the project's Discord bridge, which the title row's connection mark draws; left out while no bridge stands or it has told nothing yet. */
+      discord?: GatewayState;
     }
   | {
       /** The failure state, drawn in place of the whole page while the live read fails. */
@@ -578,6 +588,11 @@ type WindowMessage =
       runs: PostedRun[];
       /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
       lastRuns: PostedLastRun[];
+    }
+  | {
+      /** A change of the project's Discord bridge's state, which the page draws in its title row's mark in place; left out once no bridge stands. */
+      type: 'discord';
+      state?: GatewayState;
     };
 
 /**
@@ -870,6 +885,21 @@ export function postRunning(): void {
   }
   watchThinking();
 }
+
+/**
+ * Posts the state of the project's Discord bridge to every open mission window the moment the
+ * bridge's events change it (`onBridgeState` in `discordBridge.ts`), never waiting for a re-read,
+ * so each page redraws its title row's connection mark in place and nothing else. A hidden window
+ * holds no page, and the page message answering the ready message it posts when shown again
+ * carries the state instead.
+ */
+export function postDiscord(state: GatewayState | undefined): void {
+  for (const each of windows.values()) {
+    void post(each.panel, state === undefined ? { type: 'discord' } : { type: 'discord', state });
+  }
+}
+
+onBridgeState(postDiscord);
 
 /**
  * Posts every shown mission window its answer afresh from the session's live read, reading nothing,
@@ -1809,7 +1839,17 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   };
   thinkingContext = context;
   watchThinking();
-  return { type: 'page', mission: page, running: runningMissions(), taskRuns: taskRunMissions(), pausing: pausingMissions(), runs: runNotes(), lastRuns: lastRunReports() };
+  const discord = bridgeState();
+  return {
+    type: 'page',
+    mission: page,
+    running: runningMissions(),
+    taskRuns: taskRunMissions(),
+    pausing: pausingMissions(),
+    runs: runNotes(),
+    lastRuns: lastRunReports(),
+    ...(discord === undefined ? {} : { discord }),
+  };
 }
 
 /**
@@ -2970,7 +3010,11 @@ function nonce(): string {
  * next. A mission page's introduction sets its title as a heading
  * with its goal control beside it on one line, the line stating the directory the mission holds
  * beneath them, in the body's colour and bold for a started mission and muted and in italics for a
- * defined one, and the goal's paragraphs and lists beneath that,
+ * defined one, and the goal's paragraphs and lists beneath that; the Discord connection mark after
+ * the goal control is a muted tag, a refused connection's in the warning colour, taking no width
+ * of its own in the row (a zero basis, its margin taking back the row's gap, its words indented
+ * by it instead) and growing only into the room the row's line leaves, clipped to one line with an
+ * ellipsis, so its drawing, rewording, or removal wraps and moves nothing else,
  * and the workflow diagram's heading stands above its blocks. The Tasks pane sets its two parts'
  * headings, the completed tasks' control beside the second on one line, with a gap between the
  * parts, and each task's heading in the body's size with a completed task's commit link and its
@@ -3016,6 +3060,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .failure pre, .notice pre { white-space: pre-wrap; font-family: var(--vscode-editor-font-family); }
   .introduction { margin: 1em 0 0; }
   .introduction-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.8em; }
+  .discord-mark { flex: 1 1 0; min-width: 0; margin-left: -0.8em; text-indent: 0.8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .discord-mark .discord-tag { font-size: 0.85em; color: var(--vscode-descriptionForeground); border: 1px solid var(--vscode-descriptionForeground); border-radius: 3px; padding: 0 0.4em; }
+  .discord-mark.discord-refused .discord-tag { color: var(--vscode-editorWarning-foreground); border-color: var(--vscode-editorWarning-foreground); }
   .introduction h2 { margin: 0; font-size: 1.3em; }
   .introduction .hold { margin: 0.3em 0 0; font-size: 0.95em; }
   .introduction .hold-started { font-weight: 600; }
