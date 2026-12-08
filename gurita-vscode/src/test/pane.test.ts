@@ -15,6 +15,8 @@ import { parseShippedRecipes } from '../recipes';
 import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY, rememberAlternativeSelection } from '../selections';
+import { refusedAnswer, startedAnswer } from '../discordInteractions';
+import { BRIDGE_KEY, storeToken } from '../discordStore';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -419,6 +421,10 @@ Module._load = (request, parent, isMain) =>
 const pane = require('../pane') as typeof import('../pane');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const runs = require('../runs') as typeof import('../runs');
+const discordMissions = require('../discordMissions') as typeof import('../discordMissions');
+// Loaded under the stub, as it loads `desktop.js`, whose Claude Desktop opener the tests record.
+const { AUTO_ASSIGN_LABEL, CANCEL_PAUSE_LABEL, DESKTOP_REFUSAL, PAUSE_LABEL, allButtons, discordRefusal, interactiveRefusal, statusButtons } =
+  require('../discordActions') as typeof import('../discordActions');
 Module._load = load;
 
 /** The project's `workspaceState` as the stub's editor keeps it, by key. */
@@ -6153,6 +6159,154 @@ test("startPageAction refuses, in the page's own words and telling nothing at th
     fs.renameSync(path.join(root, 'task_assignment_guideline.md'), path.join(fakeHome, 'guideline.md'));
     assert.deepStrictEqual(await told(() => send({ type: 'autoAssign', mission: REFUSED_TASKS })), [noGuideline], 'a click once it is gone tells the same words');
   } finally {
+    process.env.HOME = home;
+  }
+});
+
+/** The live missions of the status-message test, one at each step the shipped recipes declare a chain for. */
+const STATUS_QUESTIONS = 'pkg/mission_status_questions/';
+const STATUS_TASKS = 'pkg/mission_status_tasks/';
+const STATUS_DERIVE = 'pkg/mission_status_derive/';
+const STATUS_FINISH = 'pkg/mission_status_finish/';
+
+/** Two own recipes of the status-message test, declaring no step, so every page lists them: a chain ending in an interactive Codex line, and one whose last line goes to Claude Desktop. */
+const STATUS_OWN_TEXT = `${SELECTION_OWN_TEXT}
+### Codex Chain
+\`\`\`
+claude -p "/gurita:review-mission-requirements --mission <path>" --model "opus" --effort high;
+codex '$gurita:recommend-all-open-questions --mission <path>' --dangerously-bypass-approvals-and-sandbox -m "gpt-5.5" -c model_reasoning_effort=high; # interactive
+\`\`\`
+
+### Desktop Chain
+\`\`\`
+claude -p "/gurita:review-mission-requirements --mission <path>" --model "opus" --effort high;
+claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive
+\`\`\`
+`;
+
+test("a mission's status message in Discord draws the buttons its page lists for its step and Auto-assign, Pause execution or Cancel pause while a task run goes, and a click on each starts through the page's own start, refused in the page's words, a run already going among them, and in Discord's own for a variant sent to Claude Desktop or holding an interactive line on Antigravity or Codex", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const realFetch = globalThis.fetch;
+  try {
+    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
+    // A mission whose tasks were all completed, standing at finish.
+    fs.mkdirSync(path.join(root, STATUS_FINISH), { recursive: true });
+    fs.writeFileSync(path.join(root, STATUS_FINISH, 'requirements.md'), '# A mission\n\n## Goal\n\nA goal.\n');
+    fs.writeFileSync(path.join(root, STATUS_FINISH, 'open_questions.xml'), '<open-questions/>\n');
+    fs.writeFileSync(path.join(root, STATUS_FINISH, 'TASKS_TODO.md'), '# TASKS TODO\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', `Mission-definition: ${STATUS_FINISH}`);
+    writeTasks(root, STATUS_FINISH, { 'The Only Task': 'Do it.' });
+    fs.writeFileSync(path.join(root, STATUS_FINISH, 'TASKS_TODO.md'), '# TASKS TODO\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Task-completion: The Only Task');
+    windowFreeSetup(root, fakeHome);
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(own, 'recipes.md'), STATUS_OWN_TEXT);
+    workspace.settings = { ownRecipesFile: path.join(own, 'recipes.md'), autoCloseFinishedRuns: false };
+    workspaceState.set(SELECTIONS_KEY, { [STATUS_QUESTIONS]: { 'discuss-open-question': 'Gemini' } });
+    await readListing(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE, STATUS_FINISH);
+
+    // The buttons at each step: the page's recipe list, its primary one marked, then the mission-wide row.
+    const drawn = (mission: string) => statusButtons(mission, pane.statusActions(context, mission));
+    const labels = (mission: string) => allButtons(drawn(mission)).map((button) => (button.primary ? `*${button.label}` : button.label));
+    const ownRows = ['Codex Chain', 'Desktop Chain'];
+    assert.deepStrictEqual(labels(STATUS_QUESTIONS), ['*Review requirements', 'Approve picks and review again', ...ownRows, AUTO_ASSIGN_LABEL], 'first review round, a question open');
+    assert.deepStrictEqual(labels(STATUS_DERIVE), ['Approve picks and review again', '*Derive tasks', 'Derive and complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'derive tasks');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'execute tasks');
+    assert.deepStrictEqual(labels(STATUS_FINISH), ['*Finish mission', ...ownRows, AUTO_ASSIGN_LABEL], 'finish');
+    assert.strictEqual(pane.statusActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
+
+    // The project connected, one user listed, and Discord's transport a fake recording every answer.
+    const secrets = new Map<string, string>();
+    const discordContext = {
+      ...context,
+      secrets: {
+        get: (key: string) => Promise.resolve(secrets.get(key)),
+        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
+        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
+      },
+    } as unknown as import('vscode').ExtensionContext;
+    const LISTED = '3300000000000000003';
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
+    await storeToken(discordContext, 'bot-token');
+    const answers: string[] = [];
+    globalThis.fetch = (async (url: string, init: { body?: string }) => {
+      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the click's callback is reached, not ${url}`);
+      answers.push(JSON.parse(init.body ?? '{}').data.content);
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    notifications.length = 0;
+    const opens = desktopOpens.length;
+
+    /** Clicks the button labelled `label` on the status message of `mission`, as the listed user, and returns the answer and the terminals it created. */
+    const click = async (mission: string, label: string): Promise<{ answer: string; started: StubTerminal[] }> => {
+      const button = allButtons(drawn(mission)).find((each) => each.label === label);
+      assert.ok(button !== undefined, `${label} is drawn on ${mission}'s status message`);
+      assert.ok(discordMissions.drawnButtons(discordContext).some((each) => each.key === button.key), 'a click resolves against the buttons the bridge draws');
+      const count = created.length;
+      const before = answers.length;
+      await discordMissions.takeInteraction(discordContext, {
+        id: '7700000000000000007',
+        application_id: '1100000000000000001',
+        type: 3,
+        token: 'interaction-token',
+        data: { custom_id: button.key },
+        member: { user: { id: LISTED } },
+        message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
+      });
+      assert.strictEqual(answers.length, before + 1, 'the click is answered once');
+      return { answer: answers[answers.length - 1], started: created.slice(count) };
+    };
+
+    // Discord's own refusals, with their reasons, starting nothing and sending nothing to Claude Desktop.
+    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Desktop Chain'), { answer: refusedAnswer('Desktop Chain', DESKTOP_REFUSAL), started: [] });
+    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Codex Chain'), { answer: refusedAnswer('Codex Chain', interactiveRefusal('Codex')), started: [] });
+    assert.strictEqual(desktopOpens.length, opens, 'nothing is sent to Claude Desktop');
+    const oneLine = await pane.startPageAction(context, { kind: 'questionButton', button: 'discussQuestion', mission: STATUS_QUESTIONS, question: 'Pane Layout', values: {} }, discordRefusal);
+    assert.deepStrictEqual(oneLine, { state: 'refused', refusal: interactiveRefusal('Antigravity') }, 'an action of one interactive Antigravity line');
+
+    // A chain started from Discord, then a second click refused in the page's words, before Discord's own.
+    const derive = await click(STATUS_DERIVE, 'Derive tasks');
+    assert.strictEqual(derive.answer, startedAnswer('Derive tasks'));
+    assert.strictEqual(derive.started.length, 1);
+    assert.strictEqual(derive.started[0].name, `Gurita: Derive tasks (${STATUS_DERIVE})`);
+    assert.strictEqual(derive.started[0].env?.GURITA_PATH, STATUS_DERIVE);
+    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Derive tasks'), { answer: refusedAnswer('Derive tasks', runs.ALREADY_RUNNING), started: [] });
+    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Desktop Chain'), { answer: refusedAnswer('Desktop Chain', runs.ALREADY_RUNNING), started: [] }, "the page's refusal is weighed first");
+    closeTerminal(derive.started[0]);
+
+    // The task run, and while it goes Pause execution, then Cancel pause, on the status message.
+    const taskRun = await click(STATUS_TASKS, 'Complete tasks');
+    assert.strictEqual(taskRun.answer, startedAnswer('Complete tasks'));
+    assert.strictEqual(taskRun.started[0].args[1], 'loop', 'Complete tasks starts the task run');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, PAUSE_LABEL, AUTO_ASSIGN_LABEL], 'Pause execution while the task run goes');
+    const pauseFile = taskRun.started[0].args[taskRun.started[0].args.length - 1];
+    assert.deepStrictEqual(await click(STATUS_TASKS, PAUSE_LABEL), { answer: startedAnswer(PAUSE_LABEL), started: [] });
+    assert.strictEqual(fs.existsSync(pauseFile), true, "the click writes the run's pause-request file");
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, CANCEL_PAUSE_LABEL, AUTO_ASSIGN_LABEL], 'Cancel pause while the pause is pending');
+    assert.deepStrictEqual(await click(STATUS_TASKS, CANCEL_PAUSE_LABEL), { answer: startedAnswer(CANCEL_PAUSE_LABEL), started: [] });
+    assert.strictEqual(fs.existsSync(pauseFile), false, 'the withdrawal removes it');
+    assert.deepStrictEqual(await click(STATUS_TASKS, AUTO_ASSIGN_LABEL), { answer: refusedAnswer(AUTO_ASSIGN_LABEL, runs.ALREADY_RUNNING), started: [] });
+    closeTerminal(taskRun.started[0]);
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'no pause button once the run ended');
+
+    // Auto-assign, started from Discord.
+    const assign = await click(STATUS_TASKS, AUTO_ASSIGN_LABEL);
+    assert.strictEqual(assign.answer, startedAnswer(AUTO_ASSIGN_LABEL));
+    assert.strictEqual(assign.started[0].args[1], 'assign', "Auto-assign starts the runner's assign");
+    closeTerminal(assign.started[0]);
+
+    // At the machine the variants Discord refuses run as they always have.
+    const count = created.length;
+    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_DERIVE, recipe: 'Codex Chain' }), { state: 'started' });
+    assert.strictEqual(created.length, count + 1);
+    closeTerminal(created[created.length - 1]);
+    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
+  } finally {
+    globalThis.fetch = realFetch;
     process.env.HOME = home;
   }
 });

@@ -9,28 +9,32 @@
 // run is going exactly as the row's hover text does, and the threads of the stages it has reached
 // (`discordStages.ts`), its stage being the step the read draws, the running recipe's while a run
 // goes, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
-// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`). A run's
-// start, which no re-read follows, keeps them too. A project not connected, its token, its server,
+// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`), and the
+// status message's buttons (`discordActions.ts`), drawn from what the mission's page lists
+// (`statusActions` in `pane.ts`). Every time the running missions are posted afresh, a run's start,
+// which no re-read follows, its end, and a pause requested or withdrawn, keeps them too. A project not connected, its token, its server,
 // or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
 //
 // While the bridge stands, each interaction its Gateway connection receives is answered here
 // (`answerInteraction` in `discordInteractions.ts`), under the token held for the project at the
 // click and against the list of who may act as the store holds it then: a button's action is started
-// through the page's own start (`startPageAction` in `pane.ts`), resolved against the buttons the
+// through the page's own start (`startPageAction` in `pane.ts`), Discord's own two refusals weighed
+// after the page's (`discordRefusal` in `discordActions.ts`), resolved against the buttons the
 // bridge draws from the session's read as it stands (`drawnButtons`), and a message a stale button
 // stood on is redrawn by forgetting what this window last drew of its mission's messages, the
 // mission found by the channel or thread the message stands in, every mission's where none is, and
 // keeping them again.
 
 import * as vscode from 'vscode';
+import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponents } from './discordActions';
 import { onBridgeDispatch } from './discordBridge';
 import { MissionChannelKeeper } from './discordChannels';
 import { ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { missionFace } from './discordMessages';
 import { restFor } from './discordSettings';
 import { connected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
-import { onSessionRead, sessionRead, startPageAction } from './pane';
+import { onRunningPosted, onSessionRead, sessionRead, startPageAction, statusActions } from './pane';
 import { runningMissions, stoppedMissions } from './runs';
 
 /** The one keeper of the window's mission channels. */
@@ -63,9 +67,12 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   }
   const running = new Set(runningMissions());
   const stopped = new Set(stoppedMissions());
-  const faces = read.missions.map((each) =>
-    missionFace(each, { running: running.has(each.mission.path), stopped: stopped.has(each.mission.path) }),
-  );
+  const faces = read.missions.map((each) => {
+    const face = missionFace(each, { running: running.has(each.mission.path), stopped: stopped.has(each.mission.path) });
+    const buttons = statusButtons(each.mission.path, statusActions(context, each.mission.path));
+    const line = leftOutLine(buttons.leftOut);
+    return { ...face, ...(line === undefined ? {} : { status: `${face.status}\n${line}` }), components: statusComponents(buttons) };
+  });
   const refused = await keeper.keep(
     { rest: restFor(token), workspaceState: context.workspaceState, live: read.missions.map((each) => each.mission), faces },
     atSetup,
@@ -75,19 +82,29 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   }
 }
 
-/** Keeps the live missions' channels after every re-read the session keeps, for as long as the extension runs. */
+/**
+ * Keeps the live missions' channels after every re-read the session keeps and every time the
+ * running missions are posted afresh, a run's start or end and a pause requested or withdrawn, for
+ * as long as the extension runs.
+ */
 export function registerMissionChannels(context: vscode.ExtensionContext): void {
   context.subscriptions.push(onSessionRead(() => void keepMissionChannelsNow(context)));
+  context.subscriptions.push(onRunningPosted(() => void keepMissionChannelsNow(context)));
 }
 
 /**
  * The buttons the messages the bridge keeps draw from the session's read as it stands, each with
  * the key its `custom_id` carries (`buttonKey` in `discordInteractions.ts`): a click is resolved
  * against this list alone, so each message drawing a button draws it through the function that
- * lists it here, and a key found in none is a stale button. No message draws a button yet.
+ * lists it here, and a key found in none is a stale button. The status messages draw theirs
+ * (`statusButtons` in `discordActions.ts`).
  */
-export function drawnButtons(): DrawnButton[] {
-  return [];
+export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
+  const read = sessionRead();
+  if (read.state !== 'read') {
+    return [];
+  }
+  return read.missions.flatMap((each) => allButtons(statusButtons(each.mission.path, statusActions(context, each.mission.path))));
 }
 
 /** Redraws the messages of the mission the message `message` stands in, every mission's where none is found, from the session's read. */
@@ -114,8 +131,8 @@ export async function takeInteraction(context: vscode.ExtensionContext, data: un
   await answerInteraction(data, {
     rest: restFor(token),
     actingUsers: storedBridgeState(context.workspaceState).actingUsers,
-    buttons: drawnButtons,
-    start: (action) => startPageAction(context, action),
+    buttons: () => drawnButtons(context),
+    start: (action) => startPageAction(context, action, discordRefusal),
     redraw: (message) => redrawMessage(context, message),
   });
 }

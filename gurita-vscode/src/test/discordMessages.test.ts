@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { MissionChannelKeeper } from '../discordChannels';
+import { statusButtons, statusComponents } from '../discordActions';
 import {
   EMPTY_GOAL,
   GOAL_HEADING,
@@ -252,6 +253,34 @@ test('the status message is edited in place on a re-read that changes what it dr
   await keepWith(keeper, discord, workspaceState, [face(GOAL, 2, true)]);
   assert.deepStrictEqual(discord.routes(), [`PATCH /channels/${channel}/messages/${statusId}`], 'only the status message is edited, the goal unchanged');
   assert.match(discord.timeline(channel)[1], /Remaining tasks: 2\nRun: going$/);
+  assert.strictEqual(discord.timeline(channel).length, 2, 'no message is posted');
+});
+
+test("the status message carries its buttons as components, edited in place when only its buttons change, and a re-read drawing the same buttons sends nothing", async () => {
+  const discord = new FakeDiscord();
+  const workspaceState = await connectedStorage();
+  const keeper = new MissionChannelKeeper();
+  const withButtons = (pause?: boolean): MissionFace => ({
+    ...face(GOAL, 3),
+    components: statusComponents(statusButtons(BRIDGE.path, { recipes: [{ name: 'Complete tasks', variant: 'default', variants: 1, primary: true }], ...(pause === undefined ? {} : { pause }) })),
+  });
+  await keepWith(keeper, discord, workspaceState, [withButtons()]);
+  const channel = channelOf(workspaceState);
+  const statusId = storedBridgeState(workspaceState).missionMessages?.[BRIDGE.path].status;
+  const status = () => (discord.messages.get(channel) ?? []).find((each) => each.id === statusId);
+  const labels = () => ((status()?.components ?? []) as { components: { label: string }[] }[]).map((row) => row.components.map((each) => each.label));
+  assert.deepStrictEqual(labels(), [['Complete tasks'], ['Auto-assign']], 'posted with its buttons');
+  discord.sent.length = 0;
+
+  await keepWith(keeper, discord, workspaceState, [withButtons()]);
+  assert.deepStrictEqual(discord.writes(), [], 'the same buttons, nothing sent');
+
+  await keepWith(keeper, discord, workspaceState, [withButtons(true)]);
+  assert.deepStrictEqual(discord.routes(), [`PATCH /channels/${channel}/messages/${statusId}`], 'a task run going: the status message alone is edited');
+  assert.deepStrictEqual(labels(), [['Complete tasks'], ['Pause execution', 'Auto-assign']]);
+  discord.sent.length = 0;
+  await keepWith(keeper, discord, workspaceState, [withButtons(false)]);
+  assert.deepStrictEqual(labels(), [['Complete tasks'], ['Cancel pause', 'Auto-assign']], 'a pause pending');
   assert.strictEqual(discord.timeline(channel).length, 2, 'no message is posted');
 });
 

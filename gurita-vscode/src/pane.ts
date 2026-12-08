@@ -894,6 +894,29 @@ export function postRunning(): void {
     void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs, lastRuns });
   }
   watchThinking();
+  for (const listener of [...runningListeners]) {
+    listener();
+  }
+}
+
+/** What is called each time the running missions are posted afresh: a run's start or end, and a pause requested or withdrawn. */
+const runningListeners: (() => void)[] = [];
+
+/**
+ * Calls `listener` each time the running missions are posted afresh (`postRunning`), at a run's
+ * start and end and at a pause requested or withdrawn, from the page or from Discord, whether or not
+ * a window is open; Discord's status messages are redrawn from it. Disposing removes it.
+ */
+export function onRunningPosted(listener: () => void): vscode.Disposable {
+  runningListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = runningListeners.indexOf(listener);
+      if (index >= 0) {
+        runningListeners.splice(index, 1);
+      }
+    },
+  };
 }
 
 /**
@@ -3123,15 +3146,25 @@ function resolvedRun(post: ButtonPost): PostedButtonRun | string {
  * mission the live read does not list, a run of the mission already going, a recipe or question the
  * page does not draw, a button with no variant to run, and a required value missing or blank among
  * them. What a started run tells later, a send to Claude Desktop that failed or a chain's later step
- * that could not start, is told at the machine as for a click.
+ * that could not start, is told at the machine as for a click. A caller with refusals of its own
+ * hands `guard`, weighed after every refusal of the page's own, on the lines of the variant
+ * selected, so a run of the mission already going is refused in the page's words first.
  */
-export async function startPageAction(context: vscode.ExtensionContext, action: PageAction): Promise<ActionOutcome> {
-  const refusal = await windowlessRefusal(context, action);
+export async function startPageAction(context: vscode.ExtensionContext, action: PageAction, guard?: LineGuard): Promise<ActionOutcome> {
+  const refusal = await windowlessRefusal(context, action, guard ?? (() => undefined));
   return refusal === undefined ? { state: 'started' } : { state: 'refused', refusal };
 }
 
+/**
+ * A refusal of the caller's own, weighed once every refusal of the page's own has passed and just
+ * before the run starts: handed the lines of the variant selected, as written, it gives the words
+ * the action is refused in, or undefined to let it start. An action running no variant's lines,
+ * the task run, Auto-assign, and a pause, is never handed to it.
+ */
+export type LineGuard = (lines: readonly string[]) => string | undefined;
+
 /** Starts the action `action` as `startPageAction` does, resolving to the words it was refused in, or undefined once it started. */
-async function windowlessRefusal(context: vscode.ExtensionContext, action: PageAction): Promise<string | undefined> {
+async function windowlessRefusal(context: vscode.ExtensionContext, action: PageAction, guard: LineGuard): Promise<string | undefined> {
   if (action.kind === 'startingRow') {
     const offer = readStartingOffers(context)[action.button];
     if (offer.state !== 'offered') {
@@ -3140,6 +3173,10 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
     const typed = typedOf(MISSION_BUTTONS[action.button].typed, action.values);
     if (typeof typed === 'string') {
       return typed;
+    }
+    const guarded = guard(offer.variants[offer.selected].lines);
+    if (guarded !== undefined) {
+      return guarded;
     }
     await startOffered(context, action.button, offer, typed);
     return undefined;
@@ -3154,6 +3191,10 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
     const run = resolvedRun(captureButton(context).post);
     if (typeof run === 'string') {
       return run;
+    }
+    const guarded = guard(run.lines);
+    if (guarded !== undefined) {
+      return guarded;
     }
     await startAction(context, current.root, action.mission, run.name, run.lines, { path: action.mission }, undefined, run.variant);
     return undefined;
@@ -3186,7 +3227,11 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
         return `The actions could not be read: ${recipes.cause}`;
       }
       const listed = recipes.recipes.find((entry) => entry.name === action.recipe);
-      return listed === undefined ? recipeNotListed(action.recipe) : runListed(context, root, mission.path, listed);
+      if (listed === undefined) {
+        return recipeNotListed(action.recipe);
+      }
+      const guarded = listed.kind === 'runnable' ? guard(listed.lines) : undefined;
+      return guarded ?? runListed(context, root, mission.path, listed);
     }
     case 'questionButton': {
       if (alternativesOf(action.question) === undefined) {
@@ -3199,6 +3244,10 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
       const typed = typedOf(QUESTION_BUTTONS[action.button].typed, action.values);
       if (typeof typed === 'string') {
         return typed;
+      }
+      const guarded = guard(run.lines);
+      if (guarded !== undefined) {
+        return guarded;
       }
       await startAction(context, root, mission.path, run.name, run.lines, { path: mission.path, 'Short Title': action.question, ...typed }, undefined, run.variant);
       return undefined;
@@ -3216,6 +3265,10 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
       if (typeof run === 'string') {
         return run;
       }
+      const guarded = guard(run.lines);
+      if (guarded !== undefined) {
+        return guarded;
+      }
       const values = { path: mission.path, 'Short Title': action.question, 'Alternative Id': action.alternative };
       await startAction(context, root, mission.path, run.name, run.lines, values, undefined, run.variant);
       return undefined;
@@ -3229,12 +3282,61 @@ async function windowlessRefusal(context: vscode.ExtensionContext, action: PageA
       if (typeof typed === 'string') {
         return typed;
       }
+      const guarded = guard(run.lines);
+      if (guarded !== undefined) {
+        return guarded;
+      }
       await startAction(context, root, mission.path, run.name, run.lines, { path: mission.path, ...typed }, undefined, run.variant);
       return undefined;
     }
     case 'autoAssign':
       return missionAutoAssign(context, root, mission.path);
   }
+}
+
+/** One recipe button of a mission's page as its status message in Discord draws it: the recipe, its variant selected, how many variants it offers, and whether the page marks it primary. */
+export interface StatusRecipe {
+  name: string;
+  variant: string;
+  variants: number;
+  primary: boolean;
+}
+
+/**
+ * What a mission's status message in Discord draws of its page's actions taking no typed value: the
+ * recipe buttons the page lists for the step its diagram fills, in the page's order, each on the
+ * variant selected for it, an entry the page draws as a line of unknown placeholders left out; and,
+ * while a task run of the mission goes, its pause button, `pause` true for Pause execution and false
+ * for Cancel pause, as the page reads it, left out otherwise. Auto-assign is drawn whatever holds,
+ * its click refused as the page's button is drawn disabled.
+ */
+export interface StatusActions {
+  recipes: StatusRecipe[];
+  pause?: boolean;
+}
+
+/**
+ * What the status message of the mission at `mission` draws of its page's actions, from the
+ * session's live read as it stands, the recipes and selections as the page drawn now would show
+ * them; undefined while the read lists no such mission. Nothing is read from disk.
+ */
+export function statusActions(context: vscode.ExtensionContext, mission: string): StatusActions | undefined {
+  if (current === undefined || !current.live.some((each) => each.path === mission)) {
+    return undefined;
+  }
+  const shown = current;
+  const documents = shown.documents.get(mission) as MissionDocuments;
+  const workflow = drawnWorkflow(shown, mission);
+  const remembered = missionSelections(liveSelections(context, shown.live, shown.recipes), mission);
+  const listed = missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, workflow.firstRunMade === true, remembered);
+  const recipes =
+    listed.state === 'read'
+      ? listed.recipes
+          .filter((entry) => entry.kind !== 'unknown')
+          .map((entry) => ({ name: entry.name, variant: selectedChoice(entry).name, variants: entry.variants.length, primary: entry.primary === true }))
+      : [];
+  const taskRun = taskRunMissions().includes(mission);
+  return { recipes, ...(taskRun ? { pause: !pausingMissions().includes(mission) } : {}) };
 }
 
 /**

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Run Step Actions From The Status Message
-
-Draw on a mission's status message the buttons the mission page lists for its step and the mission-wide actions taking no typed value, Auto-assign and, while a task run goes, **Pause execution** and **Cancel pause**, a click running the variant selected for that recipe through the page's own start and refused wherever a click on the page is refused, for the same reason and in the same words, a run of the mission already going among them. Two refusals are Discord's own, each said with its reason: a variant whose last line goes to Claude Desktop, and an action whose selected variant holds an interactive line on Antigravity or Codex, an action of that one line and a chain ending in it alike. Verified by tests pinning the buttons at each step, a started run for a chain, the task run, Auto-assign, and a pause, and each refusal's words, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Take Typed Values Through Modals
 
 For every button whose run needs a typed value, an answer, an issue, a goal, a question, a discussion note, or a scope, have the click open a Discord modal holding the same prompts the page asks, its **Submit** being the input panel's **Run**: a submission of nothing but blanks is refused, dismissing the modal starts nothing, and the text reaches the run exactly as typed, through the terminal's environment as for any run, **New task** and **Ask in mission context** standing on the status message with it. The goal's modal holds one paragraph input whose maximum length is set to Discord's 4,000 characters, its label saying that a longer goal is defined at the machine, and nothing else is built for a longer goal: no inputs are joined and no message or attached file is read. Verified by tests pinning each modal's inputs, a blank submission refused, and a submitted value reaching the started run's environment unchanged, with `npm test` passing and `gurita-vscode/USAGE.md` following.

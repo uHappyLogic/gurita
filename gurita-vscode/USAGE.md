@@ -2006,8 +2006,10 @@ beneath:
 - **The status message** carries the mission's facts as its row's hover text in the side-bar view
   spells them out: its title in bold, its path, the directory it holds, the next step, the number
   of open questions and of remaining tasks, and whether a run is going, and beneath them `Current
-  stage:` linking the thread of the stage the mission stands at. It is edited in place on every
-  re-read and at every run's start, a request being sent only where what it shows changed.
+  stage:` linking the thread of the stage the mission stands at. It carries the buttons of the
+  page's actions that take no typed value, described below. It is edited in place on every re-read,
+  at every run's start and end, and whenever a pause is requested or withdrawn, a request being sent
+  only where what it shows, its text or its buttons, changed.
 
 Each stage of a mission has a thread in its channel, named by the step's full name: **First review
 round**, **Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**. The stage
@@ -2094,6 +2096,32 @@ refused and why, and nothing more:
 - **The reply only acknowledges.** Where an action takes longer than two seconds to start, the reply
   first shows that Discord is waiting on the bot and then says what came of the start. Whatever a run
   reports afterwards is posted as the bot's own message, never as a reply to the click.
+
+The status message's buttons are the page's actions that take no typed value:
+
+- **The step's recipes.** One button for each recipe the mission page's **Actions** list shows at
+  the step its diagram fills, in the page's order, the shipped ones and then the project's and your
+  own, the one the page marks primary in Discord's primary colour. A recipe with more than one
+  variant names the variant selected for it on the page in parentheses, as `Review requirements
+  (opus)`, and its click runs that variant; once another is selected the button is stale and its
+  message is redrawn. A recipe the page shows as a line of unknown placeholders gets no button.
+  Discord holds five rows of five buttons on a message, so beyond four rows of recipes the rest are
+  left out and the status message says how many stand on the mission page only.
+- **The mission-wide actions,** on a row of their own: **Auto-assign**, drawn at every step, and,
+  only while a task run of the mission goes, **Pause execution**, or **Cancel pause** while a pause
+  is pending, each writing or removing the pause-request file exactly as the page's button does.
+
+Every button is drawn clickable, and a click is refused wherever a click on the page is refused, for
+the same reason and in the same words: a run of the mission already going, Auto-assign with no
+`task_assignment_guideline.md` standing, a pause with no task run going. Two refusals are Discord's
+own, made after the page's and each with its reason in the reply, while at the machine both run as
+they always have:
+
+- **A variant whose last line goes to Claude Desktop.** The send opens a session in an application
+  on the machine's screen and tracks no run, so there is nothing for Discord to report or reach.
+- **A variant holding an interactive line on Antigravity or Codex,** an action of that one line and
+  a chain ending in it alike. An interactive session is reached from away through Claude Code's
+  Remote Control alone, so the run would open a session no one away can enter.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

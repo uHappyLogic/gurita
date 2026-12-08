@@ -15,9 +15,10 @@
 //   (`missionRow` in `missionRows.ts`): the title, set in bold, the path, the directory it holds,
 //   the next step, the counts of open questions and remaining tasks, and whether a run is going,
 //   each written so Discord's Markdown shows it as written, and beneath them a line linking the
-//   thread of the stage the mission stands at, once that thread stands (`discordStages.ts`). It is
-//   redrawn on every re-read, an edit sent only where what it draws changed since this window last
-//   drew it. The stage's threads and timeline lines are kept between the two: after the status
+//   thread of the stage the mission stands at, once that thread stands (`discordStages.ts`). It
+//   carries the buttons of the page's actions taking no typed value (`discordActions.ts`), given
+//   with the mission's face. It is redrawn on every re-read, an edit sent only where its text or
+//   its buttons changed since this window last drew it. The stage's threads and timeline lines are kept between the two: after the status
 //   message where it already stands, so a move redraws it once with its new link, and just after it
 //   is first posted where it did not, so the timeline beneath it holds only the stage lines, the
 //   status message then edited to link the thread just made.
@@ -76,6 +77,8 @@ export interface MissionFace {
   picksStand?: boolean;
   /** The review round that raised the picks: the additional one where the review commits number two or more, else the first. */
   reviewStep?: WorkflowStep;
+  /** The status message's buttons as Discord's components (`statusComponents` in `discordActions.ts`), left out where it draws none. */
+  components?: readonly Record<string, unknown>[];
 }
 
 /** One live mission as the session's live read holds it, with what would stop its runs as last read (`SessionMission` in `pane.ts`). */
@@ -115,7 +118,7 @@ export function statusWithStage(status: string, threadId: string | undefined): s
   return threadId === undefined ? status : `${status}\n${stageLinkLine(threadId)}`;
 }
 
-/** What this window last drew of one mission's messages: its goal's text, its status message's, and each question card's, by its Short Title. */
+/** What this window last drew of one mission's messages: its goal's text, its status message's content and buttons, and each question card's, by its Short Title. */
 export interface DrawnMessages {
   goal?: string;
   status?: string;
@@ -304,12 +307,13 @@ async function keepMission(
     keepMissionStage({ rest: input.rest, workspaceState: input.workspaceState, path, channelId, step: stage?.step }, refused);
   const keepStatus = async (threadId: string | undefined, atSetup: boolean): Promise<void> => {
     const content = stage === undefined ? (status.content as string) : statusWithStage(status.content as string, threadId);
-    if (kept.status === undefined || atSetup || drawn.status !== content) {
+    const shown = JSON.stringify([content, status.components ?? null]);
+    if (kept.status === undefined || atSetup || drawn.status !== shown) {
       const outcome = await keepMessage(input.rest, channelId, kept.status, { ...status, content }, atSetup, `the status message of the mission ${path}`, refused);
       kept = { goal: kept.goal, ...(outcome.id === undefined ? {} : { status: outcome.id }) };
       await rememberMissionMessages(input.workspaceState, path, kept);
       if (outcome.shown) {
-        drawn.status = content;
+        drawn.status = shown;
       } else {
         delete drawn.status;
       }
@@ -365,7 +369,8 @@ export async function keepMissionMessages(input: MessagesInput): Promise<Channel
       continue;
     }
     const refused: Refused = [];
-    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused, { step: face.step }, face);
+    const components = face.components === undefined ? {} : { components: face.components };
+    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status, components), refused, { step: face.step }, face);
     refusals.push(...refused.map((text) => ({ mission: face.path, text })));
   }
   for (const [path, channelId] of Object.entries(channels)) {

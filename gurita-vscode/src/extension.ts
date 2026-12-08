@@ -9,14 +9,15 @@
 // waits for the side-bar view's first showing or a Gurita command's first run, as it always has,
 // and no connection is opened. A check that cannot read the store counts as not connected. In every
 // window activation also registers the keeping of the live missions' Discord channels after each
-// re-read the session keeps (`discordMissions.ts`), which sends nothing where the project is not
+// re-read the session keeps and each time the running missions are posted afresh, a run's start
+// among them (`discordMissions.ts`), which sends nothing where the project is not
 // connected, and the answering of every click Discord sends over the bridge's connection, which
 // hears none while no bridge stands.
 
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
-import { keepMissionChannelsNow, registerInteractions, registerMissionChannels } from './discordMissions';
+import { registerInteractions, registerMissionChannels } from './discordMissions';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
@@ -80,7 +81,6 @@ export function activate(context: vscode.ExtensionContext): void {
       postRunning();
       postPages(context);
       tree.redraw();
-      void keepMissionChannelsNow(context);
     },
     ended: () => {
       postRunning();

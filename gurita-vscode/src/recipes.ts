@@ -375,6 +375,11 @@ export function stageRecipes<T extends { stage?: WorkflowStep }>(
   );
 }
 
+/** Whether a line is interactive: it ends in the `# interactive` mark, left open in its terminal once its turn ends. */
+export function isInteractive(line: string): boolean {
+  return INTERACTIVE_MARK.test(line);
+}
+
 /** Whether a line is headless: it holds a `gurita:` invocation and carries no `# interactive` mark. */
 export function isHeadless(line: string): boolean {
   return INVOCATION.test(line) && !INTERACTIVE_MARK.test(line);
