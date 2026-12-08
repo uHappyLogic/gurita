@@ -54,7 +54,9 @@
 // A chain or a task run so started is handed `--remote-control` too, and each interactive Claude
 // Code session it reaches is posted where it reports with its name and the session list's link, the
 // link composed from the remote session's id added once its id file holds one, and said left, with
-// what it changed, at the run's end.
+// what it changed, at the run's end. A chain's session carries **End session** while it lasts, among
+// the buttons a click resolves against (`endSessionButtons`), its click writing the chain's
+// end-session request file, so the runner ends the session and the run is reported finished.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
@@ -65,7 +67,7 @@ import { MissionChannelKeeper } from './discordChannels';
 import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
 import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
-import { RunReports, readProgressLine } from './discordRunReports';
+import { RunReports, endSessionButtons, readProgressLine } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
 import {
@@ -79,7 +81,7 @@ import {
   startPageAction,
   statusActions,
 } from './pane';
-import { type NoMissionEnd, type NoMissionRun, type RunReporting, runningMissions, stoppedMissions } from './runs';
+import { type NoMissionEnd, type NoMissionRun, type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
 
 /** The one keeper of the window's mission channels. */
 const keeper = new MissionChannelKeeper();
@@ -190,10 +192,13 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
  * (`statusButtons` in `discordActions.ts`), the question cards theirs (`cardButtons` in
  * `discordCards.ts`), every open question's whether or not its card is posted, and the
  * `new-mission` channel's message its own (`newMissionButtons` in `discordNewMission.ts`), drawn
- * whether or not the read has settled.
+ * whether or not the read has settled, and the message of each chain's interactive session still
+ * open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
+ * `runs.ts`, a click writing that chain's end-session request file through `requestEndSession`),
+ * drawn whatever the read.
  */
 export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
-  const starting = newMissionButtonsNow(context);
+  const starting = [...newMissionButtonsNow(context), ...endSessionButtons(endableSessions(), requestEndSession)];
   const read = sessionRead();
   if (read.state !== 'read') {
     return starting;

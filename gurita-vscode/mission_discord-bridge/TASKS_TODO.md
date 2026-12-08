@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## End A Session From Discord
-
-Put **End session** on the message of a run standing at an interactive line: on a connected project the extension hands the runner an end-session request file with each run holding such a line, and the click writes that file, so the runner ends the session and the run is reported finished, as a leave at the machine is, the extension typing nothing into the run's terminal. Verified by tests pinning the button drawn only while the session lasts, the request file handed at the start and written on the click, and the finished report that follows, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Mention Every Listed User When Waiting
 
 When a mission enters either of the two states in which it waits on you, recommendations standing to be approved and a run that stopped, mention every Discord user id on the list of who may act, once, in the thread holding what waits, whoever started the run and wherever the state was entered from, keeping no starter beside a run and no further value for it. Beside the mentions a session's link and a task handed to the person carry, everything else the bridge posts is posted silently. Verified by tests pinning one mention on entering each state from Discord and from the machine, none on a re-read that leaves the state standing, and every other post silent, with `npm test` passing and `gurita-vscode/USAGE.md` following.

@@ -37,6 +37,10 @@
 //   the key pass, starts nothing and is answered at once with the first of them, seen only by
 //   whoever clicked, each further one following as a follow-up reply seen only by that user, so
 //   nothing is posted where anyone else sees it.
+// - **What a button requests.** A button asking a run already going for something (`request`),
+//   **End session** on the message of a chain's interactive session, once the user and the key
+//   pass, makes its request at once, starting no action, and is answered with its own words once
+//   it was made, or with the words it was refused in, seen only by whoever clicked.
 // - **The token serves the answer alone.** The interaction's token is used for its callback and,
 //   where the answer was deferred, the one edit of that answer, or, for a button that shows, its
 //   follow-up replies, and is held nowhere after it: whatever a run reports afterwards is posted as
@@ -124,8 +128,33 @@ export interface ShowingButton {
   shows: readonly string[];
 }
 
-/** A button the bridge draws from the session's current read: one starting an action, or one that shows. */
-export type DrawnButton = ActionButton | ShowingButton;
+/**
+ * What a button that requests names, for its key: **End session** on the message of a chain's
+ * interactive session, by the chain's mission, the moment it started, and the line the session
+ * stands at.
+ */
+export interface EndSessionRequest {
+  kind: 'endSession';
+  mission: string;
+  started: number;
+  line: number;
+}
+
+/**
+ * A button the bridge draws from what the runs hold now that starts nothing and asks a run already
+ * going for something: the key its `custom_id` carries, the label it shows, the request a click
+ * makes, giving undefined once it was made or the words it was refused in, and the words a click is
+ * answered with once it was made.
+ */
+export interface RequestButton {
+  key: string;
+  label: string;
+  request: () => string | undefined;
+  made: string;
+}
+
+/** A button the bridge draws: one starting an action, one that shows, or one that requests. */
+export type DrawnButton = ActionButton | ShowingButton | RequestButton;
 
 /** `action` carrying `values` as its typed values, for an action that takes any; any other unchanged. */
 export function withValues(action: PageAction, values: Readonly<Record<string, string>>): PageAction {
@@ -154,7 +183,7 @@ function canonical(value: unknown): string {
  * states give equal keys, so a key drawn from one read resolves against a later read that would draw
  * the same button, and against none once what it was drawn for has changed.
  */
-export function buttonKey(action: PageAction | ShownCard, drawnFor: unknown): string {
+export function buttonKey(action: PageAction | ShownCard | EndSessionRequest, drawnFor: unknown): string {
   const digest = createHash('sha256').update(canonical({ action, drawnFor })).digest('base64url');
   return `${KEY_PREFIX}${digest.slice(0, KEY_DIGEST_LENGTH)}`;
 }
@@ -291,8 +320,9 @@ async function started(desk: InteractionDesk, action: PageAction): Promise<Actio
  * Answers the interaction `data`, an `INTERACTION_CREATE` dispatch's, as the module's header
  * states: refused at once from a user not listed, whatever the roles, or on a stale key, the
  * message then redrawn; a click on a button that shows answered with what it shows, starting
- * nothing; a click on a button asking for typed values answered with its modal,
- * starting nothing; otherwise its button's action started, with the values a modal's submission
+ * nothing; a click on a button that requests answered once its request was made or refused,
+ * `started` or `refused`, starting nothing; a click on a button asking for typed values answered
+ * with its modal, starting nothing; otherwise its button's action started, with the values a modal's submission
  * carries, and the outcome answered, within the deadline or through a deferred answer edited once
  * the start settles. Settles with what it came to, once every request it makes has been answered.
  */
@@ -323,6 +353,20 @@ export async function answerInteraction(data: unknown, desk: InteractionDesk): P
     }
     await show(desk.rest, interaction, button.shows);
     return 'shown';
+  }
+  if ('request' in button) {
+    if (submitted) {
+      await answer(desk.rest, interaction, NOT_A_BUTTON);
+      return 'not-a-button';
+    }
+    let refusal: string | undefined;
+    try {
+      refusal = button.request();
+    } catch (error) {
+      refusal = error instanceof Error ? error.message : String(error);
+    }
+    await answer(desk.rest, interaction, refusal === undefined ? button.made : `${escapeMarkdown(button.label)} was refused. ${refusal}`);
+    return refusal === undefined ? 'started' : 'refused';
   }
   if (submitted && button.asks === undefined) {
     await answer(desk.rest, interaction, NOT_A_BUTTON);

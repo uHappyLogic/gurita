@@ -101,7 +101,13 @@
 // as (`remoteSessionName`), a run following another named after the action it follows, and the id
 // file `remote-id` in the end signal's directory, so the runner starts each interactive Claude Code
 // session of the run for Remote Control; a project not connected is handed nothing, and the runner
-// builds every line as before. A reported run so handed tells its sessions to the `report` listener
+// builds every line as before. A chain so handed that holds an interactive line is handed
+// `--end-session-file` after it too, naming `end-session` in the end signal's directory, a request
+// file the extension writes only on a click on **End session** (`requestEndSession`), while the
+// session that click was drawn for is still open (`endableSessions`): the runner then ends the
+// interactive line's process group and goes on as when the person leaves the session, so the run is
+// reported finished, the extension typing nothing into its terminal; a task run, whose reopened
+// session the runner closes by itself, is handed none. A reported run so handed tells its sessions to the `report` listener
 // (`SessionWatch`): a chain's as its progress file names an interactive `claude` line, the closing
 // one where it is the last, a task run's as its progress file names a task reopened on Claude Code;
 // the id file, read with the progress file and the session file every `FINISHED_POLL_MS`, tells the
@@ -181,7 +187,7 @@ import {
 } from './desktop';
 import { Answered, ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
-import { isHeadless, isRemoteControlLine } from './recipes';
+import { isHeadless, isInteractive, isRemoteControlLine } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
@@ -217,6 +223,13 @@ export const PROGRESS_FILE = '--progress-file';
  */
 export const REMOTE_CONTROL = '--remote-control';
 
+/**
+ * The runner's option naming the end-session request file whose standing has it end the interactive
+ * line running, handed after the Remote Control input only to a chain of a mission holding an
+ * interactive line on a project connected to Discord.
+ */
+export const END_SESSION_FILE = '--end-session-file';
+
 /** What a connected run's `--remote-control` hands the runner: the name its sessions are started under, and the file their hook writes the remote session's id into. */
 export interface RemoteSession {
   name: string;
@@ -239,12 +252,15 @@ export function remoteSessionName(title: string, recipe: string): string {
  * stands now, and `remove` takes the directory away. `progress` names the progress file beside it,
  * which the runner is handed only on a project connected to Discord (`--progress-file`), and
  * `remoteId` the id file beside them, handed with `--remote-control` on such a project's chains and
- * task runs.
+ * task runs, and `endSession` the end-session request file beside them, handed with
+ * `--end-session-file` on such a project's chains holding an interactive line and written only by
+ * a click on **End session** (`requestEndSession`).
  */
 export interface EndSignal {
   file: string;
   progress: string;
   remoteId: string;
+  endSession: string;
   ended(): boolean;
   remove(): void;
 }
@@ -257,6 +273,7 @@ export function endSignal(): EndSignal {
     file,
     progress: path.join(directory, 'progress'),
     remoteId: path.join(directory, 'remote-id'),
+    endSession: path.join(directory, 'end-session'),
     ended: () => fs.existsSync(file),
     remove: () => fs.rmSync(directory, { recursive: true, force: true }),
   };
@@ -265,16 +282,18 @@ export function endSignal(): EndSignal {
 /**
  * The runner's argument list `args` (its file, its command, then the command's arguments) with
  * `--end-file` naming `file` written directly after the command, followed, when `progress` is
- * given, by `--progress-file` naming it, and then, when `remote` is given, by `--remote-control`
- * with its session name and id file, the rest unchanged.
+ * given, by `--progress-file` naming it, then, when `remote` is given, by `--remote-control`
+ * with its session name and id file, and then, when `endSession` is given, by `--end-session-file`
+ * naming it, the rest unchanged.
  */
-export function withEndFile(args: readonly string[], file: string, progress?: string, remote?: RemoteSession): string[] {
+export function withEndFile(args: readonly string[], file: string, progress?: string, remote?: RemoteSession, endSession?: string): string[] {
   return [
     ...args.slice(0, 2),
     END_FILE,
     file,
     ...(progress === undefined ? [] : [PROGRESS_FILE, progress]),
     ...(remote === undefined ? [] : [REMOTE_CONTROL, remote.name, remote.file]),
+    ...(endSession === undefined ? [] : [END_SESSION_FILE, endSession]),
     ...args.slice(2),
   ];
 }
@@ -436,6 +455,8 @@ interface ReportedEntry {
   assigned?: ReportedAssigned;
   /** For a run handed `--remote-control`, what tells its interactive sessions (`sessionWatch`). */
   sessions?: SessionWatch;
+  /** For a chain handed `--end-session-file`, the request file a click on **End session** writes. */
+  endSession?: string;
 }
 
 /**
@@ -538,6 +559,12 @@ export interface ReportedSession {
   name: string;
   closing: boolean;
   task?: string;
+  /**
+   * For a chain handed an end-session request file, the number of the line the session stands at,
+   * so **End session** can end it (`requestEndSession`); left out where nothing can end it from
+   * outside its terminal, a task's reopened session among them.
+   */
+  line?: number;
 }
 
 /** The three parts of `Derive and complete tasks`, in the order it runs them: its chain, its Auto-assign step, and its task run. */
@@ -1052,6 +1079,7 @@ function launchChain(
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
+    interactive: lines.some((line) => isInteractive(line)),
     ...(mission === undefined && ended !== undefined ? { ended } : {}),
     ...(reported === 'chained'
       ? { report: { chained: true, lines: filled } }
@@ -1482,6 +1510,7 @@ function launch(
     variant?: string;
     follows?: vscode.Terminal;
     headless?: boolean;
+    interactive?: boolean;
     ended?: (end: RunEnd) => void;
     report?: { question?: string; tasks?: (title: string) => ReportedAssignment | undefined; assign?: true; chained?: true; lines?: readonly string[] };
   } = {},
@@ -1517,10 +1546,11 @@ function launch(
     reporting !== undefined && end !== undefined && mission !== undefined && REMOTE_COMMANDS.includes(args[1])
       ? { name: remoteSessionName(listeners?.notice?.title(mission) ?? mission, followedNote?.recipe ?? recipe), file: end.remoteId }
       : undefined;
+  const endSession = remote !== undefined && end !== undefined && args[1] === 'chain' && about.interactive === true ? end.endSession : undefined;
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
     shellPath: PYTHON,
-    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file, reporting === undefined ? undefined : end.progress, remote), autoCloseFinishedRuns()),
+    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file, reporting === undefined ? undefined : end.progress, remote, endSession), autoCloseFinishedRuns()),
     cwd: root,
     env,
     isTransient: true,
@@ -1566,9 +1596,10 @@ function launch(
           ? { run: reported, stop: () => undefined, root }
           : {
               run: reported,
-              stop: readProgress(reporting, reported, end.progress, sessions === undefined ? undefined : { watch: sessions, lines: about.report.lines ?? [] }),
+              stop: readProgress(reporting, reported, end.progress, sessions === undefined ? undefined : { watch: sessions, lines: about.report.lines ?? [], endable: endSession !== undefined }),
               root,
               ...(sessions === undefined ? {} : { sessions }),
+              ...(endSession === undefined ? {} : { endSession }),
               ...(about.report.chained === undefined ? {} : { part: 'chain' as const }),
             },
     );
@@ -1676,10 +1707,11 @@ function connectedReporting(): RunReporting | undefined {
  * reads it a last time and stops the reading, and is safe to call again. For a chain handed
  * `--remote-control`, `sessions` holds its lines as the runner was handed them: a line named that is
  * an interactive `claude` line (`isRemoteControlLine`) opens its session, the closing one where it is
- * the chain's last, any other line leaves the session open before it, each look reads the id file,
- * and the last read leaves the session still open.
+ * the chain's last, and, for a chain handed an end-session request file, `endable`, with the number
+ * of its line, so **End session** can end it; any other line leaves the session open before it,
+ * each look reads the id file, and the last read leaves the session still open.
  */
-function readProgress(reporting: RunReporting, run: ReportedRun, file: string, sessions?: { watch: SessionWatch; lines: readonly string[] }): () => void {
+function readProgress(reporting: RunReporting, run: ReportedRun, file: string, sessions?: { watch: SessionWatch; lines: readonly string[]; endable: boolean }): () => void {
   let told: number | undefined;
   let stopped = false;
   const look = (): void => {
@@ -1692,7 +1724,7 @@ function readProgress(reporting: RunReporting, run: ReportedRun, file: string, s
       const key = `line ${progress.line}`;
       const line = sessions.lines[progress.line - 1];
       if (line !== undefined && isRemoteControlLine(line)) {
-        sessions.watch.open(key, { closing: progress.line === progress.total });
+        sessions.watch.open(key, { closing: progress.line === progress.total, ...(sessions.endable ? { line: progress.line } : {}) });
       } else {
         sessions.watch.leave();
       }
@@ -1721,12 +1753,13 @@ const REMOTE_COMMANDS: readonly string[] = ['chain', 'loop'];
  * the project's HEAD as it opens, and tells it; `look` reads the id file while a session is open and
  * tells its id the first time the file holds one; `leave` leaves the open session, where one is,
  * after a last look, taking the id file away so the run's next session writes its own, and tells it
- * with the commits made since it opened.
+ * with the commits made since it opened; `current` gives the session open now, where one is.
  */
 interface SessionWatch {
   open(key: string, session: Omit<ReportedSession, 'name'>): void;
   look(): void;
   leave(): void;
+  current(): ReportedSession | undefined;
 }
 
 /** The session watch of the reported run `run`, handed `remote`, at the project root `root` (`SessionWatch`). */
@@ -1770,7 +1803,61 @@ function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | un
     },
     look,
     leave,
+    current: () => current?.session,
   };
+}
+
+/** A session **End session** can end: the reported chain it belongs to and the session as told, its `line` set. */
+export interface EndableSession {
+  run: ReportedRun;
+  session: ReportedSession & { line: number };
+}
+
+/**
+ * The interactive sessions **End session** can end now: for each reported chain handed an
+ * end-session request file whose session, opened at an interactive `claude` line, is still open,
+ * the chain and that session, so the button is drawn only while the session lasts.
+ */
+export function endableSessions(): EndableSession[] {
+  const endable: EndableSession[] = [];
+  for (const entry of reports.values()) {
+    const session = entry.endSession === undefined ? undefined : entry.sessions?.current();
+    if (session?.line !== undefined) {
+      endable.push({ run: entry.run, session: { ...session, line: session.line } });
+    }
+  }
+  return endable;
+}
+
+/** The words **End session** is refused in when the session it was drawn for is no longer open. */
+export const SESSION_NOT_OPEN = 'The session is no longer open, so nothing was ended.';
+
+/** The words **End session** is refused in when its request file cannot be written, with the cause. */
+export function sessionNotEnded(cause: string): string {
+  return `The session could not be ended: ${cause}`;
+}
+
+/**
+ * A click on **End session** for the session at the line `line` of the chain of the mission at
+ * `mission` started at `started`: while that session is open (`endableSessions`), writes the chain's
+ * end-session request file, on which the runner ends the line's process group and goes on as when
+ * the person leaves the session, so the run is reported finished, nothing typed into its terminal.
+ * Gives undefined once the file is written, and otherwise the words it was refused in.
+ */
+export function requestEndSession(mission: string, started: number, line: number): string | undefined {
+  for (const entry of reports.values()) {
+    const session = entry.endSession === undefined ? undefined : entry.sessions?.current();
+    if (entry.run.mission !== mission || entry.run.started !== started || session?.line !== line || entry.endSession === undefined) {
+      continue;
+    }
+    try {
+      fs.writeFileSync(entry.endSession, '');
+    } catch (error) {
+      return sessionNotEnded(error instanceof Error ? error.message : String(error));
+    }
+    return undefined;
+  }
+  return SESSION_NOT_OPEN;
 }
 
 /** The subjects of the commits made at `root` since the HEAD `head` settles with, through the `history` listener; undefined where any of it cannot be read. */

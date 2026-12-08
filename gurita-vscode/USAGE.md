@@ -2099,7 +2099,8 @@ as a refusal and not posted again, save a card whose question is no longer open,
 Clicks in Discord reach the extension over the bot's Gateway connection, so they are taken only
 while the bridge is up in a window of the project, and each is answered within Discord's three
 seconds with a reply seen only by whoever clicked, saying that the action started or that it was
-refused and why, and nothing more, save **Show full card**, whose reply is the card:
+refused and why, and nothing more, save **Show full card**, whose reply is the card, and **End
+session**, whose reply says the session is being ended (see An interactive session below):
 
 - **Who may act.** A click from a Discord user whose id is not under **Who may act** is answered
   `You are not on this project's list of who may act, so nothing was started.`, whatever the
@@ -2275,8 +2276,19 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
   <https://claude.ai/code/session_01AbC>, or find it under its name in the session list`, so it
   holds both ways in for as long as the session lasts. Where the id is never written, as on a
   Claude Code too old to set it, the name and the list link stand alone.
+- **End session.** The message of a chain's session carries one button, **End session**, for as
+  long as the session lasts, so you can end a session you no longer need without the run's
+  terminal. A click from a user under **Who may act** writes the chain's end-session request file
+  and is answered, seen only by you, `Ending the session: the run goes on as when the session is
+  left at the machine.`; the runner then ends the session (see Ending an interactive session on
+  request under The runner), and the chain goes on exactly as when you leave the session at the
+  machine, to its next line or to its end, so a chain whose last line it was is reported
+  `Finished`, with its end and the session said left posted as for any leave. Nothing is typed into
+  the run's terminal. A click once the session was left is answered that the message is stale and
+  ends nothing. A task's reopened session carries no button: the runner closes it by itself at the
+  end of the turn that leaves the task's commit.
 - **Once it is left.** When the chain goes on to its next line, the reopened task ends, or the run
-  ends, the message is edited down to `The session **…** was left.`, its links taken away, and once
+  ends, the message is edited down to `The session **…** was left.`, its links and its button taken away, and once
   the run's end is posted, one more message says, for each session it left, that it was left and
   what it changed: under `What it changed:`, the subject of each commit made from the session's
   opening to its leaving, oldest first, or `It changed nothing.`, neither where git could not be
@@ -3355,8 +3367,13 @@ The `chain` command also takes the option `--end-session-file FILE`, naming an e
 file, through which a chain's interactive session can be ended from outside its terminal, with
 nothing typed into it, as `--pause-file` lets the task run be paused (see Pausing the task run
 above). Like the progress file, the option is meant only for the runs of a project connected to
-Discord; the extension hands it to none of the runs it starts today, and the runner itself never
-writes FILE.
+Discord: the extension hands it, directly after the Remote Control input, to every chain it starts
+for a mission while the project is connected whose lines hold an interactive line, naming
+`end-session` beside the end file, and to no other run, a task run, Auto-assign's run, a chain of
+headless lines alone, a run of no mission, and every run on a project not connected among them. The
+extension writes FILE only on a click on **End session** in Discord, while the session the click was
+drawn for is still open (see An interactive session under Discord in The Settings window), and the
+runner itself never writes it.
 
 While the chain's shell runs, the runner looks for FILE five times a second. When it finds FILE
 while an interactive line runs, it removes FILE and ends that line: an interactive shell keeps each
