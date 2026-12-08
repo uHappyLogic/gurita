@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Take Interactions From Listed Users Only
-
-Have the bridge take Discord's interactions over the Gateway and answer each within three seconds over HTTPS, the answer only acknowledging that the action started or refusing and saying why: an interaction from a user id not on the list of who may act is refused whatever the server's roles say, and every button carries in its `custom_id`, within 100 characters, a short key the bridge resolves against the current read, so a button that outlived the state it was drawn for starts nothing, the bridge saying that the message is stale and redrawing it. Whatever a run reports afterwards is posted as the bot's own message, never through the interaction's token. Verified by tests scripting an interaction from a listed user, from an unlisted one, and on a stale button, mock timers pinning the three seconds, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Run Step Actions From The Status Message
 
 Draw on a mission's status message the buttons the mission page lists for its step and the mission-wide actions taking no typed value, Auto-assign and, while a task run goes, **Pause execution** and **Cancel pause**, a click running the variant selected for that recipe through the page's own start and refused wherever a click on the page is refused, for the same reason and in the same words, a run of the mission already going among them. Two refusals are Discord's own, each said with its reason: a variant whose last line goes to Claude Desktop, and an action whose selected variant holds an interactive line on Antigravity or Codex, an action of that one line and a chain ending in it alike. Verified by tests pinning the buttons at each step, a started run for a chain, the task run, Auto-assign, and a pause, and each refusal's words, with `npm test` passing and `gurita-vscode/USAGE.md` following.

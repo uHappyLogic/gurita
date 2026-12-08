@@ -335,6 +335,29 @@ export function missionMessages(state: BridgeState, mission: string): MissionMes
   return kept === undefined ? { goal: [] } : { goal: [...kept.goal], ...(kept.status === undefined ? {} : { status: kept.status }) };
 }
 
+/**
+ * The path of the mission whose channel, one of its stages' threads, or the thread one of its
+ * question cards was posted into is `channelId`, undefined when the bridge keeps it for none.
+ */
+export function missionOfChannel(state: BridgeState, channelId: string): string | undefined {
+  for (const [mission, id] of Object.entries(state.missionChannels)) {
+    if (id === channelId) {
+      return mission;
+    }
+  }
+  for (const [mission, stages] of Object.entries(state.missionStages ?? {})) {
+    if (Object.values(stages.threads).includes(channelId)) {
+      return mission;
+    }
+  }
+  for (const [mission, cards] of Object.entries(state.missionCards ?? {})) {
+    if (Object.values(cards).some((card) => card.channel === channelId)) {
+      return mission;
+    }
+  }
+  return undefined;
+}
+
 /** The bridge's state the project's `workspaceState` holds as it stands. */
 export function storedBridgeState(workspaceState: WorkspaceStorage): BridgeState {
   return readBridgeState(workspaceState.get(BRIDGE_KEY));

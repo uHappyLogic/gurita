@@ -13,13 +13,24 @@
 // start, which no re-read follows, keeps them too. A project not connected, its token, its server,
 // or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
+//
+// While the bridge stands, each interaction its Gateway connection receives is answered here
+// (`answerInteraction` in `discordInteractions.ts`), under the token held for the project at the
+// click and against the list of who may act as the store holds it then: a button's action is started
+// through the page's own start (`startPageAction` in `pane.ts`), resolved against the buttons the
+// bridge draws from the session's read as it stands (`drawnButtons`), and a message a stale button
+// stood on is redrawn by forgetting what this window last drew of its mission's messages, the
+// mission found by the channel or thread the message stands in, every mission's where none is, and
+// keeping them again.
 
 import * as vscode from 'vscode';
+import { onBridgeDispatch } from './discordBridge';
 import { MissionChannelKeeper } from './discordChannels';
+import { ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { missionFace } from './discordMessages';
 import { restFor } from './discordSettings';
-import { connected, storedBridgeState, storedToken } from './discordStore';
-import { onSessionRead, sessionRead } from './pane';
+import { connected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
+import { onSessionRead, sessionRead, startPageAction } from './pane';
 import { runningMissions, stoppedMissions } from './runs';
 
 /** The one keeper of the window's mission channels. */
@@ -67,4 +78,55 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
 /** Keeps the live missions' channels after every re-read the session keeps, for as long as the extension runs. */
 export function registerMissionChannels(context: vscode.ExtensionContext): void {
   context.subscriptions.push(onSessionRead(() => void keepMissionChannelsNow(context)));
+}
+
+/**
+ * The buttons the messages the bridge keeps draw from the session's read as it stands, each with
+ * the key its `custom_id` carries (`buttonKey` in `discordInteractions.ts`): a click is resolved
+ * against this list alone, so each message drawing a button draws it through the function that
+ * lists it here, and a key found in none is a stale button. No message draws a button yet.
+ */
+export function drawnButtons(): DrawnButton[] {
+  return [];
+}
+
+/** Redraws the messages of the mission the message `message` stands in, every mission's where none is found, from the session's read. */
+function redrawMessage(context: vscode.ExtensionContext, message: ClickedMessage): void {
+  const mission = message.channelId === undefined ? undefined : missionOfChannel(storedBridgeState(context.workspaceState), message.channelId);
+  keeper.forget(mission);
+  void keepMissionChannelsNow(context);
+}
+
+/**
+ * Answers the interaction `data` under the bot's token held for the project, against the list of
+ * who may act as the store holds it now; nothing is answered while no token is held.
+ */
+export async function takeInteraction(context: vscode.ExtensionContext, data: unknown): Promise<void> {
+  let token: string | undefined;
+  try {
+    token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
+  } catch {
+    return;
+  }
+  if (token === undefined) {
+    return;
+  }
+  await answerInteraction(data, {
+    rest: restFor(token),
+    actingUsers: storedBridgeState(context.workspaceState).actingUsers,
+    buttons: drawnButtons,
+    start: (action) => startPageAction(context, action),
+    redraw: (message) => redrawMessage(context, message),
+  });
+}
+
+/** Answers every interaction the bridge's Gateway connection receives, for as long as the extension runs. */
+export function registerInteractions(context: vscode.ExtensionContext): void {
+  context.subscriptions.push(
+    onBridgeDispatch((type, data) => {
+      if (type === INTERACTION_CREATE) {
+        void takeInteraction(context, data);
+      }
+    }),
+  );
 }

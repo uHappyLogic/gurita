@@ -455,3 +455,26 @@ test("the status message's lines show as written in Discord's Markdown", () => {
   assert.strictEqual(escapeMarkdown('- a list-like title'), '\\- a list-like title');
   assert.strictEqual(statusText('Title *bold*\nmission_x/'), '**Title \\*bold\\***\nmission\\_x/');
 });
+
+test("forgetting what the keeper drew of a mission's messages has the next keeping edit them afresh, the redraw of a message a stale button stood on", async () => {
+  const discord = new FakeDiscord();
+  const workspaceState = await connectedStorage();
+  const keeper = new MissionChannelKeeper();
+  await keepWith(keeper, discord, workspaceState, [face(GOAL, 3)]);
+  const channel = channelOf(workspaceState);
+  const { goal: [goalId], status: statusId } = storedBridgeState(workspaceState).missionMessages?.[BRIDGE.path] ?? { goal: [] };
+  discord.sent.length = 0;
+
+  keeper.forget('other/mission_x/');
+  await keepWith(keeper, discord, workspaceState, [face(GOAL, 3)]);
+  assert.deepStrictEqual(discord.writes(), [], "forgetting another mission's drawing redraws nothing of this one");
+
+  keeper.forget(BRIDGE.path);
+  await keepWith(keeper, discord, workspaceState, [face(GOAL, 3)]);
+  assert.deepStrictEqual(discord.routes(), [`PATCH /channels/${channel}/messages/${goalId}`, `PATCH /channels/${channel}/messages/${statusId}`], 'both messages are edited in place, nothing posted or pinned');
+  discord.sent.length = 0;
+
+  keeper.forget();
+  await keepWith(keeper, discord, workspaceState, [face(GOAL, 3)]);
+  assert.deepStrictEqual(discord.routes(), [`PATCH /channels/${channel}/messages/${goalId}`, `PATCH /channels/${channel}/messages/${statusId}`], "forgetting every mission's drawing redraws this one too");
+});

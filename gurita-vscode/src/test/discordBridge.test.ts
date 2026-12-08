@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import * as assert from 'node:assert';
-import { CONNECTION_WAIT_MS, bridgeClient, bridgeState, closeBridge, onBridgeState, openBridge, settled } from '../discordBridge';
+import { CONNECTION_WAIT_MS, bridgeClient, bridgeState, closeBridge, onBridgeDispatch, onBridgeState, openBridge, settled } from '../discordBridge';
 import { ENDING_CLOSE_CODE, GATEWAY_URL } from '../discordGateway';
 
 // The window's bridge connection against a fake global `WebSocket`, the one the Gateway client
@@ -123,4 +123,27 @@ test("the bridge's state is told on each change its client's events show, none o
   assert.deepStrictEqual(told, ['up', 'reconnecting', undefined, 'refused', undefined]);
   closeBridge();
   assert.deepStrictEqual(told, ['up', 'reconnecting', undefined, 'refused', undefined], 'a bridge already closed tells nothing');
+});
+
+test("each dispatch of the standing client is relayed to the bridge's dispatch listeners, an interaction's among them, and none once the bridge is closed", (t) => {
+  fresh(t);
+  const heard: [string, unknown][] = [];
+  const listening = onBridgeDispatch((type, data) => heard.push([type, data]));
+  t.after(() => listening.dispose());
+  openBridge('token-a');
+  FakeSocket.made[0].comeUp();
+  FakeSocket.made[0].deliver({ op: 0, t: 'INTERACTION_CREATE', s: 2, d: { id: 'click' } });
+  assert.deepStrictEqual(heard.map(([type]) => type), ['READY', 'INTERACTION_CREATE']);
+  assert.deepStrictEqual(heard[1][1], { id: 'click' });
+
+  openBridge('token-b');
+  FakeSocket.made[1].comeUp();
+  FakeSocket.made[1].deliver({ op: 0, t: 'INTERACTION_CREATE', s: 2, d: { id: 'second' } });
+  assert.deepStrictEqual(heard.at(-1), ['INTERACTION_CREATE', { id: 'second' }], 'a client opened under another token is relayed too');
+
+  const before = heard.length;
+  const closed = FakeSocket.made[1];
+  closeBridge();
+  closed.deliver({ op: 0, t: 'INTERACTION_CREATE', s: 3, d: { id: 'late' } });
+  assert.strictEqual(heard.length, before, 'nothing is relayed once the bridge is closed');
 });

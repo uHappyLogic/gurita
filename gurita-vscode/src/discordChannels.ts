@@ -28,7 +28,8 @@
 // (`discordMessages.ts`), the keeper holding what this window last drew of them. It tells each
 // refusal at **Set up Discord** and, on a re-read, only a refusal it has not told for that mission
 // since that mission's last keeping met none or the last setup, so a fault standing across re-reads
-// is told once rather than on every one.
+// is told once rather than on every one. `forget` drops what it last drew of a mission's messages,
+// so the next keeping edits them afresh, which is how a message a stale button stood on is redrawn.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
@@ -215,6 +216,19 @@ export class MissionChannelKeeper {
       }
     });
     return run;
+  }
+
+  /**
+   * Forgets what this window last drew of the messages of the mission at `mission`, or of every
+   * mission's while none is given, so the next keeping edits each of them afresh from its read: the
+   * redraw of a message a stale button stood on.
+   */
+  forget(mission?: string): void {
+    if (mission === undefined) {
+      this.drawn.clear();
+    } else {
+      this.drawn.delete(mission);
+    }
   }
 
   private async run(input: KeepInput, atSetup: boolean): Promise<ChannelRefusal[]> {

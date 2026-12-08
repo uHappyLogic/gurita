@@ -1912,7 +1912,8 @@ value, each under its label:
 - **Who may act.** The Discord user ids that may act on this project from Discord, each drawn as a
   chip with its `×` remove control, or `No one: nothing can be clicked in Discord until a user is
   listed.` **Add user** asks for an id in an input box refusing anything but a Discord id and an id
-  already listed.
+  already listed. Only a click from a listed id is taken, whatever the server's roles say: an
+  administrator not listed is refused like anyone else, as the clicks described below say.
 
 - **Connection.** **Set up Discord** and **Disconnect**, with a line saying `Not set up.`, or `Set
   up: the category and its channels are remembered.` while the ids of an earlier setup are kept.
@@ -2072,6 +2073,27 @@ message it keeps afresh, so one unpinned in Discord is pinned again, and one del
 goal's or the status message, is posted and pinned anew; it likewise edits every open question card
 afresh and posts anew in its thread one deleted in Discord. Between setups a deleted message is told
 as a refusal and not posted again, save a card whose question is no longer open, which is forgotten.
+
+Clicks in Discord reach the extension over the bot's Gateway connection, so they are taken only
+while the bridge is up in a window of the project, and each is answered within Discord's three
+seconds with a reply seen only by whoever clicked, saying that the action started or that it was
+refused and why, and nothing more:
+
+- **Who may act.** A click from a Discord user whose id is not under **Who may act** is answered
+  `You are not on this project's list of who may act, so nothing was started.`, whatever the
+  server's roles and permissions say of that user, and with no one listed every click is.
+- **What a button starts.** A button starts what the same button starts on the mission page, on the
+  variant selected for it there, through the same start: Discord is a second way to click, never a
+  second runner. Where the page would refuse it, the reply gives the page's own words, such as `A
+  chain is already running for this mission.`
+- **A stale message.** Each button carries a short key standing for its action and the state its
+  message was drawn for, and a click is checked against the buttons the extension would draw now.
+  A button that outlived the state it was drawn for starts nothing: the reply says `This message is
+  stale: what it was drawn for has changed since, so nothing was started. It is being redrawn as
+  things stand now.`, and the message it stood on is then edited to show the mission as it stands.
+- **The reply only acknowledges.** Where an action takes longer than two seconds to start, the reply
+  first shows that Discord is waiting on the bot and then says what came of the start. Whatever a run
+  reports afterwards is posted as the bot's own message, never as a reply to the click.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
