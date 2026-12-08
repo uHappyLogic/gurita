@@ -143,7 +143,10 @@
 // and Disconnect, the first drawn disabled while a setup runs and the second while no ids are
 // remembered and no setup runs, and beneath them the setup of this session: a line while it runs,
 // then one row per step it reached, `✓` before each that passed and `✗` before the one that
-// failed, with its cause, and once every step passed a line naming the category.
+// failed, with its cause, and once every step passed a line naming the category. Beneath them stands
+// the check, drawn as the harness check is: one row per fact, `✓` or `✗` before its text, a failed
+// row saying what to do, a line while it runs, and Check again, disabled while the check or a setup
+// runs. The check is drawn once the section's values are posted.
 //
 // Beneath the window's heading a row of anchors, one per section named by its heading, in the
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
@@ -357,6 +360,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
     run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
   }
 
+  /** One row of the Discord check as the extension posts it: its fact, a permission row's permission, whether it passed, and what it says. */
+  interface DiscordCheckRow {
+    fact: string;
+    permission?: string;
+    passed: boolean;
+    text: string;
+  }
+
+  /** The Discord check as the extension posts it: running, its rows, or the cause it could not be run. */
+  type DiscordCheck = { state: 'running' } | { state: 'checked'; rows: DiscordCheckRow[] } | { state: 'failed'; cause: string };
+
   /** The Discord section's values, as the extension posts them. */
   interface DiscordSettings {
     credential: DiscordCredential;
@@ -377,7 +391,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'defaultAssignment'; assignment: DefaultAssignment }
     | { type: 'runAssignments'; runs: RunAssignment[] }
     | { type: 'variants'; variants: VariantsRead }
-    | { type: 'discord'; discord: DiscordSettings };
+    | { type: 'discord'; discord: DiscordSettings }
+    | { type: 'discordCheck'; check: DiscordCheck };
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
@@ -517,6 +532,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SET_UP_LINE = 'Set up: the category and its channels are remembered.';
   /** What the window says while a setup runs. */
   const SETTING_UP_LINE = 'Setting up Discord…';
+  /** What the Discord check is called, beside its rows. */
+  const DISCORD_CHECK_LABEL = 'Check';
+  /** What the window says while the Discord check runs, and when it could not be run. */
+  const DISCORD_CHECKING_LINE = 'Checking Discord…';
+  const DISCORD_CHECK_FAILURE_LINE = 'The Discord check could not be run.';
   /** The control that updates a harness's installed Gurita copy. */
   const UPDATE_LABEL = 'Update';
   /** The control that installs the Gurita plugin on a harness, where it stands alone on its row. */
@@ -643,6 +663,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let variantsRead: VariantsRead | undefined;
   /** The Discord section's values the extension last posted; undefined until they are posted. */
   let discordRead: DiscordSettings | undefined;
+  /** The Discord check the extension last posted; undefined until it is posted. */
+  let discordCheck: DiscordCheck | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -1840,7 +1862,53 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       body.append(steps);
     }
+    body.append(drawDiscordCheck(going));
     return part;
+  }
+
+  /**
+   * The Discord section's check, drawn as the harness check is: its label, then a line while it
+   * runs, or one row per fact it checked, `✓` before each that passed and `✗` before each that
+   * failed, the failed row's text in the error colour saying what to do, or the cause it could not
+   * be run; then Check again, disabled while the check or a setup runs.
+   */
+  function drawDiscordCheck(settingUp: boolean): HTMLElement {
+    const block = element('div', undefined, 'discord-check');
+    const check = discordCheck;
+    block.dataset.check = check?.state ?? 'none';
+    block.append(element('span', DISCORD_CHECK_LABEL, 'value-label'));
+    const shown = element('div', undefined, 'discord-check-body');
+    if (check === undefined || check.state === 'running') {
+      shown.append(element('p', DISCORD_CHECKING_LINE, 'checking'));
+    } else if (check.state === 'failed') {
+      const box = element('div', undefined, 'notice');
+      box.setAttribute('role', 'alert');
+      box.append(element('p', DISCORD_CHECK_FAILURE_LINE), element('pre', check.cause));
+      shown.append(box);
+    } else {
+      const rows = element('ul', undefined, 'discord-check-list');
+      for (const row of check.rows) {
+        const item = element('li', undefined, row.passed ? 'passed' : 'failed');
+        item.dataset.fact = row.fact;
+        if (row.permission !== undefined) {
+          item.dataset.permission = row.permission;
+        }
+        const icon = element('span', row.passed ? PASSED_MARK : FAILED_MARK, row.passed ? 'harness-icon passed' : 'harness-icon failed');
+        icon.setAttribute('aria-hidden', 'true');
+        item.append(icon, element('span', row.text, 'discord-check-text'));
+        rows.append(item);
+      }
+      shown.append(rows);
+    }
+    const controls = element('div', undefined, 'controls');
+    const again = button(CHECK_AGAIN_LABEL, 'control', () => vscode.postMessage({ type: 'checkDiscord' }));
+    again.title = 'Check Discord again: the token, the bot in the server and its permissions, the category and its channels, and the connection, creating nothing';
+    again.disabled = check === undefined || check.state === 'running' || settingUp;
+    again.dataset.focus = 'discord-check-again';
+    controls.append(again);
+    shown.append(controls);
+    block.append(shown);
+    return block;
   }
 
   /**
@@ -1934,6 +2002,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       variantsRead = message.variants;
     } else if (message.type === 'discord') {
       discordRead = message.discord;
+    } else if (message.type === 'discordCheck') {
+      discordCheck = message.check;
     } else {
       return;
     }

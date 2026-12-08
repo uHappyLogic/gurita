@@ -153,6 +153,16 @@
 // setup or a Disconnect, which forgets the category's and channels' ids, closes the connection,
 // and deletes nothing in Discord. A second click while a setup runs starts nothing.
 //
+// Beside Set up Discord stands the section's check (`discordCheck.ts`), one row per fact the bridge
+// rests on, each passed or failed: the token reads, the bot is in the server, it holds each
+// permission the link asks for, the category and its two standing channels stand open to the bot,
+// and the connection is up. It sends GET requests alone and reads the Gateway client's state, so
+// it takes and creates nothing in Discord. Like the harness check it is kept for the session: it
+// first runs on the window's first ready message, then afresh on its Check again, at the end of
+// every Set up Discord and Disconnect, and after a change of the token, the server, or the
+// category, every reading of the window posting the check kept; the refresh command leaves it as
+// it stands.
+//
 // The Settings window open before a restart or a window reload comes back in the editor group and
 // tab position it held, through a `WebviewPanelSerializer` for its view type: its page saves one
 // fixed state naming the window, and a restored window is taken over as one opened afresh, drawn
@@ -223,7 +233,8 @@ import {
 } from './discordStore';
 import { DiscordApplication, authorizationLink, folderCategoryName, readApplication, readServers, restFor } from './discordSettings';
 import { SETUP_STEP_NAMES, setUpDiscord } from './discordSetup';
-import { closeBridge, openBridge, settled } from './discordBridge';
+import { bridgeClient, closeBridge, openBridge, settled } from './discordBridge';
+import { DiscordCheckRow, checkDiscord } from './discordCheck';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -284,7 +295,8 @@ type SettingsPageMessage =
   | { type: 'addDiscordUser' }
   | { type: 'removeDiscordUser'; user: string }
   | { type: 'setUpDiscord' }
-  | { type: 'disconnectDiscord' };
+  | { type: 'disconnectDiscord' }
+  | { type: 'checkDiscord' };
 
 /** The harness check as the Settings window shows it: running, or what it gave. */
 type HarnessCheck = { state: 'running' } | CheckResult;
@@ -359,6 +371,12 @@ interface DiscordSetupShown {
   run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
 }
 
+/**
+ * The Discord section's check as the window shows it: running, one row per fact it checked, each
+ * passed or failed with what it says, or the cause it could not be run.
+ */
+type DiscordCheckShown = { state: 'running' } | { state: 'checked'; rows: DiscordCheckRow[] } | { state: 'failed'; cause: string };
+
 /** A message the extension posts to the Settings window's page. */
 type SettingsMessage =
   | { type: 'harnessCheck'; check: HarnessCheck }
@@ -371,7 +389,8 @@ type SettingsMessage =
   | { type: 'defaultAssignment'; assignment: DefaultAssignmentRead }
   | { type: 'runAssignments'; runs: RunAssignmentRead[] }
   | { type: 'variants'; variants: VariantsRead }
-  | { type: 'discord'; discord: DiscordSettings };
+  | { type: 'discord'; discord: DiscordSettings }
+  | { type: 'discordCheck'; check: DiscordCheckShown };
 
 /** The Settings window, while it is open. */
 let settingsPanel: vscode.WebviewPanel | undefined;
@@ -550,6 +569,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void setUpDiscordClicked(context, created);
       } else if (message?.type === 'disconnectDiscord') {
         void disconnectDiscord(context, created);
+      } else if (message?.type === 'checkDiscord') {
+        void runDiscordCheck(context);
       }
     },
     undefined,
@@ -613,6 +634,11 @@ async function postLists(context: vscode.ExtensionContext, target: vscode.Webvie
 function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewPanel): void {
   void postLists(context, target);
   void postDiscord(context, target);
+  if (discordCheck === undefined) {
+    void runDiscordCheck(context);
+  } else {
+    void post(target, { type: 'discordCheck', check: discordCheck });
+  }
   void post(target, { type: 'pluginRun', run: pluginRunGoing() ?? null });
   void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
@@ -1479,6 +1505,7 @@ async function setDiscordToken(context: vscode.ExtensionContext, target: vscode.
     discordNotWritten("bot's token", error);
   }
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /** Removes the bot's token held for this project from secret storage, then posts the section again. */
@@ -1488,6 +1515,7 @@ async function removeDiscordToken(context: vscode.ExtensionContext, target: vsco
   }
   await removeToken(bridgeStorage(context));
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /**
@@ -1565,6 +1593,7 @@ async function pickDiscordServer(context: vscode.ExtensionContext, target: vscod
     discordNotWritten("server's id", error);
   }
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /**
@@ -1594,6 +1623,7 @@ async function setDiscordCategory(context: vscode.ExtensionContext, target: vsco
     discordNotWritten("category's name", error);
   }
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /** Clears the category's name set, so the project folder's name stands for it again, then posts the section again. */
@@ -1603,6 +1633,7 @@ async function resetDiscordCategory(context: vscode.ExtensionContext, target: vs
   }
   await setCategoryName(context.workspaceState, undefined);
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /**
@@ -1680,6 +1711,7 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
   }
   setupShown = run;
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /**
@@ -1695,6 +1727,7 @@ async function disconnectDiscord(context: vscode.ExtensionContext, target: vscod
   closeBridge();
   setupShown = undefined;
   await postDiscord(context, target);
+  await runDiscordCheck(context, true);
 }
 
 /** Removes the user id `user` from the list of who may act, then posts the section again; an id not listed writes nothing. */
@@ -1705,6 +1738,63 @@ async function removeDiscordUser(context: vscode.ExtensionContext, target: vscod
   }
   await setActingUsers(context.workspaceState, users.filter((each) => each !== user));
   await postDiscord(context, target);
+}
+
+/** The Discord section's check kept for the rest of the extension's session, across every close and reopening of the window. */
+let discordCheck: DiscordCheckShown | undefined;
+
+/** The number of Discord checks started, so only the latest one started keeps its result. */
+let discordChecks = 0;
+
+/**
+ * Runs the Discord section's check afresh with the values standing (`discordCheck.ts`), sending GET
+ * requests alone and reading the state the window's Gateway client last told, so it takes and
+ * creates nothing in Discord and opens no connection. Check again starts nothing while a check or a
+ * setup runs; `force`, the check that follows a setup, a Disconnect, or a change of the token, the
+ * server, or the category, runs even while an earlier check runs, the latest started keeping its
+ * result. The check is posted while it runs and again with what it gave, while the window is open.
+ */
+async function runDiscordCheck(context: vscode.ExtensionContext, force = false): Promise<void> {
+  if (!force && (discordCheck?.state === 'running' || setupShown?.state === 'going')) {
+    return;
+  }
+  const sequence = ++discordChecks;
+  discordCheck = { state: 'running' };
+  await postDiscordCheck();
+  let result: DiscordCheckShown;
+  try {
+    const storage = bridgeStorage(context);
+    const state = storedBridgeState(storage.workspaceState);
+    const token = await storedToken(storage);
+    const client = bridgeClient();
+    const rows = await checkDiscord({
+      token,
+      serverId: state.serverId,
+      categoryName: state.categoryName ?? folderCategoryName(await startingRoot()),
+      ids: {
+        ...(state.categoryId === undefined ? {} : { categoryId: state.categoryId }),
+        ...(state.newMissionChannelId === undefined ? {} : { newMissionChannelId: state.newMissionChannelId }),
+        ...(state.finishedMissionsChannelId === undefined ? {} : { finishedMissionsChannelId: state.finishedMissionsChannelId }),
+      },
+      rest: restFor(token ?? ''),
+      connection: { client: client !== undefined, state: client?.state },
+    });
+    result = { state: 'checked', rows };
+  } catch (error) {
+    result = { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
+  }
+  if (sequence !== discordChecks) {
+    return;
+  }
+  discordCheck = result;
+  await postDiscordCheck();
+}
+
+/** Posts the Discord check kept to the window, while it is open. */
+async function postDiscordCheck(): Promise<void> {
+  if (settingsPanel !== undefined && discordCheck !== undefined) {
+    await post(settingsPanel, { type: 'discordCheck', check: discordCheck });
+  }
 }
 
 async function post(target: vscode.WebviewPanel, message: SettingsMessage): Promise<void> {

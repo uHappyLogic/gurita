@@ -483,20 +483,29 @@ test("the harness check runs once in the session, across the window's close and 
   sendSettings({ type: 'ready' });
   const window = openWindow();
   await until(
-    () => postedOf(window, 'harnessCheck').length > 0 && postedOf(window, 'variants').length > 0 && postedOf(window, 'discord').length > 0,
-    'the reopened window is posted the check kept, its lists, and its Discord section',
+    () =>
+      postedOf(window, 'harnessCheck').length > 0 &&
+      postedOf(window, 'variants').length > 0 &&
+      postedOf(window, 'discord').length > 0 &&
+      postedOf(window, 'discordCheck').length > 0,
+    'the reopened window is posted the check kept, its lists, its Discord section, and its Discord check',
   );
   assert.deepStrictEqual(
     postedOf(window, 'harnessCheck').map((message) => (message.check as { state: string }).state),
     ['checked'],
     'the reopened window is posted the result kept, never a run',
   );
+  assert.deepStrictEqual(
+    postedOf(window, 'discordCheck').map((message) => (message.check as { state: string }).state),
+    ['checked'],
+    'and the Discord check kept, never a run',
+  );
   for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'variants', 'discord']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
   assert.deepStrictEqual(
     [...new Set(window.posted.map((message) => message.type))].sort(),
-    ['defaultAssignment', 'discord', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
+    ['defaultAssignment', 'discord', 'discordCheck', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
     'the window is posted these parts alone, no list of lines beside its variants',
   );
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -1667,6 +1676,16 @@ async function discordAfter(window: StubPanel, message: unknown): Promise<Record
   return postedDiscord(window, from);
 }
 
+/** The Discord check posted to `window` beyond the first `from` messages once it is no longer running, its last posted. */
+async function discordCheckSettled(window: StubPanel, from: number): Promise<Record<string, any>> {
+  await until(() => {
+    const posted = postedOf(window, 'discordCheck', from);
+    return posted.length > 0 && (posted[posted.length - 1].check as { state: string }).state !== 'running';
+  }, 'the Discord check ends');
+  const posted = postedOf(window, 'discordCheck', from);
+  return posted[posted.length - 1].check as Record<string, any>;
+}
+
 /** Clears every Discord value, the script, and the record, as a test begins and ends. */
 function clearDiscord(): void {
   workspaceStore.delete('gurita.discordBridge');
@@ -1700,7 +1719,9 @@ test("the bot's token is asked for in an input box drawn as a password, kept in 
     discordReplies.set('GET /applications/@me', { status: 200, body: APPLICATION });
     const boxes = inputBoxes.length;
     inputAnswers.push(`  ${BOT_TOKEN} `);
+    const checked = window.posted.length;
     const shown = await discordAfter(window, { type: 'setDiscordToken' });
+    await discordCheckSettled(window, checked);
     assert.strictEqual(inputBoxes.length, boxes + 1, 'one input box is opened');
     const box = inputBoxes[boxes];
     assert.strictEqual(box.password, true, 'drawn as a password');
@@ -1716,8 +1737,11 @@ test("the bot's token is asked for in an input box drawn as a password, kept in 
     assert.ok(!window.posted.some((message) => JSON.stringify(message).includes(BOT_TOKEN)), 'no message posted to the page carries the token');
     assert.deepStrictEqual(
       discordRequests.map((each) => [each.method, each.route, each.headers.Authorization]),
-      [['GET', '/applications/@me', `Bot ${BOT_TOKEN}`]],
-      'the application is read from Discord with the token',
+      [
+        ['GET', '/applications/@me', `Bot ${BOT_TOKEN}`],
+        ['GET', '/applications/@me', `Bot ${BOT_TOKEN}`],
+      ],
+      'the application is read from Discord with the token, by the section and by the check run afresh on the new token',
     );
 
     discordRequests.length = 0;
@@ -2092,6 +2116,62 @@ test('a setup that fails at a step shows the steps passed and the one that faile
     assert.strictEqual(refused.setup.run.categoryName, undefined);
   } finally {
     gatewayAnswer = 'ready';
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+/** Each row of a Discord check as `[fact or permission, passed]`. */
+function checkMarks(check: Record<string, any>): [string, boolean][] {
+  return (check.rows as { fact: string; permission?: string; passed: boolean }[]).map((row) => [row.permission ?? row.fact, row.passed]);
+}
+
+test('the Discord check runs on Check again and after Set up Discord and Disconnect, by GET requests alone: the category missing before the setup, every row passing after it, and the rows a removed bot fails', async () => {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  const { BOT_PERMISSIONS } = require('../discordSettings') as typeof import('../discordSettings');
+  const permissions = BOT_PERMISSIONS.map(([name]) => name);
+  const facts = (...failing: string[]): [string, boolean][] =>
+    ['credential', 'server', ...permissions, 'category', 'connection'].map((fact) => [fact, !failing.includes(fact)]);
+  try {
+    const window = discordWindow();
+    await storeTokenForTest();
+    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
+    const discord = standInDiscord();
+
+    let from = window.posted.length;
+    sendSettings({ type: 'checkDiscord' });
+    const before = await discordCheckSettled(window, from);
+    assert.strictEqual((postedOf(window, 'discordCheck', from)[0].check as { state: string }).state, 'running', 'the check is posted while it runs');
+    assert.deepStrictEqual(checkMarks(before), facts('category', 'connection'));
+    assert.strictEqual(before.rows.find((row: { fact: string }) => row.fact === 'category').text, 'No category stands under Gurita missions: Set up Discord creates it with its two channels.');
+    assert.deepStrictEqual(discord.writes, [], 'the check creates nothing');
+
+    from = window.posted.length;
+    await setUpClicked(window);
+    const after = await discordCheckSettled(window, from);
+    assert.deepStrictEqual(checkMarks(after), facts(), 'once set up every row passes');
+
+    discord.writes.length = 0;
+    const standing = discordHandler;
+    discordHandler = (method, route, body) =>
+      method === 'GET' && route === `/guilds/${SERVER_ID}/members/${APPLICATION.id}` ? { status: 404, body: { message: 'Unknown Guild', code: 10004 } } : standing?.(method, route, body);
+    from = window.posted.length;
+    sendSettings({ type: 'checkDiscord' });
+    const removed = await discordCheckSettled(window, from);
+    assert.deepStrictEqual(checkMarks(removed), facts('server', ...permissions, 'category'));
+    assert.strictEqual(removed.rows[1].text, `The bot is not in the server ${SERVER_ID}: add it through Add the bot to a server.`);
+    assert.deepStrictEqual(discord.writes, [], 'and creates nothing');
+
+    discordHandler = standing;
+    from = window.posted.length;
+    sendSettings({ type: 'disconnectDiscord' });
+    const disconnected = await discordCheckSettled(window, from);
+    assert.deepStrictEqual(checkMarks(disconnected), facts('connection'), 'after a Disconnect the category is found again by its name, the connection closed');
+    assert.deepStrictEqual(discord.writes, []);
+  } finally {
     sendSettings({ type: 'disconnectDiscord' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     clearDiscord();

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Draw The Discord Check
-
-Draw a check in the Discord section as the harness check is drawn, one row per fact with `✓` or `✗` before its text: the credential reads, the bot is in the target server, it holds each permission, the category and its two standing channels stand and are open to the bot, and the connection is up, a failed row saying what to do, such as adding the bot through the link, and the category's row only reporting that it stands or is missing, **Set up Discord** beside it being the way to create it. The check itself takes and creates nothing in Discord and carries no row for Remote Control. Verified by settings tests pinning every row passing and each failing in turn against scripted replies, no creating request sent, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Activate With The Window Where Connected
 
 Add `onStartupFinished` beside the three present activation events in `package.json` and have `activate` check whether this project is connected, from the token in secret storage and the values kept outside the project: only where it is connected does it start the live read and bring up the bridge with its Gateway connection, so the bridge is up from the moment the window opens. Anywhere else the extension registers what it registers today and leaves the live read to wait for the side-bar view's first showing or a Gurita command's first run, native Windows staying inert. Verified by activation tests against the `vscode` stub pinning the live read started and the connection opened for a connected project and neither for one not connected, with `npm test` passing and `gurita-vscode/USAGE.md` following.

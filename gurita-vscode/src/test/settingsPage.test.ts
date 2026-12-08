@@ -2793,6 +2793,62 @@ test('a setup that stopped draws each step passed with ✓ and the one that fail
   assert.ok(sectionOf(page, 'discord').all().some((each) => each.has('discord-connection') && each.has('failed')));
 });
 
+/** The Discord check as drawn: its state, each row's mark, text, and whether it is in the error colour, its lines, and its Check again. */
+function discordCheckDrawn(page: Page): { state: string; rows: [string, string, boolean][]; lines: string[]; again: FakeElement } {
+  const block = sectionOf(page, 'discord').all().find((each) => each.has('discord-check'));
+  assert.ok(block !== undefined, 'the check is drawn');
+  const again = block.all().find((each) => each.tagName === 'button');
+  assert.ok(again !== undefined && again.textContent === 'Check again');
+  return {
+    state: block.dataset.check,
+    rows: block
+      .all()
+      .filter((each) => each.tagName === 'li' && each.dataset.fact !== undefined)
+      .map((each) => [(each.children[0] as FakeElement).textContent, (each.children[1] as FakeElement).textContent, each.has('failed')]),
+    lines: block.all().filter((each) => each.tagName === 'p').map((each) => each.textContent),
+    again,
+  };
+}
+
+test('the Discord check is drawn beside Set up Discord as the harness check is: a line while it runs, then one row per fact with ✓ or ✗ before its text, the failed rows in the error colour, and Check again', () => {
+  const page = loadSettings();
+  page.send(discordMessage(DISCORD_HELD));
+  const unposted = discordCheckDrawn(page);
+  assert.deepStrictEqual([unposted.state, unposted.lines, unposted.rows, unposted.again.disabled], ['none', ['Checking Discord…'], [], true]);
+
+  page.send({ type: 'discordCheck', check: { state: 'running' } });
+  const running = discordCheckDrawn(page);
+  assert.deepStrictEqual([running.state, running.lines, running.again.disabled], ['running', ['Checking Discord…'], true], 'Check again is disabled while the check runs');
+
+  const rows = [
+    { fact: 'credential', passed: true, text: "The bot's token reads: it belongs to the application Gurita bridge." },
+    { fact: 'server', passed: true, text: 'The bot is in the server 1300000000000000004.' },
+    { fact: 'permission', permission: 'View Channels', passed: true, text: 'The bot holds View Channels.' },
+    { fact: 'permission', permission: 'Pin Messages', passed: false, text: "The bot lacks Pin Messages in the server: grant it to the bot's role, or add the bot again through Add the bot to a server." },
+    { fact: 'category', passed: false, text: 'No category stands under Gurita missions: Set up Discord creates it with its two channels.' },
+    { fact: 'connection', passed: true, text: 'The Gateway connection is up.' },
+  ];
+  page.send({ type: 'discordCheck', check: { state: 'checked', rows } });
+  const checked = discordCheckDrawn(page);
+  assert.strictEqual(checked.state, 'checked');
+  assert.deepStrictEqual(checked.lines, []);
+  assert.deepStrictEqual(checked.rows, rows.map((row) => [row.passed ? '✓' : '✗', row.text, !row.passed]));
+  assert.strictEqual(checked.again.disabled, false);
+  assert.deepStrictEqual(setupSteps(page), [], "the check's rows are not drawn as the setup's steps");
+  const count = page.posted.length;
+  checked.again.click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'checkDiscord' }], 'Check again asks the extension to check afresh');
+
+  page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, run: { state: 'going' } } }));
+  assert.strictEqual(discordCheckDrawn(page).again.disabled, true, 'Check again is disabled while a setup runs');
+  assert.deepStrictEqual(discordCheckDrawn(page).rows.length, rows.length, 'the rows kept stay drawn');
+
+  page.send({ type: 'discordCheck', check: { state: 'failed', cause: 'boom' } });
+  page.send(discordMessage(DISCORD_HELD));
+  const failed = discordCheckDrawn(page);
+  assert.deepStrictEqual([failed.state, failed.lines, failed.rows, failed.again.disabled], ['failed', ['The Discord check could not be run.'], [], false]);
+});
+
 /** Each of the window's seven sections: its own class, its heading, and the line it opens on. */
 const SECTIONS: [string, string, string][] = [
   ['harnesses', 'Harnesses', 'The harnesses a line can run on: what the check found of each, its Gurita plugin, and whether its variants are offered.'],

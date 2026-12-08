@@ -1942,6 +1942,38 @@ Discord, where the category and its channels stand until you remove them, so a l
 Discord** finds them again by the category's name; the token, the server, the category's name, and
 who may act are kept.
 
+Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
+per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
+row in the error colour saying what to do. The rows, in order:
+
+- **The bot's token reads**, naming the application it belongs to; failed while no token is held
+  (set one under **Bot**) or when Discord refuses it (replace it under **Bot**).
+- **The bot is in the target server**; failed while no server is set (pick one under **Server**)
+  or when the bot is not in it (add it through **Add the bot to a server**).
+- **The bot holds each permission** the authorization link asks for, one row per permission, View
+  Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach
+  Files, Pin Messages, and Manage Channels, summed from `@everyone` and the bot's roles in the
+  server, Administrator holding every one; a lacking one says to grant it to the bot's role or to
+  add the bot again through the link.
+- **The category and its two standing channels stand and are open to the bot.** They are looked
+  for as **Set up Discord** looks for them, by the ids it remembered or, while none are, by the
+  category's name, and the bot must hold View Channels on each, the category's and the channels'
+  permission overwrites laid over its server permissions. The row only reports: that the category
+  stands, holding `new-mission` and `finished-missions`, or what is missing, which **Set up
+  Discord** beside it creates, a category renamed since, which it renames, or a category or
+  channel closed to the bot, which you open to it in Discord.
+- **The Gateway connection is up**; failed while none is open, which **Set up Discord** opens,
+  while it is down and retrying by itself, while it is still opening, or once Discord refused it.
+
+A fact resting on one that failed is not checked and its row says so: the server and the
+permissions wait on the token reading, and the permissions and the category on the bot being in
+the server. The check sends Discord read requests alone, so it takes and creates nothing there,
+opens no connection of its own, and carries no row for Remote Control. It reads `Checking
+Discord…` while it runs and is kept for the session, like the harness check: it first runs when the
+window first opens, then afresh on its **Check again**, at the end of every **Set up Discord** and
+**Disconnect**, and after you change the token, the server, or the category. Check again is
+disabled while the check or a setup runs, and **Refresh** leaves the check as it stands.
+
 ## Recipes
 
 Each recipe in a recipe file is shown as an action where it is fired, on a mission page and on

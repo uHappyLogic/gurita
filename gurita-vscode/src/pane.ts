@@ -3143,6 +3143,17 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .discord .discord-steps .harness-icon.passed { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
   .discord .discord-steps .harness-icon.failed { color: var(--vscode-errorForeground); }
   .discord .discord-step { min-width: 0; overflow-wrap: anywhere; }
+  .discord .discord-check { display: flex; align-items: baseline; gap: 0.5em; padding: 0.4em 0 0.2em; }
+  .discord .discord-check .value-label { min-width: 7em; opacity: 0.8; }
+  .discord .discord-check-body { flex: 1 1 auto; min-width: 0; }
+  .discord .discord-check-body .checking { margin: 0; opacity: 0.8; }
+  .discord .discord-check-list { list-style: none; margin: 0; padding: 0; }
+  .discord .discord-check-list li { display: flex; align-items: baseline; gap: 0.4em; padding: 0.1em 0; }
+  .discord .discord-check-list .harness-icon { font-weight: bold; }
+  .discord .discord-check-list .harness-icon.passed { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+  .discord .discord-check-list .harness-icon.failed { color: var(--vscode-errorForeground); }
+  .discord .discord-check-list li.failed .discord-check-text { color: var(--vscode-errorForeground); }
+  .discord .discord-check-text { min-width: 0; overflow-wrap: anywhere; }
   .pager { display: flex; align-items: center; gap: 0.8em; margin-bottom: 0.5em; }
   .pager .counter { font-variant-numeric: tabular-nums; min-width: 4em; text-align: center; }
   .card { border: 1px solid var(--vscode-panel-border); padding: 0.6em 0.8em; }
