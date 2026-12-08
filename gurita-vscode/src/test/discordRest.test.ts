@@ -9,6 +9,7 @@ import {
   type DiscordRequestInit,
   type DiscordResponse,
   DiscordRest,
+  SUPPRESS_NOTIFICATIONS,
   USER_AGENT,
   defaultRequest,
   retryAfterMs,
@@ -106,12 +107,35 @@ test('every request goes out under the bot token to API version 10', async () =>
 
 test('a body is sent as JSON and a request with none sends no body', async () => {
   const { rest, calls } = scripted([{ status: 200, body: { id: '1' } }, { status: 200, body: {} }]);
-  await rest.post('/channels/10/messages', { content: 'hi', embeds: [] }, 'post a message');
+  await rest.post('/guilds/1/channels', { name: 'hi', type: 0 }, 'create a channel');
   await rest.read('/channels/10', 'read the channel');
   assert.strictEqual(calls[0].init.headers['Content-Type'], 'application/json');
-  assert.deepStrictEqual(JSON.parse(calls[0].init.body ?? ''), { content: 'hi', embeds: [] });
+  assert.deepStrictEqual(JSON.parse(calls[0].init.body ?? ''), { name: 'hi', type: 0 });
   assert.strictEqual(calls[1].init.body, undefined);
   assert.strictEqual(calls[1].init.headers['Content-Type'], undefined);
+});
+
+test('a message posted into a channel or a thread mentioning no user is posted silently, beside any flag it holds, while one naming users in its allowed mentions, an edit, an interaction\'s answer, and any other post are sent as given', async () => {
+  const replies = Array.from({ length: 8 }, () => ({ status: 200, body: { id: '1' } }));
+  const { rest, calls } = scripted(replies);
+  const sent = (index: number): unknown => JSON.parse(calls[index].init.body ?? '');
+  await rest.post('/channels/10/messages', { content: 'hi', allowed_mentions: { parse: [] } }, 'post a message');
+  await rest.post('/channels/10/messages', { content: 'hi', flags: 4, allowed_mentions: { parse: [], users: [] } }, 'post a message');
+  await rest.post('/channels/10/messages', { content: '<@7> hi', allowed_mentions: { parse: [], users: ['7'] } }, 'post a mention');
+  await rest.edit('/channels/10/messages/1', { content: 'hi', allowed_mentions: { parse: [] } }, 'edit a message');
+  await rest.post('/interactions/5/tok/callback', { type: 4, data: { content: 'hi', flags: 64 } }, 'answer a click');
+  await rest.post('/webhooks/6/tok', { content: 'hi', flags: 64 }, 'continue the answer');
+  await rest.post('/channels/10/messages/1/threads', { name: 'Derive tasks' }, 'start a thread');
+  await rest.post('/guilds/1/channels', { name: 'parser' }, 'create a channel');
+  assert.strictEqual(SUPPRESS_NOTIFICATIONS, 4096);
+  assert.deepStrictEqual(sent(0), { content: 'hi', allowed_mentions: { parse: [] }, flags: SUPPRESS_NOTIFICATIONS });
+  assert.deepStrictEqual(sent(1), { content: 'hi', flags: 4 | SUPPRESS_NOTIFICATIONS, allowed_mentions: { parse: [], users: [] } });
+  assert.deepStrictEqual(sent(2), { content: '<@7> hi', allowed_mentions: { parse: [], users: ['7'] } });
+  assert.deepStrictEqual(sent(3), { content: 'hi', allowed_mentions: { parse: [] } });
+  assert.deepStrictEqual(sent(4), { type: 4, data: { content: 'hi', flags: 64 } });
+  assert.deepStrictEqual(sent(5), { content: 'hi', flags: 64 });
+  assert.deepStrictEqual(sent(6), { name: 'Derive tasks' });
+  assert.deepStrictEqual(sent(7), { name: 'parser' });
 });
 
 test('a success comes back with its status and parsed data, a 204 with none', async () => {

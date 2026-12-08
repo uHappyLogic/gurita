@@ -630,6 +630,12 @@ export interface ReportedEnd {
   assigned?: ReportedAssigned;
   /** For `Derive and complete tasks`, the part it ended in. */
   part?: ChainedPart;
+  /**
+   * Set where this end leaves the mission waiting on you for a run that stopped: it stopped at its
+   * end signal and its terminal stays open (`stoppedMissions`). Left out for a finished run and for
+   * one whose terminal closed before its end signal was seen, which leaves nothing waiting.
+   */
+  waits?: true;
 }
 
 /** What decides whether a mission's run is handed a progress file, and what is told a chain's start, progress, and end. */
@@ -773,6 +779,7 @@ function reportEnd(terminal: vscode.Terminal, end: RunEnd, answered: Answered[] 
     ...(derived === undefined ? {} : { derived }),
     ...(reported.assigned === undefined ? {} : { assigned: reported.assigned }),
     ...(reported.part === undefined ? {} : { part: reported.part }),
+    ...(end.outcome === 'stopped' && stoppedMissions().includes(run.mission) ? { waits: true as const } : {}),
   });
 }
 

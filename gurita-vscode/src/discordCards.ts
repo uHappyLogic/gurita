@@ -50,6 +50,17 @@
 // posted twice. A closed card whose message Discord answers is gone is forgotten. At **Set up
 // Discord** every open card is edited afresh, and one Discord answers is gone is posted anew in its
 // thread. Every post and edit allows no mention.
+//
+// **The mention when the recommendations come to stand.** On the keeping that first finds the
+// mission's recommendations standing to be approved after it found them not standing, whoever's run
+// raised them, from Discord or at the machine, one message is posted into the review round's thread,
+// beneath the cards, mentioning every user on the list of who may act once and saying the mission
+// waits on them to approve the picks (`keepPicksMention`). A keeping that finds them still standing
+// posts nothing, and so does the first keeping this window makes of the mission, which cannot tell
+// whether they just came to stand. What this window knows of each mission is held in memory alone
+// (`PicksMention`), nothing being kept for it in the bridge's store: a mention refused, or due while
+// no thread stands, is tried again at the next keeping while they still stand, and none is posted
+// while the list names no one.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { ROWS_LIMIT, ROW_LIMIT, buttonRows, fitLabel, leftOutLine, variantLabel } from './discordButtons';
@@ -466,4 +477,71 @@ export async function keepQuestionCards(input: CardInput, refused: string[]): Pr
       refused.push(closed.refusal.text);
     }
   }
+}
+
+/** The words of the message mentioning the listed users once the recommendations stand, after the mentions. */
+export const PICKS_WAIT_WORDS = 'The recommendations stand to be approved: every open question carries a pick, and the mission waits on you.';
+
+/** The message mentioning every user of `users` once the mission's recommendations stand to be approved. */
+export function picksWaitText(users: readonly string[]): string {
+  return `${users.map((user) => `<@${user}>`).join(' ')} ${PICKS_WAIT_WORDS}`;
+}
+
+/**
+ * What this window knows of whether a mission's recommendations stand: `out` while a keeping found
+ * them not standing, `due` from the keeping that found them come to stand until the mention lands,
+ * and `told` once it landed, or where they already stood at this window's first keeping of the
+ * mission.
+ */
+export type PicksMention = 'out' | 'due' | 'told';
+
+/** What one mission's mention keeping is handed. */
+export interface PicksMentionInput {
+  rest: DiscordRest;
+  workspaceState: WorkspaceStorage;
+  /** The mission's path. */
+  path: string;
+  /** Whether the mission's recommendations stand to be approved. */
+  picksStand: boolean;
+  /** The review round's thread the cards are posted into, undefined while none stands. */
+  threadId: string | undefined;
+  /** What this window knows of each mission, by its path, updated by the keeping. */
+  seen: Map<string, PicksMention>;
+}
+
+/**
+ * Posts the mention of every user on the list of who may act into the review round's thread on the
+ * keeping that finds the mission's recommendations come to stand, and nothing on one finding them
+ * still standing or on this window's first, pushing a refusal's line onto `refused`.
+ */
+export async function keepPicksMention(input: PicksMentionInput, refused: string[]): Promise<void> {
+  const { rest, workspaceState, path, seen } = input;
+  if (!input.picksStand) {
+    seen.set(path, 'out');
+    return;
+  }
+  const before = seen.get(path);
+  if (before === undefined || before === 'told') {
+    seen.set(path, 'told');
+    return;
+  }
+  const users = storedBridgeState(workspaceState).actingUsers;
+  if (users.length === 0) {
+    seen.set(path, 'told');
+    return;
+  }
+  seen.set(path, 'due');
+  if (input.threadId === undefined) {
+    return;
+  }
+  const posted = await rest.post(
+    `/channels/${input.threadId}/messages`,
+    { content: picksWaitText(users), allowed_mentions: { parse: [], users: [...users] } },
+    `post that the recommendations of the mission ${path} stand to be approved`,
+  );
+  if (!posted.ok) {
+    refused.push(posted.refusal.text);
+    return;
+  }
+  seen.set(path, 'told');
 }

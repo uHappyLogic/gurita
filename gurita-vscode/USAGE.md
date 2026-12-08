@@ -1918,7 +1918,9 @@ value, each under its label:
   chip with its `×` remove control, or `No one: nothing can be clicked in Discord until a user is
   listed.` **Add user** asks for an id in an input box refusing anything but a Discord id and an id
   already listed. Only a click from a listed id is taken, whatever the server's roles say: an
-  administrator not listed is refused like anyone else, as the clicks described below say.
+  administrator not listed is refused like anyone else, as the clicks described below say. The
+  listed users are also the ones the bridge mentions, all of them, when a mission comes to wait on
+  you (see Mentions and silent posts below).
 
 - **Connection.** **Set up Discord** and **Disconnect**, with a line saying `Not set up.`, or `Set
   up: the category and its channels are remembered.` while the ids of an earlier setup are kept.
@@ -2085,10 +2087,23 @@ uncommitted change, no new card is posted, though the cards standing are still r
 `open_questions.xml` does not read, every card is left as it stands. A refused card is told as any
 refusal is and posted at the next re-read, never twice.
 
+When the recommendations come to stand, every open question carrying a pick and no run of the
+mission going, the mission waits on you to approve them, and the re-read that first finds them so,
+after one that did not, posts one message into the review round's thread beneath the cards:
+`<@…> The recommendations stand to be approved: every open question carries a pick, and the mission
+waits on you.`, mentioning every user under **Who may act** once, whoever started the run that
+raised them and whether it was started from Discord or at the machine. A re-read finding them still
+standing mentions no one, and so does the first a window makes of the mission, after the window
+opens or the project is first set up in it, which cannot tell whether they just came to stand. They come to
+stand afresh after any run of the mission, a discussion fired from a card among them, ends with them
+standing, and are then mentioned once more. A refused mention is told as any refusal is and posted
+at the next re-read while they still stand, and none is posted while **Who may act** names no one.
+
 While a mission is gone from the live missions without a finish, its status message says, beneath
 its path, that the mission is not in the checked-out tree, carrying no button, and its goal is left
 as it stands; when the mission returns the status message is drawn again from the read. Nothing in
-either message, a stage line, a round's line, or a question card mentions or notifies anyone. Where Discord refuses a
+either message, a stage line, a round's line, or a question card mentions anyone, and each is posted
+silently (see Mentions and silent posts below), so it notifies no one. Where Discord refuses a
 post, an edit, or a pin, an error notification names the mission and the refusal, told once until
 it changes as for a channel, and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
 message it keeps afresh, so one unpinned in Discord is pinned again, and one deleted in Discord, the
@@ -2190,8 +2205,8 @@ runner is handed then (see The progress file under The runner):
   terminal printed it.
 
 Nothing a chain reports mentions anyone but the message of its closing interactive session (see An
-interactive session below), and a refused post or edit is told in an error notification
-naming the mission and the refusal.
+interactive session below) and the message posted when it stops (see A run that stops below), and a
+refused post or edit is told in an error notification naming the mission and the refusal.
 
 The task run that **Complete tasks** starts while the project is connected, from Discord or at the
 machine alike, shows in the mission's Execute tasks thread what the page's Tasks pane shows of it,
@@ -2212,7 +2227,8 @@ run and The progress file under The runner):
 - **A task handed to you.** When the run reopens a stopped task's session for you, its message is
   edited to say it waits on you, and a reply to it is posted saying that the task stopped and waits
   on you, with the line its session ended on, mentioning every user under **Who may act**, the one
-  post of the task run that mentions anyone. For a task assigned to Antigravity or Codex the reply
+  post of the task run that mentions anyone beside the message posted when it stops (see A run that
+  stops below). For a task assigned to Antigravity or Codex the reply
   adds that its session waits at the machine, since only Claude Code's sessions are reached from
   away. Once you complete it there, its message says `Completed:` with `by a person's resume`; left
   without its commit, it is `Stopped:` and the run stops there.
@@ -2298,6 +2314,24 @@ An interactive line on Antigravity or Codex, and a task reopened on either, open
 task's reply says its session waits at the machine. A run of no mission, started from `new-mission`
 or at the machine, is handed no session name and posts no session.
 
+**A run that stops.** A run of a mission that stops at its end file, its terminal left open, leaves
+the mission waiting on you until that terminal is closed, as its row's waiting icon shows. Whoever
+started it, from Discord or at the machine, and whatever kind of run it is, a chain, a task run, an
+Auto-assign run, or **Derive and complete tasks**, once its end is posted, and what its sessions
+changed, one more message is posted where it reported, a reply to the card for a run fired from one:
+`<@…> **Review requirements** (opus) stopped: the mission waits on you.`, mentioning every user
+under **Who may act** once. A run that finished, a run whose terminal was closed before its end file
+stood, which leaves nothing waiting, and the waiting terminal's later close mention no one, and
+nothing is posted while **Who may act** names no one.
+
+**Mentions and silent posts.** The bridge mentions every user under **Who may act**, and only them,
+in four messages: the two posted as the mission comes to wait on you, when its recommendations come
+to stand and when a run stops, the reply handing a stopped task to you, and the message of a chain's
+closing interactive session, with its link. Every other message it posts, in a mission's channel,
+its threads, or `new-mission`, is posted silently, with Discord's `@silent` flag, so it shows in
+the timeline but sends no push or desktop notification, and an edit notifies no one. Clicks are
+answered as replies seen only by whoever clicked.
+
 A project not connected starts every run exactly as it would without Discord.
 
 The `new-mission` channel holds what belongs to no mission. While the project is connected, one
@@ -2325,7 +2359,7 @@ changed:
   is closed before the file stands posts nothing. At the machine nothing changes: the run ends for
   the extension when its terminal closes, and a project not connected starts it with no end file.
 
-Nothing posted in `new-mission` mentions anyone. Where Discord refuses to keep the message, an
+Nothing posted in `new-mission` mentions anyone, and each post is silent. Where Discord refuses to keep the message, an
 error notification names the channel and Discord's refusal, once until the refusal changes and
 afresh at a **Set up Discord**, which also edits and pins the message afresh and posts it anew where
 it was deleted in Discord; a refused post of a run's end is told the same way each time. A

@@ -6781,8 +6781,8 @@ test("the new-mission channel's buttons start the side-bar rows' runs from Disco
     const posted = requests.filter((each) => each.route === `/channels/${NEW_MISSION_CHANNEL}/messages`);
     assert.deepStrictEqual(
       posted.map((each) => [each.method, each.body]),
-      [['POST', { content: `**Define mission** (${variant}) finished.`, allowed_mentions: { parse: [] } }]],
-      'the end is posted once into new-mission',
+      [['POST', { content: `**Define mission** (${variant}) finished.`, allowed_mentions: { parse: [] }, flags: 4096 }]],
+      'the end is posted once into new-mission, silently',
     );
     closeTerminal(run);
 

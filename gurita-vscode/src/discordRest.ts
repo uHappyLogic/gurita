@@ -7,6 +7,14 @@
 // global `fetch` by default, so the tests hand it a fake that returns scripted replies and open no
 // network connection; the wait is a plain `setTimeout`, so `node:test`'s mock timers drive
 // `retry_after`. The module imports nothing from `vscode`.
+//
+// Every message the bridge posts into a channel or a thread is posted silently, with Discord's
+// `SUPPRESS_NOTIFICATIONS` flag, so it shows in the timeline but sends no push or desktop
+// notification, unless its `allowed_mentions` names users: a message mentioning the users on the
+// list of who may act, the ones that say something waits on them, notifies them as a mention does.
+// The flag is set here, on the post itself (`silentBody`), so no caller can post a message that
+// notifies by leaving it out. An edit, which notifies no one, carries none, and neither does an
+// interaction's answer, seen only by whoever clicked.
 
 /** Where every request goes: API version 10. */
 export const API_BASE = 'https://discord.com/api/v10';
@@ -14,6 +22,34 @@ export const API_BASE = 'https://discord.com/api/v10';
 export const USER_AGENT = 'DiscordBot (https://github.com/uHappyLogic/gurita, 1)';
 /** The wait before sending again when a 429 names no `retry_after` and no `Retry-After` header. */
 export const DEFAULT_RETRY_MS = 1000;
+
+/** Discord's message flag that posts a message without a push or desktop notification, `@silent`. */
+export const SUPPRESS_NOTIFICATIONS = 1 << 12;
+
+/** The route a message is posted to in a channel or a thread. */
+const MESSAGE_ROUTE = /^\/channels\/[^/]+\/messages$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Whether the message `body` mentions users: its `allowed_mentions` names at least one. */
+export function mentionsUsers(body: Record<string, unknown>): boolean {
+  const allowed = body.allowed_mentions;
+  return isRecord(allowed) && Array.isArray(allowed.users) && allowed.users.length > 0;
+}
+
+/**
+ * The body a post to `route` is sent with: a message posted into a channel or a thread mentioning no
+ * user carries `SUPPRESS_NOTIFICATIONS` beside any flag it holds; every other body is sent as given.
+ */
+export function silentBody(route: string, body: unknown): unknown {
+  if (!MESSAGE_ROUTE.test(route) || !isRecord(body) || mentionsUsers(body)) {
+    return body;
+  }
+  const flags = typeof body.flags === 'number' ? body.flags : 0;
+  return { ...body, flags: flags | SUPPRESS_NOTIFICATIONS };
+}
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -124,9 +160,9 @@ export class DiscordRest {
     return this.request<T>('GET', route, what);
   }
 
-  /** Creates under the route, a message, a channel, a thread, or an interaction's answer: POST. */
+  /** Creates under the route, a message, a channel, a thread, or an interaction's answer: POST, a message mentioning no one posted silently (`silentBody`). */
   post<T = unknown>(route: string, body: unknown, what: string): Promise<DiscordReply<T>> {
-    return this.request<T>('POST', route, what, body);
+    return this.request<T>('POST', route, what, silentBody(route, body));
   }
 
   /** Edits what the route names in place: PATCH. */

@@ -88,8 +88,16 @@
 // and that it was left, its button taken away, and at the run's end, after its end is posted, one message says that each session was
 // left and what it changed, the subjects of the commits made from its opening to its leaving.
 //
-// Every post and edit allows no mention but the reply handing a task to the person and the message
-// of a chain's closing interactive session, which mention the listed users alone. A run's requests are sent one after another in the order its reports came,
+// **A run that stopped** and leaves its mission waiting on you, its end signal seen while its terminal
+// stays open (`ReportedEnd.waits`), whoever started it, from Discord or at the machine, has one more
+// message posted where it reports once its end is: every user on the list of who may act mentioned,
+// once, and that the action stopped and the mission waits on you. A run whose terminal closed before
+// its end signal, which leaves nothing waiting, posts none, and nothing is posted while the list
+// names no one.
+//
+// Every post and edit allows no mention but the reply handing a task to the person, the message of a
+// chain's closing interactive session, and the message saying a run stopped, which mention the listed
+// users alone; every other post is posted silently (`silentBody` in `discordRest.ts`). A run's requests are sent one after another in the order its reports came,
 // so an edit never overtakes the post it edits; a refused post leaves the run with no message to
 // edit, its end still posted, and every refusal is handed to the link's `refused`.
 
@@ -435,6 +443,17 @@ export function handedTaskText(reopened: ReopenedTask, users: readonly string[])
   return lines.join('\n');
 }
 
+/** The words of the message saying a run stopped and its mission waits on you, after the mentions and the action's name. */
+export const STOPPED_WAIT_WORDS = 'stopped: the mission waits on you.';
+
+/**
+ * The message saying the run `run` stopped and its mission waits on you until its terminal is
+ * closed: every user of `users` mentioned, then the action and its variant.
+ */
+export function stoppedWaitText(run: Pick<ReportedRun, 'recipe' | 'variant'>, users: readonly string[]): string {
+  return `${users.map((user) => `<@${user}>`).join(' ')} ${runName(run)} ${STOPPED_WAIT_WORDS}`;
+}
+
 /**
  * Where the task run ended as `ending` says stopped, its task in flight `flying` completed or not:
  * `No task remains.` for a finished run; for a stopped one the task its list then held first, or the
@@ -727,12 +746,33 @@ export class RunReports {
       if (connection === undefined) {
         return;
       }
-      const { rest } = connection;
+      const { rest, workspaceState } = connection;
       await this.endRun(rest, run, ending, held);
       if (held.left !== undefined && held.left.length > 0) {
         await this.postParts(rest, run, held.place, sessionsLeftText(held.left), `post the sessions the run ${run.recipe} of the mission ${run.mission} left`);
       }
+      if (ending.waits === true) {
+        await this.postStoppedWait(rest, run, held.place, storedBridgeState(workspaceState).actingUsers);
+      }
     });
+  }
+
+  /**
+   * Posts, where `run` reported, that it stopped and its mission waits on you, every user of `users`
+   * mentioned; nothing while the list names no one.
+   */
+  private async postStoppedWait(rest: DiscordRest, run: ReportedRun, place: ReportPlace, users: readonly string[]): Promise<void> {
+    if (users.length === 0) {
+      return;
+    }
+    await this.send(
+      rest,
+      run,
+      'post',
+      `/channels/${place.channel}/messages`,
+      { ...reportBody(stoppedWaitText(run, users), place.reply), allowed_mentions: { parse: [], users: [...users] } },
+      `post that the run ${run.recipe} of the mission ${run.mission} stopped and waits on you`,
+    );
   }
 
   /** Ends `run` as `ending` says, by its kind: a task run, an Auto-assign run, `Derive and complete tasks`, or a chain. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
+import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { MissionChannelKeeper } from '../discordChannels';
 import {
   ALTERNATIVE_LABEL,
@@ -11,6 +11,7 @@ import {
   DISCUSS_LABEL,
   EMBED_DESCRIPTION_LIMIT,
   NO_LONGER_OPEN,
+  PICKS_WAIT_WORDS,
   RATIONALE_LABEL,
   RECOMMENDED,
   SHOW_FULL_CARD_LABEL,
@@ -23,6 +24,7 @@ import {
   cutToShare,
   fullCardParts,
   fullCardText,
+  picksWaitText,
   shares,
 } from '../discordCards';
 import { BUTTON_STYLE, COMPONENT, ROW_LIMIT, leftOutLine } from '../discordButtons';
@@ -122,7 +124,9 @@ class FakeDiscord {
     for (const embed of body.embeds ?? []) {
       assert.ok([...(embed.description ?? '')].length <= EMBED_DESCRIPTION_LIMIT, "no embed's description passes 4,096 characters");
     }
-    assert.deepStrictEqual(body.allowed_mentions, { parse: [] }, 'no post or edit allows a mention');
+    const users: string[] = body.allowed_mentions?.users ?? [];
+    assert.deepStrictEqual(body.allowed_mentions, users.length === 0 ? { parse: [] } : { parse: [], users }, 'no post or edit allows a mention but of the users it names');
+    assert.ok(users.every((user) => body.content.includes(`<@${user}>`)), 'a user allowed a mention is mentioned');
   }
 
   private answer(method: string, route: string, body: any): [number, unknown] {
@@ -195,9 +199,9 @@ function storage(): { get(key: string): unknown; update(key: string, value: unkn
   };
 }
 
-async function connectedStorage(): Promise<ReturnType<typeof storage>> {
+async function connectedStorage(actingUsers: string[] = []): Promise<ReturnType<typeof storage>> {
   const workspaceState = storage();
-  await workspaceState.update(BRIDGE_KEY, { serverId: SERVER, categoryName: 'Gurita', actingUsers: [] });
+  await workspaceState.update(BRIDGE_KEY, { serverId: SERVER, categoryName: 'Gurita', actingUsers });
   await rememberIds(workspaceState, { categoryId: CATEGORY });
   return workspaceState;
 }
@@ -248,9 +252,9 @@ interface World {
   card(title: string): Message;
 }
 
-async function world(): Promise<World> {
+async function world(actingUsers: string[] = []): Promise<World> {
   const discord = new FakeDiscord();
-  const workspaceState = await connectedStorage();
+  const workspaceState = await connectedStorage(actingUsers);
   const keeper = new MissionChannelKeeper();
   return {
     discord,
@@ -351,6 +355,85 @@ test("once the recommendations stand each open question is posted as one message
   const before = at.discord.writes().length;
   await at.read({ step: 'derive', questions: picked, picksStand: true });
   assert.strictEqual(at.discord.writes().length, before, 'a re-read changing nothing sends nothing');
+});
+
+const USERS = ['3300000000000000003', '3300000000000000004'];
+
+test("the keeping that finds the recommendations come to stand, whoever's run raised them, mentions every listed user once in the review round's thread beneath the cards, a re-read leaving them standing mentions no one, and they are mentioned again only once they come to stand afresh", async () => {
+  const at = await world(USERS);
+  const asking = [question(LISTING, ['Full card', 'Listing only']), question(SCOPE, ['Narrow', 'Wide'])];
+  const picked = [question(LISTING, ['Full card', 'Listing only'], 'Listing only'), question(SCOPE, ['Narrow', 'Wide'], 'Narrow')];
+  // The review run goes, started in Discord or at the machine alike: the keeping is handed the read alone.
+  await at.read({ step: 'first-review', questions: asking, picksStand: false });
+  const review = at.discord.thread('First review round');
+  assert.deepStrictEqual(at.discord.in(review.id), [], 'nothing waits while the review goes');
+
+  // It ends with every question carrying a pick: the cards, then one mention beneath them.
+  assert.deepStrictEqual(await at.read({ step: 'derive', questions: picked, picksStand: true }), []);
+  const standing = at.discord.in(review.id);
+  assert.deepStrictEqual(
+    standing.map((each) => each.content),
+    [cardContent(picked[0]), cardContent(picked[1]), `<@${USERS[0]}> <@${USERS[1]}> ${PICKS_WAIT_WORDS}`],
+  );
+  assert.strictEqual(standing[2].content, picksWaitText(USERS));
+  const mention = at.discord.writes().find((each) => each.method === 'POST' && each.body?.content === picksWaitText(USERS));
+  assert.ok(mention !== undefined);
+  assert.strictEqual(mention.route, `/channels/${review.id}/messages`, "in the review round's thread, where the cards wait");
+  assert.deepStrictEqual(mention.body.allowed_mentions, { parse: [], users: USERS }, 'every listed user, whoever started the run');
+  assert.strictEqual(mention.body.flags, undefined, 'the mention notifies');
+  const posts = at.discord.writes().filter((each) => each.method === 'POST' && /^\/channels\/\d+\/messages$/.test(each.route));
+  assert.ok(posts.length > 3);
+  assert.ok(
+    posts.filter((each) => each !== mention).every((each) => each.body.flags === SUPPRESS_NOTIFICATIONS),
+    'every other message the keeping posts, the goal, the status message, the stage lines, and the cards, is posted silently',
+  );
+  assert.ok(at.discord.writes().filter((each) => each.method === 'PATCH').every((each) => each.body.flags === undefined), 'an edit carries no flag');
+
+  // Re-reads leaving the picks standing mention no one.
+  const before = at.discord.writes().length;
+  await at.read({ step: 'derive', questions: picked, picksStand: true });
+  await at.read({ step: 'derive', questions: picked, picksStand: true });
+  assert.strictEqual(at.discord.writes().length, before, 'a re-read leaving the state standing sends nothing');
+
+  // A run of the mission goes, a Discuss fired from a card, and ends with the picks standing again: they came to stand afresh.
+  await at.read({ step: 'derive', questions: picked, picksStand: false });
+  assert.strictEqual(at.discord.in(review.id).length, 3, 'nothing is posted while they do not stand');
+  await at.read({ step: 'derive', questions: picked, picksStand: true });
+  assert.deepStrictEqual(
+    at.discord.in(review.id).map((each) => each.content),
+    [cardContent(picked[0]), cardContent(picked[1]), picksWaitText(USERS), picksWaitText(USERS)],
+    'mentioned once more, once',
+  );
+});
+
+test("a window's first keeping finding the recommendations standing mentions no one, a list naming no one posts no mention, and a refused mention is told and posted at the next keeping while they still stand", async () => {
+  // A window opened, or a project set up, with the picks already standing.
+  const opened = await world(USERS);
+  const picked = [question(LISTING, ['Full card', 'Listing only'], 'Listing only')];
+  await opened.read({ step: 'derive', questions: picked, picksStand: true }, true);
+  await opened.read({ step: 'derive', questions: picked, picksStand: true });
+  const review = opened.discord.thread('Derive tasks');
+  assert.deepStrictEqual(opened.discord.in(review.id).map((each) => each.content), [cardContent(picked[0])], 'the card alone: whether they just came to stand cannot be told');
+
+  // No user listed: the cards alone.
+  const nobody = await world([]);
+  await nobody.read({ step: 'first-review', questions: [question(LISTING, ['Full card'])], picksStand: false });
+  await nobody.read({ step: 'derive', questions: picked, picksStand: true });
+  assert.deepStrictEqual(nobody.discord.in(nobody.discord.thread('First review round').id).map((each) => each.content), [cardContent(picked[0])]);
+
+  // A refused mention is told and tried again at the next keeping, posted once.
+  const refused = await world(USERS);
+  await refused.read({ step: 'derive', questions: picked, picksStand: true });
+  await refused.read({ step: 'derive', questions: picked, picksStand: false });
+  const thread = refused.discord.thread('Derive tasks');
+  refused.discord.refuse(`POST /channels/${thread.id}/messages`);
+  const told = await refused.read({ step: 'derive', questions: picked, picksStand: true });
+  assert.strictEqual(told.length, 1, 'the refusal is told');
+  assert.match(told[0].text, /^Discord refused to post that the recommendations of the mission gurita-vscode\/mission_discord-bridge\/ stand to be approved: 403/);
+  assert.deepStrictEqual(refused.discord.in(thread.id).map((each) => each.content), [cardContent(picked[0])]);
+  await refused.read({ step: 'derive', questions: picked, picksStand: true });
+  await refused.read({ step: 'derive', questions: picked, picksStand: true });
+  assert.deepStrictEqual(refused.discord.in(thread.id).map((each) => each.content), [cardContent(picked[0]), picksWaitText(USERS)], 'posted at the next keeping, and once');
 });
 
 test('a changed pick redraws the card in place, the alternative it names moved first', async () => {

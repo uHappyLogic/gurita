@@ -1529,12 +1529,14 @@ test("a connected project's chain is reported as it starts, as each line its pro
         endedOn: '(the line printed nothing)',
         answered: [],
         ended: 'now',
+        waits: true,
       })}`,
+      'stopped at its end signal with its terminal open, it leaves its mission waiting on you',
     );
     assert.deepStrictEqual(reportsOf(stoppedMission), [{ mission: stoppedMission, outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', answered: [] }], "the page's last run holds no line it ended on");
     close(stopped);
 
-    // A chain whose terminal closed before its end file stood is reported stopped at the close.
+    // A chain whose terminal closed before its end file stood is reported stopped at the close, leaving nothing waiting.
     reporting.told.length = 0;
     runs.startChain(context, '/project', finishedMission, 'ask-in-mission-context', ['echo ask'], { path: finishedMission });
     close(created[created.length - 1]);
@@ -1688,6 +1690,128 @@ test("a connected chain driven through scripted progress and end files reaches D
   }
 });
 
+test("a connected run that stops at its end signal, its terminal left open, mentions every listed user once where it reported, beneath a card's answer started from Discord and in the step's thread for a run started at the machine alike, while a finished run, a run whose terminal closed before its end signal, and the waiting terminal's later close mention no one", async () => {
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const { RunReports } = require('../discordRunReports') as typeof import('../discordRunReports');
+  const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
+  const { BRIDGE_KEY } = require('../discordStore') as typeof import('../discordStore');
+  const mission = 'lib/mission_waiting/';
+  const THREAD = '6600000000000000001';
+  const CARD_THREAD = '6600000000000000002';
+  const CARD = '6700000000000000001';
+  const USERS = ['3300000000000000003', '3300000000000000004'];
+  const store = new Map<string, unknown>([
+    [
+      BRIDGE_KEY,
+      {
+        serverId: '2200000000000000002',
+        categoryName: 'Gurita',
+        actingUsers: USERS,
+        categoryId: '4400000000000000004',
+        missionChannels: { [mission]: '5500000000000000005' },
+        missionStages: { [mission]: { stage: 'first-review', threads: { 'first-review': THREAD } } },
+        missionCards: { [mission]: { 'Data file format': { channel: CARD_THREAD, message: CARD, question: 'Which format?' } } },
+      },
+    ],
+  ]);
+  const workspaceState = {
+    get: <T>(key: string, fallback?: T) => (store.has(key) ? store.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
+  };
+  const sent: { route: string; content: string; mentions: unknown; reply?: string; flags?: number }[] = [];
+  let next = 8800000000000000000n;
+  const request = async (url: string, init: { method: string; body?: string }) => {
+    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown; message_reference?: { message_id: string }; flags?: number };
+    sent.push({
+      route: `${init.method} ${url.slice('https://discord.com/api/v10'.length)}`,
+      content: body.content,
+      mentions: body.allowed_mentions,
+      ...(body.message_reference === undefined ? {} : { reply: body.message_reference.message_id }),
+      ...(body.flags === undefined ? {} : { flags: body.flags }),
+    });
+    next += 1n;
+    return { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ id: String(next) })) };
+  };
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request }), workspaceState }),
+    keep: () => Promise.resolve(),
+    refused: (_mission, text) => assert.fail(text),
+  });
+  const mentions = (): typeof sent => sent.filter((each) => each.content.endsWith('stopped: the mission waits on you.'));
+  try {
+    reporting.connected = true;
+    reporting.to = { started: (run) => void reports.started(run), progressed: (run, progress) => void reports.progressed(run, progress), ended: (run, ending) => void reports.ended(run, ending) };
+    useEditor({ [mission]: 'Waiting' });
+    useHistory('abc1234', []);
+
+    // An answer started from a question's card in Discord, as its click starts it, stopped at its end signal.
+    await runs.startAction(context, '/project', mission, 'answer-open-question', ['false'], { path: mission, 'Short Title': 'Data file format', 'answer text': 'csv' }, undefined, 'default');
+    const fromCard = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted beneath the card');
+    signalEnd(fromCard, { outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', ended_on: '(the line printed nothing)' } as never);
+    await until(() => mentions().length === 1, 'the stop mentioned');
+    await pollsPass();
+    assert.deepStrictEqual(sent.map((each) => each.route), [
+      `POST /channels/${CARD_THREAD}/messages`,
+      `PATCH /channels/${CARD_THREAD}/messages/8800000000000000001`,
+      `POST /channels/${CARD_THREAD}/messages`,
+      `POST /channels/${CARD_THREAD}/messages`,
+    ], 'its message, its end, then the mention, all in the card\'s thread');
+    assert.deepStrictEqual(sent[3], {
+      route: `POST /channels/${CARD_THREAD}/messages`,
+      content: `<@${USERS[0]}> <@${USERS[1]}> **answer-open-question** (default) stopped: the mission waits on you.`,
+      mentions: { parse: [], users: USERS },
+      reply: CARD,
+    }, 'every listed user mentioned once, as a reply to the card, the post carrying no flag');
+    assert.deepStrictEqual(sent.slice(0, 3).filter((each) => each.route.startsWith('POST')).map((each) => each.flags), [4096, 4096], 'its message and its end posted silently');
+    close(fromCard);
+    await pollsPass();
+    assert.strictEqual(sent.length, 4, "the waiting terminal's close mentions no one again");
+
+    // A chain started at the machine, stopped at its end signal: the same, in its step's thread.
+    sent.length = 0;
+    await runs.startAction(context, '/project', mission, 'Review requirements', ['echo one', 'false'], { path: mission });
+    const fromMachine = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted');
+    signalEnd(fromMachine, { outcome: 'stopped', line: 2, total: 2, ended_on: '(the line printed nothing)' } as never);
+    await until(() => mentions().length === 1, 'the stop mentioned');
+    await pollsPass();
+    assert.strictEqual(sent.length, 4);
+    assert.deepStrictEqual(sent[3], {
+      route: `POST /channels/${THREAD}/messages`,
+      content: `<@${USERS[0]}> <@${USERS[1]}> **Review requirements** stopped: the mission waits on you.`,
+      mentions: { parse: [], users: USERS },
+    });
+    close(fromMachine);
+    await pollsPass();
+    assert.strictEqual(mentions().length, 1);
+
+    // A finished chain, and a chain whose terminal closed before its end signal, leave nothing waiting.
+    sent.length = 0;
+    await runs.startAction(context, '/project', mission, 'Review requirements', ['echo one'], { path: mission });
+    const finished = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted');
+    signalEnd(finished, { outcome: 'finished', ended_on: null } as never);
+    await until(() => sent.length === 3, 'edited at its end, then its end posted');
+    close(finished);
+    runs.startChain(context, '/project', mission, 'Review requirements', ['echo one'], { path: mission });
+    const closedEarly = created[created.length - 1];
+    await until(() => sent.length === 4, 'posted');
+    close(closedEarly);
+    await until(() => sent.length === 6, 'reported stopped at the close');
+    await pollsPass();
+    assert.match(sent[4].content, /^Stopped \*\*Review requirements\*\* · took \d+s$/);
+    assert.deepStrictEqual(mentions(), [], 'no mention: a finished run waits on no one, and a closed terminal leaves nothing waiting');
+    assert.ok(sent.every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'));
+  } finally {
+    reporting.connected = false;
+    reporting.to = undefined;
+    useHistory(undefined, undefined);
+    useEditor({});
+    delete settings[runs.AUTO_CLOSE_SETTING];
+  }
+});
+
 /** Writes the session file the task run of `terminal` was handed as the runner does, whole and at once, one entry per task reached. */
 function writeSessions(terminal: StubTerminal, entries: { title: string; harness: string; started: number }[]): void {
   const args = terminal.args ?? [];
@@ -1739,15 +1863,16 @@ test("a connected task run driven through scripted session, progress, and end fi
     update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
   };
   const taskContext = { ...context, workspaceState } as unknown as import('vscode').ExtensionContext;
-  const sent: { route: string; content: string; mentions: unknown; reply?: string }[] = [];
+  const sent: { route: string; content: string; mentions: unknown; reply?: string; flags?: number }[] = [];
   let next = 8800000000000000000n;
   const request = async (url: string, init: { method: string; body?: string }) => {
-    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown; message_reference?: { message_id: string } };
+    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown; message_reference?: { message_id: string }; flags?: number };
     sent.push({
       route: `${init.method} ${url.slice('https://discord.com/api/v10'.length)}`,
       content: body.content,
       mentions: body.allowed_mentions,
       ...(body.message_reference === undefined ? {} : { reply: body.message_reference.message_id }),
+      ...(body.flags === undefined ? {} : { flags: body.flags }),
     });
     next += 1n;
     return { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ id: String(next) })) };
@@ -1803,7 +1928,7 @@ test("a connected task run driven through scripted session, progress, and end fi
     list('Ship It');
     progress = '2 of 3 done · 12m 34s spent';
     signalEnd(paused, { outcome: 'stopped', ended_on: null } as never);
-    await until(() => sent.length === 13, 'the task in flight and the run edited at the end file, then the end posted');
+    await until(() => sent.length === 14, 'the task in flight and the run edited at the end file, then the end posted, then the mention of its stop');
     const run1 = '8800000000000000001';
     const parser = '8800000000000000002';
     const docs = '8800000000000000007';
@@ -1821,6 +1946,7 @@ test("a connected task run driven through scripted session, progress, and end fi
       `PATCH /channels/${EXECUTE}/messages/${docs}`,
       `PATCH /channels/${EXECUTE}/messages/${run1}`,
       `POST /channels/${EXECUTE}/messages`,
+      `POST /channels/${EXECUTE}/messages`,
     ]);
     assert.deepStrictEqual(sent.slice(0, 10).map((each) => each.content), [
       `Running **Complete tasks** (default) · started <t:${started}:R> · 0 of 3 done`,
@@ -1837,12 +1963,20 @@ test("a connected task run driven through scripted session, progress, and end fi
     assert.match(sent[10].content, /^Completed: \*\*Write The Docs\*\* · Codex · gpt-5 · medium · by default · took 1m \ds$/, 'completed headless, at the end file');
     assert.match(sent[11].content, /^Stopped \*\*Complete tasks\*\* \(default\) · took \d+s · 2 of 3 done · 12m 34s spent$/);
     assert.match(sent[12].content, /^Tasked: Complete tasks stopped\.\nTasks completed: 2 · the run took \d+s\nPaused on request before \*\*Ship It\*\*\.$/);
+    assert.strictEqual(sent[13].content, `<@${USERS[0]}> <@${USERS[1]}> **Complete tasks** (default) stopped: the mission waits on you.`, 'its stop leaves the mission waiting on you, every listed user mentioned once');
+    assert.strictEqual(sent[13].reply, undefined, 'in the thread where the run reports');
     assert.deepStrictEqual(sent[3].mentions, { parse: [], users: USERS }, 'the hand-over mentions every listed user');
+    assert.deepStrictEqual(sent[13].mentions, { parse: [], users: USERS });
     assert.strictEqual(sent[3].reply, parser, "as a reply to the task's message");
-    assert.ok(sent.filter((_, index) => index !== 3).every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'), 'every other post and edit mentions no one');
+    const mentioning = [3, 13];
+    assert.ok(sent.filter((_, index) => !mentioning.includes(index)).every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'), 'every other post and edit mentions no one');
+    assert.ok(
+      sent.every((each, index) => (each.route.startsWith('POST') && !mentioning.includes(index) ? each.flags === 4096 : each.flags === undefined)),
+      'every other post is posted silently, the two mentions and every edit carrying no flag',
+    );
     close(paused);
     await pollsPass();
-    assert.strictEqual(sent.length, 13, "its terminal's close reports nothing more");
+    assert.strictEqual(sent.length, 14, "its terminal's close reports nothing more");
 
     // A run handing its task to the person on Antigravity, who leaves it without its commit: the run stops there.
     sent.length = 0;
@@ -1860,10 +1994,14 @@ test("a connected task run driven through scripted session, progress, and end fi
     );
     writeReopened(stopped, undefined);
     signalEnd(stopped, { outcome: 'stopped', ended_on: 'Task session ended on: (no fixed line)' } as never);
-    await until(() => sent.length === 7, 'the task and the run edited, then the end posted');
+    await until(() => sent.length === 8, 'the task and the run edited, then the end posted, then the mention of its stop');
     assert.match(sent[4].content, /^Stopped: \*\*Ship It\*\* · Antigravity · gemini-3 · low · by auto-assign · took \d+s$/, "left without its commit, it is stopped, not completed by a person's resume");
     assert.match(sent[6].content, /^Tasked: Complete tasks stopped\.\nTasks completed: 0 · the run took \d+s\nStopped at \*\*Ship It\*\*\.\nRun ended on: Task session ended on: \(no fixed line\)$/);
+    assert.strictEqual(sent[7].content, `<@${USERS[0]}> <@${USERS[1]}> **Complete tasks** stopped: the mission waits on you.`);
+    assert.deepStrictEqual(sent[7].mentions, { parse: [], users: USERS });
     close(stopped);
+    await pollsPass();
+    assert.strictEqual(sent.length, 8, 'closing the waiting terminal posts no second mention');
 
     // A run handing its last task to the person on Codex, who completes it: the run finishes.
     sent.length = 0;
@@ -1888,6 +2026,8 @@ test("a connected task run driven through scripted session, progress, and end fi
     assert.match(sent[5].content, /^Finished \*\*Complete tasks\*\* · took \d+s · 3 of 3 done · 13m 34s spent$/);
     assert.match(sent[6].content, /^Tasked: Complete tasks finished\.\nTasks completed: 1 · the run took \d+s\nNo task remains\.$/);
     close(finished);
+    await pollsPass();
+    assert.strictEqual(sent.length, 7, 'a finished run leaves nothing waiting and mentions no one at its end');
 
     // An unconnected project's task run reports nothing.
     sent.length = 0;
@@ -2054,9 +2194,15 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
     await until(() => sent.length === 1, 'posted as it starts');
     fs.writeFileSync(result, '{}');
     signalEnd(assigning, { outcome: 'stopped', ended_on: null } as never);
-    await until(() => sent.length === 2, 'edited at its end');
+    await until(() => sent.length === 3, 'edited at its end, then the mention of its stop');
     await pollsPass();
-    assert.deepStrictEqual(sent.map((each) => each.route), [`POST /channels/${DERIVE}/messages`, `PATCH /channels/${DERIVE}/messages/${sent[0].id}`], 'one message, in the Derive tasks thread');
+    assert.deepStrictEqual(
+      sent.map((each) => each.route),
+      [`POST /channels/${DERIVE}/messages`, `PATCH /channels/${DERIVE}/messages/${sent[0].id}`, `POST /channels/${DERIVE}/messages`],
+      'one message, in the Derive tasks thread, and the mention beneath it',
+    );
+    assert.strictEqual(sent[2].content, `<@${USERS[0]}> **Auto-assign** stopped: the mission waits on you.`, 'its end being an edit, the mention is a post of its own');
+    assert.deepStrictEqual(sent[2].mentions, { parse: [], users: USERS });
     assert.strictEqual(sent[0].content, `Running **Auto-assign** · started <t:${assignStarted}:R>`);
     assert.match(sent[1].content, /^Stopped \*\*Auto-assign\*\* · took \d+s\n/);
     assert.strictEqual(
@@ -2131,9 +2277,11 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
     writeProgress(run.chain, 1, 2, 'answer-all-open-questions-with-recommendation');
     await until(() => sent.length === 2, 'edited at its first line');
     signalEnd(run.chain, { outcome: 'stopped', line: 1, total: 2, skill: 'answer-all-open-questions-with-recommendation', ended_on: '(the line printed nothing)' } as never);
-    await until(() => sent.length === 4, 'edited at its end, then its one report posted');
+    await until(() => sent.length === 5, 'edited at its end, then its one report posted, then the mention of its stop');
     await pollsPass();
     assert.strictEqual(run.assign(), undefined, 'no Auto-assign step starts');
+    assert.strictEqual(sent[4].content, `<@${USERS[0]}> **Derive and complete tasks** (default) stopped: the mission waits on you.`);
+    assert.deepStrictEqual(sent[4].mentions, { parse: [], users: USERS });
     assert.match(sent[2].content, /^Stopped \*\*Derive and complete tasks\*\* \(default\) · took \d+s · line 1 of 2 \(answer-all-open-questions-with-recommendation\)$/);
     assert.strictEqual(
       sent[3].content,
@@ -2150,14 +2298,15 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
     assign = await finishChain(run.chain, run.assign);
     fs.writeFileSync(run.result, '{}');
     signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
-    await until(() => sent.length === 5, 'edited at its end, then its one report posted');
+    await until(() => sent.length === 6, 'edited at its end, then its one report posted, then the mention of its stop');
     await pollsPass();
     assert.match(sent[3].content, /^Stopped \*\*Derive and complete tasks\*\* \(default\) · took \d+s · Auto-assign step$/);
+    assert.strictEqual(sent[5].content, `<@${USERS[0]}> **Derive and complete tasks** (default) stopped: the mission waits on you.`);
     assert.strictEqual(
       sent[4].content,
       `Derived: Derive and complete tasks stopped.\n${derivedText(TITLES)}\nAuto-assign took 0 of 2 tasks\nIt took nothing: ${failure}\nLeft as they were:\n- **Add The Parser**\n- **Ship It**\nEnded at its Auto-assign step: its task run did not start.`,
     );
-    assert.strictEqual(sent.length, 5);
+    assert.strictEqual(sent.length, 6);
     assert.deepStrictEqual(elsewhere(), []);
     close(run.chain);
     close(assign);
@@ -2182,8 +2331,10 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
     assert.strictEqual(sent.length, 6, 'a pause posts nothing');
     writeReopened(stopped, undefined);
     signalEnd(stopped, { outcome: 'stopped', ended_on: 'Task session ended on: (no fixed line)' } as never);
-    await until(() => sent.length === 8, 'edited at its end, then its one report posted');
+    await until(() => sent.length === 9, 'edited at its end, then its one report posted, then the mention of its stop');
     await pollsPass();
+    assert.strictEqual(sent[8].content, `<@${USERS[0]}> **Derive and complete tasks** (default) stopped: the mission waits on you.`);
+    assert.strictEqual(sent[8].reply, undefined);
     assert.strictEqual(sent[5].content, `<@${USERS[0]}> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: No task matches the given name.`);
     assert.strictEqual(sent[5].reply, sent[0].id, "a reply to the run's message");
     assert.deepStrictEqual(sent[5].mentions, { parse: [], users: USERS });
@@ -2194,7 +2345,7 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
         `^Derived: Derive and complete tasks stopped\\.\\n${escapeRegExp(derivedText(TITLES))}\\n${escapeRegExp(assignedText(TOOK_SOME))}\\nTasks completed: 0 · the run took \\d+s\\nStopped at \\*\\*Add The Parser\\*\\*\\.\\nRun ended on: Task session ended on: \\(no fixed line\\)$`,
       ),
     );
-    assert.strictEqual(sent.length, 8);
+    assert.strictEqual(sent.length, 9);
     assert.deepStrictEqual(elsewhere(), []);
     for (const terminal of [run.chain, assign, stopped]) {
       close(terminal);
@@ -2701,8 +2852,10 @@ test("a connected task run reopening a task on Claude Code posts its session as 
     assert.strictEqual(sessionMessages().length, before, 'a task reopened on Codex opens no session');
 
     signalEnd(run, { outcome: 'stopped', ended_on: null } as never);
-    await until(() => sent[sent.length - 1].content.startsWith(`The session **${NAME}**`) && sent[sent.length - 1].route.startsWith('POST'), 'the session left posted last');
-    assert.strictEqual(sent[sent.length - 1].content, `The session **${NAME}** of the task **Add The Parser** was left.\nWhat it changed:\n- Task-completion: Add The Parser`);
+    await until(() => sent[sent.length - 1].content.endsWith('stopped: the mission waits on you.'), 'the mention of its stop posted last');
+    assert.strictEqual(sent[sent.length - 2].route.startsWith('POST'), true);
+    assert.strictEqual(sent[sent.length - 2].content, `The session **${NAME}** of the task **Add The Parser** was left.\nWhat it changed:\n- Task-completion: Add The Parser`, 'the session left posted before it');
+    assert.deepStrictEqual((sent[sent.length - 1].mentions as { users: string[] }).users, USERS);
     close(run);
   } finally {
     reporting.connected = false;

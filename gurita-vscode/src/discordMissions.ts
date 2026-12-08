@@ -43,7 +43,9 @@
 // closes, and the store holding the server's and the category's ids. Each chain so started is
 // reported into its thread (`RunReports` in `discordRunReports.ts`), under the bot's token held at
 // each request, once the mission channels were kept for its start, a refusal told in an error
-// notification naming the mission. A task run of **Complete tasks** so started is reported into its
+// notification naming the mission, and one that stops at its end signal, leaving its mission
+// waiting on you, followed there by a message mentioning every user on the list of who may act. A
+// task run of **Complete tasks** so started is reported into its
 // thread the same way, task by task, with the Tasks pane's progress line read afresh from the
 // project root the session's read reads (`readProgressLine`), each task handed to the person
 // mentioning every user on the list of who may act, and each pause requested or withdrawn told. A

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Mention Every Listed User When Waiting
-
-When a mission enters either of the two states in which it waits on you, recommendations standing to be approved and a run that stopped, mention every Discord user id on the list of who may act, once, in the thread holding what waits, whoever started the run and wherever the state was entered from, keeping no starter beside a run and no further value for it. Beside the mentions a session's link and a task handed to the person carry, everything else the bridge posts is posted silently. Verified by tests pinning one mention on entering each state from Discord and from the machine, none on a re-read that leaves the state standing, and every other post silent, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Post Finished Missions And Remove Channels
 
 Tell the bridge of a mission's finish, with its summary, at the re-read that first lists it finished by its `Mission-finish:` commit, nothing else counting as a finish: the bridge posts one message into `finished-missions` holding the mission's title, its path, the day it was finished, and the summary, a summary longer than a message continued in the next, with **Capture principles** on it, started as a finished mission's window starts it, and only once that description stands does it remove the mission's channel with every thread in it. The description is posted once and the channel removed once, and only for missions finished since the project was connected. Verified by tests pinning the post and the removal for a finished mission, a long summary, a refused post leaving the channel standing, a second re-read doing nothing, and a mission finished before the connection, with `npm test` passing and `gurita-vscode/USAGE.md` following.

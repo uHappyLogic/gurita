@@ -25,7 +25,8 @@
 // - The question cards (`discordCards.ts`) are kept last, once the stage's threads stand: a card
 //   for each open question once the mission's recommendations stand, posted into the review round's
 //   thread, each redrawn from the read, with the buttons given with the mission's face, and edited
-//   down once its question is gone.
+//   down once its question is gone; beneath them, on the keeping that finds the recommendations come
+//   to stand, one message mentioning every user on the list of who may act (`keepPicksMention`).
 // - A mission whose channel is kept but which the live read no longer lists, having left it without
 //   a finish, has its status message say that it is not in the checked-out tree, with no button on
 //   it, and drawn again from the read when the mission returns; its goal's message is left as it
@@ -36,12 +37,13 @@
 // gone (404) is posted and pinned anew, its new id kept, so a repeated setup restores a status
 // message or a goal's part deleted or unpinned in Discord. Between setups any refused request is
 // answered as a refusal for its mission and the next re-read draws it again. Every post and edit
-// allows no mention, so nothing in a goal or a title notifies anyone. Each posted message's id is
+// allows no mention, so nothing in a goal or a title notifies anyone, and every post is silent
+// (`silentBody` in `discordRest.ts`), the mention beneath the cards alone notifying. Each posted message's id is
 // kept in the bridge's store (`rememberMissionMessages` in `discordStore.ts`) the moment it is
 // posted.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import { type CardButtons, keepQuestionCards } from './discordCards';
+import { type CardButtons, type PicksMention, keepPicksMention, keepQuestionCards } from './discordCards';
 import type { ChannelRefusal } from './discordChannels';
 import type { MissionDocuments } from './documents';
 import type { LiveMission } from './live';
@@ -186,6 +188,8 @@ export interface MessagesInput {
   drawn: Map<string, DrawnMessages>;
   /** Whether the keeping is the one **Set up Discord** makes, which edits and pins every kept message afresh and posts anew one gone. */
   atSetup: boolean;
+  /** What this window knows of whether each mission's recommendations stand, by its path, updated by the keeping (`keepPicksMention`); left out, no mention is posted. */
+  picks?: Map<string, PicksMention>;
 }
 
 /** A message's body: its content, and no mention allowed. */
@@ -348,6 +352,7 @@ async function keepMission(
     const threads = missionStages(storedBridgeState(input.workspaceState), path).threads;
     const cards = drawn.cards ?? new Map<string, string>();
     drawn.cards = cards;
+    const threadId = (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? stageThread;
     await keepQuestionCards(
       {
         rest: input.rest,
@@ -355,13 +360,19 @@ async function keepMission(
         path,
         questions: face.questions,
         picksStand: face.picksStand === true,
-        threadId: (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? stageThread,
+        threadId,
         drawn: cards,
         atSetup: input.atSetup,
         ...(face.cardButtons === undefined ? {} : { buttons: face.cardButtons }),
       },
       refused,
     );
+    if (input.picks !== undefined) {
+      await keepPicksMention(
+        { rest: input.rest, workspaceState: input.workspaceState, path, picksStand: face.picksStand === true, threadId, seen: input.picks },
+        refused,
+      );
+    }
   }
   input.drawn.set(path, drawn);
 }

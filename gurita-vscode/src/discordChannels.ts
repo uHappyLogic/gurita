@@ -29,11 +29,14 @@
 // refusal at **Set up Discord** and, on a re-read, only a refusal it has not told for that mission
 // since that mission's last keeping met none or the last setup, so a fault standing across re-reads
 // is told once rather than on every one. `forget` drops what it last drew of a mission's messages,
-// so the next keeping edits them afresh, which is how a message a stale button stood on is redrawn.
+// so the next keeping edits them afresh, which is how a message a stale button stood on is redrawn;
+// what it knows of whether each mission's recommendations stand, which decides the mention posted
+// when they come to stand (`keepPicksMention` in `discordCards.ts`), it holds apart and never forgets.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
 import { TEXT_CHANNEL } from './discordSetup';
+import type { PicksMention } from './discordCards';
 import { DrawnMessages, MissionFace, keepMissionMessages } from './discordMessages';
 import { rememberIds, storedBridgeState } from './discordStore';
 import type { LiveMission } from './live';
@@ -182,6 +185,8 @@ export class MissionChannelKeeper {
   private readonly told = new Map<string, Set<string>>();
   /** What this window last drew of each mission's pinned messages, by its path. */
   private readonly drawn = new Map<string, DrawnMessages>();
+  /** What this window knows of whether each mission's recommendations stand, by its path, which `forget` leaves as it is. */
+  private readonly picks = new Map<string, PicksMention>();
 
   /** Keeps the channels of `input.live`, once any keeping running has ended, answering with the refusals to tell. */
   keep(input: KeepInput, atSetup = false): Promise<ChannelRefusal[]> {
@@ -240,7 +245,7 @@ export class MissionChannelKeeper {
     const kept = new Set(input.live.map((mission) => mission.path));
     if (input.faces !== undefined) {
       refused.push(
-        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup })),
+        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks })),
       );
       for (const mission of Object.keys(storedBridgeState(input.workspaceState).missionChannels)) {
         kept.add(mission);
