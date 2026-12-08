@@ -34,6 +34,13 @@
 // so the next keeping edits them afresh, which is how a message a stale button stood on is redrawn;
 // what it knows of whether each mission's recommendations stand, which decides the mention posted
 // when they come to stand (`keepPicksMention` in `discordCards.ts`), it holds apart and never forgets.
+//
+// A live mission's channel the message keeping finds gone, a post into it answered 404, is
+// forgotten there and made again by the same keeping, through the request layer's repair view: the
+// category read afresh for its overwrites, the channel made with the mission's name and topic, and
+// its messages kept into it anew. The category is never made: a category Discord answers is gone
+// is a refusal the keeping answers, sorted by the bridge into the deleted category's fault
+// (`discordFaults.ts`), and so is any other refusal of the repair.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
@@ -110,6 +117,8 @@ export interface KeepInput {
   faces?: readonly MissionFace[];
   /** How the finished missions are read and which missions have a run going; while not given, no finish is kept. */
   finishes?: Pick<FinishesInput, 'read' | 'busy'>;
+  /** The missions a channel is made for, by path, every live one where left out; the names are still drawn from the whole read. */
+  only?: ReadonlySet<string>;
 }
 
 /** A mission whose channel could not be made, with the refusal's line. */
@@ -143,7 +152,10 @@ export async function keepMissionChannels(input: KeepInput): Promise<KeepOutcome
   }
   const names = missionChannelNames(input.live);
   for (const mission of input.live) {
-    if (Object.prototype.hasOwnProperty.call(storedBridgeState(input.workspaceState).missionChannels, mission.path)) {
+    if (
+      (input.only !== undefined && !input.only.has(mission.path)) ||
+      Object.prototype.hasOwnProperty.call(storedBridgeState(input.workspaceState).missionChannels, mission.path)
+    ) {
       continue;
     }
     const category = await input.rest.read(`/channels/${categoryId}`, "read the category's permission overwrites");
@@ -267,9 +279,22 @@ export class MissionChannelKeeper {
       kept.add(refusal.mission);
     }
     if (input.faces !== undefined) {
+      const gone: string[] = [];
       refused.push(
-        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks })),
+        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks, gone })),
       );
+      if (gone.length > 0) {
+        const only = new Set(gone);
+        const repair = input.rest.forRepair();
+        const remade = await keepMissionChannels({ ...input, rest: repair, only });
+        refused.push(...remade.refused);
+        const again = new Set(remade.made.map((each) => each.mission));
+        if (again.size > 0) {
+          refused.push(
+            ...(await keepMissionMessages({ rest: repair, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks, only: again })),
+          );
+        }
+      }
       for (const mission of Object.keys(storedBridgeState(input.workspaceState).missionChannels)) {
         kept.add(mission);
       }

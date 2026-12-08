@@ -438,6 +438,32 @@ test('a stage line deleted before its thread could start is posted anew, the thr
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('first-review'), movedLine('derive')], 'the new line stands where the deleted one stood');
 });
 
+test('a thread deleted in Discord, found by a round line answered 404, is made again at once beneath a line naming the stage, its due round posted there and the status message relinked, nothing told', async () => {
+  const w = await world();
+  await w.at('derive');
+  await w.at('additional-review');
+  const gone = w.discord.thread('Additional review round');
+  assert.deepStrictEqual(w.discord.timeline(gone.id), [roundLine(1)]);
+  await w.at('derive');
+  w.discord.threads.delete(gone.id);
+  w.discord.messages.delete(gone.id);
+  const channel = w.channel();
+  const before = w.discord.timeline(channel).length;
+
+  assert.deepStrictEqual(await w.at('additional-review'), [], 'nothing is told');
+  const remade = w.discord.threadList().filter((each) => each.name === 'Additional review round').at(-1) as { id: string; parent: string };
+  assert.notStrictEqual(remade.id, gone.id, 'the thread is made again');
+  assert.strictEqual(remade.parent, channel);
+  assert.deepStrictEqual(w.discord.timeline(channel).slice(before), [movedBackLine('additional-review', gone.id), standingLine('additional-review')], 'started from a new line naming the stage it stands at');
+  assert.deepStrictEqual(w.discord.timeline(remade.id), [roundLine(2)], 'the round due is opened in it');
+  assert.strictEqual(linkOf(w.status()), stageLinkLine(remade.id), 'the status message links the thread made again');
+  assert.strictEqual(storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path].threads['additional-review'], remade.id);
+
+  w.discord.sent.length = 0;
+  assert.deepStrictEqual(await w.at('additional-review'), []);
+  assert.deepStrictEqual(w.discord.routes(), [], 'a later re-read makes nothing more');
+});
+
 test('the stages are kept in the bridge store, read field by field, and forgotten with the mission channel and by Disconnect', async () => {
   const w = await world();
   await w.at('derive');

@@ -47,9 +47,13 @@
 // Each card's thread, message id, question text, and whether it was closed are kept in the bridge's
 // store (`QuestionCard` in `discordStore.ts`) by the mission's path and the question's Short Title the
 // moment each request lands, so a refused request is tried again at the next re-read and nothing is
-// posted twice. A closed card whose message Discord answers is gone is forgotten. At **Set up
-// Discord** every open card is edited afresh, and one Discord answers is gone is posted anew in its
-// thread. Every post and edit allows no mention.
+// posted twice. A closed card whose message Discord answers is gone is forgotten. An open card
+// Discord answers is gone (404) is posted anew in its thread at any keeping, through the request
+// layer's repair view, its new id kept, and at **Set up Discord** every open card is edited afresh. A
+// post into a thread Discord answers is gone marks the thread gone (`GoneMarks` in
+// `discordStages.ts`), told as no refusal, and the message keeping forgets it with every card
+// posted into it and makes it again, the cards posted anew there (`discordMessages.ts`). Every post
+// and edit allows no mention.
 //
 // **The mention when the recommendations come to stand.** On the keeping that first finds the
 // mission's recommendations standing to be approved after it found them not standing, whoever's run
@@ -68,6 +72,7 @@ import { type ActionButton, type DrawnButton, type ShowingButton, buttonKey } fr
 import type { DiscordRest } from './discordRest';
 import { MESSAGE_LIMIT, messageParts } from './discordMessages';
 import { QuestionCard, missionCards, rememberQuestionCard, storedBridgeState } from './discordStore';
+import type { GoneMarks } from './discordStages';
 import type { CardActions, CardVariant } from './pane';
 import type { Question } from './questions';
 import { QUESTION_BUTTONS } from './typedValues';
@@ -378,17 +383,34 @@ export interface CardInput {
   threadId: string | undefined;
   /** What this window last drew of each card, by the question's Short Title, updated by the keeping. */
   drawn: Map<string, string>;
-  /** Whether the keeping is the one **Set up Discord** makes, which edits every open card afresh and posts anew one gone. */
+  /** Whether the keeping is the one **Set up Discord** makes, which edits every open card afresh. */
   atSetup: boolean;
   /** Each open question's card buttons, by its Short Title, a card drawn with none where left out. */
   buttons?: ReadonlyMap<string, CardButtons>;
+  /** Where a thread found gone is marked; while not given, a 404 is told as any refusal is. */
+  gone?: GoneMarks;
 }
 
-/** Posts the card `body` into the channel or thread `channelId`, answering with its message's id, undefined when refused. */
-async function postCard(rest: DiscordRest, channelId: string, body: Record<string, unknown>, what: string, refused: string[]): Promise<string | undefined> {
+/**
+ * Posts the card `body` into the channel or thread `channelId`, answering with its message's id,
+ * undefined when refused; a post Discord answers 404 marks the thread gone in `gone`, where given,
+ * and is told as no refusal.
+ */
+async function postCard(
+  rest: DiscordRest,
+  channelId: string,
+  body: Record<string, unknown>,
+  what: string,
+  refused: string[],
+  gone?: GoneMarks,
+): Promise<string | undefined> {
   const posted = await rest.post(`/channels/${channelId}/messages`, body, `post ${what}`);
   if (!posted.ok) {
-    refused.push(posted.refusal.text);
+    if (gone !== undefined && posted.refusal.missing) {
+      gone.threads.add(channelId);
+    } else {
+      refused.push(posted.refusal.text);
+    }
     return undefined;
   }
   const id = isRecord(posted.data) && typeof posted.data.id === 'string' ? posted.data.id : undefined;
@@ -432,11 +454,17 @@ export async function keepQuestionCards(input: CardInput, refused: string[]): Pr
       if (!input.picksStand || input.threadId === undefined) {
         continue;
       }
-      const message = await postCard(rest, input.threadId, body, what, refused);
+      if (input.gone?.threads.has(input.threadId) === true) {
+        continue;
+      }
+      const message = await postCard(rest, input.threadId, body, what, refused, input.gone);
       if (message !== undefined) {
         await remember(question.id, { channel: input.threadId, message, question: keptQuestion(question.question) });
         drawn.set(question.id, shown);
       }
+      continue;
+    }
+    if (input.gone?.threads.has(card.channel) === true) {
       continue;
     }
     if (card.closed !== true && !input.atSetup && drawn.get(question.id) === shown) {
@@ -449,8 +477,8 @@ export async function keepQuestionCards(input: CardInput, refused: string[]): Pr
       continue;
     }
     drawn.delete(question.id);
-    if (input.atSetup && edited.refusal.missing) {
-      const message = await postCard(rest, card.channel, body, what, refused);
+    if (edited.refusal.missing) {
+      const message = await postCard(rest.forRepair(), card.channel, body, what, refused, input.gone);
       if (message !== undefined) {
         await remember(question.id, { channel: card.channel, message, question: keptQuestion(question.question) });
         drawn.set(question.id, shown);
@@ -507,6 +535,8 @@ export interface PicksMentionInput {
   threadId: string | undefined;
   /** What this window knows of each mission, by its path, updated by the keeping. */
   seen: Map<string, PicksMention>;
+  /** Where a thread found gone is marked; while not given, a 404 is told as any refusal is. */
+  gone?: GoneMarks;
 }
 
 /**
@@ -531,7 +561,7 @@ export async function keepPicksMention(input: PicksMentionInput, refused: string
     return;
   }
   seen.set(path, 'due');
-  if (input.threadId === undefined) {
+  if (input.threadId === undefined || input.gone?.threads.has(input.threadId) === true) {
     return;
   }
   const posted = await rest.post(
@@ -540,7 +570,11 @@ export async function keepPicksMention(input: PicksMentionInput, refused: string
     `post that the recommendations of the mission ${path} stand to be approved`,
   );
   if (!posted.ok) {
-    refused.push(posted.refusal.text);
+    if (input.gone !== undefined && posted.refusal.missing) {
+      input.gone.threads.add(input.threadId);
+    } else {
+      refused.push(posted.refusal.text);
+    }
     return;
   }
   seen.set(path, 'told');

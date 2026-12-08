@@ -1993,7 +1993,8 @@ one for each live mission that has none, before the setup's outcome is shown:
 Each channel is created with the category's permission overwrites as they stand at that moment,
 read afresh from the category just before and passed unchanged. Where Discord refuses the request,
 an overwrite naming a permission the bot does not hold among the causes, an error notification
-names the mission and Discord's refusal; the overwrites are never trimmed to get past it, and the
+names the mission and Discord's refusal, under the fault it shows where it shows one (see What
+Discord answers is gone below); the overwrites are never trimmed to get past it, and the
 next re-read tries again, telling the same refusal once until it changes, while a **Set up Discord**
 tells it afresh. A mission that leaves the live missions without a finish, its directory gone from
 the checked-out tree, keeps its channel, which stands again for it when it returns; only a finish
@@ -2042,7 +2043,8 @@ in for a week and opens it again by itself when a message is posted into it, so 
 stage the mission has passed fades from the channel and comes back when the mission returns to it.
 A refused line, thread, or round is told as any refusal is and tried again at the next re-read,
 nothing posted twice: a thread is started from the line already posted for it, and a line deleted
-before its thread could start is posted anew.
+before its thread could start is posted anew at once. A thread deleted in Discord is made again by
+itself (see What Discord answers is gone below).
 
 Once a mission's recommendations stand to be approved, the state its row shows as waiting on you
 with every open question carrying a pick, each open question is posted as a card of its own into
@@ -2086,7 +2088,8 @@ posted in the order of `open_questions.xml`, each question once, and stay where 
 While no pick stands, while a run of the mission goes, or while one of its files holds an
 uncommitted change, no new card is posted, though the cards standing are still redrawn; while
 `open_questions.xml` does not read, every card is left as it stands. A refused card is told as any
-refusal is and posted at the next re-read, never twice.
+refusal is and posted at the next re-read, never twice, and an open card deleted in Discord is
+posted anew in its thread at the next re-read.
 
 When the recommendations come to stand, every open question carrying a pick and no run of the
 mission going, the mission waits on you to approve them, and the re-read that first finds them so,
@@ -2106,11 +2109,11 @@ as it stands; when the mission returns the status message is drawn again from th
 either message, a stage line, a round's line, or a question card mentions anyone, and each is posted
 silently (see Mentions and silent posts below), so it notifies no one. Where Discord refuses a
 post, an edit, or a pin, an error notification names the mission and the refusal, told once until
-it changes as for a channel, and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
-message it keeps afresh, so one unpinned in Discord is pinned again, and one deleted in Discord, the
-goal's or the status message, is posted and pinned anew; it likewise edits every open question card
-afresh and posts anew in its thread one deleted in Discord. Between setups a deleted message is told
-as a refusal and not posted again, save a card whose question is no longer open, which is forgotten.
+it changes as for a channel, and the next re-read tries again. A message deleted in Discord, the
+goal's or the status message, is posted and pinned anew at the next re-read, and an open question
+card in its thread, while a card whose question is no longer open is forgotten (see What Discord
+answers is gone below). A **Set up Discord** whose steps all passed edits and pins every message it
+keeps afresh, so one unpinned in Discord is pinned again, and edits every open question card afresh.
 
 Clicks in Discord reach the extension over the bot's Gateway connection, so they are taken only
 while the bridge is up in a window of the project, and each is answered within Discord's three
@@ -2362,9 +2365,10 @@ changed:
 
 Nothing posted in `new-mission` mentions anyone, and each post is silent. Where Discord refuses to keep the message, an
 error notification names the channel and Discord's refusal, once until the refusal changes and
-afresh at a **Set up Discord**, which also edits and pins the message afresh and posts it anew where
-it was deleted in Discord; a refused post of a run's end is told the same way each time. A
-**Disconnect** forgets the message with the channel's id.
+afresh at a **Set up Discord**, which also edits and pins the message afresh; a refused post of a
+run's end is told the same way each time. The message deleted in Discord is posted and pinned anew
+at the next re-read, and the channel deleted in Discord is made again (see What Discord answers is
+gone below). A **Disconnect** forgets the message with the channel's id.
 
 The `finished-missions` channel holds the missions finished since the project was connected. A
 finished mission keeps no channel: its description is posted here and its channel is removed.
@@ -2397,7 +2401,49 @@ until it changes, and the next re-read posts the rest of the description, never 
 then removes the channel; a refused removal is told the same way and tried again alone, and a
 channel already deleted in Discord counts as removed. A report of a run of the mission refused once
 its channel was removed is not told. A **Disconnect** forgets the descriptions with the other ids,
-so their **Capture principles** buttons answer as stale from then on.
+so their **Capture principles** buttons answer as stale from then on. A `finished-missions` deleted
+in Discord is made again before a description is posted into it (see What Discord answers is gone
+below).
+
+**What Discord answers is gone.** When a post or an edit is refused between clicks because what it
+names was deleted in Discord (a 404), the extension makes it again by itself, with no notification
+and no click, and draws into it what it held, the category alone excepted:
+
+- **A message.** A mission's goal or status message, an open question card, the `new-mission`
+  message, or a run's or a task's or a session's report, deleted in Discord, is posted anew in its
+  place with what it is to show, pinned again where it was pinned, and edited under its new id from
+  then on.
+- **A thread.** A stage's thread deleted in Discord, found when a card, a round's line, a mention,
+  or a report is posted into it, is made again at once for the stage the mission stands at,
+  started from a new line in the channel's timeline naming that stage, the status message linking
+  it and the cards posted anew into it; a report going on goes on there.
+- **A mission's channel.** A live mission's channel deleted in Discord, found when its messages or
+  a report are posted into it, is made again in the category, with the mission's name, topic, and
+  the category's permission overwrites read afresh, and its goal, status message, stage line, and
+  thread posted anew; a mission no longer live has its deleted channel forgotten, and gets a new one
+  when it returns.
+- **A standing channel.** `new-mission` or `finished-missions` deleted in Discord is made again in
+  the category with the category's overwrites, and what was being posted is posted into it.
+
+The category is never made again by itself. What the extension cannot repair is a fault, of four
+kinds, each shown in one error notification naming the fault, with the first refusal met of it,
+whose **Open Discord settings** opens this window at its Discord section, where the check and
+**Set up Discord** stand:
+
+- **The bot was removed from the server**: Discord refuses the bot (a 403) and refuses it the server
+  itself too. Add it again through **Add the bot to a server**.
+- **A permission the bot needs was refused**: Discord refuses the bot (a 403) while it is still in
+  the server, a permission withdrawn from its role or an overwrite closing a channel to it. The
+  check names which permission is lacking.
+- **The category was deleted**: a channel was to be made, for a new mission or as a repair, and
+  Discord answers that the category is gone. **Set up Discord** makes it afresh with its two
+  standing channels.
+- **A repair was refused**: Discord refuses a repair for another cause, such as a server error.
+
+Each fault is told once, however many requests it refuses, and again only after a re-read that
+reaches Discord meets none of it, or at the next **Set up Discord**; its refusals are not told again
+as a mission's or a channel's. The mission page's notices stay those of what would stop a run: no
+fault is drawn there.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

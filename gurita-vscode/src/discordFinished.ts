@@ -34,6 +34,10 @@
 //   already counts as done; any other refusal is told and the removal alone tried again. Once the
 //   channel is gone its id, its messages', its stages', and its cards' are forgotten
 //   (`forgetMissionChannel`), so a later keeping finds nothing to do for it.
+// - **The channel gone.** A post into `finished-missions` Discord answers is gone (404) shows the
+//   channel gone: it is made again in the category (`remakeStandingChannel` in `discordSetup.ts`),
+//   its new id kept, and the description posted whole into it, through the request layer's repair
+//   view, before the mission's channel is removed.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { buttonRows } from './discordButtons';
@@ -41,6 +45,7 @@ import type { ChannelRefusal } from './discordChannels';
 import { type ActionButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown, messageParts } from './discordMessages';
 import type { DiscordRest } from './discordRest';
+import { FINISHED_MISSIONS_CHANNEL, remakeStandingChannel } from './discordSetup';
 import { type BridgeState, type FinishedPost, finishedPost, forgetMissionChannel, rememberFinishedPost, storedBridgeState } from './discordStore';
 import type { PageAction } from './pane';
 
@@ -122,9 +127,10 @@ export function finishedSince(date: string, channelId: string): boolean {
 /**
  * Posts every part of `record`'s description not yet standing into the `finished-missions` channel
  * `target`, for the mission's channel `channel`, keeping each part's id as it is posted; answers
- * whether the whole description stands, a refusal pushed onto `refused` otherwise.
+ * whether the whole description stands, a refusal pushed onto `refused` otherwise, or `gone` where a
+ * post found the channel `target` gone (404), told as no refusal.
  */
-async function postDescription(input: FinishesInput, record: FinishedRecord, channel: string, target: string, refused: string[]): Promise<boolean> {
+async function postDescription(input: FinishesInput, record: FinishedRecord, channel: string, target: string, refused: string[]): Promise<boolean | 'gone'> {
   const kept = finishedPost(storedBridgeState(input.workspaceState), record.path);
   let post: FinishedPost = kept !== undefined && kept.for === channel && kept.channel === target ? kept : { for: channel, channel: target, messages: [] };
   if (post.complete === true) {
@@ -144,6 +150,9 @@ async function postDescription(input: FinishesInput, record: FinishedRecord, cha
     };
     const posted = await input.rest.post(`/channels/${target}/messages`, body, `post ${what}`);
     if (!posted.ok) {
+      if (posted.refusal.missing) {
+        return 'gone';
+      }
       refused.push(posted.refusal.text);
       return false;
     }
@@ -170,7 +179,7 @@ async function postDescription(input: FinishesInput, record: FinishedRecord, cha
 export async function keepFinishedMissions(input: FinishesInput): Promise<FinishesOutcome> {
   const outcome: FinishesOutcome = { removed: [], refused: [] };
   const state = storedBridgeState(input.workspaceState);
-  const target = state.finishedMissionsChannelId;
+  let target = state.finishedMissionsChannelId;
   if (target === undefined) {
     return outcome;
   }
@@ -190,7 +199,17 @@ export async function keepFinishedMissions(input: FinishesInput): Promise<Finish
       continue;
     }
     const refused: string[] = [];
-    if (!(await postDescription(input, record, channel, target, refused))) {
+    let posted = await postDescription(input, record, channel, target, refused);
+    if (posted === 'gone') {
+      const remade = await remakeStandingChannel(input.rest, input.workspaceState, FINISHED_MISSIONS_CHANNEL);
+      if (remade.ok) {
+        target = remade.id;
+        posted = await postDescription({ ...input, rest: input.rest.forRepair() }, record, channel, target, refused);
+      } else if (remade.text !== undefined) {
+        refused.push(remade.text);
+      }
+    }
+    if (posted !== true) {
       outcome.refused.push(...refused.map((text) => ({ mission, text })));
       continue;
     }

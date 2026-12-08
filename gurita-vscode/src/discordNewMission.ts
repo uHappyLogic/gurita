@@ -25,6 +25,10 @@
 //   the bridge posts one message into this channel naming the control the run was started as and its
 //   variant, and saying that it finished or that it stopped, for a chain that stopped with the line it
 //   stopped on of all its lines and that line's skill, as the run-end notification says it.
+// - **The channel gone.** Where Discord answers the standing message is gone (404), it is posted and
+//   pinned anew at any keeping (`keepMessage`), and where a post into the channel is answered 404, the
+//   channel is gone: it is made again in the category (`remakeStandingChannel` in
+//   `discordSetup.ts`), its new id kept, and the standing message, or the run's end, posted into it.
 //
 // Every post and edit allows no mention. `NewMissionKeeper` runs one keeping at a time, a call made
 // while one runs waiting for it and then running once with the latest values, and tells a refusal
@@ -36,6 +40,7 @@ import { buttonRows, fitLabel, variantLabel } from './discordButtons';
 import { type ActionButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown, keepMessage } from './discordMessages';
 import type { DiscordRest } from './discordRest';
+import { NEW_MISSION_CHANNEL, remakeStandingChannel } from './discordSetup';
 import { rememberNewMissionMessage, storedBridgeState } from './discordStore';
 import type { PageAction } from './pane';
 import { BUTTON_RECIPES } from './recipes';
@@ -101,7 +106,7 @@ export interface NewMissionInput {
  */
 export async function keepNewMissionMessage(input: NewMissionInput, drawn: { shown?: string }, atSetup: boolean): Promise<string[]> {
   const state = storedBridgeState(input.workspaceState);
-  const channel = state.newMissionChannelId;
+  let channel = state.newMissionChannelId;
   if (channel === undefined) {
     return [];
   }
@@ -111,8 +116,21 @@ export async function keepNewMissionMessage(input: NewMissionInput, drawn: { sho
     return [];
   }
   const refused: string[] = [];
-  const outcome = await keepMessage(input.rest, channel, kept, input.body, atSetup, 'the message of the new-mission channel', refused);
-  if (outcome.id !== undefined && outcome.id !== kept) {
+  const what = 'the message of the new-mission channel';
+  let outcome = await keepMessage(input.rest, channel, kept, input.body, atSetup, what, refused);
+  if (outcome.gone) {
+    const remade = await remakeStandingChannel(input.rest, input.workspaceState, NEW_MISSION_CHANNEL);
+    if (!remade.ok) {
+      if (remade.text !== undefined) {
+        refused.push(remade.text);
+      }
+      delete drawn.shown;
+      return refused;
+    }
+    channel = remade.id;
+    outcome = await keepMessage(input.rest.forRepair(), channel, undefined, input.body, atSetup, what, refused);
+  }
+  if (outcome.id !== undefined && (outcome.id !== kept || channel !== state.newMissionChannelId)) {
     await rememberNewMissionMessage(input.workspaceState, { channel, message: outcome.id });
   }
   if (outcome.shown) {
@@ -210,10 +228,19 @@ export async function postNoMissionEnd(rest: DiscordRest, workspaceState: Worksp
   if (channel === undefined) {
     return undefined;
   }
-  const posted = await rest.post(
-    `/channels/${channel}/messages`,
-    { content: noMissionEndText(run), allowed_mentions: { parse: [] } },
-    'post the end of a run into the new-mission channel',
-  );
-  return posted.ok ? undefined : posted.refusal.text;
+  const body = { content: noMissionEndText(run), allowed_mentions: { parse: [] } };
+  const what = 'post the end of a run into the new-mission channel';
+  const posted = await rest.post(`/channels/${channel}/messages`, body, what);
+  if (posted.ok) {
+    return undefined;
+  }
+  if (!posted.refusal.missing) {
+    return posted.refusal.text;
+  }
+  const remade = await remakeStandingChannel(rest, workspaceState, NEW_MISSION_CHANNEL);
+  if (!remade.ok) {
+    return remade.text;
+  }
+  const again = await rest.forRepair().post(`/channels/${remade.id}/messages`, body, what);
+  return again.ok ? undefined : again.refusal.text;
 }

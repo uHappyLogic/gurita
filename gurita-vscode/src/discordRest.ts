@@ -8,6 +8,12 @@
 // network connection; the wait is a plain `setTimeout`, so `node:test`'s mock timers drive
 // `retry_after`. The module imports nothing from `vscode`.
 //
+// A request layer may be handed a watch, which sees every reply its requests meet, each refusal
+// among them whatever the caller then does with it, so the bridge can tell from the refusals it
+// meets which fault stands behind them (`discordFaults.ts`). A repair, a request remaking what a refusal showed gone,
+// goes out through the layer's repair view (`forRepair`), the same layer under the same token and
+// watch whose refusals say they were met by a repair (`DiscordRefusal.repair`).
+//
 // Every message the bridge posts into a channel or a thread is posted silently, with Discord's
 // `SUPPRESS_NOTIFICATIONS` flag, so it shows in the timeline but sends no push or desktop
 // notification, unless its `allowed_mentions` names users: a message mentioning the users on the
@@ -76,6 +82,13 @@ export interface RestOptions {
   request?: RequestFunction;
   /** Where the routes are appended, `API_BASE` when not given. */
   base?: string;
+  /** Sees every reply the layer's requests meet, its repair view's included. */
+  watch?: RestWatch;
+}
+
+/** What sees every reply a request layer meets: `answered` with the refusal for a refusal, with none for a success. */
+export interface RestWatch {
+  answered(refusal?: DiscordRefusal): void;
 }
 
 /** A request Discord did not carry out, or that never reached it, named by what it was to do. */
@@ -91,6 +104,8 @@ export class DiscordRefusal {
     readonly code?: number,
     /** Discord's own message, or the failure's, when there is one. */
     readonly message?: string,
+    /** Whether the request was a repair, sent through the layer's repair view (`forRepair`). */
+    readonly repair = false,
   ) {}
 
   /** Whether Discord answered that the bot may not do this: 403. */
@@ -148,11 +163,21 @@ export class DiscordRest {
   private readonly token: string;
   private readonly send: RequestFunction;
   private readonly base: string;
+  private readonly watch: RestWatch | undefined;
+  /** Whether this is a repair view, whose refusals are marked as a repair's. */
+  readonly repairing: boolean;
 
-  constructor(options: RestOptions) {
+  constructor(options: RestOptions, repairing = false) {
     this.token = options.token;
     this.send = options.request ?? defaultRequest;
     this.base = options.base ?? API_BASE;
+    this.watch = options.watch;
+    this.repairing = repairing;
+  }
+
+  /** The repair view of this layer: the same token, request function, and watch, each refusal it meets marked as a repair's. */
+  forRepair(): DiscordRest {
+    return this.repairing ? this : new DiscordRest({ token: this.token, request: this.send, base: this.base, watch: this.watch }, true);
   }
 
   /** Reads what the route names: GET. */
@@ -207,27 +232,43 @@ export class DiscordRest {
         data = parseJson(await response.text());
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        return { ok: false, refusal: new DiscordRefusal(0, method, route, what, undefined, message) };
+        return this.refused(new DiscordRefusal(0, method, route, what, undefined, message, this.repairing));
       }
       if (response.status === 429) {
         await wait(retryAfterMs(data, response.headers.get('Retry-After')));
         continue;
       }
       if (response.status >= 200 && response.status < 300) {
+        this.seen();
         return { ok: true, status: response.status, data: data as T };
       }
       const error = data as { code?: unknown; message?: unknown } | undefined;
-      return {
-        ok: false,
-        refusal: new DiscordRefusal(
+      return this.refused(
+        new DiscordRefusal(
           response.status,
           method,
           route,
           what,
           typeof error?.code === 'number' ? error.code : undefined,
           typeof error?.message === 'string' ? error.message : undefined,
+          this.repairing,
         ),
-      };
+      );
+    }
+  }
+
+  /** Answers with the refusal `refusal`, shown to the watch first. */
+  private refused(refusal: DiscordRefusal): { ok: false; refusal: DiscordRefusal } {
+    this.seen(refusal);
+    return { ok: false, refusal };
+  }
+
+  /** Shows the watch a reply: the refusal `refusal`, or a success where none is given. */
+  private seen(refusal?: DiscordRefusal): void {
+    try {
+      this.watch?.answered(refusal);
+    } catch {
+      // A watch that fails changes nothing of the answer.
     }
   }
 }

@@ -32,11 +32,19 @@
 //   it, and drawn again from the read when the mission returns; its goal's message is left as it
 //   stands.
 //
-// A message whose id is kept is edited in place, never posted again, except at **Set up Discord**:
-// there every kept message is edited and pinned afresh whatever it shows, and one Discord answers is
-// gone (404) is posted and pinned anew, its new id kept, so a repeated setup restores a status
-// message or a goal's part deleted or unpinned in Discord. Between setups any refused request is
-// answered as a refusal for its mission and the next re-read draws it again. Every post and edit
+// A message whose id is kept is edited in place, and posted again only where Discord answers it is
+// gone (404), at any keeping: posted and pinned anew through the request layer's repair view, its new
+// id kept, so a status message or a goal's part deleted in Discord is restored by the next re-read.
+// At **Set up Discord** every kept message is edited and pinned afresh whatever it shows, so a
+// repeated setup restores one unpinned in Discord too. A post into the channel Discord answers is
+// gone (404) shows the channel gone: the mission's channel is forgotten with every id kept in it
+// (`forgetMissionChannel` in `discordStore.ts`), and a live mission's is made again in the category
+// by the same keeping (`MissionChannelKeeper` in `discordChannels.ts`), its messages, stage line,
+// and thread posted anew into it; a mission no longer live has its gone channel forgotten alone. A
+// thread found gone (`GoneMarks` in `discordStages.ts`) is forgotten with the cards posted into it
+// (`forgetThread`) and the mission kept once more at once, so the thread of the stage it stands at is
+// made again, the cards posted anew into it, and the status message relinked. Any other refused
+// request is answered as a refusal for its mission and the next re-read draws it again. Every post and edit
 // allows no mention, so nothing in a goal or a title notifies anyone, and every post is silent
 // (`silentBody` in `discordRest.ts`), the mention beneath the cards alone notifying. Each posted message's id is
 // kept in the bridge's store (`rememberMissionMessages` in `discordStore.ts`) the moment it is
@@ -49,8 +57,8 @@ import type { MissionDocuments } from './documents';
 import type { LiveMission } from './live';
 import { missionRow, missionWaits } from './missionRows';
 import type { DiscordRest } from './discordRest';
-import { keepMissionStage, stageLinkLine } from './discordStages';
-import { MissionMessages, missionMessages, missionStages, rememberMissionMessages, storedBridgeState } from './discordStore';
+import { type GoneMarks, keepMissionStage, stageLinkLine } from './discordStages';
+import { MissionMessages, forgetMissionChannel, forgetThread, missionMessages, missionStages, rememberMissionMessages, storedBridgeState } from './discordStore';
 import type { Question } from './questions';
 import type { MissionWorkflow, WorkflowStep } from './workflow';
 
@@ -190,6 +198,10 @@ export interface MessagesInput {
   atSetup: boolean;
   /** What this window knows of whether each mission's recommendations stand, by its path, updated by the keeping (`keepPicksMention`); left out, no mention is posted. */
   picks?: Map<string, PicksMention>;
+  /** The missions kept, by path, every one holding a channel where left out. */
+  only?: ReadonlySet<string>;
+  /** Where the keeping lists each live mission whose channel it found gone and forgot, to be made again. */
+  gone?: string[];
 }
 
 /** A message's body: its content, and no mention allowed. */
@@ -204,30 +216,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** The refusals one mission's keeping meets, collected in order. */
 export type Refused = string[];
 
-/** Posts `body` into the channel and pins it, answering with its id, undefined when the post was refused. */
-async function postPinned(rest: DiscordRest, channelId: string, body: Record<string, unknown>, what: string, refused: Refused): Promise<string | undefined> {
+/**
+ * Posts `body` into the channel and pins it, answering with its id, none when the post was refused,
+ * and `gone` where Discord answered the channel is gone (404), which is then told as no refusal.
+ */
+async function postPinned(rest: DiscordRest, channelId: string, body: Record<string, unknown>, what: string, refused: Refused): Promise<{ id?: string; gone?: true }> {
   const posted = await rest.post(`/channels/${channelId}/messages`, body, `post ${what}`);
   if (!posted.ok) {
+    if (posted.refusal.missing) {
+      return { gone: true };
+    }
     refused.push(posted.refusal.text);
-    return undefined;
+    return {};
   }
   const id = isRecord(posted.data) && typeof posted.data.id === 'string' ? posted.data.id : undefined;
   if (id === undefined) {
     refused.push(`Discord gave no message for ${what}.`);
-    return undefined;
+    return {};
   }
   const pinned = await rest.pin(channelId, id, `pin ${what}`);
   if (!pinned.ok) {
     refused.push(pinned.refusal.text);
   }
-  return id;
+  return { id };
 }
 
 /**
  * Keeps one message drawn as `body`: posts and pins it where no id is kept, and otherwise edits it
- * in place, at a setup pinning it afresh and posting it anew where Discord answers it is gone.
- * Answers with the id kept for it afterwards, and whether it now shows `body`. The `new-mission`
- * channel's standing message (`discordNewMission.ts`) is kept through it too.
+ * in place, posting and pinning it anew through the repair view where Discord answers it is gone,
+ * and at a setup pinning it afresh. Answers with the id kept for it afterwards, whether it now shows
+ * `body`, and `gone` where a post found the channel itself gone (404). The `new-mission` channel's
+ * standing message (`discordNewMission.ts`) is kept through it too.
  */
 export async function keepMessage(
   rest: DiscordRest,
@@ -237,16 +256,16 @@ export async function keepMessage(
   atSetup: boolean,
   what: string,
   refused: Refused,
-): Promise<{ id: string | undefined; shown: boolean }> {
+): Promise<{ id: string | undefined; shown: boolean; gone?: true }> {
   if (id === undefined) {
     const posted = await postPinned(rest, channelId, body, what, refused);
-    return { id: posted, shown: posted !== undefined };
+    return { id: posted.id, shown: posted.id !== undefined, ...(posted.gone ? { gone: true as const } : {}) };
   }
   const edited = await rest.edit(`/channels/${channelId}/messages/${id}`, body, `edit ${what}`);
   if (!edited.ok) {
-    if (atSetup && edited.refusal.missing) {
-      const posted = await postPinned(rest, channelId, body, what, refused);
-      return { id: posted ?? id, shown: posted !== undefined };
+    if (edited.refusal.missing) {
+      const posted = await postPinned(rest.forRepair(), channelId, body, what, refused);
+      return { id: posted.id ?? id, shown: posted.id !== undefined, ...(posted.gone ? { gone: true as const } : {}) };
     }
     refused.push(edited.refusal.text);
     return { id, shown: false };
@@ -268,13 +287,16 @@ async function keepGoal(
   kept: string[],
   goal: string,
   refused: Refused,
-): Promise<{ ids: string[]; shown: boolean }> {
+): Promise<{ ids: string[]; shown: boolean; gone?: true }> {
   const parts = goalParts(goal);
   const ids: string[] = [];
   let shown = true;
   for (const [index, part] of parts.entries()) {
     const what = parts.length > 1 ? `part ${index + 1} of the goal of the mission ${path}` : `the goal of the mission ${path}`;
     const outcome = await keepMessage(input.rest, channelId, kept[index], messageBody(part), input.atSetup, what, refused);
+    if (outcome.gone) {
+      return { ids: kept, shown: false, gone: true };
+    }
     shown &&= outcome.shown;
     if (outcome.id === undefined) {
       break;
@@ -295,7 +317,8 @@ async function keepGoal(
 /**
  * Keeps one mission's messages in the channel `channelId`: its goal where `goal` is given, and its
  * status message drawn as `status`; for a live mission, `stage` given, its stage's threads and lines
- * too, the status message linking the current stage's thread.
+ * too, the status message linking the current stage's thread. Answers with what it found gone,
+ * stopping at once where that is the channel.
  */
 async function keepMission(
   input: MessagesInput,
@@ -306,11 +329,16 @@ async function keepMission(
   refused: Refused,
   stage?: { step: WorkflowStep | undefined },
   face?: MissionFace,
-): Promise<void> {
+): Promise<GoneMarks> {
+  const gone: GoneMarks = { threads: new Set() };
   const drawn = { ...(input.drawn.get(path) ?? {}) };
   let kept: MissionMessages = missionMessages(storedBridgeState(input.workspaceState), path);
   if (goal !== undefined && (kept.goal.length === 0 || input.atSetup || drawn.goal !== goal)) {
     const outcome = await keepGoal(input, channelId, path, kept.goal, goal, refused);
+    if (outcome.gone) {
+      gone.channel = true;
+      return gone;
+    }
     kept = { ...kept, goal: outcome.ids };
     await rememberMissionMessages(input.workspaceState, path, kept);
     if (outcome.shown) {
@@ -320,12 +348,16 @@ async function keepMission(
     }
   }
   const keepStage = (): Promise<string | undefined> =>
-    keepMissionStage({ rest: input.rest, workspaceState: input.workspaceState, path, channelId, step: stage?.step }, refused);
+    keepMissionStage({ rest: input.rest, workspaceState: input.workspaceState, path, channelId, step: stage?.step, gone }, refused);
   const keepStatus = async (threadId: string | undefined, atSetup: boolean): Promise<void> => {
     const content = stage === undefined ? (status.content as string) : statusWithStage(status.content as string, threadId);
     const shown = JSON.stringify([content, status.components ?? null]);
     if (kept.status === undefined || atSetup || drawn.status !== shown) {
       const outcome = await keepMessage(input.rest, channelId, kept.status, { ...status, content }, atSetup, `the status message of the mission ${path}`, refused);
+      if (outcome.gone) {
+        gone.channel = true;
+        return;
+      }
       kept = { goal: kept.goal, ...(outcome.id === undefined ? {} : { status: outcome.id }) };
       await rememberMissionMessages(input.workspaceState, path, kept);
       if (outcome.shown) {
@@ -340,13 +372,20 @@ async function keepMission(
     await keepStatus(undefined, input.atSetup);
   } else if (kept.status !== undefined) {
     stageThread = await keepStage();
-    await keepStatus(stageThread, input.atSetup);
+    if (!gone.channel) {
+      await keepStatus(stageThread, input.atSetup);
+    }
   } else {
     await keepStatus(undefined, input.atSetup);
-    if (kept.status !== undefined) {
+    if (kept.status !== undefined && !gone.channel) {
       stageThread = await keepStage();
-      await keepStatus(stageThread, false);
+      if (!gone.channel) {
+        await keepStatus(stageThread, false);
+      }
     }
+  }
+  if (gone.channel) {
+    return gone;
   }
   if (face !== undefined) {
     const threads = missionStages(storedBridgeState(input.workspaceState), path).threads;
@@ -363,18 +402,50 @@ async function keepMission(
         threadId,
         drawn: cards,
         atSetup: input.atSetup,
+        gone,
         ...(face.cardButtons === undefined ? {} : { buttons: face.cardButtons }),
       },
       refused,
     );
     if (input.picks !== undefined) {
       await keepPicksMention(
-        { rest: input.rest, workspaceState: input.workspaceState, path, picksStand: face.picksStand === true, threadId, seen: input.picks },
+        { rest: input.rest, workspaceState: input.workspaceState, path, picksStand: face.picksStand === true, threadId, seen: input.picks, gone },
         refused,
       );
     }
   }
   input.drawn.set(path, drawn);
+  return gone;
+}
+
+/**
+ * Repairs what one mission's keeping found gone, `gone`: each thread found gone forgotten with its
+ * cards and, where the channel stands, the mission kept once more through `again`, the repair
+ * view's, which makes the thread of the stage it stands at again; a channel found gone forgotten with
+ * every id kept in it. Answers whether the channel was found gone.
+ */
+async function repairMission(input: MessagesInput, path: string, gone: GoneMarks, again: () => Promise<GoneMarks>): Promise<boolean> {
+  let marks = gone;
+  for (let pass = 0; !marks.channel && marks.threads.size > 0; pass++) {
+    for (const thread of marks.threads) {
+      await forgetThread(input.workspaceState, path, thread);
+    }
+    const drawn = input.drawn.get(path);
+    if (drawn !== undefined) {
+      delete drawn.status;
+      delete drawn.cards;
+    }
+    if (pass > 0) {
+      break;
+    }
+    marks = await again();
+  }
+  if (marks.channel) {
+    await forgetMissionChannel(input.workspaceState, path);
+    input.drawn.delete(path);
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -387,22 +458,30 @@ export async function keepMissionMessages(input: MessagesInput): Promise<Channel
   const refusals: ChannelRefusal[] = [];
   const channels = storedBridgeState(input.workspaceState).missionChannels;
   const listed = new Set(input.live.map((face) => face.path));
+  const kept = (path: string): boolean => input.only === undefined || input.only.has(path);
   for (const face of input.live) {
     const channelId = Object.prototype.hasOwnProperty.call(channels, face.path) ? channels[face.path] : undefined;
-    if (channelId === undefined) {
+    if (channelId === undefined || !kept(face.path)) {
       continue;
     }
     const refused: Refused = [];
     const components = face.components === undefined ? {} : { components: face.components };
-    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status, components), refused, { step: face.step }, face);
+    const body = messageBody(face.status, components);
+    const gone = await keepMission(input, face.path, channelId, face.goal, body, refused, { step: face.step }, face);
+    const repair = { ...input, rest: input.rest.forRepair() };
+    if (await repairMission(input, face.path, gone, () => keepMission(repair, face.path, channelId, face.goal, body, refused, { step: face.step }, face))) {
+      input.gone?.push(face.path);
+    }
     refusals.push(...refused.map((text) => ({ mission: face.path, text })));
   }
   for (const [path, channelId] of Object.entries(channels)) {
-    if (listed.has(path)) {
+    if (listed.has(path) || !kept(path)) {
       continue;
     }
     const refused: Refused = [];
-    await keepMission(input, path, channelId, undefined, messageBody(goneStatusText(path), { components: [] }), refused);
+    const body = messageBody(goneStatusText(path), { components: [] });
+    const gone = await keepMission(input, path, channelId, undefined, body, refused);
+    await repairMission(input, path, gone, () => keepMission({ ...input, rest: input.rest.forRepair() }, path, channelId, undefined, body, refused));
     refusals.push(...refused.map((text) => ({ mission: path, text })));
   }
   return refusals;

@@ -27,6 +27,15 @@
 // unannounced, a refused thread leaves its line awaiting it, and a refused round line leaves the
 // round due. Every line allows no mention. The keeping answers with the thread of the stage the
 // mission stands at, which the status message links (`discordMessages.ts`).
+//
+// What a refusal shows gone is made again by itself (`GoneMarks`): a line answered 404 as its
+// channel's post marks the channel gone, which the message keeping makes again, a round line
+// answered so marks its thread gone, which the message keeping forgets and makes again at once, and
+// a thread whose opening line Discord answers is gone is started from a line posted anew in the same
+// keeping. A thread found gone is forgotten from its stage, and where it was the thread of the stage
+// the timeline last announced, that announcement with it (`forgetThread` in `discordStore.ts`), so
+// the thread made again hangs beneath a line naming the stage the mission stands at
+// (`standingLine`), and no round is opened for it but one still due, posted there.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
@@ -90,6 +99,16 @@ function lineBody(content: string): Record<string, unknown> {
   return { content, allowed_mentions: { parse: [] } };
 }
 
+/**
+ * What one mission's keeping found gone in Discord, each found by a request answered 404: its
+ * channel, a post into it refused so, or threads of it, by id, a post into one refused so. The
+ * keeping that holds it repairs each (`keepMissionMessages` in `discordMessages.ts`).
+ */
+export interface GoneMarks {
+  channel?: boolean;
+  threads: Set<string>;
+}
+
 /** What one mission's stage keeping is handed. */
 export interface StageInput {
   rest: DiscordRest;
@@ -100,6 +119,8 @@ export interface StageInput {
   channelId: string;
   /** The step the mission stands at as the live read draws it, undefined while none is chosen. */
   step: WorkflowStep | undefined;
+  /** Where what the keeping finds gone is marked; while not given, a 404 is told as any refusal is. */
+  gone?: GoneMarks;
 }
 
 /** The thread linked as the current stage's out of `kept`: the thread of the stage last announced. */
@@ -112,8 +133,8 @@ function currentThread(kept: MissionStages): string | undefined {
  * refusal's line onto `refused`, and answers with the thread of the stage it stands at, undefined
  * while that stage has none.
  */
-export async function keepMissionStage(input: StageInput, refused: string[]): Promise<string | undefined> {
-  const { rest, workspaceState, path, channelId, step } = input;
+export async function keepMissionStage(input: StageInput, refused: string[], again = false): Promise<string | undefined> {
+  const { rest, workspaceState, path, channelId, step, gone } = input;
   let kept = missionStages(storedBridgeState(workspaceState), path);
   if (!isStage(step)) {
     return currentThread(kept);
@@ -126,11 +147,15 @@ export async function keepMissionStage(input: StageInput, refused: string[]): Pr
 
   if (kept.stage !== step || (kept.threads[step] === undefined && kept.opening === undefined)) {
     const standing = kept.threads[step];
-    const content =
-      standing !== undefined ? movedBackLine(step, standing) : kept.stage === undefined && Object.keys(kept.threads).length === 0 ? standingLine(step) : movedLine(step);
+    const content = standing !== undefined ? movedBackLine(step, standing) : kept.stage === undefined ? standingLine(step) : movedLine(step);
+    const remade = kept.stage === undefined && Object.keys(kept.threads).length > 0;
     const posted = await rest.post(`/channels/${channelId}/messages`, lineBody(content), `post the line of the stage ${name} of the mission ${path}`);
     if (!posted.ok) {
-      refused.push(posted.refusal.text);
+      if (gone !== undefined && posted.refusal.missing) {
+        gone.channel = true;
+      } else {
+        refused.push(posted.refusal.text);
+      }
       return standing;
     }
     const lineId = isRecord(posted.data) && typeof posted.data.id === 'string' ? posted.data.id : undefined;
@@ -142,7 +167,7 @@ export async function keepMissionStage(input: StageInput, refused: string[]): Pr
       }
       next.opening = lineId;
     }
-    if (step === ROUNDS_STAGE) {
+    if (step === ROUNDS_STAGE && (!remade || kept.roundDue === true)) {
       next.roundDue = true;
     }
     await remember(next);
@@ -155,12 +180,15 @@ export async function keepMissionStage(input: StageInput, refused: string[]): Pr
       `start the thread of the stage ${name} of the mission ${path}`,
     );
     if (!started.ok) {
-      refused.push(started.refusal.text);
       if (started.refusal.missing) {
         const next = { ...kept, threads: { ...kept.threads } };
         delete next.opening;
         await remember(next);
+        if (gone !== undefined && !again) {
+          return keepMissionStage({ ...input, rest: rest.forRepair() }, refused, true);
+        }
       }
+      refused.push(started.refusal.text);
       return undefined;
     }
     const threadId = isRecord(started.data) && typeof started.data.id === 'string' ? started.data.id : undefined;
@@ -178,7 +206,11 @@ export async function keepMissionStage(input: StageInput, refused: string[]): Pr
     const round = (kept.rounds ?? 0) + 1;
     const opened = await rest.post(`/channels/${threadId}/messages`, lineBody(roundLine(round)), `open round ${round} in the thread of the stage ${name} of the mission ${path}`);
     if (!opened.ok) {
-      refused.push(opened.refusal.text);
+      if (gone !== undefined && opened.refusal.missing) {
+        gone.threads.add(threadId);
+      } else {
+        refused.push(opened.refusal.text);
+      }
     } else {
       const next = { ...kept, threads: { ...kept.threads }, rounds: round };
       delete next.roundDue;

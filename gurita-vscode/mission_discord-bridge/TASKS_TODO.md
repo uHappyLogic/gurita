@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Repair What A Refused Request Shows Gone
-
-When a post or an edit is refused between clicks, have the bridge recreate by itself what the refusal shows gone, messages, threads, and mission and standing channels, but never the category, and for what it cannot repair, a withdrawn permission, the bot removed from the server, a deleted category, or a repair that is itself refused, show one VS Code notification per fault, naming the fault and opening the Settings window's Discord section, where the check and **Set up Discord** stand. The mission page's notices stay those of what would stop a run. Verified by tests scripting a 404 for a deleted message, thread, mission channel, and standing channel, each recreated and redrawn, and a 403, a removed bot, and a deleted category each raising exactly one notification, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Bring The Documents Up To The Bridge
 
 Read `gurita-vscode/USAGE.md`, `BUILDING.md`, and the listing `README.md` against the extension as this mission leaves it and bring each to follow the change: `USAGE.md` describing the bridge whole, in its own words and pointing at no draft, `BUILDING.md` the tests against the scripted fakes of Discord's transport and the confirmed engine floor, the listing README what connecting a project needs, and the root `CLAUDE.md`'s `### gurita-vscode/` description the bridge and its lasting rules, compressed to stay within that file's 20,000 bytes. No extension release is made and `CHANGELOG.md` is left as it stands. Verified by a read of the three documents against the mission's completed tasks finding nothing of the bridge undescribed, and by `uv run pytest tests/test_knowledge_tree.py` passing.

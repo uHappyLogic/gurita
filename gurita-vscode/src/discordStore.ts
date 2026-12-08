@@ -32,7 +32,8 @@
 // removed so its **Capture principles** button is still resolved. A project is connected when its token is
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
-// again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it.
+// again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it, and
+// forgetting a thread found gone forgets it from its stage and the cards posted into it.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -702,6 +703,54 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
       }
     }
     return { ...state, missionChannels, missionMessages: kept, missionStages: stages, missionCards: cards };
+  });
+}
+
+/**
+ * Forgets the thread `threadId` of the mission at `mission`, found gone in Discord: the stage whose
+ * thread it was keeps no thread, and where it is the stage the timeline last announced, that
+ * announcement is forgotten too, and each question card posted into it is forgotten with it, so the
+ * next keeping makes the thread again beneath a line naming the stage and posts the cards anew.
+ */
+export function forgetThread(workspaceState: WorkspaceStorage, mission: string, threadId: string): Promise<BridgeState> {
+  return updateState(workspaceState, (state) => {
+    const stages: Record<string, MissionStages> = {};
+    for (const [each, held] of Object.entries(state.missionStages ?? {})) {
+      if (each !== mission) {
+        put(stages, each, held);
+        continue;
+      }
+      const threads: Partial<Record<WorkflowStep, string>> = {};
+      for (const [step, id] of Object.entries(held.threads) as [WorkflowStep, string][]) {
+        if (id !== threadId) {
+          threads[step] = id;
+        }
+      }
+      const kept = writtenStages({ ...held, threads });
+      if (held.stage !== undefined && held.threads[held.stage] === threadId) {
+        delete kept.stage;
+      }
+      if (holdsStages(kept)) {
+        put(stages, each, kept);
+      }
+    }
+    const cards: Record<string, Record<string, QuestionCard>> = {};
+    for (const [each, held] of Object.entries(state.missionCards ?? {})) {
+      if (each !== mission) {
+        put(cards, each, held);
+        continue;
+      }
+      const left: Record<string, QuestionCard> = {};
+      for (const [title, card] of Object.entries(held)) {
+        if (card.channel !== threadId) {
+          put(left, title, card);
+        }
+      }
+      if (Object.keys(left).length > 0) {
+        put(cards, each, left);
+      }
+    }
+    return { ...state, missionStages: stages, missionCards: cards };
   });
 }
 

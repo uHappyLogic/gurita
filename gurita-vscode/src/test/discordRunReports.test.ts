@@ -767,3 +767,58 @@ test('what a run posts of the sessions it left says each was left and the commit
     ].join('\n'),
   );
 });
+
+test("a chain's message deleted in Discord is posted anew where the run reports when its edit is answered 404, and edited under its new id from then on, nothing refused", async () => {
+  const discord = new FakeDiscord();
+  const seen: string[] = [];
+  const reports = reporter(discord, bridgeState(), seen);
+  const run = chain();
+  await reports.started(run);
+  const first = '8800000000000000001';
+  discord.refusals.set(`PATCH /channels/${DERIVE}/messages/${first}`, 404);
+  await reports.progressed(run, { line: 1, total: 2, skill: 'derive-tasks' });
+  const again = '8800000000000000002';
+  await reports.progressed(run, { line: 2, total: 2 });
+  assert.deepStrictEqual(discord.routes(), [
+    `POST /channels/${DERIVE}/messages`,
+    `PATCH /channels/${DERIVE}/messages/${first}`,
+    `POST /channels/${DERIVE}/messages`,
+    `PATCH /channels/${DERIVE}/messages/${again}`,
+  ]);
+  assert.strictEqual(discord.sent[2].body.content, runningText(run, { line: 1, total: 2, skill: 'derive-tasks' }), 'posted anew with what the edit was to show');
+  assert.deepStrictEqual(seen, ['keep'], 'nothing is refused');
+});
+
+test("a thread deleted in Discord that a run's post is answered 404 in is forgotten, the mission channels kept to make it again, and the post sent where the run reports then", async () => {
+  const discord = new FakeDiscord();
+  const stored = new Map<string, unknown>([[BRIDGE_KEY, bridgeState()]]);
+  const storage = {
+    get: <T>(key: string, fallback?: T) => (stored.has(key) ? stored.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (stored.set(key, value), Promise.resolve()),
+  };
+  const REMADE = '6600000000000000009';
+  const seen: string[] = [];
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request: discord.request }), workspaceState: storage as never }),
+    keep: async () => {
+      seen.push('keep');
+      const now = readBridgeState(stored.get(BRIDGE_KEY));
+      const stages = now.missionStages?.[MISSION];
+      if (stages !== undefined && stages.threads.derive === undefined) {
+        stored.set(BRIDGE_KEY, { ...now, missionStages: { [MISSION]: { ...stages, threads: { ...stages.threads, derive: REMADE } } } });
+      }
+    },
+    refused: (mission, text) => void seen.push(`refused ${mission}: ${text}`),
+  });
+  discord.refusals.set(`POST /channels/${DERIVE}/messages`, 404);
+  const run = chain();
+  await reports.started(run);
+  await reports.progressed(run, { line: 1, total: 2 });
+  assert.deepStrictEqual(discord.routes(), [
+    `POST /channels/${DERIVE}/messages`,
+    `POST /channels/${REMADE}/messages`,
+    `PATCH /channels/${REMADE}/messages/8800000000000000001`,
+  ]);
+  assert.deepStrictEqual(seen, ['keep', 'keep'], 'the channels are kept at the start and again to make the thread, nothing refused');
+  assert.strictEqual(readBridgeState(stored.get(BRIDGE_KEY)).missionStages?.[MISSION].threads.derive, REMADE, 'the gone thread is forgotten for the one made again');
+});

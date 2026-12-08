@@ -14,8 +14,19 @@
 // (`statusActions` in `pane.ts`), and each card's buttons (`cardButtons` in `discordCards.ts`), drawn
 // from what the question's card on the page draws (`cardActions` in `pane.ts`). Every time the running missions are posted afresh, a run's start,
 // which no re-read follows, its end, and a pause requested or withdrawn, keeps them too. A project not connected, its token, its server,
-// or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
-// Discord's refusal, a setup telling every one and a re-read only one not already told.
+// or its category's id missing, sends nothing, and neither does a read still pending or failed.
+//
+// What a refused post or edit shows gone between clicks is made again by the keeping and the
+// reports themselves (`discordFaults.ts` names where). What they cannot repair is a fault, a bot
+// removed from the server, a withdrawn permission, a deleted category, or a repair itself refused,
+// sorted from the refusals the keepings' request layers meet (`FaultWatch`) and those a run's report
+// meets, and each is shown in one error notification naming it, with the first refusal met of it,
+// whose **Open Discord settings** opens the Settings window at its Discord section, where the check
+// and **Set up Discord** stand (`openSettings` in `settingsWindow.ts`): once, until a keeping that
+// lands a request meets none of it, and again at every setup. A refusal sorted into a fault is told
+// by it alone. Each other refusal the keeping answers is shown in an error notification naming the
+// mission and Discord's refusal, a setup telling every one and a re-read only one not already told.
+// The mission page's notices stay those of what would stop a run: no fault is drawn on it.
 //
 // Each keeping also keeps the finishes (`discordFinished.ts`): where a mission whose channel is kept
 // is gone from the read and no run of it is going, the finished missions are read afresh from the
@@ -79,6 +90,8 @@ import { type FinishedRecord, finishedCaptureButtons } from './discordFinished';
 import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
 import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
+import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, faultMessage, faultsOf } from './discordFaults';
+import { DiscordRefusal, DiscordRest } from './discordRest';
 import { RunReports, endSessionButtons, readProgressLine } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
@@ -95,12 +108,53 @@ import {
   statusActions,
 } from './pane';
 import { type NoMissionEnd, type NoMissionRun, type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
+import { DISCORD_SECTION, openSettings } from './settingsWindow';
 
 /** The one keeper of the window's mission channels. */
 const keeper = new MissionChannelKeeper();
 
 /** The one keeper of the `new-mission` channel's standing message. */
 const newMissionKeeper = new NewMissionKeeper();
+
+/** The watch the request layer of every keeping of the window's channels is handed. */
+const keepingWatch = new FaultWatch();
+
+/** Which faults to tell, each once until a keeping meets none of it. */
+const faultTeller = new FaultTeller();
+
+/** The line of every refusal sorted into a fault, which is told by its fault alone and never as a channel's refusal. */
+const faultTexts = new Set<string>();
+
+/**
+ * Shows the fault `fault` in one error notification naming it, whose action opens the Settings
+ * window at its Discord section, where the check and **Set up Discord** stand.
+ */
+function tellFault(context: vscode.ExtensionContext, fault: Fault): void {
+  void Promise.resolve(vscode.window.showErrorMessage(faultMessage(fault), OPEN_DISCORD_SETTINGS)).then(
+    (picked) => {
+      if (picked === OPEN_DISCORD_SETTINGS) {
+        openSettings(context, DISCORD_SECTION);
+      }
+    },
+    () => undefined,
+  );
+}
+
+/**
+ * Sorts the refusals `refused` into their faults (`faultsOf` in `discordFaults.ts`), the server read
+ * under `token` where one asks for it, and tells each fault the teller says to tell, `landed` where
+ * a keeping that landed a request met them, which forgets the faults it met none of, and `atSetup` at
+ * **Set up Discord**, which tells every one again.
+ */
+async function tellFaults(context: vscode.ExtensionContext, token: string, refused: readonly DiscordRefusal[], landed: boolean, atSetup = false): Promise<void> {
+  const sorted = await faultsOf(refused, storedBridgeState(context.workspaceState), restFor(token));
+  for (const text of sorted.texts.keys()) {
+    faultTexts.add(text);
+  }
+  for (const fault of faultTeller.take(sorted.faults, landed, atSetup)) {
+    tellFault(context, fault);
+  }
+}
 
 /** The notification telling that the `new-mission` channel's message, or a run's end posted there, could not be kept, with Discord's refusal. */
 export function newMissionRefusedMessage(text: string): string {
@@ -125,8 +179,9 @@ export function channelRefusedMessage(mission: string, text: string): string {
 
 /**
  * Keeps the channels of the live missions the session's read lists while this project is
- * connected, `atSetup` for the keeping **Set up Discord** makes, telling each refusal to tell in an
- * error notification; resolves once the keeping ended.
+ * connected, `atSetup` for the keeping **Set up Discord** makes, under a request layer the keeping
+ * watch sees; then tells each fault its refusals show in one notification (`tellFaults`), and each
+ * other refusal to tell in an error notification; resolves once the keeping ended.
  */
 export async function keepMissionChannelsNow(context: vscode.ExtensionContext, atSetup = false): Promise<void> {
   const state = storedBridgeState(context.workspaceState);
@@ -156,9 +211,10 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
       cardButtons: missionCardButtons(context, each),
     };
   });
+  const rest = new DiscordRest({ token, watch: keepingWatch });
   const refused = await keeper.keep(
     {
-      rest: restFor(token),
+      rest,
       workspaceState: context.workspaceState,
       live: read.missions.map((each) => each.mission),
       faces,
@@ -166,16 +222,22 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
     },
     atSetup,
   );
-  for (const refusal of refused) {
-    void vscode.window.showErrorMessage(channelRefusedMessage(refusal.mission, refusal.text));
-  }
   const buttons = newMissionButtonsNow(context);
   const told = await newMissionKeeper.keep(
-    { rest: restFor(token), workspaceState: context.workspaceState, body: newMissionBody(buttons, bootstrapStands()) },
+    { rest, workspaceState: context.workspaceState, body: newMissionBody(buttons, bootstrapStands()) },
     atSetup,
   );
+  const drained = keepingWatch.drain();
+  await tellFaults(context, token, drained.refused, drained.landed, atSetup);
+  for (const refusal of refused) {
+    if (!faultTexts.has(refusal.text)) {
+      void vscode.window.showErrorMessage(channelRefusedMessage(refusal.mission, refusal.text));
+    }
+  }
   for (const text of told) {
-    void vscode.window.showErrorMessage(newMissionRefusedMessage(text));
+    if (!faultTexts.has(text)) {
+      void vscode.window.showErrorMessage(newMissionRefusedMessage(text));
+    }
   }
 }
 
@@ -296,8 +358,10 @@ export async function reportNoMissionEnd(context: vscode.ExtensionContext, run: 
   if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
     return;
   }
-  const refusal = await postNoMissionEnd(restFor(token), context.workspaceState, run);
-  if (refusal !== undefined) {
+  const watch = new FaultWatch();
+  const refusal = await postNoMissionEnd(new DiscordRest({ token, watch }), context.workspaceState, run);
+  await tellFaults(context, token, watch.drain().refused, false);
+  if (refusal !== undefined && !faultTexts.has(refusal)) {
     void vscode.window.showErrorMessage(newMissionRefusedMessage(refusal));
   }
 }
@@ -348,11 +412,7 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
       return { rest: restFor(token), workspaceState: context.workspaceState };
     },
     keep: () => keepMissionChannelsNow(context),
-    refused: (mission, text) => {
-      if (Object.prototype.hasOwnProperty.call(storedBridgeState(context.workspaceState).missionChannels, mission)) {
-        void vscode.window.showErrorMessage(channelRefusedMessage(mission, text));
-      }
-    },
+    refused: (mission, text, refusal) => void tellReportRefusal(context, mission, text, refusal),
     progress: (mission) => {
       const root = sessionRoot();
       return root === undefined ? Promise.resolve(undefined) : readProgressLine(root, context.asAbsolutePath('bundled/missions.py'), mission);
@@ -371,6 +431,28 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
     sessionLinked: (run, session, id) => void reports.sessionLinked(run, session, id),
     sessionLeft: (run, session, changed) => void reports.sessionLeft(run, session, changed),
   };
+}
+
+/**
+ * Tells a refusal a run's report met for the mission at `mission`: in the notification of its fault
+ * where it belongs to one, else, while the mission's channel is still kept, in an error notification
+ * naming the mission.
+ */
+async function tellReportRefusal(context: vscode.ExtensionContext, mission: string, text: string, refusal: DiscordRefusal | undefined): Promise<void> {
+  if (refusal !== undefined) {
+    let token: string | undefined;
+    try {
+      token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
+    } catch {
+      token = undefined;
+    }
+    if (token !== undefined) {
+      await tellFaults(context, token, [refusal], false);
+    }
+  }
+  if (!faultTexts.has(text) && Object.prototype.hasOwnProperty.call(storedBridgeState(context.workspaceState).missionChannels, mission)) {
+    void vscode.window.showErrorMessage(channelRefusedMessage(mission, text));
+  }
 }
 
 /**

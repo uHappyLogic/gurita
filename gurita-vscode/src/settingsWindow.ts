@@ -165,6 +165,11 @@
 // category, every reading of the window posting the check kept; the refresh command leaves it as
 // it stands.
 //
+// The window opens at its Discord section when a notification of a fault the bridge cannot repair
+// asks for it (`discordMissions.ts`): `openSettings` is given the section, or the Settings command
+// its name, and the page is posted `openSection`, with its first ready message where the window is
+// opened afresh, which expands the section and scrolls it into view as its anchor does.
+//
 // The Settings window open before a restart or a window reload comes back in the editor group and
 // tab position it held, through a `WebviewPanelSerializer` for its view type: its page saves one
 // fixed state naming the window, and a restored window is taken over as one opened afresh, drawn
@@ -268,6 +273,15 @@ export const SETTINGS_TITLE = 'Gurita Settings';
  * title-bar action: it opens the Settings window, or reveals it when it is already open.
  */
 export const SETTINGS_COMMAND = 'gurita.openSettings';
+
+/** The Discord section's name, which `openSettings` is given to open the window at it. */
+export const DISCORD_SECTION = 'discord';
+
+/** The sections the window can be opened at. */
+export type SettingsSection = typeof DISCORD_SECTION;
+
+/** The section the Settings window opening now is to be opened at, posted to its page with its first ready message. */
+let pendingSection: SettingsSection | undefined;
 
 /** A message the Settings window's page posts to the extension. */
 type SettingsPageMessage =
@@ -393,7 +407,8 @@ type SettingsMessage =
   | { type: 'runAssignments'; runs: RunAssignmentRead[] }
   | { type: 'variants'; variants: VariantsRead }
   | { type: 'discord'; discord: DiscordSettings }
-  | { type: 'discordCheck'; check: DiscordCheckShown };
+  | { type: 'discordCheck'; check: DiscordCheckShown }
+  | { type: 'openSection'; section: SettingsSection };
 
 /** The Settings window, while it is open. */
 let settingsPanel: vscode.WebviewPanel | undefined;
@@ -469,7 +484,7 @@ export function registerSettingsWindow(context: vscode.ExtensionContext): void {
   });
   context.subscriptions.push(
     { dispose: closeBridge },
-    vscode.commands.registerCommand(SETTINGS_COMMAND, () => openSettings(context)),
+    vscode.commands.registerCommand(SETTINGS_COMMAND, (section?: unknown) => openSettings(context, section === DISCORD_SECTION ? DISCORD_SECTION : undefined)),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreSettings(context, panel, state),
     }),
@@ -494,14 +509,20 @@ function restoreSettings(context: vscode.ExtensionContext, panel: vscode.Webview
 
 /**
  * Opens the Settings window in the editor area, or reveals it when it is already open, starting
- * the session's live read when nothing has started it yet, as every Gurita command does.
+ * the session's live read when nothing has started it yet, as every Gurita command does; given
+ * `section`, the window is opened at it, the section expanded and scrolled into view (a fault's
+ * notification opens it at its Discord section).
  */
-export function openSettings(context: vscode.ExtensionContext): void {
+export function openSettings(context: vscode.ExtensionContext, section?: SettingsSection): void {
   startLiveRead(context);
   if (settingsPanel !== undefined) {
     settingsPanel.reveal();
+    if (section !== undefined) {
+      void post(settingsPanel, { type: 'openSection', section });
+    }
     return;
   }
+  pendingSection = section;
   hookSettings(context, vscode.window.createWebviewPanel(SETTINGS_VIEW_TYPE, SETTINGS_TITLE, vscode.ViewColumn.Active, webviewOptions(context)));
 }
 
@@ -645,6 +666,10 @@ function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewP
   void post(target, { type: 'pluginRun', run: pluginRunGoing() ?? null });
   void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
+  if (pendingSection !== undefined) {
+    void post(target, { type: 'openSection', section: pendingSection });
+    pendingSection = undefined;
+  }
   if (harnessCheck === undefined) {
     void checkHarnesses(context);
     return;

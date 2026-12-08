@@ -29,6 +29,12 @@
 // Every request goes out through the bridge's request layer (`DiscordRest`), so the tests hand it
 // a fake request function with scripted replies; nothing in Discord is deleted, and a refusal is
 // never masked or retried beyond the 429s the request layer waits out.
+//
+// Between setups, a standing channel found gone, a post into it answered 404, is made again by
+// itself (`remakeStandingChannel`), as step 4 makes it: in the category kept, with the category's
+// overwrites read afresh by its id and passed verbatim, through the request layer's repair view, and
+// its new id kept in place of the gone one. The category is never made there: one Discord answers
+// is gone is a refusal answered, Set up Discord being what makes it afresh.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
@@ -38,6 +44,7 @@ import { rememberIds, storedBridgeState } from './discordStore';
 /** The standing channels' names, as the bridge gives them. */
 export const NEW_MISSION_CHANNEL = 'new-mission';
 export const FINISHED_MISSIONS_CHANNEL = 'finished-missions';
+export type StandingChannel = typeof NEW_MISSION_CHANNEL | typeof FINISHED_MISSIONS_CHANNEL;
 
 /** Discord's channel types the setup reads and creates. */
 export const TEXT_CHANNEL = 0;
@@ -332,4 +339,42 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     }
     throw error;
   }
+}
+
+/**
+ * Makes the standing channel `channelName` again in the project's category, found gone in Discord
+ * between setups, through the repair view of `rest`: the category read afresh by its kept id for its
+ * permission overwrites, passed verbatim, and the made channel's id kept in place of the gone one.
+ * Answers with its id, or with the refusal's line where Discord refused a step; nothing is made
+ * while no server or category is kept, and the category itself never.
+ */
+export async function remakeStandingChannel(
+  rest: DiscordRest,
+  workspaceState: WorkspaceStorage,
+  channelName: StandingChannel,
+): Promise<{ ok: true; id: string } | { ok: false; text?: string }> {
+  const { serverId, categoryId } = storedBridgeState(workspaceState);
+  if (serverId === undefined || categoryId === undefined) {
+    return { ok: false };
+  }
+  const repair = rest.forRepair();
+  const category = await repair.read(`/channels/${categoryId}`, "read the category's permission overwrites");
+  if (!category.ok) {
+    return { ok: false, text: category.refusal.text };
+  }
+  const overwrites = isRecord(category.data) && Array.isArray(category.data.permission_overwrites) ? category.data.permission_overwrites : [];
+  const created = await repair.post(
+    `/guilds/${serverId}/channels`,
+    { name: channelName, type: TEXT_CHANNEL, parent_id: categoryId, permission_overwrites: overwrites },
+    `create the ${channelName} channel again`,
+  );
+  if (!created.ok) {
+    return { ok: false, text: created.refusal.text };
+  }
+  const made = readChannel(created.data);
+  if (made === undefined) {
+    return { ok: false, text: `Discord gave no channel for the ${channelName} channel it created.` };
+  }
+  await rememberIds(workspaceState, channelName === NEW_MISSION_CHANNEL ? { newMissionChannelId: made.id } : { finishedMissionsChannelId: made.id });
+  return { ok: true, id: made.id };
 }

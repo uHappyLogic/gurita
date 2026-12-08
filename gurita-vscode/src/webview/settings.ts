@@ -150,7 +150,9 @@
 //
 // Beneath the window's heading a row of anchors, one per section named by its heading, in the
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
-// section when it is collapsed and scrolls it into view beneath the row. Every section can be
+// section when it is collapsed and scrolls it into view beneath the row. The extension opens a
+// section the same way when it posts `openSection`, as it does for the Discord section when a
+// notification of a Discord fault opens the window there. Every section can be
 // collapsed and expanded by its heading, its toggle marked expanded or not: a collapsed section
 // keeps its heading and the line saying what it holds and hides the rest. Every recipe under
 // Variants can be collapsed and expanded the same way by its own heading, a collapsed recipe
@@ -392,7 +394,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'runAssignments'; runs: RunAssignment[] }
     | { type: 'variants'; variants: VariantsRead }
     | { type: 'discord'; discord: DiscordSettings }
-    | { type: 'discordCheck'; check: DiscordCheck };
+    | { type: 'discordCheck'; check: DiscordCheck }
+    | { type: 'openSection'; section: string };
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
@@ -2004,11 +2007,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
       discordRead = message.discord;
     } else if (message.type === 'discordCheck') {
       discordCheck = message.check;
+    } else if (message.type === 'openSection') {
+      openSectionNamed(message.section);
+      return;
     } else {
       return;
     }
     draw();
   });
+
+  /**
+   * Opens the section of class `name` as a click on its anchor does: expanded where it was
+   * collapsed, saving that, and scrolled into view beneath the row of anchors; nothing for a name no
+   * section has.
+   */
+  function openSectionNamed(name: string): void {
+    if (typeof name !== 'string') {
+      return;
+    }
+    root.querySelector<HTMLElement>(`[data-focus="anchor-${name.replace(/[^a-z-]/g, '')}"]`)?.click();
+  }
 
   draw();
   saveState();

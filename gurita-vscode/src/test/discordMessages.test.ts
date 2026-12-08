@@ -353,7 +353,7 @@ test('a goal holding no break within the limit is cut hard, and an empty goal sa
   assert.deepStrictEqual(goalParts('  \n'), [`${GOAL_HEADING}\n\n${EMPTY_GOAL}`]);
 });
 
-test('a repeated Set up Discord restores a status message deleted in Discord, posting and pinning it anew, while a re-read between setups only tells the refusal', async () => {
+test('a status message deleted in Discord is posted and pinned anew by the next re-read, its new id kept and nothing told, and a repeated Set up Discord pins an unpinned goal again', async () => {
   const discord = new FakeDiscord();
   const workspaceState = await connectedStorage();
   const keeper = new MissionChannelKeeper();
@@ -364,32 +364,62 @@ test('a repeated Set up Discord restores a status message deleted in Discord, po
   discord.pins.get(channel)?.delete(kept?.goal[0] as string);
   discord.sent.length = 0;
 
-  const refusal = {
-    mission: BRIDGE.path,
-    text: `Discord refused to edit the status message of the mission ${BRIDGE.path}: 404 Unknown Message (10008).`,
-  };
-  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), [refusal], 'a re-read tells the refusal');
-  assert.deepStrictEqual(discord.routes(), [`PATCH /channels/${channel}/messages/${kept?.status}`], 'and posts nothing');
-  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), [], 'told once while it stands');
-
-  discord.sent.length = 0;
-  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)], true), []);
+  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), [], 'a re-read tells nothing');
   const restored = storedBridgeState(workspaceState).missionMessages?.[BRIDGE.path];
   assert.notStrictEqual(restored?.status, kept?.status, 'a new id is kept');
   assert.deepStrictEqual(restored?.goal, kept?.goal);
   assert.deepStrictEqual(discord.routes(), [
-    `PATCH /channels/${channel}/messages/${kept?.goal[0]}`,
-    `PUT /channels/${channel}/messages/pins/${kept?.goal[0]}`,
     `PATCH /channels/${channel}/messages/${kept?.status}`,
     `POST /channels/${channel}/messages`,
     `PUT /channels/${channel}/messages/pins/${restored?.status}`,
   ]);
-  assert.deepStrictEqual(discord.pinned(channel), discord.timeline(channel), 'the unpinned goal is pinned again and the restored status message pinned');
-  assert.match(discord.timeline(channel)[1], /Remaining tasks: 2/);
+  assert.match(discord.timeline(channel)[1], /Remaining tasks: 2/, 'the status message is drawn again from the read');
+  assert.ok(discord.pinned(channel).includes(discord.timeline(channel)[1]), 'and pinned');
 
+  discord.sent.length = 0;
+  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), []);
+  assert.deepStrictEqual(discord.routes(), [], 'the restored message is not posted twice');
+
+  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)], true), []);
+  assert.deepStrictEqual(discord.pinned(channel), discord.timeline(channel), 'a setup pins the unpinned goal again');
   discord.sent.length = 0;
   await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)], true);
   assert.ok(!discord.routes().some((route) => route.startsWith('POST')), 'a setup finding both messages standing posts nothing');
+});
+
+test("a mission's channel deleted in Discord is made again by the next re-read, with the category's overwrites, its goal and status message posted and pinned anew and their ids kept, nothing told", async () => {
+  const discord = new FakeDiscord();
+  const workspaceState = await connectedStorage();
+  const keeper = new MissionChannelKeeper();
+  await keepWith(keeper, discord, workspaceState, [face(GOAL, 3)]);
+  const gone = channelOf(workspaceState);
+  discord.messages.delete(gone);
+  discord.pins.delete(gone);
+  discord.sent.length = 0;
+
+  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), [], 'nothing is told');
+  const remade = channelOf(workspaceState);
+  assert.notStrictEqual(remade, gone, 'a new channel is kept');
+  const creation = discord.sent.find((each) => each.method === 'POST' && each.route === `/guilds/${SERVER}/channels`);
+  assert.deepStrictEqual(
+    [creation?.body.name, creation?.body.parent_id, creation?.body.permission_overwrites],
+    ['discord-bridge', CATEGORY, []],
+    "made in the category under the mission's name with the category's overwrites as read",
+  );
+  assert.ok(
+    discord.routes().indexOf(`GET /channels/${CATEGORY}`) < discord.routes().indexOf(`POST /guilds/${SERVER}/channels`),
+    'the overwrites are read afresh just before',
+  );
+  assert.strictEqual(discord.timeline(remade).length, 2);
+  assert.match(discord.timeline(remade)[0], /^\*\*Goal\*\*/);
+  assert.match(discord.timeline(remade)[1], /Remaining tasks: 2/, 'the status message drawn from the read');
+  assert.deepStrictEqual(discord.pinned(remade), discord.timeline(remade), 'both pinned');
+  const kept = storedBridgeState(workspaceState).missionMessages?.[BRIDGE.path];
+  assert.deepStrictEqual([kept?.goal, kept?.status], [[discord.messages.get(remade)?.[0].id], discord.messages.get(remade)?.[1].id]);
+
+  discord.sent.length = 0;
+  assert.deepStrictEqual(await keepWith(keeper, discord, workspaceState, [face(GOAL, 2)]), []);
+  assert.deepStrictEqual(discord.writes(), [], 'a later re-read makes nothing more');
 });
 
 test('a mission gone from the live read has its status message say it is not in the checked-out tree with no button, its goal left, and redrawn when it returns', async () => {

@@ -3060,6 +3060,22 @@ test('a sticky row of anchors beneath the heading leads to each of the seven sec
   assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'navigating posts nothing to the extension');
 });
 
+test("the extension's openSection opens the Discord section as its anchor does, expanding it where collapsed and scrolling it into view, and a name no section has changes nothing", () => {
+  const page = loadSettings();
+  page.send(VARIANTS);
+  toggleOf(sectionOf(page, 'discord').children[0] as FakeElement).click();
+  assert.strictEqual(sectionStates(page).discord, false);
+  const count = page.saved.length;
+  page.send({ type: 'openSection', section: 'discord' });
+  assert.strictEqual(sectionStates(page).discord, true, 'the collapsed section is opened');
+  assert.strictEqual(sectionOf(page, 'discord').scrolledTo, true, 'and scrolled into view');
+  assert.deepStrictEqual(page.saved.slice(count), [{ window: 'settings', sections: { discord: true }, recipes: {} }], 'the opening is saved');
+  const saved = page.saved.length;
+  page.send({ type: 'openSection', section: 'nowhere' });
+  assert.strictEqual(page.saved.length, saved, 'an unknown section opens nothing');
+  assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'opening posts nothing to the extension');
+});
+
 test('every section opens expanded and every recipe under Variants collapsed by default, a collapsed one keeping its heading and hiding the rest', () => {
   const page = loadSettings();
   page.send(CHECKED);

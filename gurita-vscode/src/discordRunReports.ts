@@ -100,6 +100,14 @@
 // users alone; every other post is posted silently (`silentBody` in `discordRest.ts`). A run's requests are sent one after another in the order its reports came,
 // so an edit never overtakes the post it edits; a refused post leaves the run with no message to
 // edit, its end still posted, and every refusal is handed to the link's `refused`.
+//
+// What a refusal shows gone is made again by itself, through the request layer's repair view: a
+// message an edit finds gone (404) is posted anew where the run reports, with what the edit was to
+// show, and edited under its new id from then on; a post finding where the run reports gone (404),
+// its thread or the mission's channel, has that place forgotten (`forgetThread`,
+// `forgetMissionChannel` in `discordStore.ts`) and the mission channels kept through the link, which
+// makes the channel and the thread of the stage the mission stands at again, and the post is sent
+// once more where the run reports then.
 
 import * as path from 'node:path';
 import type { WorkspaceStorage } from './assignmentStores';
@@ -107,9 +115,9 @@ import { readCompletedTasks } from './completedTasks';
 import { buttonRows } from './discordButtons';
 import { type RequestButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown, messageParts } from './discordMessages';
-import type { DiscordRest } from './discordRest';
+import type { DiscordRefusal, DiscordRest } from './discordRest';
 import { isStage } from './discordStages';
-import { type BridgeState, missionCards, missionStages, storedBridgeState } from './discordStore';
+import { type BridgeState, forgetMissionChannel, forgetThread, missionCards, missionStages, storedBridgeState } from './discordStore';
 import type { ChainProgress, ReopenedTask } from './lastRun';
 import type { ChainedPart, ReportedAssigned, ReportedAssignment, ReportedEnd, ReportedRun, ReportedSession, ReportedTask } from './runs';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
@@ -601,8 +609,8 @@ export interface ReportLink {
   connection(): Promise<{ rest: DiscordRest; workspaceState: WorkspaceStorage } | undefined>;
   /** Keeps the mission channels, so the thread of the stage a run's start reaches stands before its message is posted. */
   keep(): Promise<void>;
-  /** Tells that a request for the mission at `mission` was refused, with the refusal's line. */
-  refused(mission: string, text: string): void;
+  /** Tells that a request for the mission at `mission` was refused, with the refusal's line and the refusal itself. */
+  refused(mission: string, text: string, refusal?: DiscordRefusal): void;
   /** The Tasks pane's progress line of the mission at `mission` as it stands now (`progressLine`), undefined where it cannot be read; left out, a task run's messages carry none. */
   progress?(mission: string): Promise<string | undefined>;
 }
@@ -694,17 +702,15 @@ export class RunReports {
         held.progress = await this.progressOf(run);
         held.completed = 0;
       }
-      const posted = await connection.rest.post(
-        `/channels/${place.channel}/messages`,
+      const posted = await this.post(
+        connection.rest,
+        run,
+        held,
         reportBody(withProgress(runningText(run), held.progress), place.reply),
         `post the run ${run.recipe} of the mission ${run.mission}`,
       );
-      if (!posted.ok) {
-        this.link.refused(run.mission, posted.refusal.text);
-        return;
-      }
-      if (isRecord(posted.data) && typeof posted.data.id === 'string') {
-        held.message = posted.data.id;
+      if (posted.id !== undefined) {
+        held.message = posted.id;
       }
     });
   }
@@ -719,15 +725,18 @@ export class RunReports {
       if (connection === undefined) {
         return;
       }
-      const edited = await connection.rest.edit(
-        `/channels/${held.place.channel}/messages/${held.message}`,
+      const edited = await this.edit(
+        connection.rest,
+        run,
+        held,
+        held.message,
         { content: runningText(run, progress), allowed_mentions: { parse: [] } },
         `edit the message of the run ${run.recipe} of the mission ${run.mission}`,
       );
       if (!edited.ok) {
-        this.link.refused(run.mission, edited.refusal.text);
         return;
       }
+      held.message = edited.id;
       held.line = progress.line;
     });
   }
@@ -749,10 +758,10 @@ export class RunReports {
       const { rest, workspaceState } = connection;
       await this.endRun(rest, run, ending, held);
       if (held.left !== undefined && held.left.length > 0) {
-        await this.postParts(rest, run, held.place, sessionsLeftText(held.left), `post the sessions the run ${run.recipe} of the mission ${run.mission} left`);
+        await this.postParts(rest, run, held, sessionsLeftText(held.left), `post the sessions the run ${run.recipe} of the mission ${run.mission} left`);
       }
       if (ending.waits === true) {
-        await this.postStoppedWait(rest, run, held.place, storedBridgeState(workspaceState).actingUsers);
+        await this.postStoppedWait(rest, run, held, storedBridgeState(workspaceState).actingUsers);
       }
     });
   }
@@ -761,16 +770,15 @@ export class RunReports {
    * Posts, where `run` reported, that it stopped and its mission waits on you, every user of `users`
    * mentioned; nothing while the list names no one.
    */
-  private async postStoppedWait(rest: DiscordRest, run: ReportedRun, place: ReportPlace, users: readonly string[]): Promise<void> {
-    if (users.length === 0) {
+  private async postStoppedWait(rest: DiscordRest, run: ReportedRun, held: Held, users: readonly string[]): Promise<void> {
+    if (users.length === 0 || held.place === undefined) {
       return;
     }
-    await this.send(
+    await this.post(
       rest,
       run,
-      'post',
-      `/channels/${place.channel}/messages`,
-      { ...reportBody(stoppedWaitText(run, users), place.reply), allowed_mentions: { parse: [], users: [...users] } },
+      held,
+      { ...reportBody(stoppedWaitText(run, users), held.place.reply), allowed_mentions: { parse: [], users: [...users] } },
       `post that the run ${run.recipe} of the mission ${run.mission} stopped and waits on you`,
     );
   }
@@ -789,22 +797,12 @@ export class RunReports {
       await this.endChainedRun(rest, run, ending, held);
       return;
     }
-    const place = held.place as ReportPlace;
-    if (held.message !== undefined) {
-      const edited = await rest.edit(
-        `/channels/${place.channel}/messages/${held.message}`,
-        { content: endedText(run, ending), allowed_mentions: { parse: [] } },
-        `edit the message of the run ${run.recipe} of the mission ${run.mission}`,
-      );
-      if (!edited.ok) {
-        this.link.refused(run.mission, edited.refusal.text);
-      }
-    }
-    if (!(await this.postParts(rest, run, place, endReportText(ending), `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+    await this.editRun(rest, run, held, endedText(run, ending));
+    if (!(await this.postParts(rest, run, held, endReportText(ending), `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
       return;
     }
     if (ending.end.outcome === 'finished' && ending.derived !== undefined) {
-      await this.postParts(rest, run, place, derivedText(ending.derived), `post the tasks the run ${run.recipe} of the mission ${run.mission} derived`);
+      await this.postParts(rest, run, held, derivedText(ending.derived), `post the tasks the run ${run.recipe} of the mission ${run.mission} derived`);
     }
   }
 
@@ -828,11 +826,10 @@ export class RunReports {
       (held.sessions ??= new Map()).set(session, open);
       const taskMessage = session.task !== undefined && held.flying?.title === session.task ? held.flying.message : undefined;
       const replyTo = session.task === undefined ? held.place.reply : (taskMessage ?? held.message);
-      const posted = await this.send(
+      const posted = await this.post(
         connection.rest,
         run,
-        'post',
-        `/channels/${held.place.channel}/messages`,
+        held,
         {
           content: sessionText(session, users),
           allowed_mentions: { parse: [], users: [...users] },
@@ -858,15 +855,16 @@ export class RunReports {
       if (connection === undefined) {
         return;
       }
-      const edited = await this.send(
+      const edited = await this.edit(
         connection.rest,
         run,
-        'edit',
-        `/channels/${held.place.channel}/messages/${open.message}`,
+        held,
+        open.message,
         { content: sessionText(session, open.users, id), allowed_mentions: { parse: [], users: [...open.users] }, ...sessionComponents(run, session) },
         `edit the message of the session ${session.name} of the mission ${run.mission}`,
       );
       if (edited.ok) {
+        open.message = edited.id;
         open.id = id;
       }
     });
@@ -894,21 +892,21 @@ export class RunReports {
       if (connection === undefined) {
         return;
       }
-      await this.send(
+      await this.edit(
         connection.rest,
         run,
-        'edit',
-        `/channels/${held.place.channel}/messages/${open.message}`,
+        held,
+        open.message,
         { content: sessionLeftText(session), allowed_mentions: { parse: [] }, ...sessionComponents(run, session, true) },
         `edit the message of the session ${session.name} of the mission ${run.mission}`,
       );
     });
   }
 
-  /** Posts `text` where `place` says, continued in further messages where it passes one, telling a refusal; resolves with whether every part landed. */
-  private async postParts(rest: DiscordRest, run: ReportedRun, place: ReportPlace, text: string, what: string): Promise<boolean> {
+  /** Posts `text` where `held` reports, continued in further messages where it passes one, telling a refusal; resolves with whether every part landed. */
+  private async postParts(rest: DiscordRest, run: ReportedRun, held: Held, text: string, what: string): Promise<boolean> {
     for (const part of messageParts(text)) {
-      const posted = await this.send(rest, run, 'post', `/channels/${place.channel}/messages`, reportBody(part, place.reply), what);
+      const posted = await this.post(rest, run, held, reportBody(part, held.place?.reply), what);
       if (!posted.ok) {
         return false;
       }
@@ -921,15 +919,14 @@ export class RunReports {
    * assigned, or, where it has none, that posted, the rest of a text passing one message posted after it.
    */
   private async endAssignRun(rest: DiscordRest, run: ReportedRun, ending: ReportedEnd, held: Held): Promise<void> {
-    const place = held.place as ReportPlace;
     const [first, ...more] = messageParts(assignEndedText(run, ending));
     if (held.message !== undefined) {
       await this.editRun(rest, run, held, first);
-    } else if (!(await this.postParts(rest, run, place, first, `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+    } else if (!(await this.postParts(rest, run, held, first, `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
       return;
     }
     if (more.length > 0) {
-      await this.postParts(rest, run, place, more.join('\n'), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
+      await this.postParts(rest, run, held, more.join('\n'), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
     }
   }
 
@@ -973,7 +970,7 @@ export class RunReports {
     }
     await this.editRun(rest, run, held, chainedEndedText(run, ending, progress));
     const where = ending.part === 'tasks' ? stoppedWhere(ending, flying?.title, flyingCompleted) : undefined;
-    await this.postParts(rest, run, held.place as ReportPlace, chainedEndText(run, ending, held.completed ?? 0, where), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
+    await this.postParts(rest, run, held, chainedEndText(run, ending, held.completed ?? 0, where), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
   }
 
   /** The progress line of `run`'s mission as the link reads it now, undefined where it reads none. */
@@ -985,22 +982,84 @@ export class RunReports {
     }
   }
 
-  /** Sends one request of `run`'s, telling a refusal; resolves with whether it landed and, for a post, the message's id Discord gave. */
-  private async send(rest: DiscordRest, run: ReportedRun, kind: 'post' | 'edit', route: string, body: Record<string, unknown>, what: string): Promise<{ ok: boolean; id?: string }> {
-    const answered = kind === 'post' ? await rest.post(route, body, what) : await rest.edit(route, body, what);
-    if (!answered.ok) {
-      this.link.refused(run.mission, answered.refusal.text);
+  /**
+   * Posts `body` where `held` reports, telling a refusal; resolves with whether it landed and the
+   * message's id Discord gave. A post Discord answers 404 shows the place gone: it is repaired once
+   * (`repairPlace`) and `body` posted where the run reports then, through the repair view.
+   */
+  private async post(rest: DiscordRest, run: ReportedRun, held: Held, body: Record<string, unknown>, what: string, again = false): Promise<{ ok: boolean; id?: string }> {
+    if (held.place === undefined) {
       return { ok: false };
     }
-    return isRecord(answered.data) && typeof answered.data.id === 'string' ? { ok: true, id: answered.data.id } : { ok: true };
+    const posted = await rest.post(`/channels/${held.place.channel}/messages`, body, what);
+    if (posted.ok) {
+      return isRecord(posted.data) && typeof posted.data.id === 'string' ? { ok: true, id: posted.data.id } : { ok: true };
+    }
+    if (!again && posted.refusal.missing && (await this.repairPlace(run, held))) {
+      return this.post(rest.forRepair(), run, held, body, what, true);
+    }
+    this.link.refused(run.mission, posted.refusal.text, posted.refusal);
+    return { ok: false };
   }
 
-  /** Edits the task run's message to `content`, where it has one. */
+  /**
+   * Edits the message `message` where `held` reports to `body`, telling a refusal; resolves with
+   * whether it landed and the id the message has then. One Discord answers is gone (404) is posted
+   * anew where the run reports, through the repair view, and answers with its new id.
+   */
+  private async edit(rest: DiscordRest, run: ReportedRun, held: Held, message: string, body: Record<string, unknown>, what: string): Promise<{ ok: true; id: string } | { ok: false }> {
+    if (held.place === undefined) {
+      return { ok: false };
+    }
+    const edited = await rest.edit(`/channels/${held.place.channel}/messages/${message}`, body, what);
+    if (edited.ok) {
+      return { ok: true, id: message };
+    }
+    if (!edited.refusal.missing) {
+      this.link.refused(run.mission, edited.refusal.text, edited.refusal);
+      return { ok: false };
+    }
+    const posted = await this.post(rest.forRepair(), run, held, body, what);
+    return posted.ok && posted.id !== undefined ? { ok: true, id: posted.id } : { ok: false };
+  }
+
+  /**
+   * Repairs the place `held` reports in, found gone: a thread forgotten with the cards posted into it,
+   * the mission's channel forgotten with every id kept in it, then the mission channels kept, which
+   * makes again the channel and the thread of the stage the mission stands at, and the place read
+   * afresh. Resolves whether the run reports somewhere else now.
+   */
+  private async repairPlace(run: ReportedRun, held: Held): Promise<boolean> {
+    const connection = await this.link.connection();
+    if (connection === undefined || held.place === undefined) {
+      return false;
+    }
+    const { workspaceState } = connection;
+    const gone = held.place.channel;
+    const state = storedBridgeState(workspaceState);
+    if (Object.prototype.hasOwnProperty.call(state.missionChannels, run.mission) && state.missionChannels[run.mission] === gone) {
+      await forgetMissionChannel(workspaceState, run.mission);
+    } else {
+      await forgetThread(workspaceState, run.mission, gone);
+    }
+    await this.link.keep().catch(() => undefined);
+    const place = reportPlace(storedBridgeState(workspaceState), run);
+    if (place === undefined || place.channel === gone) {
+      return false;
+    }
+    held.place = place;
+    return true;
+  }
+
+  /** Edits the run's message to `content`, where it has one, keeping the id it has then. */
   private async editRun(rest: DiscordRest, run: ReportedRun, held: Held, content: string): Promise<void> {
     if (held.place === undefined || held.message === undefined) {
       return;
     }
-    await this.send(rest, run, 'edit', `/channels/${held.place.channel}/messages/${held.message}`, { content, allowed_mentions: { parse: [] } }, `edit the message of the run ${run.recipe} of the mission ${run.mission}`);
+    const edited = await this.edit(rest, run, held, held.message, { content, allowed_mentions: { parse: [] } }, `edit the message of the run ${run.recipe} of the mission ${run.mission}`);
+    if (edited.ok) {
+      held.message = edited.id;
+    }
   }
 
   /** Edits the message of the task `task` to its end at `ended`, completed or not, and counts it when completed. */
@@ -1011,14 +1070,17 @@ export class RunReports {
     if (held.place === undefined || task.message === undefined) {
       return;
     }
-    await this.send(
+    const edited = await this.edit(
       rest,
       run,
-      'edit',
-      `/channels/${held.place.channel}/messages/${task.message}`,
+      held,
+      task.message,
       { content: endedTaskText(task, ended, completed, task.reopened !== undefined), allowed_mentions: { parse: [] } },
       `edit the message of the task ${task.title} of the mission ${run.mission}`,
     );
+    if (edited.ok) {
+      task.message = edited.id;
+    }
   }
 
   /**
@@ -1058,11 +1120,10 @@ export class RunReports {
       }
       const flying: HeldTask = { ...task };
       held.flying = flying;
-      const posted = await this.send(
+      const posted = await this.post(
         rest,
         run,
-        'post',
-        `/channels/${held.place.channel}/messages`,
+        held,
         reportBody(flyingTaskText(task)),
         `post the task ${task.title} of the mission ${run.mission}`,
       );
@@ -1092,14 +1153,17 @@ export class RunReports {
       if (task !== undefined) {
         task.reopened = reopened.harness;
         if (task.message !== undefined) {
-          await this.send(
+          const edited = await this.edit(
             rest,
             run,
-            'edit',
-            `/channels/${held.place.channel}/messages/${task.message}`,
+            held,
+            task.message,
             { content: waitingTaskText(task), allowed_mentions: { parse: [] } },
             `edit the message of the task ${task.title} of the mission ${run.mission}`,
           );
+          if (edited.ok) {
+            task.message = edited.id;
+          }
         }
       }
       const users = storedBridgeState(workspaceState).actingUsers;
@@ -1110,9 +1174,8 @@ export class RunReports {
           allowed_mentions: { parse: [], users: [...users] },
           ...(replyTo === undefined ? {} : { message_reference: { message_id: replyTo, fail_if_not_exists: false } }),
         };
-        const posted = await rest.post(`/channels/${held.place.channel}/messages`, body, `post that the task ${reopened.title} of the mission ${run.mission} waits on you`);
+        const posted = await this.post(rest, run, held, body, `post that the task ${reopened.title} of the mission ${run.mission} waits on you`);
         if (!posted.ok) {
-          this.link.refused(run.mission, posted.refusal.text);
           return;
         }
       }
@@ -1129,11 +1192,10 @@ export class RunReports {
       if (connection === undefined) {
         return;
       }
-      await this.send(
+      await this.post(
         connection.rest,
         run,
-        'post',
-        `/channels/${held.place.channel}/messages`,
+        held,
         reportBody(requested ? PAUSE_LINES.requested : PAUSE_LINES.withdrawn),
         `post the pause of the run ${run.recipe} of the mission ${run.mission}`,
       );
@@ -1156,7 +1218,7 @@ export class RunReports {
     await this.editRun(rest, run, held, withProgress(endedText(run, ending), progress));
     const text = taskRunEndText(run, ending, held.completed ?? 0, stoppedWhere(ending, flying?.title, flyingCompleted));
     for (const part of messageParts(text)) {
-      const posted = await this.send(rest, run, 'post', `/channels/${(held.place as ReportPlace).channel}/messages`, reportBody(part), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
+      const posted = await this.post(rest, run, held, reportBody(part), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
       if (!posted.ok) {
         return;
       }
