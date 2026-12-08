@@ -2222,9 +2222,39 @@ run and The progress file under The runner):
   that task's session ended on, `Paused on request before` the task a pause stopped it ahead of, or
   `Stopped before` a task it could not start, such as one with no assignment.
 
-The chain of **Derive and complete tasks**, its task run, and an Auto-assign run are handed the
-progress file too, but post nothing into the threads. A project not connected starts every run
-exactly as it would without Discord.
+A **Derive tasks** run, or any chain whose recipe declares the Derive tasks step, reports as a chain
+does, in the Derive tasks thread, and once it finished it follows its end there with the task list it
+derived, by title and in order, as the mission's `TASKS_TODO.md` then holds it, such as
+`Derived tasks: 2`, `1. **Write the parser**`, and `2. **Ship it**`, or `Derived tasks: none, the
+task list holds no task.` A stopped one posts no list.
+
+An Auto-assign run started from its button, on the page or in Discord, reports in the Derive tasks
+thread, or in the mission's channel where that thread does not stand, as one message: posted as it
+starts, as a chain's, such as `Running **Auto-assign** · started 2 minutes ago`, and edited once, at
+its end, to `Finished` or `Stopped` with the time it took and what it assigned: `Auto-assign took 2
+of 3 tasks`, one line per task it took with the harness, model, and effort it gave it, such as
+`- **Write the parser** · Claude Code · opus · high`, and, under `Left as they were:`, each task it
+left with the reason; where its line or its result failed, `It took nothing:` and why, the reason
+left off each task where it only repeats that. Only an end passing one message is continued in a
+further one.
+
+**Derive and complete tasks** reports in the Derive tasks thread as one message under its own name
+throughout its chain, its Auto-assign step, and its task run. Posted as its chain starts, as a
+chain's, it is edited as the chain passes each line, then to `Auto-assign step` as that step starts,
+then to `task run` with the Tasks pane's progress line as its task run starts, and to the task in
+flight, such as `task run on **Ship it** · 1 of 2 done · 30s spent`, as the run reaches each task;
+no message of a task's own is posted, nor a pause's line. A task the run hands to you is posted as a
+reply to the run's message, mentioning every user under **Who may act**, as for **Complete tasks**.
+At its end, wherever it ends, the message is edited to `Finished` or `Stopped` with the time it took
+and the part it ended in, and one report is posted beneath it: what the run-end notification says,
+the task list its chain derived, once the chain finished, what its Auto-assign step assigned or the
+words saying it was skipped for want of a guideline, and then, ended in its task run, the tasks it
+completed with the run's time and where it stopped, as for **Complete tasks**; stopped in its chain,
+`Stopped in its chain: neither its Auto-assign step nor its task run started.`; or, its step having
+taken nothing, `Ended at its Auto-assign step: its task run did not start.`; and for a stopped run
+`Run ended on:` with the line it ended on.
+
+A project not connected starts every run exactly as it would without Discord.
 
 The `new-mission` channel holds what belongs to no mission. While the project is connected, one
 message of the extension's stands there, posted and pinned at the first **Set up Discord** or
@@ -3169,8 +3199,8 @@ the terminal alone shows otherwise: the line a stopped run ended on, the step a 
 and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord: the extension
 hands it, as `progress` in the end file's own directory and directly after `--end-file`, to every
 run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
-project is connected as the run starts, so a chain's lines and its end, and the task run's tasks
-handed to you, reach the mission's threads (see Discord under The Settings window), and to no run
+project is connected as the run starts, so a chain's lines and its end, those of **Derive and
+complete tasks** included, and the task run's tasks handed to you, reach the mission's threads (see Discord under The Settings window), and to no run
 of a project not connected and no run of no mission. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 

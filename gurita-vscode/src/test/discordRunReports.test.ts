@@ -3,11 +3,20 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import {
   ANSWERED_WORD,
+  ASSIGNED_WORDS,
   BY_RESUME_WORDS,
+  CHAINED_PART_WORDS,
+  DERIVED_WORDS,
   ENDED_ON_WORDS,
   PAUSE_LINES,
   RunReports,
+  assignEndedText,
+  assignedText,
   assignmentText,
+  chainedEndText,
+  chainedEndedText,
+  chainedRunningText,
+  derivedText,
   endReportText,
   endedTaskText,
   endedText,
@@ -474,4 +483,241 @@ test("the progress line is read from the mission's completed tasks and their tim
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** What an Auto-assign run that took two tasks and left one gave. */
+const ASSIGNED = {
+  taken: [
+    { title: 'Add The Parser', harness: 'claude', model: 'opus', effort: 'high' },
+    { title: 'Write The Docs', harness: 'codex', model: 'gpt-5', effort: 'medium' },
+  ],
+  left: [{ title: 'Ship It', reason: 'the guideline names no harness for a release' }],
+};
+
+test('the derived task list names each task by title, numbered in its order, and says so where the list holds none', () => {
+  assert.strictEqual(derivedText(['Add The Parser', 'Write *The* Docs']), `${DERIVED_WORDS.list} 2\n1. **Add The Parser**\n2. **Write \\*The\\* Docs**`);
+  assert.strictEqual(derivedText([]), DERIVED_WORDS.none);
+});
+
+test("what Auto-assign assigned names each task it took with its harness, model, and effort, each task it left with its reason, why it took nothing, or that it was skipped", () => {
+  assert.strictEqual(
+    assignedText(ASSIGNED),
+    [
+      `${ASSIGNED_WORDS.took} 2 of 3 tasks`,
+      '- **Add The Parser** · Claude Code · opus · high',
+      '- **Write The Docs** · Codex · gpt-5 · medium',
+      ASSIGNED_WORDS.left,
+      '- **Ship It**: the guideline names no harness for a release',
+    ].join('\n'),
+  );
+  const cause = 'its line failed: exit status 1';
+  assert.strictEqual(
+    assignedText({ taken: [], left: [{ title: 'Ship It', reason: cause }], failure: cause }),
+    `${ASSIGNED_WORDS.took} 0 of 1 task\n${ASSIGNED_WORDS.nothing} ${cause}\n${ASSIGNED_WORDS.left}\n- **Ship It**`,
+    'a reason only repeating why it took nothing is left out',
+  );
+  assert.strictEqual(
+    assignedText({ taken: [], left: [], skipped: 'The Auto-assign step was skipped because no task_assignment_guideline.md stands in the project root.' }),
+    'The Auto-assign step was skipped because no task\\_assignment\\_guideline.md stands in the project root.',
+  );
+  const run = chain({ recipe: 'Auto-assign', variant: undefined, assign: true });
+  assert.strictEqual(
+    assignEndedText(run, { end: { outcome: 'stopped' }, notice: 'Alpha: Auto-assign stopped.', ended: STARTED + 34, assigned: ASSIGNED }),
+    `Stopped **Auto-assign** · took 34s\n${assignedText(ASSIGNED)}`,
+  );
+  assert.strictEqual(assignEndedText(run, { end: { outcome: 'stopped' }, notice: 'Alpha: Auto-assign stopped.', ended: STARTED + 34 }), 'Stopped **Auto-assign** · took 34s', 'nothing told, nothing said');
+});
+
+test("Derive and complete tasks' message names its part past its chain, its task in flight and progress line in its task run, and its end the part it ended in; its one report says what each part it reached gave", () => {
+  const run = chain({ recipe: 'Derive and complete tasks', variant: 'default', chained: true });
+  const head = `Running **Derive and complete tasks** (default) · started <t:${STARTED}:R>`;
+  assert.strictEqual(chainedRunningText(run, 'assign'), `${head} · ${CHAINED_PART_WORDS.assignStep}`);
+  assert.strictEqual(chainedRunningText(run, 'tasks', undefined, '0 of 2 done'), `${head} · task run · 0 of 2 done`);
+  assert.strictEqual(chainedRunningText(run, 'tasks', 'Add The Parser', '1 of 2 done · 34s spent'), `${head} · task run on **Add The Parser** · 1 of 2 done · 34s spent`);
+
+  const titles = ['Add The Parser', 'Write The Docs', 'Ship It'];
+  const finished: ReportedEnd = {
+    end: { outcome: 'finished' },
+    notice: 'Alpha: Derive and complete tasks finished.',
+    ended: STARTED + 3723,
+    part: 'tasks',
+    derived: titles,
+    assigned: ASSIGNED,
+    taskRun: { paused: false, remaining: [] },
+  };
+  assert.strictEqual(chainedEndedText(run, finished, '3 of 3 done'), 'Finished **Derive and complete tasks** (default) · took 1h 2m 3s · 3 of 3 done');
+  assert.strictEqual(
+    chainedEndText(run, finished, 3, 'No task remains.'),
+    ['Alpha: Derive and complete tasks finished.', derivedText(titles), assignedText(ASSIGNED), 'Tasks completed: 3 · the run took 1h 2m 3s', 'No task remains.'].join('\n'),
+  );
+
+  const inChain: ReportedEnd = {
+    end: { outcome: 'stopped', line: 2, total: 2, skill: 'derive-tasks' },
+    notice: 'Alpha: Derive and complete tasks stopped at line 2 of 2 (derive-tasks).',
+    ended: STARTED + 60,
+    part: 'chain',
+    derived: [],
+    endedOn: '(the line printed nothing)',
+  };
+  assert.strictEqual(chainedEndedText(run, inChain), 'Stopped **Derive and complete tasks** (default) · took 1m 0s · line 2 of 2 (derive-tasks)');
+  assert.strictEqual(
+    chainedEndText(run, inChain, 0, undefined),
+    [inChain.notice, CHAINED_PART_WORDS.chainStopped, `${ENDED_ON_WORDS} (the line printed nothing)`].join('\n'),
+    'a stopped chain derived nothing to list',
+  );
+
+  const cause = 'its line failed: exit status 1';
+  const atAssign: ReportedEnd = {
+    end: { outcome: 'stopped' },
+    notice: 'Alpha: Derive and complete tasks stopped.',
+    ended: STARTED + 90,
+    part: 'assign',
+    derived: titles,
+    assigned: { taken: [], left: titles.map((title) => ({ title, reason: cause })), failure: cause },
+  };
+  assert.strictEqual(chainedEndedText(run, atAssign), `Stopped **Derive and complete tasks** (default) · took 1m 30s · ${CHAINED_PART_WORDS.assignStep}`);
+  assert.strictEqual(chainedEndText(run, atAssign, 0, undefined), [atAssign.notice, derivedText(titles), assignedText(atAssign.assigned as never), CHAINED_PART_WORDS.assignEnded].join('\n'));
+
+  const inTasks: ReportedEnd = {
+    end: { outcome: 'stopped' },
+    notice: 'Alpha: Derive and complete tasks stopped.',
+    ended: STARTED + 754,
+    part: 'tasks',
+    derived: titles,
+    assigned: ASSIGNED,
+    endedOn: 'Task session ended on: (no fixed line)',
+    taskRun: { paused: false, remaining: ['Write The Docs', 'Ship It'] },
+  };
+  assert.strictEqual(
+    chainedEndText(run, inTasks, 1, 'Stopped at **Write The Docs**.'),
+    [inTasks.notice, derivedText(titles), assignedText(ASSIGNED), 'Tasks completed: 1 · the run took 12m 34s', 'Stopped at **Write The Docs**.', `${ENDED_ON_WORDS} Task session ended on: (no fixed line)`].join('\n'),
+  );
+});
+
+test('a finished Derive tasks run follows its end in its thread with the derived task list, while a stopped one posts none', async () => {
+  const discord = new FakeDiscord();
+  const reports = reporter(discord);
+  const run = chain();
+  await reports.started(run);
+  await reports.ended(run, { end: { outcome: 'finished' }, notice: 'Alpha: Derive tasks finished.', answered: [], ended: STARTED + 754, derived: ['Add The Parser', 'Ship It'] });
+  assert.deepStrictEqual(discord.routes(), [
+    `POST /channels/${DERIVE}/messages`,
+    `PATCH /channels/${DERIVE}/messages/8800000000000000001`,
+    `POST /channels/${DERIVE}/messages`,
+    `POST /channels/${DERIVE}/messages`,
+  ]);
+  assert.strictEqual(discord.sent[2].body.content, 'Alpha: Derive tasks finished.');
+  assert.strictEqual(discord.sent[3].body.content, `${DERIVED_WORDS.list} 2\n1. **Add The Parser**\n2. **Ship It**`);
+  assert.deepStrictEqual(discord.sent[3].body.allowed_mentions, { parse: [] });
+
+  const stopped = new FakeDiscord();
+  const again = reporter(stopped);
+  const other = chain();
+  await again.started(other);
+  await again.ended(other, { end: { outcome: 'stopped', line: 2, total: 2, skill: 'derive-tasks' }, notice: 'Alpha: Derive tasks stopped.', ended: STARTED + 5, derived: [] });
+  assert.strictEqual(stopped.sent.length, 3, 'its message, its edit, and its end, no list');
+});
+
+test('an Auto-assign run reports in the Derive tasks thread as one message, edited at its end to what it took and left, continued only where it passes one message, and posted whole where its message was refused', async () => {
+  const discord = new FakeDiscord();
+  const seen: string[] = [];
+  const reports = reporter(discord, bridgeState(), seen);
+  const run = chain({ recipe: 'Auto-assign', variant: undefined, assign: true });
+  await reports.started(run);
+  await reports.ended(run, { end: { outcome: 'stopped' }, notice: 'Alpha: Auto-assign stopped.', ended: STARTED + 34, assigned: ASSIGNED });
+  assert.deepStrictEqual(discord.routes(), [`POST /channels/${DERIVE}/messages`, `PATCH /channels/${DERIVE}/messages/8800000000000000001`]);
+  assert.strictEqual(discord.sent[0].body.content, `Running **Auto-assign** · started <t:${STARTED}:R>`);
+  assert.strictEqual(discord.sent[1].body.content, `Stopped **Auto-assign** · took 34s\n${assignedText(ASSIGNED)}`);
+  assert.deepStrictEqual(seen, ['keep']);
+
+  const long = new FakeDiscord();
+  const many = reporter(long);
+  const taken = Array.from({ length: 60 }, (_, index) => ({ title: `A task with a long enough title, number ${index + 1}`, harness: 'claude', model: 'opus', effort: 'high' }));
+  await many.started(run);
+  await many.ended(run, { end: { outcome: 'finished' }, notice: 'Alpha: Auto-assign finished.', ended: STARTED + 34, assigned: { taken, left: [] } });
+  assert.deepStrictEqual(long.routes().slice(0, 2), [`POST /channels/${DERIVE}/messages`, `PATCH /channels/${DERIVE}/messages/8800000000000000001`]);
+  assert.ok(long.sent.length > 2 && long.routes().slice(2).every((route) => route === `POST /channels/${DERIVE}/messages`), 'the rest continued in further messages');
+  assert.ok(long.sent.every((each) => [...(each.body.content as string)].length <= 2000));
+  assert.ok((long.sent.slice(1).map((each) => each.body.content as string).join('\n')).includes('number 60**'), 'every task named');
+
+  const refused = new FakeDiscord();
+  refused.refusals.set(`POST /channels/${DERIVE}/messages`, 403);
+  const told: string[] = [];
+  const blocked = reporter(refused, bridgeState(), told);
+  await blocked.started(run);
+  refused.refusals.clear();
+  await blocked.ended(run, { end: { outcome: 'stopped' }, notice: 'Alpha: Auto-assign stopped.', ended: STARTED + 34, assigned: ASSIGNED });
+  assert.deepStrictEqual(refused.routes(), [`POST /channels/${DERIVE}/messages`, `POST /channels/${DERIVE}/messages`]);
+  assert.strictEqual(refused.sent[1].body.content, `Stopped **Auto-assign** · took 34s\n${assignedText(ASSIGNED)}`);
+  assert.strictEqual(told.filter((each) => each.startsWith('refused')).length, 1);
+});
+
+test('Derive and complete tasks reports in the Derive tasks thread as one message under its own name through its chain, its Auto-assign step, and its task run, posting only the hand-over of a task and its one end report', async () => {
+  const discord = new FakeDiscord();
+  const stored = bridgeState();
+  let progress = '0 of 2 done';
+  const workspaceState = new Map<string, unknown>([[BRIDGE_KEY, stored]]);
+  const storage = {
+    get: <T>(key: string, fallback?: T) => (workspaceState.has(key) ? workspaceState.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (workspaceState.set(key, value), Promise.resolve()),
+  };
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request: discord.request }), workspaceState: storage as never }),
+    keep: () => Promise.resolve(),
+    refused: (_mission, text) => assert.fail(text),
+    progress: () => Promise.resolve(progress),
+  });
+  const run = chain({ recipe: 'Derive and complete tasks', variant: 'default', chained: true });
+  const head = `Running **Derive and complete tasks** (default) · started <t:${STARTED}:R>`;
+  await reports.started(run);
+  await reports.progressed(run, { line: 2, total: 2, skill: 'derive-tasks' });
+  await reports.partStarted(run, 'assign');
+  await reports.partStarted(run, 'tasks');
+  await reports.taskStarted(run, { title: 'Add The Parser', started: STARTED + 100, assignment: { harness: 'claude', model: 'opus', effort: 'high', source: 'auto-assign' } });
+  await reports.taskReopened(run, { title: 'Add The Parser', harness: 'claude' });
+  await reports.pauseChanged(run, true);
+  progress = '1 of 2 done · 2m 0s spent';
+  await reports.taskStarted(run, { title: 'Ship It', started: STARTED + 220 });
+  progress = '2 of 2 done · 3m 0s spent';
+  await reports.ended(run, {
+    end: { outcome: 'finished' },
+    notice: 'Alpha: Derive and complete tasks finished.',
+    ended: STARTED + 300,
+    part: 'tasks',
+    derived: ['Add The Parser', 'Ship It'],
+    assigned: { taken: [ASSIGNED.taken[0]], left: [{ title: 'Ship It', reason: 'no harness fits' }] },
+    taskRun: { paused: true, remaining: [] },
+  });
+  const message = '8800000000000000001';
+  assert.deepStrictEqual(discord.routes(), [
+    `POST /channels/${DERIVE}/messages`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `POST /channels/${DERIVE}/messages`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `PATCH /channels/${DERIVE}/messages/${message}`,
+    `POST /channels/${DERIVE}/messages`,
+  ]);
+  assert.deepStrictEqual(discord.sent.map((each) => each.body.content), [
+    head,
+    `${head} · line 2 of 2 (derive-tasks)`,
+    `${head} · Auto-assign step`,
+    `${head} · task run · 0 of 2 done`,
+    `${head} · task run on **Add The Parser** · 0 of 2 done`,
+    '<@3300000000000000003> **Add The Parser** stopped and waits on you: its session was reopened for you.',
+    `${head} · task run on **Ship It** · 1 of 2 done · 2m 0s spent`,
+    'Finished **Derive and complete tasks** (default) · took 5m 0s · 2 of 2 done · 3m 0s spent',
+    [
+      'Alpha: Derive and complete tasks finished.',
+      `${DERIVED_WORDS.list} 2\n1. **Add The Parser**\n2. **Ship It**`,
+      `${ASSIGNED_WORDS.took} 1 of 2 tasks\n- **Add The Parser** · Claude Code · opus · high\n${ASSIGNED_WORDS.left}\n- **Ship It**: no harness fits`,
+      'Tasks completed: 2 · the run took 5m 0s',
+      'No task remains.',
+    ].join('\n'),
+  ]);
+  assert.strictEqual(discord.sent[5].body.message_reference.message_id, message, "the hand-over replies to the run's message");
+  assert.deepStrictEqual(discord.sent[5].body.allowed_mentions, { parse: [], users: ['3300000000000000003'] });
+  assert.ok(discord.sent.filter((_, index) => index !== 5).every((each) => JSON.stringify(each.body.allowed_mentions) === '{"parse":[]}'));
 });

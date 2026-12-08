@@ -59,7 +59,8 @@ function takeEndFile(args: readonly string[]): { args: string[]; endFile?: strin
   assert.ok(path.basename(path.dirname(file)).startsWith('gurita-end-'), `${file} stands in a directory of its own`);
   assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
   assert.strictEqual(fs.existsSync(file), false, 'the run has not ended as it starts');
-  return { args: [...args.slice(0, at), ...args.slice(at + 2)], endFile: file };
+  const progress = args[at + 2] === '--progress-file' ? 2 : 0;
+  return { args: [...args.slice(0, at), ...args.slice(at + 2 + progress)], endFile: file };
 }
 
 const created: StubTerminal[] = [];
@@ -5060,6 +5061,128 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
       "nothing is written into the project's tree",
     );
   } finally {
+    workspaceState.delete(SAVED_PICKS_KEY);
+    workspaceState.delete(KEPT_RESULTS_KEY);
+    process.env.HOME = home;
+  }
+});
+
+test("on a connected project Derive and complete tasks is reported as one run, its report carried from its chain to its Auto-assign step and its task run, its end told once with the tasks the chain derived and what the step gave, skipped or taken in part", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const told: string[] = [];
+  runs.registerRuns(context, {
+    started: () => {},
+    ended: () => pane.refreshMissions(context),
+    stage: pane.recipeStage,
+    report: {
+      connected: () => true,
+      started: (run) => void told.push(`started ${run.recipe} ${JSON.stringify({ stage: run.stage, chained: run.chained })}`),
+      progressed: () => undefined,
+      ended: (run, ending) =>
+        void told.push(`ended ${run.recipe} ${JSON.stringify({ part: ending.part, derived: ending.derived, assigned: ending.assigned, taskRun: ending.taskRun !== undefined })}`),
+      partStarted: (run, part) => void told.push(`part ${run.recipe} ${part}`),
+    },
+  });
+  try {
+    const root = project(PREPARE_MISSION);
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${PREPARE_MISSION}`);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    const shipped = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', shipped);
+    packaged.set('bundled/assign_prompt.md', path.join(__dirname, '..', '..', 'assign_prompt.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    workspaceState.clear();
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    const titles = Object.keys(AUTO_BRIEFS);
+    const close = (terminal: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    const next = async (count: number): Promise<StubTerminal> => {
+      for (let attempt = 0; attempt < 400 && created.length === count; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.strictEqual(created.length, count + 1, 'one further runner is started');
+      return created[count];
+    };
+    const toldCount = async (count: number, why: string): Promise<void> => {
+      for (let attempt = 0; attempt < 400 && told.length < count; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.strictEqual(told.length, count, why);
+    };
+    const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const click = async (): Promise<{ chain: StubTerminal; file: string }> => {
+      git(root, 'reset', '-q', '--hard', base);
+      await pageAfter({ type: 'refresh' }, PREPARE_MISSION);
+      const before = created.length;
+      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+      const chain = created[before];
+      writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
+      return { chain, file: chain.args[4] };
+    };
+
+    // No guideline stands: the step is skipped, and the task run carries the chain's report, its end told with the skip.
+    let count = created.length;
+    let { chain, file } = await click();
+    assert.deepStrictEqual(told, [`started Derive and complete tasks {"stage":"derive","chained":true}`], 'told once, as its chain starts, in the Derive tasks step');
+    fs.writeFileSync(file, '');
+    let loop = await next(count + 1);
+    assert.deepStrictEqual(told.slice(1), ['part Derive and complete tasks tasks'], 'its task run starts under the same report');
+    close(chain);
+    close(loop);
+    await toldCount(3, 'its end is told once, at its task run');
+    assert.strictEqual(
+      told[2],
+      `ended Derive and complete tasks ${JSON.stringify({ part: 'tasks', derived: titles, assigned: { taken: [], left: [], total: 3, skipped: AUTO_ASSIGN_SKIPPED }, taskRun: true })}`,
+    );
+
+    // The guideline stands and the step takes one task, leaving two: the report passes through the step to the task run.
+    told.length = 0;
+    git(root, 'reset', '-q', '--hard', base);
+    fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
+    git(root, 'add', '.');
+    git(root, 'commit', '-q', '-m', 'Add the task assignment guideline');
+    const guided = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    git(root, 'reset', '-q', '--hard', guided);
+    await pageAfter({ type: 'refresh' }, PREPARE_MISSION);
+    count = created.length;
+    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+    chain = created[count];
+    file = chain.args[4];
+    writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
+    fs.writeFileSync(file, '');
+    const assign = await next(count + 1);
+    assert.deepStrictEqual(told.slice(1), ['part Derive and complete tasks assign'], 'its Auto-assign step starts under the same report');
+    const left: [string, string][] = [
+      ['Write The Docs', 'the print holds no entry for it'],
+      ['Ship It', 'the print holds no entry for it'],
+    ];
+    fs.writeFileSync(assign.args[assign.args.length - 1], assignResult([['Parse The Input', 'claude', 'opus', 'xhigh']], left));
+    loop = await next(count + 2);
+    assert.deepStrictEqual(told.slice(2), ['part Derive and complete tasks tasks']);
+    close(chain);
+    close(assign);
+    close(loop);
+    await toldCount(4, 'its end is told once, at its task run');
+    assert.strictEqual(
+      told[3],
+      `ended Derive and complete tasks ${JSON.stringify({
+        part: 'tasks',
+        derived: titles,
+        assigned: { taken: [{ title: 'Parse The Input', harness: 'claude', model: 'opus', effort: 'xhigh' }], left: left.map(([title, reason]) => ({ title, reason })), total: 3 },
+        taskRun: true,
+      })}`,
+    );
+  } finally {
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     workspaceState.delete(SAVED_PICKS_KEY);
     workspaceState.delete(KEPT_RESULTS_KEY);
     process.env.HOME = home;

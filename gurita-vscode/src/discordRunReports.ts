@@ -49,6 +49,28 @@
 //   took, and where it stopped: no task remaining, at the task it stopped at with the line it ended
 //   on, before the task a pause stopped it at, or before the task it stopped ahead of.
 //
+// A chain declaring the Derive tasks step, `Derive tasks`, follows its end, once it finished, with the
+// derived task list by title, as its mission's `TASKS_TODO.md` then holds it (`ReportedEnd.derived`),
+// posted where it reports.
+//
+// An Auto-assign run started on its own (`ReportedRun.assign`) reports in the Derive tasks thread,
+// where it stands, as one message: posted as it starts, as a chain's is, and edited at its end to
+// say how it ended and what it assigned, each task it took with the harness, model, and effort it
+// gave it, and each task it left with the reason, or why it took nothing, continued in further
+// messages only where it passes one.
+//
+// `Derive and complete tasks` (`ReportedRun.chained`) reports in the thread of the step its recipe
+// declares, the Derive tasks thread, as one message under its own name throughout its chain, its
+// Auto-assign step, and its task run: posted as its chain starts, edited as the chain passes each
+// line, as its Auto-assign step starts, as its task run starts and reaches each task, with the
+// Tasks pane's progress line, and once at its end, saying the part it ended in. Then one report is
+// posted at that end: what the run-end notification says, the derived task list once its chain
+// finished, what its Auto-assign step assigned or why it was skipped, the tasks its task run
+// completed with the run's time and where it stopped, or the part it stopped in, and the line it
+// ended on. A task its task run hands to the person is posted as a reply to the run's message,
+// mentioning every listed user, as the task run of **Complete tasks** posts it; no other message is
+// posted while it goes, a pause included.
+//
 // Every post and edit allows no mention but the reply handing a task to the person, which mentions
 // the listed users alone. A run's requests are sent one after another in the order its reports came,
 // so an edit never overtakes the post it edits; a refused post leaves the run with no message to
@@ -62,7 +84,7 @@ import type { DiscordRest } from './discordRest';
 import { isStage } from './discordStages';
 import { type BridgeState, missionCards, missionStages, storedBridgeState } from './discordStore';
 import type { ChainProgress, ReopenedTask } from './lastRun';
-import type { ReportedAssignment, ReportedEnd, ReportedRun, ReportedTask } from './runs';
+import type { ChainedPart, ReportedAssigned, ReportedAssignment, ReportedEnd, ReportedRun, ReportedTask } from './runs';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The word a running chain's message opens with, as the status area's headline says it. */
@@ -91,6 +113,21 @@ export const PAUSE_LINES = {
 
 /** The words opening the end report's line of what the task run completed. */
 export const TASKS_COMPLETED_WORDS = 'Tasks completed:';
+
+/** The words opening the derived task list posted after a Derive tasks run, and what it says when the list holds no task. */
+export const DERIVED_WORDS = { list: 'Derived tasks:', none: 'Derived tasks: none, the task list holds no task.' } as const;
+
+/** The words opening the lines of what an Auto-assign run assigned. */
+export const ASSIGNED_WORDS = { took: 'Auto-assign took', nothing: 'It took nothing:', left: 'Left as they were:' } as const;
+
+/** What the report of `Derive and complete tasks` says of the part it ended in, before its task run. */
+export const CHAINED_PART_WORDS = {
+  assignStep: 'Auto-assign step',
+  taskRun: 'task run',
+  chainFinished: 'Ended after its chain: neither its Auto-assign step nor its task run started.',
+  chainStopped: 'Stopped in its chain: neither its Auto-assign step nor its task run started.',
+  assignEnded: 'Ended at its Auto-assign step: its task run did not start.',
+} as const;
 
 /** The name each harness a task runs under is shown by, as the page's assignment line shows it. */
 export const HARNESS_NAMES: Readonly<Record<string, string>> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
@@ -314,6 +351,109 @@ export function taskRunEndText(run: Pick<ReportedRun, 'started'>, ending: Report
   return lines.join('\n');
 }
 
+/**
+ * The derived task list, the titles `titles` its `TASKS_TODO.md` holds, in order: `Derived tasks: 3`
+ * and one numbered line per title, in bold, or, for a list holding none, that it holds no task.
+ */
+export function derivedText(titles: readonly string[]): string {
+  if (titles.length === 0) {
+    return DERIVED_WORDS.none;
+  }
+  return [`${DERIVED_WORDS.list} ${titles.length}`, ...titles.map((title, index) => `${index + 1}. **${escapeMarkdown(title)}**`)].join('\n');
+}
+
+/**
+ * What an Auto-assign run gave, `assigned`: the words saying it was skipped, where it was, and
+ * otherwise how many of the tasks it took, why it took nothing where its line or its result failed,
+ * each task it took with the harness, model, and effort it gave it, and each task it left with the
+ * reason, a reason that only repeats why it took nothing left out.
+ */
+export function assignedText(assigned: ReportedAssigned): string {
+  if (assigned.skipped !== undefined) {
+    return escapeMarkdown(assigned.skipped);
+  }
+  const total = assigned.taken.length + assigned.left.length;
+  const lines = [`${ASSIGNED_WORDS.took} ${assigned.taken.length} of ${total} ${total === 1 ? 'task' : 'tasks'}`];
+  if (assigned.failure !== undefined) {
+    lines.push(`${ASSIGNED_WORDS.nothing} ${escapeMarkdown(assigned.failure)}`);
+  }
+  for (const task of assigned.taken) {
+    const harness = HARNESS_NAMES[task.harness] ?? task.harness;
+    lines.push(`- **${escapeMarkdown(task.title)}** · ${[harness, task.model, task.effort].map((each) => escapeMarkdown(each)).join(' · ')}`);
+  }
+  if (assigned.left.length > 0) {
+    lines.push(ASSIGNED_WORDS.left);
+    for (const task of assigned.left) {
+      lines.push(`- **${escapeMarkdown(task.title)}**${task.reason === assigned.failure ? '' : `: ${escapeMarkdown(task.reason)}`}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** The message of an Auto-assign run once it ended as `ending` says: `Finished` or `Stopped`, the duration it took, and what it assigned, where that was told. */
+export function assignEndedText(run: Pick<ReportedRun, 'recipe' | 'variant' | 'started'>, ending: ReportedEnd): string {
+  const ended = endedText(run, ending);
+  return ending.assigned === undefined ? ended : `${ended}\n${assignedText(ending.assigned)}`;
+}
+
+/**
+ * The message of `Derive and complete tasks` while it goes past its chain, in its part `part`: its
+ * running message, then its Auto-assign step, or its task run with the task in flight `flying`,
+ * where one is, and the progress line `progress`, where one was read.
+ */
+export function chainedRunningText(run: Pick<ReportedRun, 'recipe' | 'variant' | 'started'>, part: Exclude<ChainedPart, 'chain'>, flying?: string, progress?: string): string {
+  if (part === 'assign') {
+    return `${runningText(run)} · ${CHAINED_PART_WORDS.assignStep}`;
+  }
+  const on = flying === undefined ? '' : ` on **${escapeMarkdown(flying)}**`;
+  return withProgress(`${runningText(run)} · ${CHAINED_PART_WORDS.taskRun}${on}`, progress);
+}
+
+/**
+ * The message of `Derive and complete tasks` once it ended as `ending` says: as a chain's, the line a
+ * chain stopped on included, then, ended at its Auto-assign step, that step, and, ended in its task
+ * run, the progress line `progress`, where one was read.
+ */
+export function chainedEndedText(run: Pick<ReportedRun, 'recipe' | 'variant' | 'started'>, ending: ReportedEnd, progress?: string): string {
+  const ended = endedText(run, ending);
+  if (ending.part === 'assign') {
+    return `${ended} · ${CHAINED_PART_WORDS.assignStep}`;
+  }
+  return ending.part === 'tasks' ? withProgress(ended, progress) : ended;
+}
+
+/**
+ * The one report posted at the end of `Derive and complete tasks`, ended as `ending` says, `completed`
+ * tasks completed by its task run: the run-end notification's words; the derived task list once its
+ * chain finished; what its Auto-assign step assigned, or that it was skipped; then, ended in its task
+ * run, the tasks completed with the run's time and where it stopped (`where`), or else the part it
+ * ended in; and, for a stopped run, the line it ended on.
+ */
+export function chainedEndText(run: Pick<ReportedRun, 'started'>, ending: ReportedEnd, completed: number, where: string | undefined): string {
+  const lines = [escapeMarkdown(ending.notice)];
+  const chainFinished = ending.part !== undefined && ending.part !== 'chain' ? true : ending.end.outcome === 'finished';
+  if (chainFinished && ending.derived !== undefined) {
+    lines.push(derivedText(ending.derived));
+  }
+  if (ending.assigned !== undefined && ending.part !== 'chain') {
+    lines.push(assignedText(ending.assigned));
+  }
+  if (ending.part === 'tasks') {
+    lines.push(`${TASKS_COMPLETED_WORDS} ${completed} · the run took ${shownDuration(ending.ended - run.started)}`);
+    if (where !== undefined) {
+      lines.push(where);
+    }
+  } else if (ending.part === 'assign') {
+    lines.push(CHAINED_PART_WORDS.assignEnded);
+  } else {
+    lines.push(ending.end.outcome === 'finished' ? CHAINED_PART_WORDS.chainFinished : CHAINED_PART_WORDS.chainStopped);
+  }
+  if (ending.end.outcome === 'stopped' && ending.endedOn !== undefined) {
+    lines.push(`${ENDED_ON_WORDS} ${escapeMarkdown(ending.endedOn)}`);
+  }
+  return lines.join('\n');
+}
+
 /** What the reports reach Discord through. */
 export interface ReportLink {
   /** The request layer under the bot's token and the store, read afresh, or undefined while the project is not connected. */
@@ -353,10 +493,12 @@ interface HeldTask extends ReportedTask {
 /**
  * What the reports hold of one run while it goes: the end of its queue of requests, where it
  * reports, its message, and the line it was last drawn on; for a task run, too, the progress line
- * its message was last drawn with, its task in flight, and how many tasks it completed.
+ * its message was last drawn with, its task in flight, and how many tasks it completed; and for
+ * `Derive and complete tasks`, the part it is in past its chain.
  */
 interface Held {
   queue: Promise<void>;
+  part?: Exclude<ChainedPart, 'chain'>;
   place?: ReportPlace;
   message?: string;
   line?: number;
@@ -454,6 +596,14 @@ export class RunReports {
         await this.endTaskRun(rest, run, ending, held);
         return;
       }
+      if (run.assign === true) {
+        await this.endAssignRun(rest, run, ending, held);
+        return;
+      }
+      if (run.chained === true) {
+        await this.endChainedRun(rest, run, ending, held);
+        return;
+      }
       if (held.message !== undefined) {
         const edited = await rest.edit(
           `/channels/${held.place.channel}/messages/${held.message}`,
@@ -464,18 +614,84 @@ export class RunReports {
           this.link.refused(run.mission, edited.refusal.text);
         }
       }
-      for (const part of messageParts(endReportText(ending))) {
-        const posted = await rest.post(
-          `/channels/${held.place.channel}/messages`,
-          reportBody(part, held.place.reply),
-          `post the end of the run ${run.recipe} of the mission ${run.mission}`,
-        );
-        if (!posted.ok) {
-          this.link.refused(run.mission, posted.refusal.text);
-          return;
-        }
+      if (!(await this.postParts(rest, run, held.place, endReportText(ending), `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+        return;
+      }
+      if (ending.end.outcome === 'finished' && ending.derived !== undefined) {
+        await this.postParts(rest, run, held.place, derivedText(ending.derived), `post the tasks the run ${run.recipe} of the mission ${run.mission} derived`);
       }
     });
+  }
+
+  /** Posts `text` where `place` says, continued in further messages where it passes one, telling a refusal; resolves with whether every part landed. */
+  private async postParts(rest: DiscordRest, run: ReportedRun, place: ReportPlace, text: string, what: string): Promise<boolean> {
+    for (const part of messageParts(text)) {
+      const posted = await this.send(rest, run, 'post', `/channels/${place.channel}/messages`, reportBody(part, place.reply), what);
+      if (!posted.ok) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Ends the Auto-assign run `run` as `ending` says: its message edited to its end and what it
+   * assigned, or, where it has none, that posted, the rest of a text passing one message posted after it.
+   */
+  private async endAssignRun(rest: DiscordRest, run: ReportedRun, ending: ReportedEnd, held: Held): Promise<void> {
+    const place = held.place as ReportPlace;
+    const [first, ...more] = messageParts(assignEndedText(run, ending));
+    if (held.message !== undefined) {
+      await this.editRun(rest, run, held, first);
+    } else if (!(await this.postParts(rest, run, place, first, `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+      return;
+    }
+    if (more.length > 0) {
+      await this.postParts(rest, run, place, more.join('\n'), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
+    }
+  }
+
+  /**
+   * Tells that `Derive and complete tasks`, `run`, started its part `part`: its message is edited to
+   * that part, for its task run with the progress line as it stands.
+   */
+  partStarted(run: ReportedRun, part: Exclude<ChainedPart, 'chain'>): Promise<void> {
+    return this.queue(run, async (held) => {
+      if (held.place === undefined) {
+        return;
+      }
+      const connection = await this.link.connection();
+      if (connection === undefined) {
+        return;
+      }
+      held.part = part;
+      if (part === 'tasks') {
+        held.completed = 0;
+        held.progress = await this.progressOf(run);
+      }
+      await this.editRun(connection.rest, run, held, chainedRunningText(run, part, undefined, held.progress));
+    });
+  }
+
+  /**
+   * Ends `Derive and complete tasks`, `run`, as `ending` says: ended in its task run, its task in
+   * flight counted where it completed; its message edited to its end; and its one report posted.
+   */
+  private async endChainedRun(rest: DiscordRest, run: ReportedRun, ending: ReportedEnd, held: Held): Promise<void> {
+    const flying = held.flying;
+    let flyingCompleted = false;
+    let progress: string | undefined;
+    if (ending.part === 'tasks') {
+      if (flying !== undefined) {
+        const remaining = ending.taskRun?.remaining;
+        flyingCompleted = ending.end.outcome === 'finished' || (remaining !== undefined ? !remaining.includes(flying.title) : ending.endedOn === undefined);
+        await this.endTask(rest, run, held, flying, ending.ended, flyingCompleted);
+      }
+      progress = await this.progressOf(run);
+    }
+    await this.editRun(rest, run, held, chainedEndedText(run, ending, progress));
+    const where = ending.part === 'tasks' ? stoppedWhere(ending, flying?.title, flyingCompleted) : undefined;
+    await this.postParts(rest, run, held.place as ReportPlace, chainedEndText(run, ending, held.completed ?? 0, where), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
   }
 
   /** The progress line of `run`'s mission as the link reads it now, undefined where it reads none. */
@@ -526,7 +742,9 @@ export class RunReports {
   /**
    * Tells that the task run `run` reached the task `task`: the task in flight before it, where it is
    * another, is edited to completed at the moment `task` was reached and the run's message to the
-   * progress line where it changed, then `task`'s own message is posted.
+   * progress line where it changed, then `task`'s own message is posted. For `Derive and complete
+   * tasks` the task before it is only counted, and the run's message is edited to `task` and the
+   * progress line, no message of its own posted.
    */
   taskStarted(run: ReportedRun, task: ReportedTask): Promise<void> {
     return this.queue(run, async (held) => {
@@ -539,6 +757,15 @@ export class RunReports {
       }
       const { rest } = connection;
       const before = held.flying;
+      if (run.chained === true) {
+        if (before !== undefined) {
+          await this.endTask(rest, run, held, before, task.started, true);
+        }
+        held.flying = { ...task };
+        held.progress = await this.progressOf(run);
+        await this.editRun(rest, run, held, chainedRunningText(run, 'tasks', task.title, held.progress));
+        return;
+      }
       if (before !== undefined) {
         await this.endTask(rest, run, held, before, task.started, true);
         const progress = await this.progressOf(run);
@@ -566,7 +793,8 @@ export class RunReports {
   /**
    * Tells that the task run `run` reopened the session of the task `reopened` for the person: the
    * task's message is edited to say it waits on you, and a reply to it is posted saying so, every
-   * listed user mentioned.
+   * listed user mentioned; for `Derive and complete tasks`, whose tasks hold no message, the reply is
+   * to the run's message.
    */
   taskReopened(run: ReportedRun, reopened: ReopenedTask): Promise<void> {
     return this.queue(run, async (held) => {
@@ -593,11 +821,12 @@ export class RunReports {
         }
       }
       const users = storedBridgeState(workspaceState).actingUsers;
+      const replyTo = task?.message ?? (run.chained === true ? held.message : undefined);
       for (const part of messageParts(handedTaskText(reopened, users))) {
         const body: Record<string, unknown> = {
           content: part,
           allowed_mentions: { parse: [], users: [...users] },
-          ...(task?.message === undefined ? {} : { message_reference: { message_id: task.message, fail_if_not_exists: false } }),
+          ...(replyTo === undefined ? {} : { message_reference: { message_id: replyTo, fail_if_not_exists: false } }),
         };
         const posted = await rest.post(`/channels/${held.place.channel}/messages`, body, `post that the task ${reopened.title} of the mission ${run.mission} waits on you`);
         if (!posted.ok) {
@@ -608,10 +837,10 @@ export class RunReports {
     });
   }
 
-  /** Tells that a pause of the task run `run` was requested, `requested` true, or withdrawn: one line posted where it reports. */
+  /** Tells that a pause of the task run `run` was requested, `requested` true, or withdrawn: one line posted where it reports, but for `Derive and complete tasks`, which posts none. */
   pauseChanged(run: ReportedRun, requested: boolean): Promise<void> {
     return this.queue(run, async (held) => {
-      if (held.place === undefined) {
+      if (held.place === undefined || run.chained === true) {
         return;
       }
       const connection = await this.link.connection();

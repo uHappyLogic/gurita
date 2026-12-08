@@ -146,7 +146,12 @@ const context = {
 
 const events: string[] = [];
 /** The steps the recipes the stage listener knows declare, by name; any other declares none. */
-const STAGES: Record<string, import('../workflow').WorkflowStep> = { 'Review requirements': 'first-review', 'Complete tasks': 'execute' };
+const STAGES: Record<string, import('../workflow').WorkflowStep> = {
+  'Review requirements': 'first-review',
+  'Derive tasks': 'derive',
+  'Derive and complete tasks': 'derive',
+  'Complete tasks': 'execute',
+};
 /**
  * The git the stubbed history reads: the HEAD it names as a run starts, undefined, as for every test
  * not about a run's report, reading as git not read, and the questions each read of the answers
@@ -199,6 +204,7 @@ runs.registerRuns(context, {
       reporting.to === undefined ? void reporting.told.push(`reopened ${run.recipe} ${JSON.stringify(reopened)}`) : reporting.to.taskReopened?.(run, reopened),
     pauseChanged: (run, requested) =>
       reporting.to === undefined ? void reporting.told.push(`pause ${run.recipe} ${requested}`) : reporting.to.pauseChanged?.(run, requested),
+    partStarted: (run, part) => (reporting.to === undefined ? void reporting.told.push(`part ${run.recipe} ${part}`) : reporting.to.partStarted?.(run, part)),
   },
   noMissionEnd: {
     connected: () => {
@@ -1498,17 +1504,31 @@ test("a connected project's chain is reported as it starts, as each line its pro
     await until(() => reporting.told.length === 2, 'reported at the close');
     assert.match(reporting.told[1], /^ended ask-in-mission-context \{"end":\{"outcome":"stopped"\},"notice":"Reported: ask-in-mission-context stopped\.","answered":\[\],"ended":"now"\}$/);
 
-    // Derive and complete tasks' chain, its task run, and Auto-assign are handed the file but not reported here.
+    // Derive and complete tasks is one run whose report its task run carries on, told once at the end it reaches.
     reporting.told.length = 0;
     runs.startChainThen(context, '/project', finishedMission, 'Derive and complete tasks', ['echo derive'], { path: finishedMission }, () => undefined);
     const derive = created[created.length - 1];
+    const chained = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
+    assert.deepStrictEqual(chained, { mission: finishedMission, title: 'Reported', recipe: 'Derive and complete tasks', started: chained.started, stage: 'derive', chained: true });
     runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission], derive as never);
-    close(created[created.length - 1]);
+    assert.deepStrictEqual(reporting.told.slice(1), ['part Derive and complete tasks tasks']);
     close(derive);
-    runs.startAssignRun(context, '/project', finishedMission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
-    close(created[created.length - 1]);
     await pollsPass();
-    assert.strictEqual(reporting.told.length, 0);
+    assert.strictEqual(reporting.told.length, 2, "the chain's close ends nothing, its report carried on");
+    close(created[created.length - 1]);
+    await until(() => reporting.told.length === 3, 'its end is told at its task run');
+    assert.match(reporting.told[2], /^ended Derive and complete tasks .*"taskRun":\{"paused":false,"remaining":\[\]\},"derived":\[\],"part":"tasks"\}$/, 'its end told with the part it ended in and the tasks its chain left');
+
+    // An Auto-assign run started on its own is reported in the Derive tasks step, its end carrying what it gave once noted.
+    reporting.told.length = 0;
+    const assignRun = runs.startAssignRun(context, '/project', finishedMission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined) as unknown as StubTerminal;
+    const assigning = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
+    assert.deepStrictEqual(assigning, { mission: finishedMission, title: 'Reported', recipe: 'Auto-assign', started: assigning.started, stage: 'derive', assign: true });
+    runs.reportAssigned(assignRun as never, { taken: [], left: [{ title: 'Ship It', reason: 'no harness fits' }] });
+    close(assignRun);
+    await until(() => reporting.told.length === 2, 'its end is told at its close');
+    assert.match(reporting.told[1], /^ended Auto-assign .*"assigned":\{"taken":\[\],"left":\[\{"title":"Ship It","reason":"no harness fits"\}\]\}\}$/);
+    reporting.told.length = 0;
 
     // The task run of Complete tasks is reported, as a task run, in the step its recipe declares.
     runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission]);
@@ -1851,3 +1871,308 @@ test("a connected task run driven through scripted session, progress, and end fi
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("on a connected project the Derive tasks thread holds a Derive tasks run followed by the tasks it derived, an Auto-assign run as one message edited at its end to what it took and left, and Derive and complete tasks as one message under its own name with one report at its end, finished and stopped at each of its three parts", async () => {
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const { RunReports, assignedText, derivedText } = require('../discordRunReports') as typeof import('../discordRunReports');
+  const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
+  const { BRIDGE_KEY } = require('../discordStore') as typeof import('../discordStore');
+  const mission = 'lib/mission_derived/';
+  const DERIVE = '6600000000000000003';
+  const EXECUTE = '6600000000000000005';
+  const USERS = ['3300000000000000003'];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-derive-run-'));
+  fs.mkdirSync(path.join(root, mission), { recursive: true });
+  const list = (...titles: string[]): void =>
+    fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), `# TASKS TODO\n\n${titles.map((title) => `## ${title}\n\nA brief.\n\n---\n\n`).join('')}`);
+  const store = new Map<string, unknown>([
+    [
+      BRIDGE_KEY,
+      {
+        serverId: '2200000000000000002',
+        categoryName: 'Gurita',
+        actingUsers: USERS,
+        categoryId: '4400000000000000004',
+        missionChannels: { [mission]: '5500000000000000005' },
+        missionStages: { [mission]: { stage: 'execute', threads: { derive: DERIVE, execute: EXECUTE } } },
+      },
+    ],
+  ]);
+  const workspaceState = {
+    get: <T>(key: string, fallback?: T) => (store.has(key) ? store.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
+  };
+  const derivedContext = { ...context, workspaceState } as unknown as import('vscode').ExtensionContext;
+  const sent: { route: string; content: string; mentions: unknown; reply?: string; id?: string }[] = [];
+  let next = 8800000000000000000n;
+  const request = async (url: string, init: { method: string; body?: string }) => {
+    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown; message_reference?: { message_id: string } };
+    const route = `${init.method} ${url.slice('https://discord.com/api/v10'.length)}`;
+    next += 1n;
+    sent.push({
+      route,
+      content: body.content,
+      mentions: body.allowed_mentions,
+      ...(body.message_reference === undefined ? {} : { reply: body.message_reference.message_id }),
+      ...(init.method === 'POST' ? { id: String(next) } : {}),
+    });
+    return { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ id: String(next) })) };
+  };
+  let progress = '0 of 2 done';
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request }), workspaceState }),
+    keep: () => Promise.resolve(),
+    refused: (_mission, text) => assert.fail(text),
+    progress: () => Promise.resolve(progress),
+  });
+  const TITLES = ['Add The Parser', 'Ship It'];
+  const TOOK_SOME = { taken: [{ title: 'Add The Parser', harness: 'claude', model: 'opus', effort: 'high' }], left: [{ title: 'Ship It', reason: 'no harness fits a release' }] };
+  const failure = 'the assigning line exited with status 1';
+  const TOOK_NOTHING = { taken: [], left: TITLES.map((title) => ({ title, reason: failure })), failure };
+  /** Every request sent into a thread other than the Derive tasks thread, which none is. */
+  const elsewhere = (): string[] => sent.map((each) => each.route).filter((route) => !route.includes(`/channels/${DERIVE}/`));
+  /**
+   * Starts Derive and complete tasks as the page does: its chain, and once the chain's finished file
+   * stands, Auto-assign following it, whose result, once it stands, is noted for the report as the
+   * page notes it and leads to the task run following it where `assigned` took a task.
+   */
+  const startDeriveAndComplete = (assigned: import('../runs').ReportedAssigned): { chain: StubTerminal; assign: () => StubTerminal | undefined; result: string } => {
+    const result = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-runs-result-')), 'result');
+    let assign: StubTerminal | undefined;
+    runs.startChainThen(derivedContext, root, mission, 'Derive and complete tasks', ['echo answer', 'echo derive'], { path: mission }, (chain) => {
+      assign = runs.startAssignRun(
+        derivedContext,
+        root,
+        mission,
+        'Auto-assign',
+        ['assign', '--line', 'x'],
+        () => fs.existsSync(result),
+        () => {
+          runs.reportAssigned(assign as never, assigned);
+          if (assigned.taken.length > 0) {
+            runs.startTaskRun(derivedContext, root, mission, 'Complete tasks', ['loop', '--mission', mission, '--task', 'Add The Parser', 'claude', 'opus', 'high', 'auto-assign'], assign as never);
+          }
+        },
+        chain,
+      ) as unknown as StubTerminal;
+    }, 'default');
+    return { chain: created[created.length - 1], assign: () => assign, result };
+  };
+  /** Runs Derive and complete tasks' chain to its finish, the tasks derived, and returns its Auto-assign run once it started. */
+  const finishChain = async (chain: StubTerminal, assign: () => StubTerminal | undefined): Promise<StubTerminal> => {
+    writeProgress(chain, 2, 2, 'derive-tasks');
+    await until(() => sent.length === 2, 'edited at its second line');
+    list(...TITLES);
+    fs.writeFileSync(finishedFileOf(chain), '');
+    signal(chain);
+    await until(() => assign() !== undefined && sent.length === 3, 'its Auto-assign step starts, the message edited to it');
+    return assign() as StubTerminal;
+  };
+  try {
+    reporting.connected = true;
+    reporting.to = {
+      started: (run) => void reports.started(run),
+      progressed: (run, at) => void reports.progressed(run, at),
+      ended: (run, ending) => void reports.ended(run, ending),
+      taskStarted: (run, task) => void reports.taskStarted(run, task),
+      taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
+      pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
+      partStarted: (run, part) => void reports.partStarted(run, part),
+    };
+    useEditor({ [mission]: 'Derived' });
+    useHistory('abc1234', []);
+
+    // A Derive tasks run, followed in its thread by the tasks it derived.
+    list();
+    await runs.startAction(derivedContext, root, mission, 'Derive tasks', ['echo answer', 'echo derive'], { path: mission }, undefined, 'default');
+    const derive = created[created.length - 1];
+    const deriveStarted = runs.runNotes().find((note) => note.mission === mission)?.started as number;
+    await until(() => sent.length === 1, 'posted as it starts');
+    writeProgress(derive, 2, 2, 'derive-tasks');
+    await until(() => sent.length === 2, 'edited at its second line');
+    list(...TITLES);
+    signalEnd(derive, { outcome: 'finished', ended_on: null } as never);
+    await until(() => sent.length === 5, 'edited at its end, its end posted, then the tasks it derived');
+    assert.deepStrictEqual(sent.map((each) => each.route), [
+      `POST /channels/${DERIVE}/messages`,
+      `PATCH /channels/${DERIVE}/messages/${sent[0].id}`,
+      `PATCH /channels/${DERIVE}/messages/${sent[0].id}`,
+      `POST /channels/${DERIVE}/messages`,
+      `POST /channels/${DERIVE}/messages`,
+    ]);
+    assert.strictEqual(sent[0].content, `Running **Derive tasks** (default) · started <t:${deriveStarted}:R>`);
+    assert.strictEqual(sent[3].content, 'Derived: Derive tasks finished.');
+    assert.strictEqual(sent[4].content, 'Derived tasks: 2\n1. **Add The Parser**\n2. **Ship It**');
+    assert.strictEqual(sent[4].content, derivedText(TITLES));
+    close(derive);
+
+    // An Auto-assign run that took one task and left the other: one message, edited at its end.
+    sent.length = 0;
+    const result = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-runs-result-')), 'result');
+    let assigning: StubTerminal | undefined;
+    assigning = runs.startAssignRun(derivedContext, root, mission, 'Auto-assign', ['assign', '--line', 'x'], () => fs.existsSync(result), () => {
+      runs.reportAssigned(assigning as never, TOOK_SOME);
+    }) as unknown as StubTerminal;
+    const assignStarted = runs.runNotes().find((note) => note.mission === mission)?.started as number;
+    await until(() => sent.length === 1, 'posted as it starts');
+    fs.writeFileSync(result, '{}');
+    signalEnd(assigning, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => sent.length === 2, 'edited at its end');
+    await pollsPass();
+    assert.deepStrictEqual(sent.map((each) => each.route), [`POST /channels/${DERIVE}/messages`, `PATCH /channels/${DERIVE}/messages/${sent[0].id}`], 'one message, in the Derive tasks thread');
+    assert.strictEqual(sent[0].content, `Running **Auto-assign** · started <t:${assignStarted}:R>`);
+    assert.match(sent[1].content, /^Stopped \*\*Auto-assign\*\* · took \d+s\n/);
+    assert.strictEqual(
+      sent[1].content.slice(sent[1].content.indexOf('\n') + 1),
+      'Auto-assign took 1 of 2 tasks\n- **Add The Parser** · Claude Code · opus · high\nLeft as they were:\n- **Ship It**: no harness fits a release',
+    );
+    assert.strictEqual(sent[1].content.slice(sent[1].content.indexOf('\n') + 1), assignedText(TOOK_SOME));
+    close(assigning);
+
+    // Derive and complete tasks, finished: one message through its chain, its Auto-assign step, and its task run, then one report.
+    sent.length = 0;
+    list();
+    progress = '0 of 2 done';
+    let run = startDeriveAndComplete(TOOK_SOME);
+    const started = runs.runNotes().find((note) => note.mission === mission)?.started as number;
+    const head = `Running **Derive and complete tasks** (default) · started <t:${started}:R>`;
+    await until(() => sent.length === 1, 'posted as its chain starts');
+    let assign = await finishChain(run.chain, run.assign);
+    fs.writeFileSync(run.result, '{}');
+    signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => sent.length === 4, 'the message edited to its task run');
+    const tasks = created[created.length - 1];
+    const now = Math.floor(Date.now() / 1000);
+    writeSessions(tasks, [{ title: 'Add The Parser', harness: 'claude', started: now - 30 }]);
+    await until(() => sent.length === 5, 'the message edited to the task in flight');
+    list('Ship It');
+    progress = '1 of 2 done · 30s spent';
+    writeSessions(tasks, [
+      { title: 'Add The Parser', harness: 'claude', started: now - 30 },
+      { title: 'Ship It', harness: 'claude', started: now },
+    ]);
+    await until(() => sent.length === 6, 'the message edited to the next task');
+    list();
+    progress = '2 of 2 done · 31s spent';
+    signalEnd(tasks, { outcome: 'finished', ended_on: null } as never);
+    await until(() => sent.length === 8, 'edited at its end, then its one report posted');
+    await pollsPass();
+    const message = sent[0].id as string;
+    assert.deepStrictEqual(sent.map((each) => each.route), [
+      `POST /channels/${DERIVE}/messages`,
+      ...Array.from({ length: 6 }, () => `PATCH /channels/${DERIVE}/messages/${message}`),
+      `POST /channels/${DERIVE}/messages`,
+    ], 'one message, edited throughout, and one report, all in the Derive tasks thread');
+    assert.deepStrictEqual(sent.slice(0, 6).map((each) => each.content), [
+      head,
+      `${head} · line 2 of 2 (derive-tasks)`,
+      `${head} · Auto-assign step`,
+      `${head} · task run · 0 of 2 done`,
+      `${head} · task run on **Add The Parser** · 0 of 2 done`,
+      `${head} · task run on **Ship It** · 1 of 2 done · 30s spent`,
+    ]);
+    assert.match(sent[6].content, /^Finished \*\*Derive and complete tasks\*\* \(default\) · took \d+s · 2 of 2 done · 31s spent$/);
+    assert.match(
+      sent[7].content,
+      new RegExp(
+        `^Derived: Derive and complete tasks finished\\.\\n${escapeRegExp(derivedText(TITLES))}\\n${escapeRegExp(assignedText(TOOK_SOME))}\\nTasks completed: 2 · the run took \\d+s\\nNo task remains\\.$`,
+      ),
+    );
+    assert.ok(sent.every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'), 'no post or edit mentions anyone');
+    assert.deepStrictEqual(elsewhere(), []);
+    for (const terminal of [run.chain, assign, tasks]) {
+      close(terminal);
+    }
+    await pollsPass();
+    assert.strictEqual(sent.length, 8, 'the closes report nothing more');
+
+    // Stopped in its chain: its message names the line it stopped on, and its report that neither later part started.
+    sent.length = 0;
+    list();
+    run = startDeriveAndComplete(TOOK_SOME);
+    await until(() => sent.length === 1, 'posted');
+    writeProgress(run.chain, 1, 2, 'answer-all-open-questions-with-recommendation');
+    await until(() => sent.length === 2, 'edited at its first line');
+    signalEnd(run.chain, { outcome: 'stopped', line: 1, total: 2, skill: 'answer-all-open-questions-with-recommendation', ended_on: '(the line printed nothing)' } as never);
+    await until(() => sent.length === 4, 'edited at its end, then its one report posted');
+    await pollsPass();
+    assert.strictEqual(run.assign(), undefined, 'no Auto-assign step starts');
+    assert.match(sent[2].content, /^Stopped \*\*Derive and complete tasks\*\* \(default\) · took \d+s · line 1 of 2 \(answer-all-open-questions-with-recommendation\)$/);
+    assert.strictEqual(
+      sent[3].content,
+      'Derived: Derive and complete tasks stopped at line 1 of 2 (answer-all-open-questions-with-recommendation).\nStopped in its chain: neither its Auto-assign step nor its task run started.\nRun ended on: (the line printed nothing)',
+    );
+    assert.deepStrictEqual(elsewhere(), []);
+    close(run.chain);
+
+    // Stopped at its Auto-assign step, which took nothing: no task run starts, and its report says what the step gave.
+    sent.length = 0;
+    list();
+    run = startDeriveAndComplete(TOOK_NOTHING);
+    await until(() => sent.length === 1, 'posted');
+    assign = await finishChain(run.chain, run.assign);
+    fs.writeFileSync(run.result, '{}');
+    signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => sent.length === 5, 'edited at its end, then its one report posted');
+    await pollsPass();
+    assert.match(sent[3].content, /^Stopped \*\*Derive and complete tasks\*\* \(default\) · took \d+s · Auto-assign step$/);
+    assert.strictEqual(
+      sent[4].content,
+      `Derived: Derive and complete tasks stopped.\n${derivedText(TITLES)}\nAuto-assign took 0 of 2 tasks\nIt took nothing: ${failure}\nLeft as they were:\n- **Add The Parser**\n- **Ship It**\nEnded at its Auto-assign step: its task run did not start.`,
+    );
+    assert.strictEqual(sent.length, 5);
+    assert.deepStrictEqual(elsewhere(), []);
+    close(run.chain);
+    close(assign);
+
+    // Stopped in its task run, a task handed to the person and left without its commit.
+    sent.length = 0;
+    list();
+    progress = '0 of 2 done';
+    run = startDeriveAndComplete(TOOK_SOME);
+    await until(() => sent.length === 1, 'posted');
+    assign = await finishChain(run.chain, run.assign);
+    fs.writeFileSync(run.result, '{}');
+    signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => sent.length === 4, 'the message edited to its task run');
+    const stopped = created[created.length - 1];
+    writeSessions(stopped, [{ title: 'Add The Parser', harness: 'claude', started: Math.floor(Date.now() / 1000) }]);
+    await until(() => sent.length === 5, 'the message edited to the task in flight');
+    writeReopened(stopped, { title: 'Add The Parser', harness: 'claude', ended_on: 'No task matches the given name.' });
+    await until(() => sent.length === 6, 'the hand-over posted as a reply to the run');
+    assert.strictEqual(runs.setPause(mission, true), true);
+    await pollsPass();
+    assert.strictEqual(sent.length, 6, 'a pause posts nothing');
+    writeReopened(stopped, undefined);
+    signalEnd(stopped, { outcome: 'stopped', ended_on: 'Task session ended on: (no fixed line)' } as never);
+    await until(() => sent.length === 8, 'edited at its end, then its one report posted');
+    await pollsPass();
+    assert.strictEqual(sent[5].content, `<@${USERS[0]}> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: No task matches the given name.`);
+    assert.strictEqual(sent[5].reply, sent[0].id, "a reply to the run's message");
+    assert.deepStrictEqual(sent[5].mentions, { parse: [], users: USERS });
+    assert.match(sent[6].content, /^Stopped \*\*Derive and complete tasks\*\* \(default\) · took \d+s · 0 of 2 done$/);
+    assert.match(
+      sent[7].content,
+      new RegExp(
+        `^Derived: Derive and complete tasks stopped\\.\\n${escapeRegExp(derivedText(TITLES))}\\n${escapeRegExp(assignedText(TOOK_SOME))}\\nTasks completed: 0 · the run took \\d+s\\nStopped at \\*\\*Add The Parser\\*\\*\\.\\nRun ended on: Task session ended on: \\(no fixed line\\)$`,
+      ),
+    );
+    assert.strictEqual(sent.length, 8);
+    assert.deepStrictEqual(elsewhere(), []);
+    for (const terminal of [run.chain, assign, stopped]) {
+      close(terminal);
+    }
+  } finally {
+    reporting.connected = false;
+    reporting.to = undefined;
+    useHistory(undefined, undefined);
+    useEditor({});
+    delete settings[runs.AUTO_CLOSE_SETTING];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** `text` with every character a regular expression reads as syntax escaped. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

@@ -46,7 +46,11 @@
 // notification naming the mission. A task run of **Complete tasks** so started is reported into its
 // thread the same way, task by task, with the Tasks pane's progress line read afresh from the
 // project root the session's read reads (`readProgressLine`), each task handed to the person
-// mentioning every user on the list of who may act, and each pause requested or withdrawn told.
+// mentioning every user on the list of who may act, and each pause requested or withdrawn told. A
+// `Derive tasks` run is followed in its thread by the task list it derived; an Auto-assign run
+// started on its own is reported into the Derive tasks thread as one message, edited at its end to
+// what it assigned and left; and `Derive and complete tasks` is reported there as one message under
+// its own name across its chain, its Auto-assign step, and its task run, with one report at its end.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
@@ -259,8 +263,9 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
 /**
  * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
  * being connected to Discord as it starts (`connectedNow`), and what reports a chain's start, the
- * lines it passes, and its end, and a task run's start, its tasks, the tasks it hands to the person,
- * its pauses, and its end, into its thread, under the bot's token read at each request, after the
+ * lines it passes, and its end, a task run's start, its tasks, the tasks it hands to the person,
+ * its pauses, and its end, an Auto-assign run's start and end, and the parts `Derive and complete
+ * tasks` passes, into its thread, under the bot's token read at each request, after the
  * mission channels were kept for its start; a refusal is told in an error notification.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
@@ -292,6 +297,7 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
     taskStarted: (run, task) => void reports.taskStarted(run, task),
     taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
     pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
+    partStarted: (run, part) => void reports.partStarted(run, part),
   };
 }
 

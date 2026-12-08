@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report Derived Tasks And Auto-Assign
-
-In the Derive tasks thread, follow the run's own report with the derived task list by title and with what Auto-assign assigned: an Auto-assign run reports in one message, edited at its end to each task's assignment or what it left, and `Derive and complete tasks` reports in one message under its own name throughout its chain, its Auto-assign step, and its task run, with one report at its task run's end. Verified by tests pinning the thread after a `Derive tasks` run, after an Auto-assign run that took some tasks and left others, and after a `Derive and complete tasks` run finished and stopped at each of its three parts, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Post The Way Into An Interactive Session
 
 While the project is connected, pass the runner at each run's start the Remote Control input, the session's name, made of the mission's title and the action, plus the file the id hook writes to, to a chain and to the task run alike, and read that file as the session file is read; an unconnected project passes nothing, so the runner builds every line exactly as today. When a run reaches an interactive line on Claude Code, a chain's or a stopped task's reopened session, the bridge posts the session's name and the link to the session list, and once the remote session's id is written it posts the link composed from that id beside them, the message carrying both ways in for as long as the session lasts; every listed user is mentioned when a chain reaches its closing interactive line, and at the run's end the bridge posts that the session was left and what it changed. Verified by tests pinning the runner's arguments with and without a connection and the message before the id is written, after it, and where it never is, with `npm test` passing and `gurita-vscode/USAGE.md` following.

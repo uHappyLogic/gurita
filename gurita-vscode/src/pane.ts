@@ -324,6 +324,7 @@ import {
   missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
+  reportAssigned,
   runningMissions,
   runNotes,
   runningStage,
@@ -2307,7 +2308,7 @@ function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, 
  * `TASKS_TODO.md`, as the chain's lines left it. With no task remaining the task run starts at
  * once, nothing to assign. While no `task_assignment_guideline.md` stands in the project root, the
  * Auto-assign step is skipped: the mission's last Auto-assign outcome becomes the skipped one, which
- * its page draws, and the task run starts at once, each task on its saved pick, its kept auto-assign
+ * its page draws and the chain's report carries (`reportAssigned`), and the task run starts at once, each task on its saved pick, its kept auto-assign
  * result, or the default, handed `AUTO_ASSIGN_SKIPPED` to print in its end. Otherwise Auto-assign's
  * run starts as a further runner process (`startMissionAutoAssign`), and once its result is read and
  * kept the task run starts as the `Complete tasks` button would start it, every assignment resolved
@@ -2330,7 +2331,9 @@ function afterChain(context: vscode.ExtensionContext, root: string, mission: str
     return;
   }
   if (!guidelineStands(root)) {
-    autoAssignOutcomes.set(mission, skippedOutcome(remaining.map((task) => task.title)));
+    const skipped = skippedOutcome(remaining.map((task) => task.title));
+    autoAssignOutcomes.set(mission, skipped);
+    reportAssigned(chain, skipped);
     void assignmentsChanged(context);
     tell(handTaskRun(context, root, mission, TASK_RUN_RECIPE, remaining, chain, [AUTO_ASSIGN_SKIPPED]));
     return;
@@ -2423,7 +2426,7 @@ function missionAutoAssign(context: vscode.ExtensionContext, root: string, missi
  * root (`startAssignRun`), handed that line, the remaining titles, the harnesses with their lists,
  * and a result file of the extension's own outside the project (`autoAssignArguments`,
  * `resultSignal`). That file is read as soon as it stands, or at the latest when the run's terminal
- * closes, and kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with the
+ * closes, the outcome noted for the run's report (`reportAssigned`), and kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with the
  * outcome, whether its results could be written, and the run's terminal, the run's end signal
  * releasing the mission only once that call is made, so the task run it starts follows it unbroken. Returns the cause the run
  * could not be started, values, settings, a guideline, or a prompt that cannot be read among them,
@@ -2469,6 +2472,9 @@ function startMissionAutoAssign(
       outcome = noResultOutcome(titles, `its result file could not be read: ${error instanceof Error ? error.message : String(error)}`);
     }
     result.remove();
+    if (run !== undefined) {
+      reportAssigned(run, outcome);
+    }
     return keepAutoAssignOutcome(context, mission, outcome, briefs).then((written) => {
       if (kept !== undefined && run !== undefined) {
         kept(outcome, written, run);
