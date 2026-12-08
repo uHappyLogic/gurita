@@ -587,8 +587,11 @@ mission over before the one it follows is released, so the page shows the action
 click until the task run's own end file stands. A run whose terminal is closed before its file
 stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
 could not be made, which is started without the option; its report then calls it stopped. A run that belongs to no live mission,
-**New mission** and **Define mission** among them, is handed no end file and ends when its
-terminal closes.
+**New mission**, **Define mission**, and **Bootstrap the workflow** among them, ends when its
+terminal closes. Only on a project connected to Discord as it starts (see Discord under The
+Settings window) is such a run handed an end file, whichever surface it was started from, and the
+moment that file stands its end is posted into the project's `new-mission` channel; the extension
+itself still ends the run at its terminal's close, exactly as it ends one handed none.
 
 **The run-end notification.** So you need not watch the page while a run goes, the moment a run's
 end file stands VS Code shows one information notification saying how it ended, with one button,
@@ -2133,8 +2136,9 @@ actions:
 A button whose run needs a typed value, an answer, an issue, a goal, a question, a discussion note,
 or a scope, opens a Discord modal asking for the same values the page's click asks for, in the same
 order, each under a short label with the page's own prompt beneath it: **New task** asks for the
-issue, **Ask in mission context** for the question, a card's **Answer** for the answer, and its
-**Discuss** for the optional note. The click itself starts nothing. The modal's
+issue, **Ask in mission context** for the question, a card's **Answer** for the answer, its
+**Discuss** for the optional note, and in `new-mission` **New mission** for the goal and **Define
+mission** for the goal and then the scope. The click itself starts nothing. The modal's
 **Submit** is the input panel's **Run**: the submission is checked as a click is, its user against
 **Who may act** and its button against those drawn now, so a modal left open while the mission moved
 on is stale, and then starts the action, a required value holding nothing but blanks refused in the
@@ -2157,6 +2161,37 @@ they always have:
 - **A variant holding an interactive line on Antigravity or Codex,** an action of that one line and
   a chain ending in it alike. An interactive session is reached from away through Claude Code's
   Remote Control alone, so the run would open a session no one away can enter.
+
+The `new-mission` channel holds what belongs to no mission. While the project is connected, one
+message of the extension's stands there, posted and pinned at the first **Set up Discord** or
+re-read that finds none, and edited in place on every re-read, whenever a variant is picked for
+one of the side-bar view's controls or the Settings window is edited, only where what it shows
+changed:
+
+- **What it says.** A line saying that a mission is started here, and, while the project is not
+  bootstrapped, a second line saying so and why: neither `CLAUDE.md` nor `AGENTS.md` at the project
+  root holds the `## Mission Workflow` section.
+- **Its buttons** are the controls the side-bar view draws above the mission rows, in its order:
+  **Bootstrap the workflow** only while that offer stands, then **New mission** and **Define
+  mission**. Each runs the variant you picked for it in the side-bar view, naming it in parentheses
+  where its recipe offers more than one, and once another is picked, or the bootstrap offer is gone,
+  the button is stale and the message is redrawn. **New mission** and **Define mission** open the
+  goal's modal, Define mission's asking for the scope too; **Bootstrap the workflow** starts at
+  once. A click starts what a click on the side-bar row starts, through the same start, and is
+  refused where that click would be, such as for a control with no variant to run.
+- **A run's end.** A run of no mission started while the project is connected, from this channel
+  or at the machine alike, has its end posted here as one message, the moment the runner's end
+  file stands: the control it was started as and its variant, then `finished.`, or `stopped.` with,
+  for a chain that stopped, the line it stopped on of all its lines and that line's skill, such as
+  `**Define mission** (default) stopped at line 1 of 1 (define-mission-goal).` A run whose terminal
+  is closed before the file stands posts nothing. At the machine nothing changes: the run ends for
+  the extension when its terminal closes, and a project not connected starts it with no end file.
+
+Nothing posted in `new-mission` mentions anyone. Where Discord refuses to keep the message, an
+error notification names the channel and Discord's refusal, once until the refusal changes and
+afresh at a **Set up Discord**, which also edits and pins the message afresh and posts it anew where
+it was deleted in Discord; a refused post of a run's end is told the same way each time. A
+**Disconnect** forgets the message with the channel's id.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
@@ -3030,7 +3065,11 @@ Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the op
 `--end-file FILE`, through which the extension can learn how a run ended without waiting for its
 terminal to close; the extension hands it to every run it starts for a mission, shows the run
 ended the moment the file stands (see When a run ends above), and reads the file's fields into the
-status area's report (see The last run's report above). On every end of the run, finished or stopped, the runner writes FILE once its
+status area's report (see The last run's report above). A run it starts for no mission, from
+**New mission**, **Define mission**, or **Bootstrap the workflow**, is handed it only while the
+project is connected to Discord as the run starts, and then serves Discord alone: the file's fields
+are posted into the `new-mission` channel, and the run still ends for the extension when its
+terminal closes. On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
 it writes on that end. A run refused before anything runs, such as a task run handed a blank model,

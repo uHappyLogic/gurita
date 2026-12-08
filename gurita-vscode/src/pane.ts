@@ -2852,8 +2852,12 @@ function startingOffer(read: RecipeRead, button: MissionButton, remembered: Proj
   return { state: 'refused', cause: found.cause };
 }
 
-/** What the two mission-starting controls and the bootstrap offer run, their recipes read afresh, each on the variant the project remembers. */
-function readStartingOffers(context: vscode.ExtensionContext): Record<MissionButton, StartingOffer> {
+/**
+ * What the two mission-starting controls and the bootstrap offer run, their recipes read afresh, each
+ * on the variant the project remembers, noting nothing as what a side-bar row's click runs: the
+ * `new-mission` channel's buttons in Discord are drawn from it.
+ */
+export function readStartingOffers(context: vscode.ExtensionContext): Record<MissionButton, StartingOffer> {
   const read = readRecipeList(context);
   const remembered = projectSelections(context, read);
   return {
@@ -2907,7 +2911,9 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
  * the run belonging to no mission. A New mission or Define mission run started in a terminal while a
  * successful live read stands is noted as a defining run, whose terminal's close ends it
  * (`closeDefiningRun`), so the full re-reads kept while it is open open the window of the mission it
- * defined. Resolves to whether a run started.
+ * defined. The variant's name is handed with the run, so a project connected to Discord, whose run
+ * of no mission is handed an end file (`startAction`), reports the end naming it. Resolves to
+ * whether a run started.
  */
 async function startOffered(
   context: vscode.ExtensionContext,
@@ -2919,7 +2925,16 @@ async function startOffered(
   const root = await startingRoot();
   const defining: DefiningRun | undefined =
     button !== 'bootstrap' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
-  const started = await startAction(context, root, undefined, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
+  const started = await startAction(
+    context,
+    root,
+    undefined,
+    offer.recipe,
+    variant.lines,
+    typed,
+    defining === undefined ? undefined : () => closeDefiningRun(defining),
+    variant.name,
+  );
   if (defining !== undefined && started) {
     definingRuns.add(defining);
   }

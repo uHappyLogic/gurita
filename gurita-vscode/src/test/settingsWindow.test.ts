@@ -2187,7 +2187,7 @@ test("a live mission's channel Discord refuses to create at Set up Discord is to
         message: `Gurita could not keep the Discord channel of the mission ${ALPHA}. Discord refused to create the channel of the mission ${ALPHA}: 403 Missing Permissions (50013).`,
       },
     ]);
-    const refused = discord.writes.filter(([, , body]) => body.name === 'alpha');
+    const refused = discord.writes.filter(([, , body]) => body?.name === 'alpha');
     assert.strictEqual(refused.length, 1, 'the refused request is not sent again');
     const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
     assert.deepStrictEqual(refused[0][2].permission_overwrites, category.permission_overwrites, 'it carried the overwrites unmasked');

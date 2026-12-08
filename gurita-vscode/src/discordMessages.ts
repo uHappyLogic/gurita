@@ -198,7 +198,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The refusals one mission's keeping meets, collected in order. */
-type Refused = string[];
+export type Refused = string[];
 
 /** Posts `body` into the channel and pins it, answering with its id, undefined when the post was refused. */
 async function postPinned(rest: DiscordRest, channelId: string, body: Record<string, unknown>, what: string, refused: Refused): Promise<string | undefined> {
@@ -222,9 +222,10 @@ async function postPinned(rest: DiscordRest, channelId: string, body: Record<str
 /**
  * Keeps one message drawn as `body`: posts and pins it where no id is kept, and otherwise edits it
  * in place, at a setup pinning it afresh and posting it anew where Discord answers it is gone.
- * Answers with the id kept for it afterwards, and whether it now shows `body`.
+ * Answers with the id kept for it afterwards, and whether it now shows `body`. The `new-mission`
+ * channel's standing message (`discordNewMission.ts`) is kept through it too.
  */
-async function keepMessage(
+export async function keepMessage(
   rest: DiscordRest,
   channelId: string,
   id: string | undefined,
