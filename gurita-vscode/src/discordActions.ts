@@ -1,8 +1,10 @@
 // The buttons a mission's status message in Discord draws, importing nothing from `vscode`: the
 // buttons the mission page lists for the step its diagram fills, each on the variant selected for
-// it, and the mission-wide actions taking no typed value, **Auto-assign** and, while a task run of
-// the mission goes, **Pause execution** or, while a pause is pending, **Cancel pause**, as the page
-// reads them (`statusActions` in `pane.ts`). A click runs the page's own start (`startPageAction`),
+// it, and the mission-wide actions, **New task** and **Ask in mission context**, each on the
+// variant selected for it and opening the modal asking for its issue or its question
+// (`discordModals.ts`), **Auto-assign**, and, while a task run of the mission goes, **Pause
+// execution** or, while a pause is pending, **Cancel pause**, as the page reads them
+// (`statusActions` in `pane.ts`). A click runs the page's own start (`startPageAction`),
 // so it is refused wherever a click on the page is refused, for the same reason and in the same
 // words, a run of the mission already going among them, and each button is drawn clickable whatever
 // the page would draw disabled.
@@ -10,12 +12,15 @@
 // - **The buttons.** The recipes come first, in the page's order, one button each, its label the
 //   recipe's name and, where the recipe offers more than one variant, the variant selected in
 //   parentheses, the page's primary recipe drawn in Discord's primary style and every other in its
-//   secondary one; the mission-wide actions follow on a row of their own. Discord takes five rows
+//   secondary one; the mission-wide actions follow on a row of their own, in the page's order:
+//   the pause button, **New task**, **Ask in mission context**, and **Auto-assign**, the two taking
+//   a typed value named, like a recipe, with their variant selected where they offer more than one. Discord takes five rows
 //   of five buttons on a message, so at most `RECIPE_ROWS` rows hold recipes, the mission-wide row
 //   always kept, and the recipes past them are left out, the status message saying how many stand
 //   on the mission page only.
 // - **The key.** Each button's `custom_id` is its key (`buttonKey` in `discordInteractions.ts`),
-//   drawn for the status message and, for a recipe, the variant selected, so a button drawn before
+//   drawn for the status message and, for a recipe, New task, and Ask in mission context, the
+//   variant selected, so a button drawn before
 //   the selection changed is stale and its message is redrawn, never running a variant its label
 //   does not name.
 // - **Discord's own refusals.** Two refusals are Discord's alone, weighed after every refusal of the
@@ -29,8 +34,9 @@
 import { desktopLine } from './desktop';
 import { type DrawnButton, buttonKey } from './discordInteractions';
 import { readLine } from './lineValues';
-import type { PageAction, StatusActions } from './pane';
+import type { MissionAction, PageAction, StatusActions } from './pane';
 import { isInteractive } from './recipes';
+import { MISSION_ACTIONS } from './typedValues';
 
 /** The most buttons Discord takes on one row, and the most rows on one message. */
 export const ROW_LIMIT = 5;
@@ -40,8 +46,13 @@ export const RECIPE_ROWS = ROWS_LIMIT - 1;
 /** The most characters Discord takes in a button's label. */
 export const LABEL_LIMIT = 80;
 
-/** The labels of the mission-wide actions taking no typed value, the page's own. */
+/** The labels of the mission-wide actions, the page's own. */
+export const NEW_TASK_LABEL = 'New task';
+export const ASK_MISSION_LABEL = 'Ask in mission context';
 export const AUTO_ASSIGN_LABEL = 'Auto-assign';
+
+/** The label of each mission-wide action taking a typed value. */
+const MISSION_ACTION_LABELS: Readonly<Record<MissionAction, string>> = { discussTask: NEW_TASK_LABEL, askMission: ASK_MISSION_LABEL };
 export const PAUSE_LABEL = 'Pause execution';
 export const CANCEL_PAUSE_LABEL = 'Cancel pause';
 
@@ -96,9 +107,14 @@ function fitLabel(label: string): string {
   return characters.length <= LABEL_LIMIT ? label : `${characters.slice(0, LABEL_LIMIT - 1).join('')}…`;
 }
 
-/** A button starting `action`, drawn for `drawnFor`, labelled `label`. */
-function statusButton(action: PageAction, drawnFor: Record<string, unknown>, label: string, primary = false): StatusButton {
-  return { key: buttonKey(action, { message: 'status', ...drawnFor }), label: fitLabel(label), action, primary };
+/** A button starting `action`, drawn for `drawnFor`, labelled `label`, its modal asking for `asks` where given. */
+function statusButton(action: PageAction, drawnFor: Record<string, unknown>, label: string, primary = false, asks?: readonly string[]): StatusButton {
+  return { key: buttonKey(action, { message: 'status', ...drawnFor }), label: fitLabel(label), action, primary, ...(asks === undefined ? {} : { asks }) };
+}
+
+/** `name` with `variant` in parentheses where its recipe offers more than one variant. */
+function variantLabel(name: string, variant: string | undefined, variants: number): string {
+  return variant !== undefined && variants > 1 ? `${name} (${variant})` : name;
 }
 
 /**
@@ -114,13 +130,24 @@ export function statusButtons(mission: string, actions: StatusActions | undefine
     statusButton(
       { kind: 'recipe', mission, recipe: recipe.name },
       { variant: recipe.variant },
-      recipe.variants > 1 ? `${recipe.name} (${recipe.variant})` : recipe.name,
+      variantLabel(recipe.name, recipe.variant, recipe.variants),
       recipe.primary,
     ),
   );
   const missionWide: StatusButton[] = [];
   if (actions.pause !== undefined) {
     missionWide.push(statusButton({ kind: 'pause', mission, pause: actions.pause }, {}, actions.pause ? PAUSE_LABEL : CANCEL_PAUSE_LABEL));
+  }
+  for (const each of actions.missionActions) {
+    missionWide.push(
+      statusButton(
+        { kind: 'missionAction', button: each.button, mission, values: {} },
+        { variant: each.variant },
+        variantLabel(MISSION_ACTION_LABELS[each.button], each.variant, each.variants),
+        false,
+        MISSION_ACTIONS[each.button].typed,
+      ),
+    );
   }
   missionWide.push(statusButton({ kind: 'autoAssign', mission }, {}, AUTO_ASSIGN_LABEL));
   return { recipes, missionWide, leftOut: Math.max(0, actions.recipes.length - room) };

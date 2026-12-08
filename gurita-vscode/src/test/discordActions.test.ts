@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import {
+  ASK_MISSION_LABEL,
   AUTO_ASSIGN_LABEL,
   BUTTON_STYLE,
   CANCEL_PAUSE_LABEL,
   COMPONENT,
   DESKTOP_REFUSAL,
   LABEL_LIMIT,
+  NEW_TASK_LABEL,
   PAUSE_LABEL,
   RECIPE_ROWS,
   ROW_LIMIT,
@@ -33,6 +35,7 @@ function recipe(name: string, primary = false, variant = 'default', variants = 1
 test("the status message draws the page's recipes for the step, the primary one in Discord's primary style, then Auto-assign on a row of its own", () => {
   const actions: StatusActions = {
     recipes: [recipe('Approve picks and review again'), recipe('Derive tasks', true), recipe('Derive and complete tasks')],
+    missionActions: [],
   };
   const buttons = statusButtons(MISSION, actions);
   assert.deepStrictEqual(
@@ -61,7 +64,7 @@ test("the status message draws the page's recipes for the step, the primary one 
 
 test('while a task run goes the mission-wide row holds Pause execution, or Cancel pause while a pause is pending, before Auto-assign, and neither while none goes', () => {
   const at = (pause: boolean | undefined) =>
-    statusButtons(MISSION, { recipes: [recipe('Complete tasks', true)], ...(pause === undefined ? {} : { pause }) }).missionWide.map((each) => [each.label, each.action]);
+    statusButtons(MISSION, { recipes: [recipe('Complete tasks', true)], missionActions: [], ...(pause === undefined ? {} : { pause }) }).missionWide.map((each) => [each.label, each.action]);
   assert.deepStrictEqual(at(undefined), [[AUTO_ASSIGN_LABEL, { kind: 'autoAssign', mission: MISSION }]]);
   assert.deepStrictEqual(at(true), [
     [PAUSE_LABEL, { kind: 'pause', mission: MISSION, pause: true }],
@@ -75,20 +78,44 @@ test('while a task run goes the mission-wide row holds Pause execution, or Cance
 });
 
 test("a recipe offering more than one variant names the one selected, and a button's key is drawn for the status message and that variant, so a changed selection makes it stale", () => {
-  const one = statusButtons(MISSION, { recipes: [recipe('Review requirements', true, 'opus', 2), recipe('Finish mission')] });
+  const one = statusButtons(MISSION, { recipes: [recipe('Review requirements', true, 'opus', 2), recipe('Finish mission')], missionActions: [] });
   assert.deepStrictEqual(one.recipes.map((each) => each.label), ['Review requirements (opus)', 'Finish mission']);
   const action = { kind: 'recipe', mission: MISSION, recipe: 'Review requirements' } as const;
   assert.strictEqual(one.recipes[0].key, buttonKey(action, { message: 'status', variant: 'opus' }));
   assert.ok(one.recipes[0].key.length <= CUSTOM_ID_LIMIT);
-  const other = statusButtons(MISSION, { recipes: [recipe('Review requirements', true, 'sonnet', 2), recipe('Finish mission')] });
+  const other = statusButtons(MISSION, { recipes: [recipe('Review requirements', true, 'sonnet', 2), recipe('Finish mission')], missionActions: [] });
   assert.notStrictEqual(other.recipes[0].key, one.recipes[0].key, 'another variant selected, another key');
   assert.strictEqual(other.recipes[1].key, one.recipes[1].key, 'an unchanged button keeps its key');
   assert.strictEqual(other.missionWide[0].key, buttonKey({ kind: 'autoAssign', mission: MISSION }, { message: 'status' }));
 });
 
+test('New task and Ask in mission context stand on the mission-wide row in the page\'s order, each on its selected variant, asking in a modal for the issue or the question, and a changed selection makes it stale', () => {
+  const missionActions = (taskVariant?: string) => [
+    { button: 'discussTask' as const, ...(taskVariant === undefined ? {} : { variant: taskVariant }), variants: taskVariant === undefined ? 0 : 2 },
+    { button: 'askMission' as const, variant: 'default', variants: 1 },
+  ];
+  const buttons = statusButtons(MISSION, { recipes: [recipe('Complete tasks', true)], missionActions: missionActions('opus'), pause: true });
+  assert.deepStrictEqual(
+    buttons.missionWide.map((each) => [each.label, each.action, each.asks]),
+    [
+      [PAUSE_LABEL, { kind: 'pause', mission: MISSION, pause: true }, undefined],
+      [`${NEW_TASK_LABEL} (opus)`, { kind: 'missionAction', button: 'discussTask', mission: MISSION, values: {} }, ['issue description']],
+      [ASK_MISSION_LABEL, { kind: 'missionAction', button: 'askMission', mission: MISSION, values: {} }, ['question']],
+      [AUTO_ASSIGN_LABEL, { kind: 'autoAssign', mission: MISSION }, undefined],
+    ],
+  );
+  const newTask = buttons.missionWide[1];
+  assert.strictEqual(newTask.key, buttonKey(newTask.action, { message: 'status', variant: 'opus' }));
+  const other = statusButtons(MISSION, { recipes: [recipe('Complete tasks', true)], missionActions: missionActions('sonnet') });
+  assert.notStrictEqual(other.missionWide[0].key, newTask.key, 'another variant selected, another key');
+  assert.strictEqual(other.missionWide[1].key, buttons.missionWide[2].key, 'an unchanged button keeps its key');
+  const disabled = statusButtons(MISSION, { recipes: [], missionActions: missionActions(undefined) });
+  assert.strictEqual(disabled.missionWide[0].label, NEW_TASK_LABEL, 'a button the page draws disabled is still drawn, its click refused in the page\'s words');
+});
+
 test("the recipes past Discord's rows are left out, the mission-wide row kept, and a label past 80 characters is cut", () => {
   const many = Array.from({ length: RECIPE_ROWS * ROW_LIMIT + 3 }, (_, index) => recipe(`Recipe ${index + 1}`));
-  const buttons = statusButtons(MISSION, { recipes: many, pause: true });
+  const buttons = statusButtons(MISSION, { recipes: many, missionActions: [], pause: true });
   const components = statusComponents(buttons) as { components: unknown[] }[];
   assert.strictEqual(components.length, RECIPE_ROWS + 1, 'five rows, the last the mission-wide one');
   assert.ok(components.every((row) => row.components.length <= ROW_LIMIT));
@@ -98,7 +125,7 @@ test("the recipes past Discord's rows are left out, the mission-wide row kept, a
   assert.strictEqual(leftOutLine(1), '1 more action stands on the mission page only.');
   assert.deepStrictEqual(buttons.missionWide.map((each) => each.label), [PAUSE_LABEL, AUTO_ASSIGN_LABEL]);
 
-  const long = statusButtons(MISSION, { recipes: [recipe('A'.repeat(90))] }).recipes[0].label;
+  const long = statusButtons(MISSION, { recipes: [recipe('A'.repeat(90))], missionActions: [] }).recipes[0].label;
   assert.strictEqual([...long].length, LABEL_LIMIT);
   assert.ok(long.endsWith('…'));
 });

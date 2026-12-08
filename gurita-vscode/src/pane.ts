@@ -340,6 +340,7 @@ import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
+import { MISSION_ACTIONS, MISSION_BUTTONS, MissionAction, PANEL_VALUES, PROMPTS, QUESTION_BUTTONS, QuestionButton } from './typedValues';
 import { keepResult, makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
 import { ASSIGN_PROMPT_FILE, HandedHarness, enabledHarnesses, fillAssignPrompt, readAssignPrompt } from './assignPrompt';
 import {
@@ -393,8 +394,8 @@ export const OPEN_MISSION_COMMAND = 'gurita.openMission';
 /** The placeholders a mission page holds a value for: the mission's own path. */
 const PAGE_PLACEHOLDERS = ['path'];
 
-/** A button on a question's card. */
-export type QuestionButton = 'discussQuestion' | 'answerQuestion';
+/** A button on a question's card, and one among a mission page's mission-wide actions, as `typedValues.ts` names them. */
+export type { MissionAction, QuestionButton };
 
 /** A mission-starting row of the side-bar view, or its bootstrap offer row. */
 type MissionButton = StartingButton;
@@ -2612,28 +2613,6 @@ async function post(target: vscode.WebviewPanel, message: WindowMessage): Promis
   }
 }
 
-/** The placeholder values each question-card button fills, beyond the mission's path and the Short Title. */
-const QUESTION_BUTTONS: Record<QuestionButton, { typed: string[] }> = {
-  discussQuestion: { typed: ['note'] },
-  answerQuestion: { typed: ['answer text'] },
-};
-
-/** A button among a mission page's mission-wide actions. */
-export type MissionAction = 'discussTask' | 'askMission';
-
-/** The placeholder values each button among a mission page's mission-wide actions has typed, in the order it asks for them. */
-const MISSION_ACTIONS: Record<MissionAction, { typed: string[] }> = {
-  discussTask: { typed: ['issue description'] },
-  askMission: { typed: ['question'] },
-};
-
-/** The placeholder values each mission-starting row and the bootstrap offer row has typed, in the order it asks for them. */
-const MISSION_BUTTONS: Record<MissionButton, { typed: string[] }> = {
-  bootstrap: { typed: [] },
-  discussGoal: { typed: ['goal'] },
-  defineMission: { typed: ['goal', 'scope'] },
-};
-
 /** The placeholders each fixed-name button holds a value for, its click and its label alike. */
 const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   discussQuestion: ['path', 'Short Title', ...QUESTION_BUTTONS.discussQuestion.typed],
@@ -2645,33 +2624,6 @@ const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   askMission: ['path', ...MISSION_ACTIONS.askMission.typed],
   bootstrap: MISSION_BUTTONS.bootstrap.typed,
   capturePrinciples: ['path'],
-};
-
-/** The input box's prompt for each typed value. */
-const PROMPTS: Record<string, { prompt: string; placeHolder?: string }> = {
-  'answer text': { prompt: 'The answer, recorded as the decision' },
-  goal: { prompt: "The mission's goal" },
-  scope: {
-    prompt: 'The scope, the directory holding the core of the work, as a path from the project root',
-    placeHolder: '.',
-  },
-  'issue description': { prompt: 'The issue, to be clarified into tasks for this mission' },
-  question: { prompt: 'The question, answered in the context of this mission' },
-  note: {
-    prompt: 'An optional note for the discussion, carried after the Short Title; leave it empty for none',
-    placeHolder: 'Optional',
-  },
-};
-
-/**
- * The typed values asked for in the input panel rather than an input box, the long ones a line may
- * need, each with its panel's editor-tab title; the scope, the discussion note, and the question
- * stay in VS Code's own input box.
- */
-const PANEL_VALUES: Record<string, string> = {
-  'answer text': 'Gurita: Answer',
-  goal: 'Gurita: Goal',
-  'issue description': 'Gurita: Issue',
 };
 
 /**
@@ -3303,17 +3255,33 @@ export interface StatusRecipe {
 }
 
 /**
- * What a mission's status message in Discord draws of its page's actions taking no typed value: the
- * recipe buttons the page lists for the step its diagram fills, in the page's order, each on the
- * variant selected for it, an entry the page draws as a line of unknown placeholders left out; and,
- * while a task run of the mission goes, its pause button, `pause` true for Pause execution and false
- * for Cancel pause, as the page reads it, left out otherwise. Auto-assign is drawn whatever holds,
- * its click refused as the page's button is drawn disabled.
+ * One of the mission-wide actions taking a typed value, New task or Ask in mission context, as its
+ * mission's status message in Discord draws it: the variant its dropdown on the page stands on and
+ * how many it offers, no variant where the page draws the button disabled or cannot read its recipe.
+ */
+export interface StatusMissionAction {
+  button: MissionAction;
+  variant?: string;
+  variants: number;
+}
+
+/**
+ * What a mission's status message in Discord draws of its page's actions: the recipe buttons the
+ * page lists for the step its diagram fills, in the page's order, each on the variant selected for
+ * it, an entry the page draws as a line of unknown placeholders left out; New task and Ask in
+ * mission context, in the page's order, each on the variant selected for it; and, while a task run
+ * of the mission goes, its pause button, `pause` true for Pause execution and false for Cancel
+ * pause, as the page reads it, left out otherwise. Auto-assign, New task, and Ask in mission
+ * context are drawn whatever holds, a click refused as the page's button is drawn disabled.
  */
 export interface StatusActions {
   recipes: StatusRecipe[];
+  missionActions: StatusMissionAction[];
   pause?: boolean;
 }
+
+/** The mission-wide actions taking a typed value, in the order a mission page's Actions list draws them. */
+const STATUS_MISSION_ACTIONS: readonly MissionAction[] = ['discussTask', 'askMission'];
 
 /**
  * What the status message of the mission at `mission` draws of its page's actions, from the
@@ -3335,8 +3303,12 @@ export function statusActions(context: vscode.ExtensionContext, mission: string)
           .filter((entry) => entry.kind !== 'unknown')
           .map((entry) => ({ name: entry.name, variant: selectedChoice(entry).name, variants: entry.variants.length, primary: entry.primary === true }))
       : [];
+  const missionActions = STATUS_MISSION_ACTIONS.map((button): StatusMissionAction => {
+    const post = fixedButton(shown.recipes, button, remembered.get(BUTTON_RECIPES[button])).post;
+    return post.state === 'offered' ? { button, variant: post.variants[post.selected], variants: post.variants.length } : { button, variants: 0 };
+  });
   const taskRun = taskRunMissions().includes(mission);
-  return { recipes, ...(taskRun ? { pause: !pausingMissions().includes(mission) } : {}) };
+  return { recipes, missionActions, ...(taskRun ? { pause: !pausingMissions().includes(mission) } : {}) };
 }
 
 /**

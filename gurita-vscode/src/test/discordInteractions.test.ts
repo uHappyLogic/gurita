@@ -18,11 +18,13 @@ import {
   type InteractionDesk,
   answerInteraction,
   buttonKey,
+  withValues,
   refusedAnswer,
   startedAnswer,
 } from '../discordInteractions';
 import { BRIDGE_KEY, missionOfChannel, rememberIds, rememberMissionStages, rememberQuestionCard, storedBridgeState } from '../discordStore';
 import type { ActionOutcome, PageAction } from '../pane';
+import { COMPONENT, modalData } from '../discordModals';
 
 // The intake of Discord's interactions against scripted fakes of Discord's transport: a fake
 // request function records every request the answer makes, with its route and body, and answers
@@ -344,4 +346,78 @@ test('the message a stale button stood on is found the mission of its channel, a
   assert.strictEqual(missionOfChannel(state, '5500000000000000035'), MISSION);
   assert.strictEqual(missionOfChannel(state, '5500000000000000045'), MISSION);
   assert.strictEqual(missionOfChannel(state, '5500000000000000099'), undefined);
+});
+
+/** New task's action, carrying no values until its modal's submission fills them. */
+const NEW_TASK: PageAction = { kind: 'missionAction', button: 'discussTask', mission: MISSION, values: {} };
+
+/** The button of New task on the status message, its modal asking for the issue. */
+function asking(): DrawnButton {
+  return { key: buttonKey(NEW_TASK, { message: 'status' }), label: 'New task', action: NEW_TASK, asks: ['issue description'] };
+}
+
+/** A submission of the modal keyed `key`, carrying `values` by input, from the user `user`. */
+function submission(key: string, values: Record<string, string>, user = LISTED): Record<string, unknown> {
+  return click(key, user, {
+    type: 5,
+    data: {
+      custom_id: key,
+      components: Object.entries(values).map(([name, value], index) => ({
+        type: COMPONENT.label,
+        id: index * 2 + 1,
+        component: { type: COMPONENT.textInput, id: index * 2 + 2, custom_id: name, value },
+      })),
+    },
+  });
+}
+
+test("a click on a button whose run needs a typed value opens its modal, keyed as the button, and starts nothing; dismissing it sends nothing, so nothing starts", async () => {
+  const button = asking();
+  const { discord, started, handed } = desk([button]);
+  assert.strictEqual(await answerInteraction(click(button.key), handed), 'asked');
+  assert.deepStrictEqual(started, [], 'the click starts nothing');
+  assert.deepStrictEqual(discord.sent, [
+    { method: 'POST', route: CALLBACK.slice('POST '.length), body: { type: CALLBACK_TYPE.modal, data: modalData(button.key, 'New task', ['issue description']) } },
+  ]);
+  assert.strictEqual(CALLBACK_TYPE.modal, 9);
+  assert.strictEqual(discord.sent[0].body.data.custom_id, button.key, "the submission comes back under the button's key");
+  // A dismissed modal reaches the bot as nothing at all: no interaction, no start.
+  assert.deepStrictEqual(started, []);
+});
+
+test("the modal's submission from a listed user starts the button's action with the value exactly as typed, answered as a click is; a listed user is checked again and a stale key starts nothing", async () => {
+  const button = asking();
+  const typed = '  The "pane" splits\nwhen $(width) < 600 ';
+  const { discord, started, handed } = desk([button]);
+  assert.strictEqual(await answerInteraction(submission(button.key, { 'issue description': typed }), handed), 'started');
+  assert.deepStrictEqual(started, [withValues(NEW_TASK, { 'issue description': typed })]);
+  assert.deepStrictEqual(started[0], { ...NEW_TASK, values: { 'issue description': typed } }, 'the value is handed on untouched');
+  assert.deepStrictEqual(discord.sent[0].body, { type: CALLBACK_TYPE.message, data: { content: startedAnswer('New task'), flags: EPHEMERAL, allowed_mentions: { parse: [] } } });
+
+  const unlisted = desk([button]);
+  assert.strictEqual(await answerInteraction(submission(button.key, { 'issue description': 'x' }, UNLISTED), unlisted.handed), 'unlisted');
+  assert.deepStrictEqual(unlisted.started, []);
+
+  const moved = desk([{ ...button, key: buttonKey(NEW_TASK, { message: 'status', variant: 'other' }) }]);
+  assert.strictEqual(await answerInteraction(submission(button.key, { 'issue description': 'x' }), moved.handed), 'stale', 'what the button was drawn for changed while the modal stood open');
+  assert.deepStrictEqual(moved.started, []);
+  assert.deepStrictEqual(moved.redrawn, [{ channelId: CHANNEL, messageId: MESSAGE }]);
+});
+
+test("a submission of nothing but blanks is handed to the start, which refuses it in the page's words, and the refusal is the answer", async () => {
+  const button = asking();
+  const refusal = 'No issue description was typed, so nothing was started.';
+  const { discord, started, handed } = desk([button], { state: 'refused', refusal });
+  assert.strictEqual(await answerInteraction(submission(button.key, { 'issue description': ' \n\t ' }), handed), 'refused');
+  assert.deepStrictEqual(started, [{ ...NEW_TASK, values: { 'issue description': ' \n\t ' } }]);
+  assert.strictEqual(discord.sent[0].body.data.content, refusedAnswer('New task', refusal));
+});
+
+test('a modal submission for a button asking nothing is refused as not a button of the bridge, and starts nothing', async () => {
+  const button = drawn();
+  const { discord, started, handed } = desk([button]);
+  assert.strictEqual(await answerInteraction(submission(button.key, { 'issue description': 'x' }), handed), 'not-a-button');
+  assert.deepStrictEqual(started, []);
+  assert.strictEqual(discord.sent[0].body.data.content, NOT_A_BUTTON);
+  assert.deepStrictEqual(withValues(RECIPE, { note: 'x' }), RECIPE, 'an action taking no values is left unchanged');
 });

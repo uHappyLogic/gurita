@@ -262,7 +262,7 @@ test("the status message carries its buttons as components, edited in place when
   const keeper = new MissionChannelKeeper();
   const withButtons = (pause?: boolean): MissionFace => ({
     ...face(GOAL, 3),
-    components: statusComponents(statusButtons(BRIDGE.path, { recipes: [{ name: 'Complete tasks', variant: 'default', variants: 1, primary: true }], ...(pause === undefined ? {} : { pause }) })),
+    components: statusComponents(statusButtons(BRIDGE.path, { recipes: [{ name: 'Complete tasks', variant: 'default', variants: 1, primary: true }], missionActions: [], ...(pause === undefined ? {} : { pause }) })),
   });
   await keepWith(keeper, discord, workspaceState, [withButtons()]);
   const channel = channelOf(workspaceState);

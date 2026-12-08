@@ -1,0 +1,61 @@
+// The values a button's run needs typed, and the prompts asking for them, importing nothing from
+// `vscode`: one table each for a question card's two buttons, the two mission-wide actions taking a
+// value, and the mission-starting rows with the bootstrap offer, each naming in order the
+// placeholders its click asks for, and one prompt per typed value. The mission page asks for them
+// in VS Code's own input UI (`askValues` in `pane.ts`), a long value in the input panel and every
+// other in an input box, and Discord's bridge in a modal (`discordModals.ts`), so both surfaces ask
+// the same values in the same words.
+
+import type { StartingButton } from './startingRows';
+
+/** A button on a question's card. */
+export type QuestionButton = 'discussQuestion' | 'answerQuestion';
+
+/** A button among a mission page's mission-wide actions. */
+export type MissionAction = 'discussTask' | 'askMission';
+
+/** The placeholder values each question-card button fills, beyond the mission's path and the Short Title. */
+export const QUESTION_BUTTONS: Readonly<Record<QuestionButton, { typed: readonly string[] }>> = {
+  discussQuestion: { typed: ['note'] },
+  answerQuestion: { typed: ['answer text'] },
+};
+
+/** The placeholder values each button among a mission page's mission-wide actions has typed, in the order it asks for them. */
+export const MISSION_ACTIONS: Readonly<Record<MissionAction, { typed: readonly string[] }>> = {
+  discussTask: { typed: ['issue description'] },
+  askMission: { typed: ['question'] },
+};
+
+/** The placeholder values each mission-starting row and the bootstrap offer row has typed, in the order it asks for them. */
+export const MISSION_BUTTONS: Readonly<Record<StartingButton, { typed: readonly string[] }>> = {
+  bootstrap: { typed: [] },
+  discussGoal: { typed: ['goal'] },
+  defineMission: { typed: ['goal', 'scope'] },
+};
+
+/** The prompt for each typed value, with the hint an input box shows while it is empty. */
+export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: string }>> = {
+  'answer text': { prompt: 'The answer, recorded as the decision' },
+  goal: { prompt: "The mission's goal" },
+  scope: {
+    prompt: 'The scope, the directory holding the core of the work, as a path from the project root',
+    placeHolder: '.',
+  },
+  'issue description': { prompt: 'The issue, to be clarified into tasks for this mission' },
+  question: { prompt: 'The question, answered in the context of this mission' },
+  note: {
+    prompt: 'An optional note for the discussion, carried after the Short Title; leave it empty for none',
+    placeHolder: 'Optional',
+  },
+};
+
+/**
+ * The typed values asked for in the input panel rather than an input box, the long ones a line may
+ * need, each with its panel's editor-tab title; the scope, the discussion note, and the question
+ * stay in VS Code's own input box.
+ */
+export const PANEL_VALUES: Readonly<Record<string, string>> = {
+  'answer text': 'Gurita: Answer',
+  goal: 'Gurita: Goal',
+  'issue description': 'Gurita: Issue',
+};

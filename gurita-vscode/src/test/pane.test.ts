@@ -423,7 +423,7 @@ const settingsWindow = require('../settingsWindow') as typeof import('../setting
 const runs = require('../runs') as typeof import('../runs');
 const discordMissions = require('../discordMissions') as typeof import('../discordMissions');
 // Loaded under the stub, as it loads `desktop.js`, whose Claude Desktop opener the tests record.
-const { AUTO_ASSIGN_LABEL, CANCEL_PAUSE_LABEL, DESKTOP_REFUSAL, PAUSE_LABEL, allButtons, discordRefusal, interactiveRefusal, statusButtons } =
+const { ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL, CANCEL_PAUSE_LABEL, DESKTOP_REFUSAL, NEW_TASK_LABEL, PAUSE_LABEL, allButtons, discordRefusal, interactiveRefusal, statusButtons } =
   require('../discordActions') as typeof import('../discordActions');
 Module._load = load;
 
@@ -6213,10 +6213,10 @@ test("a mission's status message in Discord draws the buttons its page lists for
     const drawn = (mission: string) => statusButtons(mission, pane.statusActions(context, mission));
     const labels = (mission: string) => allButtons(drawn(mission)).map((button) => (button.primary ? `*${button.label}` : button.label));
     const ownRows = ['Codex Chain', 'Desktop Chain'];
-    assert.deepStrictEqual(labels(STATUS_QUESTIONS), ['*Review requirements', 'Approve picks and review again', ...ownRows, AUTO_ASSIGN_LABEL], 'first review round, a question open');
-    assert.deepStrictEqual(labels(STATUS_DERIVE), ['Approve picks and review again', '*Derive tasks', 'Derive and complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'derive tasks');
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'execute tasks');
-    assert.deepStrictEqual(labels(STATUS_FINISH), ['*Finish mission', ...ownRows, AUTO_ASSIGN_LABEL], 'finish');
+    assert.deepStrictEqual(labels(STATUS_QUESTIONS), ['*Review requirements', 'Approve picks and review again', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'first review round, a question open');
+    assert.deepStrictEqual(labels(STATUS_DERIVE), ['Approve picks and review again', '*Derive tasks', 'Derive and complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'derive tasks');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'execute tasks');
+    assert.deepStrictEqual(labels(STATUS_FINISH), ['*Finish mission', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'finish');
     assert.strictEqual(pane.statusActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
 
     // The project connected, one user listed, and Discord's transport a fake recording every answer.
@@ -6282,16 +6282,16 @@ test("a mission's status message in Discord draws the buttons its page lists for
     const taskRun = await click(STATUS_TASKS, 'Complete tasks');
     assert.strictEqual(taskRun.answer, startedAnswer('Complete tasks'));
     assert.strictEqual(taskRun.started[0].args[1], 'loop', 'Complete tasks starts the task run');
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, PAUSE_LABEL, AUTO_ASSIGN_LABEL], 'Pause execution while the task run goes');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, PAUSE_LABEL, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'Pause execution while the task run goes');
     const pauseFile = taskRun.started[0].args[taskRun.started[0].args.length - 1];
     assert.deepStrictEqual(await click(STATUS_TASKS, PAUSE_LABEL), { answer: startedAnswer(PAUSE_LABEL), started: [] });
     assert.strictEqual(fs.existsSync(pauseFile), true, "the click writes the run's pause-request file");
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, CANCEL_PAUSE_LABEL, AUTO_ASSIGN_LABEL], 'Cancel pause while the pause is pending');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, CANCEL_PAUSE_LABEL, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'Cancel pause while the pause is pending');
     assert.deepStrictEqual(await click(STATUS_TASKS, CANCEL_PAUSE_LABEL), { answer: startedAnswer(CANCEL_PAUSE_LABEL), started: [] });
     assert.strictEqual(fs.existsSync(pauseFile), false, 'the withdrawal removes it');
     assert.deepStrictEqual(await click(STATUS_TASKS, AUTO_ASSIGN_LABEL), { answer: refusedAnswer(AUTO_ASSIGN_LABEL, runs.ALREADY_RUNNING), started: [] });
     closeTerminal(taskRun.started[0]);
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, AUTO_ASSIGN_LABEL], 'no pause button once the run ended');
+    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'no pause button once the run ended');
 
     // Auto-assign, started from Discord.
     const assign = await click(STATUS_TASKS, AUTO_ASSIGN_LABEL);
@@ -6304,6 +6304,102 @@ test("a mission's status message in Discord draws the buttons its page lists for
     assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_DERIVE, recipe: 'Codex Chain' }), { state: 'started' });
     assert.strictEqual(created.length, count + 1);
     closeTerminal(created[created.length - 1]);
+    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.HOME = home;
+  }
+});
+
+test("New task and Ask in mission context on a mission's status message open their modal, starting nothing, and its submission starts the page's own run with the value reaching the run's environment exactly as typed, a blank one refused in the page's words", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const realFetch = globalThis.fetch;
+  try {
+    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
+    windowFreeSetup(root, fakeHome);
+    await readListing(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
+
+    const secrets = new Map<string, string>();
+    const discordContext = {
+      ...context,
+      secrets: {
+        get: (key: string) => Promise.resolve(secrets.get(key)),
+        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
+        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
+      },
+    } as unknown as import('vscode').ExtensionContext;
+    const LISTED = '3300000000000000003';
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
+    await storeToken(discordContext, 'bot-token');
+    const callbacks: { type: number; data: Record<string, unknown> }[] = [];
+    globalThis.fetch = (async (url: string, init: { body?: string }) => {
+      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
+      callbacks.push(JSON.parse(init.body ?? '{}'));
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    notifications.length = 0;
+    const opened = { panels: panels.length, boxes: inputBoxes.length };
+
+    const buttonOf = (mission: string, label: string) => {
+      const button = allButtons(statusButtons(mission, pane.statusActions(context, mission))).find((each) => each.label === label);
+      assert.ok(button !== undefined, `${label} is drawn on ${mission}'s status message`);
+      return button;
+    };
+    const interaction = (type: number, data: Record<string, unknown>) => ({
+      id: '7700000000000000007',
+      application_id: '1100000000000000001',
+      type,
+      token: 'interaction-token',
+      data,
+      member: { user: { id: LISTED } },
+      message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
+    });
+    /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
+    const take = async (data: Record<string, unknown>) => {
+      const count = created.length;
+      const before = callbacks.length;
+      await discordMissions.takeInteraction(discordContext, data);
+      assert.strictEqual(callbacks.length, before + 1, 'answered once');
+      return { callback: callbacks[callbacks.length - 1], started: created.slice(count) };
+    };
+    const submit = (key: string, name: string, value: string) =>
+      interaction(5, { custom_id: key, components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: name, value } }] });
+
+    for (const [label, name, variable, skill] of [
+      [NEW_TASK_LABEL, 'issue description', 'GURITA_ISSUE_DESCRIPTION', 'discuss-new-task'],
+      [ASK_MISSION_LABEL, 'question', 'GURITA_QUESTION', 'ask-in-mission-context'],
+    ] as const) {
+      const button = buttonOf(STATUS_TASKS, label);
+      assert.deepStrictEqual(button.asks, [name]);
+
+      // The click: its modal, asking for the value with the page's prompt, and nothing started.
+      const opened = await take(interaction(3, { custom_id: button.key }));
+      assert.strictEqual(opened.callback.type, 9, 'answered with a modal');
+      assert.strictEqual(opened.callback.data.custom_id, button.key);
+      const inputs = opened.callback.data.components as { description: string; component: { custom_id: string } }[];
+      assert.deepStrictEqual(inputs.map((each) => each.component.custom_id), [name]);
+      assert.strictEqual(inputs[0].description, name === 'question' ? 'The question, answered in the context of this mission' : 'The issue, to be clarified into tasks for this mission');
+      assert.deepStrictEqual(opened.started, [], 'the click starts nothing');
+
+      // A submission of nothing but blanks: refused in the page's words, nothing started.
+      const blank = await take(submit(button.key, name, '  \n\t '));
+      assert.strictEqual(blank.callback.data.content, refusedAnswer(label, pane.valueNotTyped(name)));
+      assert.deepStrictEqual(blank.started, []);
+
+      // A submission carrying text: the page's run, the text reaching its environment exactly as typed.
+      const typed = `  Why "this", and $(not that)?\n'Second' line\t `;
+      const run = await take(submit(button.key, name, typed));
+      assert.strictEqual(run.callback.data.content, startedAnswer(label));
+      assert.strictEqual(run.started.length, 1);
+      assert.strictEqual(run.started[0].env?.[variable], typed, `the ${name} reaches the run as ${variable}, unchanged`);
+      assert.strictEqual(run.started[0].env?.GURITA_PATH, STATUS_TASKS);
+      assert.ok(run.started[0].args.join(' ').includes(`/gurita:${skill} --mission \${GURITA_PATH} \${${variable}}`), 'the value reaches the line only through its variable');
+      assert.ok(!run.started[0].args.join(' ').includes('not that'), 'no value enters the line');
+      closeTerminal(run.started[0]);
+    }
+    assert.deepStrictEqual({ panels: panels.length, boxes: inputBoxes.length }, opened, 'no input panel or box was opened at the machine');
     assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
   } finally {
     globalThis.fetch = realFetch;

@@ -24,13 +24,21 @@
 //   within `ANSWER_DEADLINE_MS`; where it does not, the interaction is deferred at that moment, an
 //   answer seen only by whoever clicked and still within Discord's three seconds, and that deferred
 //   answer is edited to the outcome once the start settles.
+// - **Typed values.** A button whose run needs a typed value, an answer, an issue, a goal, a
+//   question, a discussion note, or a scope, carries the values it asks for (`asks`): its click,
+//   once the user and the key pass, is answered with a modal asking for them (`discordModals.ts`)
+//   and starts nothing. The modal's submission comes back as an interaction of its own, carrying
+//   the button's key as its `custom_id`, and is checked as a click is, the user against the list
+//   and the key against the buttons drawn now, a key no longer among them stale; it then starts the
+//   button's action with the values as submitted, exactly as typed, and is answered as a click on a
+//   button asking nothing is. Dismissing the modal sends nothing, so nothing starts.
 // - **The token serves the answer alone.** The interaction's token is used for its callback and,
 //   where the answer was deferred, the one edit of that answer, and is held nowhere after it:
 //   whatever a run reports afterwards is posted as the bot's own message, never through the
 //   interaction's token, which Discord lets serve for fifteen minutes only.
 //
 // Every answer allows no mention. An interaction of a kind the bridge draws nothing for, such as a
-// slash command, is refused in words; one carrying no id or token, which nothing could answer, is
+// slash command, or a modal's submission for a button asking nothing, is refused in words; one carrying no id or token, which nothing could answer, is
 // passed over. The request layer, the list, the buttons, the start, and the redraw are handed in, so
 // the tests drive the whole intake against scripted fakes of Discord's transport and `node:test`'s
 // mock timers pin the deadline.
@@ -38,6 +46,7 @@
 import { createHash } from 'node:crypto';
 import type { DiscordRest } from './discordRest';
 import { escapeMarkdown } from './discordMessages';
+import { MODAL_CALLBACK, modalData, submittedValues } from './discordModals';
 import type { ActionOutcome, PageAction } from './pane';
 
 /** The dispatch an interaction reaches the bot in over the Gateway. */
@@ -53,10 +62,10 @@ export const DISCORD_ANSWER_MS = 3000;
 /** How long an action's start is waited for before the interaction is deferred, leaving room within Discord's three seconds for the request. */
 export const ANSWER_DEADLINE_MS = 2000;
 
-/** The interaction types the bridge reads: a component's click, and the rest it refuses. */
+/** The interaction types the bridge reads: a component's click and a modal's submission, and the rest it refuses. */
 export const INTERACTION_TYPE = { ping: 1, command: 2, component: 3, autocomplete: 4, modalSubmit: 5 } as const;
-/** The callback types the bridge answers with: a message, and a message deferred. */
-export const CALLBACK_TYPE = { message: 4, deferredMessage: 5 } as const;
+/** The callback types the bridge answers with: a message, a message deferred, and a modal. */
+export const CALLBACK_TYPE = { message: 4, deferredMessage: 5, modal: MODAL_CALLBACK } as const;
 /** The message flag that shows an answer only to whoever clicked. */
 export const EPHEMERAL = 64;
 
@@ -80,12 +89,20 @@ export function refusedAnswer(label: string, refusal: string): string {
 
 /**
  * A button the bridge draws from the session's current read: the key its `custom_id` carries, the
- * label it shows, and the action a click on it starts.
+ * label it shows, and the action a click on it starts; for a button whose run needs typed values,
+ * the values its modal asks for, in order (`asks`), the action then carrying none until the
+ * modal's submission fills them.
  */
 export interface DrawnButton {
   key: string;
   label: string;
   action: PageAction;
+  asks?: readonly string[];
+}
+
+/** `action` carrying `values` as its typed values, for an action that takes any; any other unchanged. */
+export function withValues(action: PageAction, values: Readonly<Record<string, string>>): PageAction {
+  return 'values' in action ? { ...action, values } : action;
 }
 
 /** `value` as JSON with every object's keys in sorted order, so equal values give equal text. */
@@ -136,8 +153,11 @@ export interface InteractionDesk {
   deadlineMs?: number;
 }
 
-/** What an interaction came to: started, refused by the start, from an unlisted user, on a stale button, not a button, or passed over. */
-export type InteractionOutcome = 'started' | 'refused' | 'unlisted' | 'stale' | 'not-a-button' | 'passed';
+/**
+ * What an interaction came to: started, refused by the start, a modal opened to ask for typed
+ * values, from an unlisted user, on a stale button, not a button, or passed over.
+ */
+export type InteractionOutcome = 'started' | 'refused' | 'asked' | 'unlisted' | 'stale' | 'not-a-button' | 'passed';
 
 /** The fields of an interaction the intake reads. */
 interface Interaction {
@@ -148,6 +168,8 @@ interface Interaction {
   customId?: string;
   userId?: string;
   message: ClickedMessage;
+  /** The interaction's own `data`, a modal's submission carrying its inputs' values there. */
+  data?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -183,6 +205,7 @@ function readInteraction(data: unknown): Interaction | undefined {
       channelId: text(message?.channel_id) ?? text(data.channel_id),
       messageId: text(message?.id),
     },
+    data: data.data,
   };
 }
 
@@ -217,16 +240,18 @@ async function started(desk: InteractionDesk, action: PageAction): Promise<Actio
 /**
  * Answers the interaction `data`, an `INTERACTION_CREATE` dispatch's, as the module's header
  * states: refused at once from a user not listed, whatever the roles, or on a stale key, the
- * message then redrawn; otherwise its button's action started and the outcome answered, within the
- * deadline or through a deferred answer edited once the start settles. Settles with what it came
- * to, once every request it makes has been answered.
+ * message then redrawn; a click on a button asking for typed values answered with its modal,
+ * starting nothing; otherwise its button's action started, with the values a modal's submission
+ * carries, and the outcome answered, within the deadline or through a deferred answer edited once
+ * the start settles. Settles with what it came to, once every request it makes has been answered.
  */
 export async function answerInteraction(data: unknown, desk: InteractionDesk): Promise<InteractionOutcome> {
   const interaction = readInteraction(data);
   if (interaction === undefined) {
     return 'passed';
   }
-  if (interaction.type !== INTERACTION_TYPE.component || interaction.customId === undefined) {
+  const submitted = interaction.type === INTERACTION_TYPE.modalSubmit;
+  if ((interaction.type !== INTERACTION_TYPE.component && !submitted) || interaction.customId === undefined) {
     await answer(desk.rest, interaction, NOT_A_BUTTON);
     return 'not-a-button';
   }
@@ -240,7 +265,20 @@ export async function answerInteraction(data: unknown, desk: InteractionDesk): P
     desk.redraw(interaction.message);
     return 'stale';
   }
-  const starting = started(desk, button.action);
+  if (submitted && button.asks === undefined) {
+    await answer(desk.rest, interaction, NOT_A_BUTTON);
+    return 'not-a-button';
+  }
+  if (!submitted && button.asks !== undefined) {
+    await desk.rest.post(
+      `/interactions/${encodeURIComponent(interaction.id)}/${encodeURIComponent(interaction.token)}/callback`,
+      { type: CALLBACK_TYPE.modal, data: modalData(button.key, button.label, button.asks) },
+      'open the modal of a click',
+    );
+    return 'asked';
+  }
+  const action = button.asks === undefined ? button.action : withValues(button.action, submittedValues(interaction.data, button.asks));
+  const starting = started(desk, action);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const first = await Promise.race([
     starting,

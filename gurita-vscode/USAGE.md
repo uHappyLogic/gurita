@@ -2097,7 +2097,8 @@ refused and why, and nothing more:
   first shows that Discord is waiting on the bot and then says what came of the start. Whatever a run
   reports afterwards is posted as the bot's own message, never as a reply to the click.
 
-The status message's buttons are the page's actions that take no typed value:
+The status message's buttons are the page's actions for the mission's step and its mission-wide
+actions:
 
 - **The step's recipes.** One button for each recipe the mission page's **Actions** list shows at
   the step its diagram fills, in the page's order, the shipped ones and then the project's and your
@@ -2107,13 +2108,31 @@ The status message's buttons are the page's actions that take no typed value:
   message is redrawn. A recipe the page shows as a line of unknown placeholders gets no button.
   Discord holds five rows of five buttons on a message, so beyond four rows of recipes the rest are
   left out and the status message says how many stand on the mission page only.
-- **The mission-wide actions,** on a row of their own: **Auto-assign**, drawn at every step, and,
-  only while a task run of the mission goes, **Pause execution**, or **Cancel pause** while a pause
-  is pending, each writing or removing the pause-request file exactly as the page's button does.
+- **The mission-wide actions,** on a row of their own and in the page's order: only while a task
+  run of the mission goes, **Pause execution**, or **Cancel pause** while a pause is pending, each
+  writing or removing the pause-request file exactly as the page's button does; then **New task** and
+  **Ask in mission context**, each naming the variant selected for it on the page in parentheses
+  where it offers more than one and stale once another is selected; and **Auto-assign**, all three
+  drawn at every step.
+
+A button whose run needs a typed value, an answer, an issue, a goal, a question, a discussion note,
+or a scope, opens a Discord modal asking for the same values the page's click asks for, in the same
+order, each under a short label with the page's own prompt beneath it: **New task** asks for the
+issue and **Ask in mission context** for the question. The click itself starts nothing. The modal's
+**Submit** is the input panel's **Run**: the submission is checked as a click is, its user against
+**Who may act** and its button against those drawn now, so a modal left open while the mission moved
+on is stale, and then starts the action, a required value holding nothing but blanks refused in the
+page's words, such as `No issue description was typed, so nothing was started.` The discussion note
+alone may be left empty, as on the page. Dismissing the modal sends the bot nothing, so nothing
+starts. What was typed reaches the run exactly as typed, through the terminal's environment as for
+any run. The answer, the issue, and the goal take a paragraph input and the question, the note, and
+the scope a one-line one; the goal's input takes at most Discord's 4,000 characters and its label
+says that a longer goal is defined at the machine, in the editor's Goal panel.
 
 Every button is drawn clickable, and a click is refused wherever a click on the page is refused, for
 the same reason and in the same words: a run of the mission already going, Auto-assign with no
-`task_assignment_guideline.md` standing, a pause with no task run going. Two refusals are Discord's
+`task_assignment_guideline.md` standing, a pause with no task run going, New task or Ask in
+mission context while the page draws it disabled. Two refusals are Discord's
 own, made after the page's and each with its reason in the reply, while at the machine both run as
 they always have:
 
