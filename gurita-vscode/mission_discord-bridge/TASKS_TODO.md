@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Write The Discord Request Layer
-
-Add the bridge's request layer over Discord's HTTP API, taking its request function as a parameter, the global `fetch` by default: every read, post, edit, pin, and removal the bridge makes goes out through it under the bot's token, a 429 is waited out for its `retry_after` and sent again, and a 403 or 404 comes back to the caller as a refusal naming what was refused, neither retried nor dropped. Verified by `node:test` tests in which a fake request function returns the HTTP replies the test scripts and mock timers drive `retry_after`, covering a 429 and a 403 or 404 without waiting and with no network connection opened, with `npm test` passing.
-
----
-
 ## Keep The Bridge Credential And Settings
 
 Add the store of a project's bridge: the bot's token in VS Code's secret storage (`context.secrets`) for that project alone, never for the machine, and the server id, the category name, and the list of Discord user ids that may act under one `workspaceState` key of the bridge's own, beside the category's and channels' ids with the mission path each channel belongs to, nothing written into a settings file or the project's tree. The store answers whether this project is connected, from the token and those values, and a disconnect clears the ids from that same key and nothing else. Verified by tests against the `vscode` stub pinning what each storage holds after a value is set, replaced, removed, and disconnected, with the six present `workspaceState` keys untouched and `npm test` passing.
