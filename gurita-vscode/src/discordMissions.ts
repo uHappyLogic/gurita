@@ -51,6 +51,10 @@
 // started on its own is reported into the Derive tasks thread as one message, edited at its end to
 // what it assigned and left; and `Derive and complete tasks` is reported there as one message under
 // its own name across its chain, its Auto-assign step, and its task run, with one report at its end.
+// A chain or a task run so started is handed `--remote-control` too, and each interactive Claude
+// Code session it reaches is posted where it reports with its name and the session list's link, the
+// link composed from the remote session's id added once its id file holds one, and said left, with
+// what it changed, at the run's end.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
@@ -264,8 +268,9 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
  * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
  * being connected to Discord as it starts (`connectedNow`), and what reports a chain's start, the
  * lines it passes, and its end, a task run's start, its tasks, the tasks it hands to the person,
- * its pauses, and its end, an Auto-assign run's start and end, and the parts `Derive and complete
- * tasks` passes, into its thread, under the bot's token read at each request, after the
+ * its pauses, and its end, an Auto-assign run's start and end, the parts `Derive and complete
+ * tasks` passes, and each interactive session a run handed `--remote-control` opens, links, and
+ * leaves, into its thread, under the bot's token read at each request, after the
  * mission channels were kept for its start; a refusal is told in an error notification.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
@@ -298,6 +303,9 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
     taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
     pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
     partStarted: (run, part) => void reports.partStarted(run, part),
+    sessionOpened: (run, session) => void reports.sessionOpened(run, session),
+    sessionLinked: (run, session, id) => void reports.sessionLinked(run, session, id),
+    sessionLeft: (run, session, changed) => void reports.sessionLeft(run, session, changed),
   };
 }
 

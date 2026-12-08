@@ -380,6 +380,14 @@ export function isInteractive(line: string): boolean {
   return INTERACTIVE_MARK.test(line);
 }
 
+/**
+ * Whether a chain line is one the runner starts for Remote Control on a connected project's run, as
+ * its `with_remote_control` decides: an interactive line whose command, its first word, is `claude`.
+ */
+export function isRemoteControlLine(line: string): boolean {
+  return isInteractive(line) && /^\s*claude(?=\s|$)/.test(line);
+}
+
 /** Whether a line is headless: it holds a `gurita:` invocation and carries no `# interactive` mark. */
 export function isHeadless(line: string): boolean {
   return INVOCATION.test(line) && !INTERACTIVE_MARK.test(line);

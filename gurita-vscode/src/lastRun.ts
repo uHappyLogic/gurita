@@ -11,11 +11,15 @@
 // document is not compared before and after the run, and nothing else the run changed is
 // reported. Every git read runs `git` through `execFile` from the project root, a read that fails
 // giving undefined, so the report then carries no answered questions rather than a wrong count.
-// Beside them stand the three reads of what the runner writes only on a connected project's runs and
+// Beside them stand the four reads of what the runner writes only on a connected project's runs and
 // Discord alone reads (`discordRunReports.ts`): the end file's `ended_on`, the line a stopped run
 // ended on (`readEndedOn`), a chain's progress file, the line it has reached (`readChainProgress`),
-// and a task run's progress file, the task whose session it reopened for the person
-// (`readReopenedTask`); the page reads none of them. This module imports nothing from `vscode`.
+// a task run's progress file, the task whose session it reopened for the person
+// (`readReopenedTask`), and the id file a Claude Code session started for Remote Control writes its
+// remote session's id into (`readRemoteSessionId`); the page reads none of them. For Discord alone
+// too, the subjects of the commits made since a commit (`readCommits`, one `git log`) say what an
+// interactive session of a connected run changed, read from the HEAD noted as the session opened.
+// This module imports nothing from `vscode`.
 
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -56,6 +60,11 @@ export interface RunHistory {
   head(root: string): Promise<string | undefined>;
   /** The questions of the mission at `mission` answered by the commits made since `since`, oldest first, undefined when git could not be read. */
   answers(root: string, mission: string, since: string): Promise<Answered[] | undefined>;
+  /**
+   * The subjects of the commits made in the project at `root` since `since`, oldest first, undefined
+   * when git could not be read; left out, what an interactive session changed is not read.
+   */
+  commits?(root: string, since: string): Promise<string[] | undefined>;
 }
 
 /** The three subject markers of an answer commit, each followed by `: ` and the question's Short Title. */
@@ -237,6 +246,25 @@ export function parseReopenedTask(text: string): ReopenedTask | undefined {
   return reopened;
 }
 
+/**
+ * The remote session's id as the id file a connected run's interactive Claude Code session reports
+ * it through says (the runner's `--remote-control NAME FILE`): the file's first line, trimmed, where
+ * it is one word; undefined for any other text.
+ */
+export function parseRemoteSessionId(text: string): string | undefined {
+  const id = text.split('\n')[0].trim();
+  return /^\S+$/.test(id) ? id : undefined;
+}
+
+/** The remote session's id the id file at `file` holds (`parseRemoteSessionId`), undefined while it does not stand or reads as none. */
+export function readRemoteSessionId(file: string): string | undefined {
+  try {
+    return parseRemoteSessionId(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
 /** The task whose session a task run reopened for the person, as the progress file at `file` says (`parseReopenedTask`), undefined while it does not stand or reads as none. */
 export function readReopenedTask(file: string): ReopenedTask | undefined {
   try {
@@ -326,8 +354,29 @@ export async function readAnswers(root: string, mission: string, since: string, 
   return printed === undefined ? undefined : parseAnswers(printed);
 }
 
+/**
+ * The subjects of the commits made in the project at `root` since the commit `since`, oldest first,
+ * as `git log --reverse` prints `since..HEAD`, each subject trimmed. Undefined when git could not be
+ * read or `since` names no commit.
+ */
+export async function readCommits(root: string, since: string, git = 'git'): Promise<string[] | undefined> {
+  if (!COMMIT.test(since)) {
+    return undefined;
+  }
+  const printed = await runGit(git, root, ['log', '--reverse', `--format=${RECORD}%s`, `${since}..HEAD`]);
+  if (printed === undefined) {
+    return undefined;
+  }
+  return printed
+    .split(RECORD)
+    .slice(1)
+    .map((subject) => subject.trim())
+    .filter((subject) => subject !== '');
+}
+
 /** The reads of git a run's report takes, run with `git` from the project root. */
 export const gitRunHistory: RunHistory = {
   head: (root) => readHead(root),
   answers: (root, mission, since) => readAnswers(root, mission, since),
+  commits: (root, since) => readCommits(root, since),
 };

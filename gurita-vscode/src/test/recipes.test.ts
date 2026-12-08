@@ -10,6 +10,7 @@ import {
   defaultVariant,
   firstVariant,
   isHeadless,
+  isRemoteControlLine,
   mergeRecipes,
   overlayVariantStore,
   ownRecipesFile,
@@ -1472,4 +1473,18 @@ test('the primary button is looked for in the page\'s group order, the shipped r
   assert.deepStrictEqual(marked('finish'), ['Shipped later']);
   assert.deepStrictEqual(marked('execute'), [], 'an entry drawing no button is never primary');
   assert.deepStrictEqual(entries.filter((entry) => entry.primary === true), [], 'the list it was given is left unmarked');
+});
+
+test("a chain line is started for Remote Control only where it is interactive and its command is claude, as the runner decides, every shipped interactive line among them", () => {
+  assert.strictEqual(isRemoteControlLine('claude "/gurita:discuss-open-question --mission <path> <Short Title>" --model "fable"; # interactive'), true);
+  assert.strictEqual(isRemoteControlLine('  claude --resume x; # interactive'), true, 'leading blanks are passed over');
+  assert.strictEqual(isRemoteControlLine('claude -p "/gurita:derive-tasks --mission <path>";'), false, 'a headless line is not');
+  assert.strictEqual(isRemoteControlLine('agy -i "/gurita:discuss-open-question"; # interactive'), false, 'another harness is not');
+  assert.strictEqual(isRemoteControlLine('codex "/gurita:discuss-open-question"; # interactive'), false);
+  assert.strictEqual(isRemoteControlLine('claude-desktop "/gurita:discuss-open-question"; # interactive'), false, 'Claude Desktop is not claude');
+  assert.strictEqual(isRemoteControlLine('echo claude; # interactive'), false, 'claude must be the command');
+  const shippedRecipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const interactive = shippedRecipes.flatMap((recipe) => recipe.variants.flatMap((variant) => variant.lines)).filter((line) => /#\s*interactive\s*$/.test(line));
+  assert.ok(interactive.length > 0);
+  assert.ok(interactive.every((line) => isRemoteControlLine(line)), 'every shipped interactive line is a claude line');
 });

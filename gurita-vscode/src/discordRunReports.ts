@@ -71,8 +71,21 @@
 // mentioning every listed user, as the task run of **Complete tasks** posts it; no other message is
 // posted while it goes, a pause included.
 //
-// Every post and edit allows no mention but the reply handing a task to the person, which mentions
-// the listed users alone. A run's requests are sent one after another in the order its reports came,
+// A run handed `--remote-control` (`RemoteSession` in `runs.ts`) has each interactive Claude Code
+// session it reaches told here, a chain's interactive `claude` line or a stopped task's session
+// reopened for the person on Claude Code, and posts one message for it where the run reports, a
+// task's as a reply to that task's message, or to the run's for `Derive and complete tasks`: the
+// session's name and the link to the session list, `https://claude.ai/code`, where the person finds
+// it under that name, and, once the remote session's id is written, the message is edited to carry
+// the link composed from it, `https://claude.ai/code/<id>`, beside them, so it holds both ways in for
+// as long as the session lasts; where the id is never written the name and the list link stand
+// alone. The message of a chain's closing interactive line, its last, mentions every user on the
+// list of who may act. Once the session is left the message is edited down to its name and that it
+// was left, and at the run's end, after its end is posted, one message says that each session was
+// left and what it changed, the subjects of the commits made from its opening to its leaving.
+//
+// Every post and edit allows no mention but the reply handing a task to the person and the message
+// of a chain's closing interactive session, which mention the listed users alone. A run's requests are sent one after another in the order its reports came,
 // so an edit never overtakes the post it edits; a refused post leaves the run with no message to
 // edit, its end still posted, and every refusal is handed to the link's `refused`.
 
@@ -84,7 +97,7 @@ import type { DiscordRest } from './discordRest';
 import { isStage } from './discordStages';
 import { type BridgeState, missionCards, missionStages, storedBridgeState } from './discordStore';
 import type { ChainProgress, ReopenedTask } from './lastRun';
-import type { ChainedPart, ReportedAssigned, ReportedAssignment, ReportedEnd, ReportedRun, ReportedTask } from './runs';
+import type { ChainedPart, ReportedAssigned, ReportedAssignment, ReportedEnd, ReportedRun, ReportedSession, ReportedTask } from './runs';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The word a running chain's message opens with, as the status area's headline says it. */
@@ -128,6 +141,60 @@ export const CHAINED_PART_WORDS = {
   chainStopped: 'Stopped in its chain: neither its Auto-assign step nor its task run started.',
   assignEnded: 'Ended at its Auto-assign step: its task run did not start.',
 } as const;
+
+/** The session list of Claude Code's Remote Control, where a session is found under its name. */
+export const SESSION_LIST_URL = 'https://claude.ai/code';
+
+/** The words of what is posted of a run's interactive sessions once they were left. */
+export const SESSION_WORDS = { left: 'was left.', changed: 'What it changed:', nothing: 'It changed nothing.' } as const;
+
+/** The link to the remote session whose id is `id`, composed as Remote Control's URL holds it, the id after `/code/`. */
+export function sessionLink(id: string): string {
+  return `${SESSION_LIST_URL}/${encodeURIComponent(id)}`;
+}
+
+/** The session `session` as its messages name it: its name in bold and, for a task's session, the task. */
+function sessionName(session: ReportedSession): string {
+  return `**${escapeMarkdown(session.name)}**${session.task === undefined ? '' : ` of the task **${escapeMarkdown(session.task)}**`}`;
+}
+
+/**
+ * The message of the interactive session `session` while it lasts: every user of `users` mentioned,
+ * the session's name, the link composed from its remote id `id` once that is known, and the link to
+ * the session list, where it is found under that name.
+ */
+export function sessionText(session: ReportedSession, users: readonly string[], id?: string): string {
+  const mentions = users.map((user) => `<@${user}>`).join(' ');
+  const list = `find it under its name in the session list, <${SESSION_LIST_URL}>`;
+  const ways = id === undefined ? `${list}.` : `open it at <${sessionLink(id)}>, or ${list}.`;
+  return `${mentions === '' ? '' : `${mentions} `}The session ${sessionName(session)} is open for Remote Control: ${ways}`;
+}
+
+/** The message of the interactive session `session` once it was left, its links taken away. */
+export function sessionLeftText(session: ReportedSession): string {
+  return `The session ${sessionName(session)} ${SESSION_WORDS.left}`;
+}
+
+/**
+ * What is posted at a run's end of the sessions it left, `left`, in the order they were left: for
+ * each, that it was left, then the subjects of the commits made while it was open, oldest first, or
+ * that it changed nothing, neither where they could not be read.
+ */
+export function sessionsLeftText(left: readonly { session: ReportedSession; changed?: readonly string[] }[]): string {
+  const lines: string[] = [];
+  for (const each of left) {
+    lines.push(sessionLeftText(each.session));
+    if (each.changed === undefined) {
+      continue;
+    }
+    if (each.changed.length === 0) {
+      lines.push(SESSION_WORDS.nothing);
+    } else {
+      lines.push(SESSION_WORDS.changed, ...each.changed.map((subject) => `- ${escapeMarkdown(subject)}`));
+    }
+  }
+  return lines.join('\n');
+}
 
 /** The name each harness a task runs under is shown by, as the page's assignment line shows it. */
 export const HARNESS_NAMES: Readonly<Record<string, string>> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
@@ -484,6 +551,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** One interactive session of a run as the reports hold it: the users its message mentions, the message, and the remote id it was last drawn with. */
+interface HeldSession {
+  users: readonly string[];
+  message?: string;
+  id?: string;
+}
+
 /** One task of a task run as the reports hold it: as it was told, its message, and the harness its session was reopened on for the person, once it was. */
 interface HeldTask extends ReportedTask {
   message?: string;
@@ -505,6 +579,10 @@ interface Held {
   progress?: string;
   flying?: HeldTask;
   completed?: number;
+  /** The interactive sessions open now, by the session as it was told. */
+  sessions?: Map<ReportedSession, HeldSession>;
+  /** The sessions left, in order, with what each changed where it was read. */
+  left?: { session: ReportedSession; changed?: string[] }[];
 }
 
 /** The reports of a window's chains, each chain's requests sent one after another. */
@@ -580,7 +658,10 @@ export class RunReports {
     });
   }
 
-  /** Edits the chain's message to its end, then posts what its end says, and forgets the run. */
+  /**
+   * Edits the chain's message to its end, then posts what its end says and, where it left
+   * interactive sessions, that each was left and what it changed, and forgets the run.
+   */
   ended(run: ReportedRun, ending: ReportedEnd): Promise<void> {
     return this.queue(run, async (held) => {
       this.held.delete(run);
@@ -592,34 +673,139 @@ export class RunReports {
         return;
       }
       const { rest } = connection;
-      if (run.tasks === true) {
-        await this.endTaskRun(rest, run, ending, held);
+      await this.endRun(rest, run, ending, held);
+      if (held.left !== undefined && held.left.length > 0) {
+        await this.postParts(rest, run, held.place, sessionsLeftText(held.left), `post the sessions the run ${run.recipe} of the mission ${run.mission} left`);
+      }
+    });
+  }
+
+  /** Ends `run` as `ending` says, by its kind: a task run, an Auto-assign run, `Derive and complete tasks`, or a chain. */
+  private async endRun(rest: DiscordRest, run: ReportedRun, ending: ReportedEnd, held: Held): Promise<void> {
+    if (run.tasks === true) {
+      await this.endTaskRun(rest, run, ending, held);
+      return;
+    }
+    if (run.assign === true) {
+      await this.endAssignRun(rest, run, ending, held);
+      return;
+    }
+    if (run.chained === true) {
+      await this.endChainedRun(rest, run, ending, held);
+      return;
+    }
+    const place = held.place as ReportPlace;
+    if (held.message !== undefined) {
+      const edited = await rest.edit(
+        `/channels/${place.channel}/messages/${held.message}`,
+        { content: endedText(run, ending), allowed_mentions: { parse: [] } },
+        `edit the message of the run ${run.recipe} of the mission ${run.mission}`,
+      );
+      if (!edited.ok) {
+        this.link.refused(run.mission, edited.refusal.text);
+      }
+    }
+    if (!(await this.postParts(rest, run, place, endReportText(ending), `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+      return;
+    }
+    if (ending.end.outcome === 'finished' && ending.derived !== undefined) {
+      await this.postParts(rest, run, place, derivedText(ending.derived), `post the tasks the run ${run.recipe} of the mission ${run.mission} derived`);
+    }
+  }
+
+  /**
+   * Tells that `run` reached the interactive session `session`: its message is posted where the run
+   * reports, a task's as a reply to the task's message, or to the run's where the task holds none,
+   * with the session's name and the link to the session list, mentioning every listed user for a
+   * chain's closing line.
+   */
+  sessionOpened(run: ReportedRun, session: ReportedSession): Promise<void> {
+    return this.queue(run, async (held) => {
+      if (held.place === undefined) {
         return;
       }
-      if (run.assign === true) {
-        await this.endAssignRun(rest, run, ending, held);
+      const connection = await this.link.connection();
+      if (connection === undefined) {
         return;
       }
-      if (run.chained === true) {
-        await this.endChainedRun(rest, run, ending, held);
+      const users = session.closing ? storedBridgeState(connection.workspaceState).actingUsers : [];
+      const open: HeldSession = { users };
+      (held.sessions ??= new Map()).set(session, open);
+      const taskMessage = session.task !== undefined && held.flying?.title === session.task ? held.flying.message : undefined;
+      const replyTo = session.task === undefined ? held.place.reply : (taskMessage ?? held.message);
+      const posted = await this.send(
+        connection.rest,
+        run,
+        'post',
+        `/channels/${held.place.channel}/messages`,
+        {
+          content: sessionText(session, users),
+          allowed_mentions: { parse: [], users: [...users] },
+          ...(replyTo === undefined ? {} : { message_reference: { message_id: replyTo, fail_if_not_exists: false } }),
+        },
+        `post the session ${session.name} of the mission ${run.mission}`,
+      );
+      if (posted.id !== undefined) {
+        open.message = posted.id;
+      }
+    });
+  }
+
+  /** Tells that the remote id of the open session `session` is `id`: its message is edited to carry the link composed from it beside the name and the list link. */
+  sessionLinked(run: ReportedRun, session: ReportedSession, id: string): Promise<void> {
+    return this.queue(run, async (held) => {
+      const open = held.sessions?.get(session);
+      if (held.place === undefined || open === undefined || open.message === undefined || open.id === id) {
         return;
       }
-      if (held.message !== undefined) {
-        const edited = await rest.edit(
-          `/channels/${held.place.channel}/messages/${held.message}`,
-          { content: endedText(run, ending), allowed_mentions: { parse: [] } },
-          `edit the message of the run ${run.recipe} of the mission ${run.mission}`,
-        );
-        if (!edited.ok) {
-          this.link.refused(run.mission, edited.refusal.text);
-        }
-      }
-      if (!(await this.postParts(rest, run, held.place, endReportText(ending), `post the end of the run ${run.recipe} of the mission ${run.mission}`))) {
+      const connection = await this.link.connection();
+      if (connection === undefined) {
         return;
       }
-      if (ending.end.outcome === 'finished' && ending.derived !== undefined) {
-        await this.postParts(rest, run, held.place, derivedText(ending.derived), `post the tasks the run ${run.recipe} of the mission ${run.mission} derived`);
+      const edited = await this.send(
+        connection.rest,
+        run,
+        'edit',
+        `/channels/${held.place.channel}/messages/${open.message}`,
+        { content: sessionText(session, open.users, id), allowed_mentions: { parse: [], users: [...open.users] } },
+        `edit the message of the session ${session.name} of the mission ${run.mission}`,
+      );
+      if (edited.ok) {
+        open.id = id;
       }
+    });
+  }
+
+  /**
+   * Tells that the session `session` was left: what it changed, once `changed` settles, is held for
+   * the run's end, and its message is edited down to its name and that it was left.
+   */
+  sessionLeft(run: ReportedRun, session: ReportedSession, changed: Promise<string[] | undefined>): Promise<void> {
+    return this.queue(run, async (held) => {
+      const open = held.sessions?.get(session);
+      held.sessions?.delete(session);
+      let read: string[] | undefined;
+      try {
+        read = await changed;
+      } catch {
+        read = undefined;
+      }
+      (held.left ??= []).push({ session, ...(read === undefined ? {} : { changed: read }) });
+      if (held.place === undefined || open?.message === undefined) {
+        return;
+      }
+      const connection = await this.link.connection();
+      if (connection === undefined) {
+        return;
+      }
+      await this.send(
+        connection.rest,
+        run,
+        'edit',
+        `/channels/${held.place.channel}/messages/${open.message}`,
+        { content: sessionLeftText(session), allowed_mentions: { parse: [] } },
+        `edit the message of the session ${session.name} of the mission ${run.mission}`,
+      );
     });
   }
 

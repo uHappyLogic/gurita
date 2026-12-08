@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Post The Way Into An Interactive Session
-
-While the project is connected, pass the runner at each run's start the Remote Control input, the session's name, made of the mission's title and the action, plus the file the id hook writes to, to a chain and to the task run alike, and read that file as the session file is read; an unconnected project passes nothing, so the runner builds every line exactly as today. When a run reaches an interactive line on Claude Code, a chain's or a stopped task's reopened session, the bridge posts the session's name and the link to the session list, and once the remote session's id is written it posts the link composed from that id beside them, the message carrying both ways in for as long as the session lasts; every listed user is mentioned when a chain reaches its closing interactive line, and at the run's end the bridge posts that the session was left and what it changed. Verified by tests pinning the runner's arguments with and without a connection and the message before the id is written, after it, and where it never is, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## End A Session From Discord
 
 Put **End session** on the message of a run standing at an interactive line: on a connected project the extension hands the runner an end-session request file with each run holding such a line, and the click writes that file, so the runner ends the session and the run is reported finished, as a leave at the machine is, the extension typing nothing into the run's terminal. Verified by tests pinning the button drawn only while the session lasts, the request file handed at the start and written on the click, and the finished report that follows, with `npm test` passing and `gurita-vscode/USAGE.md` following.

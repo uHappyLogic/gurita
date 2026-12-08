@@ -2188,7 +2188,8 @@ runner is handed then (see The progress file under The runner):
   of the last run has them, and, for a stopped run, `Run ended on:` and the line it ended on, as the
   terminal printed it.
 
-Nothing a chain reports mentions anyone, and a refused post or edit is told in an error notification
+Nothing a chain reports mentions anyone but the message of its closing interactive session (see An
+interactive session below), and a refused post or edit is told in an error notification
 naming the mission and the refusal.
 
 The task run that **Complete tasks** starts while the project is connected, from Discord or at the
@@ -2253,6 +2254,37 @@ completed with the run's time and where it stopped, as for **Complete tasks**; s
 `Stopped in its chain: neither its Auto-assign step nor its task run started.`; or, its step having
 taken nothing, `Ended at its Auto-assign step: its task run did not start.`; and for a stopped run
 `Run ended on:` with the line it ended on.
+
+An interactive session of a run started while the project is connected, a chain's interactive
+`claude` line or a stopped task's session reopened for you on Claude Code, is started for Claude
+Code's Remote Control (see Remote Control on interactive lines under The runner), so you can carry
+it from claude.ai/code or the Claude app, and its way in is posted where the run reports:
+
+- **When the run reaches it.** The moment the chain's progress file names such a line, or the task
+  run's names a task reopened on Claude Code, one message is posted with the session's name and the
+  link to the session list, where you find the session under that name: `The session **Data import
+  · Review requirements** is open for Remote Control: find it under its name in the session list,
+  <https://claude.ai/code>.` A task's is a reply to that task's message, after the reply handing it
+  to you, or to the run's message for **Derive and complete tasks**. The message of a chain's closing
+  interactive line, its last, as the recommendation pass closing **Review requirements** is, mentions
+  every user under **Who may act**, since the chain waits for you there; a task's mentions no one,
+  the reply handing it to you having done so.
+- **Once its id is written.** The session's hook writes the remote session's id into the run's id
+  file, which the extension reads five times a second while the run goes, and the message is edited
+  once to carry the link composed from it beside the name and the list link, such as `open it at
+  <https://claude.ai/code/session_01AbC>, or find it under its name in the session list`, so it
+  holds both ways in for as long as the session lasts. Where the id is never written, as on a
+  Claude Code too old to set it, the name and the list link stand alone.
+- **Once it is left.** When the chain goes on to its next line, the reopened task ends, or the run
+  ends, the message is edited down to `The session **…** was left.`, its links taken away, and once
+  the run's end is posted, one more message says, for each session it left, that it was left and
+  what it changed: under `What it changed:`, the subject of each commit made from the session's
+  opening to its leaving, oldest first, or `It changed nothing.`, neither where git could not be
+  read.
+
+An interactive line on Antigravity or Codex, and a task reopened on either, opens no session here: a
+task's reply says its session waits at the machine. A run of no mission, started from `new-mission`
+or at the machine, is handed no session name and posts no session.
 
 A project not connected starts every run exactly as it would without Discord.
 
@@ -3266,10 +3298,17 @@ The `chain` and `loop` commands also take the option `--remote-control NAME FILE
 interactive Claude Code session of the run, a chain's interactive line or a task session reopened
 for you, is started for Claude Code's Remote Control, so it can be reached over the network, under
 the session name NAME, and reports the remote session's id into FILE. Like the progress file, the
-option is meant only for the runs of a project connected to Discord; the extension hands it to none
-of the runs it starts today. No recipe line carries the flag, and no shipped, project, or stored
-variant is edited for it: the runner adds it as it composes the chain's script and as it builds a
-reopened task session's line.
+option is meant only for the runs of a project connected to Discord: the extension hands it, directly
+after the progress file, to every chain and task run it starts for a mission while the project is
+connected, never to Auto-assign's run, and to none on a project not connected, whose runs build every
+line exactly as without it. NAME is the mission's title and the action the run was started as,
+joined by ` · `, such as `Data import · Review requirements`, the run following the chain of
+**Derive and complete tasks** named after that action, and a run held under a finished mission's
+path, such as **Capture principles**, after that path, since it has no live title; FILE is
+`remote-id` beside the end file, which the extension reads as it reads the session file (see
+An interactive session under Discord in The Settings window). No recipe line carries the flag, and
+no shipped, project, or stored variant is edited for it: the runner adds it as it composes the
+chain's script and as it builds a reopened task session's line.
 
 In a chain handed the option, every interactive line whose command, its first word, is `claude`
 runs with two things added right after that word, `--remote-control NAME` and a `--settings` JSON

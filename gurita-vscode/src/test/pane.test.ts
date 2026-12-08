@@ -60,7 +60,8 @@ function takeEndFile(args: readonly string[]): { args: string[]; endFile?: strin
   assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
   assert.strictEqual(fs.existsSync(file), false, 'the run has not ended as it starts');
   const progress = args[at + 2] === '--progress-file' ? 2 : 0;
-  return { args: [...args.slice(0, at), ...args.slice(at + 2 + progress)], endFile: file };
+  const remote = progress > 0 && args[at + 4] === '--remote-control' ? 3 : 0;
+  return { args: [...args.slice(0, at), ...args.slice(at + 2 + progress + remote)], endFile: file };
 }
 
 const created: StubTerminal[] = [];

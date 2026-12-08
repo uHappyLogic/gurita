@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ANSWER_LENGTH, parseAnswers, parseRunEnd, readAnswers, readHead, readRunEnd, shortAnswer } from '../lastRun';
+import { ANSWER_LENGTH, gitRunHistory, parseAnswers, parseRemoteSessionId, parseRunEnd, readAnswers, readCommits, readHead, readRemoteSessionId, readRunEnd, shortAnswer } from '../lastRun';
 
 const MISSION = 'lib/mission_alpha/';
 const OTHER = 'lib/mission_beta/';
@@ -114,4 +114,31 @@ test('a git read that fails reads as undefined, never as an empty list', async (
   assert.strictEqual(await readAnswers(root, MISSION, 'not-a-commit'), undefined);
   assert.strictEqual(await readAnswers(root, MISSION, 'deadbeefdeadbeef'), undefined, 'a commit git does not hold reads as failed');
   assert.strictEqual(await readHead(root, path.join(os.tmpdir(), 'gurita-no-such-git')), undefined, 'a git that cannot be started reads as failed');
+});
+
+test('the commits read since a noted HEAD are the subjects of every commit made after it, oldest first, whatever they changed', async () => {
+  const root = repository();
+  const head = await readHead(root);
+  assert.ok(head !== undefined);
+  assert.deepStrictEqual(await readCommits(root, head), [], 'no commit made since reads as none');
+  commit(root, MISSION, 'Manual-answer: Naming\n\nCall it gurita.');
+  commit(root, OTHER, 'Task-completion: Add The Parser\n\n- the parser stands');
+  assert.deepStrictEqual(await readCommits(root, head), ['Manual-answer: Naming', 'Task-completion: Add The Parser']);
+  assert.deepStrictEqual(await gitRunHistory.commits?.(root, head), ['Manual-answer: Naming', 'Task-completion: Add The Parser'], 'the run history reads them');
+  assert.strictEqual(await readCommits(root, 'not-a-commit'), undefined);
+  assert.strictEqual(await readCommits(root, 'deadbeefdeadbeef'), undefined, 'a commit git does not hold reads as failed');
+});
+
+test("an id file's text reads as the remote session's id on its first line, one word, and anything else as none", () => {
+  assert.strictEqual(parseRemoteSessionId('session_01AbCdEf\n'), 'session_01AbCdEf');
+  assert.strictEqual(parseRemoteSessionId('  session_01AbCdEf  '), 'session_01AbCdEf', 'the line is trimmed');
+  assert.strictEqual(parseRemoteSessionId(''), undefined, 'an empty file names none');
+  assert.strictEqual(parseRemoteSessionId('\nsession_01'), undefined, 'a blank first line names none');
+  assert.strictEqual(parseRemoteSessionId('two words'), undefined);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-remote-id-'));
+  const file = path.join(directory, 'remote-id');
+  assert.strictEqual(readRemoteSessionId(file), undefined, 'a file not standing names none');
+  fs.writeFileSync(file, 'session_01AbCdEf\n');
+  assert.strictEqual(readRemoteSessionId(file), 'session_01AbCdEf');
+  fs.rmSync(directory, { recursive: true, force: true });
 });

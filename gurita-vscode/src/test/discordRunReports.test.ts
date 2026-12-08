@@ -10,6 +10,8 @@ import {
   ENDED_ON_WORDS,
   PAUSE_LINES,
   RunReports,
+  SESSION_LIST_URL,
+  SESSION_WORDS,
   assignEndedText,
   assignedText,
   assignmentText,
@@ -26,6 +28,10 @@ import {
   readProgressLine,
   reportPlace,
   runningText,
+  sessionLeftText,
+  sessionLink,
+  sessionText,
+  sessionsLeftText,
   shownDuration,
   stoppedWhere,
   taskRunEndText,
@@ -720,4 +726,44 @@ test('Derive and complete tasks reports in the Derive tasks thread as one messag
   assert.strictEqual(discord.sent[5].body.message_reference.message_id, message, "the hand-over replies to the run's message");
   assert.deepStrictEqual(discord.sent[5].body.allowed_mentions, { parse: [], users: ['3300000000000000003'] });
   assert.ok(discord.sent.filter((_, index) => index !== 5).every((each) => JSON.stringify(each.body.allowed_mentions) === '{"parse":[]}'));
+});
+
+test("a session's message carries its name and the session list's link, the link composed from its id once known, and the listed users' mentions where given; left, it keeps only its name", () => {
+  const session = { name: 'Alpha · Review requirements', closing: true };
+  assert.strictEqual(SESSION_LIST_URL, 'https://claude.ai/code');
+  assert.strictEqual(sessionLink('session_01AbC'), 'https://claude.ai/code/session_01AbC', 'the id stands after /code/');
+  assert.strictEqual(sessionLink('a/b?c'), 'https://claude.ai/code/a%2Fb%3Fc', 'an id is carried as one path part');
+  assert.strictEqual(
+    sessionText(session, ['1', '2']),
+    '<@1> <@2> The session **Alpha · Review requirements** is open for Remote Control: find it under its name in the session list, <https://claude.ai/code>.',
+  );
+  assert.strictEqual(
+    sessionText(session, [], 'session_01AbC'),
+    'The session **Alpha · Review requirements** is open for Remote Control: open it at <https://claude.ai/code/session_01AbC>, or find it under its name in the session list, <https://claude.ai/code>.',
+  );
+  const task = { name: 'Alpha · Complete tasks', closing: false, task: 'Add *The* Parser' };
+  assert.match(sessionText(task, []), /^The session \*\*Alpha · Complete tasks\*\* of the task \*\*Add \\\*The\\\* Parser\*\* is open/, "the task's title escaped");
+  assert.strictEqual(sessionLeftText(session), `The session **Alpha · Review requirements** ${SESSION_WORDS.left}`);
+  assert.doesNotMatch(sessionLeftText(session), /claude\.ai/, 'left, the links are taken away');
+});
+
+test('what a run posts of the sessions it left says each was left and the commits it made, that it changed nothing, or, unread, neither', () => {
+  const first = { name: 'Alpha · Complete tasks', closing: false, task: 'Add The Parser' };
+  const second = { name: 'Alpha · Complete tasks', closing: false, task: 'Write The Docs' };
+  assert.strictEqual(
+    sessionsLeftText([
+      { session: first, changed: ['Task-completion: Add The Parser', 'Fix *this*'] },
+      { session: second, changed: [] },
+      { session: { name: 'Alpha · Discuss', closing: true } },
+    ]),
+    [
+      'The session **Alpha · Complete tasks** of the task **Add The Parser** was left.',
+      'What it changed:',
+      '- Task-completion: Add The Parser',
+      '- Fix \\*this\\*',
+      'The session **Alpha · Complete tasks** of the task **Write The Docs** was left.',
+      'It changed nothing.',
+      'The session **Alpha · Discuss** was left.',
+    ].join('\n'),
+  );
 });
