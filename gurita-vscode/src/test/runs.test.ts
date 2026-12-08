@@ -193,6 +193,12 @@ runs.registerRuns(context, {
       reporting.to === undefined ? void reporting.told.push(`progressed ${run.recipe} ${JSON.stringify(progress)}`) : reporting.to.progressed(run, progress),
     ended: (run, ending) =>
       reporting.to === undefined ? void reporting.told.push(`ended ${run.recipe} ${JSON.stringify({ ...ending, ended: 'now' })}`) : reporting.to.ended(run, ending),
+    taskStarted: (run, task) =>
+      reporting.to === undefined ? void reporting.told.push(`task ${run.recipe} ${JSON.stringify(task)}`) : reporting.to.taskStarted?.(run, task),
+    taskReopened: (run, reopened) =>
+      reporting.to === undefined ? void reporting.told.push(`reopened ${run.recipe} ${JSON.stringify(reopened)}`) : reporting.to.taskReopened?.(run, reopened),
+    pauseChanged: (run, requested) =>
+      reporting.to === undefined ? void reporting.told.push(`pause ${run.recipe} ${requested}`) : reporting.to.pauseChanged?.(run, requested),
   },
   noMissionEnd: {
     connected: () => {
@@ -1492,14 +1498,26 @@ test("a connected project's chain is reported as it starts, as each line its pro
     await until(() => reporting.told.length === 2, 'reported at the close');
     assert.match(reporting.told[1], /^ended ask-in-mission-context \{"end":\{"outcome":"stopped"\},"notice":"Reported: ask-in-mission-context stopped\.","answered":\[\],"ended":"now"\}$/);
 
-    // Derive and complete tasks' chain, the task run, and Auto-assign are handed the file but not reported here.
+    // Derive and complete tasks' chain, its task run, and Auto-assign are handed the file but not reported here.
     reporting.told.length = 0;
     runs.startChainThen(context, '/project', finishedMission, 'Derive and complete tasks', ['echo derive'], { path: finishedMission }, () => undefined);
+    const derive = created[created.length - 1];
+    runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission], derive as never);
     close(created[created.length - 1]);
-    runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission]);
+    close(derive);
+    runs.startAssignRun(context, '/project', finishedMission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
     close(created[created.length - 1]);
     await pollsPass();
-    assert.deepStrictEqual(reporting.told, []);
+    assert.strictEqual(reporting.told.length, 0);
+
+    // The task run of Complete tasks is reported, as a task run, in the step its recipe declares.
+    runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission]);
+    const tasks = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
+    assert.deepStrictEqual(tasks, { mission: finishedMission, title: 'Reported', recipe: 'Complete tasks', started: tasks.started, stage: 'execute', tasks: true });
+    close(created[created.length - 1]);
+    await until(() => reporting.told.length === 2, 'its end is reported at the close');
+    assert.match(reporting.told[1], /^ended Complete tasks .*"taskRun":\{"paused":false,"remaining":\[\]\}\}$/);
+    reporting.told.length = 0;
 
     // An unconnected project's chain is reported nowhere.
     reporting.connected = false;
@@ -1610,5 +1628,226 @@ test("a connected chain driven through scripted progress and end files reaches D
     useHistory(undefined, undefined);
     useEditor({});
     delete settings[runs.AUTO_CLOSE_SETTING];
+  }
+});
+
+/** Writes the session file the task run of `terminal` was handed as the runner does, whole and at once, one entry per task reached. */
+function writeSessions(terminal: StubTerminal, entries: { title: string; harness: string; started: number }[]): void {
+  const args = terminal.args ?? [];
+  const file = args[args.indexOf('--session-file') + 1];
+  const beside = `${file}.writing`;
+  fs.writeFileSync(beside, JSON.stringify({ sessions: entries.map((each, index) => ({ ...each, session_id: `session-${index}` })) }));
+  fs.renameSync(beside, file);
+}
+
+/** Writes the progress file the task run of `terminal` was handed as the runner does as it reopens a task's session for the person, or removes it, as at that task's end, for `undefined`. */
+function writeReopened(terminal: StubTerminal, reopened: { title: string; harness: string; ended_on: string | null } | undefined): void {
+  assert.ok(terminal.progressFile !== undefined, 'the run was handed a progress file');
+  if (reopened === undefined) {
+    fs.rmSync(terminal.progressFile, { force: true });
+    return;
+  }
+  const beside = `${terminal.progressFile}.writing`;
+  fs.writeFileSync(beside, JSON.stringify(reopened));
+  fs.renameSync(beside, terminal.progressFile);
+}
+
+test("a connected task run driven through scripted session, progress, and end files reaches the Execute tasks thread task by task: a completed task, a task handed to the person on each harness, a pause, and a stopped run", async () => {
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const { RunReports } = require('../discordRunReports') as typeof import('../discordRunReports');
+  const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
+  const { BRIDGE_KEY } = require('../discordStore') as typeof import('../discordStore');
+  const mission = 'lib/mission_tasked/';
+  const EXECUTE = '6600000000000000005';
+  const USERS = ['3300000000000000003', '3300000000000000004'];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-task-run-'));
+  fs.mkdirSync(path.join(root, mission), { recursive: true });
+  const list = (...titles: string[]): void =>
+    fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), `# TASKS TODO\n\n${titles.map((title) => `## ${title}\n\nA brief.\n\n---\n\n`).join('')}`);
+  const store = new Map<string, unknown>([
+    [
+      BRIDGE_KEY,
+      {
+        serverId: '2200000000000000002',
+        categoryName: 'Gurita',
+        actingUsers: USERS,
+        categoryId: '4400000000000000004',
+        missionChannels: { [mission]: '5500000000000000005' },
+        missionStages: { [mission]: { stage: 'execute', threads: { execute: EXECUTE } } },
+      },
+    ],
+  ]);
+  const workspaceState = {
+    get: <T>(key: string, fallback?: T) => (store.has(key) ? store.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
+  };
+  const taskContext = { ...context, workspaceState } as unknown as import('vscode').ExtensionContext;
+  const sent: { route: string; content: string; mentions: unknown; reply?: string }[] = [];
+  let next = 8800000000000000000n;
+  const request = async (url: string, init: { method: string; body?: string }) => {
+    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown; message_reference?: { message_id: string } };
+    sent.push({
+      route: `${init.method} ${url.slice('https://discord.com/api/v10'.length)}`,
+      content: body.content,
+      mentions: body.allowed_mentions,
+      ...(body.message_reference === undefined ? {} : { reply: body.message_reference.message_id }),
+    });
+    next += 1n;
+    return { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ id: String(next) })) };
+  };
+  let progress = '0 of 3 done';
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request }), workspaceState }),
+    keep: () => Promise.resolve(),
+    refused: (_mission, text) => assert.fail(text),
+    progress: () => Promise.resolve(progress),
+  });
+  const args = (...more: string[]): string[] => ['loop', '--mission', mission, '--task', 'Add The Parser', 'claude', 'opus', 'high', 'pick', ...more, '--default', 'codex', 'gpt-5', 'medium'];
+  try {
+    reporting.connected = true;
+    reporting.to = {
+      started: (run) => void reports.started(run),
+      progressed: (run, at) => void reports.progressed(run, at),
+      ended: (run, ending) => void reports.ended(run, ending),
+      taskStarted: (run, task) => void reports.taskStarted(run, task),
+      taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
+      pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
+    };
+    useEditor({ [mission]: 'Tasked' });
+
+    // A run handing its first task to the person on Claude Code, completing it there, then
+    // completing the next headless, paused on request before the third.
+    list('Add The Parser', 'Write The Docs', 'Ship It');
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', args('--task', 'Ship It', 'antigravity', 'gemini-3', 'low', 'auto-assign'), undefined, 'default');
+    const paused = created[created.length - 1];
+    const started = runs.runNotes().find((note) => note.mission === mission)?.started as number;
+    await until(() => sent.length === 1, 'the run is posted as it starts');
+    const now = Math.floor(Date.now() / 1000);
+    writeSessions(paused, [{ title: 'Add The Parser', harness: 'claude', started: now - 754 }]);
+    await until(() => sent.length === 2, 'the task in flight is posted');
+    writeReopened(paused, { title: 'Add The Parser', harness: 'claude', ended_on: 'No task matches the given name.' });
+    await until(() => sent.length === 4, "its message edited to wait on you, and the hand-over posted");
+    await pollsPass();
+    assert.strictEqual(sent.length, 4, 'a hand-over read again is not posted twice');
+    writeReopened(paused, undefined);
+    list('Write The Docs', 'Ship It');
+    progress = '1 of 3 done · 11m 34s spent';
+    writeSessions(paused, [
+      { title: 'Add The Parser', harness: 'claude', started: now - 754 },
+      { title: 'Write The Docs', harness: 'codex', started: now - 60 },
+    ]);
+    await until(() => sent.length === 7, 'the first task edited to completed, the run to the progress line, and the next posted');
+    assert.strictEqual(runs.setPause(mission, true), true);
+    await until(() => sent.length === 8, 'a pause requested is posted');
+    runs.setPause(mission, false);
+    await until(() => sent.length === 9, 'a pause withdrawn is posted');
+    runs.setPause(mission, true);
+    await until(() => sent.length === 10, 'a pause requested again is posted');
+    list('Ship It');
+    progress = '2 of 3 done · 12m 34s spent';
+    signalEnd(paused, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => sent.length === 13, 'the task in flight and the run edited at the end file, then the end posted');
+    const run1 = '8800000000000000001';
+    const parser = '8800000000000000002';
+    const docs = '8800000000000000007';
+    assert.deepStrictEqual(sent.map((each) => each.route), [
+      `POST /channels/${EXECUTE}/messages`,
+      `POST /channels/${EXECUTE}/messages`,
+      `PATCH /channels/${EXECUTE}/messages/${parser}`,
+      `POST /channels/${EXECUTE}/messages`,
+      `PATCH /channels/${EXECUTE}/messages/${parser}`,
+      `PATCH /channels/${EXECUTE}/messages/${run1}`,
+      `POST /channels/${EXECUTE}/messages`,
+      `POST /channels/${EXECUTE}/messages`,
+      `POST /channels/${EXECUTE}/messages`,
+      `POST /channels/${EXECUTE}/messages`,
+      `PATCH /channels/${EXECUTE}/messages/${docs}`,
+      `PATCH /channels/${EXECUTE}/messages/${run1}`,
+      `POST /channels/${EXECUTE}/messages`,
+    ]);
+    assert.deepStrictEqual(sent.slice(0, 10).map((each) => each.content), [
+      `Running **Complete tasks** (default) · started <t:${started}:R> · 0 of 3 done`,
+      `In flight: **Add The Parser** · Claude Code · opus · high · by pick · started <t:${now - 754}:R>`,
+      `Waiting on you: **Add The Parser** · Claude Code · opus · high · by pick · stopped, its session reopened for you · started <t:${now - 754}:R>`,
+      `<@${USERS[0]}> <@${USERS[1]}> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: No task matches the given name.`,
+      "Completed: **Add The Parser** · Claude Code · opus · high · by pick · took 11m 34s · by a person's resume",
+      `Running **Complete tasks** (default) · started <t:${started}:R> · 1 of 3 done · 11m 34s spent`,
+      `In flight: **Write The Docs** · Codex · gpt-5 · medium · by default · started <t:${now - 60}:R>`,
+      'Pause requested: the task run ends once the task in flight has finished, before the next one starts.',
+      'Pause withdrawn: the task run goes on with the next task.',
+      'Pause requested: the task run ends once the task in flight has finished, before the next one starts.',
+    ]);
+    assert.match(sent[10].content, /^Completed: \*\*Write The Docs\*\* · Codex · gpt-5 · medium · by default · took 1m \ds$/, 'completed headless, at the end file');
+    assert.match(sent[11].content, /^Stopped \*\*Complete tasks\*\* \(default\) · took \d+s · 2 of 3 done · 12m 34s spent$/);
+    assert.match(sent[12].content, /^Tasked: Complete tasks stopped\.\nTasks completed: 2 · the run took \d+s\nPaused on request before \*\*Ship It\*\*\.$/);
+    assert.deepStrictEqual(sent[3].mentions, { parse: [], users: USERS }, 'the hand-over mentions every listed user');
+    assert.strictEqual(sent[3].reply, parser, "as a reply to the task's message");
+    assert.ok(sent.filter((_, index) => index !== 3).every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'), 'every other post and edit mentions no one');
+    close(paused);
+    await pollsPass();
+    assert.strictEqual(sent.length, 13, "its terminal's close reports nothing more");
+
+    // A run handing its task to the person on Antigravity, who leaves it without its commit: the run stops there.
+    sent.length = 0;
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', args('--task', 'Ship It', 'antigravity', 'gemini-3', 'low', 'auto-assign'));
+    const stopped = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted');
+    const later = Math.floor(Date.now() / 1000);
+    writeSessions(stopped, [{ title: 'Ship It', harness: 'antigravity', started: later - 30 }]);
+    await until(() => sent.length === 2, 'the task in flight is posted');
+    writeReopened(stopped, { title: 'Ship It', harness: 'antigravity', ended_on: null });
+    await until(() => sent.length === 4, 'handed to the person');
+    assert.strictEqual(
+      sent[3].content,
+      `<@${USERS[0]}> <@${USERS[1]}> **Ship It** stopped and waits on you: its session was reopened for you.\nIts session waits at the machine: a session on Antigravity is reached only in the run's terminal there.`,
+    );
+    writeReopened(stopped, undefined);
+    signalEnd(stopped, { outcome: 'stopped', ended_on: 'Task session ended on: (no fixed line)' } as never);
+    await until(() => sent.length === 7, 'the task and the run edited, then the end posted');
+    assert.match(sent[4].content, /^Stopped: \*\*Ship It\*\* · Antigravity · gemini-3 · low · by auto-assign · took \d+s$/, "left without its commit, it is stopped, not completed by a person's resume");
+    assert.match(sent[6].content, /^Tasked: Complete tasks stopped\.\nTasks completed: 0 · the run took \d+s\nStopped at \*\*Ship It\*\*\.\nRun ended on: Task session ended on: \(no fixed line\)$/);
+    close(stopped);
+
+    // A run handing its last task to the person on Codex, who completes it: the run finishes.
+    sent.length = 0;
+    progress = '3 of 3 done · 13m 34s spent';
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', args());
+    const finished = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted');
+    writeSessions(finished, [{ title: 'Ship It', harness: 'codex', started: Math.floor(Date.now() / 1000) - 5 }]);
+    await until(() => sent.length === 2, 'the task in flight is posted');
+    assert.match(sent[1].content, /^In flight: \*\*Ship It\*\* · Codex · gpt-5 · medium · by default · started <t:\d+:R>$/, 'a title no group names takes the default');
+    writeReopened(finished, { title: 'Ship It', harness: 'codex', ended_on: 'Task session ended early, its shell exiting with status 130' });
+    await until(() => sent.length === 4, 'handed to the person');
+    assert.strictEqual(
+      sent[3].content,
+      `<@${USERS[0]}> <@${USERS[1]}> **Ship It** stopped and waits on you: its session was reopened for you.\nIts session ended on: Task session ended early, its shell exiting with status 130\nIts session waits at the machine: a session on Codex is reached only in the run's terminal there.`,
+    );
+    writeReopened(finished, undefined);
+    list();
+    signalEnd(finished, { outcome: 'finished', ended_on: null } as never);
+    await until(() => sent.length === 7, 'the task and the run edited, then the end posted');
+    assert.match(sent[4].content, /^Completed: \*\*Ship It\*\* · Codex · gpt-5 · medium · by default · took \d+s · by a person's resume$/);
+    assert.match(sent[5].content, /^Finished \*\*Complete tasks\*\* · took \d+s · 3 of 3 done · 13m 34s spent$/);
+    assert.match(sent[6].content, /^Tasked: Complete tasks finished\.\nTasks completed: 1 · the run took \d+s\nNo task remains\.$/);
+    close(finished);
+
+    // An unconnected project's task run reports nothing.
+    sent.length = 0;
+    reporting.connected = false;
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', args());
+    const quiet = created[created.length - 1];
+    writeSessions(quiet, [{ title: 'Ship It', harness: 'claude', started: Math.floor(Date.now() / 1000) }]);
+    runs.setPause(mission, true);
+    signal(quiet);
+    await pollsPass();
+    close(quiet);
+    assert.deepStrictEqual(sent, []);
+  } finally {
+    reporting.connected = false;
+    reporting.to = undefined;
+    useEditor({});
+    delete settings[runs.AUTO_CLOSE_SETTING];
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

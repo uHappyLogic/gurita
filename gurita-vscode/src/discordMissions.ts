@@ -43,7 +43,10 @@
 // closes, and the store holding the server's and the category's ids. Each chain so started is
 // reported into its thread (`RunReports` in `discordRunReports.ts`), under the bot's token held at
 // each request, once the mission channels were kept for its start, a refusal told in an error
-// notification naming the mission.
+// notification naming the mission. A task run of **Complete tasks** so started is reported into its
+// thread the same way, task by task, with the Tasks pane's progress line read afresh from the
+// project root the session's read reads (`readProgressLine`), each task handed to the person
+// mentioning every user on the list of who may act, and each pause requested or withdrawn told.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
@@ -54,7 +57,7 @@ import { MissionChannelKeeper } from './discordChannels';
 import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
 import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
-import { RunReports } from './discordRunReports';
+import { RunReports, readProgressLine } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
 import {
@@ -256,8 +259,9 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
 /**
  * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
  * being connected to Discord as it starts (`connectedNow`), and what reports a chain's start, the
- * lines it passes, and its end into its thread, under the bot's token read at each request, after
- * the mission channels were kept for its start; a refusal is told in an error notification.
+ * lines it passes, and its end, and a task run's start, its tasks, the tasks it hands to the person,
+ * its pauses, and its end, into its thread, under the bot's token read at each request, after the
+ * mission channels were kept for its start; a refusal is told in an error notification.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
   const reports = new RunReports({
@@ -275,12 +279,19 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
     },
     keep: () => keepMissionChannelsNow(context),
     refused: (mission, text) => void vscode.window.showErrorMessage(channelRefusedMessage(mission, text)),
+    progress: (mission) => {
+      const root = sessionRoot();
+      return root === undefined ? Promise.resolve(undefined) : readProgressLine(root, context.asAbsolutePath('bundled/missions.py'), mission);
+    },
   });
   return {
     connected: () => connectedNow(context),
     started: (run) => void reports.started(run),
     progressed: (run, progress) => void reports.progressed(run, progress),
     ended: (run, ending) => void reports.ended(run, ending),
+    taskStarted: (run, task) => void reports.taskStarted(run, task),
+    taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
+    pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
   };
 }
 

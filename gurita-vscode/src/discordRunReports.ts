@@ -24,17 +24,46 @@
 //   ended on, `Run ended on: ` and the end file's `ended_on`, continued in further messages where it
 //   passes one.
 //
-// Every post and edit allows no mention. A run's requests are sent one after another in the order
-// its reports came, so an edit never overtakes the post it edits; a refused post leaves the run with
-// no message to edit, its end still posted, and every refusal is handed to the link's `refused`.
+// A task run (`ReportedRun.tasks`) reports in the thread of the step its recipe declares, the
+// Execute tasks thread for **Complete tasks**, what the mission page's Tasks pane shows of it:
+//
+// - **The run's message.** Posted as the run starts, as a chain's is, with the Tasks pane's progress
+//   line after the start, `3 of 11 done · 1h 42m 0s spent · 1 untimed` as the page sums the
+//   mission's completed tasks against the remaining (`progressLine`, read through the link's
+//   `progress`), edited as each task ends where that line changed, and once at the end, as a
+//   chain's, with the line as it then stands.
+// - **One message per task,** posted as the session file names it in flight, with the assignment it
+//   takes as its row names one, `Claude Code · opus · high · by pick`, and its start as `<t:UNIX:R>`,
+//   and edited once at its end to `Completed`, or, for the task the run stopped at, `Stopped`, the
+//   timestamp replaced by the time it took. A task ends, for the report, when the session file names
+//   the next one, which the run reaches only once a task completed, at the moment the next was
+//   reached, or at the run's end: completed when the run finished, or when the task left the task
+//   list, else, where the list could not be read, when the end file names no line it ended on.
+// - **A task handed to the person,** as the progress file names one: its message edited to say it
+//   waits on you, and a reply to it posted, saying it stopped and waits, with the line its session
+//   ended on, every user on the list of who may act mentioned, and, for a task on Antigravity or
+//   Codex, that its session waits at the machine; once it completes, its message says it was
+//   completed by a person's resume.
+// - **A pause,** requested or withdrawn, posted as one line each time.
+// - **The end.** What the run-end notification says, the tasks the run completed and the time it
+//   took, and where it stopped: no task remaining, at the task it stopped at with the line it ended
+//   on, before the task a pause stopped it at, or before the task it stopped ahead of.
+//
+// Every post and edit allows no mention but the reply handing a task to the person, which mentions
+// the listed users alone. A run's requests are sent one after another in the order its reports came,
+// so an edit never overtakes the post it edits; a refused post leaves the run with no message to
+// edit, its end still posted, and every refusal is handed to the link's `refused`.
 
+import * as path from 'node:path';
 import type { WorkspaceStorage } from './assignmentStores';
+import { readCompletedTasks } from './completedTasks';
 import { escapeMarkdown, messageParts } from './discordMessages';
 import type { DiscordRest } from './discordRest';
 import { isStage } from './discordStages';
 import { type BridgeState, missionCards, missionStages, storedBridgeState } from './discordStore';
-import type { ChainProgress } from './lastRun';
-import type { ReportedEnd, ReportedRun } from './runs';
+import type { ChainProgress, ReopenedTask } from './lastRun';
+import type { ReportedAssignment, ReportedEnd, ReportedRun, ReportedTask } from './runs';
+import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The word a running chain's message opens with, as the status area's headline says it. */
 export const RUNNING_WORD = 'Running';
@@ -47,6 +76,27 @@ export const ANSWERED_WORD = 'Answered:';
 
 /** The words opening the line a stopped run ended on, as the runner's report prints it. */
 export const ENDED_ON_WORDS = 'Run ended on:';
+
+/** The words opening a task's message while it is in flight, once it waits on the person, and once it ended. */
+export const TASK_WORDS = { flying: 'In flight:', waiting: 'Waiting on you:', completed: 'Completed:', stopped: 'Stopped:' } as const;
+
+/** The words a task's message ends on once a person's resume completed it. */
+export const BY_RESUME_WORDS = "by a person's resume";
+
+/** The lines posted as a pause of the task run is requested and as it is withdrawn. */
+export const PAUSE_LINES = {
+  requested: 'Pause requested: the task run ends once the task in flight has finished, before the next one starts.',
+  withdrawn: 'Pause withdrawn: the task run goes on with the next task.',
+} as const;
+
+/** The words opening the end report's line of what the task run completed. */
+export const TASKS_COMPLETED_WORDS = 'Tasks completed:';
+
+/** The name each harness a task runs under is shown by, as the page's assignment line shows it. */
+export const HARNESS_NAMES: Readonly<Record<string, string>> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
+
+/** The words each source that gave an assignment is named by, as the page's assignment line names it. */
+const SOURCE_WORDS: Readonly<Record<string, string>> = { pick: 'by pick', 'auto-assign': 'by auto-assign', default: 'by default' };
 
 /** Where a chain reports: the channel or thread its messages are posted into, and the card each replies to, where it was fired from one. */
 export interface ReportPlace {
@@ -141,6 +191,129 @@ export function endReportText(ending: ReportedEnd): string {
   return lines.join('\n');
 }
 
+/**
+ * The Tasks pane's progress line, as the mission page sums it: `done` completed tasks counted against
+ * them and the `remaining` together, then, while at least one of `durations`, one per completed task,
+ * is known, those added up with `spent`, and, while some but not all are, how many the sum leaves
+ * out with `untimed`, joined by ` · `.
+ */
+export function progressLine(remaining: number, durations: readonly (number | undefined)[]): string {
+  const done = durations.length;
+  const times = durations.filter((each): each is number => each !== undefined);
+  const parts = [`${done} of ${done + remaining} done`];
+  if (times.length > 0) {
+    parts.push(`${shownDuration(times.reduce((sum, each) => sum + each, 0))} spent`);
+    if (times.length < done) {
+      parts.push(`${done - times.length} untimed`);
+    }
+  }
+  return parts.join(' · ');
+}
+
+/**
+ * The Tasks pane's progress line of the mission at `mission` in the project at `root` as it stands
+ * now (`progressLine`): its completed tasks with their times, as the bundled missions tool at
+ * `missionsTool` prints them (`readCompletedTasks`), against the tasks its `TASKS_TODO.md` holds;
+ * undefined where either cannot be read, as the page then draws no line.
+ */
+export async function readProgressLine(root: string, missionsTool: string, mission: string): Promise<string | undefined> {
+  const list = readTaskList(path.join(root, mission, TASK_LIST_NAME));
+  if (list.state === 'unreadable') {
+    return undefined;
+  }
+  const completed = await readCompletedTasks(root, missionsTool, mission);
+  if (completed.state !== 'read') {
+    return undefined;
+  }
+  return progressLine(list.state === 'read' ? list.tasks.length : 0, completed.tasks.map((task) => task.duration));
+}
+
+/** A task's assignment as the page's assignment line names it: `Claude Code · opus · high · by pick`. */
+export function assignmentText(assignment: ReportedAssignment): string {
+  const harness = HARNESS_NAMES[assignment.harness] ?? assignment.harness;
+  const source = SOURCE_WORDS[assignment.source] ?? assignment.source;
+  return [harness, assignment.model, assignment.effort, source].map((each) => escapeMarkdown(each)).join(' · ');
+}
+
+/** The opening of a task's message: `words`, the task's title in bold, and its assignment where it takes one. */
+function taskHead(words: string, task: Pick<ReportedTask, 'title' | 'assignment'>): string {
+  return `${words} **${escapeMarkdown(task.title)}**${task.assignment === undefined ? '' : ` · ${assignmentText(task.assignment)}`}`;
+}
+
+/** The message of the task `task` while it is in flight: its assignment and its start as Discord's relative timestamp. */
+export function flyingTaskText(task: ReportedTask): string {
+  return `${taskHead(TASK_WORDS.flying, task)} · started <t:${task.started}:R>`;
+}
+
+/** The message of the task `task` once its session was reopened for the person: it waits on you, from its start. */
+export function waitingTaskText(task: ReportedTask): string {
+  return `${taskHead(TASK_WORDS.waiting, task)} · stopped, its session reopened for you · started <t:${task.started}:R>`;
+}
+
+/**
+ * The message of the task `task` once it ended at `ended`: `Completed` or `Stopped`, the time it took
+ * in place of its timestamp, and, for one a person's resume completed, that it did.
+ */
+export function endedTaskText(task: ReportedTask, ended: number, completed: boolean, byResume: boolean): string {
+  const words = completed ? TASK_WORDS.completed : TASK_WORDS.stopped;
+  return `${taskHead(words, task)} · took ${shownDuration(ended - task.started)}${completed && byResume ? ` · ${BY_RESUME_WORDS}` : ''}`;
+}
+
+/**
+ * The reply handing the task `reopened` to the person: every user of `users` mentioned, that it
+ * stopped and waits on you, the line its session ended on where one was reported, and, for a task on
+ * Antigravity or Codex, that its session waits at the machine.
+ */
+export function handedTaskText(reopened: ReopenedTask, users: readonly string[]): string {
+  const mentions = users.map((user) => `<@${user}>`).join(' ');
+  const lines = [`${mentions === '' ? '' : `${mentions} `}**${escapeMarkdown(reopened.title)}** stopped and waits on you: its session was reopened for you.`];
+  if (reopened.endedOn !== undefined) {
+    lines.push(`Its session ended on: ${escapeMarkdown(reopened.endedOn)}`);
+  }
+  if (reopened.harness !== 'claude') {
+    lines.push(`Its session waits at the machine: a session on ${HARNESS_NAMES[reopened.harness] ?? escapeMarkdown(reopened.harness)} is reached only in the run's terminal there.`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Where the task run ended as `ending` says stopped, its task in flight `flying` completed or not:
+ * `No task remains.` for a finished run; for a stopped one the task its list then held first, or the
+ * task in flight where the list was not read and that task did not complete, at which it stopped,
+ * with the line it ended on, before which a pause stopped it, or before which it stopped; undefined
+ * where no such task is known.
+ */
+export function stoppedWhere(ending: ReportedEnd, flying: string | undefined, flyingCompleted: boolean): string | undefined {
+  if (ending.end.outcome === 'finished') {
+    return 'No task remains.';
+  }
+  const at = ending.taskRun?.remaining?.[0] ?? (flying !== undefined && !flyingCompleted ? flying : undefined);
+  if (at === undefined) {
+    return undefined;
+  }
+  const task = `**${escapeMarkdown(at)}**`;
+  if (ending.endedOn !== undefined) {
+    return `Stopped at ${task}.`;
+  }
+  return ending.taskRun?.paused === true ? `Paused on request before ${task}.` : `Stopped before ${task}.`;
+}
+
+/**
+ * What is posted once a task run ended as `ending` says, `completed` tasks completed: the run-end
+ * notification's words, the tasks it completed and the time it took, where it stopped (`where`), and,
+ * for a run stopped at a task, the line it ended on.
+ */
+export function taskRunEndText(run: Pick<ReportedRun, 'started'>, ending: ReportedEnd, completed: number, where: string | undefined): string {
+  const lines = [escapeMarkdown(ending.notice), `${TASKS_COMPLETED_WORDS} ${completed} · the run took ${shownDuration(ending.ended - run.started)}`];
+  if (where !== undefined) {
+    lines.push(where);
+  }
+  if (ending.end.outcome === 'stopped' && ending.endedOn !== undefined) {
+    lines.push(`${ENDED_ON_WORDS} ${escapeMarkdown(ending.endedOn)}`);
+  }
+  return lines.join('\n');
+}
+
 /** What the reports reach Discord through. */
 export interface ReportLink {
   /** The request layer under the bot's token and the store, read afresh, or undefined while the project is not connected. */
@@ -149,6 +322,8 @@ export interface ReportLink {
   keep(): Promise<void>;
   /** Tells that a request for the mission at `mission` was refused, with the refusal's line. */
   refused(mission: string, text: string): void;
+  /** The Tasks pane's progress line of the mission at `mission` as it stands now (`progressLine`), undefined where it cannot be read; left out, a task run's messages carry none. */
+  progress?(mission: string): Promise<string | undefined>;
 }
 
 /** A message's body: its content, no mention allowed, and the reply to `reply` where given. */
@@ -160,16 +335,34 @@ function reportBody(content: string, reply?: string): Record<string, unknown> {
   };
 }
 
+/** A run's message `text` with the progress line `progress` after it, where there is one. */
+function withProgress(text: string, progress: string | undefined): string {
+  return progress === undefined ? text : `${text} · ${progress}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** What the reports hold of one chain while it goes: the end of its queue of requests, where it reports, its message, and the line it was last drawn on. */
+/** One task of a task run as the reports hold it: as it was told, its message, and the harness its session was reopened on for the person, once it was. */
+interface HeldTask extends ReportedTask {
+  message?: string;
+  reopened?: string;
+}
+
+/**
+ * What the reports hold of one run while it goes: the end of its queue of requests, where it
+ * reports, its message, and the line it was last drawn on; for a task run, too, the progress line
+ * its message was last drawn with, its task in flight, and how many tasks it completed.
+ */
 interface Held {
   queue: Promise<void>;
   place?: ReportPlace;
   message?: string;
   line?: number;
+  progress?: string;
+  flying?: HeldTask;
+  completed?: number;
 }
 
 /** The reports of a window's chains, each chain's requests sent one after another. */
@@ -203,9 +396,13 @@ export class RunReports {
         return;
       }
       held.place = place;
+      if (run.tasks === true) {
+        held.progress = await this.progressOf(run);
+        held.completed = 0;
+      }
       const posted = await connection.rest.post(
         `/channels/${place.channel}/messages`,
-        reportBody(runningText(run), place.reply),
+        reportBody(withProgress(runningText(run), held.progress), place.reply),
         `post the run ${run.recipe} of the mission ${run.mission}`,
       );
       if (!posted.ok) {
@@ -253,6 +450,10 @@ export class RunReports {
         return;
       }
       const { rest } = connection;
+      if (run.tasks === true) {
+        await this.endTaskRun(rest, run, ending, held);
+        return;
+      }
       if (held.message !== undefined) {
         const edited = await rest.edit(
           `/channels/${held.place.channel}/messages/${held.message}`,
@@ -275,5 +476,179 @@ export class RunReports {
         }
       }
     });
+  }
+
+  /** The progress line of `run`'s mission as the link reads it now, undefined where it reads none. */
+  private async progressOf(run: ReportedRun): Promise<string | undefined> {
+    try {
+      return await this.link.progress?.(run.mission);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Sends one request of `run`'s, telling a refusal; resolves with whether it landed and, for a post, the message's id Discord gave. */
+  private async send(rest: DiscordRest, run: ReportedRun, kind: 'post' | 'edit', route: string, body: Record<string, unknown>, what: string): Promise<{ ok: boolean; id?: string }> {
+    const answered = kind === 'post' ? await rest.post(route, body, what) : await rest.edit(route, body, what);
+    if (!answered.ok) {
+      this.link.refused(run.mission, answered.refusal.text);
+      return { ok: false };
+    }
+    return isRecord(answered.data) && typeof answered.data.id === 'string' ? { ok: true, id: answered.data.id } : { ok: true };
+  }
+
+  /** Edits the task run's message to `content`, where it has one. */
+  private async editRun(rest: DiscordRest, run: ReportedRun, held: Held, content: string): Promise<void> {
+    if (held.place === undefined || held.message === undefined) {
+      return;
+    }
+    await this.send(rest, run, 'edit', `/channels/${held.place.channel}/messages/${held.message}`, { content, allowed_mentions: { parse: [] } }, `edit the message of the run ${run.recipe} of the mission ${run.mission}`);
+  }
+
+  /** Edits the message of the task `task` to its end at `ended`, completed or not, and counts it when completed. */
+  private async endTask(rest: DiscordRest, run: ReportedRun, held: Held, task: HeldTask, ended: number, completed: boolean): Promise<void> {
+    if (completed) {
+      held.completed = (held.completed ?? 0) + 1;
+    }
+    if (held.place === undefined || task.message === undefined) {
+      return;
+    }
+    await this.send(
+      rest,
+      run,
+      'edit',
+      `/channels/${held.place.channel}/messages/${task.message}`,
+      { content: endedTaskText(task, ended, completed, task.reopened !== undefined), allowed_mentions: { parse: [] } },
+      `edit the message of the task ${task.title} of the mission ${run.mission}`,
+    );
+  }
+
+  /**
+   * Tells that the task run `run` reached the task `task`: the task in flight before it, where it is
+   * another, is edited to completed at the moment `task` was reached and the run's message to the
+   * progress line where it changed, then `task`'s own message is posted.
+   */
+  taskStarted(run: ReportedRun, task: ReportedTask): Promise<void> {
+    return this.queue(run, async (held) => {
+      if (held.place === undefined || held.flying?.title === task.title) {
+        return;
+      }
+      const connection = await this.link.connection();
+      if (connection === undefined) {
+        return;
+      }
+      const { rest } = connection;
+      const before = held.flying;
+      if (before !== undefined) {
+        await this.endTask(rest, run, held, before, task.started, true);
+        const progress = await this.progressOf(run);
+        if (progress !== held.progress) {
+          held.progress = progress;
+          await this.editRun(rest, run, held, withProgress(runningText(run), progress));
+        }
+      }
+      const flying: HeldTask = { ...task };
+      held.flying = flying;
+      const posted = await this.send(
+        rest,
+        run,
+        'post',
+        `/channels/${held.place.channel}/messages`,
+        reportBody(flyingTaskText(task)),
+        `post the task ${task.title} of the mission ${run.mission}`,
+      );
+      if (posted.id !== undefined) {
+        flying.message = posted.id;
+      }
+    });
+  }
+
+  /**
+   * Tells that the task run `run` reopened the session of the task `reopened` for the person: the
+   * task's message is edited to say it waits on you, and a reply to it is posted saying so, every
+   * listed user mentioned.
+   */
+  taskReopened(run: ReportedRun, reopened: ReopenedTask): Promise<void> {
+    return this.queue(run, async (held) => {
+      if (held.place === undefined) {
+        return;
+      }
+      const connection = await this.link.connection();
+      if (connection === undefined) {
+        return;
+      }
+      const { rest, workspaceState } = connection;
+      const task = held.flying?.title === reopened.title ? held.flying : undefined;
+      if (task !== undefined) {
+        task.reopened = reopened.harness;
+        if (task.message !== undefined) {
+          await this.send(
+            rest,
+            run,
+            'edit',
+            `/channels/${held.place.channel}/messages/${task.message}`,
+            { content: waitingTaskText(task), allowed_mentions: { parse: [] } },
+            `edit the message of the task ${task.title} of the mission ${run.mission}`,
+          );
+        }
+      }
+      const users = storedBridgeState(workspaceState).actingUsers;
+      for (const part of messageParts(handedTaskText(reopened, users))) {
+        const body: Record<string, unknown> = {
+          content: part,
+          allowed_mentions: { parse: [], users: [...users] },
+          ...(task?.message === undefined ? {} : { message_reference: { message_id: task.message, fail_if_not_exists: false } }),
+        };
+        const posted = await rest.post(`/channels/${held.place.channel}/messages`, body, `post that the task ${reopened.title} of the mission ${run.mission} waits on you`);
+        if (!posted.ok) {
+          this.link.refused(run.mission, posted.refusal.text);
+          return;
+        }
+      }
+    });
+  }
+
+  /** Tells that a pause of the task run `run` was requested, `requested` true, or withdrawn: one line posted where it reports. */
+  pauseChanged(run: ReportedRun, requested: boolean): Promise<void> {
+    return this.queue(run, async (held) => {
+      if (held.place === undefined) {
+        return;
+      }
+      const connection = await this.link.connection();
+      if (connection === undefined) {
+        return;
+      }
+      await this.send(
+        connection.rest,
+        run,
+        'post',
+        `/channels/${held.place.channel}/messages`,
+        reportBody(requested ? PAUSE_LINES.requested : PAUSE_LINES.withdrawn),
+        `post the pause of the run ${run.recipe} of the mission ${run.mission}`,
+      );
+    });
+  }
+
+  /**
+   * Ends the task run `run` as `ending` says: its task in flight edited to completed or stopped, its
+   * message edited to its end with the progress line as it then stands, and its end report posted.
+   */
+  private async endTaskRun(rest: DiscordRest, run: ReportedRun, ending: ReportedEnd, held: Held): Promise<void> {
+    const flying = held.flying;
+    let flyingCompleted = false;
+    if (flying !== undefined) {
+      const remaining = ending.taskRun?.remaining;
+      flyingCompleted = ending.end.outcome === 'finished' || (remaining !== undefined ? !remaining.includes(flying.title) : ending.endedOn === undefined);
+      await this.endTask(rest, run, held, flying, ending.ended, flyingCompleted);
+    }
+    const progress = await this.progressOf(run);
+    await this.editRun(rest, run, held, withProgress(endedText(run, ending), progress));
+    const text = taskRunEndText(run, ending, held.completed ?? 0, stoppedWhere(ending, flying?.title, flyingCompleted));
+    for (const part of messageParts(text)) {
+      const posted = await this.send(rest, run, 'post', `/channels/${(held.place as ReportPlace).channel}/messages`, reportBody(part), `post the end of the run ${run.recipe} of the mission ${run.mission}`);
+      if (!posted.ok) {
+        return;
+      }
+    }
   }
 }

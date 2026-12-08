@@ -3,16 +3,31 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import {
   ANSWERED_WORD,
+  BY_RESUME_WORDS,
   ENDED_ON_WORDS,
+  PAUSE_LINES,
   RunReports,
+  assignmentText,
   endReportText,
+  endedTaskText,
   endedText,
+  flyingTaskText,
+  handedTaskText,
+  progressLine,
+  readProgressLine,
   reportPlace,
   runningText,
   shownDuration,
+  stoppedWhere,
+  taskRunEndText,
+  waitingTaskText,
 } from '../discordRunReports';
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { BRIDGE_KEY, type BridgeState, readBridgeState } from '../discordStore';
-import type { ReportedEnd, ReportedRun } from '../runs';
+import type { ReportedEnd, ReportedRun, ReportedTask } from '../runs';
 
 // The report of a mission's chain in Discord against a scripted transport: a fake request function
 // answers every request, a post with a fresh message id, and records each with its body, so a test
@@ -265,4 +280,198 @@ test('a run whose project is no longer connected, or whose mission keeps no chan
   await other.started(elsewhere);
   await other.ended(elsewhere, { end: { outcome: 'finished' }, notice: 'x', ended: STARTED });
   assert.deepStrictEqual(discord.sent, []);
+});
+
+// The task run's report: the texts of its run message, its tasks' messages, the reply handing a task
+// to the person, its pauses, and its end, then one run driven through the reports end to end.
+
+const PICKED = { harness: 'claude', model: 'opus', effort: 'high', source: 'pick' };
+
+function task(about: Partial<ReportedTask> = {}): ReportedTask {
+  return { title: 'Add The Parser', started: STARTED, assignment: PICKED, ...about };
+}
+
+function taskRun(about: Partial<ReportedRun> = {}): ReportedRun {
+  return { mission: MISSION, title: 'Alpha', recipe: 'Complete tasks', started: STARTED, stage: 'execute', tasks: true, ...about };
+}
+
+test("the Tasks pane's progress line counts the completed tasks against all, adds up the known times as spent, and says how many it leaves out, as the page sums them", () => {
+  assert.strictEqual(progressLine(11, []), '0 of 11 done');
+  assert.strictEqual(progressLine(8, [600, undefined, 3720]), '3 of 11 done · 1h 12m 0s spent · 1 untimed');
+  assert.strictEqual(progressLine(1, [454, 334]), '2 of 3 done · 13m 8s spent');
+  assert.strictEqual(progressLine(0, [undefined]), '1 of 1 done');
+});
+
+test("a task's message names it with its assignment as its row does, its start as Discord's relative timestamp while in flight and waiting, and the time it took once it ended, a person's resume named", () => {
+  assert.strictEqual(assignmentText(PICKED), 'Claude Code · opus · high · by pick');
+  assert.strictEqual(assignmentText({ harness: 'antigravity', model: 'gemini-3', effort: 'low', source: 'auto-assign' }), 'Antigravity · gemini-3 · low · by auto-assign');
+  assert.strictEqual(assignmentText({ harness: 'codex', model: 'gpt-5', effort: 'medium', source: 'default' }), 'Codex · gpt-5 · medium · by default');
+  assert.strictEqual(flyingTaskText(task()), `In flight: **Add The Parser** · Claude Code · opus · high · by pick · started <t:${STARTED}:R>`);
+  assert.strictEqual(flyingTaskText(task({ title: 'Add *bold*', assignment: undefined })), `In flight: **Add \\*bold\\*** · started <t:${STARTED}:R>`);
+  assert.strictEqual(waitingTaskText(task()), `Waiting on you: **Add The Parser** · Claude Code · opus · high · by pick · stopped, its session reopened for you · started <t:${STARTED}:R>`);
+  assert.strictEqual(endedTaskText(task(), STARTED + 754, true, false), 'Completed: **Add The Parser** · Claude Code · opus · high · by pick · took 12m 34s');
+  assert.strictEqual(endedTaskText(task(), STARTED + 754, true, true), `Completed: **Add The Parser** · Claude Code · opus · high · by pick · took 12m 34s · ${BY_RESUME_WORDS}`);
+  assert.strictEqual(endedTaskText(task(), STARTED + 34, false, true), 'Stopped: **Add The Parser** · Claude Code · opus · high · by pick · took 34s', 'a task left without its commit is stopped, whoever had it');
+});
+
+test('the reply handing a task to the person mentions every listed user, says it stopped and waits, with the line its session ended on, and for Antigravity and Codex that its session waits at the machine', () => {
+  const users = ['3300000000000000003', '3300000000000000004'];
+  assert.strictEqual(
+    handedTaskText({ title: 'Add The Parser', harness: 'claude', endedOn: 'No task matches the given name.' }, users),
+    '<@3300000000000000003> <@3300000000000000004> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: No task matches the given name.',
+  );
+  assert.strictEqual(
+    handedTaskText({ title: 'Add The Parser', harness: 'antigravity' }, users.slice(0, 1)),
+    "<@3300000000000000003> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session waits at the machine: a session on Antigravity is reached only in the run's terminal there.",
+  );
+  assert.strictEqual(
+    handedTaskText({ title: 'Add The Parser', harness: 'codex', endedOn: 'Task session ended early, its shell exiting with status 130' }, []),
+    "**Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: Task session ended early, its shell exiting with status 130\nIts session waits at the machine: a session on Codex is reached only in the run's terminal there.",
+  );
+});
+
+test("a task run's end says where it stopped: no task remaining, at the task it stopped at with its line, before the task a pause stopped it at, or before the task it stopped ahead of", () => {
+  const end = (about: Partial<ReportedEnd>): ReportedEnd => ({ end: { outcome: 'stopped' }, notice: 'Alpha: Complete tasks stopped.', ended: STARTED + 3723, ...about });
+  assert.strictEqual(stoppedWhere(end({ end: { outcome: 'finished' }, taskRun: { paused: false, remaining: [] } }), 'A', true), 'No task remains.');
+  assert.strictEqual(stoppedWhere(end({ endedOn: 'x', taskRun: { paused: false, remaining: ['A', 'B'] } }), 'A', false), 'Stopped at **A**.');
+  assert.strictEqual(stoppedWhere(end({ taskRun: { paused: true, remaining: ['B'] } }), 'A', true), 'Paused on request before **B**.');
+  assert.strictEqual(stoppedWhere(end({ taskRun: { paused: false, remaining: ['B'] } }), 'A', true), 'Stopped before **B**.', 'a task with no assignment');
+  assert.strictEqual(stoppedWhere(end({ endedOn: 'x', taskRun: { paused: false } }), 'A', false), 'Stopped at **A**.', 'the task in flight where the list was not read');
+  assert.strictEqual(stoppedWhere(end({ taskRun: { paused: false } }), 'A', true), undefined);
+  assert.strictEqual(
+    taskRunEndText(taskRun(), end({ endedOn: 'No task matches the given name.', taskRun: { paused: false, remaining: ['A'] } }), 2, 'Stopped at **A**.'),
+    'Alpha: Complete tasks stopped.\nTasks completed: 2 · the run took 1h 2m 3s\nStopped at **A**.\nRun ended on: No task matches the given name.',
+  );
+  assert.strictEqual(
+    taskRunEndText(taskRun(), end({ end: { outcome: 'finished' }, notice: 'Alpha: Complete tasks finished.', ended: STARTED + 60 }), 3, 'No task remains.'),
+    'Alpha: Complete tasks finished.\nTasks completed: 3 · the run took 1m 0s\nNo task remains.',
+  );
+});
+
+test("a task run reports in the Execute tasks thread: its message with the progress line, one message per task edited at its end, the reply handing a task to the person mentioning the listed users, each pause, and its end", async () => {
+  const discord = new FakeDiscord();
+  const EXECUTE = '6600000000000000005';
+  const stored = { ...bridgeState(), actingUsers: ['3300000000000000003', '3300000000000000004'], missionStages: { [MISSION]: { stage: 'execute', threads: { execute: EXECUTE } } } };
+  const workspaceState = new Map<string, unknown>([[BRIDGE_KEY, stored]]);
+  const storage = {
+    get: <T>(key: string, fallback?: T) => (workspaceState.has(key) ? workspaceState.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (workspaceState.set(key, value), Promise.resolve()),
+  };
+  const lines = ['0 of 2 done', '1 of 2 done · 11m 34s spent', '2 of 2 done · 12m 34s spent'];
+  let line = lines[0];
+  const seen: string[] = [];
+  const told = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request: discord.request }), workspaceState: storage as never }),
+    keep: () => Promise.resolve(),
+    refused: (mission, text) => void seen.push(`refused ${mission}: ${text}`),
+    progress: () => Promise.resolve(line),
+  });
+  const run = taskRun();
+  await told.started(run);
+  await told.taskStarted(run, task({ started: STARTED + 1 }));
+  await told.taskReopened(run, { title: 'Add The Parser', harness: 'claude', endedOn: 'No task matches the given name.' });
+  line = lines[1];
+  await told.taskStarted(run, task({ title: 'Write The Docs', started: STARTED + 695, assignment: { harness: 'codex', model: 'gpt-5', effort: 'medium', source: 'default' } }));
+  await told.taskStarted(run, task({ title: 'Write The Docs', started: STARTED + 695 }));
+  await told.pauseChanged(run, true);
+  await told.pauseChanged(run, false);
+  line = lines[2];
+  await told.ended(run, { end: { outcome: 'finished' }, notice: 'Alpha: Complete tasks finished.', ended: STARTED + 755, taskRun: { paused: false, remaining: [] } });
+  const run1 = '8800000000000000001';
+  const parser = '8800000000000000002';
+  const docs = '8800000000000000004';
+  assert.deepStrictEqual(discord.routes(), [
+    `POST /channels/${EXECUTE}/messages`,
+    `POST /channels/${EXECUTE}/messages`,
+    `PATCH /channels/${EXECUTE}/messages/${parser}`,
+    `POST /channels/${EXECUTE}/messages`,
+    `PATCH /channels/${EXECUTE}/messages/${parser}`,
+    `PATCH /channels/${EXECUTE}/messages/${run1}`,
+    `POST /channels/${EXECUTE}/messages`,
+    `POST /channels/${EXECUTE}/messages`,
+    `POST /channels/${EXECUTE}/messages`,
+    `PATCH /channels/${EXECUTE}/messages/${docs}`,
+    `PATCH /channels/${EXECUTE}/messages/${run1}`,
+    `POST /channels/${EXECUTE}/messages`,
+  ], 'a task named again posts nothing');
+  assert.deepStrictEqual(discord.sent.map((each) => each.body.content), [
+    `Running **Complete tasks** · started <t:${STARTED}:R> · 0 of 2 done`,
+    `In flight: **Add The Parser** · Claude Code · opus · high · by pick · started <t:${STARTED + 1}:R>`,
+    `Waiting on you: **Add The Parser** · Claude Code · opus · high · by pick · stopped, its session reopened for you · started <t:${STARTED + 1}:R>`,
+    '<@3300000000000000003> <@3300000000000000004> **Add The Parser** stopped and waits on you: its session was reopened for you.\nIts session ended on: No task matches the given name.',
+    `Completed: **Add The Parser** · Claude Code · opus · high · by pick · took 11m 34s · ${BY_RESUME_WORDS}`,
+    `Running **Complete tasks** · started <t:${STARTED}:R> · 1 of 2 done · 11m 34s spent`,
+    `In flight: **Write The Docs** · Codex · gpt-5 · medium · by default · started <t:${STARTED + 695}:R>`,
+    PAUSE_LINES.requested,
+    PAUSE_LINES.withdrawn,
+    'Completed: **Write The Docs** · Codex · gpt-5 · medium · by default · took 1m 0s',
+    'Finished **Complete tasks** · took 12m 35s · 2 of 2 done · 12m 34s spent',
+    'Alpha: Complete tasks finished.\nTasks completed: 2 · the run took 12m 35s\nNo task remains.',
+  ]);
+  const handed = discord.sent[3].body;
+  assert.deepStrictEqual(handed.allowed_mentions, { parse: [], users: ['3300000000000000003', '3300000000000000004'] }, 'the listed users alone are mentioned');
+  assert.deepStrictEqual(handed.message_reference, { message_id: parser, fail_if_not_exists: false }, "a reply to the task's message");
+  assert.ok(
+    discord.sent.filter((_, index) => index !== 3).every((each) => JSON.stringify(each.body.allowed_mentions) === '{"parse":[]}'),
+    'every other post and edit mentions no one',
+  );
+  assert.deepStrictEqual(seen.length, 0);
+
+  // A run stopped at a task whose session was left without its commit, and a refused task post.
+  const stopping = new FakeDiscord();
+  const quiet = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request: stopping.request }), workspaceState: storage as never }),
+    keep: () => Promise.resolve(),
+    refused: (mission, text) => void seen.push(`refused ${mission}: ${text}`),
+  });
+  const halted = taskRun({ variant: 'default' });
+  await quiet.started(halted);
+  stopping.refusals.set(`POST /channels/${EXECUTE}/messages`, 403);
+  await quiet.taskStarted(halted, task({ title: 'Ship', started: STARTED + 5, assignment: { harness: 'antigravity', model: 'gemini-3', effort: 'low', source: 'auto-assign' } }));
+  stopping.refusals.clear();
+  await quiet.taskReopened(halted, { title: 'Ship', harness: 'antigravity' });
+  await quiet.ended(halted, { end: { outcome: 'stopped' }, notice: 'Alpha: Complete tasks stopped.', endedOn: 'Task session ended on: (no line)', ended: STARTED + 65, taskRun: { paused: false, remaining: ['Ship'] } });
+  assert.deepStrictEqual(stopping.sent.map((each) => each.body.content), [
+    `Running **Complete tasks** (default) · started <t:${STARTED}:R>`,
+    `In flight: **Ship** · Antigravity · gemini-3 · low · by auto-assign · started <t:${STARTED + 5}:R>`,
+    "<@3300000000000000003> <@3300000000000000004> **Ship** stopped and waits on you: its session was reopened for you.\nIts session waits at the machine: a session on Antigravity is reached only in the run's terminal there.",
+    'Stopped **Complete tasks** (default) · took 1m 5s',
+    'Alpha: Complete tasks stopped.\nTasks completed: 0 · the run took 1m 5s\nStopped at **Ship**.\nRun ended on: Task session ended on: (no line)',
+  ], 'a refused task post leaves nothing to edit, its hand-over posted with no reply');
+  assert.deepStrictEqual(seen, [`refused ${MISSION}: Discord refused to post the task Ship of the mission ${MISSION}: 403 Missing Permissions (50013).`]);
+});
+
+test("the progress line is read from the mission's completed tasks and their times, as the missions tool prints them, against its task list, and none where either cannot be read", async () => {
+  const MISSIONS_TOOL = path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-progress-')));
+  const git = (...args: string[]): void => void execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: root, stdio: 'ignore' });
+  const list = (...titles: string[]): void =>
+    fs.writeFileSync(path.join(root, MISSION, 'TASKS_TODO.md'), `# TASKS TODO\n\n${titles.map((title) => `## ${title}\n\nA brief.\n\n---\n\n`).join('')}`);
+  try {
+    git('init', '-q');
+    fs.mkdirSync(path.join(root, MISSION), { recursive: true });
+    fs.writeFileSync(path.join(root, MISSION, 'requirements.md'), '# Alpha\n\n## Goal\n\nA goal.\n');
+    fs.writeFileSync(path.join(root, MISSION, 'open_questions.xml'), '<open-questions/>\n');
+    list();
+    git('add', '-A');
+    git('commit', '-q', '-m', `Mission-definition: ${MISSION}`);
+    list('First', 'Second', 'Third');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Task-derivation: three');
+    assert.strictEqual(await readProgressLine(root, MISSIONS_TOOL, MISSION), '0 of 3 done');
+    list('Second', 'Third');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Task-completion: First\n\n- A criterion\n\nGurita-Duration: 754s');
+    assert.strictEqual(await readProgressLine(root, MISSIONS_TOOL, MISSION), '1 of 3 done · 12m 34s spent');
+    list('Third');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Task-completion: Second\n\n- A criterion');
+    assert.strictEqual(await readProgressLine(root, MISSIONS_TOOL, MISSION), '2 of 3 done · 12m 34s spent · 1 untimed');
+    fs.writeFileSync(path.join(root, MISSION, 'TASKS_TODO.md'), '<<<<<<< ours\n');
+    assert.strictEqual(await readProgressLine(root, MISSIONS_TOOL, MISSION), undefined, 'a task list that cannot be read');
+    list('Third');
+    assert.strictEqual(await readProgressLine(root, MISSIONS_TOOL, 'pkg/mission_typo/'), undefined, 'completed tasks that cannot be read');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

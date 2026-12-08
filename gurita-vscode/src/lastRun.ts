@@ -11,10 +11,11 @@
 // document is not compared before and after the run, and nothing else the run changed is
 // reported. Every git read runs `git` through `execFile` from the project root, a read that fails
 // giving undefined, so the report then carries no answered questions rather than a wrong count.
-// Beside them stand the two reads of what the runner writes only on a connected project's runs and
+// Beside them stand the three reads of what the runner writes only on a connected project's runs and
 // Discord alone reads (`discordRunReports.ts`): the end file's `ended_on`, the line a stopped run
-// ended on (`readEndedOn`), and a chain's progress file, the line it has reached (`readChainProgress`);
-// the page reads neither. This module imports nothing from `vscode`.
+// ended on (`readEndedOn`), a chain's progress file, the line it has reached (`readChainProgress`),
+// and a task run's progress file, the task whose session it reopened for the person
+// (`readReopenedTask`); the page reads none of them. This module imports nothing from `vscode`.
 
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -193,6 +194,53 @@ export function parseChainProgress(text: string): ChainProgress | undefined {
 export function readChainProgress(file: string): ChainProgress | undefined {
   try {
     return parseChainProgress(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The task whose session a task run reopened for the person, as its progress file says while that
+ * session stands open: the task's title, the harness its session runs on, and the line its last
+ * headless session ended on, left out where none was reported.
+ */
+export interface ReopenedTask {
+  title: string;
+  harness: string;
+  endedOn?: string;
+}
+
+/**
+ * The task whose session a task run reopened for the person, as the text of the progress file the
+ * runner writes as it reopens it says: the one JSON object `{"title": TITLE, "harness": HARNESS,
+ * "ended_on": TEXT or null}`, title and harness not blank. Undefined for any other text, the object a
+ * chain writes as each line starts among them.
+ */
+export function parseReopenedTask(text: string): ReopenedTask | undefined {
+  let document: unknown;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof document !== 'object' || document === null || Array.isArray(document)) {
+    return undefined;
+  }
+  const fields = document as Record<string, unknown>;
+  if (typeof fields.title !== 'string' || fields.title.trim() === '' || typeof fields.harness !== 'string' || fields.harness.trim() === '') {
+    return undefined;
+  }
+  const reopened: ReopenedTask = { title: fields.title, harness: fields.harness };
+  if (typeof fields.ended_on === 'string' && fields.ended_on.trim() !== '') {
+    reopened.endedOn = fields.ended_on;
+  }
+  return reopened;
+}
+
+/** The task whose session a task run reopened for the person, as the progress file at `file` says (`parseReopenedTask`), undefined while it does not stand or reads as none. */
+export function readReopenedTask(file: string): ReopenedTask | undefined {
+  try {
+    return parseReopenedTask(fs.readFileSync(file, 'utf8'));
   } catch {
     return undefined;
   }

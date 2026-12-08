@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report The Task Run Per Task
-
-In the Execute tasks thread, show what the page's Tasks pane shows: one message per task, posted in flight with its assignment and its start as `<t:UNIX:R>` and edited at its end to completed with the time it took, the progress line, a pause requested or withdrawn, and at the run's end the tasks completed, the run's time, and where it stopped. A task reopened for the person, read from the runner's progress file, is posted as stopped and waiting with the line its session ended on, every listed user mentioned, with the word that its session waits at the machine where the task was assigned to Antigravity or Codex, and its message later says that the task was completed by a person's resume. Verified by tests driving a task run through scripted session, progress, and end files, with a completed task, a task handed to the person on each harness, a pause, and a stopped run, pinning each post and edit, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Report Derived Tasks And Auto-Assign
 
 In the Derive tasks thread, follow the run's own report with the derived task list by title and with what Auto-assign assigned: an Auto-assign run reports in one message, edited at its end to each task's assignment or what it left, and `Derive and complete tasks` reports in one message under its own name throughout its chain, its Auto-assign step, and its task run, with one report at its task run's end. Verified by tests pinning the thread after a `Derive tasks` run, after an Auto-assign run that took some tasks and left others, and after a `Derive and complete tasks` run finished and stopped at each of its three parts, with `npm test` passing and `gurita-vscode/USAGE.md` following.

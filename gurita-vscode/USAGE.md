@@ -2189,9 +2189,42 @@ runner is handed then (see The progress file under The runner):
   terminal printed it.
 
 Nothing a chain reports mentions anyone, and a refused post or edit is told in an error notification
-naming the mission and the refusal. The chain of **Derive and complete tasks**, the task run, and
-an Auto-assign run are handed the progress file too, but post nothing into the threads. A project
-not connected starts every run exactly as it would without Discord.
+naming the mission and the refusal.
+
+The task run that **Complete tasks** starts while the project is connected, from Discord or at the
+machine alike, shows in the mission's Execute tasks thread what the page's Tasks pane shows of it,
+reading the session file, the progress file, and the end file the runner is handed (see The task
+run and The progress file under The runner):
+
+- **The run's message.** One message as it starts, as a chain's, followed by the Tasks pane's
+  progress line, such as `Running **Complete tasks** (default) · started 12 minutes ago · 3 of 11
+  done · 1h 42m 0s spent`, edited as each task ends where that line changed, and once at the run's
+  end to `Finished` or `Stopped`, the timestamp replaced by the time the run took.
+- **One message per task.** Posted the moment the session file names the task in flight, with the
+  assignment it runs under as its row names it and its start as Discord's relative timestamp, such
+  as `In flight: **Write the parser** · Claude Code · opus · high · by pick · started 3 minutes
+  ago`. When the task ends it is edited once to `Completed:`, or, for the task the run stopped at,
+  `Stopped:`, the timestamp replaced by the time the task took, such as `took 12m 34s`. A task ends
+  for the report as the run reaches the next, which it does only once a task completed, or at the
+  run's end.
+- **A task handed to you.** When the run reopens a stopped task's session for you, its message is
+  edited to say it waits on you, and a reply to it is posted saying that the task stopped and waits
+  on you, with the line its session ended on, mentioning every user under **Who may act**, the one
+  post of the task run that mentions anyone. For a task assigned to Antigravity or Codex the reply
+  adds that its session waits at the machine, since only Claude Code's sessions are reached from
+  away. Once you complete it there, its message says `Completed:` with `by a person's resume`; left
+  without its commit, it is `Stopped:` and the run stops there.
+- **A pause.** Each **Pause execution** and **Cancel pause**, from the page or from Discord, posts
+  one line saying the pause was requested or withdrawn.
+- **Its end.** Beneath the run's message the bridge then posts what the run-end notification says,
+  `Tasks completed:` with how many the run completed and the time it took, and where it stopped:
+  `No task remains.`, `Stopped at` the task it stopped at, followed by `Run ended on:` and the line
+  that task's session ended on, `Paused on request before` the task a pause stopped it ahead of, or
+  `Stopped before` a task it could not start, such as one with no assignment.
+
+The chain of **Derive and complete tasks**, its task run, and an Auto-assign run are handed the
+progress file too, but post nothing into the threads. A project not connected starts every run
+exactly as it would without Discord.
 
 The `new-mission` channel holds what belongs to no mission. While the project is connected, one
 message of the extension's stands there, posted and pinned at the first **Set up Discord** or
@@ -3136,9 +3169,9 @@ the terminal alone shows otherwise: the line a stopped run ended on, the step a 
 and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord: the extension
 hands it, as `progress` in the end file's own directory and directly after `--end-file`, to every
 run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
-project is connected as the run starts, so a chain's lines and its end reach the mission's thread
-(see Discord under The Settings window), and to no run of a project not connected and no run of no
-mission. Neither the mission page nor the status area reads what it adds. With or without it the
+project is connected as the run starts, so a chain's lines and its end, and the task run's tasks
+handed to you, reach the mission's threads (see Discord under The Settings window), and to no run
+of a project not connected and no run of no mission. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 
 With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as

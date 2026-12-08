@@ -79,8 +79,16 @@
 // values carry; each line its progress file names, read every `FINISHED_POLL_MS` while it goes; and
 // once, at its end file, or at its terminal's close where none stood, how it ended, the run-end
 // notification's words for it, the line it ended on as the end file's `ended_on` says, and the
-// questions its action answered. The page reads neither the progress file nor `ended_on`: the
-// mission's last run is noted exactly as for a run handed no progress file.
+// questions its action answered. A task run of **Complete tasks**, one following no other run, is
+// reported to it too, as a chain is at its start and its end, the end told with whether a pause
+// request stood then and the titles its mission's `TASKS_TODO.md` still held (`TaskRunEnd`), and,
+// between them, read with its session file every `FINISHED_POLL_MS`: each task the session file
+// names in flight, other than the one last told, with the assignment its handed `--task` group or
+// `--default` gives it (`handedAssignments`); each task its progress file names as reopened for the
+// person, other than the one last told; and each pause requested or withdrawn through `setPause`.
+// The task run of `Derive and complete tasks` is reported to none. The page reads neither the
+// progress file nor `ended_on`: the mission's last run is noted exactly as for a run handed no
+// progress file.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -150,7 +158,7 @@ import {
   openDesktopLink,
   tooLongForDesktop,
 } from './desktop';
-import { Answered, ChainProgress, LastRun, RunEnd, RunHistory, readChainProgress, readEndedOn, readRunEnd } from './lastRun';
+import { Answered, ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { isHeadless } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
@@ -158,6 +166,7 @@ import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
 import { antigravityPrintsDirectory } from './sessionTranscript';
 import { SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
+import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -349,10 +358,22 @@ const watches = new Map<vscode.Terminal, ((closing: boolean) => Promise<void>)[]
 const pauses = new Map<vscode.Terminal, PauseRequest>();
 
 /**
- * Each reported chain, by its terminal, from its start until its end is told: the run as its
- * reports name it, and what stops the reading of its progress file after a last read.
+ * Each reported run, by its terminal, from its start until its end is told: the run as its reports
+ * name it, and what stops the reading of its progress file after a last read; for a task run, too,
+ * the project root it runs at, the progress file its reopened tasks are read from, the assignment
+ * each task takes as the run was handed them, and whether a pause stood as it ended.
  */
-const reports = new Map<vscode.Terminal, { run: ReportedRun; stop: () => void }>();
+const reports = new Map<vscode.Terminal, ReportedEntry>();
+
+/** What is held of one reported run (`reports`). */
+interface ReportedEntry {
+  run: ReportedRun;
+  stop: () => void;
+  root?: string;
+  progress?: string;
+  assignments?: (title: string) => ReportedAssignment | undefined;
+  paused?: boolean;
+}
 
 /** The line each run handed a progress file ended on, as its end file's `ended_on` says, by its terminal, read as the file is found standing. */
 const endedOns = new WeakMap<vscode.Terminal, string>();
@@ -420,6 +441,37 @@ export interface ReportedRun {
   started: number;
   stage?: WorkflowStep;
   question?: string;
+  /** Set for a task run, whose tasks are told one by one (`RunReporting.taskStarted`). */
+  tasks?: true;
+}
+
+/** A task's assignment as the task run was handed it: its harness, model, and effort, and the source that gave them. */
+export interface ReportedAssignment {
+  harness: string;
+  model: string;
+  effort: string;
+  source: string;
+}
+
+/**
+ * A task a reported task run reached, as its session file reports it: the task's title, the moment
+ * the run reached it in whole seconds since the Unix epoch, and the assignment it takes, left out
+ * where the run was handed none for it.
+ */
+export interface ReportedTask {
+  title: string;
+  started: number;
+  assignment?: ReportedAssignment;
+}
+
+/**
+ * How a reported task run stood as it ended, beside its end file: whether a pause request stood at
+ * its end, and the titles of the tasks its mission's `TASKS_TODO.md` still held then, in order, left
+ * out where the list could not be read.
+ */
+export interface TaskRunEnd {
+  paused: boolean;
+  remaining?: string[];
 }
 
 /**
@@ -433,6 +485,8 @@ export interface ReportedEnd {
   endedOn?: string;
   answered?: Answered[];
   ended: number;
+  /** For a task run, how it stood as it ended. */
+  taskRun?: TaskRunEnd;
 }
 
 /** What decides whether a mission's run is handed a progress file, and what is told a chain's start, progress, and end. */
@@ -445,6 +499,15 @@ export interface RunReporting {
   progressed: (run: ReportedRun, progress: ChainProgress) => void;
   /** Called once, at the chain's end file or, where none stood, at its terminal's close. */
   ended: (run: ReportedRun, ending: ReportedEnd) => void;
+  /**
+   * Called each time a reported task run's session file names a task in flight other than the one
+   * last told: the run reached it, and the task told before it, where one was, completed.
+   */
+  taskStarted?: (run: ReportedRun, task: ReportedTask) => void;
+  /** Called each time a reported task run's progress file names a task whose session was reopened for the person, other than the one last told. */
+  taskReopened?: (run: ReportedRun, reopened: ReopenedTask) => void;
+  /** Called each time a pause of a reported task run is requested, `requested` true, or withdrawn. */
+  pauseChanged?: (run: ReportedRun, requested: boolean) => void;
 }
 
 /** A run of no mission as its end is told: the action it was started as, the variant it ran, and how it ended, as its end file says. */
@@ -506,6 +569,7 @@ function closeRun(terminal: vscode.Terminal): void {
   endings.delete(terminal);
   const closed = closers.get(terminal);
   closers.delete(terminal);
+  notePauseAtEnd(terminal);
   stopTaskRun(terminal);
   if (running.close(terminal)) {
     closed?.();
@@ -537,13 +601,39 @@ function reportEnd(terminal: vscode.Terminal, end: RunEnd, answered: Answered[] 
   reported.stop();
   const endedOn = endedOns.get(terminal);
   endedOns.delete(terminal);
+  const taskRun = reported.run.tasks === true ? { paused: reported.paused === true, ...remainingAtEnd(reported.root, reported.run.mission) } : undefined;
   listeners?.report?.ended(reported.run, {
     end,
     notice: runEndMessage(reported.run.title, reported.run.recipe, end),
     ...(endedOn === undefined ? {} : { endedOn }),
     ...(answered === undefined ? {} : { answered }),
     ended: Math.floor(Date.now() / 1000),
+    ...(taskRun === undefined ? {} : { taskRun }),
   });
+}
+
+/**
+ * The titles of the tasks the `TASKS_TODO.md` of the mission at `mission` holds in the project at
+ * `root`, in order, as `remaining`; nothing where no root is known or the list cannot be read.
+ */
+function remainingAtEnd(root: string | undefined, mission: string): { remaining?: string[] } {
+  if (root === undefined) {
+    return {};
+  }
+  const read = readTaskList(path.join(root, mission, TASK_LIST_NAME));
+  if (read.state === 'read') {
+    return { remaining: read.tasks.map((task) => task.title) };
+  }
+  return read.state === 'missing' ? { remaining: [] } : {};
+}
+
+/** Notes, for the reported task run of `terminal`, whether its pause request stands as it ends, before the request is let go. */
+function notePauseAtEnd(terminal: vscode.Terminal): void {
+  const reported = reports.get(terminal);
+  const pause = pauses.get(terminal);
+  if (reported !== undefined && pause !== undefined) {
+    reported.paused = pause.requested();
+  }
 }
 
 /**
@@ -710,10 +800,16 @@ export function setPause(mission: string, pause: boolean): boolean {
   if (request === undefined) {
     return false;
   }
+  const before = request.requested();
   if (pause) {
     request.request();
   } else {
     request.withdraw();
+  }
+  const terminal = running.terminal(mission);
+  const reported = terminal === undefined ? undefined : reports.get(terminal);
+  if (reported !== undefined && before !== pause) {
+    listeners?.report?.pauseChanged?.(reported.run, pause);
   }
   return true;
 }
@@ -1069,8 +1165,9 @@ export function startAssignRun(
  * remembered in the project's `workspaceState` for its task on `mission` (`rememberSessions`), the
  * task reported last held in memory as the run's task in flight (`missionTaskInFlight`) until the
  * run ends. The run is noted with the variant named `variant` when given, and a run following
- * another keeps that run's note, its action, variant, and start. Returns whether the run started; a
- * directory that cannot be made starts nothing and throws.
+ * another keeps that run's note, its action, variant, and start. A run following none is told to
+ * the `report` listener on a connected project, its tasks with the assignments `args` hand them.
+ * Returns whether the run started; a directory that cannot be made starts nothing and throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -1095,9 +1192,32 @@ export function startTaskRun(
   const handed = withPauseFile(withSessionFile(withPrintDirectory(args, antigravityPrintsDirectory()), report.file), pause.file);
   launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
-    sessionReads.set(terminal, readSessions(context, mission, report));
-  }, { variant, follows, headless: true });
+    sessionReads.set(terminal, readSessions(context, mission, report, reports.get(terminal)));
+  }, { variant, follows, headless: true, ...(follows === undefined ? { report: { tasks: handedAssignments(args) } } : {}) });
   return true;
+}
+
+/**
+ * The assignment each task takes as the runner `loop`'s arguments `args` hand them: a title one
+ * `--task TITLE HARNESS MODEL EFFORT SOURCE` group names takes that group's, any other the
+ * `--default HARNESS MODEL EFFORT` group's with the source `default`, and none where no default is
+ * handed, as the runner chooses.
+ */
+export function handedAssignments(args: readonly string[]): (title: string) => ReportedAssignment | undefined {
+  const tasks = new Map<string, ReportedAssignment>();
+  let fallback: ReportedAssignment | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === '--task' && index + 5 < args.length) {
+      const [title, harness, model, effort, source] = args.slice(index + 1, index + 6);
+      tasks.set(title.trim(), { harness, model, effort, source });
+      index += 5;
+    } else if (args[index] === '--default' && index + 3 < args.length) {
+      const [harness, model, effort] = args.slice(index + 1, index + 4);
+      fallback = { harness, model, effort, source: 'default' };
+      index += 3;
+    }
+  }
+  return (title) => tasks.get(title.trim()) ?? fallback;
 }
 
 /**
@@ -1107,13 +1227,39 @@ export function startTaskRun(
  * run reached it, as the mission's task in flight; the function given back stops the reading after
  * a last read, lets the task in flight go, and takes the file's directory away, as the run's
  * terminal closing does. A store that cannot be written is passed over, the next change read trying
- * again.
+ * again. For a run `entry` holds as reported to the `report` listener, each look then tells it the
+ * task in flight, each time it is another than the one last told, with the assignment it takes,
+ * and, from the run's progress file, read after the session file, the task whose session was
+ * reopened for the person, each time it is another than the one last told, a file no longer
+ * standing letting the last go.
  */
-function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport): () => void {
+function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport, entry?: ReportedEntry): () => void {
   let last: string | undefined;
+  let toldTask: string | undefined;
+  let toldReopened: string | undefined;
+  const tell = (): void => {
+    const reporting = listeners?.report;
+    if (entry === undefined || reporting === undefined) {
+      return;
+    }
+    const flying = inFlight.get(mission);
+    if (flying !== undefined && flying.title !== toldTask) {
+      toldTask = flying.title;
+      const assignment = entry.assignments?.(flying.title);
+      reporting.taskStarted?.(entry.run, { title: flying.title, started: flying.started, ...(assignment === undefined ? {} : { assignment }) });
+    }
+    const reopened = entry.progress === undefined ? undefined : readReopenedTask(entry.progress);
+    if (reopened === undefined) {
+      toldReopened = undefined;
+    } else if (reopened.title !== toldReopened) {
+      toldReopened = reopened.title;
+      reporting.taskReopened?.(entry.run, reopened);
+    }
+  };
   const look = (): void => {
     const text = report.read();
     if (text === undefined || text === last) {
+      tell();
       return;
     }
     last = text;
@@ -1127,6 +1273,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
     rememberSessions(context.workspaceState, mission, reported).then(undefined, () => {
       last = undefined;
     });
+    tell();
   };
   const timer = setInterval(look, FINISHED_POLL_MS);
   timer.unref?.();
@@ -1168,7 +1315,13 @@ function launch(
   args: string[],
   env: Record<string, string>,
   held?: (terminal: vscode.Terminal) => void,
-  about: { variant?: string; follows?: vscode.Terminal; headless?: boolean; ended?: (end: RunEnd) => void; report?: { question?: string } } = {},
+  about: {
+    variant?: string;
+    follows?: vscode.Terminal;
+    headless?: boolean;
+    ended?: (end: RunEnd) => void;
+    report?: { question?: string; tasks?: (title: string) => ReportedAssignment | undefined };
+  } = {},
 ): vscode.Terminal {
   let end: EndSignal | undefined;
   let since: { root: string; head: Promise<string | undefined> } | undefined;
@@ -1228,8 +1381,14 @@ function launch(
       started: note.started,
       ...(stage === undefined ? {} : { stage }),
       ...(about.report.question === undefined ? {} : { question: about.report.question }),
+      ...(about.report.tasks === undefined ? {} : { tasks: true as const }),
     };
-    reports.set(terminal, { run: reported, stop: readProgress(reporting, reported, end.progress) });
+    reports.set(
+      terminal,
+      about.report.tasks === undefined
+        ? { run: reported, stop: readProgress(reporting, reported, end.progress) }
+        : { run: reported, stop: () => undefined, root, progress: end.progress, assignments: about.report.tasks },
+    );
   }
   if (end !== undefined && mission === undefined) {
     const signal = end;
@@ -1257,6 +1416,7 @@ function launch(
           if (endedOn !== undefined) {
             endedOns.set(terminal, endedOn);
           }
+          notePauseAtEnd(terminal);
         }
         reports.get(terminal)?.stop();
         signal.remove();
