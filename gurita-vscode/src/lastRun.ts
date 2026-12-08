@@ -11,7 +11,10 @@
 // document is not compared before and after the run, and nothing else the run changed is
 // reported. Every git read runs `git` through `execFile` from the project root, a read that fails
 // giving undefined, so the report then carries no answered questions rather than a wrong count.
-// This module imports nothing from `vscode`.
+// Beside them stand the two reads of what the runner writes only on a connected project's runs and
+// Discord alone reads (`discordRunReports.ts`): the end file's `ended_on`, the line a stopped run
+// ended on (`readEndedOn`), and a chain's progress file, the line it has reached (`readChainProgress`);
+// the page reads neither. This module imports nothing from `vscode`.
 
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -118,6 +121,81 @@ export function readRunEnd(file: string): RunEnd {
     return { outcome: 'stopped' };
   }
   return parseRunEnd(text);
+}
+
+/**
+ * The line a stopped run ended on, as the text of its end file says in the field `ended_on` the
+ * runner writes beside the four only when it was handed a progress file (`--progress-file`), a run
+ * of a project connected to Discord: undefined for a text holding no such object, a field `null` or
+ * blank, and every end file of a run handed none. Read for Discord alone, never for the page.
+ */
+export function parseEndedOn(text: string): string | undefined {
+  let document: unknown;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof document !== 'object' || document === null) {
+    return undefined;
+  }
+  const endedOn = (document as Record<string, unknown>).ended_on;
+  return typeof endedOn === 'string' && endedOn.trim() !== '' ? endedOn : undefined;
+}
+
+/** The line a stopped run ended on, as the end file at `file` says (`parseEndedOn`), undefined when it cannot be read. */
+export function readEndedOn(file: string): string | undefined {
+  try {
+    return parseEndedOn(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The step a chain has reached, as its progress file says: the number of the line that started
+ * last, the number of the chain's lines, and the skill that line invokes, left out where it invokes
+ * none.
+ */
+export interface ChainProgress {
+  line: number;
+  total: number;
+  skill?: string;
+}
+
+/**
+ * The step a chain has reached, as the text of the progress file its runner writes as each line
+ * starts says: the one JSON object `{"line": N, "total": M, "skill": SKILL or null}`. Undefined for
+ * any other text, the object a task run writes as it reopens a task's session among them.
+ */
+export function parseChainProgress(text: string): ChainProgress | undefined {
+  let document: unknown;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof document !== 'object' || document === null) {
+    return undefined;
+  }
+  const fields = document as Record<string, unknown>;
+  if (!isCount(fields.line) || !isCount(fields.total) || fields.line > fields.total) {
+    return undefined;
+  }
+  const progress: ChainProgress = { line: fields.line, total: fields.total };
+  if (typeof fields.skill === 'string' && fields.skill.trim() !== '') {
+    progress.skill = fields.skill;
+  }
+  return progress;
+}
+
+/** The step a chain has reached, as the progress file at `file` says (`parseChainProgress`), undefined while it does not stand or reads as none. */
+export function readChainProgress(file: string): ChainProgress | undefined {
+  try {
+    return parseChainProgress(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

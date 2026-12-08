@@ -21,6 +21,8 @@ interface StubTerminal {
   env?: Record<string, string>;
   /** The end file the runner was handed, taken out of `args`, for a run of a mission. */
   endFile?: string;
+  /** The progress file the runner was handed directly after its end file, taken out of `args`, for a run of a connected project's mission. */
+  progressFile?: string;
   /** How many times the terminal was disposed of. */
   disposed?: number;
 }
@@ -31,9 +33,10 @@ interface StubTerminal {
  * file, asserting it is `end` in a directory of its own opening `gurita-end-` under the system's
  * temporary directory, not yet written as the run starts; `args` unchanged and no file when there is none.
  */
-function takeEndFile(args: readonly string[]): { args: string[]; endFile?: string } {
+function takeEndFile(args: readonly string[]): { args: string[]; endFile?: string; progressFile?: string } {
   const at = args.indexOf('--end-file');
   if (at < 0) {
+    assert.strictEqual(args.indexOf('--progress-file'), -1, 'no progress file is handed without an end file');
     return { args: [...args] };
   }
   assert.ok(at === 2 || (at === 3 && args[2] === '--close-when-finished'), 'the end file is handed directly after the command');
@@ -42,6 +45,13 @@ function takeEndFile(args: readonly string[]): { args: string[]; endFile?: strin
   assert.ok(path.basename(path.dirname(file)).startsWith('gurita-end-'), `${file} stands in a directory of its own`);
   assert.strictEqual(path.dirname(path.dirname(file)), os.tmpdir(), `${file} stands under the temporary directory`);
   assert.strictEqual(fs.existsSync(file), false, 'the run has not ended as it starts');
+  if (args[at + 2] === '--progress-file') {
+    const progress = args[at + 3];
+    assert.strictEqual(progress, path.join(path.dirname(file), 'progress'), 'the progress file stands beside the end file');
+    assert.strictEqual(fs.existsSync(progress), false);
+    return { args: [...args.slice(0, at), ...args.slice(at + 4)], endFile: file, progressFile: progress };
+  }
+  assert.strictEqual(args.indexOf('--progress-file'), -1, 'a progress file is handed only directly after the end file');
   return { args: [...args.slice(0, at), ...args.slice(at + 2)], endFile: file };
 }
 
@@ -83,7 +93,7 @@ const stub = {
   window: {
     createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
       const handed = takeEndFile(options.shellArgs ?? []);
-      const terminal = { name: options.name, shown: 0, args: handed.args, endFile: handed.endFile, env: { ...(options.env ?? {}) }, disposed: 0, show(): void {}, dispose(): void {} };
+      const terminal = { name: options.name, shown: 0, args: handed.args, endFile: handed.endFile, progressFile: handed.progressFile, env: { ...(options.env ?? {}) }, disposed: 0, show(): void {}, dispose(): void {} };
       terminal.show = () => {
         terminal.shown += 1;
       };
@@ -159,7 +169,31 @@ const discord: { connected: boolean; fails: boolean; checks: number; ended: impo
   checks: 0,
   ended: [],
 };
+/**
+ * What the stubbed `report` listener answers and is told: whether the project is connected to
+ * Discord, a check that throws when `fails` holds, and each report, or, when `to` is set, the
+ * listener every report is handed on to instead.
+ */
+const reporting: {
+  connected: boolean;
+  fails: boolean;
+  told: string[];
+  to?: Omit<import('../runs').RunReporting, 'connected'>;
+} = { connected: false, fails: false, told: [] };
 runs.registerRuns(context, {
+  report: {
+    connected: () => {
+      if (reporting.fails) {
+        throw new Error('the store could not be read');
+      }
+      return reporting.connected;
+    },
+    started: (run) => (reporting.to === undefined ? void reporting.told.push(`started ${JSON.stringify(run)}`) : reporting.to.started(run)),
+    progressed: (run, progress) =>
+      reporting.to === undefined ? void reporting.told.push(`progressed ${run.recipe} ${JSON.stringify(progress)}`) : reporting.to.progressed(run, progress),
+    ended: (run, ending) =>
+      reporting.to === undefined ? void reporting.told.push(`ended ${run.recipe} ${JSON.stringify({ ...ending, ended: 'now' })}`) : reporting.to.ended(run, ending),
+  },
   noMissionEnd: {
     connected: () => {
       discord.checks += 1;
@@ -1326,6 +1360,255 @@ test("the moment a connected run of no mission's end file stands its end is told
     assert.deepStrictEqual(discord.ended[1], { recipe: 'init-mission-base-workflow', variant: 'default', end: { outcome: 'finished' } });
   } finally {
     discord.connected = false;
+    delete settings[runs.AUTO_CLOSE_SETTING];
+  }
+});
+
+/** Writes the progress file the runner was handed for the chain of `terminal` as the runner does as its line `line` starts, whole and at once. */
+function writeProgress(terminal: StubTerminal, line: number, total: number, skill: string | null): void {
+  assert.ok(terminal.progressFile !== undefined, 'the run was handed a progress file');
+  const beside = `${terminal.progressFile}.writing`;
+  fs.writeFileSync(beside, JSON.stringify({ line, total, skill }));
+  fs.renameSync(beside, terminal.progressFile);
+}
+
+test("on a project connected to Discord every run of a mission, a chain, the task run, and Auto-assign alike, is handed a progress file directly after its end file, its other arguments as an unconnected run's, while an unconnected project's, one whose check throws, and every run of no mission are handed none", async () => {
+  const mission = 'lib/mission_progress/';
+  const startAll = async (): Promise<StubTerminal[]> => {
+    const count = created.length;
+    await runs.startAction(context, '/project', mission, 'Review requirements', ['echo review'], { path: mission }, undefined, 'default');
+    close(created[created.length - 1]);
+    runs.startChain(context, '/project', mission, 'Review requirements', ['echo review'], { path: mission });
+    close(created[created.length - 1]);
+    runs.startChainThen(context, '/project', mission, 'Derive and complete tasks', ['echo derive'], { path: mission }, () => undefined, 'default');
+    close(created[created.length - 1]);
+    runs.startTaskRun(context, '/project', mission, 'Complete tasks', ['loop', '--mission', mission]);
+    close(created[created.length - 1]);
+    runs.startAssignRun(context, '/project', mission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
+    close(created[created.length - 1]);
+    return created.slice(count);
+  };
+  /** A run's arguments with the session's own temporary files, which differ from run to run, written as their option alone. */
+  const shape = (terminal: StubTerminal): string[] =>
+    (terminal.args ?? []).map((arg, index, all) => (['--finished-file', '--pause-file', '--session-file'].includes(all[index - 1] ?? '') ? '<file>' : arg));
+  try {
+    reporting.connected = false;
+    const unconnected = await startAll();
+    assert.deepStrictEqual(unconnected.map((terminal) => terminal.progressFile), [undefined, undefined, undefined, undefined, undefined], 'an unconnected project hands none');
+    assert.ok(unconnected.every((terminal) => terminal.endFile !== undefined), 'each still handed its end file');
+
+    reporting.connected = true;
+    const connected = await startAll();
+    for (const terminal of connected) {
+      assert.ok(terminal.progressFile !== undefined, `${terminal.name} is handed a progress file`);
+    }
+    assert.deepStrictEqual(connected.map(shape), unconnected.map(shape), 'every other argument as the unconnected run has it');
+    assert.deepStrictEqual(connected.map((terminal) => terminal.env), unconnected.map((terminal) => terminal.env));
+    assert.strictEqual(fs.existsSync(path.dirname(connected[0].progressFile as string)), false, "the progress file's directory is taken away with the end file's");
+
+    reporting.fails = true;
+    const failing = await startAll();
+    assert.deepStrictEqual(failing.map((terminal) => terminal.progressFile), [undefined, undefined, undefined, undefined, undefined], 'a check that throws counts as not connected');
+    reporting.fails = false;
+
+    await runs.startAction(context, '/project', undefined, 'define-mission-goal', ['echo define'], { goal: 'A goal', scope: '.' });
+    const noMission = created[created.length - 1];
+    assert.strictEqual(noMission.progressFile, undefined, 'a run of no mission is handed none');
+    close(noMission);
+  } finally {
+    reporting.connected = false;
+    reporting.fails = false;
+    reporting.told.length = 0;
+  }
+});
+
+test("a connected project's chain is reported as it starts, as each line its progress file names starts, and once at its end file with the notification's words, the questions it answered, and for a stopped one the line it ended on, while the page's last run holds none of it", async () => {
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const finishedMission = 'lib/mission_reported/';
+  const stoppedMission = 'lib/mission_halted/';
+  try {
+    reporting.connected = true;
+    reporting.told.length = 0;
+    useEditor({ [finishedMission]: 'Reported', [stoppedMission]: 'Halted' });
+    useHistory('abc1234', ANSWERED);
+
+    // A finished chain declaring its step.
+    await runs.startAction(context, '/project', finishedMission, 'Review requirements', ['echo one', 'echo two'], { path: finishedMission }, undefined, 'Opus deep');
+    const finished = created[created.length - 1];
+    const started = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
+    assert.ok(Math.abs(started.started - Date.now() / 1000) < 5, "the start is the run note's moment");
+    assert.deepStrictEqual(started, { mission: finishedMission, title: 'Reported', recipe: 'Review requirements', variant: 'Opus deep', started: started.started, stage: 'first-review' });
+    assert.deepStrictEqual(runs.runNotes().find((note) => note.mission === finishedMission)?.started, started.started);
+    writeProgress(finished, 1, 2, 'answer-all-open-questions-with-recommendation');
+    await until(() => reporting.told.length === 2, 'the first line is reported');
+    await pollsPass();
+    assert.strictEqual(reporting.told.length, 2, 'a line read again is not told twice');
+    writeProgress(finished, 2, 2, null);
+    await until(() => reporting.told.length === 3, 'the second line is reported');
+    signalEnd(finished, { outcome: 'finished', ended_on: null } as never);
+    await until(() => reporting.told.length === 4, 'the end is reported at the end file');
+    assert.deepStrictEqual(reporting.told.slice(1), [
+      'progressed Review requirements {"line":1,"total":2,"skill":"answer-all-open-questions-with-recommendation"}',
+      'progressed Review requirements {"line":2,"total":2}',
+      `ended Review requirements ${JSON.stringify({ end: { outcome: 'finished' }, notice: 'Reported: Review requirements finished.', answered: ANSWERED, ended: 'now' })}`,
+    ]);
+    close(finished);
+    await pollsPass();
+    assert.strictEqual(reporting.told.length, 4, "its terminal's close reports nothing more");
+
+    // A stopped chain fired from a card, declaring no step: the line it ended on is told, the page's report holding none of it.
+    reporting.told.length = 0;
+    useHistory('abc1234', []);
+    await runs.startAction(context, '/project', stoppedMission, 'answer-open-question', ['echo answer'], { path: stoppedMission, 'Short Title': 'Data file format', 'answer text': 'csv' });
+    const stopped = created[created.length - 1];
+    assert.deepStrictEqual(JSON.parse(reporting.told[0].slice('started '.length)), {
+      mission: stoppedMission,
+      title: 'Halted',
+      recipe: 'answer-open-question',
+      started: (JSON.parse(reporting.told[0].slice('started '.length)) as { started: number }).started,
+      question: 'Data file format',
+    });
+    writeProgress(stopped, 1, 1, 'answer-open-question');
+    await until(() => reporting.told.length === 2, 'its line is reported');
+    signalEnd(stopped, { outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', ended_on: '(the line printed nothing)' } as never);
+    await until(() => reporting.told.length === 3, 'the end is reported at the end file');
+    assert.strictEqual(
+      reporting.told[2],
+      `ended answer-open-question ${JSON.stringify({
+        end: { outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question' },
+        notice: 'Halted: answer-open-question stopped at line 1 of 1 (answer-open-question).',
+        endedOn: '(the line printed nothing)',
+        answered: [],
+        ended: 'now',
+      })}`,
+    );
+    assert.deepStrictEqual(reportsOf(stoppedMission), [{ mission: stoppedMission, outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', answered: [] }], "the page's last run holds no line it ended on");
+    close(stopped);
+
+    // A chain whose terminal closed before its end file stood is reported stopped at the close.
+    reporting.told.length = 0;
+    runs.startChain(context, '/project', finishedMission, 'ask-in-mission-context', ['echo ask'], { path: finishedMission });
+    close(created[created.length - 1]);
+    await until(() => reporting.told.length === 2, 'reported at the close');
+    assert.match(reporting.told[1], /^ended ask-in-mission-context \{"end":\{"outcome":"stopped"\},"notice":"Reported: ask-in-mission-context stopped\.","answered":\[\],"ended":"now"\}$/);
+
+    // Derive and complete tasks' chain, the task run, and Auto-assign are handed the file but not reported here.
+    reporting.told.length = 0;
+    runs.startChainThen(context, '/project', finishedMission, 'Derive and complete tasks', ['echo derive'], { path: finishedMission }, () => undefined);
+    close(created[created.length - 1]);
+    runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission]);
+    close(created[created.length - 1]);
+    await pollsPass();
+    assert.deepStrictEqual(reporting.told, []);
+
+    // An unconnected project's chain is reported nowhere.
+    reporting.connected = false;
+    runs.startChain(context, '/project', finishedMission, 'Review requirements', ['echo review'], { path: finishedMission });
+    const quiet = created[created.length - 1];
+    assert.strictEqual(quiet.progressFile, undefined);
+    signalEnd(quiet, { outcome: 'finished' });
+    await pollsPass();
+    close(quiet);
+    assert.deepStrictEqual(reporting.told, []);
+  } finally {
+    reporting.connected = false;
+    reporting.told.length = 0;
+    useHistory(undefined, undefined);
+    useEditor({});
+    delete settings[runs.AUTO_CLOSE_SETTING];
+  }
+});
+
+test("a connected chain driven through scripted progress and end files reaches Discord as one message in its step's thread, edited as it passes each line and at its end, then its end posted there, finished and stopped alike", async () => {
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const { RunReports } = require('../discordRunReports') as typeof import('../discordRunReports');
+  const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
+  const { BRIDGE_KEY } = require('../discordStore') as typeof import('../discordStore');
+  const mission = 'lib/mission_threaded/';
+  const THREAD = '6600000000000000001';
+  const store = new Map<string, unknown>([
+    [
+      BRIDGE_KEY,
+      {
+        serverId: '2200000000000000002',
+        categoryName: 'Gurita',
+        actingUsers: [],
+        categoryId: '4400000000000000004',
+        missionChannels: { [mission]: '5500000000000000005' },
+        missionStages: { [mission]: { stage: 'first-review', threads: { 'first-review': THREAD } } },
+      },
+    ],
+  ]);
+  const workspaceState = {
+    get: <T>(key: string, fallback?: T) => (store.has(key) ? store.get(key) : fallback) as T,
+    update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
+  };
+  const sent: { route: string; content: string; mentions: unknown }[] = [];
+  let next = 8800000000000000000n;
+  const request = async (url: string, init: { method: string; body?: string }) => {
+    const body = JSON.parse(init.body ?? '{}') as { content: string; allowed_mentions: unknown };
+    sent.push({ route: `${init.method} ${url.slice('https://discord.com/api/v10'.length)}`, content: body.content, mentions: body.allowed_mentions });
+    next += 1n;
+    return { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ id: String(next) })) };
+  };
+  const reports = new RunReports({
+    connection: () => Promise.resolve({ rest: new DiscordRest({ token: 'bot-token', request }), workspaceState }),
+    keep: () => Promise.resolve(),
+    refused: (_mission, text) => assert.fail(text),
+  });
+  try {
+    reporting.connected = true;
+    reporting.to = { started: (run) => void reports.started(run), progressed: (run, progress) => void reports.progressed(run, progress), ended: (run, ending) => void reports.ended(run, ending) };
+    useEditor({ [mission]: 'Threaded' });
+    useHistory('abc1234', ANSWERED.slice(0, 1));
+
+    await runs.startAction(context, '/project', mission, 'Review requirements', ['echo one', 'echo two'], { path: mission }, undefined, 'Opus deep');
+    const finished = created[created.length - 1];
+    const started = runs.runNotes().find((note) => note.mission === mission)?.started as number;
+    await until(() => sent.length === 1, 'the message is posted as the chain starts');
+    writeProgress(finished, 1, 2, 'answer-all-open-questions-with-recommendation');
+    await until(() => sent.length === 2, 'edited as the first line starts');
+    writeProgress(finished, 2, 2, 'review-mission-requirements');
+    await until(() => sent.length === 3, 'edited as the second line starts');
+    signalEnd(finished, { outcome: 'finished', ended_on: null } as never);
+    await until(() => sent.length === 5, 'edited at the end file, then its end posted');
+    const message = '8800000000000000001';
+    assert.deepStrictEqual(sent.map((each) => each.route), [
+      `POST /channels/${THREAD}/messages`,
+      `PATCH /channels/${THREAD}/messages/${message}`,
+      `PATCH /channels/${THREAD}/messages/${message}`,
+      `PATCH /channels/${THREAD}/messages/${message}`,
+      `POST /channels/${THREAD}/messages`,
+    ]);
+    assert.deepStrictEqual(sent.slice(0, 3).map((each) => each.content), [
+      `Running **Review requirements** (Opus deep) · started <t:${started}:R>`,
+      `Running **Review requirements** (Opus deep) · started <t:${started}:R> · line 1 of 2 (answer-all-open-questions-with-recommendation)`,
+      `Running **Review requirements** (Opus deep) · started <t:${started}:R> · line 2 of 2 (review-mission-requirements)`,
+    ]);
+    assert.match(sent[3].content, /^Finished \*\*Review requirements\*\* \(Opus deep\) · took \d+s$/, 'the timestamp replaced by the duration');
+    assert.strictEqual(sent[4].content, 'Threaded: Review requirements finished.\nAnswered: Data file format → csv');
+    assert.ok(sent.every((each) => JSON.stringify(each.mentions) === '{"parse":[]}'), 'no post or edit mentions anyone');
+    close(finished);
+
+    // A stopped chain.
+    sent.length = 0;
+    useHistory('abc1234', []);
+    await runs.startAction(context, '/project', mission, 'Review requirements', ['echo one', 'false', 'echo three'], { path: mission });
+    const stopped = created[created.length - 1];
+    await until(() => sent.length === 1, 'posted');
+    writeProgress(stopped, 2, 3, null);
+    await until(() => sent.length === 2, 'edited at line 2');
+    signalEnd(stopped, { outcome: 'stopped', line: 2, total: 3, ended_on: '(the line printed nothing)' } as never);
+    await until(() => sent.length === 4, 'edited at the end file, then its end posted');
+    assert.match(sent[2].content, /^Stopped \*\*Review requirements\*\* · took \d+s · line 2 of 3$/);
+    assert.strictEqual(sent[3].content, 'Threaded: Review requirements stopped at line 2 of 3.\nRun ended on: (the line printed nothing)');
+    assert.strictEqual(sent[3].route, `POST /channels/${THREAD}/messages`);
+    close(stopped);
+  } finally {
+    reporting.connected = false;
+    reporting.to = undefined;
+    useHistory(undefined, undefined);
+    useEditor({});
     delete settings[runs.AUTO_CLOSE_SETTING];
   }
 });

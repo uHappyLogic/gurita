@@ -36,16 +36,25 @@
 // this project is connected as it starts (`noMissionRunEnds`, handed to `registerRuns` by
 // `extension.ts`), and its end is posted into that channel the moment the file stands, a refusal
 // told in an error notification.
+//
+// A run of a mission is handed a progress file only while this project is connected as it starts
+// (`missionRunReports`, handed to `registerRuns` by `extension.ts`), read without waiting from the
+// bridge standing open, which only a connected project's activation or setup opens and Disconnect
+// closes, and the store holding the server's and the category's ids. Each chain so started is
+// reported into its thread (`RunReports` in `discordRunReports.ts`), under the bot's token held at
+// each request, once the mission channels were kept for its start, a refusal told in an error
+// notification naming the mission.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
 import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponents } from './discordActions';
-import { onBridgeDispatch } from './discordBridge';
+import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type CardButtons, allCardButtons, cardButtons } from './discordCards';
 import { MissionChannelKeeper } from './discordChannels';
 import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
 import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
+import { RunReports } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
 import {
@@ -59,7 +68,7 @@ import {
   startPageAction,
   statusActions,
 } from './pane';
-import { type NoMissionEnd, type NoMissionRun, runningMissions, stoppedMissions } from './runs';
+import { type NoMissionEnd, type NoMissionRun, type RunReporting, runningMissions, stoppedMissions } from './runs';
 
 /** The one keeper of the window's mission channels. */
 const keeper = new MissionChannelKeeper();
@@ -231,6 +240,47 @@ export function noMissionRunEnds(context: vscode.ExtensionContext): NoMissionEnd
   return {
     connected: () => isConnected({ secrets: context.secrets, workspaceState: context.workspaceState }).catch(() => false),
     ended: (run) => void reportNoMissionEnd(context, run),
+  };
+}
+
+/**
+ * Whether this project is connected to Discord now, read without waiting: the bridge stands open,
+ * which only a connected project's activation or **Set up Discord** opens and **Disconnect**
+ * closes, and the store holds the server's and the category's ids.
+ */
+export function connectedNow(context: vscode.ExtensionContext): boolean {
+  const state = storedBridgeState(context.workspaceState);
+  return bridgeClient() !== undefined && state.serverId !== undefined && state.categoryId !== undefined;
+}
+
+/**
+ * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
+ * being connected to Discord as it starts (`connectedNow`), and what reports a chain's start, the
+ * lines it passes, and its end into its thread, under the bot's token read at each request, after
+ * the mission channels were kept for its start; a refusal is told in an error notification.
+ */
+export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
+  const reports = new RunReports({
+    connection: async () => {
+      let token: string | undefined;
+      try {
+        token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
+      } catch {
+        return undefined;
+      }
+      if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
+        return undefined;
+      }
+      return { rest: restFor(token), workspaceState: context.workspaceState };
+    },
+    keep: () => keepMissionChannelsNow(context),
+    refused: (mission, text) => void vscode.window.showErrorMessage(channelRefusedMessage(mission, text)),
+  });
+  return {
+    connected: () => connectedNow(context),
+    started: (run) => void reports.started(run),
+    progressed: (run, progress) => void reports.progressed(run, progress),
+    ended: (run, ending) => void reports.ended(run, ending),
   };
 }
 

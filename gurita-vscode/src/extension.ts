@@ -14,12 +14,14 @@
 // connected, and the answering of every click Discord sends over the bridge's connection, which
 // hears none while no bridge stands. The runs are registered with what hands a run of no mission an
 // end file only where the project is connected as it starts, and posts its end into the
-// `new-mission` channel (`noMissionRunEnds`).
+// `new-mission` channel (`noMissionRunEnds`), and with what hands a run of a mission a progress file
+// only where the project is connected as it starts, and reports each chain into its thread
+// (`missionRunReports`).
 
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
-import { noMissionRunEnds, registerInteractions, registerMissionChannels } from './discordMissions';
+import { missionRunReports, noMissionRunEnds, registerInteractions, registerMissionChannels } from './discordMissions';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
@@ -94,6 +96,7 @@ export function activate(context: vscode.ExtensionContext): void {
     history: gitRunHistory,
     notice: runEndNotice(context),
     noMissionEnd: noMissionRunEnds(context),
+    report: missionRunReports(context),
   });
   connecting = bringUpWhereConnected(context);
 }

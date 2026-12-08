@@ -591,7 +591,9 @@ could not be made, which is started without the option; its report then calls it
 terminal closes. Only on a project connected to Discord as it starts (see Discord under The
 Settings window) is such a run handed an end file, whichever surface it was started from, and the
 moment that file stands its end is posted into the project's `new-mission` channel; the extension
-itself still ends the run at its terminal's close, exactly as it ends one handed none.
+itself still ends the run at its terminal's close, exactly as it ends one handed none. On such a
+project a run of a mission is also handed a progress file beside its end file, which Discord alone
+reads (see The progress file under The runner); the page draws the run's end exactly as above.
 
 **The run-end notification.** So you need not watch the page while a run goes, the moment a run's
 end file stands VS Code shows one information notification saying how it ended, with one button,
@@ -2162,6 +2164,35 @@ they always have:
   a chain ending in it alike. An interactive session is reached from away through Claude Code's
   Remote Control alone, so the run would open a session no one away can enter.
 
+A chain of a mission started while the project is connected, from Discord or at the machine
+alike, reports itself into the mission's channel, reading the progress file and the end file the
+runner is handed then (see The progress file under The runner):
+
+- **Where it reports.** An answer or a discussion fired from a question's card, from Discord or from
+  the page, reports beneath that card, in the card's thread, each of its messages a reply to the
+  card, while the card stands open. Any other chain whose recipe declares a step by its `Stage:`
+  line reports in that step's thread, made first where the mission had not reached the step; a
+  mission-wide action, such as **Ask in mission context** or **New task**, declaring none, reports
+  in the thread of the stage the mission stands at. Where no such thread stands, it reports in the
+  mission's channel itself.
+- **One message as it starts.** It names the action and its variant as the page's status area
+  headline does, with the start as Discord's relative timestamp, which every client draws live,
+  such as `Running **Review requirements** (opus) · started 12 minutes ago`. The message is edited
+  only as the run passes each line, adding the line it is on of all its lines and that line's skill,
+  as `line 2 of 2 (review-mission-requirements)`, never for time's sake.
+- **Its end.** The moment the end file stands, or at the terminal's close where it never stood, the
+  message is edited once more to `Finished` or `Stopped`, for a chain that stopped with the line it
+  stopped on, the timestamp replaced by the time the run took as the page shows a task's time, such
+  as `took 12m 34s`. Beneath it the bridge then posts what the run-end notification says, one
+  `Answered: <Short Title> → <answer>` line for each question the run answered, as the page's list
+  of the last run has them, and, for a stopped run, `Run ended on:` and the line it ended on, as the
+  terminal printed it.
+
+Nothing a chain reports mentions anyone, and a refused post or edit is told in an error notification
+naming the mission and the refusal. The chain of **Derive and complete tasks**, the task run, and
+an Auto-assign run are handed the progress file too, but post nothing into the threads. A project
+not connected starts every run exactly as it would without Discord.
+
 The `new-mission` channel holds what belongs to no mission. While the project is connected, one
 message of the extension's stands there, posted and pinned at the first **Set up Discord** or
 re-read that finds none, and edited in place on every re-read, whenever a variant is picked for
@@ -3102,9 +3133,13 @@ line of a refused run, `The end file <FILE> could not be written: <reason>`, and
 Each of the runner's three commands also takes the option `--progress-file FILE`, naming a file
 beside the end file, through which a reader that cannot see the run's terminal learns three things
 the terminal alone shows otherwise: the line a stopped run ended on, the step a chain has reached,
-and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord; the extension
-hands it to none of the runs it starts today, and neither the mission page nor the status area
-reads what it adds. With or without it the terminal shows exactly the same.
+and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord: the extension
+hands it, as `progress` in the end file's own directory and directly after `--end-file`, to every
+run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
+project is connected as the run starts, so a chain's lines and its end reach the mission's thread
+(see Discord under The Settings window), and to no run of a project not connected and no run of no
+mission. Neither the mission page nor the status area reads what it adds. With or without it the
+terminal shows exactly the same.
 
 With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as
 the terminal prints it:

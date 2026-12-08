@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report A Chain In Its Thread
-
-On a connected project, pass the runner its progress file with every run and have the bridge post one message when a chain starts, naming the action and its variant as the status area's headline does and carrying the start as Discord's relative timestamp (`<t:UNIX:R>`), written once: the message is edited only as the run passes each line and, at the end file, to replace the timestamp with the finished duration as the page's `shownDuration` gives it, the bridge then posting what the run-end notification says, the questions the run answered as the last run's report lists them, and for a stopped run the line it ended on. A run whose recipe declares a step reports in that step's thread, an answer or a discussion fired from a card beneath that card, and a mission-wide action in the thread of the step the mission stands at, while the mission page reads neither new report and an unconnected project's runs are started exactly as today. Verified by tests driving a finished and a stopped chain through scripted progress and end files, pinning each post, edit, and thread and the runner's arguments with and without a connection, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Report The Task Run Per Task
 
 In the Execute tasks thread, show what the page's Tasks pane shows: one message per task, posted in flight with its assignment and its start as `<t:UNIX:R>` and edited at its end to completed with the time it took, the progress line, a pause requested or withdrawn, and at the run's end the tasks completed, the run's time, and where it stopped. A task reopened for the person, read from the runner's progress file, is posted as stopped and waiting with the line its session ended on, every listed user mentioned, with the word that its session waits at the machine where the task was assigned to Antigravity or Codex, and its message later says that the task was completed by a person's resume. Verified by tests driving a task run through scripted session, progress, and end files, with a completed task, a task handed to the person on each harness, a pause, and a stopped run, pinning each post and edit, with `npm test` passing and `gurita-vscode/USAGE.md` following.

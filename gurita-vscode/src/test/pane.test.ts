@@ -6681,3 +6681,33 @@ test("the new-mission channel's buttons start the side-bar rows' runs from Disco
     process.env.HOME = home;
   }
 });
+
+test("a run of a mission is handed a progress file only while the project is connected as it starts, read without waiting from the bridge standing open and the store holding the server's and the category's ids", () => {
+  const realSocket = (globalThis as { WebSocket?: unknown }).WebSocket;
+  (globalThis as { WebSocket: unknown }).WebSocket = MarkSocket;
+  const bridge = require('../discordBridge') as typeof import('../discordBridge');
+  const saved = workspaceState.get(BRIDGE_KEY);
+  try {
+    const reporting = discordMissions.missionRunReports(context);
+    workspaceState.delete(BRIDGE_KEY);
+    assert.strictEqual(reporting.connected(), false, 'a project never set up');
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', missionChannels: {} });
+    assert.strictEqual(reporting.connected(), false, 'ids stored while no bridge stands open');
+    bridge.openBridge('token');
+    assert.strictEqual(reporting.connected(), true, 'the bridge open and the ids stored, whether or not it is up yet');
+    assert.strictEqual(discordMissions.connectedNow(context), true);
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], missionChannels: {} });
+    assert.strictEqual(reporting.connected(), false, "the category's id forgotten, as Disconnect forgets it");
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', missionChannels: {} });
+    bridge.closeBridge();
+    assert.strictEqual(reporting.connected(), false, 'the bridge closed');
+  } finally {
+    bridge.closeBridge();
+    if (saved === undefined) {
+      workspaceState.delete(BRIDGE_KEY);
+    } else {
+      workspaceState.set(BRIDGE_KEY, saved);
+    }
+    (globalThis as { WebSocket?: unknown }).WebSocket = realSocket;
+  }
+});

@@ -69,6 +69,18 @@
 // and nothing else: no mission is released, no `ended` is told, and the extension's own handling of
 // the run stays on its terminal's close, exactly as for a run handed none. A project not connected,
 // or no such listener, starts it as it always has, with no end file.
+// A run of a mission is handed `--progress-file` beside its end file, naming `progress` in the end
+// signal's directory, only when the `report` listener tells, as the run starts, that the project is
+// connected to Discord, a chain, a task run, and an Auto-assign run alike; a project not connected,
+// or no such listener, starts every run exactly as before, with no progress file. Of those runs,
+// a chain started through `startChain` or `startAction`, not the chain of `Derive and complete
+// tasks`, is reported to that listener: its start, once its terminal is created, as the action and
+// variant its note holds, the step its recipe declares, and the Short Title of the question its
+// values carry; each line its progress file names, read every `FINISHED_POLL_MS` while it goes; and
+// once, at its end file, or at its terminal's close where none stood, how it ended, the run-end
+// notification's words for it, the line it ended on as the end file's `ended_on` says, and the
+// questions its action answered. The page reads neither the progress file nor `ended_on`: the
+// mission's last run is noted exactly as for a run handed no progress file.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -138,7 +150,7 @@ import {
   openDesktopLink,
   tooLongForDesktop,
 } from './desktop';
-import { Answered, LastRun, RunEnd, RunHistory, readRunEnd } from './lastRun';
+import { Answered, ChainProgress, LastRun, RunEnd, RunHistory, readChainProgress, readEndedOn, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { isHeadless } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
@@ -165,14 +177,19 @@ export const END_FILE = '--end-file';
 /** The name an end signal's directory opens with. */
 export const END_SIGNAL_PREFIX = 'gurita-end-';
 
+/** The runner's option naming the progress file it writes beside the end file, handed only on a project connected to Discord. */
+export const PROGRESS_FILE = '--progress-file';
+
 /**
  * The file the runner writes, through its `--end-file`, whole and at once on every end of a run,
  * finished or stopped, before its report and before any wait for a keypress: `file` stands in a
  * directory of its own made afresh under the system's temporary directory, `ended` tells whether it
- * stands now, and `remove` takes the directory away.
+ * stands now, and `remove` takes the directory away. `progress` names the progress file beside it,
+ * which the runner is handed only on a project connected to Discord (`--progress-file`).
  */
 export interface EndSignal {
   file: string;
+  progress: string;
   ended(): boolean;
   remove(): void;
 }
@@ -183,6 +200,7 @@ export function endSignal(): EndSignal {
   const file = path.join(directory, 'end');
   return {
     file,
+    progress: path.join(directory, 'progress'),
     ended: () => fs.existsSync(file),
     remove: () => fs.rmSync(directory, { recursive: true, force: true }),
   };
@@ -190,10 +208,11 @@ export function endSignal(): EndSignal {
 
 /**
  * The runner's argument list `args` (its file, its command, then the command's arguments) with
- * `--end-file` naming `file` written directly after the command, the rest unchanged.
+ * `--end-file` naming `file` written directly after the command, followed, when `progress` is
+ * given, by `--progress-file` naming it, the rest unchanged.
  */
-export function withEndFile(args: readonly string[], file: string): string[] {
-  return [...args.slice(0, 2), END_FILE, file, ...args.slice(2)];
+export function withEndFile(args: readonly string[], file: string, progress?: string): string[] {
+  return [...args.slice(0, 2), END_FILE, file, ...(progress === undefined ? [] : [PROGRESS_FILE, progress]), ...args.slice(2)];
 }
 
 /**
@@ -329,6 +348,15 @@ const watches = new Map<vscode.Terminal, ((closing: boolean) => Promise<void>)[]
 /** The pause request of each task run, by its terminal, held until the run ends. */
 const pauses = new Map<vscode.Terminal, PauseRequest>();
 
+/**
+ * Each reported chain, by its terminal, from its start until its end is told: the run as its
+ * reports name it, and what stops the reading of its progress file after a last read.
+ */
+const reports = new Map<vscode.Terminal, { run: ReportedRun; stop: () => void }>();
+
+/** The line each run handed a progress file ended on, as its end file's `ended_on` says, by its terminal, read as the file is found standing. */
+const endedOns = new WeakMap<vscode.Terminal, string>();
+
 /** What stops the reading of each task run's session file, by its terminal, after a last read, called when the run ends. */
 const sessionReads = new Map<vscode.Terminal, () => void>();
 
@@ -371,6 +399,52 @@ export interface RunListeners {
    * Left out, no run of no mission is handed one.
    */
   noMissionEnd?: NoMissionEnd;
+  /**
+   * Whether a mission's run is handed a progress file, and whom a chain's start, the lines it
+   * passes, and its end are told to (`launch`). Left out, no run is handed one and none is reported.
+   */
+  report?: RunReporting;
+}
+
+/**
+ * A chain of a mission as its report is told: the mission's path and title, the action it was
+ * started as, the variant it ran, the moment it started in whole seconds since the Unix epoch, the
+ * workflow step its recipe declares, and the Short Title of the question it was fired for, where
+ * its values carry one. The same object is handed with each of a run's reports.
+ */
+export interface ReportedRun {
+  mission: string;
+  title: string;
+  recipe: string;
+  variant?: string;
+  started: number;
+  stage?: WorkflowStep;
+  question?: string;
+}
+
+/**
+ * How a reported chain ended: as its end file says, the run-end notification's words for it, the
+ * line a stopped run ended on, as the end file's `ended_on` says, the questions its action answered,
+ * left out when they could not be read, and the moment its end was seen, in whole seconds.
+ */
+export interface ReportedEnd {
+  end: RunEnd;
+  notice: string;
+  endedOn?: string;
+  answered?: Answered[];
+  ended: number;
+}
+
+/** What decides whether a mission's run is handed a progress file, and what is told a chain's start, progress, and end. */
+export interface RunReporting {
+  /** Whether the project is connected to Discord as the run starts; a run is handed a progress file only while it holds. */
+  connected: () => boolean;
+  /** Called once a reported chain's terminal is created and its note held. */
+  started: (run: ReportedRun) => void;
+  /** Called each time the chain's progress file names a line other than the one last told. */
+  progressed: (run: ReportedRun, progress: ChainProgress) => void;
+  /** Called once, at the chain's end file or, where none stood, at its terminal's close. */
+  ended: (run: ReportedRun, ending: ReportedEnd) => void;
 }
 
 /** A run of no mission as its end is told: the action it was started as, the variant it ran, and how it ended, as its end file says. */
@@ -437,12 +511,39 @@ function closeRun(terminal: vscode.Terminal): void {
     closed?.();
     if (mission !== undefined) {
       reportClosed(mission, terminal, end);
+      if (reports.has(terminal)) {
+        void answeredSince(terminal, mission).then((answered) => reportEnd(terminal, end, answered));
+      }
       if (stood !== undefined) {
         notifyEnd(mission, terminal, stood);
       }
     }
     listeners?.ended();
   }
+}
+
+/**
+ * Tells the `report` listener, once, that the reported chain of `terminal` ended as `end` says,
+ * with the run-end notification's words for it, the line it ended on as its end file said, and the
+ * questions `answered`, and stops the reading of its progress file; a run not reported, or one
+ * already told, tells nothing.
+ */
+function reportEnd(terminal: vscode.Terminal, end: RunEnd, answered: Answered[] | undefined): void {
+  const reported = reports.get(terminal);
+  if (reported === undefined) {
+    return;
+  }
+  reports.delete(terminal);
+  reported.stop();
+  const endedOn = endedOns.get(terminal);
+  endedOns.delete(terminal);
+  listeners?.report?.ended(reported.run, {
+    end,
+    notice: runEndMessage(reported.run.title, reported.run.recipe, end),
+    ...(endedOn === undefined ? {} : { endedOn }),
+    ...(answered === undefined ? {} : { answered }),
+    ended: Math.floor(Date.now() / 1000),
+  });
 }
 
 /**
@@ -517,6 +618,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   stopTaskRun(terminal);
   listeners?.ended();
   notifyEnd(mission, terminal, end);
+  reportEnd(terminal, end, answered);
 }
 
 /**
@@ -676,7 +778,7 @@ export function startChain(
   variant?: string,
   ended?: (end: RunEnd) => void,
 ): boolean {
-  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant, ended);
+  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant, ended, true);
   if (terminal !== undefined && closed !== undefined) {
     closers.set(terminal, closed);
   }
@@ -686,8 +788,9 @@ export function startChain(
 /**
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
  * `finishedFile` when given, noted with the variant named `variant` when given, a run of no mission
- * handed an end file whose standing is told to `ended` when given, and returns its terminal, or
- * undefined when a run for `mission` is running and nothing started.
+ * handed an end file whose standing is told to `ended` when given, a mission's chain told to the
+ * `report` listener when `reported` holds, with the Short Title `values` carry, and returns its
+ * terminal, or undefined when a run for `mission` is running and nothing started.
  */
 function launchChain(
   context: vscode.ExtensionContext,
@@ -699,16 +802,19 @@ function launchChain(
   finishedFile?: string,
   variant?: string,
   ended?: (end: RunEnd) => void,
+  reported = false,
 ): vscode.Terminal | undefined {
   if (mission !== undefined && refuseWhileRunning(mission)) {
     return undefined;
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
+  const question = values['Short Title'];
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
     ...(mission === undefined && ended !== undefined ? { ended } : {}),
+    ...(reported ? { report: question !== undefined && question.trim() !== '' ? { question } : {} } : {}),
   });
 }
 
@@ -835,7 +941,7 @@ export async function startAction(
     void vscode.window.showErrorMessage(desktopSendFailed(recipe, error instanceof Error ? error.message : String(error)));
     return false;
   }
-  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant, ended);
+  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant, ended, true);
   if (terminal === undefined) {
     finished.remove();
     return false;
@@ -1062,7 +1168,7 @@ function launch(
   args: string[],
   env: Record<string, string>,
   held?: (terminal: vscode.Terminal) => void,
-  about: { variant?: string; follows?: vscode.Terminal; headless?: boolean; ended?: (end: RunEnd) => void } = {},
+  about: { variant?: string; follows?: vscode.Terminal; headless?: boolean; ended?: (end: RunEnd) => void; report?: { question?: string } } = {},
 ): vscode.Terminal {
   let end: EndSignal | undefined;
   let since: { root: string; head: Promise<string | undefined> } | undefined;
@@ -1089,10 +1195,11 @@ function launch(
       end = undefined;
     }
   }
+  const reporting = mission === undefined || end === undefined ? undefined : connectedReporting();
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
     shellPath: PYTHON,
-    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file), autoCloseFinishedRuns()),
+    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file, reporting === undefined ? undefined : end.progress), autoCloseFinishedRuns()),
     cwd: root,
     env,
     isTransient: true,
@@ -1108,6 +1215,21 @@ function launch(
     }
     const followed = about.follows === undefined ? undefined : notes.get(about.follows);
     notes.set(terminal, followed ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
+  }
+  let reported: ReportedRun | undefined;
+  if (reporting !== undefined && end !== undefined && mission !== undefined && about.report !== undefined) {
+    const note = notes.get(terminal) as RunNote;
+    const stage = running.stage(mission);
+    reported = {
+      mission,
+      title: listeners?.notice?.title(mission) ?? mission,
+      recipe: note.recipe,
+      ...(note.variant === undefined ? {} : { variant: note.variant }),
+      started: note.started,
+      ...(stage === undefined ? {} : { stage }),
+      ...(about.report.question === undefined ? {} : { question: about.report.question }),
+    };
+    reports.set(terminal, { run: reported, stop: readProgress(reporting, reported, end.progress) });
   }
   if (end !== undefined && mission === undefined) {
     const signal = end;
@@ -1131,7 +1253,12 @@ function launch(
       (ended) => {
         if (ended) {
           endings.set(terminal, readRunEnd(signal.file));
+          const endedOn = reporting === undefined ? undefined : readEndedOn(signal.file);
+          if (endedOn !== undefined) {
+            endedOns.set(terminal, endedOn);
+          }
         }
+        reports.get(terminal)?.stop();
         signal.remove();
         return ended ? endRun(terminal) : undefined;
       },
@@ -1140,5 +1267,52 @@ function launch(
   held?.(terminal);
   terminal.show();
   listeners?.started();
+  if (reported !== undefined) {
+    reporting?.started(reported);
+  }
   return terminal;
+}
+
+/**
+ * The `report` listener, when one is registered and it tells that the project is connected to
+ * Discord now, a check that throws counting as not connected; undefined otherwise, so the run is
+ * handed no progress file.
+ */
+function connectedReporting(): RunReporting | undefined {
+  const reporting = listeners?.report;
+  if (reporting === undefined) {
+    return undefined;
+  }
+  try {
+    return reporting.connected() ? reporting : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads the progress file at `file` every `FINISHED_POLL_MS` while the reported chain `run` goes,
+ * telling `reporting` each line it names other than the one last told; the function given back
+ * reads it a last time and stops the reading, and is safe to call again.
+ */
+function readProgress(reporting: RunReporting, run: ReportedRun, file: string): () => void {
+  let told: number | undefined;
+  let stopped = false;
+  const look = (): void => {
+    const progress = readChainProgress(file);
+    if (progress !== undefined && progress.line !== told) {
+      told = progress.line;
+      reporting.progressed(run, progress);
+    }
+  };
+  const timer = setInterval(look, FINISHED_POLL_MS);
+  timer.unref?.();
+  return () => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
+    clearInterval(timer);
+    look();
+  };
 }
