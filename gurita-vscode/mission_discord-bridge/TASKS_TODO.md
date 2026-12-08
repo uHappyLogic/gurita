@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep The Bridge Credential And Settings
-
-Add the store of a project's bridge: the bot's token in VS Code's secret storage (`context.secrets`) for that project alone, never for the machine, and the server id, the category name, and the list of Discord user ids that may act under one `workspaceState` key of the bridge's own, beside the category's and channels' ids with the mission path each channel belongs to, nothing written into a settings file or the project's tree. The store answers whether this project is connected, from the token and those values, and a disconnect clears the ids from that same key and nothing else. Verified by tests against the `vscode` stub pinning what each storage holds after a value is set, replaced, removed, and disconnected, with the six present `workspaceState` keys untouched and `npm test` passing.
-
----
-
 ## Add The Discord Section To Settings
 
 Add **Discord** to the Settings window as a seventh section with its anchor and its one fixed opening line, holding a connection's four values: the bot's token, asked for in VS Code's input box drawn as a password and never shown again, the section showing only that a credential is held and the name of the application it belongs to, read from Discord with it, with **Replace** and **Remove**; the target server, picked among the servers the bot was added to or typed as an id; the category's name, up to 100 characters, the project folder's name until changed; and the list of Discord user ids that may act. **Add the bot to a server** opens in the browser the authorization link composed from the application's id with exactly View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels, Manage Roles never among them. Verified by settings window and settings page tests pinning the section with and without each value, the password box, and the composed link, against scripted Discord replies, with `npm test` passing and `gurita-vscode/USAGE.md` following.

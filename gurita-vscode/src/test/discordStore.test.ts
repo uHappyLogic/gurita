@@ -1,0 +1,300 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  BRIDGE_KEY,
+  BridgeStorage,
+  DiscordStoreError,
+  TOKEN_SECRET_PREFIX,
+  connected,
+  disconnect,
+  forgetMissionChannel,
+  isConnected,
+  readBridgeState,
+  rememberIds,
+  removeToken,
+  setActingUsers,
+  setCategoryName,
+  setServerId,
+  storeToken,
+  storedBridgeState,
+  storedToken,
+} from '../discordStore';
+import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY } from '../assignmentStores';
+import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY } from '../selections';
+import { TASK_SESSIONS_KEY } from '../taskSessions';
+
+// The store of a project's Discord bridge, driven through a stub of the `ExtensionContext` VS Code
+// hands the extension: its `secrets`, keeping each secret by key as VS Code's encrypted storage
+// does, one per extension for every project on the machine, and its `workspaceState`, keeping each
+// value as its JSON, by key, for the one workspace. Each test pins what both storages hold after a
+// value is set, replaced, removed, and disconnected, the six keys the extension already keeps in
+// `workspaceState` standing untouched beside the bridge's own.
+
+const SERVER = '1300000000000000001';
+const OTHER_SERVER = '1300000000000000002';
+const CATEGORY = '1300000000000000010';
+const NEW_MISSION = '1300000000000000011';
+const FINISHED = '1300000000000000012';
+const ALPHA_CHANNEL = '1300000000000000021';
+const BETA_CHANNEL = '1300000000000000022';
+const USER = '400000000000000001';
+const OTHER_USER = '400000000000000002';
+const TOKEN = 'MTMwMDAwMDAwMDAwMDAwMDAwMQ.Gabcde.token-one';
+const NEW_TOKEN = 'MTMwMDAwMDAwMDAwMDAwMDAwMQ.Gfghij.token-two';
+
+/** The six keys the extension keeps in `workspaceState` beside the bridge's, each with a value of its own. */
+const PRESENT = {
+  [SELECTIONS_KEY]: { 'mission_alpha/': { 'Review requirements': 'Opus' } },
+  [PROJECT_SELECTIONS_KEY]: { 'define-mission-goal': 'Opus' },
+  [ALTERNATIVE_SELECTIONS_KEY]: { 'mission_alpha/': { 'Some Question': { A: 'Opus' } } },
+  [SAVED_PICKS_KEY]: { 'mission_alpha/': {} },
+  [KEPT_RESULTS_KEY]: { 'mission_alpha/': {} },
+  [TASK_SESSIONS_KEY]: { 'mission_alpha/': { 'Some Task': { harness: 'claude', sessionId: 'abc' } } },
+};
+
+/** A stub of the `ExtensionContext` VS Code hands the extension: its secret storage and the open workspace's `workspaceState`. */
+class StubContext implements BridgeStorage {
+  /** The extension's secret storage, shared by every project opened on the machine. */
+  readonly secretValues: Map<string, string>;
+  /** The open workspace's `workspaceState`, each value kept as its JSON. */
+  readonly stateValues = new Map<string, unknown>(Object.entries(JSON.parse(JSON.stringify(PRESENT))));
+
+  constructor(secretValues = new Map<string, string>()) {
+    this.secretValues = secretValues;
+  }
+
+  readonly secrets = {
+    get: (key: string): Promise<string | undefined> => Promise.resolve(this.secretValues.get(key)),
+    store: (key: string, value: string): Promise<void> => {
+      this.secretValues.set(key, value);
+      return Promise.resolve();
+    },
+    delete: (key: string): Promise<void> => {
+      this.secretValues.delete(key);
+      return Promise.resolve();
+    },
+  };
+
+  readonly workspaceState = {
+    keys: (): readonly string[] => [...this.stateValues.keys()],
+    get: (key: string): unknown => this.stateValues.get(key),
+    update: (key: string, value: unknown): Promise<void> => {
+      if (value === undefined) {
+        this.stateValues.delete(key);
+      } else {
+        this.stateValues.set(key, JSON.parse(JSON.stringify(value)));
+      }
+      return Promise.resolve();
+    },
+  };
+
+  /** What the bridge's own `workspaceState` key holds. */
+  get bridge(): unknown {
+    return this.stateValues.get(BRIDGE_KEY);
+  }
+
+  /** Fails unless the six keys the extension kept before the bridge still hold exactly what they held. */
+  assertPresentKeysUntouched(): void {
+    for (const [key, value] of Object.entries(PRESENT)) {
+      assert.deepStrictEqual(this.stateValues.get(key), value, `${key} is untouched`);
+    }
+    assert.deepStrictEqual([...this.stateValues.keys()].filter((key) => !(key in PRESENT)), this.bridge === undefined ? [] : [BRIDGE_KEY], 'the bridge adds one key of its own and no other');
+  }
+}
+
+/** VS Code's `ExtensionContext` is a `BridgeStorage` as it stands, which this compiles only while it holds. */
+function asStorage(context: import('vscode').ExtensionContext): BridgeStorage {
+  return context;
+}
+
+test('the module imports nothing from vscode and writes no file, neither into the project nor into the variant store', () => {
+  assert.strictEqual(typeof asStorage, 'function');
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'discordStore.ts'), 'utf8');
+  assert.doesNotMatch(source, /from\s+['"]vscode['"]|require\(\s*['"]vscode['"]\s*\)/);
+  assert.doesNotMatch(source, /['"](node:)?fs['"]|['"]\.\/variantStore['"]|getConfiguration|globalState/, 'it touches no file, no setting, and no machine-wide state');
+});
+
+test("the bridge's key stands beside the six present workspaceState keys, none of them the same", () => {
+  assert.strictEqual(BRIDGE_KEY, 'gurita.discordBridge');
+  const keys = [BRIDGE_KEY, ...Object.keys(PRESENT)];
+  assert.strictEqual(new Set(keys).size, 7);
+});
+
+test('an untouched project holds nothing of the bridge and is not connected', async () => {
+  const context = new StubContext();
+  assert.strictEqual(await storedToken(context), undefined);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], missionChannels: {} });
+  assert.strictEqual(await isConnected(context), false);
+  assert.strictEqual(context.secretValues.size, 0);
+  context.assertPresentKeysUntouched();
+});
+
+test("the token is kept in secret storage under the project's own slot, never in workspaceState, and is replaced and removed there", async () => {
+  const context = new StubContext();
+  await storeToken(context, TOKEN);
+  const slot = storedBridgeState(context.workspaceState).tokenSlot;
+  assert.ok(slot !== undefined, 'the slot is held in the bridge key');
+  assert.deepStrictEqual([...context.secretValues], [[`${TOKEN_SECRET_PREFIX}${slot}`, TOKEN]], 'one secret, under the slot');
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [], missionChannels: {} });
+  assert.doesNotMatch(JSON.stringify([...context.stateValues]), /token-one/, 'the token itself never reaches workspaceState');
+  assert.strictEqual(await storedToken(context), TOKEN);
+
+  await storeToken(context, NEW_TOKEN);
+  assert.deepStrictEqual([...context.secretValues], [[`${TOKEN_SECRET_PREFIX}${slot}`, NEW_TOKEN]], 'replaced under the same slot');
+  assert.strictEqual(storedBridgeState(context.workspaceState).tokenSlot, slot);
+  assert.strictEqual(await storedToken(context), NEW_TOKEN);
+
+  await removeToken(context);
+  assert.strictEqual(context.secretValues.size, 0, 'removed from secret storage');
+  assert.strictEqual(await storedToken(context), undefined);
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [], missionChannels: {} }, 'the slot stays for the next token');
+  await storeToken(context, TOKEN);
+  assert.deepStrictEqual([...context.secretValues], [[`${TOKEN_SECRET_PREFIX}${slot}`, TOKEN]], 'a token set again takes the same key');
+  context.assertPresentKeysUntouched();
+});
+
+test('the token is held for the project alone: a second project on the machine shares the secret storage but reads no token', async () => {
+  const machine = new Map<string, string>();
+  const first = new StubContext(machine);
+  const second = new StubContext(machine);
+  await storeToken(first, TOKEN);
+  assert.strictEqual(await storedToken(second), undefined, 'the other workspace holds no slot');
+  await storeToken(second, NEW_TOKEN);
+  assert.strictEqual(machine.size, 2, 'each project under a key of its own');
+  assert.strictEqual(await storedToken(first), TOKEN);
+  assert.strictEqual(await storedToken(second), NEW_TOKEN);
+  await removeToken(second);
+  assert.strictEqual(await storedToken(first), TOKEN, "removing one project's token leaves the other's");
+});
+
+test('a token not in form is refused and nothing is written', async () => {
+  const context = new StubContext();
+  for (const token of ['', '   ', 'two words']) {
+    await assert.rejects(storeToken(context, token), DiscordStoreError);
+  }
+  assert.strictEqual(context.secretValues.size, 0);
+  assert.strictEqual(context.bridge, undefined);
+});
+
+test("the server id, the category's name, and the acting users are set, replaced, and removed under the bridge's key alone", async () => {
+  const context = new StubContext();
+  await setServerId(context.workspaceState, SERVER);
+  await setCategoryName(context.workspaceState, 'gurita');
+  await setActingUsers(context.workspaceState, [USER, OTHER_USER, USER]);
+  assert.deepStrictEqual(context.bridge, { serverId: SERVER, categoryName: 'gurita', actingUsers: [USER, OTHER_USER], missionChannels: {} }, 'set, each user once');
+
+  await setServerId(context.workspaceState, OTHER_SERVER);
+  await setCategoryName(context.workspaceState, 'Gurita missions');
+  await setActingUsers(context.workspaceState, [OTHER_USER]);
+  assert.deepStrictEqual(context.bridge, { serverId: OTHER_SERVER, categoryName: 'Gurita missions', actingUsers: [OTHER_USER], missionChannels: {} }, 'replaced');
+
+  await setServerId(context.workspaceState, undefined);
+  await setCategoryName(context.workspaceState, undefined);
+  await setActingUsers(context.workspaceState, []);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} }, 'removed');
+  assert.strictEqual(context.secretValues.size, 0, 'no setting reaches secret storage');
+  context.assertPresentKeysUntouched();
+});
+
+test('a setting not in form is refused and leaves what is held as it stands', async () => {
+  const context = new StubContext();
+  await setServerId(context.workspaceState, SERVER);
+  const before = context.bridge;
+  assert.throws(() => setServerId(context.workspaceState, 'my server'), DiscordStoreError);
+  assert.throws(() => setCategoryName(context.workspaceState, ''), DiscordStoreError);
+  assert.throws(() => setCategoryName(context.workspaceState, '  '), DiscordStoreError);
+  assert.throws(() => setCategoryName(context.workspaceState, 'x'.repeat(101)), DiscordStoreError);
+  assert.throws(() => setActingUsers(context.workspaceState, [USER, '@someone']), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { categoryId: 'general', missionChannels: {} }), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { missionChannels: { 'mission_alpha/': 'alpha' } }), DiscordStoreError);
+  assert.deepStrictEqual(context.bridge, before);
+  await setCategoryName(context.workspaceState, 'x'.repeat(100));
+  assert.strictEqual(storedBridgeState(context.workspaceState).categoryName, 'x'.repeat(100), 'a name of 100 characters is taken');
+});
+
+test("the category's and channels' ids are kept beside the mission path each channel belongs to, replaced and forgotten one by one", async () => {
+  const context = new StubContext();
+  await setServerId(context.workspaceState, SERVER);
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, newMissionChannelId: NEW_MISSION, finishedMissionsChannelId: FINISHED, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } });
+  await rememberIds(context.workspaceState, { missionChannels: { 'gurita-vscode/mission_beta/': BETA_CHANNEL } });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), {
+    serverId: SERVER,
+    actingUsers: [],
+    categoryId: CATEGORY,
+    newMissionChannelId: NEW_MISSION,
+    finishedMissionsChannelId: FINISHED,
+    missionChannels: { 'mission_alpha/': ALPHA_CHANNEL, 'gurita-vscode/mission_beta/': BETA_CHANNEL },
+  });
+
+  const proto: Record<string, string> = {};
+  Object.defineProperty(proto, '__proto__', { value: BETA_CHANNEL, enumerable: true, writable: true, configurable: true });
+  await rememberIds(context.workspaceState, { missionChannels: proto });
+  assert.strictEqual(Object.getOwnPropertyDescriptor(storedBridgeState(context.workspaceState).missionChannels, '__proto__')?.value, BETA_CHANNEL, 'any path is kept as an own property');
+
+  await rememberIds(context.workspaceState, { categoryId: OTHER_SERVER, missionChannels: { 'mission_alpha/': BETA_CHANNEL } });
+  await forgetMissionChannel(context.workspaceState, 'gurita-vscode/mission_beta/');
+  await forgetMissionChannel(context.workspaceState, '__proto__');
+  const state = storedBridgeState(context.workspaceState);
+  assert.strictEqual(state.categoryId, OTHER_SERVER, 'replaced');
+  assert.strictEqual(state.newMissionChannelId, NEW_MISSION, 'an id not given is kept');
+  assert.deepStrictEqual(state.missionChannels, { 'mission_alpha/': BETA_CHANNEL }, 'replaced and forgotten');
+  context.assertPresentKeysUntouched();
+});
+
+test('the project is connected only while its token is held, its server id set, and its category remembered', async () => {
+  const context = new StubContext();
+  await setServerId(context.workspaceState, SERVER);
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, missionChannels: {} });
+  assert.strictEqual(await isConnected(context), false, 'no token');
+  await storeToken(context, TOKEN);
+  assert.strictEqual(await isConnected(context), true);
+  await setServerId(context.workspaceState, undefined);
+  assert.strictEqual(await isConnected(context), false, 'no server');
+  await setServerId(context.workspaceState, SERVER);
+  await removeToken(context);
+  assert.strictEqual(await isConnected(context), false, 'the token removed');
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, actingUsers: [], missionChannels: {} }), false, 'never set up');
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [], missionChannels: {} }), true);
+});
+
+test('a disconnect clears the ids from the bridge key and nothing else: the token, the settings, and the six present keys stay', async () => {
+  const context = new StubContext();
+  await storeToken(context, TOKEN);
+  await setServerId(context.workspaceState, SERVER);
+  await setCategoryName(context.workspaceState, 'gurita');
+  await setActingUsers(context.workspaceState, [USER]);
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, newMissionChannelId: NEW_MISSION, finishedMissionsChannelId: FINISHED, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } });
+  assert.strictEqual(await isConnected(context), true);
+  const secretsBefore = [...context.secretValues];
+  const slot = storedBridgeState(context.workspaceState).tokenSlot;
+
+  await disconnect(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, serverId: SERVER, categoryName: 'gurita', actingUsers: [USER], missionChannels: {} });
+  assert.deepStrictEqual([...context.secretValues], secretsBefore, 'secret storage untouched');
+  assert.strictEqual(await storedToken(context), TOKEN);
+  assert.strictEqual(await isConnected(context), false);
+  context.assertPresentKeysUntouched();
+
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, missionChannels: {} });
+  assert.strictEqual(await isConnected(context), true, 'a second setup takes the kept settings and token up again');
+});
+
+test('a stored value is read field by field, a field not in form passed over', () => {
+  assert.deepStrictEqual(readBridgeState(undefined), { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(readBridgeState([SERVER]), { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(
+    readBridgeState({
+      tokenSlot: 'not-a-slot',
+      serverId: 1300000000000000001,
+      categoryName: '',
+      actingUsers: [USER, 'someone', USER, 7],
+      categoryId: CATEGORY,
+      newMissionChannelId: 'new-mission',
+      missionChannels: { 'mission_alpha/': ALPHA_CHANNEL, 'mission_beta/': 'beta', '': BETA_CHANNEL },
+      extra: true,
+    }),
+    { actingUsers: [USER], categoryId: CATEGORY, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } },
+  );
+});
