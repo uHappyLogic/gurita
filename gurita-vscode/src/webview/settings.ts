@@ -3,8 +3,8 @@
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
 // Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, Task
-// assignment guideline, and Variants, each drawn from what the extension last posted for it and
-// redrawn whenever it posts it again. Each of the six is a block of its own, set apart from the
+// assignment guideline, Variants, and Discord, each drawn from what the extension last posted for it and
+// redrawn whenever it posts it again. Each of the seven is a block of its own, set apart from the
 // others by the one class they share, and opens, directly beneath its heading, on one fixed line
 // saying what it holds, drawn in every state, before anything is posted and when a read failed
 // included.
@@ -127,6 +127,19 @@
 // card of its own, indented under its recipe's heading, a line down its left edge and space between
 // it and the next; the cards change only how the window looks. Every value is drawn as text, never as
 // markup, since it comes from the workspace and the person's own files.
+//
+// Under Discord the window draws this project's connection to a Discord server through a bot of
+// its own, as the extension posts it, saying that it is being read until it is posted: whether the
+// bot's token is held, never the token itself, which no message carries, with the name of the
+// application it belongs to, as Discord gave it, or the refusal that read met, and its Replace and
+// Remove controls, or a Set token control while none is held; Add the bot to a server, drawn
+// disabled until the application is read, its hover text naming the permissions the link asks
+// for; the target server's id with its Pick a server control; the category's name, with a note
+// while it is the project folder's name, its Change control, and, once a name is set, Use the
+// folder's name; and the Discord user ids that may act, each a chip with its remove control,
+// with an Add user control, and a line saying no one may act while the list is empty. Each
+// control posts its request to the extension, which asks for what is typed in VS Code's own input
+// box or quick pick, writes it, and posts the section again.
 //
 // Beneath the window's heading a row of anchors, one per section named by its heading, in the
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
@@ -319,6 +332,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     write: 'first write' | 'update';
   }
 
+  /** The application a bot's token belongs to, as Discord gave it. */
+  interface DiscordApplication {
+    id: string;
+    name: string;
+  }
+
+  /** Whether the bot's token is held, as the extension posts it: none, or held with its application and link, or with the cause that read failed. */
+  type DiscordCredential =
+    | { state: 'none' }
+    | { state: 'held'; application: DiscordApplication; link: string }
+    | { state: 'held'; cause: string };
+
+  /** The Discord section's values, as the extension posts them. */
+  interface DiscordSettings {
+    credential: DiscordCredential;
+    serverId?: string;
+    category: { name?: string; set: boolean };
+    actingUsers: string[];
+  }
+
   type SettingsMessage =
     | { type: 'harnessCheck'; check: HarnessCheck }
     | { type: 'pluginRun'; run: PluginRun | null }
@@ -329,7 +362,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'harnessLists'; lists: HarnessLists }
     | { type: 'defaultAssignment'; assignment: DefaultAssignment }
     | { type: 'runAssignments'; runs: RunAssignment[] }
-    | { type: 'variants'; variants: VariantsRead };
+    | { type: 'variants'; variants: VariantsRead }
+    | { type: 'discord'; discord: DiscordSettings };
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
@@ -432,6 +466,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function listedHarnesses(): [string, string][] {
     return HARNESSES.filter(([key]) => key !== 'claude-desktop' || desktopOffered);
   }
+  const DISCORD_HEADING = 'Discord';
+  /** What the window says of the Discord section beneath its heading. */
+  const DISCORD_LINE = 'Connects this project to a Discord server through a bot of its own: its token, the server, the category, and who may act, kept for this project alone.';
+  const DISCORD_READING_LINE = 'Reading the Discord settings…';
+  /** Each of the section's four values, by its kind, with its label. */
+  const DISCORD_LABELS: Record<'credential' | 'server' | 'category' | 'users', string> = {
+    credential: 'Bot',
+    server: 'Server',
+    category: 'Category',
+    users: 'Who may act',
+  };
+  const NO_TOKEN_LINE = "No bot's token is held.";
+  const SET_TOKEN_LABEL = 'Set token';
+  const REPLACE_TOKEN_LABEL = 'Replace';
+  const REMOVE_TOKEN_LABEL = 'Remove';
+  const ADD_BOT_LABEL = 'Add the bot to a server';
+  /** The permissions the authorization link asks for, as the Add the bot to a server control's hover text names them. */
+  const BOT_PERMISSION_NAMES = 'View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels';
+  const NO_SERVER_LINE = 'No server is set.';
+  const PICK_SERVER_LABEL = 'Pick a server';
+  const NO_CATEGORY_LINE = 'No folder is open, so no name stands until you set one.';
+  /** What the window says while the category's name is the project folder's. */
+  const FOLDER_CATEGORY_NOTE = "The project folder's name, until you change it.";
+  const CHANGE_CATEGORY_LABEL = 'Change';
+  const FOLDER_CATEGORY_LABEL = "Use the folder's name";
+  /** What the window says while no Discord user may act. */
+  const NO_USER_LINE = 'No one: nothing can be clicked in Discord until a user is listed.';
+  const ADD_USER_LABEL = 'Add user';
   /** The control that updates a harness's installed Gurita copy. */
   const UPDATE_LABEL = 'Update';
   /** The control that installs the Gurita plugin on a harness, where it stands alone on its row. */
@@ -556,6 +618,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let guidelineRun: GuidelineRun | undefined;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
+  /** The Discord section's values the extension last posted; undefined until they are posted. */
+  let discordRead: DiscordSettings | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -622,7 +686,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * One of the window's six sections, opened: a block of its own class `name` and of the one class
+   * One of the window's seven sections, opened: a block of its own class `name` and of the one class
    * every section shares, which sets the sections apart and which its anchor scrolls to, holding its
    * heading with its collapse toggle and, directly beneath it, the line saying what the section
    * holds, drawn in every state of the section, collapsed included. Returns the block and the body
@@ -1616,6 +1680,114 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return item;
   }
 
+  /** One of the Discord section's rows: its label, then `parts`, the row's value and its controls. */
+  function discordRow(kind: keyof typeof DISCORD_LABELS, ...parts: HTMLElement[]): HTMLElement {
+    const row = element('div', undefined, 'discord-value');
+    row.dataset.kind = kind;
+    row.append(element('span', DISCORD_LABELS[kind], 'value-label'), ...parts);
+    return row;
+  }
+
+  /**
+   * The window's Discord section: the line saying what it holds, that its values are being read
+   * until the extension posts them, then a row for each of its four values. The bot: that a token is
+   * held for the application named, or that its application could not be read and why, with
+   * Replace and Remove, or that none is held with Set token, and Add the bot to a server, enabled
+   * only while the application is read. The server's id, with Pick a server. The category's name,
+   * noted as the folder's while none is set, with Change, and Use the folder's name once one is
+   * set. The user ids that may act, each a chip with its remove control, with Add user. The token
+   * itself is never drawn: no message carries it.
+   */
+  function drawDiscord(): HTMLElement {
+    const [part, body] = openSection('discord', DISCORD_HEADING, DISCORD_LINE);
+    const read = discordRead;
+    if (read === undefined) {
+      body.append(element('p', DISCORD_READING_LINE, 'discord-reading'));
+      return part;
+    }
+    const credential = read.credential;
+    const held = credential.state === 'held';
+    const status =
+      credential.state === 'none'
+        ? NO_TOKEN_LINE
+        : 'application' in credential
+          ? `A token is held for the application ${credential.application.name}.`
+          : `A token is held, but the application it belongs to could not be read: ${credential.cause}`;
+    const shown = element('span', status, held && !('application' in credential) ? 'discord-status failed' : 'discord-status');
+    shown.dataset.credential = credential.state === 'none' ? 'none' : 'application' in credential ? 'read' : 'failed';
+    const tokenControls = element('span', undefined, 'discord-actions');
+    if (held) {
+      const replace = button(REPLACE_TOKEN_LABEL, 'action', () => vscode.postMessage({ type: 'setDiscordToken' }));
+      replace.title = "Type another bot's token in place of the one held";
+      replace.dataset.focus = 'discord-replace-token';
+      const remove = button(REMOVE_TOKEN_LABEL, 'action destructive', () => vscode.postMessage({ type: 'removeDiscordToken' }));
+      remove.title = "Remove the bot's token from VS Code's secret storage";
+      remove.dataset.focus = 'discord-remove-token';
+      tokenControls.append(replace, remove);
+    } else {
+      const set = button(SET_TOKEN_LABEL, 'action', () => vscode.postMessage({ type: 'setDiscordToken' }));
+      set.title = "Type this project's bot's token, kept in VS Code's secret storage and never shown again";
+      set.dataset.focus = 'discord-set-token';
+      tokenControls.append(set);
+    }
+    const add = button(ADD_BOT_LABEL, 'action', () => vscode.postMessage({ type: 'addDiscordBot' }));
+    add.title = `Open in the browser the link that adds the bot to a server, asking for ${BOT_PERMISSION_NAMES}`;
+    add.disabled = !(held && 'application' in credential);
+    add.dataset.focus = 'discord-add-bot';
+    tokenControls.append(add);
+    body.append(discordRow('credential', shown, tokenControls));
+
+    const server = element('span', read.serverId ?? NO_SERVER_LINE, read.serverId === undefined ? 'discord-server unset' : 'discord-server');
+    const pick = button(PICK_SERVER_LABEL, 'action', () => vscode.postMessage({ type: 'pickDiscordServer' }));
+    pick.title = "Pick the server among those the bot was added to, or type its id";
+    pick.dataset.focus = 'discord-pick-server';
+    const serverControls = element('span', undefined, 'discord-actions');
+    serverControls.append(pick);
+    body.append(discordRow('server', server, serverControls));
+
+    const category = element('span', read.category.name ?? NO_CATEGORY_LINE, read.category.name === undefined ? 'discord-category unset' : 'discord-category');
+    category.dataset.set = String(read.category.set);
+    const categoryParts: HTMLElement[] = [category];
+    if (!read.category.set && read.category.name !== undefined) {
+      categoryParts.push(element('span', FOLDER_CATEGORY_NOTE, 'discord-note'));
+    }
+    const categoryControls = element('span', undefined, 'discord-actions');
+    const change = button(CHANGE_CATEGORY_LABEL, 'action', () => vscode.postMessage({ type: 'setDiscordCategory' }));
+    change.title = "Type the name of the category this project's channels stand in";
+    change.dataset.focus = 'discord-change-category';
+    categoryControls.append(change);
+    if (read.category.set) {
+      const folder = button(FOLDER_CATEGORY_LABEL, 'action', () => vscode.postMessage({ type: 'resetDiscordCategory' }));
+      folder.title = "Name the category after the project's folder again";
+      folder.dataset.focus = 'discord-folder-category';
+      categoryControls.append(folder);
+    }
+    categoryParts.push(categoryControls);
+    body.append(discordRow('category', ...categoryParts));
+
+    const list = element('ul');
+    for (const user of read.actingUsers) {
+      const item = element('li', undefined, 'value chip');
+      item.dataset.value = user;
+      const remove = button(CHIP_REMOVE_MARK, 'chip-remove', () => vscode.postMessage({ type: 'removeDiscordUser', user }));
+      remove.setAttribute('aria-label', `Remove ${user}`);
+      remove.title = `Remove ${user} from who may act`;
+      remove.dataset.focus = `discord-remove-user-${user}`;
+      item.append(element('span', user, 'value-name'), remove);
+      list.append(item);
+    }
+    if (read.actingUsers.length === 0) {
+      list.append(element('li', NO_USER_LINE, 'value-empty'));
+    }
+    const addUser = button(ADD_USER_LABEL, 'action', () => vscode.postMessage({ type: 'addDiscordUser' }));
+    addUser.title = 'Type the id of a Discord user who may act on this project from Discord';
+    addUser.dataset.focus = 'discord-add-user';
+    const users = discordRow('users', list, addUser);
+    users.className = 'discord-value value-list';
+    body.append(users);
+    return part;
+  }
+
   /**
    * The row of anchors to the sections `sections`, one per section, named by its heading, in their
    * order: a click opens the section when it is collapsed, saving that, and scrolls it into view.
@@ -1647,14 +1819,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The settings, belonging to no mission: their heading, the row of anchors to their sections,
    * sticking to the top edge, then the harness check, the model and effort lists, the default task
-   * assignment, the values of the two runs the extension owns, the task assignment guideline, and
-   * the variants. They hold buttons and dropdowns only, beside the anchors.
+   * assignment, the values of the two runs the extension owns, the task assignment guideline, the
+   * variants, and the Discord section. They hold buttons and dropdowns only, beside the anchors.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    const sections = [drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants()];
+    const sections = [drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants(), drawDiscord()];
     view.append(element('h3', SETTINGS_LABEL), drawNavigation(sections), ...sections);
     return view;
   }
@@ -1705,6 +1877,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       guidelineRun = message.run ?? undefined;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
+    } else if (message.type === 'discord') {
+      discordRead = message.discord;
     } else {
       return;
     }

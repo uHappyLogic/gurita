@@ -130,6 +130,22 @@
 // assignments read against the default and the lists as they now stand (`assignmentsChanged`). The refresh command re-reads the window
 // too, posting its lists afresh while it is shown, the harness check left as it stands.
 //
+// The window also holds the Discord section, the connection of this project to a Discord server
+// through a bot of its own (`discordStore.ts`, `discordSettings.ts`): every ready message and
+// refresh posts whether the bot's token is held, never the token itself, with the name and id of
+// the application it belongs to, read from Discord with it, or the refusal that read met, the
+// authorization link composed from that id, the target server's id, the category's name, the
+// project folder's name while none is set, and the list of Discord user ids that may act. The
+// token is asked for in VS Code's own input box drawn as a password and kept in secret storage
+// alone; Replace asks for it again and Remove deletes it. The target server is picked in VS Code's
+// quick pick among the servers the bot was added to, read from Discord at the click, or typed as an
+// id in an input box; the category's name is typed in an input box opening on the name standing,
+// refusing a name Discord does not take, and given back to the folder's name by a control of its
+// own; and each user id that may act is typed in an input box refusing an id that is not one or is
+// already listed, and removed by its chip's control. Add the bot to a server reads the application
+// afresh and opens its authorization link in the browser. A value the store refuses, or a read
+// Discord refuses where the click needs it, is told in an error notification, nothing written.
+//
 // The Settings window open before a restart or a window reload comes back in the editor group and
 // tab position it held, through a `WebviewPanelSerializer` for its view type: its page saves one
 // fixed state naming the window, and a restored window is taken over as one opened afresh, drawn
@@ -184,6 +200,20 @@ import {
   startGuidelineRun,
 } from './guidelineRun';
 import { autoCloseFinishedRuns, runnerFile } from './runs';
+import {
+  BridgeStorage,
+  DiscordStoreError,
+  isCategoryName,
+  isDiscordId,
+  removeToken,
+  setActingUsers,
+  setCategoryName,
+  setServerId,
+  storeToken,
+  storedBridgeState,
+  storedToken,
+} from './discordStore';
+import { DiscordApplication, authorizationLink, folderCategoryName, readApplication, readServers, restFor } from './discordSettings';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -234,7 +264,15 @@ type SettingsPageMessage =
   | { type: 'resetVariant'; recipe: string; original: ReadVariantRef }
   | { type: 'resetVariantLines'; recipe: string; variant: VariantTarget }
   | { type: 'replaceLineValue'; recipe: string; variant: VariantTarget; line: number; kind: string; value: string }
-  | { type: 'replaceLineHarness'; recipe: string; variant: VariantTarget; line: number; harness: string; form?: string };
+  | { type: 'replaceLineHarness'; recipe: string; variant: VariantTarget; line: number; harness: string; form?: string }
+  | { type: 'setDiscordToken' }
+  | { type: 'removeDiscordToken' }
+  | { type: 'addDiscordBot' }
+  | { type: 'pickDiscordServer' }
+  | { type: 'setDiscordCategory' }
+  | { type: 'resetDiscordCategory' }
+  | { type: 'addDiscordUser' }
+  | { type: 'removeDiscordUser'; user: string };
 
 /** The harness check as the Settings window shows it: running, or what it gave. */
 type HarnessCheck = { state: 'running' } | CheckResult;
@@ -270,6 +308,28 @@ type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'fai
  */
 type GuidelineState = { state: 'read'; stands: boolean } | { state: 'noFolder' };
 
+/**
+ * Whether the bot's token is held for this project, never the token itself: none, or held with
+ * the application it belongs to, read from Discord with it, and the authorization link composed
+ * from that application's id, or with the refusal that read met.
+ */
+type DiscordCredential =
+  | { state: 'none' }
+  | { state: 'held'; application: DiscordApplication; link: string }
+  | { state: 'held'; cause: string };
+
+/**
+ * The Discord section's values as they stand for this project: the credential, the target
+ * server's id, the category's name, set by the owner or the project folder's name while none is,
+ * absent where neither stands, and the Discord user ids that may act.
+ */
+interface DiscordSettings {
+  credential: DiscordCredential;
+  serverId?: string;
+  category: { name?: string; set: boolean };
+  actingUsers: string[];
+}
+
 /** A message the extension posts to the Settings window's page. */
 type SettingsMessage =
   | { type: 'harnessCheck'; check: HarnessCheck }
@@ -281,7 +341,8 @@ type SettingsMessage =
   | { type: 'harnessLists'; lists: HarnessListsRead }
   | { type: 'defaultAssignment'; assignment: DefaultAssignmentRead }
   | { type: 'runAssignments'; runs: RunAssignmentRead[] }
-  | { type: 'variants'; variants: VariantsRead };
+  | { type: 'variants'; variants: VariantsRead }
+  | { type: 'discord'; discord: DiscordSettings };
 
 /** The Settings window, while it is open. */
 let settingsPanel: vscode.WebviewPanel | undefined;
@@ -439,6 +500,22 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void editLineValue(context, created, message.recipe, message.variant, message.line, message.kind, message.value);
       } else if (message?.type === 'replaceLineHarness') {
         void editLineHarness(context, created, message.recipe, message.variant, message.line, message.harness, message.form);
+      } else if (message?.type === 'setDiscordToken') {
+        void setDiscordToken(context, created);
+      } else if (message?.type === 'removeDiscordToken') {
+        void removeDiscordToken(context, created);
+      } else if (message?.type === 'addDiscordBot') {
+        void addDiscordBot(context, created);
+      } else if (message?.type === 'pickDiscordServer') {
+        void pickDiscordServer(context, created);
+      } else if (message?.type === 'setDiscordCategory') {
+        void setDiscordCategory(context, created);
+      } else if (message?.type === 'resetDiscordCategory') {
+        void resetDiscordCategory(context, created);
+      } else if (message?.type === 'addDiscordUser') {
+        void addDiscordUser(context, created);
+      } else if (message?.type === 'removeDiscordUser') {
+        void removeDiscordUser(context, created, message.user);
       }
     },
     undefined,
@@ -458,7 +535,7 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
  * enabled state, its lists, the default task assignment, the runs' values, whether the guideline
- * stands, and the variants, posted afresh. The
+ * stands, the variants, and the Discord section, posted afresh. The
  * harness check is left as it stands, and a hidden or closed window draws from its next ready
  * message.
  */
@@ -468,6 +545,7 @@ export async function refreshSettings(context: vscode.ExtensionContext): Promise
     return;
   }
   await postLists(context, target);
+  await postDiscord(context, target);
 }
 
 /** Each harness's enabled state, read afresh from the variant store file, or the cause it could not be read. */
@@ -495,11 +573,12 @@ async function postLists(context: vscode.ExtensionContext, target: vscode.Webvie
 
 /**
  * Answers a ready message of the window's page, posted on every opening of the window and every
- * time it is shown again: the lists are posted, read afresh, and the first opening of the session
+ * time it is shown again: the lists and the Discord section are posted, read afresh, and the first opening of the session
  * runs the harness check, every later one posting the check kept, running or done, without running it.
  */
 function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewPanel): void {
   void postLists(context, target);
+  void postDiscord(context, target);
   void post(target, { type: 'pluginRun', run: pluginRunGoing() ?? null });
   void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
@@ -1293,6 +1372,248 @@ async function postVariantEdit(context: vscode.ExtensionContext, target: vscode.
   await post(target, { type: 'variants', variants: readVariantList(context) });
   await post(target, { type: 'harnessLists', lists: readListsOf(context) });
   await recipesChanged(context);
+}
+
+/** The part of the extension's context the bridge's token and values are kept in. */
+function bridgeStorage(context: vscode.ExtensionContext): BridgeStorage {
+  return { secrets: context.secrets, workspaceState: context.workspaceState };
+}
+
+/**
+ * The Discord section's values, read afresh: whether the token is held, with the application it
+ * belongs to read from Discord with it, the target server's id, the category's name or the project
+ * folder's while none is set, and the user ids that may act.
+ */
+async function readDiscordSettings(context: vscode.ExtensionContext): Promise<DiscordSettings> {
+  const storage = bridgeStorage(context);
+  const state = storedBridgeState(storage.workspaceState);
+  const token = await storedToken(storage);
+  let credential: DiscordCredential = { state: 'none' };
+  if (token !== undefined) {
+    const read = await readApplication(restFor(token));
+    credential = read.ok
+      ? { state: 'held', application: read.value, link: authorizationLink(read.value.id) }
+      : { state: 'held', cause: read.refusal.text };
+  }
+  const name = state.categoryName ?? folderCategoryName(await startingRoot());
+  return {
+    credential,
+    ...(state.serverId === undefined ? {} : { serverId: state.serverId }),
+    category: { ...(name === undefined ? {} : { name }), set: state.categoryName !== undefined },
+    actingUsers: state.actingUsers,
+  };
+}
+
+/** Posts the Discord section's values, read afresh, to the window, while it is the one open. */
+async function postDiscord(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  const discord = await readDiscordSettings(context);
+  if (settingsPanel === target) {
+    await post(target, { type: 'discord', discord });
+  }
+}
+
+/** Shows the error notification of a Discord value that could not be written, with its cause. */
+function discordNotWritten(what: string, error: unknown): void {
+  const cause = error instanceof DiscordStoreError || error instanceof Error ? error.message : String(error);
+  void vscode.window.showErrorMessage(`The ${what} could not be set: ${cause}`);
+}
+
+/**
+ * Sets the bot's token, or replaces the one held, asked for in VS Code's own input box drawn as a
+ * password, whose validation refuses an empty token and one holding a space, and keeps it in
+ * secret storage alone, then posts the section again. A dismissed box writes nothing.
+ */
+async function setDiscordToken(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  const held = (await storedToken(bridgeStorage(context))) !== undefined;
+  const typed = await vscode.window.showInputBox({
+    title: held ? "Replace the Discord bot's token" : "The Discord bot's token",
+    prompt: "The token of this project's own bot, from its application's Bot page in Discord's developer portal. It is kept in VS Code's secret storage for this project and never shown again.",
+    password: true,
+    ignoreFocusOut: true,
+    validateInput: (value) => (value.trim() === '' ? 'Paste the token, or press Escape to keep what is held.' : /\s/.test(value.trim()) ? 'A token holds no space.' : undefined),
+  });
+  if (typed === undefined || typed.trim() === '' || /\s/.test(typed.trim()) || settingsPanel !== target) {
+    return;
+  }
+  try {
+    await storeToken(bridgeStorage(context), typed.trim());
+  } catch (error) {
+    discordNotWritten("bot's token", error);
+  }
+  await postDiscord(context, target);
+}
+
+/** Removes the bot's token held for this project from secret storage, then posts the section again. */
+async function removeDiscordToken(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  await removeToken(bridgeStorage(context));
+  await postDiscord(context, target);
+}
+
+/**
+ * Opens in the browser the authorization link that adds the bot to a server, composed from the id
+ * of the application the token belongs to, read afresh. No token held, or a read Discord refuses,
+ * is told in an error notification, nothing opened.
+ */
+async function addDiscordBot(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  const token = await storedToken(bridgeStorage(context));
+  if (token === undefined) {
+    void vscode.window.showErrorMessage("The bot cannot be added to a server: no bot's token is held for this project.");
+    return;
+  }
+  const read = await readApplication(restFor(token));
+  if (!read.ok) {
+    void vscode.window.showErrorMessage(`The bot cannot be added to a server: ${read.refusal.text}`);
+    return;
+  }
+  await vscode.env.openExternal(vscode.Uri.parse(authorizationLink(read.value.id)));
+}
+
+/** The quick pick's entry that has the server's id typed. */
+const TYPE_SERVER_ID = 'Type a server id…';
+
+/**
+ * Sets the target server: VS Code's quick pick lists the servers the bot was added to, read from
+ * Discord with the token at the click, each by its name with its id, and last an entry that has
+ * the id typed in an input box refusing what is not a Discord id. With no token held only that
+ * entry is offered, and a read Discord refuses is told in an error notification, the entry still
+ * offered. A dismissed pick or box writes nothing; the section is posted again once one is written.
+ */
+async function pickDiscordServer(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  const storage = bridgeStorage(context);
+  const token = await storedToken(storage);
+  const items: (vscode.QuickPickItem & { serverId?: string })[] = [];
+  if (token !== undefined) {
+    const read = await readServers(restFor(token));
+    if (read.ok) {
+      items.push(...read.value.map((server) => ({ label: server.name, description: server.id, serverId: server.id })));
+    } else {
+      void vscode.window.showErrorMessage(`The servers the bot was added to could not be listed: ${read.refusal.text}`);
+    }
+  }
+  items.push({ label: TYPE_SERVER_ID });
+  const picked = await vscode.window.showQuickPick(items, {
+    title: 'The Discord server this project is connected to',
+    placeHolder: token === undefined ? "No bot's token is held, so the server's id is typed" : 'A server the bot was added to, or its id typed',
+  });
+  if (picked === undefined || settingsPanel !== target) {
+    return;
+  }
+  let serverId = picked.serverId;
+  if (serverId === undefined) {
+    const typed = await vscode.window.showInputBox({
+      title: 'The Discord server this project is connected to',
+      prompt: "The server's id, as Discord's Copy Server ID gives it with Developer Mode on.",
+      value: storedBridgeState(storage.workspaceState).serverId ?? '',
+      ignoreFocusOut: true,
+      validateInput: (value) => (isDiscordId(value.trim()) ? undefined : 'A server id is a number of up to 20 digits.'),
+    });
+    if (typed === undefined || !isDiscordId(typed.trim()) || settingsPanel !== target) {
+      return;
+    }
+    serverId = typed.trim();
+  }
+  try {
+    await setServerId(storage.workspaceState, serverId);
+  } catch (error) {
+    discordNotWritten("server's id", error);
+  }
+  await postDiscord(context, target);
+}
+
+/**
+ * Sets the category's name, typed in VS Code's own input box opening on the name standing, whose
+ * validation refuses a name Discord does not take, blank or past 100 characters, then posts the
+ * section again. A dismissed box writes nothing.
+ */
+async function setDiscordCategory(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  const storage = bridgeStorage(context);
+  const standing = storedBridgeState(storage.workspaceState).categoryName ?? folderCategoryName(await startingRoot()) ?? '';
+  const typed = await vscode.window.showInputBox({
+    title: "The Discord category's name",
+    prompt: "The name of the category this project's channels stand in, up to 100 characters.",
+    value: standing,
+    ignoreFocusOut: true,
+    validateInput: (value) => (isCategoryName(value.trim()) ? undefined : 'Type a name of 1 to 100 characters, or press Escape to keep the one standing.'),
+  });
+  if (typed === undefined || !isCategoryName(typed.trim()) || settingsPanel !== target) {
+    return;
+  }
+  try {
+    await setCategoryName(storage.workspaceState, typed.trim());
+  } catch (error) {
+    discordNotWritten("category's name", error);
+  }
+  await postDiscord(context, target);
+}
+
+/** Clears the category's name set, so the project folder's name stands for it again, then posts the section again. */
+async function resetDiscordCategory(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  await setCategoryName(context.workspaceState, undefined);
+  await postDiscord(context, target);
+}
+
+/**
+ * Adds a Discord user id to the list of who may act, typed in VS Code's own input box whose
+ * validation refuses what is not a Discord id and an id already listed, then posts the section
+ * again. A dismissed box writes nothing.
+ */
+async function addDiscordUser(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target) {
+    return;
+  }
+  const listed = storedBridgeState(context.workspaceState).actingUsers;
+  const typed = await vscode.window.showInputBox({
+    title: 'A Discord user who may act',
+    prompt: "The user's id, as Discord's Copy User ID gives it with Developer Mode on.",
+    ignoreFocusOut: true,
+    validateInput: (value) =>
+      !isDiscordId(value.trim())
+        ? 'A user id is a number of up to 20 digits.'
+        : listed.includes(value.trim())
+          ? `The user ${value.trim()} is already listed.`
+          : undefined,
+  });
+  if (typed === undefined || !isDiscordId(typed.trim()) || settingsPanel !== target) {
+    return;
+  }
+  const users = storedBridgeState(context.workspaceState).actingUsers;
+  if (users.includes(typed.trim())) {
+    return;
+  }
+  try {
+    await setActingUsers(context.workspaceState, [...users, typed.trim()]);
+  } catch (error) {
+    discordNotWritten('list of who may act', error);
+  }
+  await postDiscord(context, target);
+}
+
+/** Removes the user id `user` from the list of who may act, then posts the section again; an id not listed writes nothing. */
+async function removeDiscordUser(context: vscode.ExtensionContext, target: vscode.WebviewPanel, user: unknown): Promise<void> {
+  const users = storedBridgeState(context.workspaceState).actingUsers;
+  if (settingsPanel !== target || typeof user !== 'string' || !users.includes(user)) {
+    return;
+  }
+  await setActingUsers(context.workspaceState, users.filter((each) => each !== user));
+  await postDiscord(context, target);
 }
 
 async function post(target: vscode.WebviewPanel, message: SettingsMessage): Promise<void> {

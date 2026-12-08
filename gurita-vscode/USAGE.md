@@ -1163,9 +1163,9 @@ harness check. Like the mission windows it survives a restart or a window reload
 open it comes back in the editor group and tab position it held, redrawn from fresh reads, and a
 second one coming back while it is already open is closed.
 
-The window's six sections stand one beneath the other under their headings: **Harnesses**, **Models
+The window's seven sections stand one beneath the other under their headings: **Harnesses**, **Models
 and efforts**, **Default task assignment**, **Auto-assign and guideline runs**, **Task assignment
-guideline**, and **Variants**. Each is set apart from the others as a bordered block of its own,
+guideline**, **Variants**, and **Discord**. Each is set apart from the others as a bordered block of its own,
 with space between one block and the next and its heading larger than the headings inside it. Each
 opens, directly beneath its heading, on one fixed line saying what it holds, shown whatever the
 section's state, before its values are read and when they could not be read included:
@@ -1183,6 +1183,8 @@ section's state, before its values are read and when they could not be read incl
   Assignment guideline run's values.`
 - **Variants**: `Every action recipe in alphabetical order, each with its variants: where a variant
   comes from, which is the default, and its lines.`
+- **Discord**: `Connects this project to a Discord server through a bot of its own: its token, the
+  server, the category, and who may act, kept for this project alone.`
 
 Beneath the window's own heading a row of anchors, one per section named by its heading and in the
 sections' order, sticks to the top of the window as you scroll, over the editor's background. A
@@ -1855,6 +1857,51 @@ the variant it was made from, which its **Reset** returns its lines to. On a sto
 `custom N` included, the line is changed in the store and the variant keeps its name, so a second
 pick on `custom 1` changes `custom 1`. Like every other edit, a pick is shown at once in the window
 and on the mission pages.
+
+### Discord
+
+Under **Discord** the window holds the four values that connect this project to a Discord server:
+the bot's token, the target server, the category's name, and the list of Discord users who may act.
+Each is kept for the open workspace alone, never in a settings file, in `~/.gurita/variants.json`,
+or in the project's tree, so a second project opened on the same machine holds values of its own.
+The section reads `Reading the Discord settings…` until the extension has read them, which it does
+afresh every time the window opens or is shown again and on **Refresh**. It draws one row per
+value, each under its label:
+
+- **Bot.** The credential is the token of a bot of this project's own, from its application's Bot
+  page in Discord's developer portal, one application per project. While none is held the row says
+  `No bot's token is held.` and offers **Set token**, which asks for the token in VS Code's own
+  input box drawn as a password, refusing an empty token and one holding a space. The token is kept
+  in VS Code's secret storage and never shown again: no message the window is posted carries it.
+  While one is held the row reads, with it, the application it belongs to from Discord and says
+  `A token is held for the application NAME.`, or, when Discord refuses that read, that a token is
+  held but its application could not be read, with Discord's refusal. **Replace** asks for another
+  token in the same password box, kept in place of the one held, and **Remove**, drawn in the error
+  colour, deletes it from secret storage. **Add the bot to a server** opens in the browser the
+  authorization link composed from the application's id, read afresh at the click, which a member
+  of the server holding Manage Server follows to add the bot. The link asks for exactly View
+  Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach
+  Files, Pin Messages, and Manage Channels, as the control's hover text names them, and never for
+  Manage Roles. The control is drawn disabled until the application is read, and a click that still
+  finds no token or a refused read shows an error notification and opens nothing.
+- **Server.** The target server's id, or `No server is set.`, with **Pick a server**. The click
+  opens VS Code's quick pick, listing the servers the bot was added to, each by its name with its
+  id, read from Discord with the token at that moment, and last **Type a server id…**, which asks
+  for the id in an input box refusing anything but a Discord id. With no token held the pick offers
+  the typed id alone, and a list Discord refuses is told in an error notification, the typed id
+  still offered.
+- **Category.** The name of the category the project's channels stand in. Until you change it, it is
+  the project folder's name, cut to Discord's 100 characters and noted `The project folder's name,
+  until you change it.`; with no folder open no name stands. **Change** asks for the name in an
+  input box opening on the name standing, refusing a blank name and one past 100 characters, and
+  once a name is set, **Use the folder's name** gives the category the folder's name again.
+- **Who may act.** The Discord user ids that may act on this project from Discord, each drawn as a
+  chip with its `×` remove control, or `No one: nothing can be clicked in Discord until a user is
+  listed.` **Add user** asks for an id in an input box refusing anything but a Discord id and an id
+  already listed.
+
+Every value you set or remove is written at once and the section posted again; a dismissed box or
+pick changes nothing.
 
 ## Recipes
 

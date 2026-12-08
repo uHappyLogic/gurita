@@ -133,7 +133,7 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   );
   assert.deepStrictEqual(
     view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
-    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Task assignment guideline', 'Variants'],
+    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Task assignment guideline', 'Variants', 'Discord'],
     'its parts stand under their headings, in that order',
   );
   assert.ok(!view.all().some((each) => each.has('line-edits')), 'no part of named lines stands beneath Variants');
@@ -2595,7 +2595,136 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
   );
 });
 
-/** Each of the window's six sections: its own class, its heading, and the line it opens on. */
+/** The Discord section as the extension posts it. */
+function discordMessage(discord: unknown): { type: 'discord'; discord: unknown } {
+  return { type: 'discord', discord };
+}
+
+const DISCORD_LINK = 'https://discord.com/oauth2/authorize?client_id=1100000000000000001&scope=bot&permissions=2252109051382800';
+
+/** Every value of the Discord section posted: a token held for its application, a server, a category set, and two users who may act. */
+const DISCORD_HELD = {
+  credential: { state: 'held', application: { id: '1100000000000000001', name: 'Gurita bridge' }, link: DISCORD_LINK },
+  serverId: '1300000000000000004',
+  category: { name: 'Gurita missions', set: true },
+  actingUsers: ['1400000000000000005', '1400000000000000006'],
+};
+
+/** No value of the Discord section posted: no token, no server, the folder's name as the category's, and no one who may act. */
+const DISCORD_EMPTY = {
+  credential: { state: 'none' },
+  category: { name: 'gurita', set: false },
+  actingUsers: [],
+};
+
+/** Each row of the Discord section, by its kind: its texts other than its label and its buttons' names, with whether each is disabled. */
+function discordRows(page: Page): Record<string, { texts: string[]; buttons: [string, boolean][] }> {
+  const rows: Record<string, { texts: string[]; buttons: [string, boolean][] }> = {};
+  for (const row of sectionOf(page, 'discord').all().filter((each) => each.has('discord-value'))) {
+    rows[row.dataset.kind] = {
+      texts: row
+        .all()
+        .filter((each) => each !== row && each.tagName !== 'button' && each.tagName !== 'ul' && !each.has('value-label') && !each.has('discord-actions') && each.children.every((child) => !(child instanceof FakeElement)))
+        .map((each) => each.textContent),
+      buttons: row.all().filter((each) => each.tagName === 'button').map((each) => [each.textContent, each.disabled === true]),
+    };
+  }
+  return rows;
+}
+
+test('the Discord section says its values are being read until the extension posts them', () => {
+  const page = loadSettings();
+  const section = sectionOf(page, 'discord');
+  assert.deepStrictEqual(section.all().filter((each) => each.has('discord-reading')).map((each) => each.textContent), ['Reading the Discord settings…']);
+  assert.deepStrictEqual(section.all().filter((each) => each.tagName === 'button' && !each.has('toggle')), [], 'no control is drawn before');
+});
+
+test('with no value set the Discord section offers Set token, Add the bot to a server disabled, Pick a server, the folder name noted, and no one who may act', () => {
+  const page = loadSettings();
+  page.send(discordMessage(DISCORD_EMPTY));
+  assert.deepStrictEqual(discordRows(page), {
+    credential: { texts: ["No bot's token is held."], buttons: [['Set token', false], ['Add the bot to a server', true]] },
+    server: { texts: ['No server is set.'], buttons: [['Pick a server', false]] },
+    category: { texts: ['gurita', "The project folder's name, until you change it."], buttons: [['Change', false]] },
+    users: { texts: ['No one: nothing can be clicked in Discord until a user is listed.'], buttons: [['Add user', false]] },
+  });
+  assert.deepStrictEqual(
+    sectionOf(page, 'discord').all().filter((each) => each.has('discord-value')).map((each) => each.children[0] instanceof FakeElement ? (each.children[0] as FakeElement).textContent : ''),
+    ['Bot', 'Server', 'Category', 'Who may act'],
+    'the four values, each under its label, in that order',
+  );
+  page.send(discordMessage({ ...DISCORD_EMPTY, category: { set: false } }));
+  assert.deepStrictEqual(discordRows(page).category.texts, ['No folder is open, so no name stands until you set one.'], 'with no folder no name stands');
+});
+
+test("with every value set the Discord section shows the application the token belongs to and never the token, Replace and Remove, the server, the category with Use the folder's name, and each user as a chip", () => {
+  const page = loadSettings();
+  page.send(discordMessage(DISCORD_HELD));
+  assert.deepStrictEqual(discordRows(page), {
+    credential: {
+      texts: ['A token is held for the application Gurita bridge.'],
+      buttons: [['Replace', false], ['Remove', false], ['Add the bot to a server', false]],
+    },
+    server: { texts: ['1300000000000000004'], buttons: [['Pick a server', false]] },
+    category: { texts: ['Gurita missions'], buttons: [['Change', false], ["Use the folder's name", false]] },
+    users: {
+      texts: ['1400000000000000005', '1400000000000000006'],
+      buttons: [['×', false], ['×', false], ['Add user', false]],
+    },
+  });
+  const section = sectionOf(page, 'discord');
+  const remove = section.all().find((each) => each.tagName === 'button' && each.textContent === 'Remove');
+  assert.ok(remove !== undefined && remove.has('destructive'), 'Remove is drawn destructive');
+  assert.deepStrictEqual(
+    section.all().filter((each) => each.has('chip')).map((each) => each.dataset.value),
+    ['1400000000000000005', '1400000000000000006'],
+  );
+  const add = named(page, 'Add the bot to a server');
+  assert.strictEqual(
+    add.title,
+    'Open in the browser the link that adds the bot to a server, asking for View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels',
+  );
+  assert.ok(!section.all().some((each) => ['input', 'textarea'].includes(each.tagName)), 'nothing is typed on the section');
+});
+
+test("a token whose application could not be read is shown held with the cause, Replace and Remove offered and Add the bot to a server disabled", () => {
+  const page = loadSettings();
+  const cause = 'Discord refused to read the application the token belongs to: 401 401: Unauthorized (0).';
+  page.send(discordMessage({ ...DISCORD_HELD, credential: { state: 'held', cause } }));
+  assert.deepStrictEqual(discordRows(page).credential, {
+    texts: [`A token is held, but the application it belongs to could not be read: ${cause}`],
+    buttons: [['Replace', false], ['Remove', false], ['Add the bot to a server', true]],
+  });
+  assert.ok(sectionOf(page, 'discord').all().some((each) => each.has('discord-status') && each.has('failed')));
+});
+
+test("each Discord control posts its request to the extension, and the section changes only when the extension posts it again", () => {
+  const page = loadSettings();
+  page.send(discordMessage(DISCORD_HELD));
+  const before = page.posted.length;
+  for (const label of ['Replace', 'Remove', 'Add the bot to a server', 'Pick a server', 'Change', "Use the folder's name", 'Add user']) {
+    named(page, label).click();
+  }
+  const chip = sectionOf(page, 'discord').all().find((each) => each.has('chip-remove'));
+  assert.ok(chip !== undefined);
+  chip.click();
+  assert.deepStrictEqual(page.posted.slice(before), [
+    { type: 'setDiscordToken' },
+    { type: 'removeDiscordToken' },
+    { type: 'addDiscordBot' },
+    { type: 'pickDiscordServer' },
+    { type: 'setDiscordCategory' },
+    { type: 'resetDiscordCategory' },
+    { type: 'addDiscordUser' },
+    { type: 'removeDiscordUser', user: '1400000000000000005' },
+  ]);
+  assert.strictEqual(discordRows(page).credential.texts[0], 'A token is held for the application Gurita bridge.', 'nothing is drawn until the extension posts it');
+  page.send(discordMessage(DISCORD_EMPTY));
+  named(page, 'Set token').click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'setDiscordToken' }, 'Set token asks for the token as Replace does');
+});
+
+/** Each of the window's seven sections: its own class, its heading, and the line it opens on. */
 const SECTIONS: [string, string, string][] = [
   ['harnesses', 'Harnesses', 'The harnesses a line can run on: what the check found of each, its Gurita plugin, and whether its variants are offered.'],
   ['harness-values', 'Models and efforts', "The models and efforts each harness's dropdowns offer, kept for all your projects."],
@@ -2607,6 +2736,7 @@ const SECTIONS: [string, string, string][] = [
     "Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run's values.",
   ],
   ['variant-edits', 'Variants', 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.'],
+  ['discord', 'Discord', 'Connects this project to a Discord server through a bot of its own: its token, the server, the category, and who may act, kept for this project alone.'],
 ];
 
 /** Each section the window draws, in its order: its own class, then the tag, class, and text of its first two children. */
@@ -2624,7 +2754,7 @@ function sectionOpenings(page: Page): [string, [string, string, string][]][] {
     ]);
 }
 
-test('every one of the six sections opens, directly beneath its heading, on a line saying what it holds, before anything is posted, once everything is, and when its read failed', () => {
+test('every one of the seven sections opens, directly beneath its heading, on a line saying what it holds, before anything is posted, once everything is, and when its read failed', () => {
   const opened: [string, [string, string, string][]][] = SECTIONS.map(([name, heading, line]) => [
     name,
     [
@@ -2638,10 +2768,10 @@ test('every one of the six sections opens, directly beneath its heading, on a li
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
     view.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => (child.has('settings-section') ? 'section' : child.tagName)),
-    ['h3', 'nav', 'section', 'section', 'section', 'section', 'section', 'section'],
-    'the window holds its heading, the row of anchors, and the six sections, nothing else standing between them',
+    ['h3', 'nav', 'section', 'section', 'section', 'section', 'section', 'section', 'section'],
+    'the window holds its heading, the row of anchors, and the seven sections, nothing else standing between them',
   );
-  assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 6, 'one such line a section');
+  assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 7, 'one such line a section');
 
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -2653,10 +2783,11 @@ test('every one of the six sections opens, directly beneath its heading, on a li
   ));
   page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
   page.send(VARIANTS);
+  page.send(discordMessage(DISCORD_HELD));
   assert.deepStrictEqual(sectionOpenings(page), opened, 'once every part is posted');
   const drawn = settingsView(page);
   assert.ok(drawn !== undefined);
-  assert.strictEqual(drawn.all().filter((each) => each.has('section-line')).length, 6, 'no line is drawn twice');
+  assert.strictEqual(drawn.all().filter((each) => each.has('section-line')).length, 7, 'no line is drawn twice');
   for (const [, , line] of SECTIONS) {
     assert.strictEqual(texts(page).filter((text) => text === line).length, 1, `${line} stands once`);
   }
@@ -2669,10 +2800,11 @@ test('every one of the six sections opens, directly beneath its heading, on a li
   page.send({ type: 'runAssignments', runs: [{ run: 'assign', state: 'failed', cause }, { run: 'guideline', state: 'failed', cause }] });
   page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
   page.send({ type: 'variants', variants: { state: 'failed', cause } });
+  page.send(discordMessage({ ...DISCORD_HELD, credential: { state: 'held', cause } }));
   assert.deepStrictEqual(sectionOpenings(page), opened, 'when every read failed, the line standing above the cause');
 });
 
-test('the six sections are set apart: each a block of the one shared class, which the stylesheet borders and spaces from the next', () => {
+test('the seven sections are set apart: each a block of the one shared class, which the stylesheet borders and spaces from the next', () => {
   const page = loadSettings();
   page.send(VARIANTS);
   const view = settingsView(page);
@@ -2757,7 +2889,7 @@ function recipeStates(page: Page): Record<string, boolean> {
 const ALL_SECTIONS_OPEN = Object.fromEntries(SECTIONS.map(([name]) => [name, true]));
 const ALL_RECIPES_CLOSED = { 'discuss-mission-goal': false, 'Mine everywhere': false, 'Review requirements': false };
 
-test('a sticky row of anchors beneath the heading leads to each of the six sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
+test('a sticky row of anchors beneath the heading leads to each of the seven sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
   const page = loadSettings();
   page.send(VARIANTS);
   const view = settingsView(page);

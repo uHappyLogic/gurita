@@ -100,6 +100,12 @@ interface StubPickItem {
 const quickPicks: { items: StubPickItem[]; options: { title?: string; placeHolder?: string } }[] = [];
 /** The labels the next quick picks are answered with, in order, undefined dismissing one; a pick none is queued for is dismissed. */
 const pickAnswers: (string | undefined)[] = [];
+/** The options of every input box the extension opened, in order. */
+const inputBoxes: { title?: string; prompt?: string; value?: string; password?: boolean; validateInput?: (value: string) => string | undefined }[] = [];
+/** The text the next input boxes are answered with, in order, undefined dismissing one; a box none is queued for is dismissed. */
+const inputAnswers: (string | undefined)[] = [];
+/** Every link the extension opened in the browser, in order. */
+const openedLinks: string[] = [];
 
 /** Closes `terminal` with the exit status `code`, as the editor does when its process ends. */
 function closeTerminal(terminal: StubTerminal, code: number | undefined): void {
@@ -122,10 +128,16 @@ const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform') as Pro
 Object.defineProperty(process, 'platform', { ...realPlatform, value: 'darwin' });
 
 const stub = {
-  env,
+  env: Object.assign(env, {
+    openExternal(uri: { link: string }): Promise<boolean> {
+      openedLinks.push(uri.link);
+      return Promise.resolve(true);
+    },
+  }),
   Uri: {
     joinPath: (...parts: unknown[]) => ({ parts }),
     file: (fsPath: string) => ({ fsPath }),
+    parse: (link: string) => ({ link }),
   },
   ViewColumn: { Active: -1 },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
@@ -225,9 +237,10 @@ const stub = {
       notifications.push({ kind: 'error', message });
       return Promise.resolve(undefined);
     },
-    showInputBox: () => {
+    showInputBox: (options: (typeof inputBoxes)[number]) => {
       prompts.push('input box');
-      return Promise.resolve(undefined);
+      inputBoxes.push(options);
+      return Promise.resolve(inputAnswers.shift());
     },
     showQuickPick: (items: StubPickItem[], options: { title?: string; placeHolder?: string }) => {
       prompts.push('quick pick');
@@ -254,11 +267,24 @@ const lineValues = require('../lineValues') as typeof import('../lineValues');
 
 /** The workspace's storage the stub's editor keeps, by key, as `workspaceState` holds it for the project. */
 const workspaceStore = new Map<string, unknown>();
+/** The extension's secret storage the stub's editor keeps, by key. */
+const secretStore = new Map<string, string>();
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { fsPath: '/extension' },
   asAbsolutePath: (file: string) => packaged.get(file) ?? `/extension/${file}`,
+  secrets: {
+    get: (key: string) => Promise.resolve(secretStore.get(key)),
+    store: (key: string, value: string) => {
+      secretStore.set(key, value);
+      return Promise.resolve();
+    },
+    delete: (key: string) => {
+      secretStore.delete(key);
+      return Promise.resolve();
+    },
+  },
   workspaceState: {
     keys: () => [...workspaceStore.keys()],
     get: (key: string) => workspaceStore.get(key),
@@ -456,18 +482,21 @@ test("the harness check runs once in the session, across the window's close and 
   commands.get(settingsWindow.SETTINGS_COMMAND)?.();
   sendSettings({ type: 'ready' });
   const window = openWindow();
-  await until(() => postedOf(window, 'harnessCheck').length > 0 && postedOf(window, 'variants').length > 0, 'the reopened window is posted the check kept and its lists');
+  await until(
+    () => postedOf(window, 'harnessCheck').length > 0 && postedOf(window, 'variants').length > 0 && postedOf(window, 'discord').length > 0,
+    'the reopened window is posted the check kept, its lists, and its Discord section',
+  );
   assert.deepStrictEqual(
     postedOf(window, 'harnessCheck').map((message) => (message.check as { state: string }).state),
     ['checked'],
     'the reopened window is posted the result kept, never a run',
   );
-  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'variants']) {
+  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'variants', 'discord']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
   assert.deepStrictEqual(
     [...new Set(window.posted.map((message) => message.type))].sort(),
-    ['defaultAssignment', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
+    ['defaultAssignment', 'discord', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
     'the window is posted these parts alone, no list of lines beside its variants',
   );
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -1573,5 +1602,296 @@ test("once the guideline stands an Update click starts the update, handed no sav
     } else {
       fs.writeFileSync(STORE, kept);
     }
+  }
+});
+
+// The Discord section's tests: Discord's HTTP API stands as a scripted stand-in for the global
+// `fetch` the bridge's request layer sends through, each route answered with the reply a test
+// scripts and every request recorded, so no network connection is opened.
+
+/** One request the extension sent to Discord: its method, its route under the API, and its headers. */
+interface DiscordRequestSent {
+  method: string;
+  route: string;
+  headers: Record<string, string>;
+}
+/** Every request the extension sent to Discord, in order. */
+const discordRequests: DiscordRequestSent[] = [];
+/** The reply Discord gives each route, by `METHOD /route`, a status and a JSON body; an unscripted route is never reached. */
+const discordReplies = new Map<string, { status: number; body: unknown }>();
+const DISCORD_API = 'https://discord.com/api/v10';
+(globalThis as { fetch: unknown }).fetch = (url: string, init: { method: string; headers: Record<string, string> }) => {
+  assert.ok(url.startsWith(DISCORD_API), `only Discord's API is reached, not ${url}`);
+  const route = url.slice(DISCORD_API.length);
+  discordRequests.push({ method: init.method, route, headers: init.headers });
+  const reply = discordReplies.get(`${init.method} ${route}`);
+  if (reply === undefined) {
+    return Promise.reject(new Error('no reply scripted'));
+  }
+  return Promise.resolve({
+    status: reply.status,
+    headers: { get: () => null },
+    text: () => Promise.resolve(JSON.stringify(reply.body)),
+  });
+};
+
+const BOT_TOKEN = 'MTA1.secret-bot-token.xyz';
+const OTHER_TOKEN = 'MTA2.another-token.abc';
+const APPLICATION = { id: '1100000000000000001', name: 'Gurita bridge', bot_public: false };
+/** The authorization link composed from APPLICATION's id, with exactly the bridge's permissions. */
+const LINK = `https://discord.com/oauth2/authorize?client_id=${APPLICATION.id}&scope=bot&permissions=2252109051382800`;
+
+/** The Settings window, opened through its command when none is open. */
+function discordWindow(): StubPanel {
+  if (!settingsPanels().some((each) => each.dispose !== undefined)) {
+    const open = commands.get(settingsWindow.SETTINGS_COMMAND);
+    assert.ok(open !== undefined);
+    open();
+  }
+  return openWindow();
+}
+
+/** The Discord section posted to `window` beyond the first `from` messages, once one is. */
+async function postedDiscord(window: StubPanel, from: number): Promise<Record<string, unknown>> {
+  await until(() => postedOf(window, 'discord', from).length > 0, 'the Discord section is posted');
+  return postedOf(window, 'discord', from)[0].discord as Record<string, unknown>;
+}
+
+/** Sends `message` from the window's page and answers with the Discord section it posts next. */
+async function discordAfter(window: StubPanel, message: unknown): Promise<Record<string, unknown>> {
+  const from = window.posted.length;
+  sendSettings(message);
+  return postedDiscord(window, from);
+}
+
+/** Clears every Discord value, the script, and the record, as a test begins and ends. */
+function clearDiscord(): void {
+  workspaceStore.delete('gurita.discordBridge');
+  secretStore.clear();
+  discordReplies.clear();
+  discordRequests.length = 0;
+  inputAnswers.length = 0;
+  pickAnswers.length = 0;
+  openedLinks.length = 0;
+}
+
+test("the Discord section is posted with each ready message, with no token, no server, the project folder's name as the category's, and no one who may act, Discord reached by nothing", async () => {
+  clearDiscord();
+  const window = discordWindow();
+  const from = window.posted.length;
+  sendSettings({ type: 'ready' });
+  assert.deepStrictEqual(await postedDiscord(window, from), {
+    credential: { state: 'none' },
+    category: { name: path.basename(root), set: false },
+    actingUsers: [],
+  });
+  assert.deepStrictEqual(discordRequests, [], 'with no token held nothing is read from Discord');
+});
+
+test("the bot's token is asked for in an input box drawn as a password, kept in secret storage alone, and the section shows the application it belongs to and never the token", async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    discordReplies.set('GET /applications/@me', { status: 200, body: APPLICATION });
+    const boxes = inputBoxes.length;
+    inputAnswers.push(`  ${BOT_TOKEN} `);
+    const shown = await discordAfter(window, { type: 'setDiscordToken' });
+    assert.strictEqual(inputBoxes.length, boxes + 1, 'one input box is opened');
+    const box = inputBoxes[boxes];
+    assert.strictEqual(box.password, true, 'drawn as a password');
+    assert.strictEqual(box.value, undefined, 'opening on nothing');
+    assert.ok(box.validateInput !== undefined);
+    assert.ok(box.validateInput('   ') !== undefined, 'an empty token is refused');
+    assert.ok(box.validateInput('two words') !== undefined, 'a token holding a space is refused');
+    assert.strictEqual(box.validateInput(BOT_TOKEN), undefined);
+
+    assert.deepStrictEqual(shown.credential, { state: 'held', application: { id: APPLICATION.id, name: APPLICATION.name }, link: LINK });
+    assert.deepStrictEqual([...secretStore.values()], [BOT_TOKEN], 'the token is kept in secret storage, trimmed');
+    assert.ok(!JSON.stringify(workspaceStore.get('gurita.discordBridge')).includes(BOT_TOKEN), 'and never in workspace storage');
+    assert.ok(!window.posted.some((message) => JSON.stringify(message).includes(BOT_TOKEN)), 'no message posted to the page carries the token');
+    assert.deepStrictEqual(
+      discordRequests.map((each) => [each.method, each.route, each.headers.Authorization]),
+      [['GET', '/applications/@me', `Bot ${BOT_TOKEN}`]],
+      'the application is read from Discord with the token',
+    );
+
+    discordRequests.length = 0;
+    const from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    assert.deepStrictEqual((await postedDiscord(window, from)).credential, shown.credential, 'every ready message reads the application afresh');
+    assert.strictEqual(discordRequests.length, 1);
+
+    inputAnswers.push(undefined);
+    const before = window.posted.length;
+    sendSettings({ type: 'setDiscordToken' });
+    await until(() => inputBoxes.length === boxes + 2, 'Replace asks again');
+    assert.strictEqual(inputBoxes[boxes + 1].password, true, 'Replace asks in a password box too');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepStrictEqual(postedOf(window, 'discord', before), [], 'a dismissed box writes and posts nothing');
+    assert.deepStrictEqual([...secretStore.values()], [BOT_TOKEN]);
+
+    inputAnswers.push(OTHER_TOKEN);
+    const slots = [...secretStore.keys()];
+    await discordAfter(window, { type: 'setDiscordToken' });
+    assert.deepStrictEqual([...secretStore.keys()], slots, 'a replaced token is kept under the same key');
+    assert.deepStrictEqual([...secretStore.values()], [OTHER_TOKEN]);
+
+    assert.deepStrictEqual((await discordAfter(window, { type: 'removeDiscordToken' })).credential, { state: 'none' }, 'Remove leaves no token held');
+    assert.deepStrictEqual([...secretStore.values()], [], 'and deletes it from secret storage');
+  } finally {
+    clearDiscord();
+  }
+});
+
+test("a token whose application Discord refuses to read is shown held, with the refusal, and Add the bot to a server opens nothing", async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    discordReplies.set('GET /applications/@me', { status: 401, body: { message: '401: Unauthorized', code: 0 } });
+    inputAnswers.push(BOT_TOKEN);
+    const shown = await discordAfter(window, { type: 'setDiscordToken' });
+    assert.deepStrictEqual(shown.credential, {
+      state: 'held',
+      cause: 'Discord refused to read the application the token belongs to: 401 401: Unauthorized (0).',
+    });
+    const told = notifications.length;
+    sendSettings({ type: 'addDiscordBot' });
+    await until(() => notifications.length > told, 'the refusal is told');
+    assert.deepStrictEqual(notifications.slice(told), [
+      { kind: 'error', message: 'The bot cannot be added to a server: Discord refused to read the application the token belongs to: 401 401: Unauthorized (0).' },
+    ]);
+    assert.deepStrictEqual(openedLinks, [], 'nothing is opened');
+  } finally {
+    clearDiscord();
+  }
+});
+
+test('Add the bot to a server opens in the browser the authorization link composed from the application read afresh, with exactly the bridge permissions', async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    const told = notifications.length;
+    sendSettings({ type: 'addDiscordBot' });
+    await until(() => notifications.length > told, 'no token is told');
+    assert.deepStrictEqual(notifications.slice(told), [
+      { kind: 'error', message: "The bot cannot be added to a server: no bot's token is held for this project." },
+    ]);
+    discordReplies.set('GET /applications/@me', { status: 200, body: APPLICATION });
+    inputAnswers.push(BOT_TOKEN);
+    await discordAfter(window, { type: 'setDiscordToken' });
+    discordRequests.length = 0;
+    sendSettings({ type: 'addDiscordBot' });
+    await until(() => openedLinks.length === 1, 'the link is opened');
+    assert.deepStrictEqual(openedLinks, [LINK]);
+    assert.deepStrictEqual(discordRequests.map((each) => each.route), ['/applications/@me'], 'the application is read afresh at the click');
+    const permissions = BigInt(new URL(LINK).searchParams.get('permissions') ?? '0');
+    assert.strictEqual(permissions & (1n << 28n), 0n, 'Manage Roles is not asked for');
+  } finally {
+    clearDiscord();
+  }
+});
+
+test('the target server is picked among the servers the bot was added to, read from Discord at the click, or typed as an id', async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    pickAnswers.push('Type a server id…');
+    inputAnswers.push('not an id');
+    let picks = quickPicks.length;
+    sendSettings({ type: 'pickDiscordServer' });
+    await until(() => quickPicks.length === picks + 1, 'the pick opens');
+    assert.deepStrictEqual(quickPicks[picks].items.map((each) => each.label), ['Type a server id…'], 'with no token held only the typed id is offered');
+    await until(() => inputBoxes.length > 0 && inputBoxes[inputBoxes.length - 1].title === 'The Discord server this project is connected to', 'the id is asked for');
+    const box = inputBoxes[inputBoxes.length - 1];
+    assert.ok(box.validateInput?.('12ab') !== undefined, 'what is not an id is refused');
+    assert.strictEqual(box.validateInput?.('1200000000000000002'), undefined);
+    assert.strictEqual(workspaceStore.get('gurita.discordBridge'), undefined, 'a refused id writes nothing');
+
+    pickAnswers.push('Type a server id…');
+    inputAnswers.push('1200000000000000002');
+    assert.strictEqual((await discordAfter(window, { type: 'pickDiscordServer' })).serverId, '1200000000000000002', 'a typed id is set');
+
+    discordReplies.set('GET /applications/@me', { status: 200, body: APPLICATION });
+    discordReplies.set('GET /users/@me/guilds', {
+      status: 200,
+      body: [
+        { id: '1300000000000000003', name: 'Home lab', icon: null },
+        { id: '1300000000000000004', name: 'Work', icon: null },
+      ],
+    });
+    inputAnswers.push(BOT_TOKEN);
+    await discordAfter(window, { type: 'setDiscordToken' });
+    picks = quickPicks.length;
+    pickAnswers.push('Work');
+    const shown = await discordAfter(window, { type: 'pickDiscordServer' });
+    assert.deepStrictEqual(
+      quickPicks[picks].items.map((each) => [each.label, each.description]),
+      [['Home lab', '1300000000000000003'], ['Work', '1300000000000000004'], ['Type a server id…', undefined]],
+      'each server the bot was added to by its name and id, then the typed id',
+    );
+    assert.strictEqual(shown.serverId, '1300000000000000004', 'the server picked is set');
+    assert.ok(discordRequests.some((each) => each.route === '/users/@me/guilds' && each.headers.Authorization === `Bot ${BOT_TOKEN}`));
+
+    discordReplies.set('GET /users/@me/guilds', { status: 403, body: { message: 'Missing Access', code: 50001 } });
+    const told = notifications.length;
+    picks = quickPicks.length;
+    sendSettings({ type: 'pickDiscordServer' });
+    await until(() => quickPicks.length === picks + 1, 'the pick opens');
+    assert.deepStrictEqual(quickPicks[picks].items.map((each) => each.label), ['Type a server id…'], 'a refused list still offers the typed id');
+    assert.deepStrictEqual(notifications.slice(told), [
+      { kind: 'error', message: 'The servers the bot was added to could not be listed: Discord refused to list the servers the bot was added to: 403 Missing Access (50001).' },
+    ]);
+  } finally {
+    clearDiscord();
+  }
+});
+
+test("the category's name is typed in an input box opening on the name standing, refused blank or past 100 characters, and Use the folder's name gives it back to the folder", async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    inputAnswers.push('Gurita missions');
+    const boxes = inputBoxes.length;
+    const shown = await discordAfter(window, { type: 'setDiscordCategory' });
+    const box = inputBoxes[boxes];
+    assert.strictEqual(box.value, path.basename(root), "the box opens on the project folder's name");
+    assert.strictEqual(box.password, undefined);
+    assert.ok(box.validateInput?.('  ') !== undefined, 'a blank name is refused');
+    assert.ok(box.validateInput?.('x'.repeat(101)) !== undefined, 'a name past 100 characters is refused');
+    assert.strictEqual(box.validateInput?.('x'.repeat(100)), undefined);
+    assert.deepStrictEqual(shown.category, { name: 'Gurita missions', set: true });
+
+    inputAnswers.push(undefined);
+    sendSettings({ type: 'setDiscordCategory' });
+    await until(() => inputBoxes.length === boxes + 2, 'the box opens again');
+    assert.strictEqual(inputBoxes[boxes + 1].value, 'Gurita missions', 'on the name set');
+
+    assert.deepStrictEqual((await discordAfter(window, { type: 'resetDiscordCategory' })).category, { name: path.basename(root), set: false });
+  } finally {
+    clearDiscord();
+  }
+});
+
+test('each Discord user id that may act is typed in an input box refusing what is not an id or is already listed, and removed by its own control', async () => {
+  clearDiscord();
+  try {
+    const window = discordWindow();
+    inputAnswers.push('1400000000000000005');
+    assert.deepStrictEqual((await discordAfter(window, { type: 'addDiscordUser' })).actingUsers, ['1400000000000000005']);
+    inputAnswers.push('1400000000000000006');
+    const boxes = inputBoxes.length;
+    assert.deepStrictEqual((await discordAfter(window, { type: 'addDiscordUser' })).actingUsers, ['1400000000000000005', '1400000000000000006']);
+    const box = inputBoxes[boxes];
+    assert.ok(box.validateInput?.('someone') !== undefined, 'what is not an id is refused');
+    assert.ok(box.validateInput?.('1400000000000000005') !== undefined, 'an id already listed is refused');
+    assert.strictEqual(box.validateInput?.('1400000000000000007'), undefined);
+
+    assert.deepStrictEqual((await discordAfter(window, { type: 'removeDiscordUser', user: '1400000000000000005' })).actingUsers, ['1400000000000000006']);
+    const from = window.posted.length;
+    sendSettings({ type: 'removeDiscordUser', user: '1400000000000000009' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepStrictEqual(postedOf(window, 'discord', from), [], 'an id not listed removes and posts nothing');
+  } finally {
+    clearDiscord();
   }
 });

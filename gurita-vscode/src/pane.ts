@@ -3128,6 +3128,13 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .variant-lines .line-skill { font-family: var(--vscode-editor-font-family); }
   .variant-lines .line-interactive { opacity: 0.8; font-style: italic; }
   .variant-lines span.line-harness { opacity: 0.8; }
+  .discord .discord-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.2em 0; }
+  .discord .discord-value .value-label { min-width: 7em; opacity: 0.8; }
+  .discord .discord-status, .discord .discord-server, .discord .discord-category { min-width: 0; overflow-wrap: anywhere; }
+  .discord .discord-status.failed { color: var(--vscode-errorForeground); }
+  .discord .unset, .discord .discord-note { opacity: 0.8; font-style: italic; }
+  .discord .discord-reading { opacity: 0.8; }
+  .discord .discord-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.3em; }
   .pager { display: flex; align-items: center; gap: 0.8em; margin-bottom: 0.5em; }
   .pager .counter { font-variant-numeric: tabular-nums; min-width: 4em; text-align: center; }
   .card { border: 1px solid var(--vscode-panel-border); padding: 0.6em 0.8em; }
