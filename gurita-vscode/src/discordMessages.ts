@@ -21,6 +21,9 @@
 //   message where it already stands, so a move redraws it once with its new link, and just after it
 //   is first posted where it did not, so the timeline beneath it holds only the stage lines, the
 //   status message then edited to link the thread just made.
+// - The question cards (`discordCards.ts`) are kept last, once the stage's threads stand: a card
+//   for each open question once the mission's recommendations stand, posted into the review round's
+//   thread, each redrawn from the read and edited down once its question is gone.
 // - A mission whose channel is kept but which the live read no longer lists, having left it without
 //   a finish, has its status message say that it is not in the checked-out tree, with no button on
 //   it, and drawn again from the read when the mission returns; its goal's message is left as it
@@ -36,11 +39,16 @@
 // posted.
 
 import type { WorkspaceStorage } from './assignmentStores';
+import { keepQuestionCards } from './discordCards';
 import type { ChannelRefusal } from './discordChannels';
+import type { MissionDocuments } from './documents';
+import type { LiveMission } from './live';
+import { missionRow, missionWaits } from './missionRows';
 import type { DiscordRest } from './discordRest';
 import { keepMissionStage, stageLinkLine } from './discordStages';
-import { MissionMessages, missionMessages, rememberMissionMessages, storedBridgeState } from './discordStore';
-import type { WorkflowStep } from './workflow';
+import { MissionMessages, missionMessages, missionStages, rememberMissionMessages, storedBridgeState } from './discordStore';
+import type { Question } from './questions';
+import type { MissionWorkflow, WorkflowStep } from './workflow';
 
 /** The most characters Discord takes in one message's content. */
 export const MESSAGE_LIMIT = 2000;
@@ -54,13 +62,52 @@ export const NOT_IN_TREE =
 
 /**
  * What the bridge draws for one live mission: its path, its goal while `requirements.md` reads, its
- * status message's text, and the step it stands at as the live read draws it, while one is chosen.
+ * status message's text, the step it stands at as the live read draws it, while one is chosen, and
+ * for its question cards the open questions while `open_questions.xml` reads, whether its
+ * recommendations stand to be approved, and the review round whose thread a new card is posted
+ * into.
  */
 export interface MissionFace {
   path: string;
   goal?: string;
   status: string;
   step?: WorkflowStep;
+  questions?: readonly Question[];
+  picksStand?: boolean;
+  /** The review round that raised the picks: the additional one where the review commits number two or more, else the first. */
+  reviewStep?: WorkflowStep;
+}
+
+/** One live mission as the session's live read holds it, with what would stop its runs as last read (`SessionMission` in `pane.ts`). */
+export interface ReadMission {
+  mission: LiveMission;
+  documents: MissionDocuments;
+  workflow: MissionWorkflow;
+  stops?: { changes?: readonly string[] };
+}
+
+/**
+ * The face the bridge draws for the live mission `read`, its run going or stopped as `run` says:
+ * its status message from its side-bar row's hover text, its goal while `requirements.md` reads, the
+ * step its workflow draws, its open questions while `open_questions.xml` reads, whether its
+ * recommendations stand to be approved as its row reads that state (`missionWaits`, a stopped run
+ * left aside), and the review round that raised them, the additional one where its review commits
+ * number two or more, else the first.
+ */
+export function missionFace(read: ReadMission, run: { running: boolean; stopped: boolean }): MissionFace {
+  const { mission, documents, workflow, stops } = read;
+  const facts = { running: run.running, changed: (stops?.changes?.length ?? 0) > 0 };
+  const row = missionRow(mission, documents, workflow, { ...facts, stopped: run.stopped });
+  const goal = documents.introduction.state === 'read' ? documents.introduction.goal : undefined;
+  return {
+    path: mission.path,
+    ...(goal === undefined ? {} : { goal }),
+    status: statusText(row.tooltip),
+    ...(workflow.step === undefined ? {} : { step: workflow.step }),
+    ...(documents.questions.state === 'read' ? { questions: documents.questions.questions } : {}),
+    picksStand: missionWaits(documents, workflow, facts),
+    reviewStep: workflow.additionalRounds === undefined ? 'first-review' : 'additional-review',
+  };
 }
 
 /** The status message's content: `status`, and beneath it the line linking the current stage's thread while one stands. */
@@ -68,10 +115,11 @@ export function statusWithStage(status: string, threadId: string | undefined): s
   return threadId === undefined ? status : `${status}\n${stageLinkLine(threadId)}`;
 }
 
-/** What this window last drew of one mission's messages: its goal's text and its status message's. */
+/** What this window last drew of one mission's messages: its goal's text, its status message's, and each question card's, by its Short Title. */
 export interface DrawnMessages {
   goal?: string;
   status?: string;
+  cards?: Map<string, string>;
 }
 
 /**
@@ -238,6 +286,7 @@ async function keepMission(
   status: Record<string, unknown>,
   refused: Refused,
   stage?: { step: WorkflowStep | undefined },
+  face?: MissionFace,
 ): Promise<void> {
   const drawn = { ...(input.drawn.get(path) ?? {}) };
   let kept: MissionMessages = missionMessages(storedBridgeState(input.workspaceState), path);
@@ -266,15 +315,36 @@ async function keepMission(
       }
     }
   };
+  let stageThread: string | undefined;
   if (stage === undefined) {
     await keepStatus(undefined, input.atSetup);
   } else if (kept.status !== undefined) {
-    await keepStatus(await keepStage(), input.atSetup);
+    stageThread = await keepStage();
+    await keepStatus(stageThread, input.atSetup);
   } else {
     await keepStatus(undefined, input.atSetup);
     if (kept.status !== undefined) {
-      await keepStatus(await keepStage(), false);
+      stageThread = await keepStage();
+      await keepStatus(stageThread, false);
     }
+  }
+  if (face !== undefined) {
+    const threads = missionStages(storedBridgeState(input.workspaceState), path).threads;
+    const cards = drawn.cards ?? new Map<string, string>();
+    drawn.cards = cards;
+    await keepQuestionCards(
+      {
+        rest: input.rest,
+        workspaceState: input.workspaceState,
+        path,
+        questions: face.questions,
+        picksStand: face.picksStand === true,
+        threadId: (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? stageThread,
+        drawn: cards,
+        atSetup: input.atSetup,
+      },
+      refused,
+    );
   }
   input.drawn.set(path, drawn);
 }
@@ -295,7 +365,7 @@ export async function keepMissionMessages(input: MessagesInput): Promise<Channel
       continue;
     }
     const refused: Refused = [];
-    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused, { step: face.step });
+    await keepMission(input, face.path, channelId, face.goal, messageBody(face.status), refused, { step: face.step }, face);
     refusals.push(...refused.map((text) => ({ mission: face.path, text })));
   }
   for (const [path, channelId] of Object.entries(channels)) {

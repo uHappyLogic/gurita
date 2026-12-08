@@ -21,16 +21,19 @@
 // status message's, by the same path, written only once one is posted, and each mission's stages
 // (`MissionStages`), by the same path: the stage its channel's timeline last announced, the id of
 // the thread kept for each stage it has reached, the stage line still awaiting its thread, and the
-// rounds opened in the additional review round's thread. A project is connected when its token is
+// rounds opened in the additional review round's thread, and each mission's question cards
+// (`QuestionCard`), by the same path and each question's Short Title: the thread a card was posted
+// into, its message's id, the question's text it was last drawn with, and whether it was edited down
+// once its question was gone. A project is connected when its token is
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
-// again. Forgetting a mission's channel forgets its messages' ids and its stages with it.
+// again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
 // in form passed over and never refused, and a write refuses a value not in form with a
-// `DiscordStoreError`, so what is written reads back whole. Mission paths are kept as own properties
-// whatever text they hold, `__proto__` included. This module imports nothing from `vscode`: the
+// `DiscordStoreError`, so what is written reads back whole. Mission paths and Short Titles are kept
+// as own properties whatever text they hold, `__proto__` included. This module imports nothing from `vscode`: the
 // extension hands it its `ExtensionContext` as a `BridgeStorage`.
 
 import { randomUUID } from 'node:crypto';
@@ -88,6 +91,18 @@ export interface MissionStages {
   rounds?: number;
 }
 
+/**
+ * What the bridge keeps of one question's card in a mission's channel: the id of the thread it was
+ * posted into, its message's id, the question's text it was last drawn with, and whether it was
+ * edited down to say the question is no longer open.
+ */
+export interface QuestionCard {
+  channel: string;
+  message: string;
+  question: string;
+  closed?: true;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -100,6 +115,8 @@ export interface BridgeState extends BridgeIds {
   missionMessages?: Record<string, MissionMessages>;
   /** Each mission's stages, by its path, left out while none is kept. */
   missionStages?: Record<string, MissionStages>;
+  /** Each mission's question cards, by its path and then by the question's Short Title, left out while none is kept. */
+  missionCards?: Record<string, Record<string, QuestionCard>>;
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -186,7 +203,57 @@ export function readBridgeState(value: unknown): BridgeState {
       state.missionStages = stages;
     }
   }
+  if (isRecord(value.missionCards)) {
+    const cards: Record<string, Record<string, QuestionCard>> = {};
+    for (const [mission, kept] of Object.entries(value.missionCards)) {
+      const read = readMissionCards(kept);
+      if (mission !== '' && read !== undefined) {
+        put(cards, mission, read);
+      }
+    }
+    if (Object.keys(cards).length > 0) {
+      state.missionCards = cards;
+    }
+  }
   return state;
+}
+
+/** One card a stored value holds, undefined when it is not in form. */
+function readQuestionCard(value: unknown): QuestionCard | undefined {
+  if (!isRecord(value) || !isDiscordId(value.channel) || !isDiscordId(value.message) || typeof value.question !== 'string') {
+    return undefined;
+  }
+  return { channel: value.channel, message: value.message, question: value.question, ...(value.closed === true ? { closed: true as const } : {}) };
+}
+
+/** The cards a stored value holds for one mission, by Short Title, each not in form passed over, undefined when it holds none. */
+function readMissionCards(value: unknown): Record<string, QuestionCard> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const cards: Record<string, QuestionCard> = {};
+  for (const [title, kept] of Object.entries(value)) {
+    const card = readQuestionCard(kept);
+    if (title !== '' && card !== undefined) {
+      put(cards, title, card);
+    }
+  }
+  return Object.keys(cards).length > 0 ? cards : undefined;
+}
+
+/** A copy of `card`, its fields in a fixed order. */
+function writtenCard(card: QuestionCard): QuestionCard {
+  return { channel: card.channel, message: card.message, question: card.question, ...(card.closed === true ? { closed: true as const } : {}) };
+}
+
+/** The cards kept for the mission at `mission`, by the question's Short Title, none when none are kept. */
+export function missionCards(state: BridgeState, mission: string): Record<string, QuestionCard> {
+  const kept = state.missionCards !== undefined && Object.prototype.hasOwnProperty.call(state.missionCards, mission) ? state.missionCards[mission] : undefined;
+  const cards: Record<string, QuestionCard> = {};
+  for (const [title, card] of Object.entries(kept ?? {})) {
+    put(cards, title, writtenCard(card));
+  }
+  return cards;
 }
 
 function isStep(value: unknown): value is WorkflowStep {
@@ -309,6 +376,19 @@ function written(state: BridgeState): Record<string, unknown> {
   }
   if (Object.keys(stages).length > 0) {
     value.missionStages = stages;
+  }
+  const cards: Record<string, Record<string, QuestionCard>> = {};
+  for (const [mission, kept] of Object.entries(state.missionCards ?? {})) {
+    const each: Record<string, QuestionCard> = {};
+    for (const [title, card] of Object.entries(kept)) {
+      put(each, title, writtenCard(card));
+    }
+    if (Object.keys(each).length > 0) {
+      put(cards, mission, each);
+    }
+  }
+  if (Object.keys(cards).length > 0) {
+    value.missionCards = cards;
   }
   return value;
 }
@@ -438,7 +518,35 @@ export function rememberMissionStages(workspaceState: WorkspaceStorage, mission:
   });
 }
 
-/** Forgets the channel remembered for the mission at `mission`, its messages' ids, and its stages, every other id kept. */
+/**
+ * Remembers the card of the question `title` in the channel of the mission at `mission`, replacing
+ * the one kept for it before, or forgets it when given undefined, every other card kept.
+ */
+export function rememberQuestionCard(workspaceState: WorkspaceStorage, mission: string, title: string, card: QuestionCard | undefined): Promise<BridgeState> {
+  if (mission === '' || title === '' || (card !== undefined && readQuestionCard(card) === undefined)) {
+    throw new DiscordStoreError(`Not a mission path, a Short Title, and a card: ${JSON.stringify(mission)}, ${JSON.stringify(title)}, ${JSON.stringify(card)}.`);
+  }
+  return updateState(workspaceState, (state) => {
+    const kept: Record<string, Record<string, QuestionCard>> = {};
+    for (const [each, held] of Object.entries(state.missionCards ?? {})) {
+      if (each !== mission) {
+        put(kept, each, held);
+      }
+    }
+    const cards = missionCards(state, mission);
+    if (card === undefined) {
+      delete cards[title];
+    } else {
+      put(cards, title, writtenCard(card));
+    }
+    if (Object.keys(cards).length > 0) {
+      put(kept, mission, cards);
+    }
+    return { ...state, missionCards: kept };
+  });
+}
+
+/** Forgets the channel remembered for the mission at `mission`, its messages' ids, its stages, and its cards, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const missionChannels: Record<string, string> = {};
@@ -459,7 +567,13 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
         put(stages, each, held);
       }
     }
-    return { ...state, missionChannels, missionMessages: kept, missionStages: stages };
+    const cards: Record<string, Record<string, QuestionCard>> = {};
+    for (const [each, held] of Object.entries(state.missionCards ?? {})) {
+      if (each !== mission) {
+        put(cards, each, held);
+      }
+    }
+    return { ...state, missionChannels, missionMessages: kept, missionStages: stages, missionCards: cards };
   });
 }
 
@@ -469,6 +583,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     const next: BridgeState = { ...state, missionChannels: {} };
     delete next.missionMessages;
     delete next.missionStages;
+    delete next.missionCards;
     delete next.categoryId;
     delete next.newMissionChannelId;
     delete next.finishedMissionsChannelId;

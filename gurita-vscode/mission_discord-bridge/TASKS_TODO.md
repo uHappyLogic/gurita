@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Post Open Questions As Cards
-
-Once a mission's recommendations stand to be approved, post its open questions into the review round's thread, one message per question: the question, the recommended alternative first with the pick's rationale, and the other alternatives' what-it-is texts, each cut with a mark only where it passes its share of the message, within a message's 2,000 characters and an embed description's 4,096. Each card is redrawn from the read, and once its question is gone from it, answered or pruned alike, the message is edited down to the question and one line saying it is no longer open, its alternatives and buttons removed, never deleted and never saying how the question was answered. Verified by tests pinning a card for short and over-long alternatives, its redraw on a changed pick, and the bare line after an answer and after a prune, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Start Page Actions Without A Window
 
 Open the mission page's action handlers in `src/pane.ts` to a caller holding no window, so that Discord is a second surface and never a second runner: given a mission of the current read, an action (a listed recipe, a card's **Answer**, **Answer with this alternative**, or **Discuss**, **New task**, **Ask in mission context**, Auto-assign, a pause or its withdrawal, either row that starts a mission, the bootstrap, **Capture principles**), and its typed values already in hand, the new entry resolves the recipe and the variant selected exactly as a click does, starts the run through the same `startAction`, `startChainThen`, `startAssignRun`, `startTaskRun`, and `setPause`, closing a waiting terminal first as a new run from the page does, and returns that it started or the refusal in the page's own words. The page's own clicks keep their path, their check against the latest answer posted, and VS Code's input UI. Verified by pane tests starting each action through the new entry and pinning each refusal's words against the page's, with `npm test` passing.

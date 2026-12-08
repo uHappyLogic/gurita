@@ -2033,15 +2033,45 @@ A refused line, thread, or round is told as any refusal is and tried again at th
 nothing posted twice: a thread is started from the line already posted for it, and a line deleted
 before its thread could start is posted anew.
 
+Once a mission's recommendations stand to be approved, the state its row shows as waiting on you
+with every open question carrying a pick, each open question is posted as a card of its own into
+the thread of the review round that raised the picks: **Additional review round** once the mission
+has two review commits or more, **First review round** before that, and where that thread was never
+made, as for a mission set up after its review, the thread of the stage it stands at. The cards are
+posted in the order of `open_questions.xml`, each question once, and stay where they were posted:
+
+- **A card shows the listing.** It opens with **Open question:** and the question's Short Title,
+  then the question; beneath it, in an embed, the recommended alternative first, marked
+  `Recommended`, with its text and the pick's rationale, then every other alternative with its text.
+  Advantages, drawbacks, dependencies, and applied principles are left to the mission page. The
+  question stays within a message's 2,000 characters and the alternatives within an embed
+  description's 4,096 by sharing each limit among the texts: a text within its share is shown
+  whole, and only one passing it is cut, ending with `…`, what the shorter texts leave going to the
+  longer ones.
+- **A card is redrawn from the read.** On every re-read a card whose question is still open is
+  drawn again from `open_questions.xml`, edited in place only where what it shows changed, so a
+  changed pick moves the alternative it names first.
+- **A question no longer open leaves a bare line.** Once a question is gone from the document,
+  answered or pruned alike, its card is edited down to its Short Title, the question, and `This
+  question is no longer open.`, its alternatives and buttons removed. It is never deleted and never
+  says how the question was answered, and it is not touched again unless the question comes back,
+  when it is drawn whole once more.
+
+While no pick stands, while a run of the mission goes, or while one of its files holds an
+uncommitted change, no new card is posted, though the cards standing are still redrawn; while
+`open_questions.xml` does not read, every card is left as it stands. A refused card is told as any
+refusal is and posted at the next re-read, never twice.
+
 While a mission is gone from the live missions without a finish, its status message says, beneath
 its path, that the mission is not in the checked-out tree, carrying no button, and its goal is left
 as it stands; when the mission returns the status message is drawn again from the read. Nothing in
-either message, a stage line, or a round's line mentions or notifies anyone. Where Discord refuses a
+either message, a stage line, a round's line, or a question card mentions or notifies anyone. Where Discord refuses a
 post, an edit, or a pin, an error notification names the mission and the refusal, told once until
 it changes as for a channel, and the next re-read tries again. A **Set up Discord** whose steps all passed edits and pins every
 message it keeps afresh, so one unpinned in Discord is pinned again, and one deleted in Discord, the
-goal's or the status message, is posted and pinned anew; between setups a deleted message is told
-as a refusal and not posted again.
+goal's or the status message, is posted and pinned anew; it likewise edits every open question card
+afresh and posts anew in its thread one deleted in Discord. Between setups a deleted message is told
+as a refusal and not posted again, save a card whose question is no longer open, which is forgotten.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

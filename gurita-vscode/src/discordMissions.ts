@@ -8,17 +8,17 @@
 // (`missionRow` in `missionRows.ts`, given the run facts the tree gives it), so it says whether a
 // run is going exactly as the row's hover text does, and the threads of the stages it has reached
 // (`discordStages.ts`), its stage being the step the read draws, the running recipe's while a run
-// goes. A run's start, which no re-read follows, keeps them too. A project not connected, its
-// token, its server, or its category's id missing, sends nothing, and neither does a read still
-// pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
+// goes, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
+// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`). A run's
+// start, which no re-read follows, keeps them too. A project not connected, its token, its server,
+// or its category's id missing, sends nothing, and neither does a read still pending or failed. Each refusal the keeping answers is shown in an error notification naming the mission and
 // Discord's refusal, a setup telling every one and a re-read only one not already told.
 
 import * as vscode from 'vscode';
 import { MissionChannelKeeper } from './discordChannels';
-import { MissionFace, statusText } from './discordMessages';
+import { missionFace } from './discordMessages';
 import { restFor } from './discordSettings';
 import { connected, storedBridgeState, storedToken } from './discordStore';
-import { missionRow } from './missionRows';
 import { onSessionRead, sessionRead } from './pane';
 import { runningMissions, stoppedMissions } from './runs';
 
@@ -52,20 +52,9 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   }
   const running = new Set(runningMissions());
   const stopped = new Set(stoppedMissions());
-  const faces: MissionFace[] = read.missions.map(({ mission, documents, workflow, stops }) => {
-    const row = missionRow(mission, documents, workflow, {
-      running: running.has(mission.path),
-      stopped: stopped.has(mission.path),
-      changed: (stops?.changes?.length ?? 0) > 0,
-    });
-    const goal = documents.introduction.state === 'read' ? documents.introduction.goal : undefined;
-    return {
-      path: mission.path,
-      ...(goal === undefined ? {} : { goal }),
-      status: statusText(row.tooltip),
-      ...(workflow.step === undefined ? {} : { step: workflow.step }),
-    };
-  });
+  const faces = read.missions.map((each) =>
+    missionFace(each, { running: running.has(each.mission.path), stopped: stopped.has(each.mission.path) }),
+  );
   const refused = await keeper.keep(
     { rest: restFor(token), workspaceState: context.workspaceState, live: read.missions.map((each) => each.mission), faces },
     atSetup,
