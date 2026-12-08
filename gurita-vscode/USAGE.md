@@ -2,7 +2,8 @@
 
 This is the reference for the installed extension: its side-bar view, the mission windows, the
 Settings window, the recipes, the runner, and sending an action to Claude
-Desktop. What the extension needs and
+Desktop. The optional Discord bridge, which connects a project to a Discord server, is set up and
+described under Discord in The Settings window. What the extension needs and
 how to install it are in [`README.md`](README.md), the page the listings show.
 
 ## The side-bar view

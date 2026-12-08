@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Bring The Documents Up To The Bridge
-
-Read `gurita-vscode/USAGE.md`, `BUILDING.md`, and the listing `README.md` against the extension as this mission leaves it and bring each to follow the change: `USAGE.md` describing the bridge whole, in its own words and pointing at no draft, `BUILDING.md` the tests against the scripted fakes of Discord's transport and the confirmed engine floor, the listing README what connecting a project needs, and the root `CLAUDE.md`'s `### gurita-vscode/` description the bridge and its lasting rules, compressed to stay within that file's 20,000 bytes. No extension release is made and `CHANGELOG.md` is left as it stands. Verified by a read of the three documents against the mission's completed tasks finding nothing of the bridge undescribed, and by `uv run pytest tests/test_knowledge_tree.py` passing.
-
----
-
 ## Re-Record The Screenshots And The Demo
 
 Re-record `gurita-vscode/media/demo.gif`, `sidebar-view.png`, `mission-page.png`, and `settings-window.png` together by running `gurita-vscode/scripts/capture_demo.js` as it stands, and commit the four files it writes together, so the Settings window's still shows its row of anchors with **Discord** among them. The capture shows no Discord section beyond the new anchor, and no other media is added. Verified by the script ending with every step succeeded and the four files written, `settings-window.png` showing the seventh anchor.

@@ -38,7 +38,11 @@ The Settings window, behind the gear in the view's title bar, is where you set u
 made: it checks that each harness has the Gurita plugin installed and up to date and installs or
 updates it, enables or disables each harness, keeps each harness's models and efforts, and lets
 you duplicate, rename, and re-point every variant of every recipe onto another harness, model, or
-effort.
+effort. Its **Discord** section, if you want it, connects the project to a Discord server through a
+bot of its own: each live mission gets a channel where its stages, runs, and open questions are
+posted, the people you list can take the page's actions from Discord, and an interactive session
+is opened for Claude Code's Remote Control, so you can carry it on from claude.ai/code or the
+Claude app away from the machine.
 
 ## See it run
 
@@ -65,6 +69,13 @@ extension from a checkout of the Gurita repository instead, see
   [Installing and updating the plugin](https://github.com/uHappyLogic/gurita/blob/main/gurita-vscode/USAGE.md#installing-and-updating-the-plugin)
   in USAGE.md).
 - macOS or Linux. On Windows only through Remote-WSL, where the extension runs on the Linux side.
+- To connect a project to Discord, which is optional: a Discord application of the project's own
+  with a bot, whose token you give the Settings window; a server the bot is added to by a member
+  holding Manage Server; the Discord user ids of the people who may act; and a VS Code window of
+  the project open, since the connection runs in the extension. Reaching an interactive session
+  through Remote Control also needs a `claude` recent enough to offer it. See
+  [Discord](https://github.com/uHappyLogic/gurita/blob/main/gurita-vscode/USAGE.md#discord) in
+  USAGE.md.
 
 ## Installing
 

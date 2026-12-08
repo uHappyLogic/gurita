@@ -54,6 +54,17 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   are tested against a stub of the `vscode`
   module,
   and the page script against a small stand-in for the DOM. Nothing runs inside an editor.
+  The Discord bridge is tested against scripted fakes of Discord's transport inside the test
+  process, with no server built: its Gateway client takes its socket factory and its request
+  layer its request function as parameters, the global `WebSocket` and `fetch` by default, and
+  each test passes fakes instead. A fake socket delivers the Gateway messages the test scripts
+  and records what the client sends, and a fake request function returns the HTTP replies the
+  test scripts, while `node:test`'s mock timers drive the heartbeat interval and `retry_after`,
+  so a withheld heartbeat ACK, Reconnect, Invalid Session and Resume, a 429, and a 403 or 404
+  are covered without waiting. The modules built on the two, the setup, the channels and their
+  messages, the question cards, the clicks, and the run reports among them, are tested through
+  the same fakes. No test opens a network connection, and none makes a live pass against
+  Discord.
 - `npm run package` runs `vsce package`, which first runs the `vscode:prepublish` script: the
   compile, then `scripts/bundle.js`, the extension's own build step, which copies
   `core/tools/missions.py`, the extension's shipped recipe file, `gurita-vscode/shipped_recipes.md`,
@@ -72,6 +83,15 @@ repository's ordinary pytest runs, run from the repository root:
 ```
 uv run pytest gurita-vscode/runner_tests
 ```
+
+They run the runner in process or in a fresh interpreter, stub the functions that would start a
+model session, and start only `git`, shells, and stand-in scripts. Remote Control is stood in for the same way: the
+tests of `--remote-control` put a stand-in `claude` first on `PATH` that records the arguments it
+was started with and runs, by `/bin/sh`, the hook commands its `--settings` JSON registers, with
+`CLAUDE_CODE_BRIDGE_SESSION_ID` set as a Remote Control session's hooks hold it, and the tests of
+ending a session on request run a whole chain on a pseudo-terminal of its own and end a stand-in
+interactive line's process group. No session is
+opened for Remote Control and no live pass is made against it.
 
 `node_modules/`, `out/`, `bundled/`, and `dist/` are build output, ignored by git; nothing the
 build writes is committed.
