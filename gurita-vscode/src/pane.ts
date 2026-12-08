@@ -230,7 +230,8 @@
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
-// runs, or a window is restored after a reload, and whichever comes first starts the session's live read, which, with the file system watcher over the mission documents under
+// runs, a window is restored after a reload, or, in a window whose project is connected to Discord,
+// the extension activates (`extension.ts`), and whichever comes first starts the session's live read, which, with the file system watcher over the mission documents under
 // the project root and the one over its git state, created with the first live read that succeeds, lasts until the extension
 // deactivates, released neither when a window is hidden nor when every window is closed. The
 // watchers' events are debounced so that a burst of writes causes one re-read, made whatever is
@@ -799,6 +800,11 @@ function readKept(): void {
  */
 export function startLiveRead(context: vscode.ExtensionContext): void {
   startSession(context);
+}
+
+/** Whether the session's live read has been started and not yet released. */
+export function liveReadStarted(): boolean {
+  return queue !== undefined;
 }
 
 /**

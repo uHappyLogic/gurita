@@ -686,7 +686,8 @@ or another tool, re-reads everything **Refresh** re-reads, after the same short 
 a burst of file changes into one re-read, and a mission's next step, its review-round count, and
 whether it is started no longer stay stale until you press **Refresh**. No other extension is used
 for it. The extension reads no mission and watches no file until the side-bar view
-is first shown or a Gurita command first runs; from then the read and the watch last until the
+is first shown or a Gurita command first runs, unless the project is connected to Discord (see
+Discord under The Settings window), in which case the read starts as the window opens; from then the read and the watch last until the
 extension deactivates, kept current whether a window is shown, hidden, or closed, so a window
 shown or opened again draws the latest read at once. While the live missions cannot be read,
 every open window replaces its whole page with one line saying so,
@@ -1941,6 +1942,15 @@ category and its channels and closes the connection, the bot going offline. It d
 Discord, where the category and its channels stand until you remove them, so a later **Set up
 Discord** finds them again by the category's name; the token, the server, the category's name, and
 who may act are kept.
+
+The extension activates in every window shortly after the window has started, and once set up a
+project stays connected across restarts and reloads: in a window whose project holds its token,
+its server, and the ids of an earlier setup, the extension reads the live missions and opens the
+Gateway connection as the window opens, the bot coming online without the side-bar view or the
+Settings window being shown, and the connection closes with the window. In any other window the
+extension starts nothing at startup, reading no mission and opening no connection until the
+side-bar view is first shown or a Gurita command first runs, and in a native Windows window it does
+nothing at all.
 
 Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed

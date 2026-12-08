@@ -40,7 +40,8 @@
   "activationEvents": [
     "onView:gurita.missions",
     "onWebviewPanel:gurita.mission",
-    "onWebviewPanel:gurita.settings"
+    "onWebviewPanel:gurita.settings",
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {

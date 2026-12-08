@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Activate With The Window Where Connected
-
-Add `onStartupFinished` beside the three present activation events in `package.json` and have `activate` check whether this project is connected, from the token in secret storage and the values kept outside the project: only where it is connected does it start the live read and bring up the bridge with its Gateway connection, so the bridge is up from the moment the window opens. Anywhere else the extension registers what it registers today and leaves the live read to wait for the side-bar view's first showing or a Gurita command's first run, native Windows staying inert. Verified by activation tests against the `vscode` stub pinning the live read started and the connection opened for a connected project and neither for one not connected, with `npm test` passing and `gurita-vscode/USAGE.md` following.
-
----
-
 ## Show The Connection On Mission Pages
 
 On every open mission page, draw the label `Connected to Discord` as a muted tag in the title row after **Show goal** while the project's bridge holds its Gateway connection, and where the mark stands say in words which of two down states a connected project is in: Reconnecting, the network gone or the Gateway closed and the client retrying by itself, or Refused, Discord having rejected the token or the bot's access, its line pointing to the Settings window's Discord section. Each is drawn and taken away in place at the moment the connection's events show it, not at a re-read, moving nothing else on the page and needing no icon font the page does not load, and a project never connected draws its title row as today. Verified by page and pane tests pinning the title row in each of the four states and its redraw on each connection event, with `npm test` passing and `gurita-vscode/USAGE.md` following.

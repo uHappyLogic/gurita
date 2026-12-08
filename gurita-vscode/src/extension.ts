@@ -1,8 +1,21 @@
+// The extension's activation. `package.json` activates it on its side-bar view, on either of its
+// windows restored, and on `onStartupFinished`, so it activates in every window shortly after the
+// window has started. Outside native Windows, which stays inert, activation registers the side-bar
+// view, the mission windows, the commit documents, the Settings window, and the runs in every
+// window, starting nothing, and then checks whether this project is connected to Discord, from the
+// bot's token in secret storage and the values kept in `workspaceState` (`discordStore.ts`). Only
+// where it is connected does it start the session's live read and open the bridge's Gateway
+// connection, so the bridge is up from the moment the window opens; anywhere else the live read
+// waits for the side-bar view's first showing or a Gurita command's first run, as it always has,
+// and no connection is opened. A check that cannot read the store counts as not connected.
+
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
+import { openBridge } from './discordBridge';
+import { connected, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
-import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice } from './pane';
+import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -18,8 +31,36 @@ function onNativeWindows(): boolean {
   return process.platform === 'win32' && !vscode.env.remoteName;
 }
 
+/** The last activation's check of the Discord connection, settled with whether it brought the bridge up. */
+let connecting: Promise<boolean> = Promise.resolve(false);
+
+/** The last activation's check of the Discord connection: true once it started the live read and opened the bridge. */
+export function connectionAtActivation(): Promise<boolean> {
+  return connecting;
+}
+
+/**
+ * Starts the session's live read and opens the bridge's Gateway connection when this project is
+ * connected to Discord, telling whether it did; a store that cannot be read counts as not connected.
+ */
+async function bringUpWhereConnected(context: vscode.ExtensionContext): Promise<boolean> {
+  let token: string | undefined;
+  try {
+    token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
+  } catch {
+    return false;
+  }
+  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
+    return false;
+  }
+  startLiveRead(context);
+  openBridge(token);
+  return true;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   if (onNativeWindows()) {
+    connecting = Promise.resolve(false);
     void vscode.window.showErrorMessage(NATIVE_WINDOWS_MESSAGE);
     return;
   }
@@ -43,6 +84,7 @@ export function activate(context: vscode.ExtensionContext): void {
     history: gitRunHistory,
     notice: runEndNotice(context),
   });
+  connecting = bringUpWhereConnected(context);
 }
 
 export function deactivate(): void {}
