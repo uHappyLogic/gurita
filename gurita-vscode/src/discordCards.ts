@@ -6,8 +6,8 @@
 //   change (`missionWaits` in `missionRows.ts`, the stopped run left aside), each open question
 //   holding no card is posted as one into the review round's thread: the thread of the Additional
 //   review round where the mission's review commits number two or more, else the First review
-//   round's, and where that thread was never made, as for a mission set up after its review, the
-//   thread of the stage it stands at (`discordStages.ts`). Questions are posted in the document's
+//   round's, and where no run of that round made its thread, as for a mission set up after its
+//   review, the mission's channel itself (`discordStages.ts`). Questions are posted in the document's
 //   order, and a question is posted once: its card stays where it was posted.
 // - **What a card shows.** Its content names the question by its Short Title and holds its text;
 //   its one embed's description lists the alternatives, the recommended one first with the pick's
@@ -58,7 +58,7 @@
 // **The mention when the recommendations come to stand.** On the keeping that first finds the
 // mission's recommendations standing to be approved after it found them not standing, whoever's run
 // raised them, from Discord or at the machine, one message is posted into the review round's thread,
-// beneath the cards, mentioning every user on the list of who may act once and saying the mission
+// or the channel where the cards stand there, beneath the cards, mentioning every user on the list of who may act once and saying the mission
 // waits on them to approve the picks (`keepPicksMention`). A keeping that finds them still standing
 // posts nothing, and so does the first keeping this window makes of the mission, which cannot tell
 // whether they just came to stand. What this window knows of each mission is held in memory alone
@@ -379,7 +379,7 @@ export interface CardInput {
   questions: readonly Question[] | undefined;
   /** Whether the mission's recommendations stand to be approved, which posts a card for each question holding none. */
   picksStand: boolean;
-  /** The thread a new card is posted into, undefined while none stands. */
+  /** The thread, or the mission's channel where no thread of the review round stands, a new card is posted into, undefined while neither stands. */
   threadId: string | undefined;
   /** What this window last drew of each card, by the question's Short Title, updated by the keeping. */
   drawn: Map<string, string>;
@@ -531,7 +531,7 @@ export interface PicksMentionInput {
   path: string;
   /** Whether the mission's recommendations stand to be approved. */
   picksStand: boolean;
-  /** The review round's thread the cards are posted into, undefined while none stands. */
+  /** The review round's thread, or the mission's channel, the cards are posted into, undefined while neither stands. */
   threadId: string | undefined;
   /** What this window knows of each mission, by its path, updated by the keeping. */
   seen: Map<string, PicksMention>;

@@ -15,7 +15,8 @@
 //   (`missionRow` in `missionRows.ts`): the title, set in bold, the path, the directory it holds,
 //   the next step, the counts of open questions and remaining tasks, and whether a run is going,
 //   each written so Discord's Markdown shows it as written, and beneath them a line linking the
-//   thread of the stage the mission stands at, once that thread stands (`discordStages.ts`). It
+//   thread of the stage last run, or until that stage has one, the last made, once a thread stands
+//   (`stageLink` in `discordStages.ts`). It
 //   carries the buttons of the page's actions taking no typed value (`discordActions.ts`), given
 //   with the mission's face. It is redrawn on every re-read, an edit sent only where its text or
 //   its buttons changed since this window last drew it. The stage's threads and timeline lines are kept between the two: after the status
@@ -24,7 +25,7 @@
 //   status message then edited to link the thread just made.
 // - The question cards (`discordCards.ts`) are kept last, once the stage's threads stand: a card
 //   for each open question once the mission's recommendations stand, posted into the review round's
-//   thread, each redrawn from the read, with the buttons given with the mission's face, and edited
+//   thread, or into the mission's channel where no run of that round made one, each redrawn from the read, with the buttons given with the mission's face, and edited
 //   down once its question is gone; beneath them, on the keeping that finds the recommendations come
 //   to stand, one message mentioning every user on the list of who may act (`keepPicksMention`).
 // - A mission whose channel is kept but which the live read no longer lists, having left it without
@@ -42,8 +43,8 @@
 // by the same keeping (`MissionChannelKeeper` in `discordChannels.ts`), its messages, stage line,
 // and thread posted anew into it; a mission no longer live has its gone channel forgotten alone. A
 // thread found gone (`GoneMarks` in `discordStages.ts`) is forgotten with the cards posted into it
-// (`forgetThread`) and the mission kept once more at once, so the thread of the stage it stands at is
-// made again, the cards posted anew into it, and the status message relinked. Any other refused
+// (`forgetThread`) and the mission kept once more at once, so the thread of the stage of a run going
+// is made again, the cards posted anew into it or into the channel, and the status message relinked. Any other refused
 // request is answered as a refusal for its mission and the next re-read draws it again. Every post and edit
 // allows no mention, so nothing in a goal or a title notifies anyone, and every post is silent
 // (`silentBody` in `discordRest.ts`), the mention beneath the cards alone notifying. Each posted message's id is
@@ -57,9 +58,10 @@ import type { MissionDocuments } from './documents';
 import type { LiveMission } from './live';
 import { missionRow, missionWaits } from './missionRows';
 import type { DiscordRest } from './discordRest';
-import { type GoneMarks, keepMissionStage, stageLinkLine } from './discordStages';
+import { type GoneMarks, type StageRun, keepMissionStage, stageLinkLine } from './discordStages';
 import { MissionMessages, forgetMissionChannel, forgetThread, missionMessages, missionStages, rememberMissionMessages, storedBridgeState } from './discordStore';
 import type { Question } from './questions';
+import type { RunOutcome } from './lastRun';
 import type { MissionWorkflow, WorkflowStep } from './workflow';
 
 /** The most characters Discord takes in one message's content. */
@@ -84,6 +86,8 @@ export interface MissionFace {
   goal?: string;
   status: string;
   step?: WorkflowStep;
+  /** The mission's run as its stage threads read it (`StageRun`), no run going where left out. */
+  run?: StageRun;
   questions?: readonly Question[];
   picksStand?: boolean;
   /** The review round that raised the picks: the additional one where the review commits number two or more, else the first. */
@@ -105,12 +109,16 @@ export interface ReadMission {
 /**
  * The face the bridge draws for the live mission `read`, its run going or stopped as `run` says:
  * its status message from its side-bar row's hover text, its goal while `requirements.md` reads, the
- * step its workflow draws, its open questions while `open_questions.xml` reads, whether its
+ * step its workflow draws, its run as its stage threads read it, the step the run going declares and
+ * how its last run ended among it, its open questions while `open_questions.xml` reads, whether its
  * recommendations stand to be approved as its row reads that state (`missionWaits`, a stopped run
  * left aside), and the review round that raised them, the additional one where its review commits
  * number two or more, else the first.
  */
-export function missionFace(read: ReadMission, run: { running: boolean; stopped: boolean }): MissionFace {
+export function missionFace(
+  read: ReadMission,
+  run: { running: boolean; stopped: boolean; stage?: WorkflowStep; last?: RunOutcome },
+): MissionFace {
   const { mission, documents, workflow, stops } = read;
   const facts = { running: run.running, changed: (stops?.changes?.length ?? 0) > 0 };
   const row = missionRow(mission, documents, workflow, { ...facts, stopped: run.stopped });
@@ -120,13 +128,18 @@ export function missionFace(read: ReadMission, run: { running: boolean; stopped:
     ...(goal === undefined ? {} : { goal }),
     status: statusText(row.tooltip),
     ...(workflow.step === undefined ? {} : { step: workflow.step }),
+    run: {
+      going: run.running,
+      ...(run.running && run.stage !== undefined ? { stage: run.stage } : {}),
+      ...(run.last === undefined ? {} : { last: run.last }),
+    },
     ...(documents.questions.state === 'read' ? { questions: documents.questions.questions } : {}),
     picksStand: missionWaits(documents, workflow, facts),
     reviewStep: workflow.additionalRounds === undefined ? 'first-review' : 'additional-review',
   };
 }
 
-/** The status message's content: `status`, and beneath it the line linking the current stage's thread while one stands. */
+/** The status message's content: `status`, and beneath it the line linking the thread `threadId` while one stands (`stageLink`). */
 export function statusWithStage(status: string, threadId: string | undefined): string {
   return threadId === undefined ? status : `${status}\n${stageLinkLine(threadId)}`;
 }
@@ -202,6 +215,8 @@ export interface MessagesInput {
   only?: ReadonlySet<string>;
   /** Where the keeping lists each live mission whose channel it found gone and forgot, to be made again. */
   gone?: string[];
+  /** Told the moment a thread's rename the window held no room for can be sent (`StageInput.due`). */
+  renameDue?: (at: number) => void;
 }
 
 /** A message's body: its content, and no mention allowed. */
@@ -316,8 +331,8 @@ async function keepGoal(
 
 /**
  * Keeps one mission's messages in the channel `channelId`: its goal where `goal` is given, and its
- * status message drawn as `status`; for a live mission, `stage` given, its stage's threads and lines
- * too, the status message linking the current stage's thread. Answers with what it found gone,
+ * status message drawn as `status`; for a live mission, `run` given, its stage's threads and lines
+ * too, the status message linking the thread `stageLink` gives. Answers with what it found gone,
  * stopping at once where that is the channel.
  */
 async function keepMission(
@@ -327,7 +342,7 @@ async function keepMission(
   goal: string | undefined,
   status: Record<string, unknown>,
   refused: Refused,
-  stage?: { step: WorkflowStep | undefined },
+  run?: StageRun,
   face?: MissionFace,
 ): Promise<GoneMarks> {
   const gone: GoneMarks = { threads: new Set() };
@@ -348,9 +363,12 @@ async function keepMission(
     }
   }
   const keepStage = (): Promise<string | undefined> =>
-    keepMissionStage({ rest: input.rest, workspaceState: input.workspaceState, path, channelId, step: stage?.step, gone }, refused);
+    keepMissionStage(
+      { rest: input.rest, workspaceState: input.workspaceState, path, channelId, run: run ?? { going: false }, gone, ...(input.renameDue === undefined ? {} : { due: input.renameDue }) },
+      refused,
+    );
   const keepStatus = async (threadId: string | undefined, atSetup: boolean): Promise<void> => {
-    const content = stage === undefined ? (status.content as string) : statusWithStage(status.content as string, threadId);
+    const content = run === undefined ? (status.content as string) : statusWithStage(status.content as string, threadId);
     const shown = JSON.stringify([content, status.components ?? null]);
     if (kept.status === undefined || atSetup || drawn.status !== shown) {
       const outcome = await keepMessage(input.rest, channelId, kept.status, { ...status, content }, atSetup, `the status message of the mission ${path}`, refused);
@@ -368,7 +386,7 @@ async function keepMission(
     }
   };
   let stageThread: string | undefined;
-  if (stage === undefined) {
+  if (run === undefined) {
     await keepStatus(undefined, input.atSetup);
   } else if (kept.status !== undefined) {
     stageThread = await keepStage();
@@ -391,7 +409,7 @@ async function keepMission(
     const threads = missionStages(storedBridgeState(input.workspaceState), path).threads;
     const cards = drawn.cards ?? new Map<string, string>();
     drawn.cards = cards;
-    const threadId = (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? stageThread;
+    const threadId = (face.reviewStep === undefined ? undefined : threads[face.reviewStep]) ?? channelId;
     await keepQuestionCards(
       {
         rest: input.rest,
@@ -413,6 +431,10 @@ async function keepMission(
         refused,
       );
     }
+    if (gone.threads.delete(channelId)) {
+      gone.channel = true;
+      return gone;
+    }
   }
   input.drawn.set(path, drawn);
   return gone;
@@ -421,7 +443,7 @@ async function keepMission(
 /**
  * Repairs what one mission's keeping found gone, `gone`: each thread found gone forgotten with its
  * cards and, where the channel stands, the mission kept once more through `again`, the repair
- * view's, which makes the thread of the stage it stands at again; a channel found gone forgotten with
+ * view's, which makes again the thread of the stage of a run going; a channel found gone forgotten with
  * every id kept in it. Answers whether the channel was found gone.
  */
 async function repairMission(input: MessagesInput, path: string, gone: GoneMarks, again: () => Promise<GoneMarks>): Promise<boolean> {
@@ -467,9 +489,10 @@ export async function keepMissionMessages(input: MessagesInput): Promise<Channel
     const refused: Refused = [];
     const components = face.components === undefined ? {} : { components: face.components };
     const body = messageBody(face.status, components);
-    const gone = await keepMission(input, face.path, channelId, face.goal, body, refused, { step: face.step }, face);
+    const run = face.run ?? { going: false };
+    const gone = await keepMission(input, face.path, channelId, face.goal, body, refused, run, face);
     const repair = { ...input, rest: input.rest.forRepair() };
-    if (await repairMission(input, face.path, gone, () => keepMission(repair, face.path, channelId, face.goal, body, refused, { step: face.step }, face))) {
+    if (await repairMission(input, face.path, gone, () => keepMission(repair, face.path, channelId, face.goal, body, refused, run, face))) {
       input.gone?.push(face.path);
     }
     refusals.push(...refused.map((text) => ({ mission: face.path, text })));

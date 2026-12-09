@@ -82,9 +82,9 @@ class FakeDiscord {
     return this.sent.filter((each) => each.method !== 'GET');
   }
 
-  /** The thread of the stage named `name`, its name that stage's after its number. */
+  /** The thread of the stage named `name`, its name that stage's between its number and its mark. */
   thread(name: string): Thread {
-    const found = [...this.threads.values()].find((each) => each.name.replace(/^\d+\. /, '') === name);
+    const found = [...this.threads.values()].find((each) => each.name.replace(/^\d+\. /, '').replace(/ \S+$/u, '') === name);
     assert.ok(found !== undefined, `a thread of the stage ${name} stands`);
     return found;
   }
@@ -183,6 +183,12 @@ class FakeDiscord {
     if (match && method === 'PUT') {
       return [204, undefined];
     }
+    match = /^\/channels\/(\d+)$/.exec(route);
+    const renamed = match === null ? undefined : this.threads.get(match[1]);
+    if (renamed !== undefined && method === 'PATCH') {
+      renamed.name = body.name;
+      return [200, { id: renamed.id, type: 11, name: renamed.name }];
+    }
     return [404, { message: 'Unknown Channel', code: 10003 }];
   }
 }
@@ -220,9 +226,14 @@ function question(id: string, ids: string[], pick?: string): Question {
   };
 }
 
-/** What the read holds at one re-read: the step the mission stands at, its questions, and whether its picks stand. */
+/**
+ * What the read holds at one re-read: the step of the run going, which makes its stage's thread, or,
+ * `idle` set, the step the mission stands at with no run going, its questions, and whether its picks
+ * stand.
+ */
 interface Reading {
   step: WorkflowStep;
+  idle?: true;
   questions?: Question[];
   picksStand: boolean;
   reviewStep?: WorkflowStep;
@@ -236,6 +247,7 @@ function face(reading: Reading): MissionFace {
     goal: 'Build the Discord bridge.',
     status: `**${BRIDGE.title}**`,
     step: reading.step,
+    run: reading.idle === true ? { going: false, last: 'finished' } : { going: true, stage: reading.step },
     ...(reading.questions === undefined ? {} : { questions: reading.questions }),
     picksStand: reading.picksStand,
     reviewStep: reading.reviewStep ?? 'first-review',
@@ -250,6 +262,8 @@ interface World {
   read(reading: Reading, atSetup?: boolean): Promise<{ mission: string; text: string }[]>;
   /** The card kept for the question `title`, as it stands in Discord. */
   card(title: string): Message;
+  /** The id of the mission's channel. */
+  channel(): string;
 }
 
 async function world(actingUsers: string[] = []): Promise<World> {
@@ -266,6 +280,7 @@ async function world(actingUsers: string[] = []): Promise<World> {
       assert.ok(kept !== undefined, `a card is kept for ${title}`);
       return discord.message(kept.channel, kept.message);
     },
+    channel: () => storedBridgeState(workspaceState).missionChannels[BRIDGE.path],
   };
 }
 
@@ -410,10 +425,13 @@ test("a window's first keeping finding the recommendations standing mentions no 
   // A window opened, or a project set up, with the picks already standing.
   const opened = await world(USERS);
   const picked = [question(LISTING, ['Full card', 'Listing only'], 'Listing only')];
-  await opened.read({ step: 'derive', questions: picked, picksStand: true }, true);
-  await opened.read({ step: 'derive', questions: picked, picksStand: true });
-  const review = opened.discord.thread('Derive tasks');
-  assert.deepStrictEqual(opened.discord.in(review.id).map((each) => each.content), [cardContent(picked[0])], 'the card alone: whether they just came to stand cannot be told');
+  await opened.read({ step: 'derive', idle: true, questions: picked, picksStand: true }, true);
+  await opened.read({ step: 'derive', idle: true, questions: picked, picksStand: true });
+  assert.deepStrictEqual(
+    opened.discord.in(opened.channel()).slice(2).map((each) => each.content),
+    [cardContent(picked[0])],
+    'the card alone, in the channel, no run having made the review round’s thread: whether they just came to stand cannot be told',
+  );
 
   // No user listed: the cards alone.
   const nobody = await world([]);
@@ -423,9 +441,9 @@ test("a window's first keeping finding the recommendations standing mentions no 
 
   // A refused mention is told and tried again at the next keeping, posted once.
   const refused = await world(USERS);
-  await refused.read({ step: 'derive', questions: picked, picksStand: true });
-  await refused.read({ step: 'derive', questions: picked, picksStand: false });
-  const thread = refused.discord.thread('Derive tasks');
+  await refused.read({ step: 'first-review', questions: picked, picksStand: true });
+  await refused.read({ step: 'derive', idle: true, questions: picked, picksStand: false });
+  const thread = refused.discord.thread('First review round');
   refused.discord.refuse(`POST /channels/${thread.id}/messages`);
   const told = await refused.read({ step: 'derive', questions: picked, picksStand: true });
   assert.strictEqual(told.length, 1, 'the refusal is told');
@@ -514,14 +532,20 @@ test('a question coming back into the read has its closed card drawn whole again
   assert.strictEqual(missionCards(storedBridgeState(at.workspaceState), BRIDGE.path)[LISTING].closed, undefined);
 });
 
-test("a mission set up after its review, its review round's thread never made, has its cards posted into the thread of the stage it stands at", async () => {
+test("a mission set up after its review, its review round's thread never made by a run, has its cards posted into its channel, and they stay there once a thread is made", async () => {
   const at = await world();
   const asked = [question(LISTING, ['Full card', 'Listing only'], 'Listing only')];
-  await at.read({ step: 'derive', questions: asked, picksStand: true, reviewStep: 'additional-review' }, true);
-  assert.deepStrictEqual(
-    at.discord.in(at.discord.thread('Derive tasks').id).map((each) => each.content),
-    [cardContent(asked[0])],
-  );
+  await at.read({ step: 'derive', idle: true, questions: asked, picksStand: true, reviewStep: 'additional-review' }, true);
+  assert.deepStrictEqual(at.discord.threads.size, 0, 'no thread while no run goes');
+  const channel = at.channel();
+  assert.deepStrictEqual(at.discord.in(channel).slice(2).map((each) => each.content), [cardContent(asked[0])], 'beneath the goal and the status message');
+  assert.strictEqual(missionCards(storedBridgeState(at.workspaceState), BRIDGE.path)[LISTING].channel, channel);
+
+  await at.read({ step: 'derive', questions: asked, picksStand: false });
+  at.discord.thread('Derive tasks');
+  await at.read({ step: 'derive', idle: true, questions: asked, picksStand: true, reviewStep: 'additional-review' });
+  assert.strictEqual(at.card(LISTING).content, cardContent(asked[0]));
+  assert.strictEqual(missionCards(storedBridgeState(at.workspaceState), BRIDGE.path)[LISTING].channel, channel, 'the card stays where it was posted');
 });
 
 test('while the picks do not stand no card is posted, a card standing is still redrawn, and an unread document leaves every card as it stands', async () => {
@@ -630,10 +654,21 @@ test("the face a mission is drawn with holds its open questions, says its picks 
     goal: 'Build the Discord bridge.',
     status: statusText(missionRow(BRIDGE, documents(asked), derive, { running: false, stopped: false, changed: false }).tooltip),
     step: 'derive',
+    run: { going: false },
     questions: asked,
     picksStand: true,
     reviewStep: 'first-review',
   });
+  assert.deepStrictEqual(
+    missionFace({ mission: BRIDGE, documents: documents(asked), workflow: derive }, { running: true, stopped: false, stage: 'derive', last: 'stopped' }).run,
+    { going: true, stage: 'derive', last: 'stopped' },
+    'the run as its stage threads read it: going, the step its recipe declares, and how the last run ended',
+  );
+  assert.deepStrictEqual(
+    missionFace({ mission: BRIDGE, documents: documents(asked), workflow: derive }, { running: false, stopped: false, stage: 'derive', last: 'finished' }).run,
+    { going: false, last: 'finished' },
+    'no stage while no run goes',
+  );
   assert.strictEqual(missionFace({ mission: BRIDGE, documents: documents(asked), workflow: { ...derive, additionalRounds: 2 } }, idle).reviewStep, 'additional-review');
   assert.strictEqual(missionFace({ mission: BRIDGE, documents: documents(asked), workflow: derive }, { running: true, stopped: false }).picksStand, false, 'not while a run goes');
   assert.strictEqual(missionFace({ mission: BRIDGE, documents: documents(asked), workflow: derive, stops: { changes: [' M open_questions.xml'] } }, idle).picksStand, false, 'not while a file holds a change');

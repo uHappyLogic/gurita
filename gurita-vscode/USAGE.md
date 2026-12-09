@@ -2016,40 +2016,62 @@ beneath:
 - **The status message** carries the mission's facts as its row's hover text in the side-bar view
   spells them out: its title in bold, its path, the directory it holds, the next step, the number
   of open questions and of remaining tasks, and whether a run is going, and beneath them `Current
-  stage:` linking the thread of the stage the mission stands at. It carries the buttons of the
+  stage:` linking the thread of the stage last run, or, until that stage has its thread, the last
+  thread made, once a thread stands. It carries the buttons of the
   page's actions that take no typed value, described below. It is edited in place on every re-read,
   at every run's start and end, and whenever a pause is requested or withdrawn, a request being sent
   only where what it shows, its text or its buttons, changed.
 
-Each stage of a mission has a thread in its channel, one for each of **First review round**,
-**Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**, named by its number
-and the step's full name, such as `1. First review round` and `2. Derive tasks`. The number counts
-from 1 in the order the mission's threads were made, so Discord, which lists threads by name, lists
-them in that order; a mission set up at **Execute tasks** has its first thread named `1. Execute
-tasks`. The stage
-is the step the mission's workflow diagram fills, so while a run goes it is the step its recipe's
-`Stage:` line declares, exactly as the page and the row show it, and a step that could not be chosen
-moves nothing. A thread is made when the mission first reaches its stage, never ahead of it, so a
-channel holds as many threads as its mission has seen stages, and **Set up Discord** makes for a
-mission only the thread of the stage it stands at, the stages it has passed getting none afterwards.
-Beneath the two pinned messages the channel's timeline holds one line each time the mission moves
-to another stage, the first saying which stage it stands at when its channel is made:
+Each stage of a mission gets a thread in its channel once work in it begins, one for each of **First
+review round**, **Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**,
+named by its number, the step's full name, and a status mark, such as `1. First review round ✅` and
+`2. Derive tasks ⏳`. The number counts from 1 in the order the mission's threads were made, so
+Discord, which lists threads by name, lists them in that order; a mission set up while it stands at
+**Execute tasks** has its first thread named `1. Execute tasks ⏳` once its task run starts. A
+thread is made only when a run whose recipe declares that stage by its `Stage:` line starts, from
+the page or from Discord, never because the mission merely stands at the stage, so a thread shows
+work that began, and a channel holds as many threads as its mission has had stages run. **Set up
+Discord** makes no thread for a mission with no run going, and the thread of the stage of a run that
+goes. A run declaring no step, such as **Ask in mission context** or the Auto-assign step of **Derive
+and complete tasks**, makes none. Until a stage has its thread, the status message links the last
+stage that has one, and whatever would be posted into the missing thread goes to the mission's
+channel instead.
 
-- **A stage reached for the first time** has its line, `Moved to Derive tasks.`, start the thread,
+The mark after the stage's name says how its run stands:
+
+- **`⏳` in progress** while a run of the stage goes, from the thread's making on, and again when a
+  later run of the same stage starts.
+- **`✅` done** once that run ended finished. **Derive and complete tasks** marks **Derive tasks**
+  done as it passes on from its chain, which it does only once its chain finished, and makes the
+  **Execute tasks** thread as its task run starts.
+- **`⛔` stopped** where the run stopped, the stopped task run's included, and where the run was lost
+  with the VS Code window that started it, at the next window's first re-read.
+
+Discord lets a thread's name change only twice in ten minutes, so the extension keeps the time of
+each rename and sends none past that: a mark changed while two renames already stand in the last
+ten minutes is sent by a re-read the extension sets for the moment the window opens again, carrying
+the mark the thread is to carry then, so a run that starts and ends within those minutes leaves its
+thread renamed once, to how it ended. Making a thread is not a rename.
+
+Beneath the two pinned messages the channel's timeline holds one line each time a run starts in
+another stage than the one the timeline last named, the first saying which stage the mission's
+first run stands at:
+
+- **A stage run for the first time** has its line, `Moved to Derive tasks.`, start the thread,
   which hangs beneath it.
-- **A stage the mission steps back into**, as from execution back into a review round, has its line,
-  `Moved back to Additional review round:`, link the thread it already has, and no thread is made.
+- **A stage run again after another**, as a review round after execution, has its line, `Moved back
+  to Additional review round:`, link the thread it already has, and no thread is made.
 - **Every further review round** shares the **Additional review round** thread, each entry into that
   stage opening a round there with a line of its own, `Round 2 of the additional review opens
   here.`, numbered in the order the thread saw them.
 
-The extension never closes, archives, or reopens a thread: Discord archives one nobody has written
-in for a week and opens it again by itself when a message is posted into it, so the thread of a
-stage the mission has passed fades from the channel and comes back when the mission returns to it.
-Threads made before they were numbered, named by the step alone, are given their numbers at the
-next re-read, in the order they were made, and renamed to them once; an archived one is reopened
-for its rename and archived again at once, so it stands as it was. A refused rename is told as any
-refusal is and tried again at the next re-read.
+The extension never closes or archives a thread: Discord archives one nobody has written in for a
+week and opens it again by itself when a message is posted into it, so the thread of a stage the
+mission has passed fades from the channel and comes back when the mission returns to it. A rename
+of an archived thread reopens it and archives it again at once, so it stands as it was. Threads
+made before they were numbered, named by the step alone, are given their numbers at the next
+re-read, in the order they were made, and renamed to them once, carrying no mark until their
+stage's next run. A refused rename is told as any refusal is and tried again at the next re-read.
 A refused line, thread, or round is told as any refusal is and tried again at the next re-read,
 nothing posted twice: a thread is started from the line already posted for it, and a line deleted
 before its thread could start is posted anew at once. A thread deleted in Discord is made again by
@@ -2058,9 +2080,10 @@ itself (see What Discord answers is gone below).
 Once a mission's recommendations stand to be approved, the state its row shows as waiting on you
 with every open question carrying a pick, each open question is posted as a card of its own into
 the thread of the review round that raised the picks: **Additional review round** once the mission
-has two review commits or more, **First review round** before that, and where that thread was never
-made, as for a mission set up after its review, the thread of the stage it stands at. The cards are
-posted in the order of `open_questions.xml`, each question once, and stay where they were posted:
+has two review commits or more, **First review round** before that, and where no run of that round
+made its thread, as for a mission set up after its review, the mission's channel itself, beneath its
+two pinned messages. The cards are posted in the order of `open_questions.xml`, each question once,
+and stay where they were posted, a thread made later included:
 
 - **A card shows the listing.** It opens with **Open question:** and the question's Short Title,
   then the question; beneath it, in an embed, the recommended alternative first, marked
@@ -2102,7 +2125,8 @@ posted anew in its thread at the next re-read.
 
 When the recommendations come to stand, every open question carrying a pick and no run of the
 mission going, the mission waits on you to approve them, and the re-read that first finds them so,
-after one that did not, posts one message into the review round's thread beneath the cards:
+after one that did not, posts one message beneath the cards, in the review round's thread or the
+channel where they stand:
 `<@…> The recommendations stand to be approved: every open question carries a pick, and the mission
 waits on you.`, mentioning every user under **Who may act** once, whoever started the run that
 raised them and whether it was started from Discord or at the machine. A re-read finding them still
@@ -2200,10 +2224,10 @@ runner is handed then (see The progress file under The runner):
 - **Where it reports.** An answer or a discussion fired from a question's card, from Discord or from
   the page, reports beneath that card, in the card's thread, each of its messages a reply to the
   card, while the card stands open. Any other chain whose recipe declares a step by its `Stage:`
-  line reports in that step's thread, made first where the mission had not reached the step; a
+  line reports in that step's thread, made as it starts where no run of the step made one before; a
   mission-wide action, such as **Ask in mission context** or **New task**, declaring none, reports
-  in the thread of the stage the mission stands at. Where no such thread stands, it reports in the
-  mission's channel itself.
+  in the thread the status message links. Where no such thread stands, it reports in the mission's
+  channel itself.
 - **One message as it starts.** It names the action and its variant as the page's status area
   headline does, with the start as Discord's relative timestamp, which every client draws live,
   such as `Running **Review requirements** (opus) · started 12 minutes ago`. The message is edited
@@ -2425,15 +2449,16 @@ and no click, and draws into it what it held, the category alone excepted:
   place with what it is to show, pinned again where it was pinned, and edited under its new id from
   then on.
 - **A thread.** A stage's thread deleted in Discord, found when a card, a round's line, a mention,
-  a report, or a rename is sent into it, is made again at once for the stage the mission stands at,
+  a report, or a rename is sent into it, is made again at once while a run of its stage goes,
   started from a new line in the channel's timeline naming that stage, the status message linking
-  it and the cards posted anew into it; a report going on goes on there. The thread made again
-  carries the number of the one it replaces, so it sorts where that one stood, and a stage the
-  mission has passed gets its thread again, with that number, when the mission returns to it.
+  it and the cards posted anew into it; a report going on goes on there. With no run of its stage
+  going it is made again by that stage's next run, the status message linking the last thread made
+  meanwhile and its cards posted anew into the channel. The thread made again carries the number of
+  the one it replaces, so it sorts where that one stood.
 - **A mission's channel.** A live mission's channel deleted in Discord, found when its messages or
   a report are posted into it, is made again in the category, with the mission's name, topic, and
-  the category's permission overwrites read afresh, and its goal, status message, stage line, and
-  thread posted anew; a mission no longer live has its deleted channel forgotten, and gets a new one
+  the category's permission overwrites read afresh, and its goal and status message posted anew, and
+  the stage line and thread of a run going; a mission no longer live has its deleted channel forgotten, and gets a new one
   when it returns.
 - **A standing channel.** `new-mission` or `finished-missions` deleted in Discord is made again in
   the category with the category's overwrites, and what was being posted is posted into it.

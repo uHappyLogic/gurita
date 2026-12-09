@@ -135,11 +135,21 @@ function chain(about: Partial<ReportedRun> = {}): ReportedRun {
   return { mission: MISSION, title: 'Alpha', recipe: 'Derive tasks', variant: 'Opus deep', started: STARTED, stage: 'derive', ...about };
 }
 
-test('a chain reports beneath the card it was fired from while that card is open, else in the thread of the step its recipe declares, else, declaring none, in the thread of the stage the mission stands at, else in its channel', () => {
+test('a chain reports beneath the card it was fired from while that card is open, else in the thread of the step its recipe declares, else, declaring none, in the thread the status message links, else in its channel', () => {
   assert.deepStrictEqual(reportPlace(state(), { mission: MISSION, question: 'Data file format' }), { channel: CARD_THREAD, reply: CARD }, 'an answer fired from an open card');
   assert.deepStrictEqual(reportPlace(state(), { mission: MISSION, question: 'Naming' }), { channel: FIRST_REVIEW }, "a closed card's question reports as a mission-wide action");
   assert.deepStrictEqual(reportPlace(state(), { mission: MISSION, stage: 'derive' }), { channel: DERIVE }, 'a recipe declaring a step');
-  assert.deepStrictEqual(reportPlace(state(), { mission: MISSION }), { channel: FIRST_REVIEW }, 'a mission-wide action, in the thread of the stage the mission stands at');
+  assert.deepStrictEqual(reportPlace(state(), { mission: MISSION }), { channel: FIRST_REVIEW }, 'a mission-wide action, in the thread of the stage last run');
+  const unstarted = bridgeState();
+  unstarted.missionStages = {
+    [MISSION]: { stage: 'execute', threads: { 'first-review': FIRST_REVIEW, derive: DERIVE }, numbers: { 'first-review': 1, derive: 2 }, opening: '7700000000000000009' },
+  };
+  assert.deepStrictEqual(
+    reportPlace(readBridgeState(unstarted), { mission: MISSION }),
+    { channel: DERIVE },
+    'until the stage last run has its thread, a mission-wide action reports in the last made, the thread the status message links',
+  );
+  assert.deepStrictEqual(reportPlace(readBridgeState(unstarted), { mission: MISSION, stage: 'execute' }), { channel: CHANNEL }, 'what its missing thread would hold goes to the channel');
   assert.deepStrictEqual(reportPlace(state(), { mission: MISSION, stage: 'finish' }), { channel: CHANNEL }, 'a step whose thread does not stand yet, in the channel');
   assert.deepStrictEqual(reportPlace(state(), { mission: 'pkg/mission_other/' }), undefined, 'a mission with no channel kept reports nowhere');
   assert.deepStrictEqual(reportPlace(state(), { mission: MISSION, question: '__proto__' }), { channel: FIRST_REVIEW });

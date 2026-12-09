@@ -6,9 +6,10 @@
 // pinned in each (`discordMessages.ts`), drawn from the same read: the goal from the mission's
 // `requirements.md` as the read holds it, and the status message from the mission's side-bar row
 // (`missionRow` in `missionRows.ts`, given the run facts the tree gives it), so it says whether a
-// run is going exactly as the row's hover text does, and the threads of the stages it has reached
-// (`discordStages.ts`), its stage being the step the read draws, the running recipe's while a run
-// goes, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
+// run is going exactly as the row's hover text does, and the threads of the stages its runs were
+// started for (`discordStages.ts`), each made as a run whose recipe declares its stage starts
+// (`runningStage` in `runs.ts`) and marked by how that run ended (`lastRunReports`), a rename
+// Discord's window held no room for sent by a keeping set for the moment it opens, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
 // once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`), the
 // status message's buttons (`discordActions.ts`), drawn from what the mission's page lists
 // (`statusActions` in `pane.ts`), and each card's buttons (`cardButtons` in `discordCards.ts`), drawn
@@ -107,11 +108,43 @@ import {
   startPageAction,
   statusActions,
 } from './pane';
-import { type NoMissionEnd, type NoMissionRun, type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
+import {
+  type NoMissionEnd,
+  type NoMissionRun,
+  type RunReporting,
+  endableSessions,
+  lastRunReports,
+  requestEndSession,
+  runningMissions,
+  runningStage,
+  stoppedMissions,
+} from './runs';
 import { DISCORD_SECTION, openSettings } from './settingsWindow';
 
 /** The one keeper of the window's mission channels. */
 const keeper = new MissionChannelKeeper();
+
+/** The keeping set for the moment a stage thread's rename can be sent, with that moment, while one is set. */
+let renameKeeping: { at: number; timer: ReturnType<typeof setTimeout> } | undefined;
+
+/**
+ * Sets a keeping of the mission channels for the moment `at`, in milliseconds since the Unix epoch, a
+ * stage thread's rename Discord's window held no room for can be sent, unless one is set for that
+ * moment or earlier, which keeps every mission then; a later one set before is replaced.
+ */
+function keepAt(context: vscode.ExtensionContext, at: number): void {
+  if (renameKeeping !== undefined && renameKeeping.at <= at) {
+    return;
+  }
+  if (renameKeeping !== undefined) {
+    clearTimeout(renameKeeping.timer);
+  }
+  const timer = setTimeout(() => {
+    renameKeeping = undefined;
+    void keepMissionChannelsNow(context);
+  }, Math.max(0, at - Date.now()) + 1000);
+  renameKeeping = { at, timer };
+}
 
 /** The one keeper of the `new-mission` channel's standing message. */
 const newMissionKeeper = new NewMissionKeeper();
@@ -200,8 +233,17 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
   }
   const running = new Set(runningMissions());
   const stopped = new Set(stoppedMissions());
+  const last = new Map(lastRunReports().map((each) => [each.mission, each.outcome]));
   const faces = read.missions.map((each) => {
-    const face = missionFace(each, { running: running.has(each.mission.path), stopped: stopped.has(each.mission.path) });
+    const path = each.mission.path;
+    const stage = runningStage(path);
+    const outcome = last.get(path);
+    const face = missionFace(each, {
+      running: running.has(path),
+      stopped: stopped.has(path),
+      ...(stage === undefined ? {} : { stage }),
+      ...(outcome === undefined ? {} : { last: outcome }),
+    });
     const buttons = statusButtons(each.mission.path, statusActions(context, each.mission.path));
     const line = leftOutLine(buttons.leftOut);
     return {
@@ -219,6 +261,7 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
       live: read.missions.map((each) => each.mission),
       faces,
       finishes: { read: (gone) => readFinishedRecords(context, gone), busy: running },
+      renameDue: (at) => keepAt(context, at),
     },
     atSetup,
   );
@@ -294,6 +337,14 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
   context.subscriptions.push(onSessionRead(() => void keepMissionChannelsNow(context)));
   context.subscriptions.push(onRunningPosted(() => void keepMissionChannelsNow(context)));
   context.subscriptions.push(onStartingSelection(() => void keepMissionChannelsNow(context)));
+  context.subscriptions.push({
+    dispose: () => {
+      if (renameKeeping !== undefined) {
+        clearTimeout(renameKeeping.timer);
+        renameKeeping = undefined;
+      }
+    },
+  });
 }
 
 /**

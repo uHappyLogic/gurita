@@ -119,6 +119,8 @@ export interface KeepInput {
   finishes?: Pick<FinishesInput, 'read' | 'busy'>;
   /** The missions a channel is made for, by path, every live one where left out; the names are still drawn from the whole read. */
   only?: ReadonlySet<string>;
+  /** Told the moment a stage thread's rename Discord's window held no room for can be sent (`StageInput.due` in `discordStages.ts`). */
+  renameDue?: (at: number) => void;
 }
 
 /** A mission whose channel could not be made, with the refusal's line. */
@@ -281,7 +283,16 @@ export class MissionChannelKeeper {
     if (input.faces !== undefined) {
       const gone: string[] = [];
       refused.push(
-        ...(await keepMissionMessages({ rest: input.rest, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks, gone })),
+        ...(await keepMissionMessages({
+          rest: input.rest,
+          workspaceState: input.workspaceState,
+          live: input.faces,
+          drawn: this.drawn,
+          atSetup,
+          picks: this.picks,
+          gone,
+          ...(input.renameDue === undefined ? {} : { renameDue: input.renameDue }),
+        })),
       );
       if (gone.length > 0) {
         const only = new Set(gone);
@@ -291,7 +302,16 @@ export class MissionChannelKeeper {
         const again = new Set(remade.made.map((each) => each.mission));
         if (again.size > 0) {
           refused.push(
-            ...(await keepMissionMessages({ rest: repair, workspaceState: input.workspaceState, live: input.faces, drawn: this.drawn, atSetup, picks: this.picks, only: again })),
+            ...(await keepMissionMessages({
+              rest: repair,
+              workspaceState: input.workspaceState,
+              live: input.faces,
+              drawn: this.drawn,
+              atSetup,
+              picks: this.picks,
+              only: again,
+              ...(input.renameDue === undefined ? {} : { renameDue: input.renameDue }),
+            })),
           );
         }
       }

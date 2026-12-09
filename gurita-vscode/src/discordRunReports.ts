@@ -8,9 +8,10 @@
 //   `discordStore.ts`), reports beneath that card: in the card's thread, each message a reply to
 //   the card. Any other run whose recipe declares a step by its `Stage:` line reports in that
 //   step's thread, which the keeping its start sets off makes where it does not yet stand
-//   (`discordStages.ts`); a mission-wide action, declaring none, reports in the thread of the stage
-//   the mission's timeline last announced. Where no such thread stands, it reports in the mission's
-//   channel itself, and where no channel is kept, it posts nothing.
+//   (`discordStages.ts`); a mission-wide action, declaring none, reports in the thread the status
+//   message links (`stageLink`), the thread of the stage last run, or the last made. Where no such
+//   thread stands, it reports in the mission's channel itself, and where no channel is kept, it posts
+//   nothing.
 // - **The run's message.** One message is posted as the chain starts, naming the action and its
 //   variant as the mission page's status area headline does, `Running`, the action in bold, and the
 //   variant in parentheses, with the start as Discord's relative timestamp (`<t:UNIX:R>`), written
@@ -106,7 +107,7 @@
 // show, and edited under its new id from then on; a post finding where the run reports gone (404),
 // its thread or the mission's channel, has that place forgotten (`forgetThread`,
 // `forgetMissionChannel` in `discordStore.ts`) and the mission channels kept through the link, which
-// makes the channel and the thread of the stage the mission stands at again, and the post is sent
+// makes the channel and the thread of the stage of the run going again, and the post is sent
 // once more where the run reports then.
 
 import * as path from 'node:path';
@@ -116,7 +117,7 @@ import { buttonRows } from './discordButtons';
 import { type RequestButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown, messageParts } from './discordMessages';
 import type { DiscordRefusal, DiscordRest } from './discordRest';
-import { isStage } from './discordStages';
+import { isStage, stageLink } from './discordStages';
 import { type BridgeState, forgetMissionChannel, forgetThread, missionCards, missionStages, storedBridgeState } from './discordStore';
 import type { ChainProgress, ReopenedTask } from './lastRun';
 import type { ChainedPart, ReportedAssigned, ReportedAssignment, ReportedEnd, ReportedRun, ReportedSession, ReportedTask } from './runs';
@@ -282,8 +283,8 @@ export interface ReportPlace {
 /**
  * Where the chain `run` reports, as the bridge's store `state` stands: beneath its question's card
  * while that card is kept open, else in the thread of the step its recipe declares, else, for a run
- * declaring none, in the thread of the stage the mission's timeline last announced, else in the
- * mission's channel; undefined while no channel is kept for the mission.
+ * declaring none, in the thread the status message links (`stageLink`), else in the mission's
+ * channel; undefined while no channel is kept for the mission.
  */
 export function reportPlace(state: BridgeState, run: Pick<ReportedRun, 'mission' | 'stage' | 'question'>): ReportPlace | undefined {
   if (run.question !== undefined) {
@@ -294,8 +295,7 @@ export function reportPlace(state: BridgeState, run: Pick<ReportedRun, 'mission'
     }
   }
   const stages = missionStages(state, run.mission);
-  const step = isStage(run.stage) ? run.stage : run.stage === undefined ? stages.stage : undefined;
-  const thread = step === undefined ? undefined : stages.threads[step];
+  const thread = isStage(run.stage) ? stages.threads[run.stage] : run.stage === undefined ? stageLink(stages) : undefined;
   if (thread !== undefined) {
     return { channel: thread };
   }
@@ -1026,7 +1026,7 @@ export class RunReports {
   /**
    * Repairs the place `held` reports in, found gone: a thread forgotten with the cards posted into it,
    * the mission's channel forgotten with every id kept in it, then the mission channels kept, which
-   * makes again the channel and the thread of the stage the mission stands at, and the place read
+   * makes again the channel and the thread of the stage of the run going, and the place read
    * afresh. Resolves whether the run reports somewhere else now.
    */
   private async repairPlace(run: ReportedRun, held: Held): Promise<boolean> {
