@@ -73,7 +73,8 @@ extension from a checkout of the Gurita repository instead, see
   with a bot, whose token you give the Settings window; a server the bot is added to by a member
   holding Manage Server; the Discord user ids of the people who may act; and a VS Code window of
   the project open, since the connection runs in the extension. Reaching an interactive session
-  through Remote Control also needs a `claude` recent enough to offer it. See
+  through Remote Control also needs a `claude` recent enough to offer it, with Remote Control not
+  turned off in its settings (`disableRemoteControl`). See
   [Discord](https://github.com/uHappyLogic/gurita/blob/main/gurita-vscode/USAGE.md#discord) in
   USAGE.md.
 

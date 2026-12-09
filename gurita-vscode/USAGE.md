@@ -2296,7 +2296,9 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
   once to carry the link composed from it beside the name and the list link, such as `open it at
   <https://claude.ai/code/session_01AbC>, or find it under its name in the session list`, so it
   holds both ways in for as long as the session lasts. Where the id is never written, as on a
-  Claude Code too old to set it, the name and the list link stand alone.
+  Claude Code too old to set it, or with Remote Control turned off in your Claude Code settings
+  (`"disableRemoteControl": true`, which keeps every session off Remote Control, so the session is
+  not in the list either), the name and the list link stand alone.
 - **End session.** The message of a chain's session carries one button, **End session**, for as
   long as the session lasts, so you can end a session you no longer need without the run's
   terminal. A click from a user under **Who may act** writes the chain's end-session request file
@@ -3451,10 +3453,15 @@ The hook is registered on every event from the session's start to the end of a t
 runs the same command. While the session is connected to Remote Control, Claude Code sets
 `CLAUDE_CODE_BRIDGE_SESSION_ID` in its hooks' environment, and the first event to find it set writes
 its value, one line, into FILE, whole at once, a file named after FILE written beside it and renamed
-over it; no later event rewrites it. Which event first sees the variable is left to the session. The
-command prints nothing, a FILE that cannot be written is passed over, and it always exits 0, so it
-never holds up or changes the session. A chain neither makes nor removes FILE, and a blank NAME or
-FILE is refused before anything runs.
+over it; no later event rewrites it. Which event first sees the variable is left to the session: on
+Claude Code 2.1.340 the session connects just after its first prompt is submitted, so `SessionStart`
+and that first `UserPromptSubmit` find the variable unset and a later event, at the latest the
+turn's `Stop`, writes it. The id is the one Claude Code itself shows the session at, such as
+`session_01AbC` in `https://claude.ai/code/session_01AbC`. With Remote Control turned off in your
+Claude Code settings (`"disableRemoteControl": true`) the session never connects, the variable is
+never set, and FILE is never written. The command prints nothing, a FILE that cannot be written is
+passed over, and it always exits 0, so it never holds up or changes the session. A chain neither
+makes nor removes FILE, and a blank NAME or FILE is refused before anything runs.
 
 A headless line, a shell step, and an interactive line on another harness, such as `agy -i` or
 `codex`, stand as written either way, and each step marker still shows the line as the recipe wrote
