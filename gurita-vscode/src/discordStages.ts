@@ -3,8 +3,21 @@
 // diagram fills as the session's live read draws it (`sessionRead` in `pane.ts`), so while a run goes
 // it is the step the running recipe's `Stage:` line declares, as the page and the side-bar row show
 // it. Five steps are stages with a thread: First review round, Additional review round, Derive tasks,
-// Execute tasks, and Finish, each thread named by the step's full name (`STEP_FULL_NAMES` in
-// `missionRows.ts`); a step left unchosen, or one of the two the diagram never fills, moves nothing.
+// Execute tasks, and Finish; a step left unchosen, or one of the two the diagram never fills, moves
+// nothing.
+//
+// - Each thread is named by its number and the step's full name (`STEP_FULL_NAMES` in
+//   `missionRows.ts`), such as `1. First review round` and `2. Derive tasks`, the number counted from
+//   1 in the order the mission's threads were made, so that Discord, which lists threads by name,
+//   lists them in that order. A thread made again after it was found gone keeps its stage's number,
+//   so it sorts where the thread it replaces stood.
+// - A thread standing with no number kept for it, made before threads were numbered, is given one at
+//   the next keeping, those standing numbered in the order they were made, which their ids tell, and
+//   is renamed to its number there; each standing thread's name last given is kept, so a thread is
+//   renamed only while its kept name is not the one it is to carry. A rename sends the name alone;
+//   where Discord answers the thread is archived, it is renamed with `archived` false and archived
+//   again at once, so it stands archived as it was. A refused rename is told and tried again at the
+//   next keeping, and one answered 404 marks the thread gone.
 //
 // - A thread is made when the mission first reaches its stage, never ahead of it, so a channel holds
 //   as many threads as its mission has seen stages, and **Set up Discord** makes for a mission only
@@ -17,11 +30,13 @@
 //   line link the thread it already has, and nothing is made.
 // - Every further review round shares the Additional review round's thread, and each entry into that
 //   stage opens a round there with a line of its own, numbered in the order the thread saw them.
-// - The bridge never closes, archives, or reopens a thread: Discord archives one nobody writes in,
-//   and a message sent into it opens it again by itself.
+// - The bridge never closes, archives, or reopens a thread but for a rename's archiving again what
+//   it reopened: Discord archives one nobody writes in, and a message sent into it opens it again by
+//   itself.
 //
-// The stage the timeline last announced, the thread of each stage, a stage line still awaiting its
-// thread, and a round still to be opened are kept in the bridge's store (`MissionStages` in
+// The stage the timeline last announced, the thread of each stage, its number and the name it was
+// last given, a stage line still awaiting its thread, and a round still to be opened are kept in the
+// bridge's store (`MissionStages` in
 // `discordStore.ts`) the moment each request lands, so a refused request is tried again at the next
 // keeping without posting twice what already stands: a refused stage line leaves the stage
 // unannounced, a refused thread leaves its line awaiting it, and a refused round line leaves the
@@ -38,7 +53,7 @@
 // (`standingLine`), and no round is opened for it but one still due, posted there.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import type { DiscordRest } from './discordRest';
+import type { DiscordRefusal, DiscordRest } from './discordRest';
 import { MissionStages, missionStages, rememberMissionStages, storedBridgeState } from './discordStore';
 import { STEP_FULL_NAMES } from './missionRows';
 import type { WorkflowStep } from './workflow';
@@ -55,29 +70,37 @@ export const THREAD_ARCHIVE_MINUTES = 10080;
 /** Discord's type of a public thread. */
 export const PUBLIC_THREAD = 11;
 
+/** Discord's error code for a change an archived thread refuses. */
+export const ARCHIVED_THREAD = 50083;
+
 /** Whether `step` is a stage a thread is kept for. */
 export function isStage(step: WorkflowStep | undefined): step is WorkflowStep {
   return step !== undefined && STAGE_STEPS.includes(step);
 }
 
-/** The name of the thread of the stage `step`: the step's full name. */
-export function stageThreadName(step: WorkflowStep): string {
+/** The name of the stage `step`: the step's full name. */
+export function stageName(step: WorkflowStep): string {
   return STEP_FULL_NAMES[step];
+}
+
+/** The name of the thread of the stage `step` carrying the number `number`: the number, then the step's full name. */
+export function stageThreadName(step: WorkflowStep, number: number): string {
+  return `${number}. ${stageName(step)}`;
 }
 
 /** The timeline's first line, naming the stage `step` the mission stands at when its channel is first kept. */
 export function standingLine(step: WorkflowStep): string {
-  return `The mission stands at **${stageThreadName(step)}**.`;
+  return `The mission stands at **${stageName(step)}**.`;
 }
 
 /** The timeline's line for a move to the stage `step`, reached for the first time. */
 export function movedLine(step: WorkflowStep): string {
-  return `Moved to **${stageThreadName(step)}**.`;
+  return `Moved to **${stageName(step)}**.`;
 }
 
 /** The timeline's line for a move back into the stage `step`, whose thread `threadId` already stands. */
 export function movedBackLine(step: WorkflowStep, threadId: string): string {
-  return `Moved back to **${stageThreadName(step)}**: <#${threadId}>`;
+  return `Moved back to **${stageName(step)}**: <#${threadId}>`;
 }
 
 /** The line opening the round `round`, counted from 1, in the Additional review round's thread. */
@@ -128,6 +151,84 @@ function currentThread(kept: MissionStages): string | undefined {
   return kept.stage === undefined ? undefined : kept.threads[kept.stage];
 }
 
+/** The number the next thread made for a stage holding none carries: one past the highest kept. */
+function nextNumber(kept: MissionStages): number {
+  return Math.max(0, ...Object.values(kept.numbers ?? {})) + 1;
+}
+
+/**
+ * `kept` with a number for every standing thread holding none, made before threads were numbered:
+ * those numbered after every number kept, in the order they were made, which their ids tell.
+ */
+export function numberStanding(kept: MissionStages): MissionStages {
+  const unnumbered = (Object.entries(kept.threads) as [WorkflowStep, string][])
+    .filter(([step]) => kept.numbers?.[step] === undefined)
+    .sort(([, one], [, other]) => (BigInt(one) < BigInt(other) ? -1 : BigInt(one) > BigInt(other) ? 1 : 0));
+  if (unnumbered.length === 0) {
+    return kept;
+  }
+  const numbers = { ...kept.numbers };
+  let number = nextNumber(kept);
+  for (const [step] of unnumbered) {
+    numbers[step] = number++;
+  }
+  return { ...kept, threads: { ...kept.threads }, numbers };
+}
+
+/**
+ * Renames the thread `threadId` to `name`, answering with the refusal that stopped it, undefined once
+ * it carries the name: the name sent alone, and where Discord answers the thread is archived, sent
+ * again with `archived` false and the thread archived again at once, a refused archiving pushed onto
+ * `refused` with the rename standing.
+ */
+async function renameThread(rest: DiscordRest, threadId: string, name: string, what: string, refused: string[]): Promise<DiscordRefusal | undefined> {
+  const route = `/channels/${threadId}`;
+  const renamed = await rest.edit(route, { name }, what);
+  if (renamed.ok) {
+    return undefined;
+  }
+  if (renamed.refusal.status !== 400 || renamed.refusal.code !== ARCHIVED_THREAD) {
+    return renamed.refusal;
+  }
+  const reopened = await rest.edit(route, { name, archived: false }, what);
+  if (!reopened.ok) {
+    return reopened.refusal;
+  }
+  const archived = await rest.edit(route, { archived: true }, `archive again the thread renamed ${name}`);
+  if (!archived.ok) {
+    refused.push(archived.refusal.text);
+  }
+  return undefined;
+}
+
+/**
+ * Renames every standing thread of `kept` whose name last given is not the one its number and stage
+ * give it, answering with what it kept: each landed rename's name, a thread answered 404 marked in
+ * `gone` and each other refusal pushed onto `refused`, its name left to be tried again.
+ */
+async function renameStanding(input: StageInput, kept: MissionStages, refused: string[]): Promise<MissionStages> {
+  let next = kept;
+  for (const [step, threadId] of Object.entries(kept.threads) as [WorkflowStep, string][]) {
+    const number = kept.numbers?.[step];
+    if (number === undefined) {
+      continue;
+    }
+    const name = stageThreadName(step, number);
+    if (kept.names?.[step] === name) {
+      continue;
+    }
+    const refusal = await renameThread(input.rest, threadId, name, `rename the thread of the stage ${stageName(step)} of the mission ${input.path} to ${name}`, refused);
+    if (refusal === undefined) {
+      next = { ...next, threads: { ...next.threads }, names: { ...next.names, [step]: name } };
+    } else if (input.gone !== undefined && refusal.missing) {
+      input.gone.threads.add(threadId);
+    } else {
+      refused.push(refusal.text);
+    }
+  }
+  return next;
+}
+
 /**
  * Keeps the threads and timeline lines of one mission for the step it stands at, pushing each
  * refusal's line onto `refused`, and answers with the thread of the stage it stands at, undefined
@@ -136,14 +237,22 @@ function currentThread(kept: MissionStages): string | undefined {
 export async function keepMissionStage(input: StageInput, refused: string[], again = false): Promise<string | undefined> {
   const { rest, workspaceState, path, channelId, step, gone } = input;
   let kept = missionStages(storedBridgeState(workspaceState), path);
-  if (!isStage(step)) {
-    return currentThread(kept);
-  }
   const remember = async (next: MissionStages): Promise<void> => {
     kept = next;
     await rememberMissionStages(workspaceState, path, next);
   };
-  const name = stageThreadName(step);
+  const numbered = numberStanding(kept);
+  if (numbered !== kept) {
+    await remember(numbered);
+  }
+  const renamed = await renameStanding(input, kept, refused);
+  if (renamed !== kept) {
+    await remember(renamed);
+  }
+  if (!isStage(step)) {
+    return currentThread(kept);
+  }
+  const name = stageName(step);
 
   if (kept.stage !== step || (kept.threads[step] === undefined && kept.opening === undefined)) {
     const standing = kept.threads[step];
@@ -159,7 +268,13 @@ export async function keepMissionStage(input: StageInput, refused: string[], aga
       return standing;
     }
     const lineId = isRecord(posted.data) && typeof posted.data.id === 'string' ? posted.data.id : undefined;
-    const next: MissionStages = { threads: { ...kept.threads }, stage: step, ...(kept.rounds === undefined ? {} : { rounds: kept.rounds }) };
+    const next: MissionStages = {
+      threads: { ...kept.threads },
+      stage: step,
+      ...(kept.numbers === undefined ? {} : { numbers: kept.numbers }),
+      ...(kept.names === undefined ? {} : { names: kept.names }),
+      ...(kept.rounds === undefined ? {} : { rounds: kept.rounds }),
+    };
     if (standing === undefined) {
       if (lineId === undefined) {
         refused.push(`Discord gave no message for the line of the stage ${name} of the mission ${path}.`);
@@ -174,9 +289,11 @@ export async function keepMissionStage(input: StageInput, refused: string[], aga
   }
 
   if (kept.threads[step] === undefined && kept.opening !== undefined) {
+    const number = kept.numbers?.[step] ?? nextNumber(kept);
+    const threadName = stageThreadName(step, number);
     const started = await rest.post(
       `/channels/${channelId}/messages/${kept.opening}/threads`,
-      { name, auto_archive_duration: THREAD_ARCHIVE_MINUTES },
+      { name: threadName, auto_archive_duration: THREAD_ARCHIVE_MINUTES },
       `start the thread of the stage ${name} of the mission ${path}`,
     );
     if (!started.ok) {
@@ -196,7 +313,12 @@ export async function keepMissionStage(input: StageInput, refused: string[], aga
       refused.push(`Discord gave no thread for the stage ${name} of the mission ${path}.`);
       return undefined;
     }
-    const next = { ...kept, threads: { ...kept.threads, [step]: threadId } };
+    const next = {
+      ...kept,
+      threads: { ...kept.threads, [step]: threadId },
+      numbers: { ...kept.numbers, [step]: number },
+      names: { ...kept.names, [step]: threadName },
+    };
     delete next.opening;
     await remember(next);
   }

@@ -4,6 +4,7 @@ import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../d
 import { MissionChannelKeeper } from '../discordChannels';
 import { type MissionFace, statusText } from '../discordMessages';
 import {
+  ARCHIVED_THREAD,
   PUBLIC_THREAD,
   STAGE_STEPS,
   THREAD_ARCHIVE_MINUTES,
@@ -11,10 +12,11 @@ import {
   movedLine,
   roundLine,
   stageLinkLine,
+  stageName,
   stageThreadName,
   standingLine,
 } from '../discordStages';
-import { BRIDGE_KEY, disconnect, forgetMissionChannel, readBridgeState, rememberIds, storedBridgeState } from '../discordStore';
+import { BRIDGE_KEY, disconnect, forgetMissionChannel, readBridgeState, rememberIds, rememberMissionStages, storedBridgeState } from '../discordStore';
 import type { LiveMission } from '../live';
 import type { MissionDocuments } from '../documents';
 import { STEP_FULL_NAMES, missionRow } from '../missionRows';
@@ -24,8 +26,9 @@ import type { WorkflowStep } from '../workflow';
 // fake request function holds one server's channels and the threads started from their messages,
 // each one's messages in the order posted, answers the keeping's requests from them, and records
 // every request with its body, so a test pins the threads made, the lines posted into the channel's
-// timeline and into a thread, and the status message's link, in order. A test scripts a refusal for
-// any one request. No network connection is opened.
+// timeline and into a thread, the threads renamed, and the status message's link, in order. A thread
+// can be archived, and refuses a change that leaves it so as Discord does. A test scripts a refusal
+// for any one request. No network connection is opened.
 
 const TOKEN = 'bot-token';
 const SERVER = '2200000000000000002';
@@ -49,6 +52,7 @@ interface Thread {
   name: string;
   type: number;
   autoArchive: number;
+  archived?: boolean;
 }
 
 /** A small model of Discord holding channels, the threads started from their messages, and every one's messages. */
@@ -147,6 +151,23 @@ class FakeDiscord {
     if (match && method === 'PUT') {
       return [204, undefined];
     }
+    match = /^\/channels\/(\d+)$/.exec(route);
+    if (match && method === 'PATCH') {
+      const thread = this.threads.get(match[1]);
+      if (thread === undefined) {
+        return [404, { message: 'Unknown Channel', code: 10003 }];
+      }
+      if (thread.archived === true && body.archived !== false) {
+        return [400, { message: 'Thread is archived', code: ARCHIVED_THREAD }];
+      }
+      if (body.name !== undefined) {
+        thread.name = body.name;
+      }
+      if (body.archived !== undefined) {
+        thread.archived = body.archived;
+      }
+      return [200, { id: thread.id, type: PUBLIC_THREAD, name: thread.name, thread_metadata: { archived: thread.archived === true } }];
+    }
     return [404, { message: 'Unknown Channel', code: 10003 }];
   }
 }
@@ -223,9 +244,12 @@ function linkOf(status: string): string {
   return status.split('\n').pop() ?? '';
 }
 
-test('the stage threads are named by the five steps’ full names, the timeline lines and the link read as written', () => {
-  assert.deepStrictEqual(STAGE_STEPS.map(stageThreadName), ['First review round', 'Additional review round', 'Derive tasks', 'Execute tasks', 'Finish']);
-  assert.deepStrictEqual(STAGE_STEPS.map(stageThreadName), STAGE_STEPS.map((step) => STEP_FULL_NAMES[step]));
+test('the stage threads are named by their number and the five steps’ full names, the timeline lines and the link read as written', () => {
+  assert.deepStrictEqual(STAGE_STEPS.map(stageName), ['First review round', 'Additional review round', 'Derive tasks', 'Execute tasks', 'Finish']);
+  assert.deepStrictEqual(STAGE_STEPS.map(stageName), STAGE_STEPS.map((step) => STEP_FULL_NAMES[step]));
+  assert.strictEqual(stageThreadName('first-review', 1), '1. First review round');
+  assert.strictEqual(stageThreadName('derive', 2), '2. Derive tasks');
+  assert.strictEqual(stageThreadName('finish', 12), '12. Finish');
   assert.strictEqual(standingLine('derive'), 'The mission stands at **Derive tasks**.');
   assert.strictEqual(movedLine('execute'), 'Moved to **Execute tasks**.');
   assert.strictEqual(movedBackLine('first-review', '123'), 'Moved back to **First review round**: <#123>');
@@ -239,7 +263,7 @@ test('a mission walked through its stages and back from execution into a review 
   // A new channel: the goal, the status message, then the line of the stage it stands at, which starts its thread.
   assert.deepStrictEqual(await w.at('first-review'), []);
   const channel = w.channel();
-  const first = w.discord.thread('First review round');
+  const first = w.discord.thread('1. First review round');
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('first-review')]);
   assert.strictEqual(first.id, w.discord.messages.get(channel)?.[2].id, 'the thread is started from the stage line');
   assert.deepStrictEqual([first.parent, first.type, first.autoArchive], [channel, PUBLIC_THREAD, THREAD_ARCHIVE_MINUTES]);
@@ -253,7 +277,7 @@ test('a mission walked through its stages and back from execution into a review 
 
   // Picks stand: the mission moves to Derive tasks.
   await w.at('derive');
-  const derive = w.discord.thread('Derive tasks');
+  const derive = w.discord.thread('2. Derive tasks');
   const statusId = storedBridgeState(w.workspaceState).missionMessages?.[BRIDGE.path].status;
   const lineId = w.discord.messages.get(channel)?.[3].id;
   assert.deepStrictEqual(w.discord.routes(), [
@@ -265,7 +289,7 @@ test('a mission walked through its stages and back from execution into a review 
 
   // A round of Approve picks and review again: the running recipe's step is the additional review round.
   await w.at('additional-review');
-  const rounds = w.discord.thread('Additional review round');
+  const rounds = w.discord.thread('3. Additional review round');
   assert.deepStrictEqual(w.discord.timeline(rounds.id), [roundLine(1)], 'the round is opened in the thread by a line of its own');
   assert.strictEqual(linkOf(w.status()), stageLinkLine(rounds.id));
 
@@ -273,7 +297,7 @@ test('a mission walked through its stages and back from execution into a review 
   await w.at('derive');
   // Tasks derived: Execute tasks.
   await w.at('execute');
-  const execute = w.discord.thread('Execute tasks');
+  const execute = w.discord.thread('4. Execute tasks');
   assert.strictEqual(linkOf(w.status()), stageLinkLine(execute.id));
 
   // A new question raised during execution: back into a review round.
@@ -289,13 +313,13 @@ test('a mission walked through its stages and back from execution into a review 
 
   await w.at('execute');
   await w.at('finish');
-  const finish = w.discord.thread('Finish');
+  const finish = w.discord.thread('5. Finish');
   assert.strictEqual(linkOf(w.status()), stageLinkLine(finish.id));
 
   assert.deepStrictEqual(
     w.discord.threadList().map((each) => each.name),
-    ['First review round', 'Derive tasks', 'Additional review round', 'Execute tasks', 'Finish'],
-    'one thread per stage reached, in the order reached',
+    ['1. First review round', '2. Derive tasks', '3. Additional review round', '4. Execute tasks', '5. Finish'],
+    'one thread per stage reached, in the order reached, each numbered in that order so that Discord sorts them so',
   );
   assert.ok(w.discord.threadList().every((each) => each.parent === channel));
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [
@@ -311,12 +335,20 @@ test('a mission walked through its stages and back from execution into a review 
   for (const thread of w.discord.threadList()) {
     assert.ok(
       !w.discord.sent.some((each) => each.method === 'PATCH' && each.route === `/channels/${thread.id}`),
-      'no thread is ever closed, archived, or reopened',
+      'no thread is ever renamed, closed, archived, or reopened once made with its name',
     );
   }
   assert.deepStrictEqual(storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path], {
     stage: 'finish',
     threads: { 'first-review': first.id, 'additional-review': rounds.id, derive: derive.id, execute: execute.id, finish: finish.id },
+    numbers: { 'first-review': 1, 'additional-review': 3, derive: 2, execute: 4, finish: 5 },
+    names: {
+      'first-review': '1. First review round',
+      'additional-review': '3. Additional review round',
+      derive: '2. Derive tasks',
+      execute: '4. Execute tasks',
+      finish: '5. Finish',
+    },
     rounds: 2,
   });
 });
@@ -325,9 +357,9 @@ test('Set up Discord makes for a mission only the thread of the stage it stands 
   const w = await world();
   await w.at('execute', true);
   const channel = w.channel();
-  assert.deepStrictEqual(w.discord.threadList().map((each) => each.name), ['Execute tasks'], 'the stages passed get no thread afterwards');
+  assert.deepStrictEqual(w.discord.threadList().map((each) => each.name), ['1. Execute tasks'], 'the stages passed get no thread afterwards, so the first thread made is numbered 1');
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('execute')]);
-  assert.strictEqual(linkOf(w.status()), stageLinkLine(w.discord.thread('Execute tasks').id));
+  assert.strictEqual(linkOf(w.status()), stageLinkLine(w.discord.thread('1. Execute tasks').id));
 
   w.discord.sent.length = 0;
   await w.at('execute', true);
@@ -341,7 +373,7 @@ test('Set up Discord makes for a mission only the thread of the stage it stands 
 test('a mission standing at the additional review round when its channel is made opens round 1 in that thread', async () => {
   const w = await world();
   await w.at('additional-review', true);
-  const rounds = w.discord.thread('Additional review round');
+  const rounds = w.discord.thread('1. Additional review round');
   assert.deepStrictEqual(w.discord.timeline(w.channel()).slice(2), [standingLine('additional-review')]);
   assert.deepStrictEqual(w.discord.timeline(rounds.id), [roundLine(1)]);
 });
@@ -354,7 +386,7 @@ test('a step left unchosen, or one the diagram never fills, moves nothing and ke
   assert.ok(!w.status().includes('Current stage'), 'and no link');
 
   await w.at('derive');
-  const derive = w.discord.thread('Derive tasks');
+  const derive = w.discord.thread('1. Derive tasks');
   w.discord.sent.length = 0;
   await w.at(undefined);
   await w.at('follow-up');
@@ -376,7 +408,7 @@ test('a refused stage line is posted at the next keeping, a refused thread is st
   assert.ok(!w.status().includes('Current stage'), 'the status message links no thread while the current stage has none');
   await w.at('derive');
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('first-review'), movedLine('derive')], 'the line is posted once, at the next keeping');
-  const derive = w.discord.thread('Derive tasks');
+  const derive = w.discord.thread('2. Derive tasks');
 
   // The thread refused: the line stays awaiting it, and the next keeping starts it from that same line.
   const original = w.discord.request;
@@ -395,7 +427,7 @@ test('a refused stage line is posted at the next keeping, a refused thread is st
   assert.strictEqual(awaiting?.stage, 'execute');
   assert.strictEqual(awaiting?.opening, w.discord.messages.get(channel)?.at(-1)?.id, 'the line posted awaits its thread');
   await w.at('execute');
-  const execute = w.discord.thread('Execute tasks');
+  const execute = w.discord.thread('3. Execute tasks');
   assert.strictEqual(execute.id, awaiting?.opening, 'the thread is started from the line already posted');
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('first-review'), movedLine('derive'), movedLine('execute')], 'no second line');
   assert.strictEqual(linkOf(w.status()), stageLinkLine(execute.id));
@@ -403,7 +435,7 @@ test('a refused stage line is posted at the next keeping, a refused thread is st
 
   // The round line refused: the round stays due and is opened at the next keeping.
   await w.at('additional-review');
-  const rounds = w.discord.thread('Additional review round');
+  const rounds = w.discord.thread('4. Additional review round');
   w.discord.refuse(`POST /channels/${rounds.id}/messages`);
   await w.at('derive');
   await w.at('additional-review');
@@ -433,16 +465,16 @@ test('a stage line deleted before its thread could start is posted anew, the thr
   await w.at('derive');
   assert.strictEqual(storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path].opening, undefined, 'the gone line is forgotten');
   await w.at('derive');
-  const derive = w.discord.thread('Derive tasks');
+  const derive = w.discord.thread('2. Derive tasks');
   assert.strictEqual(derive.id, w.discord.messages.get(channel)?.at(-1)?.id);
   assert.deepStrictEqual(w.discord.timeline(channel).slice(2), [standingLine('first-review'), movedLine('derive')], 'the new line stands where the deleted one stood');
 });
 
-test('a thread deleted in Discord, found by a round line answered 404, is made again at once beneath a line naming the stage, its due round posted there and the status message relinked, nothing told', async () => {
+test('a thread deleted in Discord, found by a round line answered 404, is made again at once beneath a line naming the stage, keeping its number, its due round posted there and the status message relinked, nothing told', async () => {
   const w = await world();
   await w.at('derive');
   await w.at('additional-review');
-  const gone = w.discord.thread('Additional review round');
+  const gone = w.discord.thread('2. Additional review round');
   assert.deepStrictEqual(w.discord.timeline(gone.id), [roundLine(1)]);
   await w.at('derive');
   w.discord.threads.delete(gone.id);
@@ -451,8 +483,8 @@ test('a thread deleted in Discord, found by a round line answered 404, is made a
   const before = w.discord.timeline(channel).length;
 
   assert.deepStrictEqual(await w.at('additional-review'), [], 'nothing is told');
-  const remade = w.discord.threadList().filter((each) => each.name === 'Additional review round').at(-1) as { id: string; parent: string };
-  assert.notStrictEqual(remade.id, gone.id, 'the thread is made again');
+  const remade = w.discord.thread('2. Additional review round');
+  assert.notStrictEqual(remade.id, gone.id, 'the thread is made again, carrying the number of the one it replaces');
   assert.strictEqual(remade.parent, channel);
   assert.deepStrictEqual(w.discord.timeline(channel).slice(before), [movedBackLine('additional-review', gone.id), standingLine('additional-review')], 'started from a new line naming the stage it stands at');
   assert.deepStrictEqual(w.discord.timeline(remade.id), [roundLine(2)], 'the round due is opened in it');
@@ -462,20 +494,119 @@ test('a thread deleted in Discord, found by a round line answered 404, is made a
   w.discord.sent.length = 0;
   assert.deepStrictEqual(await w.at('additional-review'), []);
   assert.deepStrictEqual(w.discord.routes(), [], 'a later re-read makes nothing more');
+
+  await w.at('execute');
+  assert.deepStrictEqual(
+    w.discord.threadList().map((each) => each.name),
+    ['1. Derive tasks', '2. Additional review round', '3. Execute tasks'],
+    'the thread made next carries the number after the highest, the thread made again not counted twice',
+  );
+});
+
+test('threads standing with no number, made before threads were numbered, are numbered in the order made and renamed at the next re-read, an archived one archived again, a refused rename tried at the next, and a later re-read renames nothing', async () => {
+  const w = await world();
+  await w.at('first-review');
+  await w.at('derive');
+  await w.at('additional-review');
+  await w.at('execute');
+  const [first, derive, rounds, execute] = w.discord.threadList();
+  // As the bridge kept them before threads were numbered: their stage's full name, no number kept.
+  for (const thread of [first, derive, rounds, execute]) {
+    thread.name = thread.name.replace(/^\d+\. /, '');
+  }
+  derive.archived = true;
+  const before = storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path];
+  assert.ok(before !== undefined);
+  await rememberMissionStages(w.workspaceState, BRIDGE.path, { stage: before.stage, threads: before.threads, rounds: before.rounds });
+
+  w.discord.refuse(`PATCH /channels/${execute.id}`);
+  w.discord.sent.length = 0;
+  const told = await w.at('execute');
+  assert.deepStrictEqual(told, [
+    {
+      mission: BRIDGE.path,
+      text: `Discord refused to rename the thread of the stage Execute tasks of the mission ${BRIDGE.path} to 4. Execute tasks: 403 Missing Permissions (50013).`,
+    },
+  ]);
+  assert.deepStrictEqual(w.discord.writes(), [
+    { method: 'PATCH', route: `/channels/${first.id}`, body: { name: '1. First review round' } },
+    { method: 'PATCH', route: `/channels/${rounds.id}`, body: { name: '3. Additional review round' } },
+    { method: 'PATCH', route: `/channels/${derive.id}`, body: { name: '2. Derive tasks' } },
+    { method: 'PATCH', route: `/channels/${derive.id}`, body: { name: '2. Derive tasks', archived: false } },
+    { method: 'PATCH', route: `/channels/${derive.id}`, body: { archived: true } },
+    { method: 'PATCH', route: `/channels/${execute.id}`, body: { name: '4. Execute tasks' } },
+  ], 'each renamed by the name alone, numbered in the order made, the archived one renamed open and archived again at once, and nothing posted');
+  assert.deepStrictEqual(
+    [first, derive, rounds, execute].map((each) => each.name),
+    ['1. First review round', '2. Derive tasks', '3. Additional review round', 'Execute tasks'],
+  );
+  assert.strictEqual(derive.archived, true, 'the archived thread stands archived as it was');
+
+  w.discord.sent.length = 0;
+  assert.deepStrictEqual(await w.at('execute'), []);
+  assert.deepStrictEqual(w.discord.writes(), [{ method: 'PATCH', route: `/channels/${execute.id}`, body: { name: '4. Execute tasks' } }], 'the refused rename alone is tried again');
+  assert.strictEqual(execute.name, '4. Execute tasks');
+
+  w.discord.sent.length = 0;
+  await w.at('execute');
+  await w.at('derive');
+  assert.ok(!w.discord.writes().some((each) => each.method === 'PATCH' && w.discord.threads.has(each.route.slice('/channels/'.length))), 'a later re-read renames nothing');
+  await w.at('finish');
+  assert.strictEqual(w.discord.threadList().at(-1)?.name, '5. Finish', 'a stage reached afterwards carries the number after the standing ones');
+  assert.deepStrictEqual(storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path].numbers, {
+    'first-review': 1,
+    'additional-review': 3,
+    derive: 2,
+    execute: 4,
+    finish: 5,
+  });
+});
+
+test('a standing thread whose rename Discord answers is gone is made again at once if it is the current stage’s, keeping its number, nothing told', async () => {
+  const w = await world();
+  await w.at('first-review');
+  await w.at('derive');
+  const derive = w.discord.thread('2. Derive tasks');
+  const before = storedBridgeState(w.workspaceState).missionStages?.[BRIDGE.path];
+  assert.ok(before !== undefined);
+  await rememberMissionStages(w.workspaceState, BRIDGE.path, { stage: before.stage, threads: before.threads });
+  w.discord.threads.delete(derive.id);
+  w.discord.messages.delete(derive.id);
+
+  assert.deepStrictEqual(await w.at('derive'), [], 'nothing is told');
+  const remade = w.discord.thread('2. Derive tasks');
+  assert.notStrictEqual(remade.id, derive.id);
+  assert.strictEqual(w.discord.thread('1. First review round').parent, w.channel());
+  assert.strictEqual(linkOf(w.status()), stageLinkLine(remade.id));
 });
 
 test('the stages are kept in the bridge store, read field by field, and forgotten with the mission channel and by Disconnect', async () => {
   const w = await world();
   await w.at('derive');
   assert.deepStrictEqual(storedBridgeState(w.workspaceState).missionStages, {
-    [BRIDGE.path]: { stage: 'derive', threads: { derive: w.discord.thread('Derive tasks').id } },
+    [BRIDGE.path]: { stage: 'derive', threads: { derive: w.discord.thread('1. Derive tasks').id }, numbers: { derive: 1 }, names: { derive: '1. Derive tasks' } },
   });
 
   assert.deepStrictEqual(
-    readBridgeState({ missionStages: { a: { stage: 'nowhere', threads: { derive: 'x', execute: '5' }, opening: 7, rounds: -1, roundDue: 'yes' }, b: 3 } }).missionStages,
-    { a: { threads: { execute: '5' } } },
+    readBridgeState({
+      missionStages: {
+        a: {
+          stage: 'nowhere',
+          threads: { derive: 'x', execute: '5' },
+          numbers: { derive: 0, execute: 2, finish: 1.5, nowhere: 3 },
+          names: { derive: '', execute: '2. Execute tasks', finish: 'x'.repeat(101) },
+          opening: 7,
+          rounds: -1,
+          roundDue: 'yes',
+        },
+        b: 3,
+      },
+    }).missionStages,
+    { a: { threads: { execute: '5' }, numbers: { execute: 2 }, names: { execute: '2. Execute tasks' } } },
     'a field not in form is passed over',
   );
+  assert.throws(() => rememberMissionStages(w.workspaceState, BRIDGE.path, { threads: {}, numbers: { derive: 0 } }), /Not a mission path and its stages/);
+  assert.throws(() => rememberMissionStages(w.workspaceState, BRIDGE.path, { threads: {}, names: { derive: '' } }), /Not a mission path and its stages/);
 
   await forgetMissionChannel(w.workspaceState, BRIDGE.path);
   assert.deepStrictEqual(storedBridgeState(w.workspaceState).missionStages, undefined);

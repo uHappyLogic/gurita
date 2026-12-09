@@ -2021,8 +2021,12 @@ beneath:
   at every run's start and end, and whenever a pause is requested or withdrawn, a request being sent
   only where what it shows, its text or its buttons, changed.
 
-Each stage of a mission has a thread in its channel, named by the step's full name: **First review
-round**, **Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**. The stage
+Each stage of a mission has a thread in its channel, one for each of **First review round**,
+**Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**, named by its number
+and the step's full name, such as `1. First review round` and `2. Derive tasks`. The number counts
+from 1 in the order the mission's threads were made, so Discord, which lists threads by name, lists
+them in that order; a mission set up at **Execute tasks** has its first thread named `1. Execute
+tasks`. The stage
 is the step the mission's workflow diagram fills, so while a run goes it is the step its recipe's
 `Stage:` line declares, exactly as the page and the row show it, and a step that could not be chosen
 moves nothing. A thread is made when the mission first reaches its stage, never ahead of it, so a
@@ -2042,6 +2046,10 @@ to another stage, the first saying which stage it stands at when its channel is 
 The extension never closes, archives, or reopens a thread: Discord archives one nobody has written
 in for a week and opens it again by itself when a message is posted into it, so the thread of a
 stage the mission has passed fades from the channel and comes back when the mission returns to it.
+Threads made before they were numbered, named by the step alone, are given their numbers at the
+next re-read, in the order they were made, and renamed to them once; an archived one is reopened
+for its rename and archived again at once, so it stands as it was. A refused rename is told as any
+refusal is and tried again at the next re-read.
 A refused line, thread, or round is told as any refusal is and tried again at the next re-read,
 nothing posted twice: a thread is started from the line already posted for it, and a line deleted
 before its thread could start is posted anew at once. A thread deleted in Discord is made again by
@@ -2417,9 +2425,11 @@ and no click, and draws into it what it held, the category alone excepted:
   place with what it is to show, pinned again where it was pinned, and edited under its new id from
   then on.
 - **A thread.** A stage's thread deleted in Discord, found when a card, a round's line, a mention,
-  or a report is posted into it, is made again at once for the stage the mission stands at,
+  a report, or a rename is sent into it, is made again at once for the stage the mission stands at,
   started from a new line in the channel's timeline naming that stage, the status message linking
-  it and the cards posted anew into it; a report going on goes on there.
+  it and the cards posted anew into it; a report going on goes on there. The thread made again
+  carries the number of the one it replaces, so it sorts where that one stood, and a stage the
+  mission has passed gets its thread again, with that number, when the mission returns to it.
 - **A mission's channel.** A live mission's channel deleted in Discord, found when its messages or
   a report are posted into it, is made again in the category, with the mission's name, topic, and
   the category's permission overwrites read afresh, and its goal, status message, stage line, and

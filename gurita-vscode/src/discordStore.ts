@@ -21,8 +21,9 @@
 // ids of the messages pinned in a mission's channel, its goal's (one per part, in order) and its
 // status message's, by the same path, written only once one is posted, and each mission's stages
 // (`MissionStages`), by the same path: the stage its channel's timeline last announced, the id of
-// the thread kept for each stage it has reached, the stage line still awaiting its thread, and the
-// rounds opened in the additional review round's thread, and each mission's question cards
+// the thread kept for each stage it has reached, the number each stage's thread carries and the
+// name it was last given, the stage line still awaiting its thread, and the rounds opened in the
+// additional review round's thread, and each mission's question cards
 // (`QuestionCard`), by the same path and each question's Short Title: the thread a card was posted
 // into, its message's id, the question's text it was last drawn with, and whether it was edited down
 // once its question was gone, and the description of each mission finished since the project was
@@ -33,7 +34,8 @@
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
 // again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it, and
-// forgetting a thread found gone forgets it from its stage and the cards posted into it.
+// forgetting a thread found gone forgets it and the name it was given from its stage, the stage
+// keeping its number, and the cards posted into it.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -85,13 +87,18 @@ export interface MissionMessages {
 
 /**
  * What the bridge keeps of a mission's stages: the stage its channel's timeline last announced, the
- * thread kept for each stage the mission has reached, by its step, the id of the stage line posted
- * for `stage` whose thread is still to be started from it, whether a round is still to be opened in
- * the additional review round's thread, and how many rounds were opened there.
+ * thread kept for each stage the mission has reached, by its step, the number each stage's thread
+ * carries in its name, counted from 1 in the order the mission's threads were made and kept by the
+ * stage when its thread is found gone, the name each standing thread was last given in Discord, the
+ * id of the stage line posted for `stage` whose thread is still to be started from it, whether a
+ * round is still to be opened in the additional review round's thread, and how many rounds were
+ * opened there.
  */
 export interface MissionStages {
   stage?: WorkflowStep;
   threads: Partial<Record<WorkflowStep, string>>;
+  numbers?: Partial<Record<WorkflowStep, number>>;
+  names?: Partial<Record<WorkflowStep, string>>;
   opening?: string;
   roundDue?: true;
   rounds?: number;
@@ -322,23 +329,50 @@ function isStep(value: unknown): value is WorkflowStep {
   return typeof value === 'string' && (WORKFLOW_STEPS as readonly string[]).includes(value);
 }
 
-/** Whether `stages` holds anything worth keeping. */
-function holdsStages(stages: MissionStages): boolean {
-  return stages.stage !== undefined || Object.keys(stages.threads).length > 0 || stages.opening !== undefined || stages.roundDue === true || stages.rounds !== undefined;
+/** Whether `value` is a stage thread's number: a whole number from 1. */
+function isThreadNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
-/** `stages` as it is written: its fields in a fixed order, an unset one left out. */
-function writtenStages(stages: MissionStages): MissionStages {
-  const threads: Partial<Record<WorkflowStep, string>> = {};
+/** Whether `value` is a thread's name Discord takes: 1 to 100 characters. */
+function isThreadName(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 100;
+}
+
+/** Whether `stages` holds anything worth keeping. */
+function holdsStages(stages: MissionStages): boolean {
+  return (
+    stages.stage !== undefined ||
+    Object.keys(stages.threads).length > 0 ||
+    Object.keys(stages.numbers ?? {}).length > 0 ||
+    Object.keys(stages.names ?? {}).length > 0 ||
+    stages.opening !== undefined ||
+    stages.roundDue === true ||
+    stages.rounds !== undefined
+  );
+}
+
+/** `byStep` with its steps in the flow's order, undefined where it holds none. */
+function inStepOrder<T>(byStep: Partial<Record<WorkflowStep, T>> | undefined): Partial<Record<WorkflowStep, T>> | undefined {
+  const ordered: Partial<Record<WorkflowStep, T>> = {};
   for (const step of WORKFLOW_STEPS) {
-    const id = stages.threads[step];
-    if (id !== undefined) {
-      threads[step] = id;
+    const value = byStep?.[step];
+    if (value !== undefined) {
+      ordered[step] = value;
     }
   }
+  return Object.keys(ordered).length > 0 ? ordered : undefined;
+}
+
+/** `stages` as it is written: its fields in a fixed order, an unset or empty one left out. */
+function writtenStages(stages: MissionStages): MissionStages {
+  const numbers = inStepOrder(stages.numbers);
+  const names = inStepOrder(stages.names);
   return {
     ...(stages.stage === undefined ? {} : { stage: stages.stage }),
-    threads,
+    threads: inStepOrder(stages.threads) ?? {},
+    ...(numbers === undefined ? {} : { numbers }),
+    ...(names === undefined ? {} : { names }),
     ...(stages.opening === undefined ? {} : { opening: stages.opening }),
     ...(stages.roundDue === true ? { roundDue: true as const } : {}),
     ...(stages.rounds === undefined ? {} : { rounds: stages.rounds }),
@@ -361,6 +395,22 @@ function readMissionStages(value: unknown): MissionStages | undefined {
       }
     }
   }
+  if (isRecord(value.numbers)) {
+    for (const step of WORKFLOW_STEPS) {
+      const number = value.numbers[step];
+      if (isThreadNumber(number)) {
+        stages.numbers = { ...stages.numbers, [step]: number };
+      }
+    }
+  }
+  if (isRecord(value.names)) {
+    for (const step of WORKFLOW_STEPS) {
+      const name = value.names[step];
+      if (isThreadName(name)) {
+        stages.names = { ...stages.names, [step]: name };
+      }
+    }
+  }
   if (isDiscordId(value.opening)) {
     stages.opening = value.opening;
   }
@@ -376,7 +426,7 @@ function readMissionStages(value: unknown): MissionStages | undefined {
 /** The stages kept for the mission at `mission`, none when none are kept. */
 export function missionStages(state: BridgeState, mission: string): MissionStages {
   const kept = state.missionStages !== undefined && Object.prototype.hasOwnProperty.call(state.missionStages, mission) ? state.missionStages[mission] : undefined;
-  return kept === undefined ? { threads: {} } : writtenStages({ ...kept, threads: { ...kept.threads } });
+  return kept === undefined ? { threads: {} } : writtenStages(kept);
 }
 
 /** The message ids a stored value holds for one mission, its fields not in form passed over, undefined when it holds none. */
@@ -602,11 +652,18 @@ export function rememberMissionMessages(workspaceState: WorkspaceStorage, missio
  */
 export function rememberMissionStages(workspaceState: WorkspaceStorage, mission: string, stages: MissionStages): Promise<BridgeState> {
   const ids = [...Object.values(stages.threads), ...(stages.opening === undefined ? [] : [stages.opening])];
-  const steps = [...Object.keys(stages.threads), ...(stages.stage === undefined ? [] : [stages.stage])];
+  const steps = [
+    ...Object.keys(stages.threads),
+    ...Object.keys(stages.numbers ?? {}),
+    ...Object.keys(stages.names ?? {}),
+    ...(stages.stage === undefined ? [] : [stages.stage]),
+  ];
   if (
     mission === '' ||
     !ids.every(isDiscordId) ||
     !steps.every(isStep) ||
+    !Object.values(stages.numbers ?? {}).every(isThreadNumber) ||
+    !Object.values(stages.names ?? {}).every(isThreadName) ||
     (stages.rounds !== undefined && !(Number.isSafeInteger(stages.rounds) && stages.rounds >= 0))
   ) {
     throw new DiscordStoreError(`Not a mission path and its stages: ${JSON.stringify(mission)}, ${JSON.stringify(stages)}.`);
@@ -708,7 +765,7 @@ export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: 
 
 /**
  * Forgets the thread `threadId` of the mission at `mission`, found gone in Discord: the stage whose
- * thread it was keeps no thread, and where it is the stage the timeline last announced, that
+ * thread it was keeps no thread and no name given it, but keeps its number, and where it is the stage the timeline last announced, that
  * announcement is forgotten too, and each question card posted into it is forgotten with it, so the
  * next keeping makes the thread again beneath a line naming the stage and posts the cards anew.
  */
@@ -721,12 +778,15 @@ export function forgetThread(workspaceState: WorkspaceStorage, mission: string, 
         continue;
       }
       const threads: Partial<Record<WorkflowStep, string>> = {};
+      const names: Partial<Record<WorkflowStep, string>> = { ...held.names };
       for (const [step, id] of Object.entries(held.threads) as [WorkflowStep, string][]) {
         if (id !== threadId) {
           threads[step] = id;
+        } else {
+          delete names[step];
         }
       }
-      const kept = writtenStages({ ...held, threads });
+      const kept = writtenStages({ ...held, threads, names });
       if (held.stage !== undefined && held.threads[held.stage] === threadId) {
         delete kept.stage;
       }

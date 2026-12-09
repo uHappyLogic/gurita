@@ -2117,7 +2117,8 @@ test('Set up Discord creates the category and its two channels, remembers their 
     assert.deepStrictEqual(kept.missionMessages, { [ALPHA]: { goal: [alphaMessages[0].id], status: alphaMessages[1].id } });
     const [stageThread, ...moreThreads] = [...discord.threads.values()];
     assert.deepStrictEqual(moreThreads, [], 'only the thread of the stage the mission stands at is made');
-    assert.strictEqual(alphaMessages[2].content, `The mission stands at **${stageThread.name}**.`);
+    assert.strictEqual(stageThread.name, '1. First review round', 'the thread carries its number before the stage');
+    assert.strictEqual(alphaMessages[2].content, 'The mission stands at **First review round**.');
     assert.deepStrictEqual([stageThread.id, stageThread.parent_id], [alphaMessages[2].id, alphaChannel.id], 'started from the stage line in the channel');
     assert.match(alphaMessages[1].content, new RegExp(`\nCurrent stage: <#${stageThread.id}>$`), 'the status message links the thread');
     assert.strictEqual(gatewaySockets.length, 1, 'the Gateway connection is opened');

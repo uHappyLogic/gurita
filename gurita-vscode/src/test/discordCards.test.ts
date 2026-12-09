@@ -82,10 +82,10 @@ class FakeDiscord {
     return this.sent.filter((each) => each.method !== 'GET');
   }
 
-  /** The thread named `name`. */
+  /** The thread of the stage named `name`, its name that stage's after its number. */
   thread(name: string): Thread {
-    const found = [...this.threads.values()].find((each) => each.name === name);
-    assert.ok(found !== undefined, `a thread named ${name} stands`);
+    const found = [...this.threads.values()].find((each) => each.name.replace(/^\d+\. /, '') === name);
+    assert.ok(found !== undefined, `a thread of the stage ${name} stands`);
     return found;
   }
 
