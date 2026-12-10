@@ -601,11 +601,11 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'Review requirements/default/0 headless headless',
     'Review requirements/default/1 headless headless',
     'Review requirements/default/2 headless headless',
-    'Review requirements/default/3 interactive headless+interactive',
+    'Review requirements/default/3 headless headless+interactive',
     'Approve picks and review again/default/0 headless headless',
     'Approve picks and review again/default/1 headless headless',
     'Approve picks and review again/default/2 headless headless',
-    'Approve picks and review again/default/3 interactive headless+interactive',
+    'Approve picks and review again/default/3 headless headless+interactive',
     'Derive tasks/default/0 headless headless',
     'Derive tasks/default/1 headless headless+interactive',
     'Derive and complete tasks/default/0 headless headless',
@@ -648,13 +648,13 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     assert.deepStrictEqual(byName(read(), 'discuss-new-task').variants[1].lines, [
       'agy -p "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
     ]);
-    // Review requirements's interactive last line made headless on Codex, and its headless first line moved onto Antigravity, staying headless.
-    replaceLineHarness(file, shipped, 'Review requirements', shippedDefault, 3, 'codex', codex, 'headless');
+    // Review requirements's headless last line made interactive on Codex, and its headless first line moved onto Antigravity, staying headless.
+    replaceLineHarness(file, shipped, 'Review requirements', shippedDefault, 3, 'codex', codex, 'interactive');
     const firstRun = byName(read(), 'Review requirements').variants[1];
     assert.strictEqual(firstRun.name, 'custom 1');
     assert.strictEqual(
       firstRun.lines[3],
-      "codex exec '$gurita:recommend-all-open-questions --mission <path>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-6-luna\" -c model_reasoning_effort=xhigh;",
+      "codex '$gurita:recommend-all-open-questions --mission <path>' --dangerously-bypass-approvals-and-sandbox -m \"gpt-6-luna\" -c model_reasoning_effort=xhigh; # interactive",
     );
     replaceLineHarness(file, shipped, 'Review requirements', variantTarget(firstRun), 0, 'agy', agy, 'headless');
     assert.strictEqual(
@@ -662,8 +662,8 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
       'agy -p "/gurita:specify-mission-starting-state --mission <path>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
       'a stored variant is changed in place',
     );
-    // And back to Claude Code interactive on the last line.
-    replaceLineHarness(file, shipped, 'Review requirements', variantTarget(firstRun), 3, 'claude', { models: ['fable'], efforts: ['high', 'xhigh'] }, 'interactive');
+    // And back to Claude Code headless on the last line.
+    replaceLineHarness(file, shipped, 'Review requirements', variantTarget(firstRun), 3, 'claude', { models: ['fable'], efforts: ['high', 'xhigh'] }, 'headless');
     assert.strictEqual(byName(read(), 'Review requirements').variants[1].lines[3], shipped[0].variants[0].lines[3], 'the round trip gives the shipped line');
     assert.deepStrictEqual(
       readVariantStore(file).variants.map((each) => [each.recipe, each.name]),
@@ -745,7 +745,7 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
   );
   assert.deepStrictEqual(
     firstRun?.variants[0].editors[3],
-    { harness: 'claude', model: 'fable', effort: 'xhigh', harnesses: withDesktop, form: 'interactive', forms: ['headless', 'interactive'] },
+    { harness: 'claude', model: 'fable', effort: 'xhigh', harnesses: withDesktop, form: 'headless', forms: ['headless', 'interactive'] },
   );
   const prepare = settingsRecipes(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json', []).find((recipe) => recipe.name === 'Derive tasks');
   assert.deepStrictEqual(prepare?.variants[0].editors[1]?.harnesses, withDesktop, "a chain's headless last line is offered it too");
@@ -968,6 +968,6 @@ test('every line of every shipped recipe gets the row its text gives', () => {
     { skill: 'specify-mission-starting-state', interactive: false, harness: 'claude' },
     { skill: 'review-mission-requirements', interactive: false, harness: 'claude' },
     { skill: 'provide-alternatives-to-all-open-questions', interactive: false, harness: 'claude' },
-    { skill: 'recommend-all-open-questions', interactive: true, harness: 'claude' },
+    { skill: 'recommend-all-open-questions', interactive: false, harness: 'claude' },
   ]);
 });

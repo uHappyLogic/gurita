@@ -1754,8 +1754,8 @@ interactive form. The entries a line is offered follow where it stands in its va
   line already interactive, written so by hand, also lists its own interactive entry, so the
   dropdown can stand on it.
 - Over the shipped recipes, `Review requirements`'s first three lines are thus offered the headless entries
-  alone and its interactive last line all six and Claude Desktop, and `Finish mission`'s one
-  headless line and `discuss-new-task`'s one interactive line each all six and Claude
+  alone and its last line, headless as they are, all six and Claude Desktop, and `Finish mission`'s
+  one headless line and `discuss-new-task`'s one interactive line each all six and Claude
   Desktop.
 - On a line in neither form (an unmarked `claude "…"` line, or a
   `-p` line carrying the `# interactive` mark), the dropdown picks a harness alone: its entries are
@@ -1857,7 +1857,7 @@ and the interactive line of the shipped `discuss-new-task`,
 becomes
 `claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive`.
 On a chain the pick rewrites the last line alone, its earlier lines kept as they stand: on
-`Review requirements` it stores a `custom N` holding the chain's three headless lines unchanged and, as its
+`Review requirements` it stores a `custom N` holding the chain's first three lines unchanged and, as its
 last line, `claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive`.
 How each such variant is run is described under Sending an action to Claude Desktop below.
 A Claude Desktop line is drawn as its skill's name with its `interactive` mark and Claude Desktop
@@ -2317,12 +2317,13 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
 - **When the run reaches it.** The moment the chain's progress file names such a line, or the task
   run's names a task reopened on Claude Code, one message is posted with the session's name and the
   link to the session list, where you find the session under that name: `The session **Data import
-  · Review requirements** is open for Remote Control: find it under its name in the session list,
+  · discuss-new-task** is open for Remote Control: find it under its name in the session list,
   <https://claude.ai/code>.` A task's is a reply to that task's message, after the reply handing it
   to you, or to the run's message for **Derive and complete tasks**. The message of a chain's closing
-  interactive line, its last, as the recommendation pass closing **Review requirements** is, mentions
-  every user under **Who may act**, since the chain waits for you there; a task's mentions no one,
-  the reply handing it to you having done so.
+  interactive line, its last, mentions every user under **Who may act**, since the chain waits for
+  you there; a task's mentions no one, the reply handing it to you having done so. No shipped chain
+  of several lines holds an interactive line, so such a message comes from a shipped recipe of one
+  interactive line, such as **New task**'s, or from a variant you made.
 - **Once its id is written.** The session's hook writes the remote session's id into the run's id
   file, which the extension reads five times a second while the run goes, and the message is edited
   once to carry the link composed from it beside the name and the list link, such as `open it at
@@ -2837,10 +2838,11 @@ a hiding record or a picked default under one of the four names matches no varia
 Every chain in the file declares the one step it runs, once for the whole recipe, and spans no
 other:
 
-- **first review round**: `Review requirements`, one block of `claude` lines.
+- **first review round**: `Review requirements`, one block of `claude` lines (the starting-state
+  pass, a review, the alternatives pass, and the recommendation pass), each of them headless.
 - **additional review round**: `Approve picks and review again`, whose one
   variant, `default`, is one block of `claude` lines (the answer sweep, a review, the
-  alternatives pass, and an interactive recommendation pass).
+  alternatives pass, and the recommendation pass), each of them headless.
 - **derive tasks**: `Derive tasks`, the answer sweep and `derive-tasks`, one block of `claude`
   lines; and `Derive and complete tasks`, one block of the same two lines and no interactive line,
   which the extension follows, once both finished, with the Auto-assign step and the task run (see
@@ -3043,7 +3045,7 @@ own rule (see The task run below).
 `provide-alternatives-to-all-open-questions` ends on `Alternatives embedded.` once at least one
 question got its set, listing any questions it left bare only as an advisory beneath that line,
 and on `No alternatives embedded — every dispatched question was skipped.` when none did; either
-would let the chain go on to the interactive recommendation pass, which then stops on the
+would let the chain go on to the headless recommendation pass, which then stops on the
 questions still lacking alternatives. So a chain's line invoking that skill, in any recipe, in
 the `claude`, `agy`, or `codex` form, has one more check: when it ends on a success or no-op line,
 the runner reads the mission's `open_questions.xml` itself, the mission being the path the line's

@@ -536,7 +536,7 @@ test('every shipped interactive line rewrites onto Claude Desktop from Claude Co
         .filter((line) => line.startsWith('claude ') && !isHeadless(line)),
     ),
   ];
-  assert.ok(lines.length >= 6, 'the shipped recipes hold interactive claude lines');
+  assert.ok(lines.length >= 5, 'the shipped recipes hold interactive claude lines');
   for (const line of lines) {
     const desktop = rewriteHarness(line, 'claude-desktop', CLAUDE_OFFER) as string;
     const asked = /^claude ("[^"]*")/.exec(line);
@@ -723,7 +723,7 @@ test('every shipped line whose harness can be picked is rewritten to its other f
     }
   }
   assert.ok(counts.claude >= 17 && counts.agy === counts.claude && counts.codex === counts.claude, JSON.stringify(counts));
-  assert.ok(counts.headless >= 30 && counts.interactive >= 18, JSON.stringify(counts));
+  assert.ok(counts.headless >= 30 && counts.interactive >= 15, JSON.stringify(counts));
   assert.strictEqual(
     rewriteForm(CLAUDE_INTERACTIVE_LINE, 'headless'),
     'claude -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;',

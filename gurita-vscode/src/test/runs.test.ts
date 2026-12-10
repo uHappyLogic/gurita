@@ -1095,7 +1095,7 @@ test("the report of Derive and complete tasks is noted once, at the task run's e
   }
 });
 
-/** A headless line of the shipped Review requirements chain, and its interactive last line. */
+/** A headless line of the Review requirements chain, and its last line made interactive, as a variant of one's own may hold it. */
 const HEADLESS_LINE = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;';
 const INTERACTIVE_LINE = 'claude "/gurita:recommend-all-open-questions --mission <path>" --model "fable" --effort xhigh; # interactive';
 

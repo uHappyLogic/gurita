@@ -1269,7 +1269,7 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
         ['headless', ['headless']],
         ['headless', ['headless']],
         ['headless', ['headless']],
-        ['interactive', ['headless', 'interactive']],
+        ['headless', ['headless', 'interactive']],
       ],
       'the window is posted each line with its form and the forms its dropdown offers',
     );

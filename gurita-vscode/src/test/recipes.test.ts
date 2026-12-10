@@ -821,7 +821,7 @@ test('Review requirements, Derive tasks, and Finish mission are each one block w
     'claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;',
     'claude -p "/gurita:review-mission-requirements --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;',
     'claude -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;',
-    'claude "/gurita:recommend-all-open-questions --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive',
+    'claude -p "/gurita:recommend-all-open-questions --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;',
   ]);
   assert.ok(!recipes.some((recipe) => recipe.name === 'Requirements iteration'), 'the old name is shipped no more');
   assert.ok(

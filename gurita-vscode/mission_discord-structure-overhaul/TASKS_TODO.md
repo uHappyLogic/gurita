@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Run The Recommendation Pass Headless
-
-The closing `recommend-all-open-questions` line of `Review requirements` and `Approve picks and review again` in `gurita-vscode/shipped_recipes.md`, and of `First run` and `Approve all standing recommendations and review again` in `snippets/GURITA_USAGE.md`, becomes a `claude -p` line with its `# interactive` mark removed, model and effort unchanged, because the mission makes the shipped sessions headless unless a person's input is needed. The four shipped lines that exist to talk with a person and the `capture-mission-principle-updates` line keep their interactive form. It is verified by the extension's tests that read or pin the shipped file passing against the headless line, and by `USAGE.md` describing the pass as headless under The shipped recipe file and The alternatives pass's gap check.
-
----
-
 ## Turn The Hand-Use Execute Lines Headless
 
 The Normal difficulty and Critical tasks lines under `Execute tasks` in `snippets/GURITA_USAGE.md` both become `claude -p "/gurita:complete-all-tasks --mission <path>" …` with their closing `# interactive` mark removed, model and effort unchanged, so the hand-use document carries no interactive form of the task run. Nothing checks the file, so it is verified by reading the two lines against the skill's Usage fence and finding no other line of the document changed.
