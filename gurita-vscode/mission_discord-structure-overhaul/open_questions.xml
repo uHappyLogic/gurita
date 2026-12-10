@@ -47,6 +47,46 @@
   </open-question>
   <open-question id="Requirements link target">
     <question>Beneath the cut goal, a mission&apos;s status message in Discord links the mission&apos;s `requirements.md` on GitHub, where the whole goal is read. Which git remote does the bridge read the repository&apos;s GitHub address from, and which ref does the link name on it: a branch, and then which one, or the commit checked out?</question>
+    <alternative id="Checked-out branch on origin">
+      The address is read from the remote named `origin`, always. The link names the branch checked out, by its local name: `https://github.com/&lt;owner&gt;/&lt;repo&gt;/blob/&lt;local branch&gt;/&lt;mission path&gt;/requirements.md`.
+      <advantage>It is the simplest rule that follows the branch the mission is worked on: two plain git reads, nothing to configure, and it is right in the common setup, a clone with one remote whose branches are pushed under their own names, as this repository&apos;s `main` on `origin` is. The address stays the same from commit to commit, so the status message is edited for it only when another branch is checked out.</advantage>
+      <drawback>`origin` is a convention, not where the branch is known to go. In a clone of the parent repository whose work is pushed to a fork under another remote, or where GitHub is a second remote beside another host, the link names the wrong repository or none. A branch pushed under another name and a detached HEAD give no working link either, so it depends on what stands in a dead link&apos;s place. The page shows the goal as last pushed, which can trail the goal cut in the message.</drawback>
+    </alternative>
+    <alternative id="Upstream of the checked-out branch">
+      Both parts are read from the upstream git records for the branch checked out (`branch.&lt;name&gt;.remote` and `branch.&lt;name&gt;.merge`): the address from that remote and the ref from that remote&apos;s branch name. Where the branch has no upstream, the address falls back to `origin` and the ref to the local branch name.
+      <advantage>It uses what git itself records for the branch, so a fork under any remote name and a branch pushed under another name both link correctly with nothing to configure, once the branch was pushed with its upstream set, as `git push -u` and `push.autoSetupRemote` do. The address stays the same from commit to commit.</advantage>
+      <drawback>An upstream is what a branch pulls from, which is not always where it is pushed: a feature branch started from `origin/main` can track `main`, and the link then leads to a branch that does not hold the mission, or holds an older goal. It is also more to read and test than one fixed remote, and the first push changes an address already posted. As with any branch, the page shows the goal as last pushed.</drawback>
+    </alternative>
+    <alternative id="Push destination of the branch">
+      Both parts are read from where git would push the branch checked out, as it resolves `@{push}` from `branch.&lt;name&gt;.pushRemote`, `remote.pushDefault`, the upstream, and `push.default`: the address from that remote and the ref from the branch name it is pushed to. Where git resolves no push destination, the mission has no link target.
+      <advantage>It answers the question the link turns on, where this branch&apos;s commits arrive on GitHub. It stays right where a branch pulls from the parent repository and pushes to a fork, the one setup in which the upstream names the wrong repository, and it never points at `main` only because a feature branch was started from it.</advantage>
+      <drawback>It is the hardest rule to explain and to test, its result depending on four git settings. Under git&apos;s default `push.default` a branch never pushed, or one whose upstream has another name, resolves to nothing, as does a detached HEAD, so more missions fall to whatever stands in the link&apos;s place. Someone who pushes by naming the remote each time has a destination git cannot know.</drawback>
+    </alternative>
+    <alternative id="Checked-out branch on a chosen remote">
+      The remote is a setting of the Settings window&apos;s Discord section, kept with the bridge&apos;s other per-project settings and preset to `origin`. The link names the branch checked out, by its local name, on that remote.
+      <advantage>The person says which repository the link&apos;s readers can open, so a fork, a parent repository, or a GitHub mirror beside another host is each right by choice rather than by inference, while a project with the usual single remote fills in nothing.</advantage>
+      <drawback>It adds a setting, with its control, its storage, its documentation, and its tests, for setups few projects have. Until someone with such a setup notices the wrong link and sets it, it behaves as a fixed `origin` does. A branch pushed under another name and a detached HEAD still give no working link.</drawback>
+    </alternative>
+    <alternative id="Default branch on origin">
+      The address is read from the remote named `origin`, and the link names that repository&apos;s default branch whatever is checked out, which GitHub resolves from `blob/HEAD/` in the address without the bridge knowing the branch&apos;s name.
+      <advantage>The address depends on nothing in the checkout, so it never changes over a mission&apos;s life and works from a detached HEAD or a branch never pushed. For a project that runs its missions on its default branch, as this repository&apos;s maintainer does, it is the same page a link to the branch would open.</advantage>
+      <drawback>A mission worked on a branch of its own is not on the default branch until it is merged, by which time it is normally finished and its directory gone, so for such projects the link leads nowhere, or to the goal as it stood when the mission was reserved, for as long as the mission is live. It also fails wherever `origin` is not the GitHub repository.</drawback>
+    </alternative>
+    <alternative id="Commit that last changed the file">
+      The address is read from the remote named `origin`, and the link names the last commit in the checked-out history that changed the mission&apos;s `requirements.md`, as `git log -1` over that path gives it, so it is a permalink to that version.
+      <advantage>Once pushed, the page shows exactly the committed text whose goal the message cuts, never an older or newer one, and it keeps opening when the branch is renamed, deleted, or switched. It works from a detached HEAD, and since GitHub generally serves a fork network&apos;s commits under any of its repositories, it depends less on naming the right remote.</advantage>
+      <drawback>Every commit to `requirements.md` moves the link to a commit not yet on GitHub, where it is dead until the next push, although an earlier version may stand there to be read. The answer passes commit to that file once per question, so in a project that pushes rarely, as here with `main` 95 commits ahead of `origin`, the link is mostly dead, which makes it lean heavily on what stands in a dead link&apos;s place. The message is also edited for each such commit, and a reader lands on a pinned version that does not follow later changes.</drawback>
+    </alternative>
+    <alternative id="Commit checked out">
+      The address is read from the remote named `origin`, and the link names the commit HEAD stands at, as `git rev-parse HEAD` gives it.
+      <advantage>It is one read the extension already makes elsewhere (`readHead` in `src/lastRun.ts`), it works the same on a branch or a detached HEAD, and once pushed it shows the whole repository as the mission stood at that moment, so what the goal refers to is browsed at the matching state.</advantage>
+      <drawback>The link is dead whenever even one commit is unpushed, whatever that commit touched, and the pipeline commits after every answer and every completed task, so it would seldom open while a mission is worked. The status message needs an edit at every commit, though the goal it links has not changed.</drawback>
+    </alternative>
+    <alternative id="No GitHub link">
+      The bridge reads no remote and no ref. The cut goal ends with `(...)` and nothing links beneath it; the mission&apos;s path on the status message is all that says where the whole goal is.
+      <advantage>No link is ever wrong, stale, or dead, and the bridge needs no git remote handling, which the extension has none of today, so every project behaves the same whatever its host and however often it pushes.</advantage>
+      <drawback>It departs from the draft the goal says to carry out, which cuts the goal in Discord only because the whole of it is read on GitHub. A goal past the cap could then not be read whole away from the machine, unless the reader finds the file in the repository alone.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Requirements link fallback">
     <question>A mission&apos;s status message in Discord ends its cut goal with a link to the mission&apos;s `requirements.md` on GitHub. What stands in that link&apos;s place when the link would lead nowhere: in a project with no GitHub remote, and for a mission whose `requirements.md` is not yet pushed?</question>
