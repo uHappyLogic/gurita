@@ -110,5 +110,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The shipped `capture-mission-principle-updates` line stays interactive.** The recipe keeps its one `claude` line marked `# interactive`, and the skill keeps every question it asks: the two start-of-run guards, the reason behind each override that records none, and the one confirmation before the commit. Nothing under `core/` changes for it.
 
+- **Both Execute tasks lines of the hand-use document turn headless.** The Normal difficulty and Critical tasks lines of `snippets/GURITA_USAGE.md` both become `claude -p "/gurita:complete-all-tasks --mission <path>" …` with their closing `# interactive` mark removed, model and effort unchanged. The document carries no interactive form of the task run.
+
 ## Out of Scope
 
