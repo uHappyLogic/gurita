@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep The Ids Across A Disconnect
-
-Disconnect closes the connection and marks the project disconnected in `workspaceState`, a mark read inside the store's `connected` test, forgetting no id and deleting nothing in Discord; a later setup in the same server clears the mark and takes up every post and message by its remembered id, editing, removing, and posting as any keeping does, while a setup holding no ids leaves what stands beside the new. It is needed so a Disconnect no longer leaves a second set of channels behind it. It is verified by the store's, the setup's, and the Settings window's tests: a disconnected project sends nothing and hands its runs no option, and after a setup its remembered posts are edited and none is made twice.
-
----
-
 ## Build The Rebuild Procedure
 
 A rebuild procedure importing nothing from `vscode` first runs the setup's checks, reading the application and the bot's membership and permissions, and stops there with the failed step named and nothing removed; it then lists the server's channels and removes every one standing in the project's category, whoever made it, with any remembered channel moved out of it, keeps the category with its name, place, and permission overwrites, makes the new layout in it from the live missions alone, `finished-missions` holding no mission finished before, and ends by opening the Gateway connection or keeping the one standing. Apart from running, it works out what a rebuild would remove, the category, the channels by name, and how many mission posts and finished posts go with them, reporting a list that cannot be worked out and removing nothing then. It is verified with scripted replies: the checks' stop, the list, the removals whatever the bridge remembers, and the layout made.

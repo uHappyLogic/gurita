@@ -10,6 +10,8 @@ import {
   connected,
   disconnect,
   isConnected,
+  isSetUp,
+  forgetIds,
   forgetInboxMessage,
   missionPost,
   readBridgeState,
@@ -216,7 +218,7 @@ test('a setting not in form is refused and leaves what is held as it stands', as
   assert.strictEqual(storedBridgeState(context.workspaceState).categoryName, 'x'.repeat(100), 'a name of 100 characters is taken');
 });
 
-test("the three standing channels' ids and the state tags' ids are kept, the tags replaced whole, and cleared by a disconnect", async () => {
+test("the three standing channels' ids and the state tags' ids are kept, the tags replaced whole, and forgotten with every other id", async () => {
   const context = new StubContext();
   const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED };
   const tags = { waiting: '11', running: '12', stopped: '13', idle: '14', absent: '15' };
@@ -238,12 +240,12 @@ test("the three standing channels' ids and the state tags' ids are kept, the tag
     'a stored id not in form is passed over',
   );
 
-  await disconnect(context.workspaceState);
+  await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
-test("each mission's post is kept by its path, replaced whole, forgotten one by one, and cleared by a disconnect", async () => {
+test("each mission's post is kept by its path, replaced whole, and forgotten one by one or with every other id", async () => {
   const context = new StubContext();
   const alpha = { id: ALPHA_CHANNEL, forum: FINISHED, name: 'Alpha', state: 'idle' as const, content: '**Idle**', goal: 'A goal.' };
   const beta = { id: BETA_CHANNEL, forum: FINISHED, name: 'Beta' };
@@ -268,12 +270,12 @@ test("each mission's post is kept by its path, replaced whole, forgotten one by 
     'a stored field not in form is passed over, and a post without its ids whole',
   );
 
-  await disconnect(context.workspaceState);
+  await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
-test('the needs-you messages are kept by id in the order they were posted, replaced in place, forgotten one by one, and cleared by a disconnect', async () => {
+test('the needs-you messages are kept by id in the order they were posted, replaced in place, and forgotten one by one or with every other id', async () => {
   const context = new StubContext();
   const picks = { id: ALPHA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'picks', content: 'Three picks.' };
   const stopped = { id: BETA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'stopped 7' };
@@ -296,12 +298,12 @@ test('the needs-you messages are kept by id in the order they were posted, repla
 
   await forgetInboxMessage(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped]);
-  await disconnect(context.workspaceState);
+  await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
-test('the posts of the finished missions are kept in the order they were made, two of one path side by side, and cleared by a disconnect', async () => {
+test('the posts of the finished missions are kept in the order they were made, two of one path side by side, and forgotten with every other id', async () => {
   const context = new StubContext();
   const first = { id: ALPHA_CHANNEL, forum: FINISHED, mission: 'mission_alpha/', for: BETA_CHANNEL };
   const second = { id: BETA_CHANNEL, forum: FINISHED, mission: 'mission_alpha/', for: ALPHA_CHANNEL };
@@ -316,7 +318,7 @@ test('the posts of the finished missions are kept in the order they were made, t
   }
   assert.deepStrictEqual(context.bridge, before);
 
-  await disconnect(context.workspaceState);
+  await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
@@ -335,28 +337,37 @@ test('the project is connected only while its token is held, its server id set, 
   assert.strictEqual(await isConnected(context), false, 'the token removed');
   assert.strictEqual(connected(TOKEN, { serverId: SERVER, actingUsers: [] }), false, 'never set up');
   assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [] }), true);
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [], disconnected: true }), false, 'disconnected since');
+  assert.strictEqual(isSetUp({ serverId: SERVER, categoryId: CATEGORY, actingUsers: [], disconnected: true }), false);
 });
 
-test('a disconnect clears the ids from the bridge key and nothing else: the token, the settings, and the six present keys stay', async () => {
+test('a disconnect marks the project disconnected and forgets nothing, and remembering the category again alone clears the mark', async () => {
   const context = new StubContext();
   await storeToken(context, TOKEN);
   await setServerId(context.workspaceState, SERVER);
   await setCategoryName(context.workspaceState, 'gurita');
   await setActingUsers(context.workspaceState, [USER]);
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, finishedMissionsChannelId: FINISHED });
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, finishedMissionsChannelId: FINISHED, stateTags: { idle: '14' } });
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', { id: ALPHA_CHANNEL, forum: BETA_CHANNEL, name: 'Alpha', state: 'idle', content: '**Idle**' });
+  await rememberInboxMessage(context.workspaceState, { id: ALPHA_CHANNEL, channel: BETA_CHANNEL, mission: 'mission_alpha/', wait: 'picks', content: 'Three picks.' });
+  await rememberFinishedMissionPost(context.workspaceState, { id: ALPHA_CHANNEL, forum: FINISHED, mission: 'mission_beta/', for: BETA_CHANNEL });
   assert.strictEqual(await isConnected(context), true);
   const secretsBefore = [...context.secretValues];
-  const slot = storedBridgeState(context.workspaceState).tokenSlot;
+  const before = context.bridge as Record<string, unknown>;
 
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, serverId: SERVER, categoryName: 'gurita', actingUsers: [USER] });
+  assert.deepStrictEqual(context.bridge, { ...before, disconnected: true }, 'the mark alone is added');
   assert.deepStrictEqual([...context.secretValues], secretsBefore, 'secret storage untouched');
   assert.strictEqual(await storedToken(context), TOKEN);
   assert.strictEqual(await isConnected(context), false);
   context.assertPresentKeysUntouched();
 
+  await rememberIds(context.workspaceState, { needsYouChannelId: OTHER_SERVER });
+  await setCategoryName(context.workspaceState, 'gurita');
+  assert.strictEqual(await isConnected(context), false, "one channel's id remembered leaves the mark");
   await rememberIds(context.workspaceState, { categoryId: CATEGORY });
-  assert.strictEqual(await isConnected(context), true, 'a second setup takes the kept settings and token up again');
+  assert.deepStrictEqual(context.bridge, { ...before, needsYouChannelId: OTHER_SERVER }, 'a second setup takes every id up again');
+  assert.strictEqual(await isConnected(context), true);
 });
 
 test('a stored value is read field by field, a field not in form passed over', () => {
@@ -370,6 +381,7 @@ test('a stored value is read field by field, a field not in form passed over', (
       actingUsers: [USER, 'someone', USER, 7],
       categoryId: CATEGORY,
       finishedMissionsChannelId: 'finished-missions',
+      disconnected: 'yes',
       extra: true,
     }),
     { actingUsers: [USER], categoryId: CATEGORY },

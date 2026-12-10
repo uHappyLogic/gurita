@@ -27,10 +27,16 @@
 // forum (`FinishedMissionPost`), one per finished mission, in the order they were made: each one's
 // id, the id of the forum it stands in, the mission's path, and the id of the post in
 // `active-missions` it took the place of, so a finish whose removal of that post was refused is
-// posted once. A project is connected when its token is held, its server id is set, and the
-// category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that
-// same entry and nothing else: the token, the slot, and the three settings stay, so a second setup
-// takes them up again.
+// posted once.
+//
+// A project is connected when its token is held, its server id is set, the category's id is
+// remembered, and no disconnect marks it (`connected`, whose part read from `workspaceState` alone is
+// `isSetUp`). A disconnect (`disconnect`) writes that mark (`disconnected`) into the same entry and
+// forgets nothing: every id, the token, the slot, and the three settings stay, so a later setup takes
+// up each post and message by its id instead of making a second one beside it. The mark is cleared as
+// a setup remembers the category's id (`rememberIds`), and by nothing else, a repair's remembering of
+// one channel included. Every id is forgotten at once only where a setup finds those held belong to
+// another server (`forgetIds`).
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -132,6 +138,8 @@ export interface BridgeState extends BridgeIds {
   categoryName?: string;
   /** The Discord user ids that may act, each once, in the order they were given. */
   actingUsers: string[];
+  /** The mark of a project disconnected since its last setup, its ids all kept; left out otherwise. */
+  disconnected?: true;
   /** The post each mission keeps in `active-missions`, by its path, left out while none is kept. */
   missionPosts?: Record<string, MissionPost>;
   /** The messages standing in `needs-you`, in the order they were posted, left out while none does. */
@@ -187,6 +195,9 @@ export function readBridgeState(value: unknown): BridgeState {
   }
   if (Array.isArray(value.actingUsers)) {
     state.actingUsers = [...new Set(value.actingUsers.filter(isDiscordId))];
+  }
+  if (value.disconnected === true) {
+    state.disconnected = true;
   }
   for (const field of CHANNEL_FIELDS) {
     if (isDiscordId(value[field])) {
@@ -293,6 +304,9 @@ function written(state: BridgeState): Record<string, unknown> {
     }
   }
   value.actingUsers = [...state.actingUsers];
+  if (state.disconnected === true) {
+    value.disconnected = true;
+  }
   for (const field of CHANNEL_FIELDS) {
     if (state[field] !== undefined) {
       value[field] = state[field];
@@ -374,7 +388,9 @@ function checkedIds(ids: Partial<BridgeIds>): void {
 
 /**
  * Remembers the ids `ids` gives, each replacing the one before, the ids it does not give kept; the
- * state tags, which belong to one forum, replace those kept whole.
+ * state tags, which belong to one forum, replace those kept whole. The category's id, which a setup
+ * alone gives, clears the mark of a disconnect with it, so the project is connected again by that one
+ * write.
  */
 export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<BridgeIds>): Promise<BridgeState> {
   checkedIds(ids);
@@ -387,6 +403,9 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
     }
     if (ids.stateTags !== undefined) {
       next.stateTags = { ...ids.stateTags };
+    }
+    if (ids.categoryId !== undefined) {
+      delete next.disconnected;
     }
     return next;
   });
@@ -442,8 +461,13 @@ export function rememberFinishedMissionPost(workspaceState: WorkspaceStorage, po
   return updateState(workspaceState, (state) => ({ ...state, finishedMissionPosts: [...(state.finishedMissionPosts ?? []), read] }));
 }
 
-/** Clears every id the bridge remembers, the category's, every channel's, every tag's, every message's, and every post's, and nothing else. */
+/** Marks the project disconnected, every id the bridge remembers and every other value kept. */
 export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeState> {
+  return updateState(workspaceState, (state) => ({ ...state, disconnected: true }));
+}
+
+/** Clears every id the bridge remembers, the category's, every channel's, every tag's, every message's, and every post's, and nothing else. */
+export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state };
     delete next.missionPosts;
@@ -494,9 +518,14 @@ export async function removeToken(storage: BridgeStorage): Promise<void> {
   }
 }
 
-/** Whether a project holding `token` and `state` is connected: its token held, its server id set, and the category's id remembered. */
+/** Whether a project holding `state` is set up and not disconnected since: its server id set, the category's id remembered, and no disconnect marking it. */
+export function isSetUp(state: BridgeState): boolean {
+  return state.serverId !== undefined && state.categoryId !== undefined && state.disconnected !== true;
+}
+
+/** Whether a project holding `token` and `state` is connected: its token held, and set up with no disconnect since (`isSetUp`). */
 export function connected(token: string | undefined, state: BridgeState): boolean {
-  return token !== undefined && state.serverId !== undefined && state.categoryId !== undefined;
+  return token !== undefined && isSetUp(state);
 }
 
 /** Whether this project is connected to Discord, read from its token in secret storage and its values in `workspaceState`. */

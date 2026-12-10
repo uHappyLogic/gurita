@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { SEND_MESSAGES } from '../discordStanding';
 import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, setUpDiscord } from '../discordSetup';
-import { BRIDGE_KEY, disconnect, rememberIds, storedBridgeState } from '../discordStore';
+import { BRIDGE_KEY, disconnect, rememberFinishedMissionPost, rememberIds, rememberInboxMessage, rememberMissionPost, storedBridgeState } from '../discordStore';
 
 // Set up Discord's steps against a scripted Discord: a fake request function answers each route
 // from a small model of one server, its roles, the bot's member, and its channels, which a test
@@ -360,17 +360,79 @@ test('a held id naming no category of the server set is passed over, the categor
   assert.notStrictEqual(storedBridgeState(state).needsYouChannelId, text.id, 'the ids held for it apply no more');
 });
 
-test('a Disconnect then a second setup finds the category and its channels again by name, creating nothing', async () => {
+/** The post, the waiting message, and the finished post a project holds beside its channels' ids in the tests below. */
+async function rememberStanding(state: ReturnType<typeof storage>): Promise<void> {
+  const { activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId } = storedBridgeState(state);
+  await rememberMissionPost(state, 'mission_alpha/', { id: '71', forum: activeMissionsChannelId!, name: 'Alpha', state: 'idle', content: '**Idle**' });
+  await rememberInboxMessage(state, { id: '72', channel: needsYouChannelId!, mission: 'mission_alpha/', wait: 'picks', content: 'Three picks.' });
+  await rememberFinishedMissionPost(state, { id: '73', forum: finishedMissionsChannelId!, mission: 'mission_beta/', for: '74' });
+}
+
+test('a Disconnect then a second setup in the same server takes the category and its channels up by their ids, creating nothing, clears the mark, and keeps every id', async () => {
   const discord = new FakeDiscord();
   const state = storage();
   await run(discord, state);
+  await rememberStanding(state);
   const first = storedBridgeState(state);
   await disconnect(state);
-  assert.strictEqual(storedBridgeState(state).categoryId, undefined);
+  assert.deepStrictEqual(storedBridgeState(state), { ...first, disconnected: true });
+  // Renamed meanwhile, so only their ids can find them.
+  discord.channels.get(first.categoryId!)!.name = 'elsewhere';
+  discord.channels.get(first.needsYouChannelId!)!.name = 'waiting';
   discord.sent.length = 0;
   assert.deepStrictEqual((await run(discord, state)).outcome, { ok: true, passed: EVERY_STEP, categoryName: 'gurita' });
-  assert.deepStrictEqual(discord.writes(), [], 'nothing is created');
-  const second = storedBridgeState(state);
-  assert.deepStrictEqual(second, first);
+  assert.deepStrictEqual(discord.writes(), [{ method: 'PATCH', route: `/channels/${first.categoryId}`, body: { name: 'gurita' } }], 'nothing is created');
+  assert.deepStrictEqual(storedBridgeState(state), first);
   assert.ok(state.has(BRIDGE_KEY));
+});
+
+test('a setup that stops before the ids are remembered leaves the project disconnected', async () => {
+  const discord = new FakeDiscord();
+  const state = storage();
+  await run(discord, state);
+  await disconnect(state);
+  discord.botInServer = false;
+  assert.strictEqual((await run(discord, state)).outcome.ok, false);
+  assert.strictEqual(storedBridgeState(state).disconnected, true);
+});
+
+test("ids held for another server's category are forgotten with the posts and messages held, whether that category reads or is refused, the one here looked for by its name", async () => {
+  for (const how of ['reads', 'refused'] as const) {
+    const discord = new FakeDiscord();
+    const state = storage();
+    await run(discord, state);
+    await rememberStanding(state);
+    const { categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId } = storedBridgeState(state);
+    await disconnect(state);
+    const held = discord.channels.get(categoryId!)!;
+    for (const id of [categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId]) {
+      discord.channels.delete(id!);
+    }
+    discord.refusals.set(
+      `GET /channels/${categoryId}`,
+      how === 'reads' ? { status: 200, body: { ...held, guild_id: '2299999999999999999' } } : { status: 403, body: { message: 'Missing Access', code: 50001 } },
+    );
+    discord.sent.length = 0;
+    assert.strictEqual((await run(discord, state)).outcome.ok, true, how);
+    const [category] = categoryNamed(discord, 'gurita');
+    assert.deepStrictEqual(created(discord), [['gurita', 4, undefined], ...STANDING.map(([name, type]) => [name, type, category.id])], how);
+    const kept = storedBridgeState(state);
+    assert.strictEqual(kept.categoryId, category.id, how);
+    assert.deepStrictEqual([kept.missionPosts, kept.inboxMessages, kept.finishedMissionPosts, kept.disconnected], [undefined, undefined, undefined, undefined], how);
+  }
+});
+
+test('a held category of this server closed to the bot fails the category step, nothing created and every id kept', async () => {
+  const discord = new FakeDiscord();
+  const state = storage();
+  await run(discord, state);
+  await rememberStanding(state);
+  const before = storedBridgeState(state);
+  discord.refusals.set(`GET /channels/${before.categoryId}`, { status: 403, body: { message: 'Missing Access', code: 50001 } });
+  discord.sent.length = 0;
+  const { outcome } = await run(discord, state);
+  assert.ok(!outcome.ok);
+  assert.deepStrictEqual([outcome.failed, outcome.cause], ['category', 'Discord refused to read the category: 403 Missing Access (50001).']);
+  assert.deepStrictEqual(discord.writes(), []);
+  assert.deepStrictEqual(storedBridgeState(state), before);
 });

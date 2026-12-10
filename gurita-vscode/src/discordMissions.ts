@@ -2,8 +2,10 @@
 // stands there for its missions is kept (`keepLayout` in `discordLayout.ts`): a message in
 // `needs-you` per open wait, a post in `active-missions` per live mission, and a post in
 // `finished-missions` per mission finished since its post was made. A project not connected, its
-// token, its server, or its category's id missing, sends nothing, and neither does a read still
-// pending or failed.
+// token, its server, or its category's id missing or a Disconnect marking it, sends nothing, and
+// neither does a read still pending or failed. A keeping running as Disconnect is clicked sends
+// nothing further: each request it still makes is refused unsent, so nothing of it is remembered as
+// done, and none of its refusals is told.
 //
 // **When.** A keeping is made after every re-read the session's live read keeps (`onSessionRead` in
 // `pane.ts`), every time the running missions are posted afresh (`onRunningPosted`), a run's start,
@@ -22,7 +24,7 @@
 // `needs-you`. A run of a mission is handed a progress file, and `--remote-control` with it, only while
 // this project is connected as it starts (`connectedNow`), read without waiting from the bridge
 // standing open, which only a connected project's activation or setup opens and Disconnect closes, and
-// the store holding the server's and the category's ids.
+// the store holding the server's and the category's ids with no Disconnect's mark.
 //
 // **What is refused.** What a refused post or edit shows gone is made again by the keeping itself
 // (`discordFaults.ts` names where). What it cannot repair is a fault, a bot removed from the server, a
@@ -55,10 +57,10 @@ import { type DrawnButton, INTERACTION_CREATE, answerInteraction } from './disco
 import { SerialKeeper } from './discordKeeping';
 import { keepLayout } from './discordLayout';
 import type { PostRefusal } from './discordPosts';
-import { DiscordRest } from './discordRest';
+import { DiscordRest, type RequestFunction, defaultRequest } from './discordRest';
 import { MissionRuns, readDoneText } from './discordRunFacts';
 import { restFor } from './discordSettings';
-import { connected, storedBridgeState, storedToken } from './discordStore';
+import { connected, isSetUp, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
 import { onRunningPosted, onSessionRead, sessionRead, sessionRoot } from './pane';
 import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
@@ -125,6 +127,12 @@ async function tellRefusals(context: vscode.ExtensionContext, token: string, ref
   }
 }
 
+/** Sends a keeping's requests for as long as the project is not disconnected, each one after that refused unsent. */
+function sendWhileSetUp(context: vscode.ExtensionContext): RequestFunction {
+  return (url, init) =>
+    isSetUp(storedBridgeState(context.workspaceState)) ? defaultRequest(url, init) : Promise.reject(new Error('the project was disconnected'));
+}
+
 /** One keeping, drawn from what stands as it starts; nothing is sent while the project is not connected or no read stands. */
 async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext; atSetup?: boolean }): Promise<void> {
   const token = await connectedToken(context);
@@ -137,7 +145,7 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
   const stopped = new Set(stoppedMissions());
   const tool = context.asAbsolutePath(MISSIONS_TOOL);
   const refused = await keepLayout({
-    rest: new DiscordRest({ token, watch: keepingWatch }),
+    rest: new DiscordRest({ token, request: sendWhileSetUp(context), watch: keepingWatch }),
     workspaceState: context.workspaceState,
     missions: read.missions.map(({ mission, documents, workflow, stops }) => ({
       mission,
@@ -151,6 +159,11 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
     finishes: { read: (gone) => readFinishedRecords(root, tool, gone), busy: running },
     ...(atSetup === true ? { atSetup } : {}),
   });
+  if (!isSetUp(storedBridgeState(context.workspaceState))) {
+    // Disconnected meanwhile: what was refused unsent is no fault, and nothing more is sent to sort it.
+    keepingWatch.drain();
+    return;
+  }
   await tellRefusals(context, token, refused, atSetup === true);
 }
 
@@ -214,11 +227,10 @@ export function drawnButtons(): DrawnButton[] {
 /**
  * Whether this project is connected to Discord now, read without waiting: the bridge stands open,
  * which only a connected project's activation or **Set up Discord** opens and **Disconnect**
- * closes, and the store holds the server's and the category's ids.
+ * closes, and the store holds the server's and the category's ids with no Disconnect's mark.
  */
 export function connectedNow(context: vscode.ExtensionContext): boolean {
-  const state = storedBridgeState(context.workspaceState);
-  return bridgeClient() !== undefined && state.serverId !== undefined && state.categoryId !== undefined;
+  return bridgeClient() !== undefined && isSetUp(storedBridgeState(context.workspaceState));
 }
 
 /**

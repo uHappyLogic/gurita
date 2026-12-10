@@ -6072,7 +6072,9 @@ test("a run of a mission is handed a progress file only while the project is con
     assert.strictEqual(reporting.connected(), true, 'the bridge open and the ids stored, whether or not it is up yet');
     assert.strictEqual(discordMissions.connectedNow(context), true);
     workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [] });
-    assert.strictEqual(reporting.connected(), false, "the category's id forgotten, as Disconnect forgets it");
+    assert.strictEqual(reporting.connected(), false, "no category's id held");
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', disconnected: true });
+    assert.strictEqual(reporting.connected(), false, 'disconnected, its ids kept');
     workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004' });
     bridge.closeBridge();
     assert.strictEqual(reporting.connected(), false, 'the bridge closed');

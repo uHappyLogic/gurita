@@ -140,9 +140,10 @@
 // with an Add user control, and a line saying no one may act while the list is empty. Each
 // control posts its request to the extension, which asks for what is typed in VS Code's own input
 // box or quick pick, writes it, and posts the section again. Last, under Connection, Set up Discord
-// and Disconnect, the first drawn disabled while a setup runs and the second while no ids are
-// remembered and no setup runs, and beneath them the setup of this session: a line while it runs,
-// then one row per step it reached, `✓` before each that passed and `✗` before the one that
+// and Disconnect, the first drawn disabled while a setup runs and the second while one runs and,
+// with no setup of this session to clear, while no ids are remembered or the project is disconnected
+// already, which a line says with its ids kept, and beneath them the setup of this session: a line
+// while it runs, then one row per step it reached, `✓` before each that passed and `✗` before the one that
 // failed, with its cause, and once every step passed a line naming the category. Beneath them stands
 // the check, drawn as the harness check is: one row per fact, `✓` or `✗` before its text, a failed
 // row saying what to do, a line while it runs, and Check again, disabled while the check or a setup
@@ -356,9 +357,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** One step of Set up Discord as the extension posts it: what it does, and whether it passed, with a failure's cause. */
   type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
 
-  /** Set up Discord as the extension posts it: whether ids are remembered, and the setup of this session, running or ended. */
+  /** Set up Discord as the extension posts it: whether ids are remembered, whether a Disconnect since marks the project disconnected, and the setup of this session, running or ended. */
   interface DiscordSetupShown {
     remembered: boolean;
+    disconnected?: true;
     run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
   }
 
@@ -533,6 +535,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const NOT_SET_UP_LINE = 'Not set up.';
   /** What the window says while no setup ran this session and the ids of an earlier one are remembered. */
   const SET_UP_LINE = 'Set up: the category and its channels are remembered.';
+  /** What the window says while no setup ran since a Disconnect, the ids of the setup before it kept. */
+  const DISCONNECTED_LINE = 'Disconnected: nothing is sent to Discord until Set up Discord takes up the category, its channels, and their posts again.';
   /** What the window says while a setup runs. */
   const SETTING_UP_LINE = 'Setting up Discord…';
   /** What the Discord check is called, beside its rows. */
@@ -1836,20 +1840,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
     const run = read.setup.run;
     const going = run?.state === 'going';
+    const disconnected = read.setup.disconnected === true;
     const connection = element(
       'span',
-      going ? SETTING_UP_LINE : run?.state === 'passed' ? `Every check passes: the category ${run.categoryName} is set up and connected.` : run?.state === 'failed' ? 'The setup stopped at a step that failed.' : read.setup.remembered ? SET_UP_LINE : NOT_SET_UP_LINE,
+      going ? SETTING_UP_LINE : run?.state === 'passed' ? `Every check passes: the category ${run.categoryName} is set up and connected.` : run?.state === 'failed' ? 'The setup stopped at a step that failed.' : disconnected ? DISCONNECTED_LINE : read.setup.remembered ? SET_UP_LINE : NOT_SET_UP_LINE,
       run?.state === 'failed' ? 'discord-connection failed' : 'discord-connection',
     );
-    connection.dataset.setup = run?.state ?? (read.setup.remembered ? 'remembered' : 'none');
+    connection.dataset.setup = run?.state ?? (disconnected ? 'disconnected' : read.setup.remembered ? 'remembered' : 'none');
     const setupControls = element('span', undefined, 'discord-actions');
     const setUp = button(SET_UP_DISCORD_LABEL, 'action', () => vscode.postMessage({ type: 'setUpDiscord' }));
     setUp.title = 'Take or create the category and its three standing channels in the server, remember their ids, and connect';
     setUp.disabled = going;
     setUp.dataset.focus = 'discord-set-up';
     const disconnect = button(DISCONNECT_LABEL, 'action', () => vscode.postMessage({ type: 'disconnectDiscord' }));
-    disconnect.title = 'Forget the category and its channels and close the connection, deleting nothing in Discord';
-    disconnect.disabled = going || (!read.setup.remembered && run === undefined);
+    disconnect.title = 'Close the connection and send nothing more, deleting nothing in Discord and keeping what Set up Discord takes it up by';
+    disconnect.disabled = going || (run === undefined && (!read.setup.remembered || disconnected));
     disconnect.dataset.focus = 'discord-disconnect';
     setupControls.append(setUp, disconnect);
     body.append(discordRow('setup', connection, setupControls));

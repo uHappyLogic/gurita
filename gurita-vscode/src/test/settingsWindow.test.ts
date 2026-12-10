@@ -2005,7 +2005,7 @@ const STEP_NAMES = [
   'Open the Gateway connection',
 ];
 
-test("Set up Discord creates the category and its three standing channels, remembers their ids, connects, keeps every live mission's post, and shows every check passing with the category; Disconnect forgets the ids and closes the connection, deleting nothing, and a second setup finds the channels again", async () => {
+test("Set up Discord creates the category and its three standing channels, remembers their ids, connects, keeps every live mission's post, and shows every check passing with the category; Disconnect keeps the ids and closes the connection, deleting nothing and sending nothing more, and a second setup edits the remembered post, making none twice", async () => {
   clearDiscord();
   gatewaySockets.length = 0;
   gatewayAnswer = 'ready';
@@ -2071,25 +2071,79 @@ test("Set up Discord creates the category and its three standing channels, remem
     assert.strictEqual(gatewaySockets.length, 1, 'and opens no second session');
 
     discord.take();
+    const before = kept();
+    const { connectedNow, keepMissionsNow } = require('../discordMissions') as typeof import('../discordMissions');
+    assert.strictEqual(connectedNow(context as never), true);
     const disconnected = await discordAfter(window, { type: 'disconnectDiscord' });
-    assert.deepStrictEqual(disconnected.setup, { remembered: false });
-    assert.strictEqual(kept().categoryId, undefined);
-    assert.strictEqual(kept().finishedMissionsChannelId, undefined);
-    assert.strictEqual(kept().serverId, SERVER_ID, 'the settings are kept');
+    assert.deepStrictEqual(disconnected.setup, { remembered: true, disconnected: true });
+    assert.deepStrictEqual(kept(), { ...before, disconnected: true }, 'every id and setting is kept beside the mark');
+    assert.strictEqual(connectedNow(context as never), false, 'so a run is handed no option of a connected project');
     assert.strictEqual(gatewaySockets[0].closedWith, 1000, 'the connection is closed, the bot going offline');
-    assert.deepStrictEqual(writesOf(discord), [], 'nothing in Discord is deleted');
+    await keepMissionsNow(context as never);
+    assert.deepStrictEqual(writesOf(discord), [], 'nothing in Discord is deleted, and a keeping sends nothing');
 
     const second = await setUpClicked(window);
     assert.strictEqual(second.setup.run.state, 'passed');
     discord.assertNoOldLayout();
     assert.deepStrictEqual(
-      made(writesOf(discord)),
-      [[`/channels/${active.id}/threads`, 'Alpha mission', undefined]],
-      "the second setup finds the category and its channels by name, while the mission's post, known by its id alone, is made afresh",
+      writesOf(discord).map(({ method, route }) => [method, route]),
+      [['PATCH', `/channels/${restored.id}/messages/${restored.id}`]],
+      "the second setup takes the category, its channels, and the mission's post up by their ids, editing the post's first message",
     );
-    assert.strictEqual(kept().categoryId, category.id);
-    assert.strictEqual(kept().needsYouChannelId, inbox.id);
+    assert.deepStrictEqual(discord.postsIn('active-missions').map((each) => each.id), [restored.id], 'no post is made twice');
+    assert.deepStrictEqual(kept(), before, 'the mark is cleared');
     assert.strictEqual(gatewaySockets.length, 2, 'and connects again');
+
+    // As in another checkout: a setup holding no ids finds the channels by name and leaves the post it knows nothing of.
+    const { categoryId: _, activeMissionsChannelId: __, needsYouChannelId: ___, finishedMissionsChannelId: ____, stateTags: _____, missionPosts: ______, ...settings } = kept();
+    workspaceStore.set('gurita.discordBridge', settings);
+    await setUpClicked(window);
+    assert.deepStrictEqual(made(writesOf(discord)), [[`/channels/${active.id}/threads`, 'Alpha mission', undefined]]);
+    const beside = discord.postsIn('active-missions').map((each) => each.id);
+    assert.strictEqual(beside.length, 2);
+    assert.ok(beside.includes(restored.id) && beside.includes(kept().missionPosts[ALPHA].id), 'what stood is left beside the new');
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test('a Disconnect while a keeping runs has it send nothing further and tell nothing, and the next setup makes what was left undone once', async () => {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  try {
+    const window = discordWindow();
+    await storeTokenForTest();
+    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
+    const discord = standInDiscord();
+    const { keepMissionsNow } = require('../discordMissions') as typeof import('../discordMissions');
+    const { disconnect } = require('../discordStore') as typeof import('../discordStore');
+    await setUpClicked(window);
+    const kept = () => workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+    const [post] = discord.postsIn('active-missions');
+    discord.posts.delete(post.id);
+    discord.take();
+    const errors = notifications.filter((each) => each.kind === 'error').length;
+    // Disconnected as the edit of the post is under way: it is found gone, and its repair is never sent.
+    discord.script = ({ method }) => {
+      if (method === 'PATCH') {
+        void disconnect(context.workspaceState as never);
+      }
+      return undefined;
+    };
+    await keepMissionsNow(context as never, true);
+    assert.deepStrictEqual(writesOf(discord).map(({ method, route }) => [method, route]), [['PATCH', `/channels/${post.id}/messages/${post.id}`]]);
+    assert.strictEqual(kept().disconnected, true);
+    assert.strictEqual(kept().missionPosts[ALPHA].id, post.id, 'the post is still remembered');
+    assert.strictEqual(notifications.filter((each) => each.kind === 'error').length, errors, 'and nothing is told');
+
+    discord.script = () => undefined;
+    await setUpClicked(window);
+    const posts = discord.postsIn('active-missions');
+    assert.strictEqual(posts.length, 1);
+    assert.strictEqual(kept().missionPosts[ALPHA].id, posts[0].id);
   } finally {
     sendSettings({ type: 'disconnectDiscord' });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -2219,7 +2273,7 @@ test('the Discord check runs on Check again and after Set up Discord and Disconn
     from = window.posted.length;
     sendSettings({ type: 'disconnectDiscord' });
     const disconnected = await discordCheckSettled(window, from);
-    assert.deepStrictEqual(checkMarks(disconnected), facts('connection'), 'after a Disconnect the category is found again by its name, the connection closed');
+    assert.deepStrictEqual(checkMarks(disconnected), facts('connection'), 'after a Disconnect the category is still found by its id, the connection closed');
     assert.deepStrictEqual(writesOf(discord), []);
   } finally {
     sendSettings({ type: 'disconnectDiscord' });

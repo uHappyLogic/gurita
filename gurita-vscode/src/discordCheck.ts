@@ -11,7 +11,8 @@
 //   `finished-missions`, stand and are open to the bot. They are looked for as Set up Discord looks
 //   for them, by the ids remembered while those name a category of the server, a standing channel of
 //   its kind for each, else by their names and kinds among the server's channels
-//   (`GET /guilds/<server>/channels`), a held id read with `GET /channels/<id>`.
+//   (`GET /guilds/<server>/channels`), a held id read with `GET /channels/<id>`, a category refused
+//   to the bot being another server's where this one lists no channel under its id.
 //   Open to the bot means the bot holds View Channels on each, the server's permissions laid under
 //   the channel's overwrites as Discord lays them, `@everyone`'s, then its roles', then its own. The
 //   row only reports: that they stand, or what is missing or closed, Set up Discord being the way
@@ -142,7 +143,12 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
         byName = true;
       }
     } else if (reply.refusal.forbidden) {
-      return fail(`The category ${name} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
+      const channels = await listChannels();
+      if (!(channels instanceof DiscordRefusal) && !channels.some((each) => each.id === input.ids.categoryId)) {
+        byName = true;
+      } else {
+        return fail(`The category ${name} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
+      }
     } else if (reply.refusal.missing) {
       return fail(`The category ${name} is missing: it was deleted in Discord, and Set up Discord creates it afresh with ${listed(STANDING_NAMES)}.`);
     } else {

@@ -8,21 +8,24 @@
 //    server's roles, `GET /guilds/<server>/roles`, the permissions of `@everyone` and of the bot's
 //    roles summed, Administrator or ownership of the server holding every one, each permission the
 //    authorization link asks for (`BOT_PERMISSIONS`) that the sum lacks named.
-// 3. Take the category. While no id is held for it, on the first click and after a Disconnect, the
-//    server's channels are listed, `GET /guilds/<server>/channels`, and the first category standing
-//    under the configured name is taken as the project's; where none stands it is created, private:
-//    its request denies View Channels to `@everyone`, whose role id is the server's, and allows it
-//    to the bot. While an id is held the category is read by it, `GET /channels/<id>`, renamed in
-//    place, `PATCH`, where the configured name changed since, created afresh where Discord answers
-//    that it is gone (404), and looked for by its name, as with none held, where the id names no
-//    category of the server set.
+// 3. Take the category. While no id is held for it, on the first click, the server's channels are
+//    listed, `GET /guilds/<server>/channels`, and the first category standing under the configured
+//    name is taken as the project's; where none stands it is created, private: its request denies
+//    View Channels to `@everyone`, whose role id is the server's, and allows it to the bot. While an
+//    id is held, a Disconnect since keeping it, the category is read by it, `GET /channels/<id>`,
+//    renamed in place, `PATCH`, where the configured name changed since, created afresh where Discord
+//    answers that it is gone (404), and looked for by its name, as with none held, where the id names
+//    no category of the server set. One Discord refuses to show (403) is another server's where the
+//    server set lists no channel under its id, and fails the step where it lists one.
 // 4. Take or create the three standing channels in the category, `active-missions`, `needs-you`, and
 //    `finished-missions` (`takeStandingChannels` in `discordStanding.ts`): each is taken by its held
 //    id, or by its name and kind in the category, and created where missing. The ids held apply only
 //    to the category they were held with, so none does where the category was created afresh or
 //    looked for by its name.
 // 5. Remember the category's, the standing channels', and the state tags' ids for the project, which
-//    makes it connected.
+//    makes it connected, a Disconnect's mark cleared with them. The ids of the posts and messages
+//    held stay, so the keeping after the setup takes each up where it stands; only where the ids held
+//    were another server's is every one of them forgotten first, none naming anything here.
 // 6. Open the Gateway connection, handed in as `connect`, and wait for it to come up; a connection
 //    refused, or not up within the wait, fails the step.
 //
@@ -36,7 +39,7 @@ import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
 import { CATEGORY_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, type ServerChannel, bits, readBotId, readChannel, takeStandingChannels } from './discordStanding';
-import { rememberIds, storedBridgeState } from './discordStore';
+import { forgetIds, rememberIds, storedBridgeState } from './discordStore';
 
 /** View Channels' bit, denied to everyone and allowed to the bot on a category the setup creates. */
 export const VIEW_CHANNEL = 1n << 10n;
@@ -158,6 +161,9 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     // category of this server is passed over, the category looked for by its name as with none held.
     let idsApply = false;
     let byName = stored.categoryId === undefined;
+    // Whether the ids held are another server's, and the refusal of a category not shown to the bot.
+    let elsewhere = false;
+    let hidden: string | undefined;
     if (stored.categoryId !== undefined) {
       const reply = await rest.read(`/channels/${stored.categoryId}`, 'read the category');
       if (reply.ok) {
@@ -167,7 +173,11 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
           idsApply = true;
         } else {
           byName = true;
+          elsewhere = read?.guildId !== undefined && read.guildId !== serverId;
         }
+      } else if (reply.refusal.forbidden) {
+        byName = true;
+        hidden = reply.refusal.text;
       } else if (!reply.refusal.missing) {
         throw new StepFailed('category', reply.refusal.text);
       }
@@ -177,7 +187,14 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
       if (!reply.ok) {
         throw new StepFailed('category', reply.refusal.text);
       }
-      category = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).find((each) => each?.type === CATEGORY_CHANNEL && each.name === name);
+      const channels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel);
+      if (hidden !== undefined) {
+        if (channels.some((each) => each?.id === stored.categoryId)) {
+          throw new StepFailed('category', hidden);
+        }
+        elsewhere = true;
+      }
+      category = channels.find((each) => each?.type === CATEGORY_CHANNEL && each.name === name);
     }
     if (category === undefined) {
       const created = await rest.post(
@@ -217,6 +234,9 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
 
     // 5. The ids, remembered for the project.
     try {
+      if (elsewhere) {
+        await forgetIds(input.workspaceState);
+      }
       await rememberIds(input.workspaceState, { categoryId, ...standing.value });
     } catch (error) {
       throw new StepFailed('remember', error instanceof Error ? error.message : String(error));

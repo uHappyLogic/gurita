@@ -150,8 +150,9 @@
 // and the section is posted while it runs and again with how it ended: every step passed, with the
 // category's name, or the steps passed and the first that failed, named with its cause. The
 // outcome is kept for the session and posted with every reading of the section until the next
-// setup or a Disconnect, which forgets the category's and channels' ids, closes the connection,
-// and deletes nothing in Discord. A second click while a setup runs starts nothing. A setup whose
+// setup or a Disconnect, which marks the project disconnected, forgetting no id, closes the
+// connection, and deletes nothing in Discord, so the next setup takes up every post and message by
+// its remembered id. A second click while a setup runs starts nothing. A setup whose
 // steps all passed then keeps, before its outcome is posted, every live mission's post and every open
 // wait's message (`discordMissions.ts`), each refusal told in an error notification.
 //
@@ -380,11 +381,13 @@ type DiscordStepShown = { step: string; passed: true } | { step: string; passed:
 
 /**
  * Set up Discord as the section shows it: whether the category's and channels' ids are
- * remembered, so that Disconnect has something to forget, and the setup of this session, running
- * or ended, with each step it reached, and the category's name once every step passed.
+ * remembered, whether a Disconnect since marks the project disconnected with those ids kept, and the
+ * setup of this session, running or ended, with each step it reached, and the category's name once
+ * every step passed.
  */
 interface DiscordSetupShown {
   remembered: boolean;
+  disconnected?: true;
   run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
 }
 
@@ -1489,7 +1492,11 @@ async function readDiscordSettings(context: vscode.ExtensionContext): Promise<Di
     ...(state.serverId === undefined ? {} : { serverId: state.serverId }),
     category: { ...(name === undefined ? {} : { name }), set: state.categoryName !== undefined },
     actingUsers: state.actingUsers,
-    setup: { remembered: state.categoryId !== undefined, ...(setupShown === undefined ? {} : { run: setupShown }) },
+    setup: {
+      remembered: state.categoryId !== undefined,
+      ...(state.categoryId !== undefined && state.disconnected === true ? { disconnected: true } : {}),
+      ...(setupShown === undefined ? {} : { run: setupShown }),
+    },
   };
 }
 
@@ -1746,9 +1753,9 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
 }
 
 /**
- * Disconnects the project: forgets the category's and channels' ids, closes the window's Gateway
+ * Disconnects the project: marks it disconnected, every id kept, closes the window's Gateway
  * connection, and forgets the setup shown, then posts the section again. Nothing in Discord is
- * deleted, so a later Set up Discord finds the category again by its name.
+ * deleted, so a later Set up Discord takes up every channel, post, and message by its id.
  */
 async function disconnectDiscord(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
   if (settingsPanel !== target || setupShown?.state === 'going') {

@@ -2730,6 +2730,17 @@ test("each Discord control posts its request to the extension, and the section c
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'setDiscordToken' }, 'Set token asks for the token as Replace does');
 });
 
+test('a disconnected project says so on the Connection row, Set up Discord offered and Disconnect disabled until a setup of this session is there to clear', () => {
+  const page = loadSettings();
+  page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, disconnected: true } }));
+  assert.deepStrictEqual(discordRows(page).setup, {
+    texts: ['Disconnected: nothing is sent to Discord until Set up Discord takes up the category, its channels, and their posts again.'],
+    buttons: [['Set up Discord', false], ['Disconnect', true]],
+  });
+  page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, disconnected: true, run: { state: 'failed', steps: [] } } }));
+  assert.deepStrictEqual(discordRows(page).setup.buttons, [['Set up Discord', false], ['Disconnect', false]]);
+});
+
 /** The rows Set up Discord drew beneath the Connection row: each one's mark, its text, and whether it failed. */
 function setupSteps(page: Page): [string, string, boolean][] {
   return sectionOf(page, 'discord')

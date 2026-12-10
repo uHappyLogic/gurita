@@ -291,6 +291,11 @@ test("with the ids remembered the category's row reports it deleted, closed to t
   hidden.refusals.set(`GET /channels/${kept.category.id}`, { status: 403, body: { message: 'Missing Access', code: 50001 } });
   const forbidden = await checkDiscord(input(hidden, { ids: { categoryId: kept.category.id } }));
   assert.strictEqual(row(forbidden, 'category').text, `The category ${CATEGORY} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
+  const ELSEWHERE = '9900000000000000099';
+  hidden.refusals.set(`GET /channels/${ELSEWHERE}`, { status: 403, body: { message: 'Missing Access', code: 50001 } });
+  const elsewhere = await checkDiscord(input(hidden, { ids: { categoryId: ELSEWHERE } }));
+  const unheld = await checkDiscord(input(hidden, { ids: {} }));
+  assert.deepStrictEqual(row(elsewhere, 'category'), row(unheld, 'category'), "an id refused that names no channel of this server is another server's, the category looked for by its name");
 
   const renamed = new FakeDiscord();
   const standing = setUpServer(renamed);

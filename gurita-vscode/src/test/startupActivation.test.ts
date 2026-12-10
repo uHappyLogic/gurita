@@ -180,7 +180,8 @@ test('a project not connected starts neither the live read nor a connection at a
     ['no token held', { bridge: { ...CONNECTED.bridge, tokenSlot: undefined } }],
     ['a slot whose token was removed', { bridge: CONNECTED.bridge }],
     ['no server id', { token: TOKEN, bridge: { ...CONNECTED.bridge, serverId: undefined } }],
-    ['never set up, or disconnected: no category id', { token: TOKEN, bridge: { ...CONNECTED.bridge, categoryId: undefined, activeMissionsChannelId: undefined, needsYouChannelId: undefined, finishedMissionsChannelId: undefined } }],
+    ['never set up: no category id', { token: TOKEN, bridge: { ...CONNECTED.bridge, categoryId: undefined, activeMissionsChannelId: undefined, needsYouChannelId: undefined, finishedMissionsChannelId: undefined } }],
+    ['disconnected, its ids kept', { token: TOKEN, bridge: { ...CONNECTED.bridge, disconnected: true } }],
   ];
   for (const [what, stored] of cases) {
     const seen = await activateWith(stored);
