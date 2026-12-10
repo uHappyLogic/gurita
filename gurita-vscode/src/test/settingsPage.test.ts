@@ -2649,7 +2649,7 @@ test('with no value set the Discord section offers Set token, Add the bot to a s
     server: { texts: ['No server is set.'], buttons: [['Pick a server', false]] },
     category: { texts: ['gurita', "The project folder's name, until you change it."], buttons: [['Change', false]] },
     users: { texts: ['No one: nothing can be clicked in Discord until a user is listed.'], buttons: [['Add user', false]] },
-    setup: { texts: ['Not set up.'], buttons: [['Set up Discord', false], ['Disconnect', true]] },
+    setup: { texts: ['Not set up.'], buttons: [['Set up Discord', false], ['Rebuild', true], ['Disconnect', true]] },
   });
   assert.deepStrictEqual(
     sectionOf(page, 'discord').all().filter((each) => each.has('discord-value')).map((each) => each.children[0] instanceof FakeElement ? (each.children[0] as FakeElement).textContent : ''),
@@ -2674,7 +2674,7 @@ test("with every value set the Discord section shows the application the token b
       texts: ['1400000000000000005', '1400000000000000006'],
       buttons: [['×', false], ['×', false], ['Add user', false]],
     },
-    setup: { texts: ['Set up: the category and its channels are remembered.'], buttons: [['Set up Discord', false], ['Disconnect', false]] },
+    setup: { texts: ['Set up: the category and its channels are remembered.'], buttons: [['Set up Discord', false], ['Rebuild', false], ['Disconnect', false]] },
   });
   const section = sectionOf(page, 'discord');
   const remove = section.all().find((each) => each.tagName === 'button' && each.textContent === 'Remove');
@@ -2706,7 +2706,7 @@ test("each Discord control posts its request to the extension, and the section c
   const page = loadSettings();
   page.send(discordMessage(DISCORD_HELD));
   const before = page.posted.length;
-  for (const label of ['Replace', 'Remove', 'Add the bot to a server', 'Pick a server', 'Change', "Use the folder's name", 'Add user', 'Set up Discord', 'Disconnect']) {
+  for (const label of ['Replace', 'Remove', 'Add the bot to a server', 'Pick a server', 'Change', "Use the folder's name", 'Add user', 'Set up Discord', 'Rebuild', 'Disconnect']) {
     named(page, label).click();
   }
   const chip = sectionOf(page, 'discord').all().find((each) => each.has('chip-remove'));
@@ -2721,6 +2721,7 @@ test("each Discord control posts its request to the extension, and the section c
     { type: 'resetDiscordCategory' },
     { type: 'addDiscordUser' },
     { type: 'setUpDiscord' },
+    { type: 'rebuildDiscord' },
     { type: 'disconnectDiscord' },
     { type: 'removeDiscordUser', user: '1400000000000000005' },
   ]);
@@ -2735,10 +2736,10 @@ test('a disconnected project says so on the Connection row, Set up Discord offer
   page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, disconnected: true } }));
   assert.deepStrictEqual(discordRows(page).setup, {
     texts: ['Disconnected: nothing is sent to Discord until Set up Discord takes up the category, its channels, and their posts again.'],
-    buttons: [['Set up Discord', false], ['Disconnect', true]],
+    buttons: [['Set up Discord', false], ['Rebuild', true], ['Disconnect', true]],
   });
   page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, disconnected: true, run: { state: 'failed', steps: [] } } }));
-  assert.deepStrictEqual(discordRows(page).setup.buttons, [['Set up Discord', false], ['Disconnect', false]]);
+  assert.deepStrictEqual(discordRows(page).setup.buttons, [['Set up Discord', false], ['Rebuild', true], ['Disconnect', false]]);
 });
 
 /** The rows Set up Discord drew beneath the Connection row: each one's mark, its text, and whether it failed. */
@@ -2753,10 +2754,10 @@ function setupSteps(page: Page): [string, string, boolean][] {
     ]);
 }
 
-test('while Set up Discord runs the Connection row says so with both its buttons disabled, and no step is drawn', () => {
+test('while Set up Discord runs the Connection row says so with all its buttons disabled, and no step is drawn', () => {
   const page = loadSettings();
   page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: false, run: { state: 'going' } } }));
-  assert.deepStrictEqual(discordRows(page).setup, { texts: ['Setting up Discord…'], buttons: [['Set up Discord', true], ['Disconnect', true]] });
+  assert.deepStrictEqual(discordRows(page).setup, { texts: ['Setting up Discord…'], buttons: [['Set up Discord', true], ['Rebuild', true], ['Disconnect', true]] });
   assert.deepStrictEqual(setupSteps(page), []);
 });
 
@@ -2773,7 +2774,7 @@ test('once every step passed the Connection row names the category and each step
   page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, run: { state: 'passed', categoryName: 'Gurita missions', steps: steps.map((step) => ({ step, passed: true })) } } }));
   assert.deepStrictEqual(discordRows(page).setup, {
     texts: ['Every check passes: the category Gurita missions is set up and connected.'],
-    buttons: [['Set up Discord', false], ['Disconnect', false]],
+    buttons: [['Set up Discord', false], ['Rebuild', false], ['Disconnect', false]],
   });
   assert.deepStrictEqual(setupSteps(page), steps.map((step) => ['✓', step, false]));
 });
@@ -2795,13 +2796,55 @@ test('a setup that stopped draws each step passed with ✓ and the one that fail
   }));
   assert.deepStrictEqual(discordRows(page).setup, {
     texts: ['The setup stopped at a step that failed.'],
-    buttons: [['Set up Discord', false], ['Disconnect', false]],
+    buttons: [['Set up Discord', false], ['Rebuild', true], ['Disconnect', false]],
   });
   assert.deepStrictEqual(setupSteps(page), [
     ['✓', 'Read the application the token belongs to', false],
     ['✗', 'Check the bot is in the server, holding its permissions: The bot is not in the server 1300000000000000004.', true],
   ]);
   assert.ok(sectionOf(page, 'discord').all().some((each) => each.has('discord-connection') && each.has('failed')));
+});
+
+test('Rebuild is offered while the token is held, the server set, and the category remembered, whatever the connection, and not before a setup or after a Disconnect', () => {
+  const page = loadSettings();
+  const offered = (discord: object): boolean => {
+    page.send(discordMessage(discord));
+    return discordRows(page).setup.buttons.some(([label, disabled]) => label === 'Rebuild' && !disabled);
+  };
+  const { serverId: _, ...noServer } = DISCORD_HELD;
+  const down = { state: 'checked', rows: [{ fact: 'connection', passed: false, text: 'The Gateway connection is not open.' }] };
+  page.send({ type: 'discordCheck', check: down });
+  assert.strictEqual(offered(DISCORD_HELD), true, 'with the connection down');
+  assert.strictEqual(offered({ ...DISCORD_HELD, credential: { state: 'held', cause: 'Discord could not be reached.' } }), true, 'the token held, its application unread');
+  assert.strictEqual(offered({ ...DISCORD_HELD, setup: { remembered: true, run: { state: 'failed', rebuild: true, steps: [] } } }), true, 'after a rebuild that stopped');
+  assert.strictEqual(offered({ ...DISCORD_HELD, credential: { state: 'none' } }), false, 'with no token');
+  assert.strictEqual(offered(noServer), false, 'with no server');
+  assert.strictEqual(offered({ ...DISCORD_HELD, setup: { remembered: false } }), false, 'before a setup');
+  assert.strictEqual(offered({ ...DISCORD_HELD, setup: { remembered: true, disconnected: true } }), false, 'after a Disconnect');
+});
+
+test('a rebuild is drawn on the Connection row as a setup is: a line while it asks and while it runs with every button disabled, then its steps with how it ended', () => {
+  const page = loadSettings();
+  page.send({ type: 'discordCheck', check: { state: 'checked', rows: [] } });
+  const draw = (run: object) => {
+    page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, run: { ...run, rebuild: true } } }));
+    return discordRows(page).setup;
+  };
+  const disabled = [['Set up Discord', true], ['Rebuild', true], ['Disconnect', true]];
+  for (const [state, line] of [['asking', 'Rebuild asks first: nothing is removed until you confirm what it would remove.'], ['going', 'Rebuilding what stands in Discord…']]) {
+    assert.deepStrictEqual(draw({ state }), { texts: [line], buttons: disabled });
+    assert.deepStrictEqual(setupSteps(page), []);
+    assert.strictEqual(discordCheckDrawn(page).again.disabled, true, 'and Check again with them');
+  }
+  const enabled = [['Set up Discord', false], ['Rebuild', false], ['Disconnect', false]];
+  const step = 'Remove every channel standing in the category';
+  assert.deepStrictEqual(draw({ state: 'passed', categoryName: 'Gurita missions', steps: [{ step, passed: true }] }), {
+    texts: ['Rebuilt: the category Gurita missions holds the new layout and is connected.'],
+    buttons: enabled,
+  });
+  assert.deepStrictEqual(setupSteps(page), [['✓', step, false]]);
+  assert.deepStrictEqual(draw({ state: 'failed', steps: [{ step, passed: false, cause: 'Refused.' }] }), { texts: ['The rebuild stopped at a step that failed.'], buttons: enabled });
+  assert.deepStrictEqual(setupSteps(page), [['✗', `${step}: Refused.`, true]]);
 });
 
 /** The Discord check as drawn: its state, each row's mark, text, and whether it is in the error colour, its lines, and its Check again. */

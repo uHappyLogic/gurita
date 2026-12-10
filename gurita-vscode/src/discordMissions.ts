@@ -10,9 +10,10 @@
 // **When.** A keeping is made after every re-read the session's live read keeps (`onSessionRead` in
 // `pane.ts`), every time the running missions are posted afresh (`onRunningPosted`), a run's start,
 // which no re-read follows, its end, and a pause requested or withdrawn, each time what is held of a
-// mission's run changes, and at the end of every **Set up Discord** that passed (`settingsWindow.ts`).
-// They run one at a time, those asked for meanwhile made as one (`SerialKeeper` in
-// `discordKeeping.ts`), and each takes what it draws at the moment it starts, all at once: the live
+// mission's run changes, at the end of every **Set up Discord** that passed, and in every rebuild once
+// the new channels stand, as a setup's (`settingsWindow.ts`). They run one at a time, those asked for
+// meanwhile made as one (`SerialKeeper` in `discordKeeping.ts`), none beside a rebuild's removal
+// (`aloneFromKeepings`), and each takes what it draws at the moment it starts, all at once: the live
 // read, the runs going and stopped, and what is held of each run. A post's counts and the link to its
 // goal are read after that, from the project root the read reads (`readDoneText`, `readWholeGoal`), as
 // are the finished missions where a mission whose post is kept is gone from the read
@@ -172,11 +173,16 @@ const keeper = new SerialKeeper(keepOnce);
 
 /**
  * Keeps what stands in Discord for this project's missions, once any keeping running has ended,
- * `atSetup` for the keeping **Set up Discord** makes, and tells what was refused; resolves once the
+ * `atSetup` for the keeping **Set up Discord** or a rebuild makes, and tells what was refused; resolves once the
  * keeping ended.
  */
 export function keepMissionsNow(context: vscode.ExtensionContext, atSetup = false): Promise<void> {
   return keeper.keep({ context, atSetup });
+}
+
+/** Runs `work`, a rebuild's removal and making of the channels, once any keeping running has ended, none starting until it ended too. */
+export function aloneFromKeepings<T>(work: () => Promise<T>): Promise<T> {
+  return keeper.alone(work);
 }
 
 /**

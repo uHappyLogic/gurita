@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Start The Rebuild From The Settings Window
-
-The Discord section's Connection row gains a Rebuild control beside Set up Discord and Disconnect, enabled while the project is set up, its token held, its server set, and its category's id remembered, whatever the Gateway connection's state, and disabled before a setup and after a Disconnect. Every click first works out what the rebuild would remove and opens VS Code's modal warning naming the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it; only the confirming button starts the removal, the row then showing the rebuild's steps as the setup's are shown. It is verified in the Settings window's and its page's tests: the control's enabling, a dismissed dialog and an unworkable list removing nothing, and a confirmed click running the procedure.
-
----
-
 ## Rest A Project Holding An Earlier Layout
 
 The setup and the rebuild store the number of the layout they made beside the ids in `workspaceState`, and a project holding a category id with another number, or with none as every project connected before the overhaul, is at rest until its rebuild: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as the rest lasts, say that the layout has changed and a rebuild is needed. It is verified by tests of the store, the activation, the runs, and the Settings window for a state holding no number, another number, and the current one.

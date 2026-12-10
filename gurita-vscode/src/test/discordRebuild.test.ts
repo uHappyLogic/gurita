@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { SerialKeeper } from '../discordKeeping';
 import { type LayoutMission, keepLayout } from '../discordLayout';
 import type { PostRefusal } from '../discordPosts';
-import { REBUILD_STEPS, REBUILD_STEP_NAMES, type RebuildInput, type RebuildOutcome, planRebuild, rebuildDiscord } from '../discordRebuild';
+import { REBUILD_STEPS, REBUILD_STEP_NAMES, type RebuildInput, type RebuildOutcome, planRebuild, rebuildDiscord, rebuildQuestion } from '../discordRebuild';
 import { DiscordRest } from '../discordRest';
 import { SEND_MESSAGES } from '../discordStanding';
 import { disconnect, isSetUp, rememberFinishedMissionPost, rememberIds, setServerId, storedBridgeState } from '../discordStore';
@@ -138,6 +138,15 @@ test("the plan names the category and every channel a rebuild removes, with the 
   });
   assert.deepStrictEqual(writes(server.sent), []);
   assert.deepStrictEqual(storedBridgeState(workspaceState), before);
+});
+
+test('the question names the category, every channel, and the posts going with them, and says where none stands', () => {
+  const question = rebuildQuestion({ categoryName: 'Gurita', channels: ['active-missions', 'general'], missionPosts: 2, finishedPosts: 1 });
+  assert.match(question.message, /Gurita/);
+  assert.match(question.detail, /: active-missions, general\.\n\n2 mission posts and 1 finished post go with them/);
+  assert.match(question.detail, /Discord cannot undo the removal\./);
+  const empty = rebuildQuestion({ categoryName: 'Gurita', channels: [], missionPosts: 0, finishedPosts: 0 });
+  assert.match(empty.detail, /^No channel stands in the category to remove\.\n\nDiscord cannot undo the removal\./);
 });
 
 test('a list that cannot be worked out is answered with its cause, and the rebuild stops on it at the category step, nothing removed', async () => {

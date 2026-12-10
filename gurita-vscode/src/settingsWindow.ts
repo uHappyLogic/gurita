@@ -152,9 +152,18 @@
 // outcome is kept for the session and posted with every reading of the section until the next
 // setup or a Disconnect, which marks the project disconnected, forgetting no id, closes the
 // connection, and deletes nothing in Discord, so the next setup takes up every post and message by
-// its remembered id. A second click while a setup runs starts nothing. A setup whose
+// its remembered id. A second click while a setup or a rebuild runs starts nothing. A setup whose
 // steps all passed then keeps, before its outcome is posted, every live mission's post and every open
 // wait's message (`discordMissions.ts`), each refusal told in an error notification.
+//
+// Rebuild, taken while the project is set up with its token held, whatever the Gateway connection's
+// state, removes everything standing in the project's category and makes the layout anew
+// (`discordRebuild.ts`). Every click first works out what it would remove, by GET requests alone, and
+// asks in VS Code's modal warning naming it, the section posted as asking until that is answered;
+// only its confirming button starts the rebuild, whatever else closes it leaving everything, the
+// outcome shown before included, as it stood. A list that cannot be worked out is told in an error
+// notification, no question asked. The rebuild is shown, kept, and followed by the check as a setup
+// is, in the same place, its steps its own.
 //
 // Beside Set up Discord stands the section's check (`discordCheck.ts`), one row per fact the bridge
 // rests on, each passed or failed: the token reads, the bot is in the server, it holds each
@@ -162,7 +171,7 @@
 // and the connection is up. It sends GET requests alone and reads the Gateway client's state, so
 // it takes and creates nothing in Discord. Like the harness check it is kept for the session: it
 // first runs on the window's first ready message, then afresh on its Check again, at the end of
-// every Set up Discord and Disconnect, and after a change of the token, the server, or the
+// every Set up Discord, rebuild, and Disconnect, and after a change of the token, the server, or the
 // category, every reading of the window posting the check kept; the refresh command leaves it as
 // it stands.
 //
@@ -231,6 +240,7 @@ import {
   isCategoryName,
   isDiscordId,
   removeToken,
+  connected,
   setActingUsers,
   setCategoryName,
   setServerId,
@@ -241,9 +251,10 @@ import {
 } from './discordStore';
 import { DiscordApplication, authorizationLink, folderCategoryName, readApplication, readServers, restFor } from './discordSettings';
 import { SETUP_STEP_NAMES, setUpDiscord } from './discordSetup';
+import { REBUILD_STEP_NAMES, planRebuild, rebuildDiscord, rebuildQuestion } from './discordRebuild';
 import { bridgeClient, closeBridge, openBridge, settled } from './discordBridge';
 import { DiscordCheckRow, checkDiscord } from './discordCheck';
-import { keepMissionsNow } from './discordMissions';
+import { aloneFromKeepings, keepMissionsNow } from './discordMissions';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
 import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
@@ -313,6 +324,7 @@ type SettingsPageMessage =
   | { type: 'addDiscordUser' }
   | { type: 'removeDiscordUser'; user: string }
   | { type: 'setUpDiscord' }
+  | { type: 'rebuildDiscord' }
   | { type: 'disconnectDiscord' }
   | { type: 'checkDiscord' };
 
@@ -374,7 +386,7 @@ interface DiscordSettings {
 }
 
 /**
- * One step of Set up Discord as the section shows it: what it does, and whether it passed or
+ * One step of Set up Discord or of a rebuild as the section shows it: what it does, and whether it passed or
  * failed, with the cause of a failure.
  */
 type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
@@ -382,14 +394,20 @@ type DiscordStepShown = { step: string; passed: true } | { step: string; passed:
 /**
  * Set up Discord as the section shows it: whether the category's and channels' ids are
  * remembered, whether a Disconnect since marks the project disconnected with those ids kept, and the
- * setup of this session, running or ended, with each step it reached, and the category's name once
- * every step passed.
+ * setup or rebuild of this session, running or ended, with each step it reached, and the category's
+ * name once every step passed.
  */
 interface DiscordSetupShown {
   remembered: boolean;
   disconnected?: true;
-  run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
+  run?: DiscordRunShown;
 }
+
+/** A setup or a rebuild that ended: every step passed, or those passed and the one that failed. */
+type DiscordRunEnded = { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
+
+/** The setup of this session, or the rebuild where it says so: a rebuild asking whether to start, either one running, or ended. */
+type DiscordRunShown = ({ state: 'asking' } | { state: 'going' } | DiscordRunEnded) & { rebuild?: true };
 
 /**
  * The Discord section's check as the window shows it: running, one row per fact it checked, each
@@ -594,6 +612,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void removeDiscordUser(context, created, message.user);
       } else if (message?.type === 'setUpDiscord') {
         void setUpDiscordClicked(context, created);
+      } else if (message?.type === 'rebuildDiscord') {
+        void rebuildDiscordClicked(context, created);
       } else if (message?.type === 'disconnectDiscord') {
         void disconnectDiscord(context, created);
       } else if (message?.type === 'checkDiscord') {
@@ -1707,16 +1727,37 @@ async function addDiscordUser(context: vscode.ExtensionContext, target: vscode.W
   await postDiscord(context, target);
 }
 
-/** The setup of this session as the section shows it, running or ended, until the next setup or a Disconnect. */
-let setupShown: DiscordSetupShown['run'];
+/** The setup or rebuild of this session as the section shows it, until the next one or a Disconnect. */
+let setupShown: DiscordRunShown | undefined;
+
+/** Whether a setup or a rebuild runs, or a rebuild asks whether to start, so no other, no Disconnect, and no Check again is taken. */
+function setupBusy(): boolean {
+  return setupShown?.state === 'going' || setupShown?.state === 'asking';
+}
+
+/** How a setup or a rebuild ended, as the section shows it, each step of `outcome` by its name in `names`. */
+function endedRun<Step extends string>(
+  outcome: { ok: true; passed: Step[]; categoryName: string } | { ok: false; passed: Step[]; failed: Step; cause: string },
+  names: Record<Step, string>,
+): DiscordRunEnded {
+  const steps: DiscordStepShown[] = outcome.passed.map((step) => ({ step: names[step], passed: true }));
+  return outcome.ok
+    ? { state: 'passed', categoryName: outcome.categoryName, steps }
+    : { state: 'failed', steps: [...steps, { step: names[outcome.failed], passed: false, cause: outcome.cause }] };
+}
+
+/** A setup or a rebuild, named by `step`, that threw `error`, as the section shows it. */
+function thrownRun(step: string, error: unknown): DiscordRunEnded {
+  return { state: 'failed', steps: [{ step, passed: false, cause: error instanceof Error ? error.message : String(error) }] };
+}
 
 /**
  * Runs Set up Discord with the values standing, posting the section while it runs and again with
  * how it ended. The last step opens the window's Gateway connection under the token and waits for
- * it to come up. A click while a setup runs starts nothing.
+ * it to come up. A click while a setup or a rebuild runs starts nothing.
  */
 async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
-  if (settingsPanel !== target || setupShown?.state === 'going') {
+  if (settingsPanel !== target || setupBusy()) {
     return;
   }
   setupShown = { state: 'going' };
@@ -1724,7 +1765,7 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
   const storage = bridgeStorage(context);
   const state = storedBridgeState(storage.workspaceState);
   const token = await storedToken(storage);
-  let run: NonNullable<DiscordSetupShown['run']>;
+  let run: DiscordRunEnded;
   try {
     const outcome = await setUpDiscord({
       token,
@@ -1734,20 +1775,82 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
       rest: restFor(token ?? ''),
       connect: () => settled(openBridge(token ?? '')),
     });
-    const steps: DiscordStepShown[] = outcome.passed.map((step) => ({ step: SETUP_STEP_NAMES[step], passed: true }));
-    if (outcome.ok) {
-      run = { state: 'passed', categoryName: outcome.categoryName, steps };
-    } else {
-      steps.push({ step: SETUP_STEP_NAMES[outcome.failed], passed: false, cause: outcome.cause });
-      run = { state: 'failed', steps };
-    }
+    run = endedRun(outcome, SETUP_STEP_NAMES);
   } catch (error) {
-    run = { state: 'failed', steps: [{ step: 'Set up Discord', passed: false, cause: error instanceof Error ? error.message : String(error) }] };
+    run = thrownRun('Set up Discord', error);
   }
   if (run.state === 'passed') {
     await keepMissionsNow(context, true);
   }
   setupShown = run;
+  await postDiscord(context, target);
+  await runDiscordCheck(context, true);
+}
+
+/** The confirming button of a rebuild's question, the one answer that starts it. */
+export const CONFIRM_REBUILD = 'Rebuild';
+
+/**
+ * Asks whether to rebuild what stands in Discord, naming what that removes as the server holds it
+ * now, and answers true only for the confirming button. What cannot be worked out is told in an error
+ * notification and asks nothing.
+ */
+async function rebuildConfirmed(context: vscode.ExtensionContext, token: string): Promise<boolean> {
+  try {
+    const plan = await planRebuild({ rest: restFor(token), workspaceState: context.workspaceState });
+    if (!plan.ok) {
+      void vscode.window.showErrorMessage(`Nothing was removed from Discord: what a rebuild would remove could not be worked out. ${plan.text}`);
+      return false;
+    }
+    const { detail, message } = rebuildQuestion(plan.value);
+    return (await vscode.window.showWarningMessage(message, { modal: true, detail }, CONFIRM_REBUILD)) === CONFIRM_REBUILD;
+  } catch (error) {
+    void vscode.window.showErrorMessage(`Nothing was removed from Discord. ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+}
+
+/**
+ * Rebuilds what stands in Discord once the person confirmed what that removes, posting the section
+ * while it asks, while it runs, and again with how it ended, as Set up Discord does. A question not
+ * confirmed has the section show again what it showed before. A click while the project is not set up
+ * or its token not held, or while a setup or a rebuild runs, asks nothing.
+ */
+async function rebuildDiscordClicked(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target || setupBusy()) {
+    return;
+  }
+  const before = setupShown;
+  setupShown = { state: 'asking', rebuild: true };
+  const token = await storedToken(bridgeStorage(context)).catch(() => undefined);
+  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
+    setupShown = before;
+    await postDiscord(context, target);
+    return;
+  }
+  await postDiscord(context, target);
+  if (!(await rebuildConfirmed(context, token))) {
+    setupShown = before;
+    await postDiscord(context, target);
+    return;
+  }
+  setupShown = { state: 'going', rebuild: true };
+  await postDiscord(context, target);
+  let run: DiscordRunEnded;
+  try {
+    const outcome = await rebuildDiscord({
+      token,
+      workspaceState: context.workspaceState,
+      rest: restFor(token),
+      alone: aloneFromKeepings,
+      keep: () => keepMissionsNow(context, true),
+      connect: () => settled(openBridge(token)),
+    });
+    run = endedRun(outcome, REBUILD_STEP_NAMES);
+  } catch (error) {
+    run = thrownRun('Rebuild', error);
+  }
+  setupShown = { ...run, rebuild: true };
   await postDiscord(context, target);
   await runDiscordCheck(context, true);
 }
@@ -1758,7 +1861,7 @@ async function setUpDiscordClicked(context: vscode.ExtensionContext, target: vsc
  * deleted, so a later Set up Discord takes up every channel, post, and message by its id.
  */
 async function disconnectDiscord(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
-  if (settingsPanel !== target || setupShown?.state === 'going') {
+  if (settingsPanel !== target || setupBusy()) {
     return;
   }
   await disconnect(context.workspaceState);
@@ -1788,12 +1891,12 @@ let discordChecks = 0;
  * Runs the Discord section's check afresh with the values standing (`discordCheck.ts`), sending GET
  * requests alone and reading the state the window's Gateway client last told, so it takes and
  * creates nothing in Discord and opens no connection. Check again starts nothing while a check or a
- * setup runs; `force`, the check that follows a setup, a Disconnect, or a change of the token, the
+ * setup or a rebuild runs; `force`, the check that follows either, a Disconnect, or a change of the token, the
  * server, or the category, runs even while an earlier check runs, the latest started keeping its
  * result. The check is posted while it runs and again with what it gave, while the window is open.
  */
 async function runDiscordCheck(context: vscode.ExtensionContext, force = false): Promise<void> {
-  if (!force && (discordCheck?.state === 'running' || setupShown?.state === 'going')) {
+  if (!force && (discordCheck?.state === 'running' || setupBusy())) {
     return;
   }
   const sequence = ++discordChecks;

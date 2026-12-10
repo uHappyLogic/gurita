@@ -6,7 +6,7 @@
 
 /** The part of a keeping's input the keeper reads. */
 export interface KeepingInput {
-  /** Whether the keeping is the one **Set up Discord** makes. */
+  /** Whether the keeping is the one **Set up Discord** or a rebuild makes. */
   atSetup?: boolean;
 }
 

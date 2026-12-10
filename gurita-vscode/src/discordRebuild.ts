@@ -15,7 +15,8 @@
 // channels by theirs, in the server's order, and how many posts go with them, of live missions and of
 // finished ones. The posts are counted as the bridge remembers them, since Discord lists a forum's
 // archived posts only to a bot that may read the message history, which this one is not asked for. A
-// list that cannot be worked out is answered with its cause.
+// list that cannot be worked out is answered with its cause. `rebuildQuestion` words a plan as the
+// question the Settings window asks before every rebuild, in VS Code's modal warning.
 //
 // **`rebuildDiscord`** runs the steps in order, stopping at the first that fails, which is named with
 // its cause, every step before it named as passed:
@@ -151,6 +152,32 @@ export async function planRebuild({ rest, workspaceState }: PlanInput): Promise<
       missionPosts: among(Object.values(state.missionPosts ?? {})),
       finishedPosts: among(state.finishedMissionPosts ?? []),
     },
+  };
+}
+
+/** A rebuild's question, as VS Code's modal warning takes it: its message, and its detail beneath. */
+export interface RebuildQuestion {
+  message: string;
+  detail: string;
+}
+
+/** The question whether to rebuild what `plan` names: the category, every channel removed by its name, how many posts go with them, and that Discord cannot undo it. */
+export function rebuildQuestion({ categoryName, channels, finishedPosts, missionPosts }: RebuildPlan): RebuildQuestion {
+  const counted = (count: number, what: string): string => `${count} ${what}${count === 1 ? '' : 's'}`;
+  const removed =
+    channels.length === 0
+      ? ['No channel stands in the category to remove.']
+      : [
+          `Every channel standing in the category is removed, whoever made it: ${channels.join(', ')}.`,
+          `${counted(missionPosts, 'mission post')} and ${counted(finishedPosts, 'finished post')} go with them, and everything people wrote there.`,
+        ];
+  return {
+    message: `Rebuild what stands in the Discord category ${categoryName}?`,
+    detail: [
+      ...removed,
+      'Discord cannot undo the removal.',
+      'The category itself stays, and the new layout is made in it from the live missions alone: no mission finished before is posted again.',
+    ].join('\n\n'),
   };
 }
 

@@ -139,15 +139,17 @@
 // folder's name; and the Discord user ids that may act, each a chip with its remove control,
 // with an Add user control, and a line saying no one may act while the list is empty. Each
 // control posts its request to the extension, which asks for what is typed in VS Code's own input
-// box or quick pick, writes it, and posts the section again. Last, under Connection, Set up Discord
-// and Disconnect, the first drawn disabled while a setup runs and the second while one runs and,
-// with no setup of this session to clear, while no ids are remembered or the project is disconnected
-// already, which a line says with its ids kept, and beneath them the setup of this session: a line
-// while it runs, then one row per step it reached, `✓` before each that passed and `✗` before the one that
+// box or quick pick, writes it, and posts the section again. Last, under Connection, Set up Discord,
+// Rebuild, and Disconnect, each drawn disabled while a setup or a rebuild runs or a rebuild asks in
+// VS Code's modal warning whether to start; Rebuild besides while no token is held, no server is set,
+// no ids are remembered, or the project is disconnected, whatever the connection's state; and
+// Disconnect, with no setup or rebuild of this session to clear, while no ids are remembered or the
+// project is disconnected already, which a line says with its ids kept. Beneath them stands the setup
+// or the rebuild of this session, the latest one: a line while it asks or runs, then one row per step it reached, `✓` before each that passed and `✗` before the one that
 // failed, with its cause, and once every step passed a line naming the category. Beneath them stands
 // the check, drawn as the harness check is: one row per fact, `✓` or `✗` before its text, a failed
-// row saying what to do, a line while it runs, and Check again, disabled while the check or a setup
-// runs. The check is drawn once the section's values are posted.
+// row saying what to do, a line while it runs, and Check again, disabled while the check, a setup, or
+// a rebuild runs. The check is drawn once the section's values are posted.
 //
 // Beneath the window's heading a row of anchors, one per section named by its heading, in the
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
@@ -354,14 +356,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'held'; application: DiscordApplication; link: string }
     | { state: 'held'; cause: string };
 
-  /** One step of Set up Discord as the extension posts it: what it does, and whether it passed, with a failure's cause. */
+  /** One step of Set up Discord or of a rebuild as the extension posts it: what it does, and whether it passed, with a failure's cause. */
   type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
 
-  /** Set up Discord as the extension posts it: whether ids are remembered, whether a Disconnect since marks the project disconnected, and the setup of this session, running or ended. */
+  /** Set up Discord as the extension posts it: whether ids are remembered, whether a Disconnect since marks the project disconnected, and the setup of this session, or the rebuild where it says so: a rebuild asking whether to start, either one running, or ended. */
   interface DiscordSetupShown {
     remembered: boolean;
     disconnected?: true;
-    run?: { state: 'going' } | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] } | { state: 'failed'; steps: DiscordStepShown[] };
+    run?: (
+      | { state: 'asking' }
+      | { state: 'going' }
+      | { state: 'passed'; categoryName: string; steps: DiscordStepShown[] }
+      | { state: 'failed'; steps: DiscordStepShown[] }
+    ) & { rebuild?: true };
   }
 
   /** One row of the Discord check as the extension posts it: its fact, a permission row's permission, whether it passed, and what it says. */
@@ -530,6 +537,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const NO_USER_LINE = 'No one: nothing can be clicked in Discord until a user is listed.';
   const ADD_USER_LABEL = 'Add user';
   const SET_UP_DISCORD_LABEL = 'Set up Discord';
+  const REBUILD_LABEL = 'Rebuild';
   const DISCONNECT_LABEL = 'Disconnect';
   /** What the window says while no setup ran this session and no ids are remembered. */
   const NOT_SET_UP_LINE = 'Not set up.';
@@ -539,6 +547,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const DISCONNECTED_LINE = 'Disconnected: nothing is sent to Discord until Set up Discord takes up the category, its channels, and their posts again.';
   /** What the window says while a setup runs. */
   const SETTING_UP_LINE = 'Setting up Discord…';
+  /** What the window says from a click on Rebuild until its question is answered. */
+  const ASKING_REBUILD_LINE = 'Rebuild asks first: nothing is removed until you confirm what it would remove.';
+  /** What the window says while a rebuild runs. */
+  const REBUILDING_LINE = 'Rebuilding what stands in Discord…';
   /** What the Discord check is called, beside its rows. */
   const DISCORD_CHECK_LABEL = 'Check';
   /** What the window says while the Discord check runs, and when it could not be run. */
@@ -1740,6 +1752,24 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return row;
   }
 
+  /** What the Connection row says of `setup`: its latest setup or rebuild of this session, or what stands where none ran. */
+  function connectionLine({ disconnected, remembered, run }: DiscordSetupShown): string {
+    switch (run?.state) {
+      case 'asking':
+        return ASKING_REBUILD_LINE;
+      case 'going':
+        return run.rebuild === true ? REBUILDING_LINE : SETTING_UP_LINE;
+      case 'passed':
+        return run.rebuild === true
+          ? `Rebuilt: the category ${run.categoryName} holds the new layout and is connected.`
+          : `Every check passes: the category ${run.categoryName} is set up and connected.`;
+      case 'failed':
+        return run.rebuild === true ? 'The rebuild stopped at a step that failed.' : 'The setup stopped at a step that failed.';
+      default:
+        return disconnected === true ? DISCONNECTED_LINE : remembered ? SET_UP_LINE : NOT_SET_UP_LINE;
+    }
+  }
+
   /**
    * The window's Discord section: the line saying what it holds, that its values are being read
    * until the extension posts them, then a row for each of its four values. The bot: that a token is
@@ -1839,26 +1869,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     body.append(users);
 
     const run = read.setup.run;
-    const going = run?.state === 'going';
+    const going = run?.state === 'going' || run?.state === 'asking';
     const disconnected = read.setup.disconnected === true;
-    const connection = element(
-      'span',
-      going ? SETTING_UP_LINE : run?.state === 'passed' ? `Every check passes: the category ${run.categoryName} is set up and connected.` : run?.state === 'failed' ? 'The setup stopped at a step that failed.' : disconnected ? DISCONNECTED_LINE : read.setup.remembered ? SET_UP_LINE : NOT_SET_UP_LINE,
-      run?.state === 'failed' ? 'discord-connection failed' : 'discord-connection',
-    );
+    const connection = element('span', connectionLine(read.setup), run?.state === 'failed' ? 'discord-connection failed' : 'discord-connection');
     connection.dataset.setup = run?.state ?? (disconnected ? 'disconnected' : read.setup.remembered ? 'remembered' : 'none');
     const setupControls = element('span', undefined, 'discord-actions');
     const setUp = button(SET_UP_DISCORD_LABEL, 'action', () => vscode.postMessage({ type: 'setUpDiscord' }));
     setUp.title = 'Take or create the category and its three standing channels in the server, remember their ids, and connect';
     setUp.disabled = going;
     setUp.dataset.focus = 'discord-set-up';
+    const rebuild = button(REBUILD_LABEL, 'action destructive', () => vscode.postMessage({ type: 'rebuildDiscord' }));
+    rebuild.title = 'Remove every channel standing in the category, with all its posts, and make the layout anew from the live missions, asking first with what it would remove';
+    rebuild.disabled = going || !held || read.serverId === undefined || !read.setup.remembered || disconnected;
+    rebuild.dataset.focus = 'discord-rebuild';
     const disconnect = button(DISCONNECT_LABEL, 'action', () => vscode.postMessage({ type: 'disconnectDiscord' }));
     disconnect.title = 'Close the connection and send nothing more, deleting nothing in Discord and keeping what Set up Discord takes it up by';
     disconnect.disabled = going || (run === undefined && (!read.setup.remembered || disconnected));
     disconnect.dataset.focus = 'discord-disconnect';
-    setupControls.append(setUp, disconnect);
+    setupControls.append(setUp, rebuild, disconnect);
     body.append(discordRow('setup', connection, setupControls));
-    if (run !== undefined && run.state !== 'going') {
+    if (run?.state === 'passed' || run?.state === 'failed') {
       const steps = element('ul', undefined, 'discord-steps');
       for (const each of run.steps) {
         const item = element('li', undefined, each.passed ? 'passed' : 'failed');
@@ -1878,7 +1908,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * The Discord section's check, drawn as the harness check is: its label, then a line while it
    * runs, or one row per fact it checked, `✓` before each that passed and `✗` before each that
    * failed, the failed row's text in the error colour saying what to do, or the cause it could not
-   * be run; then Check again, disabled while the check or a setup runs.
+   * be run; then Check again, disabled while the check, a setup, or a rebuild runs.
    */
   function drawDiscordCheck(settingUp: boolean): HTMLElement {
     const block = element('div', undefined, 'discord-check');

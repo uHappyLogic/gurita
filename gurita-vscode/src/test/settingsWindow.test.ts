@@ -93,6 +93,10 @@ const notifications: { kind: 'information' | 'warning' | 'error'; message: strin
 const errorItems: string[][] = [];
 /** The action the next error notifications are answered with, in order, none once the list is empty. */
 const errorAnswers: (string | undefined)[] = [];
+/** Every modal warning the extension opened, in order: its message, its options, and its buttons. */
+const modals: { message: string; options: { modal?: boolean; detail?: string }; items: string[] }[] = [];
+/** What answers the next modal warnings, in order; one nothing is queued for is dismissed. */
+const modalAnswers: (() => string | undefined | Promise<string | undefined>)[] = [];
 /** Every input box and quick pick the extension opened, in order. */
 const prompts: string[] = [];
 /** One entry of a quick pick the extension opened. */
@@ -234,7 +238,11 @@ const stub = {
       notifications.push({ kind: 'information', message });
       return Promise.resolve(undefined);
     },
-    showWarningMessage(message: string) {
+    showWarningMessage(message: string, options?: { modal?: boolean; detail?: string }, ...items: string[]) {
+      if (options?.modal === true) {
+        modals.push({ message, options, items });
+        return Promise.resolve(modalAnswers.shift()?.());
+      }
       notifications.push({ kind: 'warning', message });
       return Promise.resolve(undefined);
     },
@@ -1703,6 +1711,8 @@ function clearDiscord(): void {
   pickAnswers.length = 0;
   openedLinks.length = 0;
   errorAnswers.length = 0;
+  modals.length = 0;
+  modalAnswers.length = 0;
 }
 
 test("the Discord section is posted with each ready message, with no token, no server, the project folder's name as the category's, and no one who may act, Discord reached by nothing", async () => {
@@ -2222,6 +2232,195 @@ test('a setup that fails at a step shows the steps passed and the one that faile
     assert.strictEqual(refused.setup.run.categoryName, undefined);
   } finally {
     gatewayAnswer = 'ready';
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+const REBUILD_NAMES = [
+  'Read the application the token belongs to',
+  'Check the bot is in the server, holding its permissions',
+  'Read the category and the channels standing in it',
+  'Remove every channel standing in the category',
+  'Create the three standing channels',
+  'Remember the ids',
+  'Open the Gateway connection',
+];
+
+/** Opens the window on a project set up in a fresh server, its one live mission posted, and answers with both, what was sent and asked so far taken. */
+async function setUpProject(): Promise<{ window: StubPanel; discord: FakeServer }> {
+  clearDiscord();
+  gatewaySockets.length = 0;
+  gatewayAnswer = 'ready';
+  const window = discordWindow();
+  await storeTokenForTest();
+  workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
+  const discord = standInDiscord();
+  const from = window.posted.length;
+  assert.strictEqual((await setUpClicked(window)).setup.run.state, 'passed');
+  await discordCheckSettled(window, from);
+  discord.take();
+  return { window, discord };
+}
+
+/** Sends Rebuild and answers with the setup part of each section posted until the click settled, its question answered by `answer`. */
+async function rebuildClicked(window: StubPanel, answer?: () => string | undefined | Promise<string | undefined>): Promise<Record<string, any>[]> {
+  if (answer !== undefined) {
+    modalAnswers.push(answer);
+  }
+  const from = window.posted.length;
+  const setups = () => postedOf(window, 'discord', from).map((each) => (each.discord as Record<string, any>).setup);
+  sendSettings({ type: 'rebuildDiscord' });
+  await until(() => setups().length > 1 && !['asking', 'going'].includes(setups()[setups().length - 1].run?.state), 'the rebuild settles');
+  return setups();
+}
+
+test('Rebuild asks in a modal warning naming the category, its channels, and the posts going with them, and its confirming button alone runs the rebuild, its steps shown as the setup shows its own', async () => {
+  try {
+    const { window, discord } = await setUpProject();
+    const { closeBridge } = require('../discordBridge') as typeof import('../discordBridge');
+    const kept = () => workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+    const before = kept();
+    const [post] = discord.postsIn('active-missions');
+    discord.make({ name: 'pkg-mission-old', type: 0, parent_id: before.categoryId });
+    const elsewhere = discord.make({ name: 'general', type: 0 });
+    workspaceStore.set('gurita.discordBridge', {
+      ...before,
+      finishedMissionPosts: ['71', '72'].map((id) => ({ id, forum: before.finishedMissionsChannelId, mission: `mission_${id}/`, for: `${id}0` })),
+    });
+    // The Gateway connection is down, which neither refuses a rebuild nor stops it.
+    closeBridge();
+
+    let asked: string[] = [];
+    let meanwhile = 0;
+    const checks = window.posted.length;
+    const posted = await rebuildClicked(window, async () => {
+      asked = writesOf(discord).map(({ method, route }) => `${method} ${route}`);
+      // Nothing else is taken while the question stands.
+      const from = window.posted.length;
+      for (const type of ['rebuildDiscord', 'setUpDiscord', 'disconnectDiscord', 'checkDiscord']) {
+        sendSettings({ type });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      meanwhile = window.posted.length - from;
+      return 'Rebuild';
+    });
+    assert.deepStrictEqual(modals, [
+      {
+        message: 'Rebuild what stands in the Discord category Gurita missions?',
+        options: {
+          modal: true,
+          detail: [
+            'Every channel standing in the category is removed, whoever made it: active-missions, needs-you, finished-missions, pkg-mission-old.',
+            '1 mission post and 2 finished posts go with them, and everything people wrote there.',
+            'Discord cannot undo the removal.',
+            'The category itself stays, and the new layout is made in it from the live missions alone: no mission finished before is posted again.',
+          ].join('\n\n'),
+        },
+        items: ['Rebuild'],
+      },
+    ]);
+    assert.deepStrictEqual(asked, [], 'nothing is changed before the answer');
+    assert.strictEqual(meanwhile, 0, 'and no other click is taken');
+    assert.deepStrictEqual(posted.map((each) => each.run), [
+      { state: 'asking', rebuild: true },
+      { state: 'going', rebuild: true },
+      { state: 'passed', categoryName: 'Gurita missions', steps: REBUILD_NAMES.map((step) => ({ step, passed: true })), rebuild: true },
+    ]);
+
+    const writes = writesOf(discord);
+    assert.strictEqual(writes.filter(({ method }) => method === 'DELETE').length, 4);
+    assert.ok(!writes.some(({ method, route }) => method !== 'POST' && route === `/channels/${before.categoryId}`), 'the category is left as it stands');
+    assert.deepStrictEqual(
+      [...discord.channels.values()].filter((each) => each.parent_id === before.categoryId).map((each) => each.name),
+      ['active-missions', 'needs-you', 'finished-missions'],
+    );
+    assert.ok(discord.channels.has(elsewhere.id));
+    const posts = discord.postsIn('active-missions');
+    assert.deepStrictEqual(posts.map((each) => each.name), ['Alpha mission'], 'the live mission is posted again');
+    assert.notStrictEqual(posts[0].id, post.id);
+    assert.strictEqual(kept().missionPosts[ALPHA].id, posts[0].id);
+    assert.deepStrictEqual(discord.postsIn('finished-missions'), []);
+    assert.deepStrictEqual(gatewaySockets.map((each) => each.closedWith), [1000, undefined], 'the connection is opened again');
+    await until(() => postedOf(window, 'discordCheck', checks).length >= 2, 'the check follows');
+    assert.ok(checkMarks(await discordCheckSettled(window, checks)).every(([, passed]) => passed), 'and passes whole');
+
+    const second = await rebuildClicked(window, () => 'Rebuild');
+    assert.strictEqual(second[second.length - 1].run.state, 'passed');
+    assert.match(modals[1].options.detail ?? '', /1 mission post and 0 finished posts go with them/, 'every click works out afresh what it would remove');
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test('a rebuild whose question is dismissed, or whose list cannot be worked out, removes nothing and leaves the row as it stood', async () => {
+  try {
+    const { window, discord } = await setUpProject();
+    const before = workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+    const errors = errorsFrom(0).length;
+
+    const dismissed = await rebuildClicked(window);
+    assert.strictEqual(modals.length, 1);
+    assert.deepStrictEqual(dismissed.map((each) => [each.run.state, each.run.rebuild]), [['asking', true], ['passed', undefined]], 'the setup shown before is shown again');
+    assert.deepStrictEqual(errorsFrom(errors), []);
+
+    discord.script = ({ route }) => (route === `/guilds/${SERVER_ID}/channels` ? { status: 403, body: { message: 'Missing Access', code: 50001 } } : undefined);
+    const unworkable = await rebuildClicked(window, () => 'Rebuild');
+    assert.strictEqual(modals.length, 1, 'no question is asked');
+    assert.deepStrictEqual(errorsFrom(errors), [
+      "Nothing was removed from Discord: what a rebuild would remove could not be worked out. Discord refused to list the server's channels: 403 Missing Access (50001).",
+    ]);
+    assert.deepStrictEqual(unworkable.map((each) => each.run.state), ['asking', 'passed']);
+
+    assert.deepStrictEqual(writesOf(discord), []);
+    assert.deepStrictEqual(workspaceStore.get('gurita.discordBridge'), before);
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test('a confirmed rebuild that stops shows the step that failed with its cause, and a failed check of the setup removes nothing', async () => {
+  try {
+    const { window, discord } = await setUpProject();
+    discord.script = ({ route }) => (route.endsWith('/roles') ? { status: 200, body: [{ id: SERVER_ID, permissions: '0' }] } : undefined);
+    const stopped = await rebuildClicked(window, () => 'Rebuild');
+    const { run } = stopped[stopped.length - 1];
+    assert.deepStrictEqual([run.state, run.rebuild], ['failed', true]);
+    assert.deepStrictEqual(run.steps.map((each: { step: string; passed: boolean }) => [each.step, each.passed]), [[REBUILD_NAMES[0], true], [REBUILD_NAMES[1], false]]);
+    assert.match(run.steps[1].cause, /^The bot does not hold View Channels/);
+    assert.deepStrictEqual(writesOf(discord), []);
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
+test('Rebuild asks nothing of a project not set up, without its token, or disconnected', async () => {
+  try {
+    const { window, discord } = await setUpProject();
+    const { disconnect, removeToken } = require('../discordStore') as typeof import('../discordStore');
+    const setUp = workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+    const cases: [string, () => unknown][] = [
+      ['before a setup', () => workspaceStore.set('gurita.discordBridge', { tokenSlot: setUp.tokenSlot, serverId: SERVER_ID })],
+      ['with no server', () => workspaceStore.set('gurita.discordBridge', { ...setUp, serverId: undefined })],
+      ['after a Disconnect', () => disconnect(context.workspaceState as never)],
+      ['with no token', () => removeToken(context as never)],
+    ];
+    for (const [name, arrange] of cases) {
+      workspaceStore.set('gurita.discordBridge', setUp);
+      await arrange();
+      const shown = await discordAfter(window, { type: 'rebuildDiscord' });
+      assert.strictEqual((shown.setup as Record<string, any>).run.state, 'passed', name);
+      assert.deepStrictEqual(modals, [], name);
+      assert.deepStrictEqual(writesOf(discord), [], name);
+    }
+  } finally {
     sendSettings({ type: 'disconnectDiscord' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     clearDiscord();
