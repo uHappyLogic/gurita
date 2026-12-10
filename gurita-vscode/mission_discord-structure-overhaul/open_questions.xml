@@ -482,6 +482,36 @@
   </open-question>
   <open-question id="Headless capture principles line">
     <question>The shipped `capture-mission-principle-updates` recipe line is interactive because its skill asks the person for one confirmation in the session. As the mission makes the shipped sessions headless unless a person&apos;s input is needed, does this line turn headless or stay interactive?</question>
+    <alternative id="Stay interactive">
+      The shipped `capture-mission-principle-updates` recipe keeps its one `claude` line marked `# interactive`, and the skill keeps every question it asks: the two start-of-run guards, the reason behind each override that records none, and the one confirmation before the commit.
+      <advantage>The line is already one where a person&apos;s input is needed: beyond the confirmation, the skill asks why each bare override was chosen, which is every override recorded through the answer-with-an-alternative card, and those reasons are what new principles are distilled from. The principle store&apos;s header keeps its promise that every entry is user-confirmed, and nothing under `core/` changes.</advantage>
+      <drawback>One shipped line outside the discussions still opens a session that someone must sit with, so a capture cannot be clicked and left, and a rewrite nobody answers stays uncommitted in the working tree for as long as the terminal waits.</drawback>
+    </alternative>
+    <alternative id="Headless and commits unreviewed">
+      The shipped line becomes `claude -p` and passes a new unattended option of the skill. Under it the skill asks nothing: it takes its own best guess as the reason for every bare override, writes the store, and commits it under `Principle-capture: &lt;path&gt;` with no confirmation, going past the repeat-capture notice and stopping on a store with uncommitted edits. Without the option the skill asks as today.
+      <advantage>A capture runs from click to commit with nobody present and still learns from every override, and the rewrite stays reviewable afterwards as one commit that can be reverted.</advantage>
+      <drawback>Principles inferred from the skill&apos;s own guesses steer later recommendations in every mission before anyone has read them, against the store&apos;s header and the claim in `docs/design-claims.md` that capture commits only after the user reads the diff. It also takes the mission into `core/`, the three host trees, and the plugin&apos;s documents.</drawback>
+    </alternative>
+    <alternative id="Headless, stated reasons only">
+      The shipped line becomes `claude -p` and passes a new unattended option of the skill. Under it the skill asks nothing: it skips every override that records no reason, distils only from answers whose text states one, and commits the store under `Principle-capture: &lt;path&gt;` with no confirmation, going past the repeat-capture notice and stopping on a store with uncommitted edits. Without the option the skill asks as today.
+      <advantage>A capture runs unattended to its commit, and no new principle rests on a reason the skill made up: each comes from reasoning the user wrote into an answer.</advantage>
+      <drawback>An answer recorded as a chosen alternative never carries a reason, so a mission overridden from the question cards yields little or nothing, and the `Principle-capture:` commit then marks it as captured. The wording still enters the store unreviewed, and the mission takes on `core/`, the three host trees, and the plugin&apos;s documents.</drawback>
+    </alternative>
+    <alternative id="Headless, left uncommitted for review">
+      The shipped line becomes `claude -p` and passes a new unattended option of the skill. Under it the skill asks nothing: it takes its own best guess as the reason for every bare override, writes the rewritten store into the working tree, and ends there on a fixed line of its own without committing, stopping on a store with uncommitted edits. The person reads `git diff` later and commits or discards the rewrite by hand.
+      <advantage>No session waits for anyone, and still nothing enters the committed store before a person has read it: the confirmation moves from the session to the person&apos;s own commit.</advantage>
+      <drawback>The change requests, the restore on a refusal, and the per-change commit body the skill gives today are lost or done by hand, and a hand commit without the `Principle-capture:` subject goes unseen by the repeat-capture guard. Until it is settled the tree stays dirty with a store that recommendation passes already read. The skill, its fixed lines, the host trees, and the plugin&apos;s documents change too.</drawback>
+    </alternative>
+    <alternative id="Headless by answers in the prompt">
+      The shipped line becomes `claude -p` with the skill itself unchanged: the recipe&apos;s prompt carries the answers after the path, telling the skill to go past the repeat-capture notice, stop on a store with uncommitted edits, accept every best guess, and commit the rewrite without asking.
+      <advantage>The line runs unattended to its commit while the change stays inside `gurita-vscode/`: one recipe line and the documents and tests that quote it, with no skill option to define and no host tree to rebuild.</advantage>
+      <drawback>The skill takes one positional path and defines no such text, so whether the session honours it rests on the model&apos;s reading. One that still stops to ask leaves the store rewritten, uncommitted, and no fixed line printed, which the runner takes as a stop, its one retry then meeting a dirty store. Principles built on guesses are also committed unreviewed.</drawback>
+    </alternative>
+    <alternative id="Interactive default, headless variant">
+      The recipe ships two variants: the interactive line as it stands, kept as the default, and beside it a `claude -p` line passing a new unattended option of the skill, under which it accepts its best guess for every bare override and commits with no confirmation, stopping on a store with uncommitted edits. The finished mission&apos;s window offers both in the button&apos;s dropdown.
+      <advantage>The reviewed capture stays what a plain click runs, while someone working through older missions they no longer remember can pick an unattended run on purpose.</advantage>
+      <drawback>The default still opens a session, so the shipped behaviour gains nothing toward headless, while the skill option, the host trees, and the documents are all paid for. The selected variant is remembered for the workspace, so one unattended pick makes every later capture commit unreviewed until it is switched back.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Hand-use Execute tasks lines">
     <question>`snippets/GURITA_USAGE.md` runs `complete-all-tasks` as an interactive `claude` line in both variants of its Execute tasks recipe, Normal difficulty and Critical tasks. As the mission makes the document&apos;s sessions headless unless a person&apos;s input is needed, do those two lines turn into `claude -p` lines or stay interactive?</question>
