@@ -84,5 +84,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **Who a person's message in a mission's post notifies is left to Discord.** The bridge does nothing about it: it adds nobody to a post and names nobody in it. Someone hears of a message in a post once they follow the post, write in it, are mentioned there by another person, or set their own notifications for it in Discord. `USAGE.md` says so and tells how to follow a post.
 
+- **Every write of the bridge's in `active-missions` is silent.** A post is made with Discord's silent flag and no mention, `silentBody` flagging the request that makes a forum post too, and its first message is then edited and its tag changed without notifying anyone. This holds for every making of a post, whether for a new mission, a setup, a rebuild, or a repair, so only a message in the `needs-you` inbox notifies anyone.
+
 ## Out of Scope
 
