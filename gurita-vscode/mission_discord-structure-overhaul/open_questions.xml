@@ -91,51 +91,6 @@
       <drawback>It departs from the draft the goal says to carry out, which cuts the goal in Discord only because the whole of it is read on GitHub. A goal past the cap could then not be read whole away from the machine, unless the reader finds the file in the repository alone.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Requirements link fallback">
-    <question>A mission&apos;s status message in Discord ends its cut goal with a link to the mission&apos;s `requirements.md` on GitHub. What stands in that link&apos;s place when the link would lead nowhere: in a project with no GitHub remote, and for a mission whose `requirements.md` is not yet pushed?</question>
-    <depends-on question="Requirements link target" option="Checked-out branch on origin"/>
-    <recommendation option="File path in both cases">One line tells the reader where the whole goal is, is true in both cases, and stays true between a push and the next re-read, where an unchecked link would end on GitHub&apos;s 404 page for as long as work stays unpushed and a reason named per case would go stale.</recommendation>
-    <alternative id="File path in both cases">
-      The bridge checks locally whether the file was pushed. In both cases one same line stands in the link&apos;s place: the file&apos;s repo-relative path as plain text, saying the whole goal is read there at the machine, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`. The line becomes the link once a later re-read finds the file pushed.
-      <advantage>The reader always learns where the whole goal is, in one wording true in both cases, in the same manner as the inbox messages that say a wait is settled at the machine.</advantage>
-      <drawback>It does not say why there is no link, so someone who could push is not told that a push would bring it, and someone away from the machine can do nothing with the path. It may repeat the mission&apos;s path if the status lines carry it, as today&apos;s do. The line turns into the link only at a re-read, a push alone asking for none today, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Cut mark alone">
-      The bridge checks locally, with git and no request to GitHub, whether the file stands on what was last pushed or fetched. In both cases, no GitHub remote and not yet pushed, nothing stands in the link&apos;s place: the cut goal ends with `(...)`. The link appears once a later re-read finds the file pushed.
-      <advantage>No dead link is ever shown and the status message spends no line on a link it does not have, with one rule for both cases and no wording to write, keep true, or document per case.</advantage>
-      <drawback>The reader sees a goal that stops and nothing saying where the rest is or whether a link will come. That can be a mission&apos;s usual state: this repository&apos;s `main` stands 95 commits ahead of its remote, this mission&apos;s `requirements.md` among what is unpushed. A push moves only remote refs, which the extension&apos;s git watcher ignores, so the link appears at the next re-read for another reason unless the watcher is widened. What exactly is checked depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Reason named per case">
-      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file the line says `requirements.md` is not yet pushed to GitHub; for a project with no GitHub remote it says the project has none and the whole goal is read at the machine. The first line becomes the link once a later re-read finds the file pushed.
-      <advantage>The reader knows exactly why the goal ends there and whether a link can come, and for an unpushed mission the line names the one act, a push, that brings it.</advantage>
-      <drawback>Two texts to write, test, and document for a secondary line, and in a project with no GitHub remote every cut goal repeats, for good, a fact about the project that nobody reading the mission acts on. &quot;Not yet pushed&quot; also stays shown after a push until something else causes a re-read, unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Note only while unpushed">
-      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file a line says `requirements.md` is not yet pushed to GitHub, becoming the link once a later re-read finds it pushed. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
-      <advantage>Words are spent only where the lack of a link is temporary and someone can end it; a project that never has GitHub links carries no standing line about GitHub in any mission.</advantage>
-      <drawback>In a project with no GitHub remote the cut goal says nowhere where the rest is read, and the two cases behave differently, so both must be tested and documented. The note can outlive the push until the next re-read unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Link unchecked, else cut mark">
-      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link is made from the path and stands from the mission&apos;s first status message, dead until the push. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
-      <advantage>The least to build and keep: no git read of what is pushed, no message edit when a push lands, and a link that starts working at the push itself, with no re-read needed.</advantage>
-      <drawback>Until the push every click ends on GitHub&apos;s 404 page, which looks the same as a private repository the reader has no access to, so nobody can tell why it failed. Where work is pushed only at releases, as this repository&apos;s `main` now stands 95 commits ahead, that can last a mission&apos;s whole life. How often it happens depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Link unchecked, else file path">
-      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link stands from the first status message, dead until the push. In a project with no GitHub remote the file&apos;s repo-relative path stands there as plain text, saying the whole goal is read at the machine.
-      <advantage>Every cut goal ends with a pointer to the whole of it, decided by the one fact read once, whether a GitHub remote exists, with nothing to detect or edit as work is pushed.</advantage>
-      <drawback>An unpushed mission&apos;s link still ends on GitHub&apos;s 404 page with no word of why, for as long as the work stays unpushed, which makes the more common of the two cases the worse served one. How often it happens depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Goal left uncut">
-      The bridge checks locally whether the file was pushed. In both cases the goal&apos;s cap is lifted instead of something replacing the link: the status message&apos;s embed holds the whole goal, cut only at the 4,096 characters an embed description takes and then ended with `(...)` alone. Once a later re-read finds the file pushed, the goal is cut at the cap with its link.
-      <advantage>The whole goal can be read from a phone exactly where no link can give it. This mission&apos;s goal is about 1,430 characters and the last twelve finished missions&apos; were each under 1,400, so in practice nothing would be cut.</advantage>
-      <drawback>It goes against the draft&apos;s choice that Discord holds no way to see the goal whole and can push a post&apos;s first message past one screen, for a whole mission where work is rarely pushed. The same message shrinks when a push lands, and the goal has two lengths to test and explain. What it changes at all depends on where the goal&apos;s cap is set.</drawback>
-    </alternative>
-    <alternative id="File attached">
-      The bridge checks locally whether the file was pushed. In both cases the mission&apos;s `requirements.md` itself is attached to the status message in the link&apos;s place, replaced when the file changes, and removed for the link once a later re-read finds the file pushed.
-      <advantage>Whoever reads the post gets what the link would give, the whole goal at any length with the rest of the requirements, with no remote, no push, and no access to the repository needed, and the goal in the message stays cut at its cap.</advantage>
-      <drawback>The most to build: the bridge sends no file today, so the request layer and its in-process fakes would need file uploads, repeated at every change of `requirements.md`, such as each recorded decision. It puts the whole document into Discord, unpushed work included, against the draft&apos;s choice that Discord holds no way to see the goal whole. It needs the Attach Files permission, so it depends on which permissions the bot still asks for.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="State when several hold">
     <question>In the new Discord layout a mission&apos;s post in the `active-missions` forum is tagged with one of four states, waiting on you, running, stopped, or idle at its next step, and its status message opens with the same state. Which state does a mission show when more than one holds at once, such as a task run still going while one of its tasks is handed to a person, or recommendations standing to be approved beside a stopped run whose terminal is still open?</question>
     <recommendation option="Waiting in a run, running, stopped, waiting on picks, idle">Each tag names the most pressing fact, so the forum&apos;s list never shows a run held by a person as running or a failed run as an approval that is due, and it keeps the draft&apos;s four states in the order `missionWaits` already checks a stopped run and standing picks in.</recommendation>
@@ -647,46 +602,6 @@
       <drawback>Beyond losing every person&apos;s and every other checkout&apos;s channels there, it loses what the owner set on the category. Each role or member let in has to be granted access again before they see the project, and the category&apos;s place in the server&apos;s list is lost.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Rebuild confirmation">
-    <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
-    <depends-on question="Rebuild reach" option="Everything in the category, category kept"/>
-    <recommendation option="Modal dialog, itemised">A removal Discord cannot undo is confirmed against what it would actually take, named channel by channel, so a wrong window or a channel the person did not expect is caught before anything is gone, and a list that cannot be read removes nothing.</recommendation>
-    <alternative id="Modal dialog, itemised">
-      Every click first works out what this rebuild would remove, then opens VS Code&apos;s modal warning naming it: the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it. Only the confirming button starts the removal, and a list that cannot be worked out is reported and removes nothing.
-      <advantage>The person consents to the actual loss in the actual project, so a wrong window, or a channel they did not expect on the list, is caught before anything is gone.</advantage>
-      <drawback>It splits the rebuild into a listing step and a removal step, with the listing&apos;s own delay, failure path, and tests, and what it finds can change while the dialog is open. How much must be read from Discord, and whether the remembered ids are enough, depends on the rebuild&apos;s reach, which is another question&apos;s to settle.</drawback>
-    </alternative>
-    <alternative id="Start at once">
-      A click on the rebuild control starts the removal at once. What it removes is said only in the button&apos;s title, as Disconnect&apos;s title says it deletes nothing, and in `USAGE.md`.
-      <advantage>It is the least to build and test, and it follows the Settings window&apos;s own rule: an install, an update, and Set up Discord all start on the click, which `USAGE.md` calls the person&apos;s consent.</advantage>
-      <drawback>A slip of the mouse beside Set up Discord and Disconnect, both harmless to what stands in Discord, removes people&apos;s conversations and the finished posts for good. The only warning is a tooltip the person may never have seen, and the rebuild would be the first control in the window that destroys something nothing can restore.</drawback>
-    </alternative>
-    <alternative id="Start at once, standing warning line">
-      The click starts the removal at once, and a line always shown beside the control in the Discord section says that a rebuild removes every mission&apos;s post with what people wrote in it and every finished post, and that Discord cannot undo it.
-      <advantage>The person reads what will be lost before clicking, with no second step and no new state, so the window&apos;s rule that a click is the consent still holds.</advantage>
-      <drawback>It informs but does not stop an accidental click, and a warning that always stands takes room in the section on every visit and soon goes unread, for a control used only when a layout changes.</drawback>
-    </alternative>
-    <alternative id="Modal dialog, fixed text">
-      Every click first opens VS Code&apos;s own modal warning (`showWarningMessage` with `modal: true`), whose fixed text names the kinds of thing removed: every mission&apos;s post with what people wrote in it, and everything `finished-missions` held, which a rebuild does not post again. Only its one confirming button starts the removal; Cancel or closing it changes nothing.
-      <advantage>It stops every accidental click for the cost of one host call and one constant text, needing no request to Discord and no state in the page, in the form VS Code users know for an action that cannot be undone.</advantage>
-      <drawback>The text is the same whether nothing or months of conversation would go, so it is easily clicked through, and it names no channel or project. It is also the extension&apos;s first modal confirmation, an exception to its controls that start on the click.</drawback>
-    </alternative>
-    <alternative id="Second click in the section">
-      The first click removes nothing. In the Connection row the control gives way to a line saying what will be removed and that Discord cannot undo it, with a button that starts the rebuild and a Cancel beside it; leaving the window or pressing Cancel puts the control back.
-      <advantage>It guards every rebuild without a dialog, keeping the warning and the choice in the section where the rebuild&apos;s progress and outcome are shown, and it can be tested wholly in the page.</advantage>
-      <drawback>The section is redrawn whole on each post, such as the end of a Discord check, so the waiting state must be kept across redraws, a pattern the window would gain for this one control. The confirming button standing close to the first also guards less well against a quick double click than a dialog does.</drawback>
-    </alternative>
-    <alternative id="Typed confirmation">
-      Every click opens an input box that says what will be removed and that Discord cannot undo it, and the removal starts only once the person has typed the category&apos;s name exactly; anything else, or Escape, changes nothing.
-      <advantage>It is the strongest guard: it cannot be passed by reflex, and typing the category&apos;s name makes the person check which project&apos;s Discord they are about to clear.</advantage>
-      <drawback>It is the slowest to pass for a procedure every later change of layout is meant to reuse, and heavy where little is lost, since the live missions&apos; posts are made again at once and the finished missions&apos; summaries stand in the git log.</drawback>
-    </alternative>
-    <alternative id="Ask only when something is lost">
-      The click first reads whether anything standing could not be made again: a post people wrote in, a finished post, or a channel the bridge does not know as its own layout. If so, a modal warning says what would be lost and waits for a confirmation; if only the bridge&apos;s own status posts and inbox messages would go, the rebuild starts at once.
-      <advantage>A question appears only when there is a real loss to weigh, so it is worth reading when it does, and a rebuild of a fresh or unused layout stays one click.</advantage>
-      <drawback>Telling people&apos;s messages from the bridge&apos;s needs a read of every post before the removal, and the bot is not asked for Read Message History today, so it would have to rest on the reply counts Discord gives for a post. A wrong or failed count would skip the question exactly when it matters, unless every doubt asks, and a control that sometimes asks is harder to predict and to document.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Rebuild control availability">
     <question>The rebuild is started from the Connection row of the Settings window&apos;s Discord section, beside Set up Discord and Disconnect. Is the rebuild available only while the project is set up and connected, or also before a setup or after a Disconnect, where it would itself run the setup&apos;s checks and open the Gateway connection?</question>
     <recommendation option="Set up, checks run first">Nothing is removed before the bot is shown able to make the new layout, which matters most at the first rebuild after the upgrade, and the rebuild needs no Gateway connection to start yet ends with one open, so it also works from a project whose bridge is not running.</recommendation>
@@ -714,46 +629,6 @@
       The two controls never stand together. While no category id is remembered, before a setup and after a Disconnect, the row offers Set up Discord and no rebuild; once the project is set up, the rebuild takes that button&apos;s place beside Disconnect, whatever the Gateway connection&apos;s state. Its click runs the setup&apos;s checks, removes and makes the layout, and opens the Gateway connection, so it is also what a person clicks for anything a repeated Set up Discord does today.
       <advantage>The row always offers one way forward, so nobody has to tell setting up from rebuilding, and a set-up project has one procedure, with no separate repeated-setup path to keep and test against the new layout.</advantage>
       <drawback>The repeated setup is lost as a harmless repair: reopening a refused connection after replacing the token, renaming the category, or making a deleted category again would each cost every post&apos;s conversation and the `finished-missions` history, unless the person goes through Disconnect and Set up Discord. The check rows that today send people to Set up Discord for those repairs would point at a destructive click.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Old layout before rebuild">
-    <question>A project connected before the overhaul remembers the ids of the earlier layout, the `new-mission` and `finished-missions` text channels and one channel per mission, and no code is to handle two layouts. What does the bridge do in such a project from the upgrade until its first rebuild, and how does it tell that what it remembers was made under the earlier layout?</question>
-    <depends-on question="Rebuild control availability" option="Set up, checks run first"/>
-    <recommendation option="Rest until rebuild, told by a layout number">One stored number tells this change of layout and every later one, nothing in Discord changes until the person clicks, and the person is told why the bridge went quiet, where counting as not connected would say nothing and invite a setup that leaves the earlier channels standing.</recommendation>
-    <alternative id="Rest until rebuild, told by a layout number">
-      The setup and the rebuild store the number of the layout they made beside the ids in `workspaceState`, and the bridge compares it with the number its code makes. A project holding a category id with another number, or with none as every project connected before the overhaul, is at rest: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as it lasts, say that the layout has changed and a rebuild is needed.
-      <advantage>It is one check that serves this overhaul and every later change of layout, as the draft&apos;s one rebuild procedure is meant to, and nothing in Discord changes until the person clicks.</advantage>
-      <drawback>The project gets no word from Discord until somebody at the machine rebuilds, a third state beside connected and not connected is added to every place that asks, and a later change of layout that forgets to raise the number goes unnoticed. It needs the rebuild to be available while the bridge rests, which the rebuild control&apos;s availability settles.</drawback>
-    </alternative>
-    <alternative id="Rest until rebuild, told by missing new ids">
-      The bridge stores the ids of the new layout&apos;s channels in fields of their own and no layout number. A project holding the category&apos;s id but not the ids of `active-missions`, `needs-you`, and the `finished-missions` forum is at rest: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as it lasts, say that the layout has changed and a rebuild is needed.
-      <advantage>Nothing in Discord changes until the person clicks, and the sign is already in what is stored, since the setup writes the category&apos;s and the standing channels&apos; ids in one write, so no value is added that must be kept right.</advantage>
-      <drawback>It recognises this one change only: a later layout that keeps the same three channels and changes what they hold leaves no id missing and needs another sign. The project gets no word from Discord until somebody at the machine rebuilds, and it needs the rebuild to be available while the bridge rests, which the rebuild control&apos;s availability settles.</drawback>
-    </alternative>
-    <alternative id="Rebuild by itself at activation, told by a layout number">
-      The setup and the rebuild store the number of the layout they made beside the ids. When a window opens on a connected project whose number is another or missing, the bridge runs the rebuild itself, once and without a click, and then goes on in the new layout. The control in the Settings window stays for a rebuild the person wants.
-      <advantage>No project is ever left silent or between two layouts after an upgrade, and the person has nothing to notice or do, now or at a later change of layout.</advantage>
-      <drawback>Installing an update removes channels and what people wrote in them, which Discord cannot undo, with nobody having asked for it, where the goal describes a rebuild started from the Settings window. It cannot stand beside a confirmation before removal, which the rebuild&apos;s confirmation settles.</drawback>
-    </alternative>
-    <alternative id="Count as not connected, told by missing new ids">
-      A project counts as connected only while the ids of the new layout&apos;s channels, stored in fields of their own, are remembered. One holding only the earlier layout&apos;s ids is therefore treated like a project never set up or disconnected: nothing is sent, no run gets a connected project&apos;s options, the Connection row shows it as not connected, and **Set up Discord** makes the new layout in the standing category. No message says that a layout changed.
-      <advantage>It is the least code: the one test of being connected, which activation, the keepings, and the runs already ask, gets a stricter condition, and no new state, notice, or stored value is added.</advantage>
-      <drawback>The bridge goes quiet after the upgrade with no reason given. A person who then uses Set up Discord instead of a rebuild gets the new channels beside the earlier ones, which stay in the category with buttons nothing answers, and whether a later rebuild clears them depends on the rebuild&apos;s reach.</drawback>
-    </alternative>
-    <alternative id="Count as not connected, told by a layout number">
-      The setup and the rebuild store the number of the layout they made beside the ids, and a project counts as connected only while that number is the one the code makes. With another number or none it is treated like a project never set up or disconnected: nothing is sent, no run gets a connected project&apos;s options, the Connection row shows it as not connected, and **Set up Discord** makes the new layout in the standing category. No message says that a layout changed.
-      <advantage>Every later change of layout is handled by raising one number, with no state beside connected and not connected for the rest of the extension to know.</advantage>
-      <drawback>The bridge goes quiet after the upgrade with no reason given, and after every later change of layout too. A setup used in place of a rebuild leaves the earlier channels standing beside the new ones, and whether a later rebuild clears them depends on the rebuild&apos;s reach. The number must also be raised by hand with each change.</drawback>
-    </alternative>
-    <alternative id="Make the new channels beside the old at once">
-      The bridge does not tell which layout its ids came from. The project stays connected by its category&apos;s id, and the first keeping after the upgrade makes whichever of the new channels it holds no id for, in the same category, and posts the live missions there. The earlier channels are left as they stand, no longer written to, until a rebuild removes them.
-      <advantage>The new layout works from the first window opened after the upgrade, with no click, no notice, no gap in what is reported, and nothing removed that people wrote.</advantage>
-      <drawback>Until a rebuild the server shows two layouts, the earlier one&apos;s statuses out of date and its buttons dead, which adds to the clutter the overhaul is to end, and nothing tells the person that a rebuild is due. Channels are made without anyone asking, and whether the rebuild later clears the earlier ones depends on its reach.</drawback>
-    </alternative>
-    <alternative id="No handling, cleared by hand before the upgrade">
-      The bridge gets no check and no behaviour for this case. No published version carries the bridge, the last being `0.5.1`, so whoever runs it from a checkout clears the earlier layout once by hand: **Disconnect** on the copy in use, the category deleted in Discord, the new copy installed, then **Set up Discord**. What the bridge does in a project not cleared first is left undefined, and the documents say nothing of it.
-      <advantage>No code, test, or stored value is written for a case that only the bridge&apos;s few present users from a checkout can meet, and that ends with their one clearing.</advantage>
-      <drawback>A project upgraded without the clearing holds a category id and none of the new channels&apos; ids, so the bridge counts as connected and fails or stays quiet with no explanation. It also leaves nothing in place for the next change of layout, when published users will hold the one made now.</drawback>
     </alternative>
   </open-question>
   <open-question id="Setup after Disconnect">
@@ -863,6 +738,131 @@
       The four state tags are marked moderated in the forum&apos;s creating request, and Manage Threads joins the permissions the authorization link, the setup&apos;s permission step, and the Check ask for. The bridge also compares the tag a mission&apos;s post carries with the mission&apos;s state, when it keeps the post or when the Gateway reports the post changed, and sets the state&apos;s tag back where they differ.
       <advantage>It is the only complete guard: ordinary members cannot put a state tag on any post, their own included, and a retag by a member holding Manage Threads is corrected on the missions&apos; posts.</advantage>
       <drawback>It carries both costs, a broad permission without which every tag change is refused, untried in the trial and unproven without a live pass, and a comparison of each post with its code and tests, for a mark the status message already states in words.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Requirements link fallback">
+    <question>A mission&apos;s status message in Discord ends its cut goal with a link to the mission&apos;s `requirements.md` on GitHub. What stands in that link&apos;s place when the link would lead nowhere: in a project with no GitHub remote, and for a mission whose `requirements.md` is not yet pushed?</question>
+    <depends-on question="Requirements link target" option="Checked-out branch on origin"/>
+    <recommendation option="File path in both cases">One line tells the reader where the whole goal is, is true in both cases, and stays true between a push and the next re-read, where an unchecked link would end on GitHub&apos;s 404 page for as long as work stays unpushed and a reason named per case would go stale.</recommendation>
+    <alternative id="File path in both cases">
+      The bridge checks locally whether the file was pushed. In both cases one same line stands in the link&apos;s place: the file&apos;s repo-relative path as plain text, saying the whole goal is read there at the machine, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`. The line becomes the link once a later re-read finds the file pushed.
+      <advantage>The reader always learns where the whole goal is, in one wording true in both cases, in the same manner as the inbox messages that say a wait is settled at the machine.</advantage>
+      <drawback>It does not say why there is no link, so someone who could push is not told that a push would bring it, and someone away from the machine can do nothing with the path. It may repeat the mission&apos;s path if the status lines carry it, as today&apos;s do. The line turns into the link only at a re-read, a push alone asking for none today, and the check depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Cut mark alone">
+      The bridge checks locally, with git and no request to GitHub, whether the file stands on what was last pushed or fetched. In both cases, no GitHub remote and not yet pushed, nothing stands in the link&apos;s place: the cut goal ends with `(...)`. The link appears once a later re-read finds the file pushed.
+      <advantage>No dead link is ever shown and the status message spends no line on a link it does not have, with one rule for both cases and no wording to write, keep true, or document per case.</advantage>
+      <drawback>The reader sees a goal that stops and nothing saying where the rest is or whether a link will come. That can be a mission&apos;s usual state: this repository&apos;s `main` stands 95 commits ahead of its remote, this mission&apos;s `requirements.md` among what is unpushed. A push moves only remote refs, which the extension&apos;s git watcher ignores, so the link appears at the next re-read for another reason unless the watcher is widened. What exactly is checked depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Reason named per case">
+      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file the line says `requirements.md` is not yet pushed to GitHub; for a project with no GitHub remote it says the project has none and the whole goal is read at the machine. The first line becomes the link once a later re-read finds the file pushed.
+      <advantage>The reader knows exactly why the goal ends there and whether a link can come, and for an unpushed mission the line names the one act, a push, that brings it.</advantage>
+      <drawback>Two texts to write, test, and document for a secondary line, and in a project with no GitHub remote every cut goal repeats, for good, a fact about the project that nobody reading the mission acts on. &quot;Not yet pushed&quot; also stays shown after a push until something else causes a re-read, unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Note only while unpushed">
+      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file a line says `requirements.md` is not yet pushed to GitHub, becoming the link once a later re-read finds it pushed. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
+      <advantage>Words are spent only where the lack of a link is temporary and someone can end it; a project that never has GitHub links carries no standing line about GitHub in any mission.</advantage>
+      <drawback>In a project with no GitHub remote the cut goal says nowhere where the rest is read, and the two cases behave differently, so both must be tested and documented. The note can outlive the push until the next re-read unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Link unchecked, else cut mark">
+      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link is made from the path and stands from the mission&apos;s first status message, dead until the push. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
+      <advantage>The least to build and keep: no git read of what is pushed, no message edit when a push lands, and a link that starts working at the push itself, with no re-read needed.</advantage>
+      <drawback>Until the push every click ends on GitHub&apos;s 404 page, which looks the same as a private repository the reader has no access to, so nobody can tell why it failed. Where work is pushed only at releases, as this repository&apos;s `main` now stands 95 commits ahead, that can last a mission&apos;s whole life. How often it happens depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Link unchecked, else file path">
+      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link stands from the first status message, dead until the push. In a project with no GitHub remote the file&apos;s repo-relative path stands there as plain text, saying the whole goal is read at the machine.
+      <advantage>Every cut goal ends with a pointer to the whole of it, decided by the one fact read once, whether a GitHub remote exists, with nothing to detect or edit as work is pushed.</advantage>
+      <drawback>An unpushed mission&apos;s link still ends on GitHub&apos;s 404 page with no word of why, for as long as the work stays unpushed, which makes the more common of the two cases the worse served one. How often it happens depends on which ref the link names.</drawback>
+    </alternative>
+    <alternative id="Goal left uncut">
+      The bridge checks locally whether the file was pushed. In both cases the goal&apos;s cap is lifted instead of something replacing the link: the status message&apos;s embed holds the whole goal, cut only at the 4,096 characters an embed description takes and then ended with `(...)` alone. Once a later re-read finds the file pushed, the goal is cut at the cap with its link.
+      <advantage>The whole goal can be read from a phone exactly where no link can give it. This mission&apos;s goal is about 1,430 characters and the last twelve finished missions&apos; were each under 1,400, so in practice nothing would be cut.</advantage>
+      <drawback>It goes against the draft&apos;s choice that Discord holds no way to see the goal whole and can push a post&apos;s first message past one screen, for a whole mission where work is rarely pushed. The same message shrinks when a push lands, and the goal has two lengths to test and explain. What it changes at all depends on where the goal&apos;s cap is set.</drawback>
+    </alternative>
+    <alternative id="File attached">
+      The bridge checks locally whether the file was pushed. In both cases the mission&apos;s `requirements.md` itself is attached to the status message in the link&apos;s place, replaced when the file changes, and removed for the link once a later re-read finds the file pushed.
+      <advantage>Whoever reads the post gets what the link would give, the whole goal at any length with the rest of the requirements, with no remote, no push, and no access to the repository needed, and the goal in the message stays cut at its cap.</advantage>
+      <drawback>The most to build: the bridge sends no file today, so the request layer and its in-process fakes would need file uploads, repeated at every change of `requirements.md`, such as each recorded decision. It puts the whole document into Discord, unpushed work included, against the draft&apos;s choice that Discord holds no way to see the goal whole. It needs the Attach Files permission, so it depends on which permissions the bot still asks for.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Rebuild confirmation">
+    <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
+    <depends-on question="Rebuild reach" option="Everything in the category, category kept"/>
+    <recommendation option="Modal dialog, itemised">A removal Discord cannot undo is confirmed against what it would actually take, named channel by channel, so a wrong window or a channel the person did not expect is caught before anything is gone, and a list that cannot be read removes nothing.</recommendation>
+    <alternative id="Modal dialog, itemised">
+      Every click first works out what this rebuild would remove, then opens VS Code&apos;s modal warning naming it: the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it. Only the confirming button starts the removal, and a list that cannot be worked out is reported and removes nothing.
+      <advantage>The person consents to the actual loss in the actual project, so a wrong window, or a channel they did not expect on the list, is caught before anything is gone.</advantage>
+      <drawback>It splits the rebuild into a listing step and a removal step, with the listing&apos;s own delay, failure path, and tests, and what it finds can change while the dialog is open. How much must be read from Discord, and whether the remembered ids are enough, depends on the rebuild&apos;s reach, which is another question&apos;s to settle.</drawback>
+    </alternative>
+    <alternative id="Start at once">
+      A click on the rebuild control starts the removal at once. What it removes is said only in the button&apos;s title, as Disconnect&apos;s title says it deletes nothing, and in `USAGE.md`.
+      <advantage>It is the least to build and test, and it follows the Settings window&apos;s own rule: an install, an update, and Set up Discord all start on the click, which `USAGE.md` calls the person&apos;s consent.</advantage>
+      <drawback>A slip of the mouse beside Set up Discord and Disconnect, both harmless to what stands in Discord, removes people&apos;s conversations and the finished posts for good. The only warning is a tooltip the person may never have seen, and the rebuild would be the first control in the window that destroys something nothing can restore.</drawback>
+    </alternative>
+    <alternative id="Start at once, standing warning line">
+      The click starts the removal at once, and a line always shown beside the control in the Discord section says that a rebuild removes every mission&apos;s post with what people wrote in it and every finished post, and that Discord cannot undo it.
+      <advantage>The person reads what will be lost before clicking, with no second step and no new state, so the window&apos;s rule that a click is the consent still holds.</advantage>
+      <drawback>It informs but does not stop an accidental click, and a warning that always stands takes room in the section on every visit and soon goes unread, for a control used only when a layout changes.</drawback>
+    </alternative>
+    <alternative id="Modal dialog, fixed text">
+      Every click first opens VS Code&apos;s own modal warning (`showWarningMessage` with `modal: true`), whose fixed text names the kinds of thing removed: every mission&apos;s post with what people wrote in it, and everything `finished-missions` held, which a rebuild does not post again. Only its one confirming button starts the removal; Cancel or closing it changes nothing.
+      <advantage>It stops every accidental click for the cost of one host call and one constant text, needing no request to Discord and no state in the page, in the form VS Code users know for an action that cannot be undone.</advantage>
+      <drawback>The text is the same whether nothing or months of conversation would go, so it is easily clicked through, and it names no channel or project. It is also the extension&apos;s first modal confirmation, an exception to its controls that start on the click.</drawback>
+    </alternative>
+    <alternative id="Second click in the section">
+      The first click removes nothing. In the Connection row the control gives way to a line saying what will be removed and that Discord cannot undo it, with a button that starts the rebuild and a Cancel beside it; leaving the window or pressing Cancel puts the control back.
+      <advantage>It guards every rebuild without a dialog, keeping the warning and the choice in the section where the rebuild&apos;s progress and outcome are shown, and it can be tested wholly in the page.</advantage>
+      <drawback>The section is redrawn whole on each post, such as the end of a Discord check, so the waiting state must be kept across redraws, a pattern the window would gain for this one control. The confirming button standing close to the first also guards less well against a quick double click than a dialog does.</drawback>
+    </alternative>
+    <alternative id="Typed confirmation">
+      Every click opens an input box that says what will be removed and that Discord cannot undo it, and the removal starts only once the person has typed the category&apos;s name exactly; anything else, or Escape, changes nothing.
+      <advantage>It is the strongest guard: it cannot be passed by reflex, and typing the category&apos;s name makes the person check which project&apos;s Discord they are about to clear.</advantage>
+      <drawback>It is the slowest to pass for a procedure every later change of layout is meant to reuse, and heavy where little is lost, since the live missions&apos; posts are made again at once and the finished missions&apos; summaries stand in the git log.</drawback>
+    </alternative>
+    <alternative id="Ask only when something is lost">
+      The click first reads whether anything standing could not be made again: a post people wrote in, a finished post, or a channel the bridge does not know as its own layout. If so, a modal warning says what would be lost and waits for a confirmation; if only the bridge&apos;s own status posts and inbox messages would go, the rebuild starts at once.
+      <advantage>A question appears only when there is a real loss to weigh, so it is worth reading when it does, and a rebuild of a fresh or unused layout stays one click.</advantage>
+      <drawback>Telling people&apos;s messages from the bridge&apos;s needs a read of every post before the removal, and the bot is not asked for Read Message History today, so it would have to rest on the reply counts Discord gives for a post. A wrong or failed count would skip the question exactly when it matters, unless every doubt asks, and a control that sometimes asks is harder to predict and to document.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Old layout before rebuild">
+    <question>A project connected before the overhaul remembers the ids of the earlier layout, the `new-mission` and `finished-missions` text channels and one channel per mission, and no code is to handle two layouts. What does the bridge do in such a project from the upgrade until its first rebuild, and how does it tell that what it remembers was made under the earlier layout?</question>
+    <depends-on question="Rebuild control availability" option="Set up, checks run first"/>
+    <recommendation option="Rest until rebuild, told by a layout number">One stored number tells this change of layout and every later one, nothing in Discord changes until the person clicks, and the person is told why the bridge went quiet, where counting as not connected would say nothing and invite a setup that leaves the earlier channels standing.</recommendation>
+    <alternative id="Rest until rebuild, told by a layout number">
+      The setup and the rebuild store the number of the layout they made beside the ids in `workspaceState`, and the bridge compares it with the number its code makes. A project holding a category id with another number, or with none as every project connected before the overhaul, is at rest: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as it lasts, say that the layout has changed and a rebuild is needed.
+      <advantage>It is one check that serves this overhaul and every later change of layout, as the draft&apos;s one rebuild procedure is meant to, and nothing in Discord changes until the person clicks.</advantage>
+      <drawback>The project gets no word from Discord until somebody at the machine rebuilds, a third state beside connected and not connected is added to every place that asks, and a later change of layout that forgets to raise the number goes unnoticed. It needs the rebuild to be available while the bridge rests, which the rebuild control&apos;s availability settles.</drawback>
+    </alternative>
+    <alternative id="Rest until rebuild, told by missing new ids">
+      The bridge stores the ids of the new layout&apos;s channels in fields of their own and no layout number. A project holding the category&apos;s id but not the ids of `active-missions`, `needs-you`, and the `finished-missions` forum is at rest: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as it lasts, say that the layout has changed and a rebuild is needed.
+      <advantage>Nothing in Discord changes until the person clicks, and the sign is already in what is stored, since the setup writes the category&apos;s and the standing channels&apos; ids in one write, so no value is added that must be kept right.</advantage>
+      <drawback>It recognises this one change only: a later layout that keeps the same three channels and changes what they hold leaves no id missing and needs another sign. The project gets no word from Discord until somebody at the machine rebuilds, and it needs the rebuild to be available while the bridge rests, which the rebuild control&apos;s availability settles.</drawback>
+    </alternative>
+    <alternative id="Rebuild by itself at activation, told by a layout number">
+      The setup and the rebuild store the number of the layout they made beside the ids. When a window opens on a connected project whose number is another or missing, the bridge runs the rebuild itself, once and without a click, and then goes on in the new layout. The control in the Settings window stays for a rebuild the person wants.
+      <advantage>No project is ever left silent or between two layouts after an upgrade, and the person has nothing to notice or do, now or at a later change of layout.</advantage>
+      <drawback>Installing an update removes channels and what people wrote in them, which Discord cannot undo, with nobody having asked for it, where the goal describes a rebuild started from the Settings window. It cannot stand beside a confirmation before removal, which the rebuild&apos;s confirmation settles.</drawback>
+    </alternative>
+    <alternative id="Count as not connected, told by missing new ids">
+      A project counts as connected only while the ids of the new layout&apos;s channels, stored in fields of their own, are remembered. One holding only the earlier layout&apos;s ids is therefore treated like a project never set up or disconnected: nothing is sent, no run gets a connected project&apos;s options, the Connection row shows it as not connected, and **Set up Discord** makes the new layout in the standing category. No message says that a layout changed.
+      <advantage>It is the least code: the one test of being connected, which activation, the keepings, and the runs already ask, gets a stricter condition, and no new state, notice, or stored value is added.</advantage>
+      <drawback>The bridge goes quiet after the upgrade with no reason given. A person who then uses Set up Discord instead of a rebuild gets the new channels beside the earlier ones, which stay in the category with buttons nothing answers, and whether a later rebuild clears them depends on the rebuild&apos;s reach.</drawback>
+    </alternative>
+    <alternative id="Count as not connected, told by a layout number">
+      The setup and the rebuild store the number of the layout they made beside the ids, and a project counts as connected only while that number is the one the code makes. With another number or none it is treated like a project never set up or disconnected: nothing is sent, no run gets a connected project&apos;s options, the Connection row shows it as not connected, and **Set up Discord** makes the new layout in the standing category. No message says that a layout changed.
+      <advantage>Every later change of layout is handled by raising one number, with no state beside connected and not connected for the rest of the extension to know.</advantage>
+      <drawback>The bridge goes quiet after the upgrade with no reason given, and after every later change of layout too. A setup used in place of a rebuild leaves the earlier channels standing beside the new ones, and whether a later rebuild clears them depends on the rebuild&apos;s reach. The number must also be raised by hand with each change.</drawback>
+    </alternative>
+    <alternative id="Make the new channels beside the old at once">
+      The bridge does not tell which layout its ids came from. The project stays connected by its category&apos;s id, and the first keeping after the upgrade makes whichever of the new channels it holds no id for, in the same category, and posts the live missions there. The earlier channels are left as they stand, no longer written to, until a rebuild removes them.
+      <advantage>The new layout works from the first window opened after the upgrade, with no click, no notice, no gap in what is reported, and nothing removed that people wrote.</advantage>
+      <drawback>Until a rebuild the server shows two layouts, the earlier one&apos;s statuses out of date and its buttons dead, which adds to the clutter the overhaul is to end, and nothing tells the person that a rebuild is due. Channels are made without anyone asking, and whether the rebuild later clears the earlier ones depends on its reach.</drawback>
+    </alternative>
+    <alternative id="No handling, cleared by hand before the upgrade">
+      The bridge gets no check and no behaviour for this case. No published version carries the bridge, the last being `0.5.1`, so whoever runs it from a checkout clears the earlier layout once by hand: **Disconnect** on the copy in use, the category deleted in Discord, the new copy installed, then **Set up Discord**. What the bridge does in a project not cleared first is left undefined, and the documents say nothing of it.
+      <advantage>No code, test, or stored value is written for a case that only the bridge&apos;s few present users from a checkout can meet, and that ends with their one clearing.</advantage>
+      <drawback>A project upgraded without the clearing holds a category id and none of the new channels&apos; ids, so the bridge counts as connected and fails or stays quiet with no explanation. It also leaves nothing in place for the next change of layout, when published users will hold the one made now.</drawback>
     </alternative>
   </open-question>
 </open-questions>
