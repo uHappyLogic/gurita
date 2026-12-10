@@ -35,7 +35,10 @@
 // removed so its **Capture principles** button is still resolved, and the post each mission keeps in
 // `active-missions` (`MissionPost`), by its path: its id, the id of the forum it stands in, the name
 // it was given, the state its tag was last set to, and what its first message was last drawn with,
-// so a window opened again edits no message and sets no tag that stands as it is. A project is connected when its token is
+// so a window opened again edits no message and sets no tag that stands as it is, and the messages
+// standing in `needs-you` (`InboxMessage`), one per open wait: each one's id, the id of the channel it
+// stands in, the mission and the wait it is for, and what it last said, so a window opened again
+// posts no wait twice and removes the message of one settled since. A project is connected when its token is
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
 // again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it, and
@@ -170,6 +173,19 @@ export interface MissionPost {
   goal?: string;
 }
 
+/**
+ * A message standing in `needs-you`: its id, the id of the channel it was posted into, the path of
+ * the mission that waits, the key telling the wait from every other of that mission, and its content
+ * as last drawn, left out where an edit of it was refused.
+ */
+export interface InboxMessage {
+  id: string;
+  channel: string;
+  mission: string;
+  wait: string;
+  content?: string;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -188,6 +204,8 @@ export interface BridgeState extends BridgeIds {
   finishedPosts?: Record<string, FinishedPost>;
   /** The post each mission keeps in `active-missions`, by its path, left out while none is kept. */
   missionPosts?: Record<string, MissionPost>;
+  /** The messages standing in `needs-you`, in the order they were posted, left out while none does. */
+  inboxMessages?: InboxMessage[];
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -302,6 +320,12 @@ export function readBridgeState(value: unknown): BridgeState {
       state.missionPosts = posts;
     }
   }
+  if (Array.isArray(value.inboxMessages)) {
+    const messages = value.inboxMessages.map(readInboxMessage).filter((each): each is InboxMessage => each !== undefined);
+    if (messages.length > 0) {
+      state.inboxMessages = messages;
+    }
+  }
   if (isRecord(value.missionCards)) {
     const cards: Record<string, Record<string, QuestionCard>> = {};
     for (const [mission, kept] of Object.entries(value.missionCards)) {
@@ -370,6 +394,17 @@ function readMissionPost(value: unknown): MissionPost | undefined {
 /** The post kept for the mission at `mission`, undefined while none is. */
 export function missionPost(state: BridgeState, mission: string): MissionPost | undefined {
   return state.missionPosts !== undefined && Object.prototype.hasOwnProperty.call(state.missionPosts, mission) ? { ...state.missionPosts[mission] } : undefined;
+}
+
+/** One message of `needs-you` a stored value holds, its content passed over where not in form, undefined when anything else is not in form. */
+function readInboxMessage(value: unknown): InboxMessage | undefined {
+  if (!isRecord(value) || !isDiscordId(value.id) || !isDiscordId(value.channel)) {
+    return undefined;
+  }
+  if (typeof value.mission !== 'string' || value.mission === '' || typeof value.wait !== 'string' || value.wait === '') {
+    return undefined;
+  }
+  return { id: value.id, channel: value.channel, mission: value.mission, wait: value.wait, ...(typeof value.content === 'string' ? { content: value.content } : {}) };
 }
 
 /** One card a stored value holds, undefined when it is not in form. */
@@ -660,6 +695,9 @@ function written(state: BridgeState): Record<string, unknown> {
   if (Object.keys(kept).length > 0) {
     value.missionPosts = kept;
   }
+  if (state.inboxMessages !== undefined && state.inboxMessages.length > 0) {
+    value.inboxMessages = state.inboxMessages.map((each) => ({ ...each }));
+  }
   return value;
 }
 
@@ -881,6 +919,24 @@ export function rememberMissionPost(workspaceState: WorkspaceStorage, mission: s
   });
 }
 
+/** Remembers the message `message` standing in `needs-you`, replacing the one kept under its id in its place, or after every other. */
+export function rememberInboxMessage(workspaceState: WorkspaceStorage, message: InboxMessage): Promise<BridgeState> {
+  const read = readInboxMessage(message);
+  if (read === undefined) {
+    throw new DiscordStoreError(`Not a needs-you message: ${JSON.stringify(message)}.`);
+  }
+  return updateState(workspaceState, (state) => {
+    const kept = state.inboxMessages ?? [];
+    const standing = kept.some((each) => each.id === read.id);
+    return { ...state, inboxMessages: standing ? kept.map((each) => (each.id === read.id ? read : each)) : [...kept, read] };
+  });
+}
+
+/** Forgets the message of `needs-you` whose id is `id`, every other kept. */
+export function forgetInboxMessage(workspaceState: WorkspaceStorage, id: string): Promise<BridgeState> {
+  return updateState(workspaceState, (state) => ({ ...state, inboxMessages: (state.inboxMessages ?? []).filter((each) => each.id !== id) }));
+}
+
 /** Forgets the channel remembered for the mission at `mission`, its messages' ids, its stages, and its cards, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
@@ -976,6 +1032,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     delete next.missionCards;
     delete next.finishedPosts;
     delete next.missionPosts;
+    delete next.inboxMessages;
     for (const field of CHANNEL_FIELDS) {
       delete next[field];
     }

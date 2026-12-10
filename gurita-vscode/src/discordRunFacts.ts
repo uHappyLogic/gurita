@@ -14,6 +14,9 @@
 //   and whether it finished or where it stopped, the line a chain stopped on, the task a task run
 //   stopped at, before which a pause stopped it, or ahead of which it stopped, and the part `Derive
 //   and complete tasks` ended in where it never reached its task run.
+// - **What stopped,** beside that line and for as long, where the run did not finish: the same words
+//   without the opening, the moment the run started, and the line the runner reports it ended on,
+//   which the mission's message in `needs-you` says (`discordInbox.ts`).
 // - **The task handed to a person,** from the moment its session is reopened until that session is
 //   left, another task is reached, or the run ends.
 // - **Each open session,** from its opening until it is left, with the text of its way in: its name
@@ -44,12 +47,21 @@ export interface OpenSession {
   text: string;
 }
 
-/** What a mission's status message says of its run. */
+/** A run that stopped: the moment it started, in whole seconds since the Unix epoch, its action and where it stopped, and the line it ended on where the runner reports one. */
+export interface StoppedRun {
+  started: number;
+  what: string;
+  endedOn?: string;
+}
+
+/** What a mission's status message, and its message in `needs-you`, say of its run. */
 export interface RunFacts {
   /** The line of the run going now, left out while none is. */
   running?: string;
   /** The line saying how the last run ended, left out while one goes and until one ended. */
   last?: string;
+  /** What the last run stopped at, beside `last`, left out where it finished. */
+  stopped?: StoppedRun;
   /** The task the run handed to a person, left out while it waits on none. */
   handed?: ReopenedTask;
   /** The sessions open now, in the order they were opened. */
@@ -87,7 +99,12 @@ export function runLine(run: Pick<ReportedRun, 'recipe'>, place: RunPlace): stri
 
 /** The line saying how `run` ended as `ending` says, the task in flight then titled `flying`, where one was. */
 export function lastRunLine(run: Pick<ReportedRun, 'recipe' | 'tasks'>, ending: ReportedEnd, flying?: string): string {
-  return `${LAST_RUN_WORDS} ${escapeMarkdown(run.recipe)} ${endedWords(run, ending, flying)}`;
+  return `${LAST_RUN_WORDS} ${endingText(run, ending, flying)}`;
+}
+
+/** The action of `run`, then whether it finished or where it stopped. */
+function endingText(run: Pick<ReportedRun, 'recipe' | 'tasks'>, ending: ReportedEnd, flying: string | undefined): string {
+  return `${escapeMarkdown(run.recipe)} ${endedWords(run, ending, flying)}`;
 }
 
 /** Whether the run finished or where it stopped, in the words ending its last-run line. */
@@ -141,8 +158,9 @@ interface HeldRun {
   sessions: Map<ReportedSession, string | undefined>;
   /** How many reads of the counts were begun, so only the newest one's answer is taken. */
   reads: number;
-  /** The last-run line, once the run ended. */
+  /** The last-run line, once the run ended, and what stopped, where it stopped. */
   last?: string;
+  stopped?: StoppedRun;
 }
 
 /** What the bridge holds of each mission's run, told through the callbacks of `RunReporting`. */
@@ -158,7 +176,7 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
       return { sessions: [] };
     }
     if (held.last !== undefined) {
-      return { last: held.last, sessions: [] };
+      return { last: held.last, ...(held.stopped === undefined ? {} : { stopped: held.stopped }), sessions: [] };
     }
     return {
       running: runLine(held.run, held.place),
@@ -240,6 +258,9 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
   ended(run: ReportedRun, ending: ReportedEnd): void {
     this.change(run, (held) => {
       held.last = lastRunLine(run, ending, held.place.flying);
+      if (ending.end.outcome === 'stopped') {
+        held.stopped = { started: run.started, what: endingText(run, ending, held.place.flying), ...(ending.endedOn === undefined ? {} : { endedOn: ending.endedOn }) };
+      }
     });
   }
 

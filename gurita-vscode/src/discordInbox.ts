@@ -1,0 +1,260 @@
+// The inbox of a connected project's Discord category, the `needs-you` channel, importing nothing
+// from `vscode`: one message per open wait, mentioning every user on the list of who may act, so the
+// channel is empty exactly when nothing waits. It is the one place the bridge notifies anybody.
+//
+// **What waits** (`inboxWait`) follows the one state a mission shows (`discordStatus.ts`), so the
+// inbox and the mission's post never disagree, and a mission has one wait at most:
+//
+// - **Recommendations standing to be approved**: how many open questions carry a pick, and that they
+//   are settled at the machine, with no list of them and no button.
+// - **A run that stopped**, while its terminal is open: what stopped and where, as the last-run line
+//   says it (`RunFacts.stopped`), that it is settled at the machine, and on one further line the
+//   text the runner reports it ended on (`ended_on`). That line is given whole, cut only where the
+//   message would pass Discord's 2,000 characters, and left out where the runner reports none. A run
+//   the bridge was never told of, one started before the project was connected, is named as the
+//   mission's last run.
+//
+// A task handed to a person is no wait of this module yet. No interactive session of a chain is one:
+// a mission whose run goes with a session open has nothing here, the way in standing on its post.
+//
+// **A keeping** (`keepInbox`) is handed every wait open now and leaves exactly their messages:
+//
+// - A wait is posted once and its message remembered by id in the store (`InboxMessage` in
+//   `discordStore.ts`), so a window opened again posts none twice. A wait is known by its mission and
+//   its key: the recommendations of a mission, and each stopped run by the moment it started, so a
+//   second run stopping the same way is a wait of its own and mentions anew.
+// - A message whose wait is no longer open is removed, never edited down. One Discord answers is gone
+//   already is forgotten, and one whose removal is refused is kept and removed by the next keeping.
+// - While its wait is open a message is edited only where what it says changed, such as the count of
+//   questions, which notifies no one. A keeping made for **Set up Discord** edits each afresh, which
+//   is what finds a message somebody deleted.
+// - **What is found gone is made again** through the request layer's repair view: an open wait's
+//   message, posted anew, and the channel (`remakeStanding` in `discordStanding.ts`), a post into it
+//   answered 404. A message is kept with the channel it stands in, so the keeping that made the
+//   channel again goes over the waits once more and posts each in the new one.
+//
+// The message mentions its users in its text and in `allowed_mentions`, so nothing else in it, an
+// `@everyone` in a run's last line included, notifies anyone. While the list names no one the wait is
+// posted all the same, silently. Every other refusal is answered for its mission and nothing is
+// remembered as done, so the next keeping sends it again. `InboxKeeper` runs one keeping at a time.
+
+import type { WorkspaceStorage } from './assignmentStores';
+import { CUT_MARK } from './discordGoal';
+import { SerialKeeper } from './discordKeeping';
+import { MESSAGE_LIMIT, escapeMarkdown } from './discordMessages';
+import { type PostRefusal, postName } from './discordPosts';
+import type { DiscordReply, DiscordRest } from './discordRest';
+import { ENDED_ON_WORDS } from './discordRunReports';
+import { NEEDS_YOU_CHANNEL, remakeStanding } from './discordStanding';
+import { type StatusInput, missionWait, pickedWords, stateFacts } from './discordStatus';
+import { type InboxMessage, forgetInboxMessage, rememberInboxMessage, storedBridgeState } from './discordStore';
+
+/** One wait open now, as its message says it. */
+export interface InboxWait {
+  /** The path of the mission that waits. */
+  mission: string;
+  /** What tells this wait from every other of its mission, the one before it of its kind included. */
+  key: string;
+  /** What waits and where it is settled, Discord's Markdown in it. */
+  text: string;
+  /** The line the run ended on, as the runner reports it, with the words opening it; left out where it reports none. */
+  endedOn?: { words: string; line: string };
+}
+
+/** The wait open for the live mission titled `title` at `path`, read from what its status is composed from, undefined while the inbox holds none for it. */
+export function inboxWait(mission: { path: string; title: string }, input: Pick<StatusInput, 'documents' | 'workflow' | 'run' | 'facts'>): InboxWait | undefined {
+  const named = `**${escapeMarkdown(postName(mission.title, mission.path))}**`;
+  const wait = missionWait(stateFacts(input));
+  if (wait === 'picks') {
+    const { count, words } = pickedWords(input.documents);
+    return {
+      mission: mission.path,
+      key: 'picks',
+      text: `${named}: ${words} a pick to be approved. ${count === 1 ? 'It is' : 'They are'} settled at the machine.`,
+    };
+  }
+  if (wait === 'stopped') {
+    const { stopped } = input.facts;
+    return {
+      mission: mission.path,
+      key: stopped === undefined ? 'stopped' : `stopped ${stopped.started}`,
+      text: `${named}: ${stopped?.what ?? 'its last run stopped'}. It is settled at the machine.`,
+      ...(stopped?.endedOn === undefined ? {} : { endedOn: { words: ENDED_ON_WORDS, line: stopped.endedOn } }),
+    };
+  }
+  return undefined;
+}
+
+function lengthOf(text: string): number {
+  return Array.from(text).length;
+}
+
+/** The message of the wait `wait` mentioning `users`: the mentions, what waits, and the line it ended on, cut where the message would pass Discord's limit. */
+export function inboxText(users: readonly string[], wait: InboxWait): string {
+  const head = [...users.map((user) => `<@${user}>`), wait.text].join(' ');
+  if (wait.endedOn === undefined) {
+    return head;
+  }
+  const opening = `${head}\n${wait.endedOn.words} `;
+  const room = MESSAGE_LIMIT - lengthOf(opening);
+  const whole = escapeMarkdown(wait.endedOn.line);
+  if (lengthOf(whole) <= room) {
+    return `${opening}${whole}`;
+  }
+  // Cut before it is escaped, so no mark is left parted from its backslash.
+  const characters = Array.from(wait.endedOn.line);
+  for (let length = Math.min(characters.length, room); length > 0; length -= 1) {
+    const cut = `${escapeMarkdown(characters.slice(0, length).join('').trimEnd())} ${CUT_MARK}`;
+    if (lengthOf(cut) <= room) {
+      return `${opening}${cut}`;
+    }
+  }
+  return head;
+}
+
+/** What one keeping is handed. */
+export interface InboxInput {
+  rest: DiscordRest;
+  workspaceState: WorkspaceStorage;
+  /** Every wait open now, in the order their messages are posted: a message kept for any other is removed. */
+  waits: readonly InboxWait[];
+  /** Whether the keeping is the one **Set up Discord** makes, which edits every standing message afresh. */
+  atSetup?: boolean;
+}
+
+/** Whether `message` is the one of the wait `wait`. */
+function isOf(message: InboxMessage, wait: InboxWait): boolean {
+  return message.mission === wait.mission && message.wait === wait.key;
+}
+
+/** One keeping over every wait, with the channel their messages stand in. */
+class Pass {
+  readonly refusals: PostRefusal[] = [];
+  /** Whether the channel was found gone and made again. */
+  remade = false;
+
+  constructor(
+    private readonly input: InboxInput,
+    private channel: string,
+    private readonly atSetup: boolean,
+  ) {}
+
+  /** Removes the message of every wait no longer open, or standing in another channel, then keeps each open wait's. */
+  async run(): Promise<void> {
+    for (const message of this.kept()) {
+      if (message.channel !== this.channel || !this.input.waits.some((wait) => isOf(message, wait))) {
+        await this.remove(message);
+      }
+    }
+    for (const wait of this.input.waits) {
+      await this.keep(wait);
+    }
+  }
+
+  private kept(): InboxMessage[] {
+    return storedBridgeState(this.input.workspaceState).inboxMessages ?? [];
+  }
+
+  private refuse(mission: string, text: string): void {
+    this.refusals.push({ mission, text });
+  }
+
+  private async remove(message: InboxMessage): Promise<void> {
+    const removed = await this.input.rest.remove(`/channels/${message.channel}/messages/${message.id}`, `remove the settled ${NEEDS_YOU_CHANNEL} message of the mission ${message.mission}`);
+    if (removed.ok || removed.refusal.missing) {
+      await forgetInboxMessage(this.input.workspaceState, message.id);
+    } else {
+      this.refuse(message.mission, removed.refusal.text);
+    }
+  }
+
+  /** The body of the message reading `content`: its listed users alone mentioned. */
+  private body(content: string, users: readonly string[]): Record<string, unknown> {
+    return { content, allowed_mentions: { parse: [], ...(users.length === 0 ? {} : { users: [...users] }) } };
+  }
+
+  /** Keeps the message of the open wait `wait`, posted where none stands in the channel and posted anew where it is found gone. */
+  private async keep(wait: InboxWait): Promise<void> {
+    const { rest, workspaceState } = this.input;
+    const users = storedBridgeState(workspaceState).actingUsers;
+    const content = inboxText(users, wait);
+    const message = this.kept().find((each) => each.channel === this.channel && isOf(each, wait));
+    if (message === undefined) {
+      await this.post(rest, wait, content, users);
+      return;
+    }
+    if (!this.atSetup && message.content === content) {
+      return;
+    }
+    const edited = await rest.edit(`/channels/${message.channel}/messages/${message.id}`, this.body(content, users), `edit the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+    if (edited.ok) {
+      await rememberInboxMessage(workspaceState, { ...message, content });
+    } else if (edited.refusal.missing) {
+      await forgetInboxMessage(workspaceState, message.id);
+      await this.post(rest.forRepair(), wait, content, users);
+    } else {
+      this.refuse(wait.mission, edited.refusal.text);
+      const { content: _, ...undrawn } = message;
+      await rememberInboxMessage(workspaceState, undrawn);
+    }
+  }
+
+  /** Posts the message of `wait` through `rest`, the channel made again first where it is found gone. */
+  private async post(rest: DiscordRest, wait: InboxWait, content: string, users: readonly string[]): Promise<void> {
+    const { workspaceState } = this.input;
+    const send = (layer: DiscordRest): Promise<DiscordReply> =>
+      layer.post(`/channels/${this.channel}/messages`, this.body(content, users), `post the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+    let posted = await send(rest);
+    if (!posted.ok && posted.refusal.missing && !this.remade) {
+      const channel = await remakeStanding(rest, workspaceState, NEEDS_YOU_CHANNEL);
+      if (!channel.ok) {
+        this.refuse(wait.mission, channel.text ?? posted.refusal.text);
+        return;
+      }
+      this.channel = channel.id;
+      this.remade = true;
+      posted = await send(rest.forRepair());
+    }
+    if (!posted.ok) {
+      this.refuse(wait.mission, posted.refusal.text);
+      return;
+    }
+    const id = (posted.data as { id?: unknown } | null | undefined)?.id;
+    if (typeof id !== 'string') {
+      this.refuse(wait.mission, `Discord gave no ${NEEDS_YOU_CHANNEL} message for the mission ${wait.mission}.`);
+      return;
+    }
+    await rememberInboxMessage(workspaceState, { id, channel: this.channel, mission: wait.mission, wait: wait.key, content });
+  }
+}
+
+/**
+ * Keeps one message per wait of `input` in `needs-you`, as the module's header states, answering
+ * with every refusal met that left something undone. A project whose channel is not remembered gets
+ * nothing sent.
+ */
+export async function keepInbox(input: InboxInput): Promise<PostRefusal[]> {
+  const channel = (): string | undefined => storedBridgeState(input.workspaceState).needsYouChannelId;
+  const first = channel();
+  if (first === undefined) {
+    return [];
+  }
+  const pass = new Pass(input, first, input.atSetup === true);
+  await pass.run();
+  const second = channel();
+  if (!pass.remade || second === undefined) {
+    return pass.refusals;
+  }
+  // The waits gone over before the channel was found gone have their messages in the old one.
+  const again = new Pass(input, second, false);
+  await again.run();
+  const met = new Set(again.refusals.map((each) => JSON.stringify(each)));
+  return [...pass.refusals.filter((each) => !met.has(JSON.stringify(each))), ...again.refusals];
+}
+
+/** Runs `keepInbox` one keeping at a time (`SerialKeeper`), so no two post one wait twice. */
+export class InboxKeeper extends SerialKeeper<InboxInput, PostRefusal[]> {
+  constructor() {
+    super(keepInbox);
+  }
+}

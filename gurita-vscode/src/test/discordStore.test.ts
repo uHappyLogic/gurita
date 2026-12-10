@@ -11,9 +11,11 @@ import {
   disconnect,
   forgetMissionChannel,
   isConnected,
+  forgetInboxMessage,
   missionPost,
   readBridgeState,
   rememberIds,
+  rememberInboxMessage,
   rememberMissionPost,
   removeToken,
   setActingUsers,
@@ -295,6 +297,34 @@ test("each mission's post is kept by its path, replaced whole, forgotten one by 
     'a stored field not in form is passed over, and a post without its ids whole',
   );
 
+  await disconnect(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  context.assertPresentKeysUntouched();
+});
+
+test('the needs-you messages are kept by id in the order they were posted, replaced in place, forgotten one by one, and cleared by a disconnect', async () => {
+  const context = new StubContext();
+  const picks = { id: ALPHA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'picks', content: 'Three picks.' };
+  const stopped = { id: BETA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'stopped 7' };
+  await rememberInboxMessage(context.workspaceState, picks);
+  await rememberInboxMessage(context.workspaceState, stopped);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [picks, stopped]);
+  await rememberInboxMessage(context.workspaceState, { ...picks, content: 'Two picks.' });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [{ ...picks, content: 'Two picks.' }, stopped]);
+
+  const before = context.bridge;
+  assert.throws(() => rememberInboxMessage(context.workspaceState, { ...picks, id: 'picks' }), DiscordStoreError);
+  assert.throws(() => rememberInboxMessage(context.workspaceState, { ...picks, mission: '' }), DiscordStoreError);
+  assert.throws(() => rememberInboxMessage(context.workspaceState, { ...picks, wait: '' }), DiscordStoreError);
+  assert.deepStrictEqual(context.bridge, before);
+  assert.deepStrictEqual(
+    readBridgeState({ inboxMessages: [{ ...picks, content: 7 }, { ...stopped, channel: 'needs-you' }, 'stopped'] }).inboxMessages,
+    [{ id: ALPHA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'picks' }],
+    'a stored content not in form is passed over, and a message without its ids whole',
+  );
+
+  await forgetInboxMessage(context.workspaceState, ALPHA_CHANNEL);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped]);
   await disconnect(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
   context.assertPresentKeysUntouched();

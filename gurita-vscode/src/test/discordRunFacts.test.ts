@@ -47,14 +47,15 @@ test("a chain's run line names its action and the line it is on with that line's
   assert.strictEqual(runs.facts(MISSION).running, 'Review\\_requirements · line 2 of 3 (derive-tasks)');
   assert.deepStrictEqual(runs.facts(OTHER), { sessions: [] }, "another mission's facts stand apart");
   runs.ended(first, ending({ end: { outcome: 'stopped', line: 2, total: 3, skill: 'derive-tasks' }, endedOn: 'No mission resolved' }));
-  assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Review\\_requirements stopped at line 2 of 3 (derive-tasks)', sessions: [] });
+  const what = 'Review\\_requirements stopped at line 2 of 3 (derive-tasks)';
+  assert.deepStrictEqual(runs.facts(MISSION), { last: `Last run: ${what}`, stopped: { started: STARTED, what, endedOn: 'No mission resolved' }, sessions: [] });
   assert.deepStrictEqual(changed, Array(4).fill(MISSION), 'each change told once');
 
   const second = run();
   await runs.started(second);
   assert.deepStrictEqual(runs.facts(MISSION), { running: 'Derive tasks', sessions: [] });
   runs.ended(second, ending());
-  assert.strictEqual(runs.facts(MISSION).last, 'Last run: Derive tasks finished');
+  assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Derive tasks finished', sessions: [] }, 'a finished run stopped at nothing');
 });
 
 test("a run's reports told once the mission's next run started, or once it ended, change nothing", async () => {
@@ -107,7 +108,11 @@ test("a task run's line counts the mission's tasks done and names the one in fli
   await runs.taskStarted(tasks, { title: 'Tag it', started: STARTED + 3 });
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · on Tag it', 'counts that cannot be read are left out');
   runs.ended(tasks, ending({ end: { outcome: 'stopped' }, endedOn: 'Which tag?', taskRun: { paused: false, remaining: ['Tag it', 'Rest'] } }));
-  assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Complete tasks stopped at Tag it', sessions: [] });
+  assert.deepStrictEqual(runs.facts(MISSION), {
+    last: 'Last run: Complete tasks stopped at Tag it',
+    stopped: { started: STARTED, what: 'Complete tasks stopped at Tag it', endedOn: 'Which tag?' },
+    sessions: [],
+  });
 });
 
 test('a task handed over with no session told, as on Codex, is let go at the next task or at the end, and the last-run line takes a run stopped there', async () => {

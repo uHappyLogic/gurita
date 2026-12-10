@@ -35,12 +35,13 @@
 //
 // Every other refusal is answered for its mission, nothing retried: what was refused is not
 // remembered as done, so the next keeping sends it again. Which refusals to tell is the caller's.
-// `MissionPostKeeper` runs one keeping at a time, a call made meanwhile waiting for it and then
-// running once with the latest values, so no two keepings make a post for one mission.
+// `MissionPostKeeper` runs one keeping at a time (`discordKeeping.ts`), so no two keepings make a
+// post for one mission.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordReply, DiscordRest } from './discordRest';
 import { type WholeGoal, describedEmbed, goalDescription } from './discordGoal';
+import { SerialKeeper } from './discordKeeping';
 import { ACTIVE_MISSIONS_CHANNEL, ARCHIVE_MINUTES, remakeStanding } from './discordStanding';
 import { type MissionStatus, absentStatus } from './discordStatus';
 import { type MissionPost, type MissionState, missionPost, rememberMissionPost, storedBridgeState } from './discordStore';
@@ -297,46 +298,9 @@ export async function keepMissionPosts(input: PostsInput): Promise<PostRefusal[]
   return [...pass.refusals.filter((each) => !met.has(JSON.stringify(each))), ...again.refusals];
 }
 
-/** Runs `keepMissionPosts` one keeping at a time. */
-export class MissionPostKeeper {
-  private running: Promise<unknown> | undefined;
-  private next: { input: PostsInput; kept: Promise<PostRefusal[]> } | undefined;
-
-  /**
-   * Keeps the posts of `input` once any keeping running has ended, answering with its refusals. The
-   * calls made while one runs are one keeping, of the latest input, made as a setup's where any was.
-   */
-  keep(input: PostsInput): Promise<PostRefusal[]> {
-    if (this.next !== undefined) {
-      this.next.input = { ...input, atSetup: input.atSetup === true || this.next.input.atSetup === true };
-      return this.next.kept;
-    }
-    if (this.running === undefined) {
-      return this.start(input);
-    }
-    const next: { input: PostsInput; kept: Promise<PostRefusal[]> } = {
-      input,
-      kept: this.running.then(() => {
-        this.next = undefined;
-        return this.start(next.input);
-      }),
-    };
-    this.next = next;
-    return next.kept;
-  }
-
-  private start(input: PostsInput): Promise<PostRefusal[]> {
-    const run = keepMissionPosts(input);
-    const ended = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    this.running = ended;
-    void ended.then(() => {
-      if (this.running === ended) {
-        this.running = undefined;
-      }
-    });
-    return run;
+/** Runs `keepMissionPosts` one keeping at a time (`SerialKeeper`). */
+export class MissionPostKeeper extends SerialKeeper<PostsInput, PostRefusal[]> {
+  constructor() {
+    super(keepMissionPosts);
   }
 }

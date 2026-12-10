@@ -8,7 +8,9 @@
 //   as a wait. With no run going, a run that stopped and whose terminal is still open is stopped,
 //   even when picks stand, and picks wait once that terminal is closed or where no run stopped.
 //   Picks stand as the mission's side-bar row reads them (`missionWaits` in `missionRows.ts`). The
-//   two waits are one state, `waiting`, so a post carries one tag for both.
+//   two are one state, `waiting`, so a post carries one tag for both. What a mission waits on a
+//   person for (`missionWait`), one of the two or the stopped run, is read from the same order, and
+//   is what the inbox holds a message for (`discordInbox.ts`).
 // - **The text** (`missionStatus`) opens with the state in words, the words of the post's tag
 //   (`STATE_TAG_NAMES` in `discordStanding.ts`) set in bold, so the tag and the opening show the same
 //   one, a wait followed by what waits. Beneath it stand the step under its full name, the count of
@@ -41,20 +43,20 @@ export interface StateFacts {
   picks: boolean;
 }
 
-/** What a mission waits on a person for: a task its run handed over, or picks standing to be approved. */
-type Wait = 'task' | 'picks';
+/** What a mission waits on a person for: a task its run handed over, a run that stopped, or picks standing to be approved. */
+export type MissionWait = 'task' | 'stopped' | 'picks';
 
 /** The states a live mission shows, in the order they are tried, each with what makes it hold. */
-const ORDER: readonly { state: Exclude<MissionState, 'absent'>; wait?: Wait; holds: (facts: StateFacts) => boolean }[] = [
+const ORDER: readonly { state: Exclude<MissionState, 'absent'>; wait?: MissionWait; holds: (facts: StateFacts) => boolean }[] = [
   { state: 'waiting', wait: 'task', holds: (facts) => facts.going && facts.handed },
   { state: 'running', holds: (facts) => facts.going },
-  { state: 'stopped', holds: (facts) => facts.stopped },
+  { state: 'stopped', wait: 'stopped', holds: (facts) => facts.stopped },
   { state: 'waiting', wait: 'picks', holds: (facts) => facts.picks },
   { state: 'idle', holds: () => true },
 ];
 
 /** Where a live mission stands by `facts`: the first of the order that holds. */
-function standing(facts: StateFacts): { state: Exclude<MissionState, 'absent'>; wait?: Wait } {
+function standing(facts: StateFacts): { state: Exclude<MissionState, 'absent'>; wait?: MissionWait } {
   return ORDER.find((each) => each.holds(facts)) ?? { state: 'idle' };
 }
 
@@ -64,6 +66,17 @@ function standing(facts: StateFacts): { state: Exclude<MissionState, 'absent'>; 
  */
 export function missionState(facts: StateFacts): Exclude<MissionState, 'absent'> {
   return standing(facts).state;
+}
+
+/** What a live mission waits on a person for by `facts`, as the one state it shows says it, undefined while it waits for nothing. */
+export function missionWait(facts: StateFacts): MissionWait | undefined {
+  return standing(facts).wait;
+}
+
+/** How many open questions the mission of `documents` has, each carrying a pick where they stand to be approved, and the words saying they carry one, `3 open questions carry`. */
+export function pickedWords(documents: MissionDocuments): { count: number; words: string } {
+  const count = documents.questions.state === 'read' ? documents.questions.questions.length : 0;
+  return { count, words: count === 1 ? '1 open question carries' : `${count} open questions carry` };
 }
 
 /** What a live mission's status is composed from, each part as its caller read it. */
@@ -102,16 +115,15 @@ export function stateWords(state: MissionState): string {
 }
 
 /** The status message's opening line: the state in words and, for a wait, what waits. */
-function openingLine(input: StatusInput, at: { state: Exclude<MissionState, 'absent'>; wait?: Wait }): string {
+function openingLine(input: StatusInput, at: { state: Exclude<MissionState, 'absent'>; wait?: MissionWait }): string {
   const words = stateWords(at.state);
   if (at.wait === 'task') {
     return `${words}: the task **${escapeMarkdown(input.facts.handed?.title ?? '')}** was handed to you.`;
   }
   if (at.wait === 'picks') {
-    const picked = input.documents.questions.state === 'read' ? input.documents.questions.questions.length : 0;
-    return `${words}: ${picked === 1 ? '1 open question carries' : `${picked} open questions carry`} a pick to be approved at the machine.`;
+    return `${words}: ${pickedWords(input.documents).words} a pick to be approved at the machine.`;
   }
-  if (at.state === 'stopped') {
+  if (at.wait === 'stopped') {
     return `${words}: its last run stopped and waits to be settled at the machine.`;
   }
   return at.state === 'idle' ? `${words} at its next step.` : words;

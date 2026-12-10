@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep The Needs-You Inbox
-
-A keeper holds in `needs-you` one message per open wait, mentioning every user under Who may act and removed once the wait is settled, never edited down, so the channel is empty exactly when nothing waits. Standing recommendations get a message saying only how many open questions carry a pick and that they are settled at the machine, with no list and no button, and a stopped run one saying what stopped and that it is settled at the machine, with the runner's `ended_on` text on one further line, cut only where the message would pass 2,000 characters and left out where the runner reports none; no interactive session of a chain is a wait, so none is posted for one. It is verified in the keeper's tests with scripted replies: each wait posted once, remembered by id, and removed when settled.
-
----
-
 ## Hand A Task Over Through The Inbox
 
 A task handed to a person gets a `needs-you` message of its own, removed once the task ends: reopened on Claude Code it is held until the session's id is known, for at most about 15 seconds from the reopening, then posted with the session's name and the session list link and edited once if the id comes later, a wait settled during the hold never posted, and it carries End session whether or not its direct link was ever written; reopened on Antigravity or Codex it is posted at once, with no button, saying its session waits at the machine, where it is both entered and left. Each carries the `ended_on` line as a stopped run's message does, and a click on End session from a listed user writes the task run's end-session request and is answered to whoever clicked, an unlisted or stale click ending nothing. It is verified with scripted replies under mock timers: the hold's two ends, both harness kinds, and the click.
