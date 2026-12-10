@@ -92,5 +92,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The message of a task handed to a person is held back briefly for the session's id.** The bridge holds it until the id is known, for at most about 15 seconds from the task's reopening, any limit from 10 to 30 seconds trading the same. The id is no longer awaited from the runner's id hook alone: the extension also reads it from the reopened session's own Claude Code transcript, where a `bridge-session` and a `bridge_status` record are written as Remote Control connects, and takes whichever source gives it first. At the limit the message is posted with the session's name and the session list link, and edited once if the id comes later. A wait settled during the hold is never posted, and a task reopened on Antigravity or Codex is posted at once.
 
+- **No interactive session of a chain is a wait.** This holds wherever the session's line stands in the chain. While the session is open, the mission's status message carries its link (the session's name and the session list link, then the direct link once the id is written), edited in silently and edited out when the session is left. Nothing is posted in `needs-you` for it and no one is mentioned, so the inbox holds only recommendations standing, a stopped run, and a task handed to a person.
+
 ## Out of Scope
 
