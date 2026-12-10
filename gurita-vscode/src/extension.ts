@@ -7,7 +7,10 @@
 // where it is connected does it start the session's live read and open the bridge's Gateway
 // connection, so the bridge is up from the moment the window opens; anywhere else the live read
 // waits for the side-bar view's first showing or a Gurita command's first run, as it always has,
-// and no connection is opened. A check that cannot read the store counts as not connected. In every
+// and no connection is opened. A project at rest, its category holding an earlier layout than the one
+// the extension makes, is such a project until its rebuild, and activation tells it in one
+// notification opening the Settings window at its Discord section (`tellLayoutChanged`). A check that
+// cannot read the store counts as not connected. In every
 // window activation also registers the keeping of what stands in Discord for the missions after each
 // re-read the session keeps and each time the running missions are posted afresh, a run's start
 // among them (`discordMissions.ts`), which sends nothing where the project is not
@@ -19,8 +22,8 @@
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
-import { missionRunReports, registerInteractions, registerMissionKeeping } from './discordMissions';
-import { connected, storedBridgeState, storedToken } from './discordStore';
+import { missionRunReports, registerInteractions, registerMissionKeeping, tellLayoutChanged } from './discordMissions';
+import { connected, isResting, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
@@ -50,6 +53,7 @@ export function connectionAtActivation(): Promise<boolean> {
 /**
  * Starts the session's live read and opens the bridge's Gateway connection when this project is
  * connected to Discord, telling whether it did; a store that cannot be read counts as not connected.
+ * A project that only its earlier layout keeps from being connected is told so, nothing started.
  */
 async function bringUpWhereConnected(context: vscode.ExtensionContext): Promise<boolean> {
   let token: string | undefined;
@@ -58,7 +62,11 @@ async function bringUpWhereConnected(context: vscode.ExtensionContext): Promise<
   } catch {
     return false;
   }
-  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
+  const state = storedBridgeState(context.workspaceState);
+  if (token === undefined || !connected(token, state)) {
+    if (token !== undefined && isResting(state)) {
+      tellLayoutChanged(context);
+    }
     return false;
   }
   startLiveRead(context);

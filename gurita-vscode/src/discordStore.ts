@@ -30,12 +30,23 @@
 // posted once.
 //
 // A project is connected when its token is held, its server id is set, the category's id is
-// remembered, and no disconnect marks it (`connected`, whose part read from `workspaceState` alone is
-// `isSetUp`). A disconnect (`disconnect`) writes that mark (`disconnected`) into the same entry and
+// remembered, no disconnect marks it, and what stands in the category is the layout this code makes
+// (`connected`, whose part read from `workspaceState` alone is `maySend`).
+//
+// The layout is told by its number (`layout`), written beside the ids as a setup or a rebuild
+// remembers the category's (`rememberIds`), always the number of the layout the code makes
+// (`LAYOUT_NUMBER`), and by nothing else. A project holding a category's id with another number, or
+// with none, as every project connected before a number was stored, holds an earlier layout
+// (`holdsEarlierLayout`). Set up and not disconnected, it is at rest (`isResting`): it counts as not
+// connected, so no connection is opened, nothing is posted, edited, or removed in Discord, and its
+// runs are handed none of the options of a connected project, until its rebuild.
+//
+// A disconnect (`disconnect`) writes that mark (`disconnected`) into the same entry and
 // forgets nothing: every id, the token, the slot, and the three settings stay, so a later setup takes
 // up each post and message by its id instead of making a second one beside it. The mark is cleared as
 // a setup remembers the category's id (`rememberIds`), and by nothing else, a repair's remembering of
-// one channel included. Every id is forgotten at once only where a setup finds those held belong to
+// one channel included, but for a setup that finds an earlier layout standing, which clears the mark
+// alone (`clearDisconnected`), so the project is at rest and its rebuild can be started. Every id is forgotten at once only where a setup finds those held belong to
 // another server (`forgetIds`). A rebuild forgets each channel it removes with what the bridge had
 // standing in it, and then all that is left but the category (`forgetStanding`), so the project stays
 // set up throughout.
@@ -55,6 +66,13 @@ export const BRIDGE_KEY = 'gurita.discordBridge';
 
 /** What the key the token is kept under in secret storage opens with, the project's slot following it. */
 export const TOKEN_SECRET_PREFIX = 'gurita.discordToken.';
+
+/**
+ * The number of the layout the bridge makes in the category. It is raised with every change after
+ * which what an earlier copy of the extension made there must be rebuilt, so each project holding
+ * that rests until its rebuild. 1 is the layout of one channel per mission, which stored no number.
+ */
+export const LAYOUT_NUMBER = 2;
 
 /** The longest name Discord takes for a channel, a category among them. */
 export const CATEGORY_NAME_LIMIT = 100;
@@ -142,6 +160,8 @@ export interface BridgeState extends BridgeIds {
   actingUsers: string[];
   /** The mark of a project disconnected since its last setup, its ids all kept; left out otherwise. */
   disconnected?: true;
+  /** The number of the layout made in the category (`LAYOUT_NUMBER`), left out where none was stored. */
+  layout?: number;
   /** The post each mission keeps in `active-missions`, by its path, left out while none is kept. */
   missionPosts?: Record<string, MissionPost>;
   /** The messages standing in `needs-you`, in the order they were posted, left out while none does. */
@@ -200,6 +220,9 @@ export function readBridgeState(value: unknown): BridgeState {
   }
   if (value.disconnected === true) {
     state.disconnected = true;
+  }
+  if (typeof value.layout === 'number' && Number.isSafeInteger(value.layout) && value.layout > 0) {
+    state.layout = value.layout;
   }
   for (const field of CHANNEL_FIELDS) {
     if (isDiscordId(value[field])) {
@@ -309,6 +332,9 @@ function written(state: BridgeState): Record<string, unknown> {
   if (state.disconnected === true) {
     value.disconnected = true;
   }
+  if (state.layout !== undefined) {
+    value.layout = state.layout;
+  }
   for (const field of CHANNEL_FIELDS) {
     if (state[field] !== undefined) {
       value[field] = state[field];
@@ -391,7 +417,8 @@ function checkedIds(ids: Partial<BridgeIds>): void {
 /**
  * Remembers the ids `ids` gives, each replacing the one before, the ids it does not give kept; the
  * state tags, which belong to one forum, replace those kept whole. The category's id, which a setup
- * alone gives, clears the mark of a disconnect with it, so the project is connected again by that one
+ * and a rebuild alone give, once the standing channels are made in it, stores the number of the layout
+ * made with it and clears the mark of a disconnect, so the project is connected again by that one
  * write.
  */
 export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<BridgeIds>): Promise<BridgeState> {
@@ -407,6 +434,7 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
       next.stateTags = { ...ids.stateTags };
     }
     if (ids.categoryId !== undefined) {
+      next.layout = LAYOUT_NUMBER;
       delete next.disconnected;
     }
     return next;
@@ -468,7 +496,16 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
   return updateState(workspaceState, (state) => ({ ...state, disconnected: true }));
 }
 
-/** Clears every id the bridge remembers, the category's, every channel's, every tag's, every message's, and every post's, and nothing else. */
+/** Clears the mark of a disconnect alone, every other value kept. */
+export function clearDisconnected(workspaceState: WorkspaceStorage): Promise<BridgeState> {
+  return updateState(workspaceState, (state) => {
+    const next: BridgeState = { ...state };
+    delete next.disconnected;
+    return next;
+  });
+}
+
+/** Clears every id the bridge remembers, the category's, every channel's, every tag's, every message's, and every post's, with the number of the layout they are of, and nothing else. */
 export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state };
@@ -479,6 +516,7 @@ export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState
       delete next[field];
     }
     delete next.stateTags;
+    delete next.layout;
     return next;
   });
 }
@@ -555,9 +593,24 @@ export function isSetUp(state: BridgeState): boolean {
   return state.serverId !== undefined && state.categoryId !== undefined && state.disconnected !== true;
 }
 
-/** Whether a project holding `token` and `state` is connected: its token held, and set up with no disconnect since (`isSetUp`). */
+/** Whether what `state` remembers standing in its category is of an earlier layout than the one this code makes: a category's id held with another number, or with none. */
+export function holdsEarlierLayout(state: BridgeState): boolean {
+  return state.categoryId !== undefined && state.layout !== LAYOUT_NUMBER;
+}
+
+/** Whether a project holding `state` is at rest until its rebuild: set up, and holding an earlier layout. */
+export function isResting(state: BridgeState): boolean {
+  return isSetUp(state) && holdsEarlierLayout(state);
+}
+
+/** Whether the bridge may send anything for a project holding `state`: set up, and not at rest. */
+export function maySend(state: BridgeState): boolean {
+  return isSetUp(state) && !holdsEarlierLayout(state);
+}
+
+/** Whether a project holding `token` and `state` is connected: its token held, set up with no disconnect since, and not at rest (`maySend`). */
 export function connected(token: string | undefined, state: BridgeState): boolean {
-  return token !== undefined && isSetUp(state);
+  return token !== undefined && maySend(state);
 }
 
 /** Whether this project is connected to Discord, read from its token in secret storage and its values in `workspaceState`. */

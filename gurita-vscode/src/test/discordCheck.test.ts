@@ -102,6 +102,7 @@ function input(discord: FakeDiscord, values: Partial<CheckInput> = {}): CheckInp
     serverId: SERVER,
     categoryName: CATEGORY,
     ids: {},
+    earlierLayout: false,
     rest: new DiscordRest({ token: TOKEN, request: discord.request }),
     connection: { client: true, state: 'up' },
     ...values,
@@ -329,5 +330,15 @@ test("the connection's row fails while no connection stands, while it retries, w
   }
   const unchecked = await checkDiscord(input(discord, { token: undefined, connection: { client: false, state: undefined } }));
   assert.strictEqual(row(unchecked, 'connection').text, 'No Gateway connection is open: Set up Discord opens it.', 'the connection is read even with nothing else checked');
+  onlyRead(discord);
+});
+
+test("a category holding an earlier layout fails its row with Rebuild as the way on, and the connection's row says none is opened, by GET requests alone", async () => {
+  const discord = new FakeDiscord();
+  const standing = setUpServer(discord);
+  const rows = await checkDiscord(input(discord, { ids: heldIds(standing), earlierLayout: true, connection: { client: false, state: undefined } }));
+  assert.deepStrictEqual(marks(rows), expected('category', 'connection'));
+  assert.strictEqual(row(rows, 'category').text, `The category ${CATEGORY} stands, but it holds an earlier layout: Rebuild makes the new one in it.`);
+  assert.strictEqual(row(rows, 'connection').text, 'No Gateway connection is opened while the category holds an earlier layout.');
   onlyRead(discord);
 });

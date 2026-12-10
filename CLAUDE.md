@@ -77,17 +77,18 @@ The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript proj
 - **The VSIX carries no library.** `package.json` holds `devDependencies` only, the bridge using the editor's global `WebSocket` and `fetch`, and `engines.vscode` and `@types/vscode` stay at the oldest VS Code whose Node has that `WebSocket` (1.107.0). Reason: the build is `tsc` alone and `.vscodeignore` drops `node_modules/`. Retired forms: a WebSocket or Discord library.
 - **Tests fake Discord and Remote Control in process.** The bridge's script its socket and requests under mock timers, the runner's put a `claude` on `PATH`; none opens a connection. Reason: CI runs offline. Retired forms: a fake Discord server; a live pass.
 - **A project not connected runs as before the bridge.** Only a connected project's runs get `--progress-file` or `--remote-control`; no stored line holds `--remote-control`, the page reads neither report, and the bridge keeps nothing in the tree. Reason: the bridge is optional. Retired forms: a variant carrying `--remote-control`.
+- **A changed Discord layout raises `LAYOUT_NUMBER`.** Reason: it alone rests each project until its rebuild. Retired forms: converting a layout.
 
 #### Commands
 
-- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm ci && npm test)` — install the build dependencies and run the `node:test` unit tests.
+- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm ci && npm test)` — install the dependencies and run the unit tests.
 - `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run package)` — build the VSIX into `gurita-vscode/dist/gurita-vscode.vsix`.
 
 #### Pointers
 
-- → `gurita-vscode/BUILDING.md` — The build from the checkout and the files it reads from outside the extension. Read it before changing the build or the bundle.
-- → `gurita-vscode/USAGE.md` — The installed extension's full reference: its views, recipes, runner, and Discord bridge. Read it before changing what the extension does.
-- → `.claude/README.md#rules` — The extension's release apart from the plugin, by `/release-vscode-extension` alone. Read it before any extension release.
+- → `gurita-vscode/BUILDING.md` — The build and the files it reads from outside the extension. Read it before changing the build.
+- → `gurita-vscode/USAGE.md` — The full reference: views, recipes, runner, and Discord bridge. Read it before changing what the extension does.
+- → `.claude/README.md#rules` — The extension's own release, by `/release-vscode-extension` alone. Read it before one.
 - → `scripts/README.md#rules` — The extension's two icons as derived output of `render_icon.py`. Read it before changing an icon.
 
 ### .github/

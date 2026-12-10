@@ -156,8 +156,13 @@
 // steps all passed then keeps, before its outcome is posted, every live mission's post and every open
 // wait's message (`discordMissions.ts`), each refusal told in an error notification.
 //
-// Rebuild, taken while the project is set up with its token held, whatever the Gateway connection's
-// state, removes everything standing in the project's category and makes the layout anew
+// Every reading of the section posts too whether the category remembered holds an earlier layout
+// than the one the extension makes, which the Connection row says until a rebuild: until then the
+// project is at rest (`isResting` in `discordStore.ts`), nothing sent to Discord for it, and Set up
+// Discord stops at that category, changing nothing in Discord.
+//
+// Rebuild, taken while the project is set up with its token held, at rest or not, whatever the Gateway
+// connection's state, removes everything standing in the project's category and makes the layout anew
 // (`discordRebuild.ts`). Every click first works out what it would remove, by GET requests alone, and
 // asks in VS Code's modal warning naming it, the section posted as asking until that is answered;
 // only its confirming button starts the rebuild, whatever else closes it leaving everything, the
@@ -239,8 +244,9 @@ import {
   DiscordStoreError,
   isCategoryName,
   isDiscordId,
+  isSetUp,
+  holdsEarlierLayout,
   removeToken,
-  connected,
   setActingUsers,
   setCategoryName,
   setServerId,
@@ -393,13 +399,15 @@ type DiscordStepShown = { step: string; passed: true } | { step: string; passed:
 
 /**
  * Set up Discord as the section shows it: whether the category's and channels' ids are
- * remembered, whether a Disconnect since marks the project disconnected with those ids kept, and the
+ * remembered, whether a Disconnect since marks the project disconnected with those ids kept, whether
+ * what they name is an earlier layout, which only a rebuild replaces, and the
  * setup or rebuild of this session, running or ended, with each step it reached, and the category's
  * name once every step passed.
  */
 interface DiscordSetupShown {
   remembered: boolean;
   disconnected?: true;
+  layoutChanged?: true;
   run?: DiscordRunShown;
 }
 
@@ -1515,6 +1523,7 @@ async function readDiscordSettings(context: vscode.ExtensionContext): Promise<Di
     setup: {
       remembered: state.categoryId !== undefined,
       ...(state.categoryId !== undefined && state.disconnected === true ? { disconnected: true } : {}),
+      ...(holdsEarlierLayout(state) ? { layoutChanged: true } : {}),
       ...(setupShown === undefined ? {} : { run: setupShown }),
     },
   };
@@ -1823,7 +1832,7 @@ async function rebuildDiscordClicked(context: vscode.ExtensionContext, target: v
   const before = setupShown;
   setupShown = { state: 'asking', rebuild: true };
   const token = await storedToken(bridgeStorage(context)).catch(() => undefined);
-  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
+  if (token === undefined || !isSetUp(storedBridgeState(context.workspaceState))) {
     setupShown = before;
     await postDiscord(context, target);
     return;
@@ -1913,6 +1922,7 @@ async function runDiscordCheck(context: vscode.ExtensionContext, force = false):
       serverId: state.serverId,
       categoryName: state.categoryName ?? folderCategoryName(await startingRoot()),
       ids: state,
+      earlierLayout: holdsEarlierLayout(state),
       rest: restFor(token ?? ''),
       connection: { client: client !== undefined, state: client?.state },
     });

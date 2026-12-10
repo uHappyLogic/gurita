@@ -144,7 +144,9 @@
 // VS Code's modal warning whether to start; Rebuild besides while no token is held, no server is set,
 // no ids are remembered, or the project is disconnected, whatever the connection's state; and
 // Disconnect, with no setup or rebuild of this session to clear, while no ids are remembered or the
-// project is disconnected already, which a line says with its ids kept. Beneath them stands the setup
+// project is disconnected already, which a line says with its ids kept. While what is remembered is an
+// earlier layout, the Connection row opens with a line saying that it has changed and a rebuild is
+// needed, whatever else it says after it. Beneath them stands the setup
 // or the rebuild of this session, the latest one: a line while it asks or runs, then one row per step it reached, `✓` before each that passed and `✗` before the one that
 // failed, with its cause, and once every step passed a line naming the category. Beneath them stands
 // the check, drawn as the harness check is: one row per fact, `✓` or `✗` before its text, a failed
@@ -359,10 +361,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** One step of Set up Discord or of a rebuild as the extension posts it: what it does, and whether it passed, with a failure's cause. */
   type DiscordStepShown = { step: string; passed: true } | { step: string; passed: false; cause: string };
 
-  /** Set up Discord as the extension posts it: whether ids are remembered, whether a Disconnect since marks the project disconnected, and the setup of this session, or the rebuild where it says so: a rebuild asking whether to start, either one running, or ended. */
+  /** Set up Discord as the extension posts it: whether ids are remembered, whether a Disconnect since marks the project disconnected, whether what they name is an earlier layout, and the setup of this session, or the rebuild where it says so: a rebuild asking whether to start, either one running, or ended. */
   interface DiscordSetupShown {
     remembered: boolean;
     disconnected?: true;
+    layoutChanged?: true;
     run?: (
       | { state: 'asking' }
       | { state: 'going' }
@@ -545,6 +548,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SET_UP_LINE = 'Set up: the category and its channels are remembered.';
   /** What the window says while no setup ran since a Disconnect, the ids of the setup before it kept. */
   const DISCONNECTED_LINE = 'Disconnected: nothing is sent to Discord until Set up Discord takes up the category, its channels, and their posts again.';
+  /** What the window says until the rebuild while what is remembered is an earlier layout, and while the project is disconnected besides. */
+  const LAYOUT_CHANGED_LINE = 'The layout has changed and a rebuild is needed: nothing is sent to Discord until Rebuild makes the new one.';
+  const DISCONNECTED_LAYOUT_CHANGED_LINE = 'Disconnected, and the layout has changed since, so a rebuild is needed: click Set up Discord, then Rebuild.';
   /** What the window says while a setup runs. */
   const SETTING_UP_LINE = 'Setting up Discord…';
   /** What the window says from a click on Rebuild until its question is answered. */
@@ -1752,8 +1758,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return row;
   }
 
-  /** What the Connection row says of `setup`: its latest setup or rebuild of this session, or what stands where none ran. */
-  function connectionLine({ disconnected, remembered, run }: DiscordSetupShown): string {
+  /** What the Connection row says of `setup`: that its layout has changed, for as long as it has, then its latest setup or rebuild of this session, or what stands where none ran. */
+  function connectionLine(setup: DiscordSetupShown): string {
+    if (setup.layoutChanged !== true) {
+      return setupLine(setup);
+    }
+    const changed = setup.disconnected === true ? DISCONNECTED_LAYOUT_CHANGED_LINE : LAYOUT_CHANGED_LINE;
+    return setup.run === undefined ? changed : `${changed} ${setupLine(setup)}`;
+  }
+
+  /** What `setup` comes to: its latest setup or rebuild of this session, or what stands where none ran. */
+  function setupLine({ disconnected, remembered, run }: DiscordSetupShown): string {
     switch (run?.state) {
       case 'asking':
         return ASKING_REBUILD_LINE;
@@ -1872,7 +1887,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const going = run?.state === 'going' || run?.state === 'asking';
     const disconnected = read.setup.disconnected === true;
     const connection = element('span', connectionLine(read.setup), run?.state === 'failed' ? 'discord-connection failed' : 'discord-connection');
-    connection.dataset.setup = run?.state ?? (disconnected ? 'disconnected' : read.setup.remembered ? 'remembered' : 'none');
+    connection.dataset.setup = run?.state ?? (disconnected ? 'disconnected' : read.setup.layoutChanged === true ? 'resting' : read.setup.remembered ? 'remembered' : 'none');
     const setupControls = element('span', undefined, 'discord-actions');
     const setUp = button(SET_UP_DISCORD_LABEL, 'action', () => vscode.postMessage({ type: 'setUpDiscord' }));
     setUp.title = 'Take or create the category and its three standing channels in the server, remember their ids, and connect';

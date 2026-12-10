@@ -16,7 +16,8 @@
 //   Open to the bot means the bot holds View Channels on each, the server's permissions laid under
 //   the channel's overwrites as Discord lays them, `@everyone`'s, then its roles', then its own. The
 //   row only reports: that they stand, or what is missing or closed, Set up Discord being the way
-//   to create what is missing.
+//   to create what is missing. A category standing under its held id with an earlier layout fails the
+//   row whatever else stands in it, Rebuild being the way to the new one.
 // - `connection`: the window's Gateway connection is up, read from the state the bridge's client
 //   last told, handed in, the check opening no connection of its own.
 //
@@ -54,6 +55,8 @@ export interface CheckInput {
   categoryName: string | undefined;
   /** The ids Set up Discord remembered, those not remembered undefined. */
   ids: { categoryId?: string } & Omit<StandingIds, 'stateTags'>;
+  /** Whether the ids remembered are of an earlier layout (`holdsEarlierLayout` in `discordStore.ts`). */
+  earlierLayout: boolean;
   /** The request layer under the token. */
   rest: DiscordRest;
   /** The state the bridge's Gateway client last told, undefined while no client stands or none was told yet; `client` false while none stands. */
@@ -169,6 +172,10 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
     return fail(`The category ${category.name} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
   }
 
+  if (idsApply && input.earlierLayout) {
+    return fail(`The category ${category.name} stands, but it holds an earlier layout: Rebuild makes the new one in it.`);
+  }
+
   // The standing channels: by their held ids while the category's applies, else by their names in it.
   const missing: string[] = [];
   const closed: string[] = [];
@@ -218,12 +225,14 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
 }
 
 /** The row of the Gateway connection, as the bridge's client last told its state. */
-function connectionRow(connection: CheckInput['connection']): DiscordCheckRow {
+function connectionRow({ connection, earlierLayout }: CheckInput): DiscordCheckRow {
   if (connection.client && connection.state === 'up') {
     return { fact: 'connection', passed: true, text: 'The Gateway connection is up.' };
   }
   const text = !connection.client
-    ? 'No Gateway connection is open: Set up Discord opens it.'
+    ? earlierLayout
+      ? 'No Gateway connection is opened while the category holds an earlier layout.'
+      : 'No Gateway connection is open: Set up Discord opens it.'
     : connection.state === 'refused'
       ? "Discord refused the Gateway connection: replace the bot's token under Bot, or add the bot again, then Set up Discord."
       : connection.state === 'reconnecting'
@@ -262,7 +271,7 @@ export async function checkDiscord(input: CheckInput): Promise<DiscordCheckRow[]
     }
   }
   if (botId === undefined) {
-    rows.push(...unchecked("the bot's token reads"), connectionRow(input.connection));
+    rows.push(...unchecked("the bot's token reads"), connectionRow(input));
     return rows;
   }
 
@@ -273,7 +282,7 @@ export async function checkDiscord(input: CheckInput): Promise<DiscordCheckRow[]
       { fact: 'server', passed: false, text: 'No server is set: pick one under Server.' },
       ...permissionRows(() => false, (permission) => `${permission} is not checked until a server is set.`),
       { fact: 'category', passed: false, text: 'The category is not checked until a server is set.' },
-      connectionRow(input.connection),
+      connectionRow(input),
     );
     return rows;
   }
@@ -290,7 +299,7 @@ export async function checkDiscord(input: CheckInput): Promise<DiscordCheckRow[]
       },
       ...permissionRows(() => false, (permission) => `${permission} is not checked until the bot is in the server.`),
       { fact: 'category', passed: false, text: 'The category is not checked until the bot is in the server.' },
-      connectionRow(input.connection),
+      connectionRow(input),
     );
     return rows;
   }
@@ -302,7 +311,7 @@ export async function checkDiscord(input: CheckInput): Promise<DiscordCheckRow[]
     rows.push(
       ...permissionRows(() => false, (permission) => `${permission} could not be checked: ${roles.refusal.text} Check again once Discord answers.`),
       { fact: 'category', passed: false, text: "The category is not checked until the server's roles are read." },
-      connectionRow(input.connection),
+      connectionRow(input),
     );
     return rows;
   }
@@ -333,6 +342,6 @@ export async function checkDiscord(input: CheckInput): Promise<DiscordCheckRow[]
   }
 
   // The connection.
-  rows.push(connectionRow(input.connection));
+  rows.push(connectionRow(input));
   return rows;
 }

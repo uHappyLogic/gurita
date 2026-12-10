@@ -5,7 +5,9 @@ import * as assert from 'node:assert';
 // `workspaceState`: the manifest activates the extension in every window through
 // `onStartupFinished`, and activation starts the session's live read and opens the bridge's
 // Gateway connection only where the project is connected, its token held, its server id set, and
-// its category's id remembered. No network connection is opened and no mission is read from disk.
+// its category's id remembered with the number of the layout the extension makes; a project holding an
+// earlier layout is told so in one notification and nothing is started for it. No network connection is
+// opened and no mission is read from disk.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -35,6 +37,11 @@ class FakeSocket {
 }
 
 (globalThis as { WebSocket: unknown }).WebSocket = FakeSocket;
+
+/** Every warning shown, with its items, the pick that answers one, and how many windows were opened. */
+const warnings: { message: string; items: string[] }[] = [];
+let warningPick: string | undefined;
+let windowsOpened = 0;
 
 /** The window's remote name as the stub's editor reports it: `undefined` in a local window. */
 const env = { remoteName: undefined as string | undefined };
@@ -81,11 +88,19 @@ const stub = {
     registerWebviewPanelSerializer: () => disposable,
     registerTreeDataProvider: () => disposable,
     createTreeView: () => ({ ...disposable, message: undefined }),
-    createWebviewPanel: () => assert.fail('activation opens no window'),
+    createWebviewPanel: () => {
+      assert.ok(warningPick !== undefined, 'activation opens no window by itself');
+      windowsOpened++;
+      const webview = { html: '', cspSource: '', asWebviewUri: (uri: unknown) => uri, postMessage: () => Promise.resolve(true), onDidReceiveMessage: () => disposable };
+      return { webview, visible: true, reveal(): void {}, onDidDispose: () => disposable, onDidChangeViewState: () => disposable, dispose(): void {} };
+    },
     createTerminal: () => assert.fail('activation starts no run'),
     onDidCloseTerminal: () => disposable,
     showInformationMessage: () => Promise.resolve(undefined),
-    showWarningMessage: () => Promise.resolve(undefined),
+    showWarningMessage: (message: string, ...items: string[]) => {
+      warnings.push({ message, items });
+      return Promise.resolve(warningPick);
+    },
     showErrorMessage: () => Promise.resolve(undefined),
   },
 };
@@ -97,6 +112,8 @@ const pane = require('../pane') as typeof import('../pane');
 const bridge = require('../discordBridge') as typeof import('../discordBridge');
 const store = require('../discordStore') as typeof import('../discordStore');
 const gateway = require('../discordGateway') as typeof import('../discordGateway');
+const missions = require('../discordMissions') as typeof import('../discordMissions');
+const faults = require('../discordFaults') as typeof import('../discordFaults');
 Module._load = load;
 
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -114,7 +131,7 @@ interface Stored {
 /** A connected project: its token held, its server id set, and its category's and channels' ids remembered. */
 const CONNECTED: Stored = {
   token: TOKEN,
-  bridge: { tokenSlot: SLOT, serverId: '111', categoryName: 'gurita', actingUsers: ['222'], categoryId: '333', activeMissionsChannelId: '444', needsYouChannelId: '445', finishedMissionsChannelId: '555' },
+  bridge: { tokenSlot: SLOT, serverId: '111', categoryName: 'gurita', actingUsers: ['222'], layout: store.LAYOUT_NUMBER, categoryId: '333', activeMissionsChannelId: '444', needsYouChannelId: '445', finishedMissionsChannelId: '555' },
 };
 
 /**
@@ -123,6 +140,7 @@ const CONNECTED: Stored = {
  */
 async function activateWith(stored: Stored, platform: NodeJS.Platform = 'linux', secretsFail = false): Promise<{ brought: boolean; liveRead: boolean; sockets: string[]; client: boolean }> {
   sockets.length = 0;
+  warnings.length = 0;
   const secrets = new Map<string, string>();
   if (stored.token !== undefined && typeof stored.bridge?.tokenSlot === 'string') {
     secrets.set(store.tokenKey(stored.bridge.tokenSlot), stored.token);
@@ -150,7 +168,10 @@ async function activateWith(stored: Stored, platform: NodeJS.Platform = 'linux',
     Object.defineProperty(process, 'platform', realPlatform!);
   }
   const brought = await extension.connectionAtActivation();
-  const seen = { brought, liveRead: pane.liveReadStarted(), sockets: sockets.map((each) => each.url), client: bridge.bridgeClient() !== undefined };
+  // Whatever a notification's pick starts has started by now.
+  const atActivation = { liveRead: pane.liveReadStarted() };
+  await new Promise((resolve) => setImmediate(resolve));
+  const seen = { brought, liveRead: atActivation.liveRead, sockets: sockets.map((each) => each.url), client: bridge.bridgeClient() !== undefined };
   for (const each of context.subscriptions) {
     each.dispose();
   }
@@ -170,6 +191,7 @@ test('a connected project starts the live read and opens the Gateway connection 
   assert.strictEqual(seen.liveRead, true, 'the live read is started without the view or a command');
   assert.deepStrictEqual(seen.sockets, [gateway.GATEWAY_URL], 'one Gateway connection is opened');
   assert.strictEqual(seen.client, true, 'the bridge holds the client');
+  assert.deepStrictEqual(warnings, [], 'the current layout is told nothing');
   assert.strictEqual(pane.liveReadStarted(), false, 'the extension’s disposal releases the live read');
   assert.strictEqual(bridge.bridgeClient(), undefined, 'and closes the connection');
 });
@@ -182,6 +204,8 @@ test('a project not connected starts neither the live read nor a connection at a
     ['no server id', { token: TOKEN, bridge: { ...CONNECTED.bridge, serverId: undefined } }],
     ['never set up: no category id', { token: TOKEN, bridge: { ...CONNECTED.bridge, categoryId: undefined, activeMissionsChannelId: undefined, needsYouChannelId: undefined, finishedMissionsChannelId: undefined } }],
     ['disconnected, its ids kept', { token: TOKEN, bridge: { ...CONNECTED.bridge, disconnected: true } }],
+    ['disconnected, an earlier layout held', { token: TOKEN, bridge: { ...CONNECTED.bridge, layout: undefined, disconnected: true } }],
+    ['an earlier layout held with no token', { bridge: { ...CONNECTED.bridge, layout: undefined } }],
   ];
   for (const [what, stored] of cases) {
     const seen = await activateWith(stored);
@@ -189,6 +213,7 @@ test('a project not connected starts neither the live read nor a connection at a
     assert.strictEqual(seen.liveRead, false, `${what}: the live read waits for the view or a command`);
     assert.deepStrictEqual(seen.sockets, [], `${what}: no connection is opened`);
     assert.strictEqual(seen.client, false, what);
+    assert.deepStrictEqual(warnings, [], `${what}: nothing is told`);
   }
 });
 
@@ -200,4 +225,26 @@ test('a secret storage that cannot be read counts as not connected', async () =>
 test('on native Windows a connected project stays inert: no live read and no connection', async () => {
   const seen = await activateWith(CONNECTED, 'win32');
   assert.deepStrictEqual(seen, { brought: false, liveRead: false, sockets: [], client: false });
+});
+
+test('a project holding no layout number, or another one, opens no connection and starts no live read, and one notification says a rebuild is needed', async () => {
+  for (const layout of [undefined, store.LAYOUT_NUMBER - 1, store.LAYOUT_NUMBER + 1]) {
+    const seen = await activateWith({ token: TOKEN, bridge: { ...CONNECTED.bridge, layout } });
+    assert.deepStrictEqual(seen, { brought: false, liveRead: false, sockets: [], client: false }, `layout ${layout}`);
+    assert.deepStrictEqual(warnings, [{ message: missions.LAYOUT_CHANGED_MESSAGE, items: [faults.OPEN_DISCORD_SETTINGS] }]);
+  }
+  assert.match(missions.LAYOUT_CHANGED_MESSAGE, /layout .* has changed and a rebuild is needed/);
+  assert.strictEqual(windowsOpened, 0, 'a notification dismissed opens nothing');
+
+  await activateWith({ token: TOKEN, bridge: { ...CONNECTED.bridge, layout: undefined } }, 'win32');
+  assert.deepStrictEqual(warnings, [], 'native Windows stays inert');
+
+  warningPick = faults.OPEN_DISCORD_SETTINGS;
+  try {
+    const seen = await activateWith({ token: TOKEN, bridge: { ...CONNECTED.bridge, layout: undefined } });
+    assert.strictEqual(windowsOpened, 1, 'its action opens the Settings window');
+    assert.deepStrictEqual(seen.sockets, [], 'and still no connection');
+  } finally {
+    warningPick = undefined;
+  }
 });

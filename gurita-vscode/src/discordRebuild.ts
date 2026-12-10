@@ -32,7 +32,8 @@
 //    sending nothing for a channel it no longer remembers and repairing none, and the next click lists
 //    the category afresh and goes on from there.
 // 5. Create the three standing channels in the category (`takeStandingChannels`, no id held).
-// 6. Remember their ids and the state tags'.
+// 6. Remember their ids and the state tags', the number of the layout made stored with them, which is
+//    what ends the rest of a project that held an earlier layout (`isResting` in `discordStore.ts`).
 // 7. Open the Gateway connection, or keep the one standing, as the setup's last step does.
 //
 // Steps 3 to 6 are one piece of work no keeping may run beside, handed to `alone`, which is the

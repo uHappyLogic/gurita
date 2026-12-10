@@ -2,8 +2,11 @@
 // stands there for its missions is kept (`keepLayout` in `discordLayout.ts`): a message in
 // `needs-you` per open wait, a post in `active-missions` per live mission, and a post in
 // `finished-missions` per mission finished since its post was made. A project not connected, its
-// token, its server, or its category's id missing or a Disconnect marking it, sends nothing, and
-// neither does a read still pending or failed. A keeping running as Disconnect is clicked sends
+// token, its server, or its category's id missing, a Disconnect marking it, or an earlier layout
+// standing in its category, sends nothing, and neither does a read still pending or failed. The last,
+// a project at rest until its rebuild, is told in one notification as the window activates
+// (`tellLayoutChanged`, called by `extension.ts`), whose action opens the Settings window as a fault's
+// does. A keeping running as Disconnect is clicked sends
 // nothing further: each request it still makes is refused unsent, so nothing of it is remembered as
 // done, and none of its refusals is told.
 //
@@ -25,7 +28,8 @@
 // `needs-you`. A run of a mission is handed a progress file, and `--remote-control` with it, only while
 // this project is connected as it starts (`connectedNow`), read without waiting from the bridge
 // standing open, which only a connected project's activation or setup opens and Disconnect closes, and
-// the store holding the server's and the category's ids with no Disconnect's mark.
+// the store holding the server's and the category's ids with no Disconnect's mark and no earlier
+// layout.
 //
 // **What is refused.** What a refused post or edit shows gone is made again by the keeping itself
 // (`discordFaults.ts` names where). What it cannot repair is a fault, a bot removed from the server, a
@@ -61,7 +65,7 @@ import type { PostRefusal } from './discordPosts';
 import { DiscordRest, type RequestFunction, defaultRequest } from './discordRest';
 import { MissionRuns, readDoneText } from './discordRunFacts';
 import { restFor } from './discordSettings';
-import { connected, isSetUp, storedBridgeState, storedToken } from './discordStore';
+import { connected, maySend, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
 import { onRunningPosted, onSessionRead, sessionRead, sessionRoot } from './pane';
 import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
@@ -92,12 +96,9 @@ async function connectedToken(context: vscode.ExtensionContext): Promise<string 
   }
 }
 
-/**
- * Shows the fault `fault` in one error notification naming it, whose action opens the Settings
- * window at its Discord section, where the check and **Set up Discord** stand.
- */
-function tellFault(context: vscode.ExtensionContext, fault: Fault): void {
-  void Promise.resolve(vscode.window.showErrorMessage(faultMessage(fault), OPEN_DISCORD_SETTINGS)).then(
+/** Opens the Settings window at its Discord section once the notification `shown` is answered with the action that does. */
+function openOnPick(context: vscode.ExtensionContext, shown: Thenable<string | undefined>): void {
+  void Promise.resolve(shown).then(
     (picked) => {
       if (picked === OPEN_DISCORD_SETTINGS) {
         openSettings(context, DISCORD_SECTION);
@@ -105,6 +106,23 @@ function tellFault(context: vscode.ExtensionContext, fault: Fault): void {
     },
     () => undefined,
   );
+}
+
+/**
+ * Shows the fault `fault` in one error notification naming it, whose action opens the Settings
+ * window at its Discord section, where the check and **Set up Discord** stand.
+ */
+function tellFault(context: vscode.ExtensionContext, fault: Fault): void {
+  openOnPick(context, vscode.window.showErrorMessage(faultMessage(fault), OPEN_DISCORD_SETTINGS));
+}
+
+/** The notification of a project at rest, holding an earlier layout in Discord until its rebuild. */
+export const LAYOUT_CHANGED_MESSAGE =
+  'The layout Gurita keeps in Discord has changed and a rebuild is needed: nothing is sent to Discord for this project until you click Rebuild in the Settings window.';
+
+/** Tells, in one notification opening the Settings window at its Discord section, that this project is at rest until its rebuild. */
+export function tellLayoutChanged(context: vscode.ExtensionContext): void {
+  openOnPick(context, vscode.window.showWarningMessage(LAYOUT_CHANGED_MESSAGE, OPEN_DISCORD_SETTINGS));
 }
 
 /** The notification telling that something standing in Discord for the mission at `mission` could not be kept, with Discord's refusal. */
@@ -129,9 +147,9 @@ async function tellRefusals(context: vscode.ExtensionContext, token: string, ref
 }
 
 /** Sends a keeping's requests for as long as the project is not disconnected, each one after that refused unsent. */
-function sendWhileSetUp(context: vscode.ExtensionContext): RequestFunction {
+function sendWhileConnected(context: vscode.ExtensionContext): RequestFunction {
   return (url, init) =>
-    isSetUp(storedBridgeState(context.workspaceState)) ? defaultRequest(url, init) : Promise.reject(new Error('the project was disconnected'));
+    maySend(storedBridgeState(context.workspaceState)) ? defaultRequest(url, init) : Promise.reject(new Error('the project was disconnected'));
 }
 
 /** One keeping, drawn from what stands as it starts; nothing is sent while the project is not connected or no read stands. */
@@ -146,7 +164,7 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
   const stopped = new Set(stoppedMissions());
   const tool = context.asAbsolutePath(MISSIONS_TOOL);
   const refused = await keepLayout({
-    rest: new DiscordRest({ token, request: sendWhileSetUp(context), watch: keepingWatch }),
+    rest: new DiscordRest({ token, request: sendWhileConnected(context), watch: keepingWatch }),
     workspaceState: context.workspaceState,
     missions: read.missions.map(({ mission, documents, workflow, stops }) => ({
       mission,
@@ -160,7 +178,7 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
     finishes: { read: (gone) => readFinishedRecords(root, tool, gone), busy: running },
     ...(atSetup === true ? { atSetup } : {}),
   });
-  if (!isSetUp(storedBridgeState(context.workspaceState))) {
+  if (!maySend(storedBridgeState(context.workspaceState))) {
     // Disconnected meanwhile: what was refused unsent is no fault, and nothing more is sent to sort it.
     keepingWatch.drain();
     return;
@@ -233,10 +251,11 @@ export function drawnButtons(): DrawnButton[] {
 /**
  * Whether this project is connected to Discord now, read without waiting: the bridge stands open,
  * which only a connected project's activation or **Set up Discord** opens and **Disconnect**
- * closes, and the store holds the server's and the category's ids with no Disconnect's mark.
+ * closes, and the store holds the server's and the category's ids with no Disconnect's mark and no
+ * earlier layout (`maySend`).
  */
 export function connectedNow(context: vscode.ExtensionContext): boolean {
-  return bridgeClient() !== undefined && isSetUp(storedBridgeState(context.workspaceState));
+  return bridgeClient() !== undefined && maySend(storedBridgeState(context.workspaceState));
 }
 
 /**

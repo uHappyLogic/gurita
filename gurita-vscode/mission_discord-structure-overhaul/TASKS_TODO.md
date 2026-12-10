@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Rest A Project Holding An Earlier Layout
-
-The setup and the rebuild store the number of the layout they made beside the ids in `workspaceState`, and a project holding a category id with another number, or with none as every project connected before the overhaul, is at rest until its rebuild: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as the rest lasts, say that the layout has changed and a rebuild is needed. It is verified by tests of the store, the activation, the runs, and the Settings window for a state holding no number, another number, and the current one.
-
----
-
 ## Describe The New Layout In USAGE.md
 
 Discord under The Settings window in `gurita-vscode/USAGE.md` is rewritten to describe the new layout: the three channels, a mission's post and status message with its states and tags, the three waits of the inbox, the finished posts, End session, the rebuild and its confirmation, Disconnect keeping the ids, the rest until a rebuild, the five permissions, the Check, and the repairs, saying that who a person's message in a post notifies is left to Discord and how to follow a post. The sections on the mission windows, the end file, the progress file, and Remote Control on interactive lines are brought in line with it. It is verified by reading the document against the code and finding no description left of a mission's channel, a stage thread, a pin, a question card in Discord, `new-mission`, or an action started from Discord other than End session.

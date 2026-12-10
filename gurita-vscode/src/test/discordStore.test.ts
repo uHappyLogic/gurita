@@ -6,7 +6,9 @@ import {
   BRIDGE_KEY,
   BridgeStorage,
   DiscordStoreError,
+  LAYOUT_NUMBER,
   TOKEN_SECRET_PREFIX,
+  clearDisconnected,
   connected,
   disconnect,
   isConnected,
@@ -14,6 +16,9 @@ import {
   forgetIds,
   forgetInboxMessage,
   forgetStanding,
+  holdsEarlierLayout,
+  isResting,
+  maySend,
   missionPost,
   readBridgeState,
   rememberIds,
@@ -224,9 +229,9 @@ test("the three standing channels' ids and the state tags' ids are kept, the tag
   const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED };
   const tags = { waiting: '11', running: '12', stopped: '13', idle: '14', absent: '15' };
   await rememberIds(context.workspaceState, { ...ids, stateTags: tags });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, stateTags: tags });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, stateTags: tags });
   await rememberIds(context.workspaceState, { needsYouChannelId: OTHER_SERVER });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags }, 'the ids not given are kept');
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags }, 'the ids not given are kept');
   await rememberIds(context.workspaceState, { stateTags: { idle: '24' } });
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).stateTags, { idle: '24' }, "another forum's tags replace those kept");
 
@@ -328,7 +333,7 @@ test('what stands in one channel is forgotten with it, and all that stands in th
   const context = new StubContext();
   await setServerId(context.workspaceState, SERVER);
   await setActingUsers(context.workspaceState, [USER]);
-  const set = { serverId: SERVER, actingUsers: [USER], categoryId: CATEGORY };
+  const set = { serverId: SERVER, actingUsers: [USER], layout: LAYOUT_NUMBER, categoryId: CATEGORY };
   const tags = { idle: '14' };
   await rememberIds(context.workspaceState, { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, stateTags: tags });
   const post = { id: '71', forum: ALPHA_CHANNEL, name: 'Alpha' };
@@ -366,8 +371,8 @@ test('the project is connected only while its token is held, its server id set, 
   await removeToken(context);
   assert.strictEqual(await isConnected(context), false, 'the token removed');
   assert.strictEqual(connected(TOKEN, { serverId: SERVER, actingUsers: [] }), false, 'never set up');
-  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [] }), true);
-  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [], disconnected: true }), false, 'disconnected since');
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, layout: LAYOUT_NUMBER, actingUsers: [] }), true);
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, layout: LAYOUT_NUMBER, actingUsers: [], disconnected: true }), false, 'disconnected since');
   assert.strictEqual(isSetUp({ serverId: SERVER, categoryId: CATEGORY, actingUsers: [], disconnected: true }), false);
 });
 
@@ -412,8 +417,53 @@ test('a stored value is read field by field, a field not in form passed over', (
       categoryId: CATEGORY,
       finishedMissionsChannelId: 'finished-missions',
       disconnected: 'yes',
+      layout: '2',
       extra: true,
     }),
     { actingUsers: [USER], categoryId: CATEGORY },
   );
+});
+
+test('a project holding a category id with no layout number, or with another than the one the code makes, is at rest and not connected, and the current one is connected', () => {
+  const held = { serverId: SERVER, categoryId: CATEGORY, actingUsers: [] };
+  const cases: [string, object, boolean][] = [
+    ['no number, as every project connected before one was stored', held, true],
+    ['an earlier number', { ...held, layout: LAYOUT_NUMBER - 1 }, true],
+    ['a later number, made by a later copy of the extension', { ...held, layout: LAYOUT_NUMBER + 1 }, true],
+    ['a number not in form', { ...held, layout: String(LAYOUT_NUMBER) }, true],
+    ['the current number', { ...held, layout: LAYOUT_NUMBER }, false],
+  ];
+  for (const [what, stored, rests] of cases) {
+    const state = readBridgeState(stored);
+    assert.deepStrictEqual([holdsEarlierLayout(state), isResting(state), maySend(state), connected(TOKEN, state)], [rests, rests, !rests, !rests], what);
+    assert.strictEqual(isSetUp(state), true, `${what}: set up, so its rebuild can be started`);
+  }
+  assert.strictEqual(holdsEarlierLayout({ serverId: SERVER, actingUsers: [] }), false, 'a project never set up holds no layout');
+  const disconnected = readBridgeState({ ...held, disconnected: true });
+  assert.deepStrictEqual([holdsEarlierLayout(disconnected), isResting(disconnected), maySend(disconnected)], [true, false, false], 'disconnected, it is not waiting for a rebuild');
+});
+
+test("the layout's number is stored as the category is remembered and by nothing else, kept across a disconnect, and forgotten with the ids", async () => {
+  const context = new StubContext();
+  const layout = () => storedBridgeState(context.workspaceState).layout;
+  const earlier = { serverId: SERVER, actingUsers: [USER], categoryId: CATEGORY, finishedMissionsChannelId: FINISHED };
+  await context.workspaceState.update(BRIDGE_KEY, earlier);
+  await rememberIds(context.workspaceState, { needsYouChannelId: BETA_CHANNEL });
+  await setCategoryName(context.workspaceState, 'gurita');
+  await forgetStanding(context.workspaceState);
+  await disconnect(context.workspaceState);
+  assert.strictEqual(layout(), undefined, 'neither a repair, a setting, a removal, nor a disconnect stores one');
+  await clearDisconnected(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { serverId: SERVER, categoryName: 'gurita', actingUsers: [USER], categoryId: CATEGORY }, 'the mark alone is cleared');
+  assert.ok(isResting(storedBridgeState(context.workspaceState)));
+
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY });
+  assert.strictEqual(layout(), LAYOUT_NUMBER);
+  assert.strictEqual((context.bridge as Record<string, unknown>).layout, LAYOUT_NUMBER, "beside the ids under the bridge's one key");
+  await disconnect(context.workspaceState);
+  await forgetStanding(context.workspaceState);
+  assert.strictEqual(layout(), LAYOUT_NUMBER);
+  await forgetIds(context.workspaceState);
+  assert.strictEqual(layout(), undefined);
+  context.assertPresentKeysUntouched();
 });

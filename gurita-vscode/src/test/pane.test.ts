@@ -17,7 +17,7 @@ import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 import { STALE, buttonKey } from '../discordInteractions';
 import { END_SESSION_MADE } from '../discordInbox';
-import { BRIDGE_KEY, setActingUsers, setServerId, rememberIds, storeToken, storedBridgeState } from '../discordStore';
+import { BRIDGE_KEY, LAYOUT_NUMBER, setActingUsers, setServerId, rememberIds, storeToken, storedBridgeState } from '../discordStore';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -6064,18 +6064,23 @@ test("a run of a mission is handed a progress file only while the project is con
   const saved = workspaceState.get(BRIDGE_KEY);
   try {
     const reporting = discordMissions.missionRunReports(context);
+    const held = { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', layout: LAYOUT_NUMBER };
     workspaceState.delete(BRIDGE_KEY);
     assert.strictEqual(reporting.connected(), false, 'a project never set up');
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004' });
+    workspaceState.set(BRIDGE_KEY, held);
     assert.strictEqual(reporting.connected(), false, 'ids stored while no bridge stands open');
     bridge.openBridge('token');
     assert.strictEqual(reporting.connected(), true, 'the bridge open and the ids stored, whether or not it is up yet');
     assert.strictEqual(discordMissions.connectedNow(context), true);
     workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [] });
     assert.strictEqual(reporting.connected(), false, "no category's id held");
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', disconnected: true });
+    workspaceState.set(BRIDGE_KEY, { ...held, disconnected: true });
     assert.strictEqual(reporting.connected(), false, 'disconnected, its ids kept');
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004' });
+    for (const layout of [undefined, LAYOUT_NUMBER - 1, LAYOUT_NUMBER + 1]) {
+      workspaceState.set(BRIDGE_KEY, { ...held, layout });
+      assert.strictEqual(reporting.connected(), false, `at rest until its rebuild, its layout ${layout}`);
+    }
+    workspaceState.set(BRIDGE_KEY, held);
     bridge.closeBridge();
     assert.strictEqual(reporting.connected(), false, 'the bridge closed');
   } finally {

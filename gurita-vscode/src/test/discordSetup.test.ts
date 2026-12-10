@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { SEND_MESSAGES } from '../discordStanding';
 import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, setUpDiscord } from '../discordSetup';
-import { BRIDGE_KEY, disconnect, rememberFinishedMissionPost, rememberIds, rememberInboxMessage, rememberMissionPost, storedBridgeState } from '../discordStore';
+import { BRIDGE_KEY, LAYOUT_NUMBER, disconnect, isResting, rememberFinishedMissionPost, rememberIds, rememberInboxMessage, rememberMissionPost, storedBridgeState } from '../discordStore';
 
 // Set up Discord's steps against a scripted Discord: a fake request function answers each route
 // from a small model of one server, its roles, the bot's member, and its channels, which a test
@@ -435,4 +435,60 @@ test('a held category of this server closed to the bot fails the category step, 
   assert.deepStrictEqual([outcome.failed, outcome.cause], ['category', 'Discord refused to read the category: 403 Missing Access (50001).']);
   assert.deepStrictEqual(discord.writes(), []);
   assert.deepStrictEqual(storedBridgeState(state), before);
+});
+
+/** Has `state` hold what it holds in the server set, with the layout number `layout`, or with none. */
+async function holdLayout(state: ReturnType<typeof storage>, layout: number | undefined): Promise<void> {
+  await state.update(BRIDGE_KEY, { ...(state.get(BRIDGE_KEY) as object), serverId: SERVER, layout });
+}
+
+test('a setup stores the number of the layout it made, and one finding an earlier layout in its category stops there, changing nothing in Discord and clearing a Disconnect alone', async () => {
+  for (const layout of [undefined, LAYOUT_NUMBER - 1, LAYOUT_NUMBER + 1]) {
+    for (const apart of [false, true]) {
+      const discord = new FakeDiscord();
+      const state = storage();
+      await run(discord, state);
+      assert.strictEqual(storedBridgeState(state).layout, LAYOUT_NUMBER);
+      await holdLayout(state, layout);
+      const before = storedBridgeState(state);
+      if (apart) {
+        await disconnect(state);
+      }
+      discord.sent.length = 0;
+      const { outcome, connects } = await run(discord, state, { categoryName: 'Another name' });
+      assert.deepStrictEqual(outcome, {
+        ok: false,
+        passed: ['application', 'server'],
+        failed: 'category',
+        cause: 'The category gurita holds an earlier layout, which a rebuild alone replaces: click Rebuild.',
+      });
+      assert.strictEqual(connects, 0, 'no connection is opened');
+      assert.deepStrictEqual(discord.writes(), [], 'nothing is created and nothing renamed');
+      assert.deepStrictEqual(storedBridgeState(state), before, 'every id is kept, and no mark of a Disconnect');
+      assert.ok(isResting(storedBridgeState(state)), 'the project is at rest, its rebuild there to start');
+    }
+  }
+});
+
+test('a setup of a project whose earlier layout went with its category, or is of another server, makes the layout afresh and forgets what it held', async () => {
+  for (const how of ['deleted', 'elsewhere']) {
+    const discord = new FakeDiscord();
+    const state = storage();
+    await run(discord, state);
+    const before = storedBridgeState(state);
+    await rememberMissionPost(state, 'mission_alpha/', { id: '71', forum: before.activeMissionsChannelId!, name: 'Alpha' });
+    await holdLayout(state, undefined);
+    if (how === 'deleted') {
+      discord.channels.delete(before.categoryId!);
+    } else {
+      discord.channels.get(before.categoryId!)!.guild_id = '2200000000000000009';
+      discord.channels.get(before.categoryId!)!.name = 'another';
+    }
+    const { outcome, connects } = await run(discord, state);
+    assert.strictEqual(outcome.ok, true, how);
+    assert.strictEqual(connects, 1);
+    const now = storedBridgeState(state);
+    assert.notStrictEqual(now.categoryId, before.categoryId);
+    assert.deepStrictEqual([now.layout, now.missionPosts], [LAYOUT_NUMBER, undefined], how);
+  }
 });

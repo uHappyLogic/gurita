@@ -8,7 +8,7 @@ import type { PostRefusal } from '../discordPosts';
 import { REBUILD_STEPS, REBUILD_STEP_NAMES, type RebuildInput, type RebuildOutcome, planRebuild, rebuildDiscord, rebuildQuestion } from '../discordRebuild';
 import { DiscordRest } from '../discordRest';
 import { SEND_MESSAGES } from '../discordStanding';
-import { disconnect, isSetUp, rememberFinishedMissionPost, rememberIds, setServerId, storedBridgeState } from '../discordStore';
+import { BRIDGE_KEY, LAYOUT_NUMBER, disconnect, isResting, isSetUp, maySend, rememberFinishedMissionPost, rememberIds, setServerId, storedBridgeState } from '../discordStore';
 import { type MissionDocuments, documentFacts } from '../documents';
 import { BOT_ID, FakeServer, SERVER_ID, type Sent } from './fakeServer';
 
@@ -431,4 +431,31 @@ test("work given the keeper's turn alone holds back the keeping already waiting,
   assert.deepStrictEqual(told, ['alone ends', 'third starts'], 'the one waiting is made once, of the latest input');
   releases.shift()!();
   await Promise.all([second, third]);
+});
+
+test('a project at rest with an earlier layout is worked out and rebuilt as any other, and is at rest until the new layout is remembered', async () => {
+  const each = await project();
+  const { server, workspaceState } = each;
+  const { categoryId, finishedMissionsChannelId } = storedBridgeState(workspaceState);
+  // As a project connected before a number was stored: its category and one standing channel remembered, and one channel per mission.
+  await workspaceState.update(BRIDGE_KEY, { serverId: SERVER_ID, actingUsers: [], categoryId, finishedMissionsChannelId });
+  server.make({ name: 'pkg-mission-alpha', type: 0, parent_id: categoryId });
+  assert.ok(isResting(storedBridgeState(workspaceState)));
+  const plan = await planRebuild({ rest: each.rest, workspaceState });
+  assert.ok(plan.ok);
+  assert.deepStrictEqual(plan.value.channels, ['active-missions', 'needs-you', 'finished-missions', 'pkg-mission-alpha']);
+
+  server.script = ({ method, body }) => (method === 'POST' && body?.name === 'finished-missions' ? FORBIDDEN : undefined);
+  const stopped = await each.rebuild();
+  assert.ok(!stopped.outcome.ok && stopped.connects === 0);
+  assert.ok(isResting(storedBridgeState(workspaceState)), 'a rebuild that stopped leaves the rest as it was');
+
+  server.script = () => undefined;
+  const { outcome, connects } = await each.rebuild();
+  assert.strictEqual(outcome.ok, true);
+  assert.strictEqual(connects, 1);
+  assert.strictEqual(storedBridgeState(workspaceState).layout, LAYOUT_NUMBER);
+  assert.ok(maySend(storedBridgeState(workspaceState)), 'the rest is over');
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(server.postsIn('active-missions').map((post) => post.name), ['Alpha', 'Beta']);
 });

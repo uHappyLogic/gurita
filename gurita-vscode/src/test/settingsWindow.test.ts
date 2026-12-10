@@ -2427,6 +2427,59 @@ test('Rebuild asks nothing of a project not set up, without its token, or discon
   }
 });
 
+test('a project holding an earlier layout is at rest: the section says so, a keeping and Set up Discord change nothing in Discord and open no connection, a Disconnect leads back to it, and its rebuild ends it', async () => {
+  try {
+    const { LAYOUT_NUMBER } = require('../discordStore') as typeof import('../discordStore');
+    const { closeBridge } = require('../discordBridge') as typeof import('../discordBridge');
+    const { connectedNow, keepMissionsNow } = require('../discordMissions') as typeof import('../discordMissions');
+    for (const layout of [undefined, LAYOUT_NUMBER + 1]) {
+      const { window, discord } = await setUpProject();
+      const kept = () => workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+      const { layout: made, ...held } = kept();
+      assert.strictEqual(made, LAYOUT_NUMBER, 'Set up Discord stores the number of the layout it made');
+      // As a window opened on a project connected by another copy of the extension.
+      sendSettings({ type: 'disconnectDiscord' });
+      await until(() => kept().disconnected === true, 'the setup shown is cleared');
+      closeBridge();
+      workspaceStore.set('gurita.discordBridge', { ...held, missionPosts: {}, layout });
+      const sockets = gatewaySockets.length;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      discord.take();
+
+      const from = window.posted.length;
+      sendSettings({ type: 'ready' });
+      assert.deepStrictEqual((await postedDiscord(window, from)).setup, { remembered: true, layoutChanged: true });
+      assert.strictEqual(connectedNow(context as never), false, 'its runs are handed no option of a connected project');
+      await keepMissionsNow(context as never);
+      await keepMissionsNow(context as never, true);
+      const setUp = await setUpClicked(window);
+      assert.deepStrictEqual([setUp.setup.layoutChanged, setUp.setup.run.state, setUp.setup.run.steps.at(-1).step], [true, 'failed', STEP_NAMES[2]]);
+
+      // Disconnected besides, Rebuild is not taken until Set up Discord brought the project back to its rest.
+      const apart = await discordAfter(window, { type: 'disconnectDiscord' });
+      assert.deepStrictEqual(apart.setup, { remembered: true, disconnected: true, layoutChanged: true });
+      const again = await setUpClicked(window);
+      assert.deepStrictEqual([again.setup.layoutChanged, again.setup.disconnected], [true, undefined]);
+      assert.deepStrictEqual(writesOf(discord), [], 'nothing is posted, edited, or removed');
+      assert.strictEqual(gatewaySockets.length, sockets, 'no connection is opened');
+      assert.strictEqual(kept().layout, layout);
+
+      const posted = await rebuildClicked(window, () => 'Rebuild');
+      assert.deepStrictEqual(posted.map((each) => [each.run.state, each.layoutChanged]), [['asking', true], ['going', true], ['passed', undefined]], 'the section says so until the rebuild ended');
+      assert.strictEqual(kept().layout, LAYOUT_NUMBER);
+      assert.strictEqual(connectedNow(context as never), true);
+      assert.deepStrictEqual(discord.postsIn('active-missions').map((each) => each.name), ['Alpha mission']);
+      assert.strictEqual(gatewaySockets.length, sockets + 1);
+      sendSettings({ type: 'disconnectDiscord' });
+      await until(() => kept().disconnected === true, 'disconnected');
+    }
+  } finally {
+    sendSettings({ type: 'disconnectDiscord' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    clearDiscord();
+  }
+});
+
 /** Each row of a Discord check as `[fact or permission, passed]`. */
 function checkMarks(check: Record<string, any>): [string, boolean][] {
   return (check.rows as { fact: string; permission?: string; passed: boolean }[]).map((row) => [row.permission ?? row.fact, row.passed]);

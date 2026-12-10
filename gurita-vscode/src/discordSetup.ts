@@ -16,7 +16,10 @@
 //    renamed in place, `PATCH`, where the configured name changed since, created afresh where Discord
 //    answers that it is gone (404), and looked for by its name, as with none held, where the id names
 //    no category of the server set. One Discord refuses to show (403) is another server's where the
-//    server set lists no channel under its id, and fails the step where it lists one.
+//    server set lists no channel under its id, and fails the step where it lists one. A category
+//    standing under the held id with an earlier layout (`holdsEarlierLayout`) fails the step too,
+//    nothing in Discord touched: its rebuild alone makes the new layout there, and a Disconnect's
+//    mark is cleared, so that rebuild can be started.
 // 4. Take or create the three standing channels in the category, `active-missions`, `needs-you`, and
 //    `finished-missions` (`takeStandingChannels` in `discordStanding.ts`): each is taken by its held
 //    id, or by its name and kind in the category, and created where missing. The ids held apply only
@@ -25,7 +28,8 @@
 // 5. Remember the category's, the standing channels', and the state tags' ids for the project, which
 //    makes it connected, a Disconnect's mark cleared with them. The ids of the posts and messages
 //    held stay, so the keeping after the setup takes each up where it stands; only where the ids held
-//    were another server's is every one of them forgotten first, none naming anything here.
+//    were another server's, or an earlier layout's whose category is gone, is every one of them
+//    forgotten first, none naming anything here. The number of the layout made is stored with them.
 // 6. Open the Gateway connection, handed in as `connect`, and wait for it to come up; a connection
 //    refused, or not up within the wait, fails the step.
 //
@@ -40,7 +44,7 @@ import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
 import { CATEGORY_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, type ServerChannel, bits, readBotId, readChannel, takeStandingChannels } from './discordStanding';
-import { forgetIds, rememberIds, storedBridgeState } from './discordStore';
+import { clearDisconnected, forgetIds, holdsEarlierLayout, rememberIds, storedBridgeState } from './discordStore';
 
 /** View Channels' bit, denied to everyone and allowed to the bot on a category the setup creates. */
 export const VIEW_CHANNEL = 1n << 10n;
@@ -225,6 +229,10 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
       }
       category = channels.find((each) => each?.type === CATEGORY_CHANNEL && each.name === name);
     }
+    if (category !== undefined && idsApply && holdsEarlierLayout(stored)) {
+      await clearDisconnected(input.workspaceState);
+      throw new StepFailed('category', `The category ${category.name} holds an earlier layout, which a rebuild alone replaces: click Rebuild.`);
+    }
     if (category === undefined) {
       const created = await rest.post(
         `/guilds/${serverId}/channels`,
@@ -263,7 +271,7 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
 
     // 5. The ids, remembered for the project.
     try {
-      if (elsewhere) {
+      if (elsewhere || holdsEarlierLayout(stored)) {
         await forgetIds(input.workspaceState);
       }
       await rememberIds(input.workspaceState, { categoryId, ...standing.value });

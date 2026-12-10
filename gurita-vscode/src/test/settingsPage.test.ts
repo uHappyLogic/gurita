@@ -2742,6 +2742,32 @@ test('a disconnected project says so on the Connection row, Set up Discord offer
   assert.deepStrictEqual(discordRows(page).setup.buttons, [['Set up Discord', false], ['Rebuild', true], ['Disconnect', false]]);
 });
 
+test('a project holding an earlier layout says on the Connection row that a rebuild is needed, whatever else the row says, with Rebuild offered, until it is rebuilt', () => {
+  const page = loadSettings();
+  const draw = (setup: object) => {
+    page.send(discordMessage({ ...DISCORD_HELD, setup: { remembered: true, ...setup } }));
+    return discordRows(page).setup;
+  };
+  const needed = 'The layout has changed and a rebuild is needed: nothing is sent to Discord until Rebuild makes the new one.';
+  const enabled = [['Set up Discord', false], ['Rebuild', false], ['Disconnect', false]];
+  const disabled = [['Set up Discord', true], ['Rebuild', true], ['Disconnect', true]];
+  assert.deepStrictEqual(draw({ layoutChanged: true }), { texts: [needed], buttons: enabled });
+  for (const [run, line, buttons] of [
+    [{ state: 'going' }, 'Setting up Discord…', disabled],
+    [{ state: 'failed', steps: [] }, 'The setup stopped at a step that failed.', enabled],
+    [{ state: 'asking', rebuild: true }, 'Rebuild asks first: nothing is removed until you confirm what it would remove.', disabled],
+    [{ state: 'going', rebuild: true }, 'Rebuilding what stands in Discord…', disabled],
+    [{ state: 'failed', rebuild: true, steps: [] }, 'The rebuild stopped at a step that failed.', enabled],
+  ] as const) {
+    assert.deepStrictEqual(draw({ layoutChanged: true, run }), { texts: [`${needed} ${line}`], buttons });
+  }
+  assert.deepStrictEqual(draw({ layoutChanged: true, disconnected: true }), {
+    texts: ['Disconnected, and the layout has changed since, so a rebuild is needed: click Set up Discord, then Rebuild.'],
+    buttons: [['Set up Discord', false], ['Rebuild', true], ['Disconnect', true]],
+  });
+  assert.deepStrictEqual(draw({ run: { state: 'passed', rebuild: true, categoryName: 'Gurita missions', steps: [] } }).texts, ['Rebuilt: the category Gurita missions holds the new layout and is connected.']);
+});
+
 /** The rows Set up Discord drew beneath the Connection row: each one's mark, its text, and whether it failed. */
 function setupSteps(page: Page): [string, string, boolean][] {
   return sectionOf(page, 'discord')
