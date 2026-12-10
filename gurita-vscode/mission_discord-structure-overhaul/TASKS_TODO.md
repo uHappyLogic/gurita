@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Serve Forum Posts In The Request Layer
-
-The request layer gains the forum's requests the new layout rests on: starting a post with its first message, flagged silent by `silentBody` when it mentions no one, editing that first message, setting a post's tags, reopening an archived post in the request that changes its tag, and removing a post, each refusal handed back to its caller as today. It is needed because nothing in the bridge yet makes a forum post, sets a tag, or reopens an archived post. It is verified in `discordRest.test.ts` with scripted replies, a post started silently and an archived post's refusal among them.
-
----
-
 ## Make The Three Standing Channels
 
 Functions the setup and the repairs call take or create in the category, as the standing channels are taken or created today and each only where it is of its kind, `active-missions` as a forum with list view as its default layout, an archive time of a week, and five ordinary state tags never marked moderated (waiting on you, running, stopped, idle, and not checked out), `needs-you` as a text channel, and `finished-missions` as a forum, the store remembering the three ids and the tags' ids. `active-missions` and `needs-you` are created with the category's permission overwrites as they stand plus Send Messages denied to everyone and allowed to the bot, and under the category's overwrites alone where Discord refuses that, a channel already standing keeping what it has. The setup goes on making the old layout until the switch, so it is verified in tests of these functions with scripted replies, the refused overwrite among them.

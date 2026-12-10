@@ -1,10 +1,9 @@
 import { type TestContext, test } from 'node:test';
 import * as assert from 'node:assert';
-import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
+import { ARCHIVED_THREAD, DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { MissionChannelKeeper } from '../discordChannels';
 import { type MissionFace, statusText } from '../discordMessages';
 import {
-  ARCHIVED_THREAD,
   PUBLIC_THREAD,
   RENAME_LIMIT,
   RENAME_WINDOW_MS,

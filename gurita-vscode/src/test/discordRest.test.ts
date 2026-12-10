@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   API_BASE,
+  ARCHIVED_THREAD,
   DEFAULT_RETRY_MS,
   DiscordRefusal,
   type DiscordRequestInit,
@@ -136,6 +137,91 @@ test('a message posted into a channel or a thread mentioning no user is posted s
   assert.deepStrictEqual(sent(5), { content: 'hi', flags: 64 });
   assert.deepStrictEqual(sent(6), { name: 'Derive tasks' });
   assert.deepStrictEqual(sent(7), { name: 'parser' });
+});
+
+test('a forum post is started with its first message, tags, and archive time in one request, silently where the message mentions no one', async () => {
+  const { rest, calls } = scripted([
+    { status: 201, body: { id: '50', message: { id: '50' } } },
+    { status: 201, body: { id: '51' } },
+    { status: 201, body: { id: '52' } },
+  ]);
+  const sent = (index: number): unknown => JSON.parse(calls[index].init.body ?? '');
+  const message = { content: 'Idle', embeds: [{ description: 'The goal' }], allowed_mentions: { parse: [] } };
+  const started = await rest.startPost('30', { name: 'Parser', message, tags: ['4'], archiveMinutes: 10080 }, 'make the post');
+  assert.deepStrictEqual(started, { ok: true, status: 201, data: { id: '50', message: { id: '50' } } });
+  assert.deepStrictEqual([calls[0].init.method, calls[0].url], ['POST', `${API_BASE}/channels/30/threads`]);
+  assert.deepStrictEqual(sent(0), {
+    name: 'Parser',
+    message: { ...message, flags: SUPPRESS_NOTIFICATIONS },
+    applied_tags: ['4'],
+    auto_archive_duration: 10080,
+  });
+  await rest.startPost('31', { name: 'Parser', message: { content: 'Done', flags: 4 } }, 'make the finished post');
+  assert.deepStrictEqual(sent(1), { name: 'Parser', message: { content: 'Done', flags: 4 | SUPPRESS_NOTIFICATIONS } });
+  const mention = { content: '<@7> hi', allowed_mentions: { parse: [], users: ['7'] } };
+  await rest.startPost('31', { name: 'Parser', message: mention }, 'make a mentioning post');
+  assert.deepStrictEqual(sent(2), { name: 'Parser', message: mention });
+});
+
+test('a post is edited, tagged, reopened with its tags, and removed by its one id, no request naming it', async () => {
+  const { rest, calls } = scripted([
+    { status: 200, body: { id: '50' } },
+    { status: 200, body: { id: '50' } },
+    { status: 200, body: { id: '50' } },
+    { status: 200, body: { id: '50' } },
+  ]);
+  await rest.editFirstMessage('50', { content: 'Running' }, 'edit the status message');
+  await rest.setTags('50', ['5'], 'tag the post');
+  await rest.reopenPost('50', ['6'], 'reopen the post');
+  await rest.removePost('50', 'remove the post');
+  assert.deepStrictEqual(
+    calls.map((call) => [call.init.method, call.url, call.init.body === undefined ? undefined : JSON.parse(call.init.body)]),
+    [
+      ['PATCH', `${API_BASE}/channels/50/messages/50`, { content: 'Running' }],
+      ['PATCH', `${API_BASE}/channels/50`, { applied_tags: ['5'] }],
+      ['PATCH', `${API_BASE}/channels/50`, { archived: false, applied_tags: ['6'] }],
+      ['DELETE', `${API_BASE}/channels/50`, undefined],
+    ],
+  );
+});
+
+test('an archived post refuses an edit and a tag, each handed back as archived with nothing reopened by the layer, until it is reopened', async () => {
+  const archived = { status: 400, body: { message: 'Thread is archived', code: ARCHIVED_THREAD } };
+  const { rest, calls } = scripted([archived, archived, { status: 200, body: { id: '50' } }, { status: 200, body: { id: '50' } }]);
+  const edited = await rest.editFirstMessage('50', { content: 'Running' }, 'edit the status message');
+  const tagged = await rest.setTags('50', ['5'], 'tag the post');
+  assert.strictEqual(calls.length, 2, 'neither refusal is retried or answered by a reopening');
+  assert.ok(!edited.ok && edited.refusal.archived);
+  assert.ok(!edited.ok && edited.refusal.text === 'Discord refused to edit the status message: 400 Thread is archived (50083).');
+  assert.ok(!tagged.ok && tagged.refusal.archived && !tagged.refusal.missing && !tagged.refusal.forbidden);
+  assert.strictEqual((await rest.reopenPost('50', ['5'], 'reopen the post')).ok, true);
+  assert.strictEqual((await rest.editFirstMessage('50', { content: 'Running' }, 'edit the status message')).ok, true);
+});
+
+test('every forum request hands its refusal back to the caller, sent once, and through the repair view marked as a repair\'s', async () => {
+  const gone = { status: 404, body: { message: 'Unknown Channel', code: 10003 } };
+  const denied = { status: 403, body: { message: 'Missing Permissions', code: 50013 } };
+  const { rest, calls } = scripted([denied, gone, gone, gone, gone, denied]);
+  const replies = [
+    await rest.startPost('30', { name: 'Parser', message: { content: 'Idle' } }, 'make the post'),
+    await rest.editFirstMessage('50', { content: 'Idle' }, 'edit the status message'),
+    await rest.setTags('50', ['5'], 'tag the post'),
+    await rest.reopenPost('50', ['5'], 'reopen the post'),
+    await rest.removePost('50', 'remove the post'),
+    await rest.forRepair().startPost('30', { name: 'Parser', message: { content: 'Idle' } }, 'make the post anew'),
+  ];
+  assert.strictEqual(calls.length, 6);
+  assert.deepStrictEqual(
+    replies.map((reply) => (reply.ok ? undefined : [reply.refusal.what, reply.refusal.status, reply.refusal.archived, reply.refusal.repair])),
+    [
+      ['make the post', 403, false, false],
+      ['edit the status message', 404, false, false],
+      ['tag the post', 404, false, false],
+      ['reopen the post', 404, false, false],
+      ['remove the post', 404, false, false],
+      ['make the post anew', 403, false, true],
+    ],
+  );
 });
 
 test('a success comes back with its status and parsed data, a 204 with none', async () => {

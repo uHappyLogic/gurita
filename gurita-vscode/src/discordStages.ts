@@ -88,9 +88,6 @@ export const THREAD_ARCHIVE_MINUTES = 10080;
 /** Discord's type of a public thread. */
 export const PUBLIC_THREAD = 11;
 
-/** Discord's error code for a change an archived thread refuses. */
-export const ARCHIVED_THREAD = 50083;
-
 /** The mark a stage's thread carries after its number and name, by how the stage's run stands. */
 export const STAGE_MARKS: Readonly<Record<StageMark, string>> = { running: '⏳', finished: '✅', stopped: '⛔' };
 
@@ -273,7 +270,7 @@ async function renameThread(rest: DiscordRest, threadId: string, name: string, w
   if (renamed.ok) {
     return undefined;
   }
-  if (renamed.refusal.status !== 400 || renamed.refusal.code !== ARCHIVED_THREAD) {
+  if (!renamed.refusal.archived) {
     return renamed.refusal;
   }
   const reopened = await rest.edit(route, { name, archived: false }, what);
