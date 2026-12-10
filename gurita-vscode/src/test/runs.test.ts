@@ -2110,7 +2110,7 @@ test("on a connected project a task reopened on Claude Code waits in needs-you w
       const before = server.sent.length;
       const outcome = await answerInteraction(
         { id: '7700000000000000007', application_id: '1100000000000000001', type: 3, token: 'interaction-token', data: { custom_id: key }, member: { user: { id: user } }, message: { id: '1', channel_id: '2' } },
-        { rest: layout.rest, actingUsers: LISTED_USERS, buttons: drawn, start: () => assert.fail('End session starts no action'), redraw: () => undefined },
+        { rest: layout.rest, actingUsers: LISTED_USERS, buttons: drawn, redraw: () => undefined },
       );
       return { outcome, answer: server.sent.slice(before).find((each) => each.route.startsWith('/interactions/'))?.body.data?.content };
     };
@@ -2146,7 +2146,7 @@ test("on a connected project a task reopened on Claude Code waits in needs-you w
     assert.strictEqual(runs.requestEndSession(mission, started, 'Write The Docs'), runs.SESSION_NOT_OPEN, 'a request for a task whose session is not open ends nothing');
     assert.strictEqual(fs.existsSync(request), false);
     const terminalArgs = [...(run.args ?? [])];
-    assert.deepStrictEqual(await click(button.key), { outcome: 'started', answer: END_SESSION_MADE });
+    assert.deepStrictEqual(await click(button.key), { outcome: 'requested', answer: END_SESSION_MADE });
     assert.strictEqual(fs.existsSync(request), true, "the click writes the task run's end-session request file");
     assert.deepStrictEqual(run.args, terminalArgs, 'nothing about the terminal changes');
     assert.strictEqual(run.disposed, 0, 'and it is not disposed of');

@@ -255,15 +255,6 @@
 // nothing yet, and each change of that state is posted to every open mission window at the moment
 // the bridge's events show it, never at a re-read, so the page draws, takes away, or rewords its
 // title row's connection mark in place; a project never connected posts no state.
-//
-// Every action a page's click starts can be started by a caller holding no window, Discord's
-// bridge, through `startPageAction`, so that Discord is a second surface and never a second runner:
-// it names the mission of the current read, the action, and the values the click would have asked
-// for, already typed, resolves the recipe and the variant selected afresh as the page drawn now
-// would, and starts the run through the same start the click takes, giving back that it started or
-// the words it was refused in, the page's own wherever the page tells a refusal, shown to no one at
-// the machine. The page's own clicks keep their path: each is checked against the latest answer
-// posted to its window and asks for its values in VS Code's own input UI before it reaches that start.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -315,7 +306,6 @@ import { askInPanel } from './inputPanel';
 import { bridgeState, onBridgeState } from './discordBridge';
 import { GatewayState } from './discordGateway';
 import {
-  ALREADY_RUNNING,
   PostedLastRun,
   PostedRun,
   RunEndNotice,
@@ -513,7 +503,7 @@ type FixedButtons = Partial<Record<FixedButton, FixedButtonEntry>>;
 /** What the latest answer posted for a fixed-name button, which its click and its dropdown's selection are checked against. */
 export type ButtonPost =
   | { state: 'offered'; recipe: string; lines: string[]; variants: string[]; selected: number }
-  | { state: 'disabled'; cause: string }
+  | { state: 'disabled' }
   | { state: 'refused'; cause: string };
 
 /** What the latest answer posted for each fixed-name button of one page, by the button. */
@@ -905,8 +895,8 @@ const runningListeners: (() => void)[] = [];
 
 /**
  * Calls `listener` each time the running missions are posted afresh (`postRunning`), at a run's
- * start and end and at a pause requested or withdrawn, from the page or from Discord, whether or not
- * a window is open; the missions' posts in Discord are redrawn from it. Disposing removes it.
+ * start and end and at a pause requested or withdrawn from the page, whether or not a window is
+ * open; the missions' posts in Discord are redrawn from it. Disposing removes it.
  */
 export function onRunningPosted(listener: () => void): vscode.Disposable {
   runningListeners.push(listener);
@@ -1731,7 +1721,7 @@ function fixedButton(read: RecipeRead, key: FixedButton, remembered: string | un
     };
   }
   if (found.state === 'disabled') {
-    return { entry: { state: 'disabled', cause: found.cause }, post: { state: 'disabled', cause: found.cause } };
+    return { entry: { state: 'disabled', cause: found.cause }, post: { state: 'disabled' } };
   }
   return { post: { state: 'refused', cause: found.cause } };
 }
@@ -2142,34 +2132,24 @@ function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission
 }
 
 /**
- * Starts the entry `listed` of a mission page's recipe list, for the mission at `mission`, in the
+ * Starts the runnable entry `listed` of a mission page's recipe list, for the mission at `mission`, in the
  * project at `root`, on the variant it stands on, as a click on its button does: the task run
  * (`missionTaskRun`), the chain of a variant ending in the task run followed by Auto-assign and the
  * task run (`startPrepareAndExecute`), or the chain of its lines (`startAction`), its path its one
  * value, its terminal standing once the call returns, or a one-line variant's send to Claude Desktop
  * under way. Gives back the words a refusal is told in, the page's own, or undefined once it
- * started, a run holding the mission refusing it as `refuseWhileRunning` tells; an entry drawn with
- * unknown placeholders is refused in the words its row on the page shows.
+ * started, a run holding the mission refusing it as `refuseWhileRunning` tells.
  */
-function runListed(context: vscode.ExtensionContext, root: string, mission: string, listed: PageRecipe): string | undefined {
+function runListed(context: vscode.ExtensionContext, root: string, mission: string, listed: Exclude<PageRecipe, { kind: 'unknown' }>): string | undefined {
   const chosen = selectedChoice(listed).name;
   if (listed.kind === 'taskRun') {
     return missionTaskRun(context, root, mission, listed.name, chosen);
-  }
-  if (listed.kind === 'unknown') {
-    return unknownPlaceholders(listed.name, listed.placeholders, listed.file);
   }
   if (listed.endsInTaskRun === true) {
     return startPrepareAndExecute(context, root, mission, listed.name, listed.lines, chosen);
   }
   void startAction(context, root, mission, listed.name, listed.lines, { path: mission }, undefined, chosen);
   return undefined;
-}
-
-/** The line a mission page draws in place of the button of the recipe `recipe` whose selected variant holds the unknown placeholders `placeholders`, read from `file`. */
-export function unknownPlaceholders(recipe: string, placeholders: readonly string[], file: string): string {
-  const named = placeholders.map((placeholder) => `<${placeholder}>`).join(', ');
-  return `${recipe}: ${placeholders.length === 1 ? 'unknown placeholder' : 'unknown placeholders'} ${named} in ${file}`;
 }
 
 /** Shows `refusal`, the words a click's run was refused in, in an error notification, and nothing when there is none. */
@@ -2901,23 +2881,6 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
   if (typed === undefined) {
     return;
   }
-  await startOffered(context, button, offer, typed);
-}
-
-/**
- * Starts the variant the mission-starting row or bootstrap offer `button`, offered as `offer`, stands
- * on, with the values `typed`, at the directory a mission-starting run starts in (`startingRoot`),
- * the run belonging to no mission. A New mission or Define mission run started in a terminal while a
- * successful live read stands is noted as a defining run, whose terminal's close ends it
- * (`closeDefiningRun`), so the full re-reads kept while it is open open the window of the mission it
- * defined. Resolves to whether a run started.
- */
-async function startOffered(
-  context: vscode.ExtensionContext,
-  button: MissionButton,
-  offer: Extract<StartingOffer, { state: 'offered' }>,
-  typed: Readonly<Record<string, string>>,
-): Promise<boolean> {
   const variant = offer.variants[offer.selected];
   const root = await startingRoot();
   const defining: DefiningRun | undefined =
@@ -2926,7 +2889,6 @@ async function startOffered(
   if (defining !== undefined && started) {
     definingRuns.add(defining);
   }
-  return started;
 }
 
 /**
@@ -2988,352 +2950,6 @@ export async function rememberProjectVariant(context: vscode.ExtensionContext, p
   await context.workspaceState.update(PROJECT_SELECTIONS_KEY, { ...stored, [post.recipe]: variant });
   startingChanged();
   return true;
-}
-
-/**
- * An action a caller holding no window starts, as a click on a mission page, the side-bar view's
- * rows, or a finished mission's window starts it, each naming what the click's page message names
- * and carrying the values the click would have asked for already typed, by placeholder name: a
- * recipe of the mission page's list, by its name; a question card's Discuss or Answer, by the
- * question's Short Title, with the optional `note` or the `answer text`; a card's Answer with this
- * alternative, by its Short Title and Alternative Id; New task or Ask in mission context, with the
- * `issue description` or the `question`; Auto-assign; Pause execution, `pause` true, or Cancel
- * pause, false; New mission, Define mission, or the bootstrap offer, with the `goal`, the `goal`
- * and the `scope`, or nothing; and a finished mission's Capture principles, by its path.
- */
-export type PageAction =
-  | { kind: 'recipe'; mission: string; recipe: string }
-  | { kind: 'questionButton'; button: QuestionButton; mission: string; question: string; values: Readonly<Record<string, string>> }
-  | { kind: 'alternativeButton'; mission: string; question: string; alternative: string }
-  | { kind: 'missionAction'; button: MissionAction; mission: string; values: Readonly<Record<string, string>> }
-  | { kind: 'autoAssign'; mission: string }
-  | { kind: 'pause'; mission: string; pause: boolean }
-  | { kind: 'startingRow'; button: MissionButton; values: Readonly<Record<string, string>> }
-  | { kind: 'capturePrinciples'; mission: string };
-
-/** What `startPageAction` gives back: that the action started, or the words it was refused in. */
-export type ActionOutcome = { state: 'started' } | { state: 'refused'; refusal: string };
-
-/** The words an action is refused in while the session's first live read has not settled. */
-export const LIVE_PENDING = 'The live missions have not been read yet.';
-
-/** The words an action is refused in while the session's live read fails, with the cause, as the page's failure state draws them. */
-export function liveUnread(cause: string): string {
-  return `The live missions could not be read. ${cause}`;
-}
-
-/** The words an action of a mission the live read does not list is refused in, the page's own notice. */
-export const NOT_LIVE = 'This mission is no longer live.';
-
-/** The words a recipe the mission's page does not list at its step is refused in. */
-export function recipeNotListed(recipe: string): string {
-  return `${recipe} is not among this mission's actions.`;
-}
-
-/** The words a card's button for a question the mission does not hold open is refused in. */
-export function questionNotOpen(question: string): string {
-  return `${question} is not an open question of this mission.`;
-}
-
-/** The words Answer with this alternative for an alternative the question's card does not draw is refused in. */
-export function alternativeNotOffered(question: string, alternative: string): string {
-  return `${alternative} is not an alternative of ${question}.`;
-}
-
-/** The words an action is refused in when a value it runs with is missing or blank, a blank one being what the page's input box and panel refuse. */
-export function valueNotTyped(name: string): string {
-  return `No ${name} was typed, so nothing was started.`;
-}
-
-/** The cause Pause execution or Cancel pause is refused for while the mission's held run is none or not a task run. */
-export const NO_TASK_RUN = 'no task run of it is going.';
-
-/**
- * The values `names` from `values`, as the page's boxes and panels give them (`askValues`): an
- * optional one trimmed and empty when not given, every other as typed; or the words refusing a
- * required one missing or holding nothing but blanks.
- */
-function typedOf(names: readonly string[], values: Readonly<Record<string, string>>): Record<string, string> | string {
-  const typed: Record<string, string> = {};
-  for (const name of names) {
-    const value = values[name];
-    if (OPTIONAL_PLACEHOLDERS.includes(name)) {
-      typed[name] = typeof value === 'string' ? value.trim() : '';
-    } else if (typeof value !== 'string' || value.trim() === '') {
-      return valueNotTyped(name);
-    } else {
-      typed[name] = value;
-    }
-  }
-  return typed;
-}
-
-/**
- * What a fixed-name button resolved as `post`, as `fixedButton` gives it, runs: the recipe, the
- * variant it stands on, and that variant's lines; or the words a click on it is refused in, the
- * cause the button is drawn disabled for or the one its click tells.
- */
-function resolvedRun(post: ButtonPost): PostedButtonRun | string {
-  if (post.state === 'offered') {
-    return { name: post.recipe, variant: post.variants[post.selected], lines: [...post.lines] };
-  }
-  return post.cause;
-}
-
-/**
- * Starts the action `action` for a caller holding no window, Discord's bridge, so that every
- * action reaches a run through the one path the page's clicks take, never a second runner. The
- * action is resolved afresh, as the page drawn now would draw it: the session's live read as it
- * stands, the recipes and the assignments' settings read again (`rereadSettings`), the mission's
- * recipe list chosen for the step its diagram fills (`missionRecipes`), and each button on the
- * variant remembered for it, per mission and recipe, per mission, question, and alternative, or once
- * per project for the mission-starting rows, the bootstrap offer, and Capture principles, else the
- * recipe's default, a variant on a disabled harness left out. It starts through the click's own
- * start, `startAction`, `startChainThen` (`startPrepareAndExecute`), `startAssignRun`
- * (`startMissionAutoAssign`), `startTaskRun` (`missionTaskRun`), or `setPause`, which first closes
- * the mission's waiting terminal as a new run from the page does, and its typed values reach the
- * run as a click's do, only as session variables. Nothing is asked for in VS Code's input UI and no
- * click is checked against what a window was posted. Resolves to `started` once the run started,
- * the pause was requested or withdrawn, or a one-line variant was sent to Claude Desktop, as its
- * click sends it; otherwise to the words it was refused in, the page's own wherever the page tells
- * a refusal (`ALREADY_RUNNING`, `taskRunNotStarted`, `chainNotStarted`, `autoAssignNotStarted`,
- * `pauseNotChanged`, a button's cause, the no-longer-live notice), and shown to no one here: a
- * mission the live read does not list, a run of the mission already going, a recipe or question the
- * page does not draw, a button with no variant to run, and a required value missing or blank among
- * them. What a started run tells later, a send to Claude Desktop that failed or a chain's later step
- * that could not start, is told at the machine as for a click. A caller with refusals of its own
- * hands `guard`, weighed after every refusal of the page's own, on the lines of the variant
- * selected, so a run of the mission already going is refused in the page's words first.
- */
-export async function startPageAction(context: vscode.ExtensionContext, action: PageAction, guard?: LineGuard): Promise<ActionOutcome> {
-  const refusal = await windowlessRefusal(context, action, guard ?? (() => undefined));
-  return refusal === undefined ? { state: 'started' } : { state: 'refused', refusal };
-}
-
-/**
- * A refusal of the caller's own, weighed once every refusal of the page's own has passed and just
- * before the run starts: handed the lines of the variant selected, as written, it gives the words
- * the action is refused in, or undefined to let it start. An action running no variant's lines,
- * the task run, Auto-assign, and a pause, is never handed to it.
- */
-export type LineGuard = (lines: readonly string[]) => string | undefined;
-
-/** Starts the action `action` as `startPageAction` does, resolving to the words it was refused in, or undefined once it started. */
-async function windowlessRefusal(context: vscode.ExtensionContext, action: PageAction, guard: LineGuard): Promise<string | undefined> {
-  if (action.kind === 'startingRow') {
-    const offer = readStartingOffers(context)[action.button];
-    if (offer.state !== 'offered') {
-      return offer.cause;
-    }
-    const typed = typedOf(MISSION_BUTTONS[action.button].typed, action.values);
-    if (typeof typed === 'string') {
-      return typed;
-    }
-    const guarded = guard(offer.variants[offer.selected].lines);
-    if (guarded !== undefined) {
-      return guarded;
-    }
-    await startOffered(context, action.button, offer, typed);
-    return undefined;
-  }
-  if (current === undefined) {
-    return failure === undefined ? LIVE_PENDING : liveUnread(failure);
-  }
-  if (action.kind === 'capturePrinciples') {
-    if (runningMissions().includes(action.mission)) {
-      return ALREADY_RUNNING;
-    }
-    const run = resolvedRun(captureButton(context).post);
-    if (typeof run === 'string') {
-      return run;
-    }
-    const guarded = guard(run.lines);
-    if (guarded !== undefined) {
-      return guarded;
-    }
-    await startAction(context, current.root, action.mission, run.name, run.lines, { path: action.mission }, undefined, run.variant);
-    return undefined;
-  }
-  const mission = current.live.find((each) => each.path === action.mission);
-  if (mission === undefined) {
-    return NOT_LIVE;
-  }
-  if (action.kind === 'pause') {
-    return changePause(mission.path, action.pause);
-  }
-  if (runningMissions().includes(mission.path)) {
-    return ALREADY_RUNNING;
-  }
-  rereadSettings(context);
-  const shown = current;
-  const root = shown.root;
-  const documents = shown.documents.get(mission.path) as MissionDocuments;
-  const remembered = missionSelections(liveSelections(context, shown.live, shown.recipes), mission.path);
-  /** The Alternative Ids of the open question `question` its card draws, none when the mission holds no such question open. */
-  const alternativesOf = (question: string): Set<string> | undefined => {
-    const found = documents.questions.state === 'read' ? documents.questions.questions.find((each) => each.id === question) : undefined;
-    return found === undefined ? undefined : new Set(found.alternatives.map((each) => each.id));
-  };
-  switch (action.kind) {
-    case 'recipe': {
-      const workflow = drawnWorkflow(shown, mission.path);
-      const recipes = missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, workflow.firstRunMade === true, remembered);
-      if (recipes.state === 'failed') {
-        return `The actions could not be read: ${recipes.cause}`;
-      }
-      const listed = recipes.recipes.find((entry) => entry.name === action.recipe);
-      if (listed === undefined) {
-        return recipeNotListed(action.recipe);
-      }
-      const guarded = listed.kind === 'runnable' ? guard(listed.lines) : undefined;
-      return guarded ?? runListed(context, root, mission.path, listed);
-    }
-    case 'questionButton': {
-      if (alternativesOf(action.question) === undefined) {
-        return questionNotOpen(action.question);
-      }
-      const run = resolvedRun(fixedButton(shown.recipes, action.button, remembered.get(BUTTON_RECIPES[action.button])).post);
-      if (typeof run === 'string') {
-        return run;
-      }
-      const typed = typedOf(QUESTION_BUTTONS[action.button].typed, action.values);
-      if (typeof typed === 'string') {
-        return typed;
-      }
-      const guarded = guard(run.lines);
-      if (guarded !== undefined) {
-        return guarded;
-      }
-      await startAction(context, root, mission.path, run.name, run.lines, { path: mission.path, 'Short Title': action.question, ...typed }, undefined, run.variant);
-      return undefined;
-    }
-    case 'alternativeButton': {
-      const alternatives = alternativesOf(action.question);
-      if (alternatives === undefined) {
-        return questionNotOpen(action.question);
-      }
-      if (!alternatives.has(action.alternative)) {
-        return alternativeNotOffered(action.question, action.alternative);
-      }
-      const chosen = alternativeSelection(liveAlternativeSelections(context, shown.recipes), mission.path, action.question, action.alternative);
-      const run = resolvedRun(fixedButton(shown.recipes, 'answerWithAlternative', chosen).post);
-      if (typeof run === 'string') {
-        return run;
-      }
-      const guarded = guard(run.lines);
-      if (guarded !== undefined) {
-        return guarded;
-      }
-      const values = { path: mission.path, 'Short Title': action.question, 'Alternative Id': action.alternative };
-      await startAction(context, root, mission.path, run.name, run.lines, values, undefined, run.variant);
-      return undefined;
-    }
-    case 'missionAction': {
-      const run = resolvedRun(fixedButton(shown.recipes, action.button, remembered.get(BUTTON_RECIPES[action.button])).post);
-      if (typeof run === 'string') {
-        return run;
-      }
-      const typed = typedOf(MISSION_ACTIONS[action.button].typed, action.values);
-      if (typeof typed === 'string') {
-        return typed;
-      }
-      const guarded = guard(run.lines);
-      if (guarded !== undefined) {
-        return guarded;
-      }
-      await startAction(context, root, mission.path, run.name, run.lines, { path: mission.path, ...typed }, undefined, run.variant);
-      return undefined;
-    }
-    case 'autoAssign':
-      return missionAutoAssign(context, root, mission.path);
-  }
-}
-
-/** One recipe button of a mission's page as its status message in Discord draws it: the recipe, its variant selected, how many variants it offers, and whether the page marks it primary. */
-export interface StatusRecipe {
-  name: string;
-  variant: string;
-  variants: number;
-  primary: boolean;
-}
-
-/**
- * One of the mission-wide actions taking a typed value, New task or Ask in mission context, as its
- * mission's status message in Discord draws it: the variant its dropdown on the page stands on and
- * how many it offers, no variant where the page draws the button disabled or cannot read its recipe.
- */
-export interface StatusMissionAction {
-  button: MissionAction;
-  variant?: string;
-  variants: number;
-}
-
-/**
- * What a mission's status message in Discord draws of its page's actions: the recipe buttons the
- * page lists for the step its diagram fills, in the page's order, each on the variant selected for
- * it, an entry the page draws as a line of unknown placeholders left out; New task and Ask in
- * mission context, in the page's order, each on the variant selected for it; and, while a task run
- * of the mission goes, its pause button, `pause` true for Pause execution and false for Cancel
- * pause, as the page reads it, left out otherwise. Auto-assign, New task, and Ask in mission
- * context are drawn whatever holds, a click refused as the page's button is drawn disabled.
- */
-export interface StatusActions {
-  recipes: StatusRecipe[];
-  missionActions: StatusMissionAction[];
-  pause?: boolean;
-}
-
-/** The mission-wide actions taking a typed value, in the order a mission page's Actions list draws them. */
-const STATUS_MISSION_ACTIONS: readonly MissionAction[] = ['discussTask', 'askMission'];
-
-/**
- * What the status message of the mission at `mission` draws of its page's actions, from the
- * session's live read as it stands, the recipes and selections as the page drawn now would show
- * them; undefined while the read lists no such mission. Nothing is read from disk.
- */
-export function statusActions(context: vscode.ExtensionContext, mission: string): StatusActions | undefined {
-  if (current === undefined || !current.live.some((each) => each.path === mission)) {
-    return undefined;
-  }
-  const shown = current;
-  const documents = shown.documents.get(mission) as MissionDocuments;
-  const workflow = drawnWorkflow(shown, mission);
-  const remembered = missionSelections(liveSelections(context, shown.live, shown.recipes), mission);
-  const listed = missionRecipes(shown.recipes, workflow.step, documents.facts.questionsEmpty === false, workflow.firstRunMade === true, remembered);
-  const recipes =
-    listed.state === 'read'
-      ? listed.recipes
-          .filter((entry) => entry.kind !== 'unknown')
-          .map((entry) => ({ name: entry.name, variant: selectedChoice(entry).name, variants: entry.variants.length, primary: entry.primary === true }))
-      : [];
-  const missionActions = STATUS_MISSION_ACTIONS.map((button): StatusMissionAction => {
-    const post = fixedButton(shown.recipes, button, remembered.get(BUTTON_RECIPES[button])).post;
-    return post.state === 'offered' ? { button, variant: post.variants[post.selected], variants: post.variants.length } : { button, variants: 0 };
-  });
-  const taskRun = taskRunMissions().includes(mission);
-  return { recipes, missionActions, ...(taskRun ? { pause: !pausingMissions().includes(mission) } : {}) };
-}
-
-/**
- * Asks for a pause of the task run the mission at `mission` holds, `pause` true, or withdraws it,
- * false (`setPause`), posting every open window the running missions afresh, as the page's Pause
- * execution and Cancel pause do; undefined once done, and otherwise the words `pauseNotChanged`
- * gives: for a mission whose held run is none or not a task run, and for a file that cannot be
- * written or removed, with the cause.
- */
-function changePause(mission: string, pause: boolean): string | undefined {
-  let changed: boolean;
-  try {
-    changed = setPause(mission, pause);
-  } catch (error) {
-    postRunning();
-    return pauseNotChanged(mission, pause, error instanceof Error ? error.message : String(error));
-  }
-  if (!changed) {
-    return pauseNotChanged(mission, pause, NO_TASK_RUN);
-  }
-  postRunning();
-  return undefined;
 }
 
 /** `value` escaped for a double-quoted HTML attribute. */

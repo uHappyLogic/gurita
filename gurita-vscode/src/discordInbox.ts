@@ -50,9 +50,8 @@
 // (`discordLayout.ts`), so no two post one wait twice.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import { type LaidButton, buttonRows } from './discordButtons';
 import { CUT_MARK } from './discordGoal';
-import { type RequestButton, buttonKey } from './discordInteractions';
+import { type DrawnButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown } from './discordMarkdown';
 import { type PostRefusal, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
@@ -74,6 +73,10 @@ export const SESSION_ENDED_ON_WORDS = 'Its session ended on:';
 /** The name each harness a task runs under is shown by, as the page's assignment line shows it. */
 export const HARNESS_NAMES: Readonly<Record<string, string>> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
 
+/** Discord's component types a message's button uses, the row and the button in it, and the button's secondary style. */
+const COMPONENT = { row: 1, button: 2 } as const;
+const SECONDARY_STYLE = 2;
+
 /** The label of the button ending a reopened task's session from Discord. */
 export const END_SESSION_LABEL = 'End session';
 
@@ -90,7 +93,7 @@ export function endSessionKey(run: Pick<ReportedRun, 'mission' | 'started'>, ses
   if (session.task === undefined) {
     return undefined;
   }
-  return buttonKey({ kind: 'endSession', mission: run.mission, started: run.started, task: session.task }, null);
+  return buttonKey({ mission: run.mission, started: run.started, task: session.task });
 }
 
 /**
@@ -102,7 +105,7 @@ export function endSessionKey(run: Pick<ReportedRun, 'mission' | 'started'>, ses
 export function endSessionButtons(
   sessions: readonly { run: Pick<ReportedRun, 'mission' | 'started'>; session: Pick<ReportedSession, 'task'> }[],
   request: (mission: string, started: number, task: string) => string | undefined,
-): RequestButton[] {
+): DrawnButton[] {
   return sessions.flatMap(({ run, session }) => {
     const key = endSessionKey(run, session);
     const task = session.task;
@@ -120,8 +123,8 @@ export interface InboxWait {
   text: string;
   /** The line the run ended on, as the runner reports it, with the words opening it; left out where it reports none. */
   endedOn?: { words: string; line: string };
-  /** The one button its message carries, **End session** on a task reopened on Claude Code. */
-  button?: LaidButton;
+  /** The key of **End session**, the one button its message carries, on a task reopened on Claude Code alone. */
+  endSession?: string;
 }
 
 /** The wait of the task the going run of `mission`, named `named`, handed to a person, undefined while its message is held back for its session's id. */
@@ -137,7 +140,7 @@ function handedWait(mission: string, named: string, { handed, sessions }: RunFac
     key: `task ${handed.started} ${handed.title}`,
     text: `${named}: the task **${escapeMarkdown(handed.title)}** was handed to you. ${way}`,
     ...(handed.endedOn === undefined ? {} : { endedOn: { words: SESSION_ENDED_ON_WORDS, line: handed.endedOn } }),
-    ...(key === undefined ? {} : { button: { key, label: END_SESSION_LABEL } }),
+    ...(key === undefined ? {} : { endSession: key }),
   };
 }
 
@@ -166,6 +169,11 @@ export function inboxWait(mission: { path: string; title: string }, input: Pick<
     };
   }
   return undefined;
+}
+
+/** **End session**, carrying the key `key`, as the one row of Discord's components a message holds it in. */
+function endSessionRow(key: string): Record<string, unknown> {
+  return { type: COMPONENT.row, components: [{ type: COMPONENT.button, style: SECONDARY_STYLE, label: END_SESSION_LABEL, custom_id: key }] };
 }
 
 function lengthOf(text: string): number {
@@ -256,7 +264,7 @@ class Pass {
     return {
       content,
       allowed_mentions: { parse: [], ...(users.length === 0 ? {} : { users: [...users] }) },
-      ...(wait.button === undefined ? {} : { components: buttonRows([wait.button]) }),
+      ...(wait.endSession === undefined ? {} : { components: [endSessionRow(wait.endSession)] }),
     };
   }
 

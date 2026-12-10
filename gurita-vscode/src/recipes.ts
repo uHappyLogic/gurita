@@ -376,7 +376,7 @@ export function stageRecipes<T extends { stage?: WorkflowStep }>(
 }
 
 /** Whether a line is interactive: it ends in the `# interactive` mark, left open in its terminal once its turn ends. */
-export function isInteractive(line: string): boolean {
+function isInteractive(line: string): boolean {
   return INTERACTIVE_MARK.test(line);
 }
 

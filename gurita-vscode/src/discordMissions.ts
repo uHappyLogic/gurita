@@ -60,7 +60,7 @@ import { MissionRuns, readDoneText } from './discordRunFacts';
 import { restFor } from './discordSettings';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
-import { onRunningPosted, onSessionRead, sessionRead, sessionRoot, startPageAction } from './pane';
+import { onRunningPosted, onSessionRead, sessionRead, sessionRoot } from './pane';
 import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
 import { DISCORD_SECTION, openSettings } from './settingsWindow';
 
@@ -268,7 +268,6 @@ export async function takeInteraction(context: vscode.ExtensionContext, data: un
     rest: restFor(token),
     actingUsers: storedBridgeState(context.workspaceState).actingUsers,
     buttons: drawnButtons,
-    start: (action) => startPageAction(context, action),
     redraw: () => void keepMissionsNow(context),
   });
 }

@@ -68,7 +68,7 @@ Committed build output: one tree per host (`hosts/claude/`, `hosts/antigravity/`
 
 #### Purpose
 
-The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript project built by `tsc`, no bundler, into a VSIX apart from the host build and `VERSION`, with its own version in `package.json` and release notes in `CHANGELOG.md`. `runner.py` runs a recipe's chain, the task run, and auto-assign, tested by `runner_tests/`, which both pytest runs collect. The optional Discord bridge (`src/discord*.ts`), set up per project in Settings, reports missions and runs into Discord and takes the page's actions back from listed users. The `README.md` name is taken by the VSIX's listing README, linking `USAGE.md`, the full reference, and `BUILDING.md`, the build, both kept out of the VSIX by `.vscodeignore`, which would package any other root file.
+The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript project built by `tsc`, no bundler, into a VSIX apart from the host build and `VERSION`, with its own version in `package.json` and release notes in `CHANGELOG.md`. `runner.py` runs a recipe's chain, the task run, and auto-assign, tested by `runner_tests/`, which both pytest runs collect. The optional Discord bridge (`src/discord*.ts`), set up per project in Settings, reports missions and runs into Discord and takes only **End session** back from listed users. The `README.md` name is taken by the VSIX's listing README, linking `USAGE.md`, the full reference, and `BUILDING.md`, the build, both kept out of the VSIX by `.vscodeignore`, which would package any other root file.
 
 #### Rules
 

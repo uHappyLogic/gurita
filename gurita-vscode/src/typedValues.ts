@@ -3,8 +3,7 @@
 // value, and the mission-starting rows with the bootstrap offer, each naming in order the
 // placeholders its click asks for, and one prompt per typed value. The mission page asks for them
 // in VS Code's own input UI (`askValues` in `pane.ts`), a long value in the input panel and every
-// other in an input box, and Discord's bridge in a modal (`discordModals.ts`), so both surfaces ask
-// the same values in the same words.
+// other in an input box.
 
 import type { StartingButton } from './startingRows';
 

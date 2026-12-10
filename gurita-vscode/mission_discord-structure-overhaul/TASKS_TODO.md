@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Remove The Actions Started From Discord
-
-The status message's and the cards' action buttons, the modals for typed values, Capture principles, and the action and `shows` kinds of click are deleted with `discordActions.ts`, `discordModals.ts`, and their tests, as is whatever `src/pane.ts` offers for the bridge alone to start a page's action, leaving End session on a handed-over task the one click `discordInteractions.ts` takes. It is needed because every action taken from Discord but that one is removed with its code and tests. It is verified by `npm test` passing with the mission page's own actions unchanged, and by the root `CLAUDE.md` description of the bridge no longer saying it takes the page's actions back.
-
----
-
 ## Ask The Bot For Five Permissions
 
 `BOT_PERMISSIONS` drops Pin Messages, Create Public Threads, and Attach Files, so the authorization link, the setup's permission step, and the Check ask for View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels alone, the one list serving all three places and neither Manage Roles nor Manage Threads ever asked for. It is needed because the new layout pins nothing and starts no thread from a message, while reopening an archived post requires Send Messages in Threads. It is verified by the settings, setup, and check tests expecting five permissions and five permission rows.

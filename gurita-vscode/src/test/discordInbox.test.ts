@@ -510,7 +510,6 @@ test("a listed user's click on End session requests the end of the task's sessio
         rest: discord.rest,
         actingUsers: USERS,
         buttons: () => endSessionButtons(open, (...asked) => void requested.push(asked)),
-        start: () => assert.fail('End session starts no action'),
         redraw: () => undefined,
       },
     );
@@ -520,7 +519,7 @@ test("a listed user's click on End session requests the end of the task's sessio
   };
   assert.deepStrictEqual(await click('400000000000000009'), ['unlisted', NOT_LISTED]);
   assert.deepStrictEqual(requested, []);
-  assert.deepStrictEqual(await click(USERS[1]), ['started', END_SESSION_MADE]);
+  assert.deepStrictEqual(await click(USERS[1]), ['requested', END_SESSION_MADE]);
   assert.deepStrictEqual(requested, [[BETA.path, STARTED, TASK]]);
   open = [];
   assert.deepStrictEqual(await click(USERS[0]), ['stale', STALE]);

@@ -15,10 +15,8 @@ import { antigravityEntries, antigravityJoin, antigravityPrintsDirectory, codexE
 import { parseShippedRecipes } from '../recipes';
 import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
-import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY, rememberAlternativeSelection } from '../selections';
-import { type DrawnButton, STALE, answerInteraction, refusedAnswer, startedAnswer } from '../discordInteractions';
+import { STALE, buttonKey } from '../discordInteractions';
 import { END_SESSION_MADE } from '../discordInbox';
-import { restFor } from '../discordSettings';
 import { BRIDGE_KEY, setActingUsers, setServerId, rememberIds, storeToken, storedBridgeState } from '../discordStore';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
@@ -427,9 +425,6 @@ const pane = require('../pane') as typeof import('../pane');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const runs = require('../runs') as typeof import('../runs');
 const discordMissions = require('../discordMissions') as typeof import('../discordMissions');
-// Loaded under the stub, as it loads `desktop.js`, whose Claude Desktop opener the tests record.
-const { ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL, CANCEL_PAUSE_LABEL, DESKTOP_REFUSAL, NEW_TASK_LABEL, PAUSE_LABEL, allButtons, discordRefusal, interactiveRefusal, statusButtons } =
-  require('../discordActions') as typeof import('../discordActions');
 Module._load = load;
 
 /** The project's `workspaceState` as the stub's editor keeps it, by key. */
@@ -5925,31 +5920,23 @@ test("every open mission window is posted each change of the Discord bridge's st
   }
 });
 
-/** The live missions of the window-free test, no earlier test holding a run for any of them: open questions, remaining tasks, and tasks to derive. */
-const FREE_QUESTIONS = 'pkg/mission_windowless_questions/';
-const FREE_TASKS = 'pkg/mission_windowless_tasks/';
-const FREE_DERIVE = 'pkg/mission_windowless_derive/';
-/** The finished mission the window-free test runs Capture principles for, listed by no live read. */
-const FREE_FINISHED = 'pkg/mission_windowless_finished/';
-/** The live missions of the window-free refusal test, as above, and one whose task list does not read. */
+/** The live missions of the refusal test, no earlier test holding a run for any of them: open questions, remaining tasks, and a task list that does not read. */
 const REFUSED_QUESTIONS = 'pkg/mission_refused_questions/';
 const REFUSED_TASKS = 'pkg/mission_refused_tasks/';
 const REFUSED_UNREAD = 'pkg/mission_refused_unread/';
 
 /**
- * A fresh project for the window-free tests: `questions` holding the open question of the
- * button-selection test, `tasks` reviewed and holding the Auto-assign tests' remaining tasks,
- * `derive`, when given, reviewed with no question and no task, and `unread`, when given, a task list
- * holding a merge-conflict marker; the Auto-assign tests' guideline committed in the project root.
+ * A fresh project for the tests below: `questions` holding the open question of the button-selection
+ * test, `tasks` reviewed and holding the Auto-assign tests' remaining tasks, and `unread`, when
+ * given, a task list holding a merge-conflict marker; the Auto-assign tests' guideline committed in
+ * the project root.
  */
-function windowFreeProject(questions: string, tasks: string, derive?: string, unread?: string): string {
-  const root = project(...[questions, tasks, derive, unread].filter((each): each is string => each !== undefined));
+function missionsProject(questions: string, tasks: string, unread?: string): string {
+  const root = project(...[questions, tasks, unread].filter((each): each is string => each !== undefined));
   fs.writeFileSync(path.join(root, questions, 'open_questions.xml'), SELECTION_QUESTIONS);
   git(root, 'add', '.');
   git(root, 'commit', '-q', '-m', 'Open-question: Pane Layout');
-  for (const reviewed of [tasks, derive].filter((each): each is string => each !== undefined)) {
-    git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${reviewed}`);
-  }
+  git(root, 'commit', '-q', '--allow-empty', '-m', `Requirements-review: ${tasks}`);
   writeTasks(root, tasks, AUTO_BRIEFS);
   fs.writeFileSync(path.join(root, 'task_assignment_guideline.md'), AUTO_GUIDELINE);
   git(root, 'add', '.');
@@ -5961,11 +5948,11 @@ function windowFreeProject(questions: string, tasks: string, derive?: string, un
 }
 
 /**
- * Points the stub's editor at the project `root` for the window-free tests: the real shipped recipe
+ * Points the stub's editor at the project `root` for the tests below: the real shipped recipe
  * file, the button-selection test's own file, the bundled assigning prompt, an empty variant store
  * under `home`, the auto-close setting off, and nothing remembered in `workspaceState`.
  */
-function windowFreeSetup(root: string, home: string): void {
+function missionsSetup(root: string, home: string): void {
   const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
   fs.writeFileSync(path.join(files, 'recipes.md'), SELECTION_OWN_TEXT);
   packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
@@ -6003,247 +5990,16 @@ function closeTerminal(terminal: StubTerminal): void {
   }
 }
 
-/**
- * What a run's terminal was started with, as the window-free test compares a click's run with the
- * entry's: a task run's own files left out, and a chain's finished file, made afresh for each run,
- * standing as `FINISHED` once asserted to stand in a directory of its own under the temporary directory.
- */
-function startedWith(terminal: StubTerminal): { name: string; args: string[]; env?: Record<string, string>; cwd?: string } {
-  const args = terminal.args[1] === 'loop' ? withoutPauseFile(terminal.args) : [...terminal.args];
-  const finished = args.indexOf('--finished-file');
-  if (finished >= 0) {
-    assert.ok(path.basename(path.dirname(args[finished + 1])).startsWith('gurita-chain-'), args[finished + 1]);
-    args[finished + 1] = 'FINISHED';
-  }
-  return { name: terminal.name, args, env: terminal.env, cwd: terminal.cwd };
-}
-
-test("a caller holding no window starts every action of a mission's page, the rows that start a mission, the bootstrap, and Capture principles through startPageAction, on the variant a click selects, asking for nothing and opening no window, each run the one the page's click starts, a waiting terminal closed first", async () => {
+test("a click the mission page or the side-bar view refuses starts nothing and is told in an error notification: a run of the mission already going, the task run of a task list that does not read, Auto-assign once its guideline is gone, and a row whose every variant runs on a disabled harness, for the cause it is drawn disabled for", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
   try {
-    const root = windowFreeProject(FREE_QUESTIONS, FREE_TASKS, FREE_DERIVE);
-    windowFreeSetup(root, fakeHome);
-    // What a click would run is remembered: a variant per recipe on the mission, one per alternative, and one per project for New mission.
-    workspaceState.set(SELECTIONS_KEY, { [FREE_QUESTIONS]: { 'discuss-open-question': 'Gemini' } });
-    workspaceState.set(ALTERNATIVE_SELECTIONS_KEY, rememberAlternativeSelection({}, FREE_QUESTIONS, 'Pane Layout', 'drop', 'Sonnet'));
-    workspaceState.set(PROJECT_SELECTIONS_KEY, { 'discuss-mission-goal': 'Opus' });
-    await readListing(FREE_QUESTIONS, FREE_TASKS, FREE_DERIVE);
-    const windows = panels.length;
-    const boxes = inputBoxes.length;
-    notifications.length = 0;
-
-    /** Starts `action` through the entry and returns its outcome and the one terminal it created, asserting it created one. */
-    const start = async (action: import('../pane').PageAction): Promise<StubTerminal> => {
-      const count = created.length;
-      const outcome = await pane.startPageAction(context, action);
-      assert.deepStrictEqual(outcome, { state: 'started' }, `${action.kind} starts`);
-      assert.strictEqual(created.length, count + 1, `${action.kind} creates one terminal`);
-      return created[created.length - 1];
-    };
-    /** What each action started with through the entry, by a name the click's run is compared under. */
-    const free = new Map<string, ReturnType<typeof startedWith>>();
-    const startAndClose = async (name: string, action: import('../pane').PageAction): Promise<StubTerminal> => {
-      const terminal = await start(action);
-      free.set(name, startedWith(terminal));
-      closeTerminal(terminal);
-      return terminal;
-    };
-
-    // A listed recipe, run as a chain on the variant its entry stands on, and ended at its end file, its terminal left waiting.
-    const review = await start({ kind: 'recipe', mission: FREE_QUESTIONS, recipe: 'Review requirements' });
-    free.set('recipe', startedWith(review));
-    assert.strictEqual(review.name, `Gurita: Review requirements (${FREE_QUESTIONS})`);
-    assert.strictEqual(review.cwd, root, 'the run starts at the project root');
-    assert.strictEqual(review.env?.GURITA_PATH, FREE_QUESTIONS);
-    assert.ok(review.endFile !== undefined, 'the run of a mission is handed its end file');
-    fs.writeFileSync(review.endFile, '{"outcome": "finished", "line": null, "total": null, "skill": null}');
-    for (let attempt = 0; attempt < 400 && !runs.waitingMissions().includes(FREE_QUESTIONS); attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    assert.deepStrictEqual(runs.waitingMissions(), [FREE_QUESTIONS], 'the ended run waits for its keypress');
-
-    // A card's Discuss over that waiting terminal closes it first, then runs the variant remembered for it with the note trimmed.
-    const discuss = await start({ kind: 'questionButton', button: 'discussQuestion', mission: FREE_QUESTIONS, question: 'Pane Layout', values: { note: '  Keep it short  ' } });
-    free.set('discussQuestion', startedWith(discuss));
-    assert.strictEqual(review.disposed, 1, 'the waiting terminal is disposed of first');
-    assert.deepStrictEqual(runs.waitingMissions(), [], 'ending the waiting');
-    assert.ok(discuss.args.join(' ').includes('agy -i "/gurita:discuss-open-question --mission ${GURITA_PATH} ${GURITA_SHORT_TITLE}. ${GURITA_NOTE}"'), 'the Gemini variant remembered for the mission runs');
-    assert.strictEqual(discuss.env?.GURITA_SHORT_TITLE, 'Pane Layout');
-    assert.strictEqual(discuss.env?.GURITA_NOTE, 'Keep it short', 'the optional note trimmed, as its box gives it');
-    closeTerminal(discuss);
-
-    const answer = await startAndClose('answerQuestion', { kind: 'questionButton', button: 'answerQuestion', mission: FREE_QUESTIONS, question: 'Pane Layout', values: { 'answer text': 'Keep the split.\n\nIt reads well.' } });
-    assert.strictEqual(answer.env?.GURITA_ANSWER_TEXT, 'Keep the split.\n\nIt reads well.', 'the answer reaches the run exactly as typed, as its session variable');
-    const alternative = await startAndClose('alternativeButton', { kind: 'alternativeButton', mission: FREE_QUESTIONS, question: 'Pane Layout', alternative: 'drop' });
-    assert.ok(alternative.args.join(' ').includes('--model "sonnet" --effort high;'), 'the Sonnet variant remembered for that alternative runs');
-    assert.strictEqual(alternative.env?.GURITA_ALTERNATIVE_ID, 'drop');
-    const issue = await startAndClose('discussTask', { kind: 'missionAction', button: 'discussTask', mission: FREE_QUESTIONS, values: { 'issue description': 'An issue, "quoted"' } });
-    assert.strictEqual(issue.env?.GURITA_ISSUE_DESCRIPTION, 'An issue, "quoted"');
-    const ask = await startAndClose('askMission', { kind: 'missionAction', button: 'askMission', mission: FREE_QUESTIONS, values: { question: 'Why $HOME?' } });
-    assert.strictEqual(ask.env?.GURITA_QUESTION, 'Why $HOME?');
-
-    // The rows that start a mission and the bootstrap, belonging to no mission, on the variant the project remembers.
-    const goal = await startAndClose('discussGoal', { kind: 'startingRow', button: 'discussGoal', values: { goal: 'A goal' } });
-    assert.strictEqual(goal.name, 'Gurita: discuss-mission-goal');
-    assert.ok(goal.args.join(' ').includes('--model "opus" --effort high; # interactive'), 'the Opus variant remembered for the project runs');
-    assert.strictEqual(goal.endFile, undefined, 'a run for no mission is handed no end file');
-    const define = await startAndClose('defineMission', { kind: 'startingRow', button: 'defineMission', values: { goal: 'A goal', scope: 'pkg' } });
-    assert.deepStrictEqual([define.env?.GURITA_GOAL, define.env?.GURITA_SCOPE], ['A goal', 'pkg']);
-    const bootstrap = await startAndClose('bootstrap', { kind: 'startingRow', button: 'bootstrap', values: {} });
-    assert.strictEqual(bootstrap.name, 'Gurita: init-mission-base-workflow');
-
-    // The task run, a pause requested and withdrawn while it goes, and Auto-assign once it closed.
-    const taskRun = await start({ kind: 'recipe', mission: FREE_TASKS, recipe: 'Complete tasks' });
-    free.set('taskRun', startedWith(taskRun));
-    assert.strictEqual(taskRun.args[1], 'loop', 'Complete tasks starts the task run');
-    assert.deepStrictEqual(taskRun.args.flatMap((arg, index) => (arg === '--task' ? [taskRun.args[index + 1]] : [])), Object.keys(AUTO_BRIEFS), 'handed every remaining task');
-    const pauseFile = taskRun.args[taskRun.args.length - 1];
-    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'pause', mission: FREE_TASKS, pause: true }), { state: 'started' });
-    assert.strictEqual(fs.existsSync(pauseFile), true, "the pause writes the run's pause-request file");
-    assert.deepStrictEqual(runs.pausingMissions(), [FREE_TASKS]);
-    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'pause', mission: FREE_TASKS, pause: false }), { state: 'started' });
-    assert.strictEqual(fs.existsSync(pauseFile), false, 'its withdrawal removes it');
-    closeTerminal(taskRun);
-    const assign = await start({ kind: 'autoAssign', mission: FREE_TASKS });
-    assert.strictEqual(assign.args[1], 'assign', "Auto-assign starts the runner's assign");
-    assert.deepStrictEqual(titlesHanded(assign.args), Object.keys(AUTO_BRIEFS));
-    closeTerminal(assign);
-
-    // A chain that ends in the task run, handed its finished file.
-    const prepare = await startAndClose('prepare', { kind: 'recipe', mission: FREE_DERIVE, recipe: 'Derive and complete tasks' });
-    assert.ok(prepare.args.includes('--finished-file'), 'Derive and complete tasks runs as a chain with a finished file');
-
-    // Capture principles for a finished mission, held under its path.
-    const capture = await start({ kind: 'capturePrinciples', mission: FREE_FINISHED });
-    assert.strictEqual(capture.name, `Gurita: capture-mission-principle-updates (${FREE_FINISHED})`);
-    assert.strictEqual(capture.env?.GURITA_PATH, FREE_FINISHED);
-    assert.deepStrictEqual(runs.runningMissions().filter((mission) => mission === FREE_FINISHED), [FREE_FINISHED], 'the run is held under the finished mission');
-    closeTerminal(capture);
-
-    assert.strictEqual(panels.length, windows, 'no window, and no input panel, was opened');
-    assert.strictEqual(inputBoxes.length, boxes, 'no input box was shown');
-    assert.deepStrictEqual(notifications, [], 'and nothing was told at the machine');
-    for (const mission of [FREE_QUESTIONS, FREE_TASKS, FREE_DERIVE]) {
-      assert.ok(!pane.openMissionWindows().includes(mission), `no window of ${mission} is open`);
-    }
-
-    // Each run is the one the page's click starts, its values typed into VS Code's own input UI.
-    const clicked = async (name: string, click: () => void, values: string[] = []): Promise<void> => {
-      const count = created.length;
-      typedValues.length = 0;
-      typedValues.push(...values);
-      click();
-      for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      typedValues.length = 0;
-      assert.strictEqual(created.length, count + 1, `the click of ${name} starts one run`);
-      const terminal = created[created.length - 1];
-      assert.deepStrictEqual(startedWith(terminal), free.get(name), `the click of ${name} starts what the entry started`);
-      closeTerminal(terminal);
-    };
-    await pageAfter({ type: 'refresh' }, FREE_QUESTIONS);
-    await clicked('recipe', () => send({ type: 'runRecipe', mission: FREE_QUESTIONS, recipe: 'Review requirements', variant: 'default' }));
-    await clicked('discussQuestion', () => send({ type: 'questionButton', button: 'discussQuestion', mission: FREE_QUESTIONS, question: 'Pane Layout', variant: 'Gemini' }), ['  Keep it short  ']);
-    await clicked('answerQuestion', () => send({ type: 'questionButton', button: 'answerQuestion', mission: FREE_QUESTIONS, question: 'Pane Layout', variant: 'default' }), ['Keep the split.\n\nIt reads well.']);
-    await clicked('alternativeButton', () => send({ type: 'alternativeButton', mission: FREE_QUESTIONS, question: 'Pane Layout', alternative: 'drop', variant: 'Sonnet' }));
-    await clicked('discussTask', () => send({ type: 'taskButton', mission: FREE_QUESTIONS, variant: 'default' }), ['An issue, "quoted"']);
-    await clicked('askMission', () => send({ type: 'askButton', mission: FREE_QUESTIONS, variant: 'default' }), ['Why $HOME?']);
-    pane.startingOffers(context);
-    await clicked('discussGoal', () => void pane.runStartingRow(context, 'discussGoal'), ['A goal']);
-    await clicked('defineMission', () => void pane.runStartingRow(context, 'defineMission'), ['A goal', 'pkg']);
-    await clicked('bootstrap', () => void pane.runStartingRow(context, 'bootstrap'));
-    await pageAfter({ type: 'refresh' }, FREE_TASKS);
-    await clicked('taskRun', () => send({ type: 'runRecipe', mission: FREE_TASKS, recipe: 'Complete tasks', variant: 'default' }));
-    await pageAfter({ type: 'refresh' }, FREE_DERIVE);
-    await clicked('prepare', () => send({ type: 'runRecipe', mission: FREE_DERIVE, recipe: 'Derive and complete tasks', variant: 'default' }));
-    assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
-  } finally {
-    process.env.HOME = home;
-  }
-});
-
-test("startPageAction refuses, in the page's own words and telling nothing at the machine, an action of a mission not live, while a run of the mission goes, of a recipe, question, or alternative the page does not draw, of a button with no variant to run, with a required value missing or blank, a pause with no task run, Auto-assign with no guideline, and the task run of a task list that does not read", async () => {
-  const home = process.env.HOME;
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
-  process.env.HOME = fakeHome;
-  try {
-    const root = windowFreeProject(REFUSED_QUESTIONS, REFUSED_TASKS, undefined, REFUSED_UNREAD);
-    windowFreeSetup(root, fakeHome);
+    const root = missionsProject(REFUSED_QUESTIONS, REFUSED_TASKS, REFUSED_UNREAD);
+    missionsSetup(root, fakeHome);
     await readListing(REFUSED_QUESTIONS, REFUSED_TASKS, REFUSED_UNREAD);
-    const windows = panels.length;
-    const boxes = inputBoxes.length;
-    notifications.length = 0;
 
-    /** Starts `action` through the entry, asserting it is refused and starts nothing, and returns the refusal's words. */
-    const refused = async (action: import('../pane').PageAction): Promise<string> => {
-      const count = created.length;
-      const outcome = await pane.startPageAction(context, action);
-      assert.strictEqual(outcome.state, 'refused', `${action.kind} is refused`);
-      assert.strictEqual(created.length, count, `${action.kind} starts nothing`);
-      return outcome.state === 'refused' ? outcome.refusal : '';
-    };
-
-    assert.strictEqual(await refused({ kind: 'recipe', mission: 'pkg/mission_nowhere/', recipe: 'Review requirements' }), 'This mission is no longer live.', "the page's notice for a mission the read does not list");
-    assert.strictEqual(pane.NOT_LIVE, 'This mission is no longer live.');
-    assert.strictEqual(await refused({ kind: 'recipe', mission: REFUSED_QUESTIONS, recipe: 'Complete tasks' }), "Complete tasks is not among this mission's actions.", 'a recipe the page does not list at the step');
-    assert.strictEqual(
-      await refused({ kind: 'questionButton', button: 'answerQuestion', mission: REFUSED_QUESTIONS, question: 'Nowhere', values: { 'answer text': 'Yes.' } }),
-      'Nowhere is not an open question of this mission.',
-    );
-    assert.strictEqual(await refused({ kind: 'alternativeButton', mission: REFUSED_QUESTIONS, question: 'Pane Layout', alternative: 'nowhere' }), 'nowhere is not an alternative of Pane Layout.');
-    assert.strictEqual(
-      await refused({ kind: 'questionButton', button: 'answerQuestion', mission: REFUSED_QUESTIONS, question: 'Pane Layout', values: { 'answer text': ' \n\t ' } }),
-      'No answer text was typed, so nothing was started.',
-      'an answer of nothing but blanks, which the input panel refuses',
-    );
-    assert.strictEqual(await refused({ kind: 'missionAction', button: 'askMission', mission: REFUSED_QUESTIONS, values: {} }), 'No question was typed, so nothing was started.');
-    assert.strictEqual(await refused({ kind: 'startingRow', button: 'defineMission', values: { goal: 'A goal' } }), 'No scope was typed, so nothing was started.');
-    assert.strictEqual(
-      await refused({ kind: 'pause', mission: REFUSED_TASKS, pause: true }),
-      `The pause of the task run of ${REFUSED_TASKS} could not be requested: no task run of it is going.`,
-    );
-    assert.strictEqual(
-      await refused({ kind: 'pause', mission: REFUSED_TASKS, pause: false }),
-      `The pause of the task run of ${REFUSED_TASKS} could not be withdrawn: no task run of it is going.`,
-    );
-    const unread = await refused({ kind: 'recipe', mission: REFUSED_UNREAD, recipe: 'Complete tasks' });
-    assert.strictEqual(unread, pane.taskRunNotStarted(REFUSED_UNREAD, 'its task list could not be read.'));
-
-    // A button and a row whose every variant runs on a disabled harness are refused for the cause they are drawn disabled for.
-    const store = path.join(fakeHome, '.gurita', 'variants.json');
-    fs.writeFileSync(store, JSON.stringify({ harnesses: { claude: { enabled: false } } }));
-    const disabledTask = await refused({ kind: 'missionAction', button: 'discussTask', mission: REFUSED_QUESTIONS, values: { 'issue description': 'An issue' } });
-    const disabledGoal = await refused({ kind: 'startingRow', button: 'defineMission', values: { goal: 'A goal', scope: '.' } });
-    fs.writeFileSync(store, JSON.stringify({}));
-
-    // Auto-assign with the guideline gone since the page drew its button.
-    fs.renameSync(path.join(root, 'task_assignment_guideline.md'), path.join(fakeHome, 'guideline.md'));
-    const noGuideline = await refused({ kind: 'autoAssign', mission: REFUSED_TASKS });
-    assert.strictEqual(noGuideline, pane.autoAssignNotStarted(REFUSED_TASKS, 'no task_assignment_guideline.md stands in the project root.'));
-    fs.renameSync(path.join(fakeHome, 'guideline.md'), path.join(root, 'task_assignment_guideline.md'));
-
-    // While a run of the mission goes, every action of it is refused as the page's click is, its terminal not revealed.
-    const going = created.length;
-    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements' }), { state: 'started' });
-    const run = created[going];
-    const shows = run.shows.length;
-    for (const action of [
-      { kind: 'recipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements' },
-      { kind: 'questionButton', button: 'discussQuestion', mission: REFUSED_QUESTIONS, question: 'Pane Layout', values: {} },
-      { kind: 'alternativeButton', mission: REFUSED_QUESTIONS, question: 'Pane Layout', alternative: 'keep' },
-      { kind: 'missionAction', button: 'askMission', mission: REFUSED_QUESTIONS, values: { question: 'Why?' } },
-    ] as import('../pane').PageAction[]) {
-      assert.strictEqual(await refused(action), runs.ALREADY_RUNNING, `${action.kind} is refused while the run goes`);
-    }
-    assert.strictEqual(run.shows.length, shows, "the refusal does not bring the run's terminal forward");
-    assert.deepStrictEqual(notifications, [], 'no refusal is told at the machine');
-    assert.strictEqual(panels.length, windows, 'no window, and no input panel, was opened');
-    assert.strictEqual(inputBoxes.length, boxes, 'no input box was shown');
-
-    // Each refusal the page tells is told by its click in the same words, and each disabled cause drawn in them.
+    /** What `click` is told in, starting nothing. */
     const told = async (click: () => void): Promise<string[]> => {
       notifications.length = 0;
       const count = created.length;
@@ -6254,268 +6010,52 @@ test("startPageAction refuses, in the page's own words and telling nothing at th
       assert.strictEqual(created.length, count, 'the click starts nothing');
       return [...notifications];
     };
+
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
     fs.writeFileSync(store, JSON.stringify({ harnesses: { claude: { enabled: false } } }));
     const at = openWindow(REFUSED_QUESTIONS).posts.length;
     send({ type: 'refresh' });
     const drawn = postedButtons(await windowPosted(REFUSED_QUESTIONS, 'page', at));
-    assert.deepStrictEqual(drawn.discussTask, { state: 'disabled', cause: disabledTask }, 'the page draws the button disabled for the same cause');
+    assert.strictEqual(drawn.discussTask.state, 'disabled', 'the page draws the button disabled');
     const goalRow = pane.startingOffers(context).defineMission;
     assert.ok(goalRow.state === 'disabled');
-    assert.strictEqual(disabledGoal, goalRow.cause, 'the side-bar row is drawn disabled for the same cause');
-    assert.deepStrictEqual(await told(() => void pane.runStartingRow(context, 'defineMission')), [disabledGoal], "and the row's click tells it");
+    assert.deepStrictEqual(await told(() => void pane.runStartingRow(context, 'defineMission')), [goalRow.cause], "the row's click tells the cause it is drawn disabled for");
     fs.writeFileSync(store, JSON.stringify({}));
+
     await pageAfter({ type: 'refresh' }, REFUSED_QUESTIONS);
-    assert.deepStrictEqual(await told(() => send({ type: 'runRecipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements', variant: 'default' })), [runs.ALREADY_RUNNING]);
+    const review = { type: 'runRecipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements', variant: 'default' };
+    const going = created.length;
+    send(review);
+    for (let attempt = 0; attempt < 100 && created.length === going; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const run = created[going];
+    assert.ok(run !== undefined, 'the first click starts the run');
+    assert.deepStrictEqual(await told(() => send(review)), [runs.ALREADY_RUNNING]);
     closeTerminal(run);
+
     await pageAfter({ type: 'refresh' }, REFUSED_UNREAD);
-    assert.deepStrictEqual(await told(() => send({ type: 'runRecipe', mission: REFUSED_UNREAD, recipe: 'Complete tasks', variant: 'default' })), [unread]);
+    assert.deepStrictEqual(await told(() => send({ type: 'runRecipe', mission: REFUSED_UNREAD, recipe: 'Complete tasks', variant: 'default' })), [
+      pane.taskRunNotStarted(REFUSED_UNREAD, 'its task list could not be read.'),
+    ]);
+
     const page = await pageAfter({ type: 'refresh' }, REFUSED_TASKS);
     assert.deepStrictEqual(page.autoAssign, { guideline: true }, 'the page draws Auto-assign enabled while the guideline stands');
     fs.renameSync(path.join(root, 'task_assignment_guideline.md'), path.join(fakeHome, 'guideline.md'));
-    assert.deepStrictEqual(await told(() => send({ type: 'autoAssign', mission: REFUSED_TASKS })), [noGuideline], 'a click once it is gone tells the same words');
+    assert.deepStrictEqual(await told(() => send({ type: 'autoAssign', mission: REFUSED_TASKS })), [
+      pane.autoAssignNotStarted(REFUSED_TASKS, 'no task_assignment_guideline.md stands in the project root.'),
+    ]);
   } finally {
     process.env.HOME = home;
   }
 });
 
-/** The live missions of the status-message test, one at each step the shipped recipes declare a chain for. */
+/** The live missions of the Discord test below, no earlier test holding a run for either: one with an open question, one with remaining tasks. */
 const STATUS_QUESTIONS = 'pkg/mission_status_questions/';
 const STATUS_TASKS = 'pkg/mission_status_tasks/';
-const STATUS_DERIVE = 'pkg/mission_status_derive/';
-const STATUS_FINISH = 'pkg/mission_status_finish/';
 
-/** Two own recipes of the status-message test, declaring no step, so every page lists them: a chain ending in an interactive Codex line, and one whose last line goes to Claude Desktop. */
-const STATUS_OWN_TEXT = `${SELECTION_OWN_TEXT}
-### Codex Chain
-\`\`\`
-claude -p "/gurita:review-mission-requirements --mission <path>" --model "opus" --effort high;
-codex '$gurita:recommend-all-open-questions --mission <path>' --dangerously-bypass-approvals-and-sandbox -m "gpt-5.5" -c model_reasoning_effort=high; # interactive
-\`\`\`
-
-### Desktop Chain
-\`\`\`
-claude -p "/gurita:review-mission-requirements --mission <path>" --model "opus" --effort high;
-claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive
-\`\`\`
-`;
-
-/** Who clicks in the tests below, listed among who may act. */
+/** Who clicks in the test below, listed among who may act. */
 const CLICKER = '3300000000000000003';
-
-/**
- * Answers the interaction `data` over `buttons`, those of the old layout's messages and cards, which
- * the bridge draws no more and so are handed here in place of `drawnButtons`, each started through the
- * page's own start as it was from Discord.
- */
-async function answerOver(buttons: readonly DrawnButton[], data: unknown): Promise<void> {
-  const keys = new Set(discordMissions.drawnButtons().map((each) => each.key));
-  assert.ok(!buttons.some((each) => keys.has(each.key)), 'the bridge offers none of them');
-  await answerInteraction(data, {
-    rest: restFor('bot-token'),
-    actingUsers: [CLICKER],
-    buttons: () => buttons,
-    start: (action) => pane.startPageAction(context, action, discordRefusal),
-    redraw: () => assert.fail('no button clicked here is stale'),
-  });
-}
-
-test("a mission's status message in Discord draws the buttons its page lists for its step and Auto-assign, Pause execution or Cancel pause while a task run goes, and a click on each starts through the page's own start, refused in the page's words, a run already going among them, and in Discord's own for a variant sent to Claude Desktop or holding an interactive line on Antigravity or Codex", async () => {
-  const home = process.env.HOME;
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
-  process.env.HOME = fakeHome;
-  const realFetch = globalThis.fetch;
-  try {
-    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
-    // A mission whose tasks were all completed, standing at finish.
-    fs.mkdirSync(path.join(root, STATUS_FINISH), { recursive: true });
-    fs.writeFileSync(path.join(root, STATUS_FINISH, 'requirements.md'), '# A mission\n\n## Goal\n\nA goal.\n');
-    fs.writeFileSync(path.join(root, STATUS_FINISH, 'open_questions.xml'), '<open-questions/>\n');
-    fs.writeFileSync(path.join(root, STATUS_FINISH, 'TASKS_TODO.md'), '# TASKS TODO\n');
-    git(root, 'add', '.');
-    git(root, 'commit', '-q', '-m', `Mission-definition: ${STATUS_FINISH}`);
-    writeTasks(root, STATUS_FINISH, { 'The Only Task': 'Do it.' });
-    fs.writeFileSync(path.join(root, STATUS_FINISH, 'TASKS_TODO.md'), '# TASKS TODO\n');
-    git(root, 'add', '.');
-    git(root, 'commit', '-q', '-m', 'Task-completion: The Only Task');
-    windowFreeSetup(root, fakeHome);
-    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
-    fs.writeFileSync(path.join(own, 'recipes.md'), STATUS_OWN_TEXT);
-    workspace.settings = { ownRecipesFile: path.join(own, 'recipes.md'), autoCloseFinishedRuns: false };
-    workspaceState.set(SELECTIONS_KEY, { [STATUS_QUESTIONS]: { 'discuss-open-question': 'Gemini' } });
-    await readListing(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE, STATUS_FINISH);
-
-    // The buttons at each step: the page's recipe list, its primary one marked, then the mission-wide row.
-    const drawn = (mission: string) => statusButtons(mission, pane.statusActions(context, mission));
-    const labels = (mission: string) => allButtons(drawn(mission)).map((button) => (button.primary ? `*${button.label}` : button.label));
-    const ownRows = ['Codex Chain', 'Desktop Chain'];
-    assert.deepStrictEqual(labels(STATUS_QUESTIONS), ['*Review requirements', 'Approve picks and review again', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'first review round, a question open');
-    assert.deepStrictEqual(labels(STATUS_DERIVE), ['Approve picks and review again', '*Derive tasks', 'Derive and complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'derive tasks');
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'execute tasks');
-    assert.deepStrictEqual(labels(STATUS_FINISH), ['*Finish mission', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'finish');
-    assert.strictEqual(pane.statusActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
-
-    // Discord's transport a fake recording every answer.
-    const answers: string[] = [];
-    globalThis.fetch = (async (url: string, init: { body?: string }) => {
-      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the click's callback is reached, not ${url}`);
-      answers.push(JSON.parse(init.body ?? '{}').data.content);
-      return new Response(null, { status: 204 });
-    }) as typeof fetch;
-    notifications.length = 0;
-    const opens = desktopOpens.length;
-
-    /** Clicks the button labelled `label` on the status message of `mission`, as the listed user, and returns the answer and the terminals it created. */
-    const click = async (mission: string, label: string): Promise<{ answer: string; started: StubTerminal[] }> => {
-      const button = allButtons(drawn(mission)).find((each) => each.label === label);
-      assert.ok(button !== undefined, `${label} is drawn on ${mission}'s status message`);
-      const count = created.length;
-      const before = answers.length;
-      await answerOver(allButtons(drawn(mission)), {
-        id: '7700000000000000007',
-        application_id: '1100000000000000001',
-        type: 3,
-        token: 'interaction-token',
-        data: { custom_id: button.key },
-        member: { user: { id: CLICKER } },
-        message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
-      });
-      assert.strictEqual(answers.length, before + 1, 'the click is answered once');
-      return { answer: answers[answers.length - 1], started: created.slice(count) };
-    };
-
-    // Discord's own refusals, with their reasons, starting nothing and sending nothing to Claude Desktop.
-    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Desktop Chain'), { answer: refusedAnswer('Desktop Chain', DESKTOP_REFUSAL), started: [] });
-    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Codex Chain'), { answer: refusedAnswer('Codex Chain', interactiveRefusal('Codex')), started: [] });
-    assert.strictEqual(desktopOpens.length, opens, 'nothing is sent to Claude Desktop');
-    const oneLine = await pane.startPageAction(context, { kind: 'questionButton', button: 'discussQuestion', mission: STATUS_QUESTIONS, question: 'Pane Layout', values: {} }, discordRefusal);
-    assert.deepStrictEqual(oneLine, { state: 'refused', refusal: interactiveRefusal('Antigravity') }, 'an action of one interactive Antigravity line');
-
-    // A chain started from Discord, then a second click refused in the page's words, before Discord's own.
-    const derive = await click(STATUS_DERIVE, 'Derive tasks');
-    assert.strictEqual(derive.answer, startedAnswer('Derive tasks'));
-    assert.strictEqual(derive.started.length, 1);
-    assert.strictEqual(derive.started[0].name, `Gurita: Derive tasks (${STATUS_DERIVE})`);
-    assert.strictEqual(derive.started[0].env?.GURITA_PATH, STATUS_DERIVE);
-    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Derive tasks'), { answer: refusedAnswer('Derive tasks', runs.ALREADY_RUNNING), started: [] });
-    assert.deepStrictEqual(await click(STATUS_DERIVE, 'Desktop Chain'), { answer: refusedAnswer('Desktop Chain', runs.ALREADY_RUNNING), started: [] }, "the page's refusal is weighed first");
-    closeTerminal(derive.started[0]);
-
-    // The task run, and while it goes Pause execution, then Cancel pause, on the status message.
-    const taskRun = await click(STATUS_TASKS, 'Complete tasks');
-    assert.strictEqual(taskRun.answer, startedAnswer('Complete tasks'));
-    assert.strictEqual(taskRun.started[0].args[1], 'loop', 'Complete tasks starts the task run');
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, PAUSE_LABEL, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'Pause execution while the task run goes');
-    const pauseFile = taskRun.started[0].args[taskRun.started[0].args.length - 1];
-    assert.deepStrictEqual(await click(STATUS_TASKS, PAUSE_LABEL), { answer: startedAnswer(PAUSE_LABEL), started: [] });
-    assert.strictEqual(fs.existsSync(pauseFile), true, "the click writes the run's pause-request file");
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, CANCEL_PAUSE_LABEL, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'Cancel pause while the pause is pending');
-    assert.deepStrictEqual(await click(STATUS_TASKS, CANCEL_PAUSE_LABEL), { answer: startedAnswer(CANCEL_PAUSE_LABEL), started: [] });
-    assert.strictEqual(fs.existsSync(pauseFile), false, 'the withdrawal removes it');
-    assert.deepStrictEqual(await click(STATUS_TASKS, AUTO_ASSIGN_LABEL), { answer: refusedAnswer(AUTO_ASSIGN_LABEL, runs.ALREADY_RUNNING), started: [] });
-    closeTerminal(taskRun.started[0]);
-    assert.deepStrictEqual(labels(STATUS_TASKS), ['*Complete tasks', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'no pause button once the run ended');
-
-    // Auto-assign, started from Discord.
-    const assign = await click(STATUS_TASKS, AUTO_ASSIGN_LABEL);
-    assert.strictEqual(assign.answer, startedAnswer(AUTO_ASSIGN_LABEL));
-    assert.strictEqual(assign.started[0].args[1], 'assign', "Auto-assign starts the runner's assign");
-    closeTerminal(assign.started[0]);
-
-    // At the machine the variants Discord refuses run as they always have.
-    const count = created.length;
-    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_DERIVE, recipe: 'Codex Chain' }), { state: 'started' });
-    assert.strictEqual(created.length, count + 1);
-    closeTerminal(created[created.length - 1]);
-    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
-  } finally {
-    globalThis.fetch = realFetch;
-    process.env.HOME = home;
-  }
-});
-
-test("New task and Ask in mission context on a mission's status message open their modal, starting nothing, and its submission starts the page's own run with the value reaching the run's environment exactly as typed, a blank one refused in the page's words", async () => {
-  const home = process.env.HOME;
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
-  process.env.HOME = fakeHome;
-  const realFetch = globalThis.fetch;
-  try {
-    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
-    windowFreeSetup(root, fakeHome);
-    await readListing(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
-
-    const callbacks: { type: number; data: Record<string, unknown> }[] = [];
-    globalThis.fetch = (async (url: string, init: { body?: string }) => {
-      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
-      callbacks.push(JSON.parse(init.body ?? '{}'));
-      return new Response(null, { status: 204 });
-    }) as typeof fetch;
-    notifications.length = 0;
-    const opened = { panels: panels.length, boxes: inputBoxes.length };
-
-    const buttonOf = (mission: string, label: string) => {
-      const button = allButtons(statusButtons(mission, pane.statusActions(context, mission))).find((each) => each.label === label);
-      assert.ok(button !== undefined, `${label} is drawn on ${mission}'s status message`);
-      return button;
-    };
-    const interaction = (type: number, data: Record<string, unknown>) => ({
-      id: '7700000000000000007',
-      application_id: '1100000000000000001',
-      type,
-      token: 'interaction-token',
-      data,
-      member: { user: { id: CLICKER } },
-      message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
-    });
-    /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
-    const take = async (data: Record<string, unknown>) => {
-      const count = created.length;
-      const before = callbacks.length;
-      await answerOver(allButtons(statusButtons(STATUS_TASKS, pane.statusActions(context, STATUS_TASKS))), data);
-      assert.strictEqual(callbacks.length, before + 1, 'answered once');
-      return { callback: callbacks[callbacks.length - 1], started: created.slice(count) };
-    };
-    const submit = (key: string, name: string, value: string) =>
-      interaction(5, { custom_id: key, components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: name, value } }] });
-
-    for (const [label, name, variable, skill] of [
-      [NEW_TASK_LABEL, 'issue description', 'GURITA_ISSUE_DESCRIPTION', 'discuss-new-task'],
-      [ASK_MISSION_LABEL, 'question', 'GURITA_QUESTION', 'ask-in-mission-context'],
-    ] as const) {
-      const button = buttonOf(STATUS_TASKS, label);
-      assert.deepStrictEqual(button.asks, [name]);
-
-      // The click: its modal, asking for the value with the page's prompt, and nothing started.
-      const opened = await take(interaction(3, { custom_id: button.key }));
-      assert.strictEqual(opened.callback.type, 9, 'answered with a modal');
-      assert.strictEqual(opened.callback.data.custom_id, button.key);
-      const inputs = opened.callback.data.components as { description: string; component: { custom_id: string } }[];
-      assert.deepStrictEqual(inputs.map((each) => each.component.custom_id), [name]);
-      assert.strictEqual(inputs[0].description, name === 'question' ? 'The question, answered in the context of this mission' : 'The issue, to be clarified into tasks for this mission');
-      assert.deepStrictEqual(opened.started, [], 'the click starts nothing');
-
-      // A submission of nothing but blanks: refused in the page's words, nothing started.
-      const blank = await take(submit(button.key, name, '  \n\t '));
-      assert.strictEqual(blank.callback.data.content, refusedAnswer(label, pane.valueNotTyped(name)));
-      assert.deepStrictEqual(blank.started, []);
-
-      // A submission carrying text: the page's run, the text reaching its environment exactly as typed.
-      const typed = `  Why "this", and $(not that)?\n'Second' line\t `;
-      const run = await take(submit(button.key, name, typed));
-      assert.strictEqual(run.callback.data.content, startedAnswer(label));
-      assert.strictEqual(run.started.length, 1);
-      assert.strictEqual(run.started[0].env?.[variable], typed, `the ${name} reaches the run as ${variable}, unchanged`);
-      assert.strictEqual(run.started[0].env?.GURITA_PATH, STATUS_TASKS);
-      assert.ok(run.started[0].args.join(' ').includes(`/gurita:${skill} --mission \${GURITA_PATH} \${${variable}}`), 'the value reaches the line only through its variable');
-      assert.ok(!run.started[0].args.join(' ').includes('not that'), 'no value enters the line');
-      closeTerminal(run.started[0]);
-    }
-    assert.deepStrictEqual({ panels: panels.length, boxes: inputBoxes.length }, opened, 'no input panel or box was opened at the machine');
-    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
-  } finally {
-    globalThis.fetch = realFetch;
-    process.env.HOME = home;
-  }
-});
 
 test("a run of a mission is handed a progress file only while the project is connected as it starts, read without waiting from the bridge standing open and the store holding the server's and the category's ids", () => {
   const realSocket = (globalThis as { WebSocket?: unknown }).WebSocket;
@@ -6573,13 +6113,13 @@ test("a connected project's missions stand in the new layout through the extensi
   };
   const server = new FakeServer();
   try {
-    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS);
+    const root = missionsProject(STATUS_QUESTIONS, STATUS_TASKS);
     /** Commits the open question carrying `pick`, its recommendation, or none. */
     const picked = (pick: string): void => {
       fs.writeFileSync(path.join(root, STATUS_QUESTIONS, 'open_questions.xml'), SELECTION_QUESTIONS.replace('  </open-question>', `${pick}  </open-question>`));
       git(root, 'commit', '-q', '-a', '-m', 'Recommendation: Pane Layout');
     };
-    windowFreeSetup(root, fakeHome);
+    missionsSetup(root, fakeHome);
     const ids = server.setUp();
     await setServerId(bridged.workspaceState, SERVER_ID);
     await setActingUsers(bridged.workspaceState, [CLICKER]);
@@ -6626,7 +6166,9 @@ test("a connected project's missions stand in the new layout through the extensi
 
     // The task run: drawn on its mission's post, then waiting once it hands its task over.
     const count = created.length;
-    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_TASKS, recipe: 'Complete tasks' }), { state: 'started' });
+    await pageAfter({ type: 'refresh' }, STATUS_TASKS);
+    send({ type: 'runRecipe', mission: STATUS_TASKS, recipe: 'Complete tasks', variant: 'default' });
+    await until(() => created.length > count, "the page's click starts the run");
     const run = created[count];
     await until(() => tag(STATUS_TASKS) === 'running' && content(STATUS_TASKS).includes('Run: Complete tasks · 0 of 3 done'), 'the run is drawn');
     const files = path.dirname(run.endFile as string);
@@ -6644,7 +6186,7 @@ test("a connected project's missions stand in the new layout through the extensi
     assert.strictEqual(message.components[0].components[0].custom_id, button.key, 'End session, the one button the bridge draws');
     assert.strictEqual(discordMissions.drawnButtons().length, 1);
 
-    // Clicks, as the Gateway hands them over: a button of the old layout is stale, End session is answered.
+    // Clicks, as the Gateway hands them over: a button of a session not open is stale, End session is answered.
     const click = async (key: string): Promise<string> => {
       const from = server.sent.length;
       socket.deliver({
@@ -6658,8 +6200,7 @@ test("a connected project's missions stand in the new layout through the extensi
       return answer().body.data.content;
     };
     const terminals = created.length;
-    const [recipe] = allButtons(statusButtons(STATUS_QUESTIONS, pane.statusActions(context, STATUS_QUESTIONS)));
-    assert.strictEqual(await click(recipe.key), STALE);
+    assert.strictEqual(await click(buttonKey({ mission: STATUS_TASKS, started, task: 'A Task Left' })), STALE);
     assert.strictEqual(created.length, terminals, 'and starts nothing');
     assert.strictEqual(await click(button.key), END_SESSION_MADE);
     assert.strictEqual(fs.existsSync(path.join(files, 'end-session')), true, "the task run's end-session request file is written");
