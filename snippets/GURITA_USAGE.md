@@ -56,12 +56,12 @@ Stage: execute tasks
 
 #### Normal difficulty
 ```
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive
+claude -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;
 ```
 
 #### Critical tasks
 ```
-claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh; # interactive
+claude -p "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissions --model "opus" --effort xhigh;
 ```
 
 ### Single task with Opus xHigh (Claude Code)

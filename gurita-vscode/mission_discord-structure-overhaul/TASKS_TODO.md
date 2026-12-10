@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Turn The Hand-Use Execute Lines Headless
-
-The Normal difficulty and Critical tasks lines under `Execute tasks` in `snippets/GURITA_USAGE.md` both become `claude -p "/gurita:complete-all-tasks --mission <path>" …` with their closing `# interactive` mark removed, model and effort unchanged, so the hand-use document carries no interactive form of the task run. Nothing checks the file, so it is verified by reading the two lines against the skill's Usage fence and finding no other line of the document changed.
-
----
-
 ## Move End Session To Reopened Tasks
 
 The runner's `loop` command takes `--end-session-file` and, when the request file stands while a stopped task's session reopened on Claude Code is open, ends that session by signalling its process group as the chain's is signalled today, the run going on as when the person leaves the session at the machine; the `chain` command stops taking the option. The extension hands the file to a connected project's task runs alone, and `requestEndSession` writes it for a reopened task, because End session is the one action still taken from Discord and stands only on a task handed over. It is verified by the runner's end-session tests under both pytest runs and by `runs.test.ts`, with Ending an interactive session on request in `USAGE.md` rewritten to match.
