@@ -61,10 +61,21 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   and records what the client sends, and a fake request function returns the HTTP replies the
   test scripts, while `node:test`'s mock timers drive the heartbeat interval and `retry_after`,
   so a withheld heartbeat ACK, Reconnect, Invalid Session and Resume, a 429, and a 403 or 404
-  are covered without waiting. The modules built on the two, the setup, the channels and their
-  messages, the question cards, the clicks, and the run reports among them, are tested through
-  the same fakes. No test opens a network connection, and none makes a live pass against
-  Discord.
+  are covered without waiting. The fake request function scripts the forums as it scripts
+  anything else: a forum post started with its first message, its tags, and its archive time in
+  one request, a post edited, tagged, and removed by its one id, and an archived post refusing an
+  edit and a tag until it is reopened. The modules built on the two are tested through the same
+  fakes: the setup; the three standing channels, the two forums and the `needs-you` inbox, with
+  the overwrites they are created under and the state tags; each live mission's post in
+  `active-missions`, its status message edited in place, its tag set as its state changes, and
+  the one repair of a post gone whole or left without its first message; the inbox's one message
+  per open wait, posted once and removed once settled; the finished posts, each description in
+  one embed; the one keeping that draws all three; the rebuild, with what it would remove worked
+  out before anything is removed; the project at rest on an earlier layout; and **End session**,
+  the one click taken from Discord, a listed user's against an unlisted and a stale one. The mock
+  timers also drive the 15 seconds a handed-over task's inbox message is held for its session's
+  id, and the rebuild's confirmation is the modal warning of the `vscode` stub, answered by the
+  test. No test opens a network connection, and none makes a live pass against Discord.
 - `npm run package` runs `vsce package`, which first runs the `vscode:prepublish` script: the
   compile, then `scripts/bundle.js`, the extension's own build step, which copies
   `core/tools/missions.py`, the extension's shipped recipe file, `gurita-vscode/shipped_recipes.md`,

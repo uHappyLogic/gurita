@@ -39,10 +39,17 @@ made: it checks that each harness has the Gurita plugin installed and up to date
 updates it, enables or disables each harness, keeps each harness's models and efforts, and lets
 you duplicate, rename, and re-point every variant of every recipe onto another harness, model, or
 effort. Its **Discord** section, if you want it, connects the project to a Discord server through a
-bot of its own: each live mission gets a channel where its stages, runs, and open questions are
-posted, the people you list can take the page's actions from Discord, and an interactive session
-is opened for Claude Code's Remote Control, so you can carry it on from claude.ai/code or the
-Claude app away from the machine.
+bot of its own, which keeps three channels in a category there: an `active-missions` forum with
+one post per live mission, whose first message is the mission's status, edited in place and
+tagged by the mission's state; a `needs-you` inbox with one message per thing waiting on you,
+mentioning the people you list and removed once it is settled; and a `finished-missions` forum
+with one post per mission finished from then on. An interactive session is opened for Claude
+Code's Remote Control, so you can carry it on from claude.ai/code or the Claude app away from the
+machine. The one thing taken back from Discord is **End session**, a button on the inbox message
+of a task handed to you in a Claude Code session, which only the people you list may click:
+nothing in Discord starts a run or answers a question. **Rebuild** removes, once you confirm what
+it names, everything standing in the project's category and makes the three channels anew from
+the live missions alone.
 
 ## See it run
 
@@ -71,7 +78,9 @@ extension from a checkout of the Gurita repository instead, see
 - macOS or Linux. On Windows only through Remote-WSL, where the extension runs on the Linux side.
 - To connect a project to Discord, which is optional: a Discord application of the project's own
   with a bot, whose token you give the Settings window; a server the bot is added to by a member
-  holding Manage Server; the Discord user ids of the people who may act; and a VS Code window of
+  holding Manage Server, with the five permissions its link asks for (View Channels, Send
+  Messages, Send Messages in Threads, Embed Links, and Manage Channels); the Discord user ids of
+  the people the inbox mentions, who alone may click **End session**; and a VS Code window of
   the project open, since the connection runs in the extension. Reaching an interactive session
   through Remote Control also needs a `claude` recent enough to offer it, with Remote Control not
   turned off in its settings (`disableRemoteControl`). See

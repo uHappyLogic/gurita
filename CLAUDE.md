@@ -68,7 +68,7 @@ Committed build output: one tree per host (`hosts/claude/`, `hosts/antigravity/`
 
 #### Purpose
 
-The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript project built by `tsc`, no bundler, into a VSIX apart from the host build and `VERSION`, with its own version in `package.json` and release notes in `CHANGELOG.md`. `runner.py` runs a recipe's chain, the task run, and auto-assign, tested by `runner_tests/`, which both pytest runs collect. The optional Discord bridge (`src/discord*.ts`), set up per project in Settings, reports missions and runs into Discord and takes only **End session** back from listed users. The `README.md` name is taken by the VSIX's listing README, linking `USAGE.md`, the full reference, and `BUILDING.md`, the build, both kept out of the VSIX by `.vscodeignore`, which would package any other root file.
+The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript project built by `tsc`, no bundler, into a VSIX apart from the host build and `VERSION`, with its own version in `package.json` and release notes in `CHANGELOG.md`. `runner.py` runs a recipe's chain, the task run, and auto-assign, tested by `runner_tests/`, which both pytest runs collect. The Discord bridge (`src/discord*.ts`), set up and rebuilt per project in Settings, keeps a forum post per live mission, an inbox message per open wait, and a post per mission finished since, and takes only **End session** from listed users. The `README.md` name is taken by the listing README, linking `USAGE.md` and `BUILDING.md`, both kept out of the VSIX by `.vscodeignore`, which would package any other root file.
 
 #### Rules
 
@@ -81,8 +81,8 @@ The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript proj
 
 #### Commands
 
-- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm ci && npm test)` — install the dependencies and run the unit tests.
-- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run package)` — build the VSIX into `gurita-vscode/dist/gurita-vscode.vsix`.
+- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm ci && npm test)` — install dependencies and run the unit tests.
+- `(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run package)` — build `gurita-vscode/dist/gurita-vscode.vsix`.
 
 #### Pointers
 
