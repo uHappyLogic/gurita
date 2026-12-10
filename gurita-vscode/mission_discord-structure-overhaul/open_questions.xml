@@ -1,28 +1,4 @@
 <open-questions>
-  <open-question id="Goal cap length">
-    <question>In the new Discord layout a mission&apos;s status message holds the Goal section of its `requirements.md` in an embed, a goal past a cap cut there and ended with `(...)`. At how many characters is the goal cut, weighed against keeping the post&apos;s first message on one screen and within an embed description&apos;s 4,096 characters?</question>
-    <recommendation option="Cut at 1,100 characters">It is the largest of the caps that still keeps the first message to about one screen, and at it a goal of ordinary length stands whole, 16 of the 18 on record, so the cut and its link are left for the unusually long goal.</recommendation>
-    <alternative id="Cut at 1,100 characters">
-      The goal is cut at 1,100 characters, at the last whole word within them, and ended with `(...)`. A goal of ordinary length stands whole and only an unusually long one is cut.
-      <advantage>16 of this repository&apos;s 18 recorded goals fit whole, four of them lying between 1,030 and 1,077 characters, just past a round 1,000, while the message still fits one desktop screen with the status lines above it (the goal is roughly 15 lines there).</advantage>
-      <drawback>On a phone a goal at the cap runs to roughly 25 lines, so with the status lines and the link it fills about the whole screen or slightly more. The longest goals, which belong to the largest missions, are still cut: this mission&apos;s own, at 1,423 characters, would lose its last quarter.</drawback>
-    </alternative>
-    <alternative id="Cut at 500 characters">
-      The goal is cut at 500 characters, at the last whole word within them, and ended with `(...)`. The embed is an opening excerpt of the goal, about its first two or three sentences.
-      <advantage>The status lines, the goal, and the link together take well under one screen on a desktop and on a phone alike (the goal alone is roughly 7 lines on a desktop and 12 on a phone), so the post&apos;s first message stays a status read at a glance and people&apos;s messages beneath it start close by.</advantage>
-      <drawback>Nearly every goal is cut: of the 18 goals this repository has on record, its finished missions&apos; since the `Mission-finish:` commits began and this mission&apos;s own, only 2 fit whole. What a goal says last, usually its bounds and what makes it done, is then read only on GitHub, so the message leans on the link, and what stands in the link&apos;s place where it would lead nowhere is another question&apos;s to settle.</drawback>
-    </alternative>
-    <alternative id="Cut at 1,500 characters">
-      The goal is cut at 1,500 characters, at the last whole word within them, and ended with `(...)`. The cap is a guard against an outlier, set just above the longest goal on record.
-      <advantage>Every one of this repository&apos;s 18 recorded goals fits whole, the longest being 1,423 characters, so following a mission in Discord rarely needs GitHub, while a far longer goal is still kept from taking over the message.</advantage>
-      <drawback>A goal near the cap is roughly 20 lines on a desktop, which nearly fills a smaller window together with the status lines, and roughly 35 on a phone, which passes one screen: the link and people&apos;s messages beneath the goal are then reached only by scrolling, although the status lines still come first.</drawback>
-    </alternative>
-    <alternative id="Cut only at Discord&apos;s limit">
-      The bridge sets no reading cap of its own. The goal stands whole up to the 4,096 characters an embed&apos;s description takes, less the room for `(...)` and for the link where the link stands in the same description, and is cut only where it would pass them.
-      <advantage>The goal is in practice never cut, in this repository or in a project that writes much longer goals, and the limit is the one `EMBED_DESCRIPTION_LIMIT` already names in the bridge rather than a length chosen by judgement.</advantage>
-      <drawback>It gives up keeping the first message on one screen: a goal near the limit runs to roughly 55 lines on a desktop and close to 100 on a phone, pushing the link and everything people write far below the status. It also leaves the cut the draft calls for, with its `(...)`, as a path almost no goal reaches.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Requirements link target">
     <question>Beneath the cut goal, a mission&apos;s status message in Discord links the mission&apos;s `requirements.md` on GitHub, where the whole goal is read. Which git remote does the bridge read the repository&apos;s GitHub address from, and which ref does the link name on it: a branch, and then which one, or the commit checked out?</question>
     <recommendation option="Checked-out branch on origin">It is the simplest rule that follows the branch a mission is worked on, it is right for a clone with one remote, which is the common setup and this repository&apos;s own, and its address changes only when another branch is checked out, so no commit edits the status message.</recommendation>
