@@ -80,5 +80,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **A mission gone from the live missions without a finish keeps its post, under a fifth tag.** The post is kept and stays open in `active-missions`. Its status message says the mission is not in the checked-out tree, as today's does, and its tag shows a fifth state made for this case, such as `not checked out`, in place of the four. When the mission returns to the live missions, the same post is drawn again with its real state.
 
+### Notifications and the needs-you inbox
+
+- **Who a person's message in a mission's post notifies is left to Discord.** The bridge does nothing about it: it adds nobody to a post and names nobody in it. Someone hears of a message in a post once they follow the post, write in it, are mentioned there by another person, or set their own notifications for it in Discord. `USAGE.md` says so and tells how to follow a post.
+
 ## Out of Scope
 
