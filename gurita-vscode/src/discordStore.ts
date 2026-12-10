@@ -32,7 +32,10 @@
 // connected posted into `finished-missions` (`FinishedPost`), by its path: the id of the mission's
 // channel it was posted for, the id of the `finished-missions` channel it stands in, its messages'
 // ids, one per part in order, and whether every part stands, kept after the mission's channel is
-// removed so its **Capture principles** button is still resolved. A project is connected when its token is
+// removed so its **Capture principles** button is still resolved, and the post each mission keeps in
+// `active-missions` (`MissionPost`), by its path: its id, the id of the forum it stands in, the name
+// it was given, the state its tag was last set to, and what its first message was last drawn with,
+// so a window opened again edits no message and sets no tag that stands as it is. A project is connected when its token is
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
 // again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it, and
@@ -152,6 +155,21 @@ export interface FinishedPost {
   complete?: true;
 }
 
+/**
+ * The post a mission keeps in `active-missions`: its id, which names its first message too, the id
+ * of the forum it was made in, the name it was given, the state its tag was last set to, left out
+ * where none is known to be set, and its first message's content and its embed's description as last
+ * drawn, the content left out where an edit of it was refused, the description where none was drawn.
+ */
+export interface MissionPost {
+  id: string;
+  forum: string;
+  name: string;
+  state?: MissionState;
+  content?: string;
+  goal?: string;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -168,6 +186,8 @@ export interface BridgeState extends BridgeIds {
   missionCards?: Record<string, Record<string, QuestionCard>>;
   /** The description of each finished mission posted into `finished-missions`, by its path, left out while none is kept. */
   finishedPosts?: Record<string, FinishedPost>;
+  /** The post each mission keeps in `active-missions`, by its path, left out while none is kept. */
+  missionPosts?: Record<string, MissionPost>;
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -270,6 +290,18 @@ export function readBridgeState(value: unknown): BridgeState {
       state.finishedPosts = posts;
     }
   }
+  if (isRecord(value.missionPosts)) {
+    const posts: Record<string, MissionPost> = {};
+    for (const [mission, kept] of Object.entries(value.missionPosts)) {
+      const read = readMissionPost(kept);
+      if (mission !== '' && read !== undefined) {
+        put(posts, mission, read);
+      }
+    }
+    if (Object.keys(posts).length > 0) {
+      state.missionPosts = posts;
+    }
+  }
   if (isRecord(value.missionCards)) {
     const cards: Record<string, Record<string, QuestionCard>> = {};
     for (const [mission, kept] of Object.entries(value.missionCards)) {
@@ -317,6 +349,27 @@ function writtenPost(post: FinishedPost): FinishedPost {
 export function finishedPost(state: BridgeState, mission: string): FinishedPost | undefined {
   const kept = state.finishedPosts !== undefined && Object.prototype.hasOwnProperty.call(state.finishedPosts, mission) ? state.finishedPosts[mission] : undefined;
   return kept === undefined ? undefined : writtenPost(kept);
+}
+
+/** One mission's post a stored value holds, its further fields not in form passed over, undefined when its ids or its name are not in form. */
+function readMissionPost(value: unknown): MissionPost | undefined {
+  if (!isRecord(value) || !isDiscordId(value.id) || !isDiscordId(value.forum) || typeof value.name !== 'string' || value.name === '') {
+    return undefined;
+  }
+  const state = MISSION_STATES.find((each) => each === value.state);
+  return {
+    id: value.id,
+    forum: value.forum,
+    name: value.name,
+    ...(state === undefined ? {} : { state }),
+    ...(typeof value.content === 'string' ? { content: value.content } : {}),
+    ...(typeof value.goal === 'string' ? { goal: value.goal } : {}),
+  };
+}
+
+/** The post kept for the mission at `mission`, undefined while none is. */
+export function missionPost(state: BridgeState, mission: string): MissionPost | undefined {
+  return state.missionPosts !== undefined && Object.prototype.hasOwnProperty.call(state.missionPosts, mission) ? { ...state.missionPosts[mission] } : undefined;
 }
 
 /** One card a stored value holds, undefined when it is not in form. */
@@ -600,6 +653,13 @@ function written(state: BridgeState): Record<string, unknown> {
   if (Object.keys(posts).length > 0) {
     value.finishedPosts = posts;
   }
+  const kept: Record<string, MissionPost> = {};
+  for (const [mission, post] of Object.entries(state.missionPosts ?? {})) {
+    put(kept, mission, post);
+  }
+  if (Object.keys(kept).length > 0) {
+    value.missionPosts = kept;
+  }
   return value;
 }
 
@@ -798,6 +858,29 @@ export function rememberFinishedPost(workspaceState: WorkspaceStorage, mission: 
   });
 }
 
+/**
+ * Remembers the post the mission at `mission` keeps in `active-missions`, replacing the one kept for
+ * it before, or forgets it when given undefined, every other kept.
+ */
+export function rememberMissionPost(workspaceState: WorkspaceStorage, mission: string, post: MissionPost | undefined): Promise<BridgeState> {
+  const read = readMissionPost(post);
+  if (mission === '' || (post !== undefined && read === undefined)) {
+    throw new DiscordStoreError(`Not a mission path and its post: ${JSON.stringify(mission)}, ${JSON.stringify(post)}.`);
+  }
+  return updateState(workspaceState, (state) => {
+    const kept: Record<string, MissionPost> = {};
+    for (const [each, held] of Object.entries(state.missionPosts ?? {})) {
+      if (each !== mission) {
+        put(kept, each, held);
+      }
+    }
+    if (read !== undefined) {
+      put(kept, mission, read);
+    }
+    return { ...state, missionPosts: kept };
+  });
+}
+
 /** Forgets the channel remembered for the mission at `mission`, its messages' ids, its stages, and its cards, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
@@ -884,7 +967,7 @@ export function forgetThread(workspaceState: WorkspaceStorage, mission: string, 
   });
 }
 
-/** Clears every id the bridge remembers, the category's, every channel's, every tag's, and every message's, and nothing else. */
+/** Clears every id the bridge remembers, the category's, every channel's, every tag's, every message's, and every post's, and nothing else. */
 export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: {} };
@@ -892,6 +975,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     delete next.missionStages;
     delete next.missionCards;
     delete next.finishedPosts;
+    delete next.missionPosts;
     for (const field of CHANNEL_FIELDS) {
       delete next[field];
     }

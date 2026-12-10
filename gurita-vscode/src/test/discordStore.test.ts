@@ -11,8 +11,10 @@ import {
   disconnect,
   forgetMissionChannel,
   isConnected,
+  missionPost,
   readBridgeState,
   rememberIds,
+  rememberMissionPost,
   removeToken,
   setActingUsers,
   setCategoryName,
@@ -261,6 +263,36 @@ test("the three standing channels' ids and the state tags' ids are kept, the tag
     readBridgeState({ needsYouChannelId: 7, stateTags: { idle: '14', running: 'running', paused: '31' } }),
     { actingUsers: [], stateTags: { idle: '14' }, missionChannels: {} },
     'a stored id not in form is passed over',
+  );
+
+  await disconnect(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  context.assertPresentKeysUntouched();
+});
+
+test("each mission's post is kept by its path, replaced whole, forgotten one by one, and cleared by a disconnect", async () => {
+  const context = new StubContext();
+  const alpha = { id: ALPHA_CHANNEL, forum: FINISHED, name: 'Alpha', state: 'idle' as const, content: '**Idle**', goal: 'A goal.' };
+  const beta = { id: BETA_CHANNEL, forum: FINISHED, name: 'Beta' };
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', alpha);
+  await rememberMissionPost(context.workspaceState, '__proto__', beta);
+  assert.deepStrictEqual(missionPost(storedBridgeState(context.workspaceState), 'mission_alpha/'), alpha);
+  assert.deepStrictEqual(missionPost(storedBridgeState(context.workspaceState), '__proto__'), beta, 'any path is kept as an own property');
+  assert.strictEqual(missionPost(storedBridgeState(context.workspaceState), 'toString'), undefined);
+
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', { ...beta, name: 'Alpha' });
+  assert.deepStrictEqual(missionPost(storedBridgeState(context.workspaceState), 'mission_alpha/'), { ...beta, name: 'Alpha' }, 'replaced whole');
+  const before = context.bridge;
+  assert.throws(() => rememberMissionPost(context.workspaceState, '', alpha), DiscordStoreError);
+  assert.throws(() => rememberMissionPost(context.workspaceState, 'mission_alpha/', { ...alpha, id: 'alpha' }), DiscordStoreError);
+  assert.throws(() => rememberMissionPost(context.workspaceState, 'mission_alpha/', { ...alpha, name: '' }), DiscordStoreError);
+  assert.deepStrictEqual(context.bridge, before);
+  await rememberMissionPost(context.workspaceState, '__proto__', undefined);
+  assert.deepStrictEqual(Object.keys(storedBridgeState(context.workspaceState).missionPosts ?? {}), ['mission_alpha/']);
+  assert.deepStrictEqual(
+    readBridgeState({ missionPosts: { 'mission_alpha/': { ...alpha, state: 'paused', content: 7 }, 'mission_beta/': { ...beta, forum: 'forum' }, '': beta } }).missionPosts,
+    { 'mission_alpha/': { id: ALPHA_CHANNEL, forum: FINISHED, name: 'Alpha', goal: 'A goal.' } },
+    'a stored field not in form is passed over, and a post without its ids whole',
   );
 
   await disconnect(context.workspaceState);

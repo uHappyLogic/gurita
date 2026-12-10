@@ -21,7 +21,7 @@
 // post by itself, and an archived post refuses an edit of its first message and a change of its tags
 // with the error `ARCHIVED_THREAD` (`DiscordRefusal.archived`); the layer hands that refusal back
 // like any other and reopens nothing by itself, and a caller reopens the post in the one request
-// that sets its tags. No request here renames a post: a name falls under Discord's limit of two
+// that sets its tags, or that leaves them where they are not to change. No request here renames a post: a name falls under Discord's limit of two
 // renames in ten minutes, which a tag change sent alone does not, and past it one request changing
 // both is refused whole.
 //
@@ -286,9 +286,9 @@ export class DiscordRest {
     return this.edit<T>(`/channels/${encodeURIComponent(postId)}`, { applied_tags: tags }, what);
   }
 
-  /** Reopens the archived post `postId` and sets its tags to `tags` in the one request. */
-  reopenPost<T = unknown>(postId: string, tags: readonly string[], what: string): Promise<DiscordReply<T>> {
-    return this.edit<T>(`/channels/${encodeURIComponent(postId)}`, { archived: false, applied_tags: tags }, what);
+  /** Reopens the archived post `postId` and sets its tags to `tags` in the one request, or leaves those it carries where `tags` is undefined. */
+  reopenPost<T = unknown>(postId: string, tags: readonly string[] | undefined, what: string): Promise<DiscordReply<T>> {
+    return this.edit<T>(`/channels/${encodeURIComponent(postId)}`, { archived: false, ...(tags === undefined ? {} : { applied_tags: tags }) }, what);
   }
 
   /** Removes the post `postId` with everything written in it. */

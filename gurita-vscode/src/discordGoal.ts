@@ -121,13 +121,23 @@ export function wholeGoalLine(whole: WholeGoal): string {
   return whole.url === undefined ? `Whole goal at the machine: ${escapeMarkdown(whole.path)}` : `[Whole goal on GitHub](${whole.url})`;
 }
 
+/** The embed's description: the goal `goal`, cut at the cap, with the line saying where the whole of it is read beneath it. */
+export function goalDescription(goal: string, whole: WholeGoal): string {
+  const body = cutGoal(goal);
+  return `${body === '' ? EMPTY_GOAL : body}\n\n${wholeGoalLine(whole)}`;
+}
+
+/** The embed holding `description`, as `goalDescription` gives it, coloured by the state `state`. */
+export function describedEmbed(description: string, state: MissionState): Record<string, unknown> {
+  return { description, color: STATE_COLOURS[state] };
+}
+
 /**
  * The embed of the status message of a mission in the state `state`: the goal `goal`, cut at the
  * cap, with the line saying where the whole of it is read beneath it, coloured by the state.
  */
 export function goalEmbed(goal: string, state: MissionState, whole: WholeGoal): Record<string, unknown> {
-  const body = cutGoal(goal);
-  return { description: `${body === '' ? EMPTY_GOAL : body}\n\n${wholeGoalLine(whole)}`, color: STATE_COLOURS[state] };
+  return describedEmbed(goalDescription(goal, whole), state);
 }
 
 /** Runs `git` with `args` from `root`, giving its standard output, or undefined when it failed or could not be started. */

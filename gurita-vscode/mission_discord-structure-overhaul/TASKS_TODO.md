@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep One Post Per Live Mission
-
-A keeper holds one post per live mission in `active-missions`, named by the mission's title and never renamed, its first message the status text and the goal embed, made with the silent flag and no mention, edited in place only where it changed, and given an archive time of a week; its tag is set only when the mission's state changes, never in one request with a name, and a post found archived is reopened in the request that changes its tag before its message is edited. A mission gone from the live missions without a finish keeps its post under the not checked out tag and is drawn again with its real state when it returns, and a post gone whole or left without its first message is removed with what is left of it and made anew, the new id replacing the old in the store. The bridge adds nobody to a post and writes nothing beneath its first message; it is verified in the keeper's tests with scripted replies, an archived post and a deleted first message among them.
-
----
-
 ## Keep The Needs-You Inbox
 
 A keeper holds in `needs-you` one message per open wait, mentioning every user under Who may act and removed once the wait is settled, never edited down, so the channel is empty exactly when nothing waits. Standing recommendations get a message saying only how many open questions carry a pick and that they are settled at the machine, with no list and no button, and a stopped run one saying what stopped and that it is settled at the machine, with the runner's `ended_on` text on one further line, cut only where the message would pass 2,000 characters and left out where the runner reports none; no interactive session of a chain is a wait, so none is posted for one. It is verified in the keeper's tests with scripted replies: each wait posted once, remembered by id, and removed when settled.

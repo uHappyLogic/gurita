@@ -173,6 +173,7 @@ test('a post is edited, tagged, reopened with its tags, and removed by its one i
   await rest.editFirstMessage('50', { content: 'Running' }, 'edit the status message');
   await rest.setTags('50', ['5'], 'tag the post');
   await rest.reopenPost('50', ['6'], 'reopen the post');
+  await rest.reopenPost('50', undefined, 'reopen the post');
   await rest.removePost('50', 'remove the post');
   assert.deepStrictEqual(
     calls.map((call) => [call.init.method, call.url, call.init.body === undefined ? undefined : JSON.parse(call.init.body)]),
@@ -180,6 +181,7 @@ test('a post is edited, tagged, reopened with its tags, and removed by its one i
       ['PATCH', `${API_BASE}/channels/50/messages/50`, { content: 'Running' }],
       ['PATCH', `${API_BASE}/channels/50`, { applied_tags: ['5'] }],
       ['PATCH', `${API_BASE}/channels/50`, { archived: false, applied_tags: ['6'] }],
+      ['PATCH', `${API_BASE}/channels/50`, { archived: false }],
       ['DELETE', `${API_BASE}/channels/50`, undefined],
     ],
   );
