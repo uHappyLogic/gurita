@@ -89,9 +89,9 @@ model session, and start only `git`, shells, and stand-in scripts. Remote Contro
 tests of `--remote-control` put a stand-in `claude` first on `PATH` that records the arguments it
 was started with and runs, by `/bin/sh`, the hook commands its `--settings` JSON registers, with
 `CLAUDE_CODE_BRIDGE_SESSION_ID` set as a Remote Control session's hooks hold it, and the tests of
-ending a session on request run a whole chain on a pseudo-terminal of its own and end a stand-in
-interactive line's process group. No session is
-opened for Remote Control and no live pass is made against it.
+ending a session on request run a whole task run on a pseudo-terminal of its own, in a git repository
+made for the test, and end the process group of a stand-in `claude` reopened for the person. No session
+is opened for Remote Control and no live pass is made against it.
 
 `node_modules/`, `out/`, `bundled/`, and `dist/` are build output, ignored by git; nothing the
 build writes is committed.

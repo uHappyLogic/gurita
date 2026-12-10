@@ -6,8 +6,8 @@ print it checks.
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
-    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] [--end-session-file FILE] -- LINE...
-    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] [--close-when-finished]
+    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] -- LINE...
+    runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] [--end-session-file FILE] [--close-when-finished]
     runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--progress-file FILE] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
@@ -429,22 +429,23 @@ that was never written or cannot be removed changes nothing the terminal shows. 
 Codex resume lines and every headless session, its retry included, are the same with the option
 or without it, and with no `--remote-control` the `claude --resume` line is exactly as before.
 
-`--end-session-file FILE`, which `chain` takes and the extension hands only on the runs of a project
-connected to Discord, hands the path of an end-session request file, through which a session at an
-interactive line is ended without anything typed into the run's terminal, as `--pause-file` hands
-the task run its pause request. While the session shell runs, the runner looks for FILE five times a
-second. Found while an interactive line runs as the terminal's foreground job, in a process group of
-its own under the job control of the shell started with `-i`, FILE is removed and that group, the
-interactive line's command and every process it started, is sent SIGTERM and, when a process of it
-still stands five seconds later, SIGKILL, as a stopped task's reopened session is closed. The shell
-then goes on past the line as it does when the person leaves the session, to the chain's next line
-or to its end mark, so a chain whose last line is the one ended is reported finished, its end file's
-`outcome` `finished`. Found while no line runs, or while a headless line or a shell step runs, FILE
-is removed and ends nothing, so each request ends at most one session. Found while an interactive
-line runs in no group of its own, before its process has started or under `/bin/sh` with no startup
-files, which runs no job control, or with no terminal, FILE is left standing and looked at again. A
-FILE that cannot be removed ends the looking for the rest of the run, so no later line is ended by
-it. The runner never writes FILE, and with no `--end-session-file` it looks for nothing.
+`--end-session-file FILE`, which `loop` takes and the extension hands only on the task runs of a
+project connected to Discord, hands the path of an end-session request file, through which a stopped
+task's session reopened for the person on Claude Code is ended without anything typed into the run's
+terminal, as `--pause-file` hands the run its pause request. Such a session is started at the head of
+a process group of its own, made the terminal's foreground group, where without the option it stands
+in the runner's, so it can be signalled whole and apart from the run; the runner takes the terminal
+back once the session has ended. While the session is open the runner looks for FILE each time it
+looks at the marker file, twice a second. Found standing, FILE is removed and that group, the session
+and every process it started that kept to it, is sent SIGTERM and, when a process of it still stands
+five seconds later, SIGKILL. The run then goes on exactly as when the person leaves the session: the
+task is judged by its completion commit, the run going on headless with the next task where that
+commit stands and stopping at the task where it does not. A FILE already standing as a session is
+about to be reopened was meant for one that has ended, so it is removed and ends nothing, and each
+request ends at most one session; one that cannot be removed is not looked for while that session is
+open. FILE is not looked for while a headless session runs or a session reopened on Antigravity or
+Codex is open, which starts as it does without the option. The runner never writes FILE, and with no
+`--end-session-file` it looks for nothing.
 """
 
 import argparse
@@ -600,10 +601,11 @@ NOTIFY_THREAD_FIELD = "thread-id"
 TURN_POLL_SECONDS = 0.5
 CLOSE_GRACE_SECONDS = 5.0
 KILL_GRACE_SECONDS = 2.0
-# How often a chain handed an end-session request file looks for it, and for the process group it
-# signalled being gone, while its session shell runs; the group is given CLOSE_GRACE_SECONDS after
-# SIGTERM before SIGKILL, as a reopened session is.
-END_SESSION_POLL_SECONDS = 0.2
+# How often the runner looks whether the process group of a session it was asked to end is gone, within
+# the CLOSE_GRACE_SECONDS it gives that group after SIGTERM before SIGKILL; and the run's terminal,
+# whose foreground group such a session's is made.
+END_GROUP_POLL_SECONDS = 0.05
+CONTROLLING_TERMINAL = "/dev/tty"
 # Remote Control, added only on a connected project's runs: the flag added to an interactive line
 # whose command is `claude`, with the session's name, the line's first word it is added after, the
 # variable Claude Code sets in its hooks' environment while the session is connected to Remote
@@ -1070,16 +1072,22 @@ def report(lines: List[str], run_dir: str, status: int) -> Tuple[List[str], bool
     ], False
 
 
-def take_terminal(fd: int) -> None:
-    """Take the terminal back from the session shell's process group, so the runner reads its keys
-    and an interrupt of it reaches the runner."""
+def make_foreground(fd: int, group: int) -> None:
+    """Make process group `group` the foreground group of the terminal open at `fd`, from a background
+    group too; a terminal that refuses is passed over."""
     previous = signal.signal(signal.SIGTTOU, signal.SIG_IGN)
     try:
-        os.tcsetpgrp(fd, os.getpgrp())
+        os.tcsetpgrp(fd, group)
     except OSError:
         pass
     finally:
         signal.signal(signal.SIGTTOU, previous)
+
+
+def take_terminal(fd: int) -> None:
+    """Take the terminal back from the session shell's process group, so the runner reads its keys
+    and an interrupt of it reaches the runner."""
+    make_foreground(fd, os.getpgrp())
 
 
 def wait_for_key() -> None:
@@ -1269,107 +1277,6 @@ def chain_end(lines: List[str], run_dir: str, finished: bool) -> Dict[str, objec
     return end_document(False, number, len(lines), line_skill(lines[number - 1]))
 
 
-def running_line(run_dir: str, total: int) -> Optional[int]:
-    """The number of the chain's line running now, as the composed script records it before each
-    line's marker; None before the first line starts, once the script has reached its end mark, or
-    when the record cannot be read."""
-    progress = read_progress(run_dir)
-    if progress and progress.isdigit() and 1 <= int(progress) <= total:
-        return int(progress)
-    return None
-
-
-def foreground_job(shell: "subprocess.Popen[bytes]") -> Optional[int]:
-    """The process group the run's terminal holds in the foreground when it is a job of the session
-    shell: under the job control of a shell started with `-i` each line runs in a process group of
-    its own, made the terminal's foreground group while it runs. None when the runner has no
-    terminal, or when the foreground group is the runner's own, the shell having no job control, or
-    the shell's own, no job running."""
-    try:
-        fd = sys.stdin.fileno()
-        if not os.isatty(fd):
-            return None
-        group = os.tcgetpgrp(fd)
-        if group in (os.getpgrp(), os.getpgid(shell.pid)):
-            return None
-    except (AttributeError, OSError, ValueError):
-        return None
-    return group
-
-
-def signal_group(group: int, number: int) -> None:
-    """Send signal `number` to process group `group`; a group already gone is passed over."""
-    try:
-        os.killpg(group, number)
-    except OSError:
-        pass
-
-
-def group_stands(group: int) -> bool:
-    """Whether a process of `group` still stands."""
-    try:
-        os.killpg(group, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True
-
-
-def take_back_request(path: str) -> bool:
-    """Remove an end-session request file once the chain has taken it, so each request ends at most
-    one session; whether the file is gone, False when it stands and cannot be removed."""
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
-def wait_ending_session_on_request(
-    process: "subprocess.Popen[bytes]", lines: List[str], run_dir: str, request: str
-) -> int:
-    """The session shell's exit status, waited on as `wait_for_shell` waits, while looking for the
-    end-session request file `request` every END_SESSION_POLL_SECONDS. Found while an interactive
-    line runs in a process group of its own, the terminal's foreground group under the shell's job
-    control, the file is taken and that group is sent SIGTERM and, when it still stands
-    CLOSE_GRACE_SECONDS later, SIGKILL, as a reopened session is closed; the shell then goes on past
-    the line as it does when the person leaves the session. Found while no line runs or a headless
-    line or a shell step runs, it is taken and ends nothing. Found while an interactive line runs
-    with no group of its own, before the line's process has started or under a shell with no job
-    control, it is left standing and looked at again. A file that cannot be removed ends the
-    looking, so no later line is ended by it."""
-    signalled: Optional[Tuple[int, float]] = None
-    looking = True
-    while True:
-        status = wait_up_to(process, END_SESSION_POLL_SECONDS)
-        if status is not None:
-            return status
-        try:
-            if signalled is not None:
-                group, deadline = signalled
-                if not group_stands(group):
-                    signalled = None
-                elif time.monotonic() >= deadline:
-                    signal_group(group, signal.SIGKILL)
-                    signalled = None
-                continue
-            if not looking or not os.path.exists(request):
-                continue
-            number = running_line(run_dir, len(lines))
-            if number is not None and line_kind(lines[number - 1]) == INTERACTIVE:
-                group = foreground_job(process)
-                if group is None:
-                    continue
-                signal_group(group, signal.SIGTERM)
-                signalled = (group, time.monotonic() + CLOSE_GRACE_SECONDS)
-            looking = take_back_request(request)
-        except KeyboardInterrupt:
-            continue
-
-
 def run_chain(
     lines: List[str],
     close_when_finished: bool = False,
@@ -1377,16 +1284,13 @@ def run_chain(
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
     remote: Optional[RemoteControl] = None,
-    end_session_file: Optional[str] = None,
 ) -> int:
     """Run the chain's lines in one shell session and report how it ended. With `progress_file` the
     script writes that file as each line starts, and the end file holds, beside its four fields, the
     line a chain that stopped or ended early ended on, the text its report prints after
     `Run ended on: `; the terminal is shown the same either way. With `remote` each interactive line
     whose command is `claude` runs for Remote Control under its name, with the hook writing the remote
-    session's id into its file. With `end_session_file` the runner looks for that request file while
-    the shell runs and ends the interactive line running when it stands (see
-    `wait_ending_session_on_request`); with none it looks for nothing."""
+    session's id into its file."""
     fixed_lines = FIXED_LINES_FILE
     if any(line_kind(line) == HEADLESS for line in lines):
         read_fixed_lines(fixed_lines)
@@ -1396,10 +1300,7 @@ def run_chain(
             lines, run_dir, fixed_lines, dict(os.environ), progress_file=progress_file, remote=remote
         )
         process = subprocess.Popen(session_shell(dict(os.environ)) + ["-c", script])
-        if end_session_file is None:
-            status = wait_for_shell(process)
-        else:
-            status = wait_ending_session_on_request(process, lines, run_dir, end_session_file)
+        status = wait_for_shell(process)
         printed, finished = report(lines, run_dir, status)
         ended_on = None if finished else reported_text(printed, RUN_ENDED_ON)
         ended = with_ended_on(chain_end(lines, run_dir, finished), progress_file, ended_on)
@@ -2132,16 +2033,49 @@ def resume_line(
     return f"{line} --add-dir {shlex.quote(hook_dir)}"
 
 
-def start_resumed_session(line: str, values: Dict[str, str]) -> "subprocess.Popen[bytes]":
+def lead_foreground_group() -> None:
+    """Run in a reopened session's process before its shell starts: put it at the head of a process
+    group of its own and make that group the foreground one of the run's terminal, where it has one.
+    The shell, finding itself leading its group, keeps it, and so does the session that replaces it."""
+    os.setpgid(0, 0)
+    give_terminal(os.getpgrp())
+
+
+def give_terminal(group: int) -> None:
+    """Make process group `group` the foreground group of the run's terminal, reached by its own name
+    so a redirected standard input changes nothing; a run with no terminal is passed over."""
+    try:
+        fd = os.open(CONTROLLING_TERMINAL, os.O_RDWR | os.O_NOCTTY)
+    except OSError:
+        return
+    try:
+        make_foreground(fd, group)
+    finally:
+        os.close(fd)
+
+
+def start_resumed_session(
+    line: str, values: Dict[str, str], own_group: bool = False
+) -> "subprocess.Popen[bytes]":
     """Start a task's session reopened interactively: its resume line run as a foreground child of
     the run's own terminal, in a fresh shell session started as a chain's is and holding `values` in
     its environment from its start, nothing teed, as a chain runs an interactive line. After the
     line's step marker the shell replaces itself with the line (`exec`), so the process started is
-    the CLI instance itself, the one the runner closes; the process, left running."""
+    the CLI instance itself, the one the runner closes; the process, left running. An interactive
+    shell hands that instance back the process group it was itself started in, the runner's, which
+    the runner cannot signal without ending the run, so with `own_group` the session is started at the
+    head of a group of its own, its id the process's, in the terminal's foreground
+    (`lead_foreground_group`), and ignores SIGTSTP, which does nothing in the runner's group either: a
+    session Ctrl+Z stopped in a group of its own would have no shell to continue it, hanging the run.
+    A plain `/bin/sh`, replaced by the line in its turn, sets that, an interactive shell refusing to."""
     environ = dict(os.environ)
     environ.update(values)
-    script = f"printf '%s\\n' {shlex.quote(step_marker(1, 1, line, environ))}\nexec {line}\n"
-    return subprocess.Popen(session_shell(environ) + ["-c", script], env=environ)
+    run = line
+    if own_group:
+        run = f"{FALLBACK_SHELL} -c " + shlex.quote(f"trap '' TSTP; exec {line}")
+    script = f"printf '%s\\n' {shlex.quote(step_marker(1, 1, line, environ))}\nexec {run}\n"
+    started_by = {"preexec_fn": lead_foreground_group} if own_group else {}
+    return subprocess.Popen(session_shell(environ) + ["-c", script], env=environ, **started_by)
 
 
 def wait_up_to(process: "subprocess.Popen[bytes]", seconds: float) -> Optional[int]:
@@ -2202,6 +2136,53 @@ def close_session(process: "subprocess.Popen[bytes]") -> Optional[int]:
     return None
 
 
+def signal_group(group: int, number: int) -> None:
+    """Send signal `number` to process group `group`; a group already gone is passed over."""
+    try:
+        os.killpg(group, number)
+    except OSError:
+        pass
+
+
+def group_stands(group: int) -> bool:
+    """Whether a process of `group` still stands."""
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def take_back_request(path: str) -> bool:
+    """Remove an end-session request file, so each request ends at most one session; whether the file
+    is gone, False when it stands and cannot be removed."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def end_session_group(process: "subprocess.Popen[bytes]") -> None:
+    """End a reopened session started at the head of its own process group (`start_resumed_session`):
+    send that group SIGTERM and, when a process of it still stands CLOSE_GRACE_SECONDS later, SIGKILL.
+    The session's own exit is left to the caller's wait."""
+    group = process.pid
+    deadline = time.monotonic() + CLOSE_GRACE_SECONDS
+    signal_group(group, signal.SIGTERM)
+    while time.monotonic() < deadline:
+        # The session's process is waited on first, since one that exited unwaited still counts as standing.
+        if wait_up_to(process, END_GROUP_POLL_SECONDS) is not None:
+            if not group_stands(group):
+                return
+            time.sleep(END_GROUP_POLL_SECONDS)
+    signal_group(group, signal.SIGKILL)
+
+
 class ResumeEnd(NamedTuple):
     """How a reopened session ended: whether the run closed it itself, at the end of the turn after
     which its task read as completed, its process's exit status, None when that process still
@@ -2217,19 +2198,28 @@ def watch_resumed_session(
     marker: str,
     completed: Callable[[], bool],
     thread_id: Optional[str] = None,
+    request: Optional[str] = None,
 ) -> ResumeEnd:
     """Wait on a reopened session to the end of each of its turns, not only to its exit: each time
     its end-of-turn sign has marked another turn end in `marker`, on Codex a line naming
     `thread_id`, the thread the session was resumed by, ask `completed` whether the task now reads
     as completed and, when it does, close the session at once. A session that exits first, by the
     person leaving it or with no marker ever written or matching, is waited on with no limit until
-    its process has exited, an interrupt meant for the session never ending the wait."""
+    its process has exited, an interrupt meant for the session never ending the wait. With `request`,
+    the end-session request file of a session started in a process group of its own, that file is
+    looked for at each look at `marker`: found standing, it is removed and the session's group is
+    ended (`end_session_group`), once, the session then read as one the person left."""
     seen = 0
     while True:
         status = wait_up_to(process, TURN_POLL_SECONDS)
         if status is not None:
             return ResumeEnd(False, status, process.pid)
         try:
+            if request is not None and os.path.exists(request):
+                take_back_request(request)
+                request = None
+                end_session_group(process)
+                continue
             ended = turn_ends(marker, thread_id)
             if ended > seen and completed():
                 break
@@ -2247,6 +2237,7 @@ def resume_task(
     started: int,
     completed: Callable[[], bool],
     remote: Optional[RemoteControl] = None,
+    request: Optional[str] = None,
 ) -> ResumeEnd:
     """Reopen a stopped task's session for the person, in a run directory of its own outside the
     project that is removed once the session has ended, its environment holding the task's record,
@@ -2258,7 +2249,10 @@ def resume_task(
     until its process has exited. With `remote`, on a connected project's run, a Claude Code session
     is reopened for Remote Control (see `resume_line`), and once it has ended the id file is
     removed, so it names only a session still open and the next reopened session's id is written
-    afresh."""
+    afresh. With `request`, the end-session request file of a Claude Code session, the session is
+    started in a process group of its own and ended when that file stands (see
+    `watch_resumed_session`), the terminal taken back once it has ended; with none it is started in
+    the runner's group and nothing is looked for."""
     values = session_values(mission, title, chosen, started)
     values[RESUME_VARIABLE] = BY_PERSON
     run_dir = tempfile.mkdtemp(prefix="gurita-resume-")
@@ -2267,12 +2261,28 @@ def resume_task(
     thread_id = session_id if chosen.harness == CODEX else None
     try:
         hook_dir = write_turn_hook(run_dir) if chosen.harness == ANTIGRAVITY else None
-        process = start_resumed_session(resume_line(chosen, session_id, hook_dir, remote), values)
-        return watch_resumed_session(process, marker, completed, thread_id)
+        line = resume_line(chosen, session_id, hook_dir, remote)
+        if request is None:
+            return watch_resumed_session(start_resumed_session(line, values), marker, completed, thread_id)
+        try:
+            process = start_resumed_session(line, values, own_group=True)
+            return watch_resumed_session(process, marker, completed, thread_id, request)
+        finally:
+            give_terminal(os.getpgrp())
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
         if remote is not None and chosen.harness == CLAUDE:
             take_back_id_file(remote.id_file)
+
+
+def request_to_look_for(end_session_file: Optional[str], chosen: Assignment) -> Optional[str]:
+    """The end-session request file to look for while the session of a task run by `chosen`, about to
+    be reopened for the person, is open: the file the run was handed, for a Claude Code session, one
+    already standing, meant for a session that has ended, removed first; None with no file handed, on
+    Antigravity and Codex, and when the one standing cannot be removed, so it ends no later session."""
+    if end_session_file is None or chosen.harness != CLAUDE or not take_back_request(end_session_file):
+        return None
+    return end_session_file
 
 
 def take_back_id_file(id_file: str) -> None:
@@ -2502,6 +2512,7 @@ def carry_out_task(
     prints: KeptPrints,
     progress_file: Optional[str] = None,
     remote: Optional[RemoteControl] = None,
+    end_session_file: Optional[str] = None,
 ) -> Optional[TaskStop]:
     """Carry one reached task to its end for the run, its headless session, its one headless retry,
     and its interactive resume, every session holding `started`, the moment the run reached it, and
@@ -2509,7 +2520,8 @@ def carry_out_task(
     when the task completed. With `progress_file`, the file stands, naming the task, its harness, and
     the line its session ended on, from the moment its session is reopened for the person until the
     task ends. With `remote` a Claude Code session reopened for the person is reopened for Remote
-    Control too (see `resume_task`)."""
+    Control too, and with `end_session_file` it is ended when that request file stands, the task then
+    judged as when the person leaves the session (see `resume_task`)."""
     end = run_task(mission, title, chosen, started, fixed, sessions, prints)
     say(end.printed)
     if not end.completed and end.session_id is None:
@@ -2532,9 +2544,11 @@ def carry_out_task(
             return TaskStop(ending, end.ended_on)
     say(reopened_notice(title, end.session_id))
     completed_now = partial(completion_committed, reached, title)
+    # Settled before the progress file names the session, so no request made for this one is removed.
+    request = request_to_look_for(end_session_file, chosen)
     write_reopened(progress_file, title, chosen.harness, end.ended_on)
     try:
-        resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now, remote)
+        resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now, remote, request)
         say(resumed_report(chosen, end.session_id, resumed))
         if not resumed.closed and not completed_now():
             ending = [
@@ -2560,6 +2574,7 @@ def run_loop(
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
     remote: Optional[RemoteControl] = None,
+    end_session_file: Optional[str] = None,
 ) -> int:
     """Run the mission's remaining tasks one session each and report how the run ended. With
     `progress_file` the end file holds, beside its four fields, the line the task that stopped the
@@ -2567,7 +2582,9 @@ def run_loop(
     while a stopped task's session is reopened for the person (see `carry_out_task`); the terminal
     is shown the same either way. With `remote` each Claude Code session reopened for the person
     runs for Remote Control under its name, with the hook writing the remote session's id into its
-    file (see `resume_task`); every headless session is the same either way."""
+    file (see `resume_task`); every headless session is the same either way. With `end_session_file`
+    such a session is ended when that request file stands, the run going on as when the person leaves
+    it; with none nothing is looked for."""
     run_started = whole_seconds(wall_clock())
     handed = handed_assignments(tasks)
     default = handed_default(defaults)
@@ -2602,7 +2619,7 @@ def run_loop(
         reached = current_head()
         say(["", f"Task: {title}", started_line(started), describe_assignment(chosen)])
         stopped = carry_out_task(
-            mission, title, chosen, started, reached, fixed, sessions, prints, progress_file, remote
+            mission, title, chosen, started, reached, fixed, sessions, prints, progress_file, remote, end_session_file
         )
         say([took_line(started)])
         if stopped is not None:
@@ -2972,16 +2989,6 @@ def build_parser() -> argparse.ArgumentParser:
         "interactive line whose command is claude",
         "every other line, and the step markers, stand as written",
     )
-    chain.add_argument(
-        "--end-session-file",
-        metavar="FILE",
-        help="the end-session request file, handed only on a connected project's runs: while the "
-        "session shell runs, look for FILE, and when it stands while an interactive line runs as "
-        "the terminal's foreground job, remove it and end that line, SIGTERM to its process group "
-        f"and SIGKILL {CLOSE_GRACE_SECONDS:g} seconds later when it still stands, the chain going "
-        "on as when the session is left; found while no interactive line runs, FILE is removed and "
-        "ends nothing",
-    )
     chain.add_argument("lines", nargs="+", metavar="LINE")
     check = commands.add_parser(
         "check",
@@ -3129,6 +3136,16 @@ def build_parser() -> argparse.ArgumentParser:
         "FILE is removed once that session has ended, and the Antigravity and Codex resume lines "
         "and every headless line stand as they do without the option",
     )
+    loop.add_argument(
+        "--end-session-file",
+        metavar="FILE",
+        help="the end-session request file, handed only on a connected project's runs: while a "
+        "stopped task's session reopened for the person on Claude Code is open, in a process group "
+        "of its own, look for FILE, and when it stands remove it and end that session, SIGTERM to "
+        f"its process group and SIGKILL {CLOSE_GRACE_SECONDS:g} seconds later when it still stands, "
+        "the run going on as when the person leaves the session; a FILE standing before the session "
+        "is reopened is removed and ends nothing",
+    )
     add_close_when_finished(loop, "the run ends with no task remaining or paused on request")
     assign = commands.add_parser(
         "assign",
@@ -3201,7 +3218,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.end_file,
                 args.progress_file,
                 read_remote_control(args.remote_control),
-                args.end_session_file,
             )
         if args.command == "loop":
             return run_loop(
@@ -3216,6 +3232,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.end_file,
                 args.progress_file,
                 read_remote_control(args.remote_control),
+                args.end_session_file,
             )
         if args.command == "assign":
             return run_assign(

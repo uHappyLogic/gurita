@@ -101,13 +101,14 @@
 // as (`remoteSessionName`), a run following another named after the action it follows, and the id
 // file `remote-id` in the end signal's directory, so the runner starts each interactive Claude Code
 // session of the run for Remote Control; a project not connected is handed nothing, and the runner
-// builds every line as before. A chain so handed that holds an interactive line is handed
-// `--end-session-file` after it too, naming `end-session` in the end signal's directory, a request
-// file the extension writes only on a click on **End session** (`requestEndSession`), while the
-// session that click was drawn for is still open (`endableSessions`): the runner then ends the
-// interactive line's process group and goes on as when the person leaves the session, so the run is
-// reported finished, the extension typing nothing into its terminal; a task run, whose reopened
-// session the runner closes by itself, is handed none. A reported run so handed tells its sessions to the `report` listener
+// builds every line as before. A task run so handed is handed `--end-session-file` after it too,
+// naming `end-session` in the end signal's directory, a request file the extension writes only on a
+// click on **End session** (`requestEndSession`), while the session of the task reopened on Claude
+// Code that click was drawn for is still open (`endableSessions`): the runner then ends that
+// session's process group and goes on as when the person leaves the session, on with the next task
+// where its completion commit stands and stopped where it does not, the extension typing nothing
+// into its terminal; a chain, whose sessions are left at the machine or through Remote Control, is
+// handed none. A reported run so handed tells its sessions to the `report` listener
 // (`SessionWatch`): a chain's as its progress file names an interactive `claude` line, the closing
 // one where it is the last, a task run's as its progress file names a task reopened on Claude Code;
 // the id file, read with the progress file and the session file every `FINISHED_POLL_MS`, tells the
@@ -187,7 +188,7 @@ import {
 } from './desktop';
 import { Answered, ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
-import { isHeadless, isInteractive, isRemoteControlLine } from './recipes';
+import { isHeadless, isRemoteControlLine } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
@@ -224,9 +225,9 @@ export const PROGRESS_FILE = '--progress-file';
 export const REMOTE_CONTROL = '--remote-control';
 
 /**
- * The runner's option naming the end-session request file whose standing has it end the interactive
- * line running, handed after the Remote Control input only to a chain of a mission holding an
- * interactive line on a project connected to Discord.
+ * The runner's option naming the end-session request file whose standing has it end the session of a
+ * task reopened for the person on Claude Code, handed after the Remote Control input only to a task
+ * run of a mission on a project connected to Discord.
  */
 export const END_SESSION_FILE = '--end-session-file';
 
@@ -253,8 +254,8 @@ export function remoteSessionName(title: string, recipe: string): string {
  * which the runner is handed only on a project connected to Discord (`--progress-file`), and
  * `remoteId` the id file beside them, handed with `--remote-control` on such a project's chains and
  * task runs, and `endSession` the end-session request file beside them, handed with
- * `--end-session-file` on such a project's chains holding an interactive line and written only by
- * a click on **End session** (`requestEndSession`).
+ * `--end-session-file` on such a project's task runs and written only by a click on
+ * **End session** (`requestEndSession`).
  */
 export interface EndSignal {
   file: string;
@@ -455,7 +456,7 @@ interface ReportedEntry {
   assigned?: ReportedAssigned;
   /** For a run handed `--remote-control`, what tells its interactive sessions (`sessionWatch`). */
   sessions?: SessionWatch;
-  /** For a chain handed `--end-session-file`, the request file a click on **End session** writes. */
+  /** For a task run handed `--end-session-file`, the request file a click on **End session** writes. */
   endSession?: string;
 }
 
@@ -559,12 +560,6 @@ export interface ReportedSession {
   name: string;
   closing: boolean;
   task?: string;
-  /**
-   * For a chain handed an end-session request file, the number of the line the session stands at,
-   * so **End session** can end it (`requestEndSession`); left out where nothing can end it from
-   * outside its terminal, a task's reopened session among them.
-   */
-  line?: number;
 }
 
 /** The three parts of `Derive and complete tasks`, in the order it runs them: its chain, its Auto-assign step, and its task run. */
@@ -1086,7 +1081,6 @@ function launchChain(
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
-    interactive: lines.some((line) => isInteractive(line)),
     ...(mission === undefined && ended !== undefined ? { ended } : {}),
     ...(reported === 'chained'
       ? { report: { chained: true, lines: filled } }
@@ -1517,7 +1511,6 @@ function launch(
     variant?: string;
     follows?: vscode.Terminal;
     headless?: boolean;
-    interactive?: boolean;
     ended?: (end: RunEnd) => void;
     report?: { question?: string; tasks?: (title: string) => ReportedAssignment | undefined; assign?: true; chained?: true; lines?: readonly string[] };
   } = {},
@@ -1553,7 +1546,7 @@ function launch(
     reporting !== undefined && end !== undefined && mission !== undefined && REMOTE_COMMANDS.includes(args[1])
       ? { name: remoteSessionName(listeners?.notice?.title(mission) ?? mission, followedNote?.recipe ?? recipe), file: end.remoteId }
       : undefined;
-  const endSession = remote !== undefined && end !== undefined && args[1] === 'chain' && about.interactive === true ? end.endSession : undefined;
+  const endSession = remote !== undefined && end !== undefined && args[1] === 'loop' ? end.endSession : undefined;
   const terminal = vscode.window.createTerminal({
     name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
     shellPath: PYTHON,
@@ -1578,7 +1571,7 @@ function launch(
   let part: Exclude<ChainedPart, 'chain'> | undefined;
   if (carried !== undefined && carried.run.chained === true && about.follows !== undefined && mission !== undefined) {
     part = about.report?.tasks === undefined ? 'assign' : 'tasks';
-    carryReport(about.follows, terminal, carried, part, root, end === undefined || reporting === undefined ? undefined : end.progress, about.report?.tasks, remote);
+    carryReport(about.follows, terminal, carried, part, root, end === undefined || reporting === undefined ? undefined : end.progress, about.report?.tasks, remote, endSession);
   } else if (about.follows === undefined && reporting !== undefined && end !== undefined && mission !== undefined && about.report !== undefined) {
     const note = notes.get(terminal) as RunNote;
     const stage = running.stage(mission);
@@ -1598,15 +1591,14 @@ function launch(
     reports.set(
       terminal,
       about.report.tasks !== undefined
-        ? { run: reported, stop: () => undefined, root, progress: end.progress, assignments: about.report.tasks, ...(sessions === undefined ? {} : { sessions }) }
+        ? { run: reported, stop: () => undefined, root, progress: end.progress, assignments: about.report.tasks, ...(sessions === undefined ? {} : { sessions }), ...(endSession === undefined ? {} : { endSession }) }
         : about.report.assign !== undefined
           ? { run: reported, stop: () => undefined, root }
           : {
               run: reported,
-              stop: readProgress(reporting, reported, end.progress, sessions === undefined ? undefined : { watch: sessions, lines: about.report.lines ?? [], endable: endSession !== undefined }),
+              stop: readProgress(reporting, reported, end.progress, sessions === undefined ? undefined : { watch: sessions, lines: about.report.lines ?? [] }),
               root,
               ...(sessions === undefined ? {} : { sessions }),
-              ...(endSession === undefined ? {} : { endSession }),
               ...(about.report.chained === undefined ? {} : { part: 'chain' as const }),
             },
     );
@@ -1663,7 +1655,8 @@ function launch(
  * progress file of the run it follows is stopped after a last read, the titles the task list holds
  * are noted as derived when it follows the chain, and the report is held by `to` from now on, the
  * task run reading its reopened tasks from `progress`, when handed one, with the assignments
- * `assignments` give, and telling its sessions through `remote`, when it was handed one.
+ * `assignments` give, telling its sessions through `remote`, when it was handed one, and holding the
+ * end-session request file `endSession`, when it was handed one.
  */
 function carryReport(
   from: vscode.Terminal,
@@ -1674,6 +1667,7 @@ function carryReport(
   progress: string | undefined,
   assignments: ((title: string) => ReportedAssignment | undefined) | undefined,
   remote?: RemoteSession,
+  endSession?: string,
 ): void {
   entry.stop();
   reports.delete(from);
@@ -1688,6 +1682,7 @@ function carryReport(
     ...(derived === undefined ? {} : { derived }),
     ...(entry.assigned === undefined ? {} : { assigned: entry.assigned }),
     ...(remote === undefined ? {} : { sessions: sessionWatch(entry.run, remote, root ?? entry.root) }),
+    ...(endSession === undefined ? {} : { endSession }),
   });
 }
 
@@ -1714,11 +1709,10 @@ function connectedReporting(): RunReporting | undefined {
  * reads it a last time and stops the reading, and is safe to call again. For a chain handed
  * `--remote-control`, `sessions` holds its lines as the runner was handed them: a line named that is
  * an interactive `claude` line (`isRemoteControlLine`) opens its session, the closing one where it is
- * the chain's last, and, for a chain handed an end-session request file, `endable`, with the number
- * of its line, so **End session** can end it; any other line leaves the session open before it,
- * each look reads the id file, and the last read leaves the session still open.
+ * the chain's last; any other line leaves the session open before it, each look reads the id file,
+ * and the last read leaves the session still open.
  */
-function readProgress(reporting: RunReporting, run: ReportedRun, file: string, sessions?: { watch: SessionWatch; lines: readonly string[]; endable: boolean }): () => void {
+function readProgress(reporting: RunReporting, run: ReportedRun, file: string, sessions?: { watch: SessionWatch; lines: readonly string[] }): () => void {
   let told: number | undefined;
   let stopped = false;
   const look = (): void => {
@@ -1731,7 +1725,7 @@ function readProgress(reporting: RunReporting, run: ReportedRun, file: string, s
       const key = `line ${progress.line}`;
       const line = sessions.lines[progress.line - 1];
       if (line !== undefined && isRemoteControlLine(line)) {
-        sessions.watch.open(key, { closing: progress.line === progress.total, ...(sessions.endable ? { line: progress.line } : {}) });
+        sessions.watch.open(key, { closing: progress.line === progress.total });
       } else {
         sessions.watch.leave();
       }
@@ -1814,23 +1808,23 @@ function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | un
   };
 }
 
-/** A session **End session** can end: the reported chain it belongs to and the session as told, its `line` set. */
+/** A session **End session** can end: the reported run it belongs to and the session as told, its `task` set. */
 export interface EndableSession {
   run: ReportedRun;
-  session: ReportedSession & { line: number };
+  session: ReportedSession & { task: string };
 }
 
 /**
- * The interactive sessions **End session** can end now: for each reported chain handed an
- * end-session request file whose session, opened at an interactive `claude` line, is still open,
- * the chain and that session, so the button is drawn only while the session lasts.
+ * The sessions **End session** can end now: for each reported run whose task run was handed an
+ * end-session request file and whose session of a task reopened on Claude Code is still open, the
+ * run and that session, so the button is drawn only while the session lasts.
  */
 export function endableSessions(): EndableSession[] {
   const endable: EndableSession[] = [];
   for (const entry of reports.values()) {
     const session = entry.endSession === undefined ? undefined : entry.sessions?.current();
-    if (session?.line !== undefined) {
-      endable.push({ run: entry.run, session: { ...session, line: session.line } });
+    if (session?.task !== undefined) {
+      endable.push({ run: entry.run, session: { ...session, task: session.task } });
     }
   }
   return endable;
@@ -1845,16 +1839,17 @@ export function sessionNotEnded(cause: string): string {
 }
 
 /**
- * A click on **End session** for the session at the line `line` of the chain of the mission at
- * `mission` started at `started`: while that session is open (`endableSessions`), writes the chain's
- * end-session request file, on which the runner ends the line's process group and goes on as when
- * the person leaves the session, so the run is reported finished, nothing typed into its terminal.
+ * A click on **End session** for the session of the task titled `task`, reopened on Claude Code by
+ * the run of the mission at `mission` started at `started`: while that session is open
+ * (`endableSessions`), writes the task run's end-session request file, on which the runner ends the
+ * session's process group and goes on as when the person leaves the session, nothing typed into its
+ * terminal.
  * Gives undefined once the file is written, and otherwise the words it was refused in.
  */
-export function requestEndSession(mission: string, started: number, line: number): string | undefined {
+export function requestEndSession(mission: string, started: number, task: string): string | undefined {
   for (const entry of reports.values()) {
     const session = entry.endSession === undefined ? undefined : entry.sessions?.current();
-    if (entry.run.mission !== mission || entry.run.started !== started || session?.line !== line || entry.endSession === undefined) {
+    if (entry.run.mission !== mission || entry.run.started !== started || session?.task !== task || entry.endSession === undefined) {
       continue;
     }
     try {

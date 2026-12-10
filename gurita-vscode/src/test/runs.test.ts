@@ -25,7 +25,7 @@ interface StubTerminal {
   progressFile?: string;
   /** The session name and id file the runner was handed as `--remote-control` directly after its progress file, taken out of `args`, for a connected project's chain or task run. */
   remoteControl?: { name: string; file: string };
-  /** The end-session request file the runner was handed as `--end-session-file` directly after the Remote Control input, taken out of `args`, for a connected project's chain holding an interactive line. */
+  /** The end-session request file the runner was handed as `--end-session-file` directly after the Remote Control input, taken out of `args`, for a connected project's task run. */
   endSessionFile?: string;
   /** How many times the terminal was disposed of. */
   disposed?: number;
@@ -64,7 +64,7 @@ function takeEndFile(args: readonly string[]): { args: string[]; endFile?: strin
       assert.ok(['chain', 'loop'].includes(args[1]), 'only a chain and the task run take the Remote Control input');
       if (args[at + 7] === '--end-session-file') {
         const endSessionFile = args[at + 8];
-        assert.strictEqual(args[1], 'chain', 'only a chain takes the end-session request file');
+        assert.strictEqual(args[1], 'loop', 'only the task run takes the end-session request file');
         assert.strictEqual(endSessionFile, path.join(path.dirname(file), 'end-session'), 'the end-session request file stands beside the end file');
         assert.strictEqual(fs.existsSync(endSessionFile), false, 'no request stands as the run starts');
         return { args: [...args.slice(0, at), ...args.slice(at + 9)], endFile: file, progressFile: progress, remoteControl, endSessionFile };
@@ -2326,6 +2326,10 @@ test("on a connected project the Derive tasks thread holds a Derive tasks run fo
     await until(() => sent.length === 5, 'the message edited to the task in flight');
     writeReopened(stopped, { title: 'Add The Parser', harness: 'claude', ended_on: 'No task matches the given name.' });
     await until(() => sent.length === 6, 'the hand-over posted as a reply to the run');
+    const [endable] = runs.endableSessions();
+    assert.strictEqual(endable?.session.task, 'Add The Parser', "End session can end the session of a task its task run reopened");
+    assert.strictEqual(runs.requestEndSession(mission, endable.run.started, 'Add The Parser'), undefined);
+    assert.strictEqual(fs.existsSync(stopped.endSessionFile as string), true, "the task run's own request file is written");
     assert.strictEqual(runs.setPause(mission, true), true);
     await pollsPass();
     assert.strictEqual(sent.length, 6, 'a pause posts nothing');
@@ -2566,43 +2570,48 @@ test("a connected chain reaching its closing interactive claude line posts the s
   }
 });
 
-test('on a connected project a chain holding an interactive line is handed --end-session-file after the Remote Control input, named end-session beside the end file, while a chain of headless lines alone, the task run, Auto-assign, the chain of Derive and complete tasks holding none, an unconnected project, and a run of no mission are handed none', async () => {
+test('on a connected project the task run, of Complete tasks and of Derive and complete tasks alike, is handed --end-session-file after the Remote Control input, named end-session beside the end file, while a chain, one holding an interactive line among them, Auto-assign, a run of no mission, and an unconnected project are handed none', async () => {
   const mission = 'lib/mission_ending/';
+  const taskRunArgs = ['loop', '--mission', mission];
+  /** The task run's arguments with its own temporary files, which differ from run to run, written as their option alone. */
+  const shape = (terminal: StubTerminal): string[] =>
+    (terminal.args ?? []).map((arg, index, all) => (['--pause-file', '--session-file'].includes(all[index - 1] ?? '') ? '<file>' : arg));
   try {
     useEditor({ [mission]: 'Ending' });
     reporting.connected = true;
-    await runs.startAction(context, '/project', mission, 'Review requirements', [HEADLESS_LINE, INTERACTIVE_LINE], { path: mission });
-    const interactive = created[created.length - 1];
-    assert.strictEqual(interactive.endSessionFile, path.join(path.dirname(interactive.endFile as string), 'end-session'), 'a chain holding an interactive line is handed one');
-    close(interactive);
-    await runs.startAction(context, '/project', mission, 'Derive tasks', [HEADLESS_LINE], { path: mission });
-    const headless = created[created.length - 1];
-    assert.ok(headless.remoteControl !== undefined, 'a chain of headless lines is still handed the Remote Control input');
-    assert.strictEqual(headless.endSessionFile, undefined, 'but no end-session request file');
-    close(headless);
-    runs.startTaskRun(context, '/project', mission, 'Complete tasks', ['loop', '--mission', mission]);
+    runs.startTaskRun(context, '/project', mission, 'Complete tasks', taskRunArgs);
     const taskRun = created[created.length - 1];
-    assert.ok(taskRun.remoteControl !== undefined);
-    assert.strictEqual(taskRun.endSessionFile, undefined, 'the task run is handed none');
+    assert.strictEqual(taskRun.endSessionFile, path.join(path.dirname(taskRun.endFile as string), 'end-session'), 'the task run is handed one');
     close(taskRun);
+    runs.startChainThen(context, '/project', mission, 'Derive and complete tasks', [HEADLESS_LINE], { path: mission }, () => undefined);
+    const chained = created[created.length - 1];
+    assert.strictEqual(chained.endSessionFile, undefined, 'the chain of Derive and complete tasks is handed none');
+    runs.startTaskRun(context, '/project', mission, 'Complete tasks', taskRunArgs, chained as never);
+    const following = created[created.length - 1];
+    assert.strictEqual(following.endSessionFile, path.join(path.dirname(following.endFile as string), 'end-session'), 'the task run that follows it is handed one');
+    close(chained);
+    close(following);
+    for (const lines of [[HEADLESS_LINE, INTERACTIVE_LINE], [HEADLESS_LINE]]) {
+      await runs.startAction(context, '/project', mission, 'Review requirements', lines, { path: mission });
+      const chain = created[created.length - 1];
+      assert.ok(chain.remoteControl !== undefined, 'a chain is still handed the Remote Control input');
+      assert.strictEqual(chain.endSessionFile, undefined, 'but no end-session request file, whatever its lines');
+      close(chain);
+    }
     runs.startAssignRun(context, '/project', mission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
     const assign = created[created.length - 1];
     assert.strictEqual(assign.endSessionFile, undefined, 'Auto-assign is handed none');
     close(assign);
-    runs.startChainThen(context, '/project', mission, 'Derive and complete tasks', [HEADLESS_LINE], { path: mission }, () => undefined);
-    const chained = created[created.length - 1];
-    assert.strictEqual(chained.endSessionFile, undefined, 'the chain of Derive and complete tasks, holding no interactive line, is handed none');
-    close(chained);
     await runs.startAction(context, '/project', undefined, 'define-mission-goal', [INTERACTIVE_LINE], { goal: 'A goal', scope: '.' });
     const noMission = created[created.length - 1];
     assert.strictEqual(noMission.endSessionFile, undefined, 'a run of no mission is handed none');
     close(noMission);
 
     reporting.connected = false;
-    await runs.startAction(context, '/project', mission, 'Review requirements', [HEADLESS_LINE, INTERACTIVE_LINE], { path: mission });
+    runs.startTaskRun(context, '/project', mission, 'Complete tasks', taskRunArgs);
     const unconnected = created[created.length - 1];
     assert.strictEqual(unconnected.endSessionFile, undefined, 'an unconnected project hands none');
-    assert.deepStrictEqual(unconnected.args, interactive.args, 'its other arguments as the connected chain has them');
+    assert.deepStrictEqual(shape(unconnected), shape(taskRun), 'its other arguments as the connected task run has them');
     close(unconnected);
     assert.deepStrictEqual(runs.endableSessions(), [], 'no session is endable once the runs ended');
   } finally {
@@ -2612,7 +2621,7 @@ test('on a connected project a chain holding an interactive line is handed --end
   }
 });
 
-test("on a connected project the message of a chain's interactive session carries End session only while the session lasts, a click from a listed user writes the chain's end-session request file and types nothing into its terminal, and the run the runner then ends is reported finished, the session said left, while a click once it was left is stale", async () => {
+test("on a connected project the message of a task's session reopened on Claude Code carries End session only while the session lasts, its link written or not, a click from a listed user writes the task run's end-session request file and types nothing into its terminal, and the session the runner then ends is said left, while a click once it was left is stale, and a chain's session and a task reopened on Codex carry none", async () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   const { RunReports, END_SESSION_LABEL, END_SESSION_MADE, endSessionButtons, endSessionKey } = require('../discordRunReports') as typeof import('../discordRunReports');
   const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
@@ -2621,6 +2630,10 @@ test("on a connected project the message of a chain's interactive session carrie
   const mission = 'lib/mission_ended/';
   const THREAD = '6600000000000000001';
   const USERS = ['3300000000000000003'];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-end-task-session-'));
+  fs.mkdirSync(path.join(root, mission), { recursive: true });
+  const list = (...titles: string[]): void =>
+    fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), `# TASKS TODO\n\n${titles.map((title) => `## ${title}\n\nA brief.\n\n---\n\n`).join('')}`);
   const store = new Map<string, unknown>([
     [
       BRIDGE_KEY,
@@ -2630,7 +2643,7 @@ test("on a connected project the message of a chain's interactive session carrie
         actingUsers: USERS,
         categoryId: '4400000000000000004',
         missionChannels: { [mission]: '5500000000000000005' },
-        missionStages: { [mission]: { stage: 'first-review', threads: { 'first-review': THREAD } } },
+        missionStages: { [mission]: { stage: 'execute', threads: { execute: THREAD, 'first-review': THREAD } } },
       },
     ],
   ]);
@@ -2638,6 +2651,7 @@ test("on a connected project the message of a chain's interactive session carrie
     get: <T>(key: string, fallback?: T) => (store.has(key) ? store.get(key) : fallback) as T,
     update: (key: string, value: unknown) => (store.set(key, value), Promise.resolve()),
   };
+  const taskContext = { ...context, workspaceState } as unknown as import('vscode').ExtensionContext;
   const sent: { route: string; body: { content?: string; components?: unknown; data?: { content?: string } } }[] = [];
   let next = 8800000000000000000n;
   const request = async (url: string, init: { method: string; body?: string }) => {
@@ -2663,13 +2677,17 @@ test("on a connected project the message of a chain's interactive session carrie
     const answered = sent.slice(before).find((each) => each.route.startsWith('POST /interactions/'));
     return { outcome, answer: answered?.body.data?.content };
   };
-  const NAME = 'Ended · Review requirements';
+  /** The messages sent so far of the session opened for Remote Control. */
+  const openings = () => sent.filter((each) => (each.body.content ?? '').includes('is open for Remote Control'));
+  const NAME = 'Ended · Complete tasks';
   try {
     reporting.connected = true;
     reporting.to = {
       started: (run) => void reports.started(run),
       progressed: (run, progress) => void reports.progressed(run, progress),
       ended: (run, ending) => void reports.ended(run, ending),
+      taskStarted: (run, task) => void reports.taskStarted(run, task),
+      taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
       sessionOpened: (run, session) => void reports.sessionOpened(run, session),
       sessionLinked: (run, session, id) => void reports.sessionLinked(run, session, id),
       sessionLeft: (run, session, changed) => void reports.sessionLeft(run, session, changed),
@@ -2678,57 +2696,79 @@ test("on a connected project the message of a chain's interactive session carrie
     useHistory('abc1234', []);
     history.commits = [];
 
-    await runs.startAction(context, '/project', mission, 'Review requirements', [HEADLESS_LINE, INTERACTIVE_LINE], { path: mission });
+    list('Add The Parser', 'Write The Docs');
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', ['loop', '--mission', mission, '--default', 'claude', 'opus', 'high']);
     const run = created[created.length - 1];
     const request = run.endSessionFile as string;
-    assert.ok(request !== undefined, 'the chain is handed its end-session request file as it starts');
-    await until(() => sent.length === 1, 'the run is posted as it starts');
-    assert.strictEqual(sent[0].body.components, undefined, "the run's own message carries no button");
-    writeProgress(run, 1, 2, 'review-mission-requirements');
-    await until(() => sent.length === 2, 'edited at its headless line');
+    assert.ok(request !== undefined, 'the task run is handed its end-session request file as it starts');
+    const now = Math.floor(Date.now() / 1000);
+    writeSessions(run, [{ title: 'Add The Parser', harness: 'claude', started: now - 60 }]);
+    await until(() => sent.length === 2, 'the run and the task in flight are posted');
     await pollsPass();
-    assert.deepStrictEqual(drawn(), [], 'no End session is drawn before the session opens');
+    assert.deepStrictEqual(drawn(), [], 'no End session is drawn before the session is reopened');
 
-    writeProgress(run, 2, 2, 'recommend-all-open-questions');
-    await until(() => sent.length === 4, 'edited at its interactive line, and the session posted');
+    writeReopened(run, { title: 'Add The Parser', harness: 'claude', ended_on: null });
+    await until(() => openings().length === 1, 'the session posted');
     const [button] = drawn();
-    assert.ok(button !== undefined, 'End session is drawn while the session lasts');
+    assert.ok(button !== undefined, 'End session is drawn while the session lasts, before its id is written');
     assert.strictEqual(button.label, END_SESSION_LABEL);
     const started = (runs.endableSessions()[0] as { run: { started: number } }).run.started;
-    assert.strictEqual(button.key, endSessionKey({ mission, started }, { line: 2 }));
-    assert.deepStrictEqual(sent[3].body.components, [{ type: 1, components: [{ type: 2, style: 2, label: 'End session', custom_id: button.key }] }], "the session's message carries it");
-    assert.match(sent[3].body.content ?? '', new RegExp(`The session \\*\\*${escapeRegExp(NAME)}\\*\\* is open for Remote Control`));
+    assert.strictEqual(button.key, endSessionKey({ mission, started }, { task: 'Add The Parser' }));
+    assert.deepStrictEqual(openings()[0].body.components, [{ type: 1, components: [{ type: 2, style: 2, label: 'End session', custom_id: button.key }] }], "the session's message carries it");
+    assert.ok(sent.filter((each) => each.body.components !== undefined).length === 1, 'and no other message does');
     writeRemoteId(run, 'session_01AbCdEf');
-    await until(() => sent.length === 5, 'edited once the id is written');
-    assert.deepStrictEqual(sent[4].body.components, sent[3].body.components, 'the edit adding the composed link keeps it');
+    await until(() => openings().length === 2, 'edited once the id is written');
+    assert.deepStrictEqual(openings()[1].body.components, openings()[0].body.components, 'the edit adding the composed link keeps it');
 
     assert.deepStrictEqual(await click(button.key, '3300000000000000009'), { outcome: 'unlisted', answer: NOT_LISTED }, 'a user not listed ends nothing');
     assert.strictEqual(fs.existsSync(request), false);
+    assert.strictEqual(runs.requestEndSession(mission, started, 'Write The Docs'), runs.SESSION_NOT_OPEN, 'a request for a task whose session is not open ends nothing');
+    assert.strictEqual(fs.existsSync(request), false);
     const terminalArgs = [...(run.args ?? [])];
     assert.deepStrictEqual(await click(button.key), { outcome: 'started', answer: END_SESSION_MADE });
-    assert.strictEqual(fs.existsSync(request), true, "the click writes the chain's end-session request file");
+    assert.strictEqual(fs.existsSync(request), true, "the click writes the task run's end-session request file");
     assert.deepStrictEqual(run.args, terminalArgs, 'nothing about the terminal changes');
     assert.strictEqual(run.disposed, 0, 'and it is not disposed of');
-    assert.strictEqual(runs.requestEndSession(mission, started, 1), runs.SESSION_NOT_OPEN, 'a request for a line the session does not stand at ends nothing');
 
-    // The runner takes the request, ends the line's process group, and goes on to its end mark: the chain finished.
+    // The runner takes the request, ends the session, and, its completion commit standing, goes on to the next task.
     fs.rmSync(request);
-    const before = sent.length;
-    signalEnd(run, { outcome: 'finished' });
-    await until(() => sent.length === before + 4, 'the session edited down, the run edited, its end posted, then the session left');
-    const ended = sent.slice(before);
-    assert.deepStrictEqual(ended[0], {
-      route: `PATCH /channels/${THREAD}/messages/8800000000000000004`,
-      body: { content: `The session **${NAME}** was left.`, allowed_mentions: { parse: [] }, components: [] },
-    }, 'the session is said left and its button taken away');
-    assert.match(ended[1].body.content ?? '', /^Finished \*\*Review requirements\*\* · took \d+s$/, 'the run is reported finished, as a leave at the machine is');
-    assert.strictEqual(ended[2].body.content, 'Ended: Review requirements finished.');
-    assert.strictEqual(ended[3].body.content, `The session **${NAME}** was left.\nIt changed nothing.`);
+    fs.rmSync(run.remoteControl?.file as string, { force: true });
+    writeReopened(run, undefined);
+    const left = `The session **${NAME}** of the task **Add The Parser** was left.`;
+    await until(() => sent.some((each) => each.body.content === left), 'the session edited down');
+    const edited = sent.find((each) => each.body.content === left);
+    assert.match(edited?.route ?? '', /^PATCH /);
+    assert.deepStrictEqual(edited?.body.components, [], 'its button taken away');
     assert.deepStrictEqual(drawn(), [], 'no End session is drawn once the session was left');
-    const stale = await click(button.key);
-    assert.deepStrictEqual(stale, { outcome: 'stale', answer: STALE }, 'a click once it was left is stale');
+    assert.deepStrictEqual(await click(button.key), { outcome: 'stale', answer: STALE }, 'a click once it was left is stale');
     assert.strictEqual(fs.existsSync(request), false, 'and writes nothing');
+
+    // The next task, reopened on Codex, waits at the machine: nothing ends it from Discord.
+    list('Write The Docs');
+    writeSessions(run, [
+      { title: 'Add The Parser', harness: 'claude', started: now - 60 },
+      { title: 'Write The Docs', harness: 'codex', started: now - 5 },
+    ]);
+    writeReopened(run, { title: 'Write The Docs', harness: 'codex', ended_on: null });
+    await until(() => sent.some((each) => (each.body.content ?? '').includes('**Write The Docs** stopped and waits on you')), 'the second task handed over');
+    await pollsPass();
+    assert.deepStrictEqual(drawn(), [], 'a task reopened on Codex carries no End session');
+    assert.strictEqual(runs.requestEndSession(mission, started, 'Write The Docs'), runs.SESSION_NOT_OPEN);
+    signalEnd(run, { outcome: 'stopped', ended_on: null } as never);
+    await until(() => (sent[sent.length - 1].body.content ?? '').endsWith('stopped: the mission waits on you.'), 'the run reported stopped, as when a session is left at the machine');
     close(run);
+
+    // A chain's session is left at the machine or through Remote Control: its message carries no button.
+    const before = openings().length;
+    await runs.startAction(context, '/project', mission, 'Review requirements', [INTERACTIVE_LINE], { path: mission });
+    const chain = created[created.length - 1];
+    writeProgress(chain, 1, 1, 'recommend-all-open-questions');
+    await until(() => openings().length === before + 1, "the chain's session posted");
+    assert.strictEqual(openings()[before].body.components, undefined);
+    assert.deepStrictEqual(drawn(), []);
+    signalEnd(chain, { outcome: 'finished' });
+    await pollsPass();
+    close(chain);
   } finally {
     reporting.connected = false;
     reporting.to = undefined;
@@ -2736,6 +2776,7 @@ test("on a connected project the message of a chain's interactive session carrie
     history.commits = undefined;
     useEditor({});
     delete settings[runs.AUTO_CLOSE_SETTING];
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

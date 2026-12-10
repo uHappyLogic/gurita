@@ -77,9 +77,9 @@
 // A chain or a task run so started is handed `--remote-control` too, and each interactive Claude
 // Code session it reaches is posted where it reports with its name and the session list's link, the
 // link composed from the remote session's id added once its id file holds one, and said left, with
-// what it changed, at the run's end. A chain's session carries **End session** while it lasts, among
-// the buttons a click resolves against (`endSessionButtons`), its click writing the chain's
-// end-session request file, so the runner ends the session and the run is reported finished.
+// what it changed, at the run's end. A reopened task's session carries **End session** while it lasts,
+// among the buttons a click resolves against (`endSessionButtons`), its click writing the task run's
+// end-session request file, so the runner ends the session and goes on as when it is left.
 
 import * as vscode from 'vscode';
 import { bootstrapOffered } from './bootstrapOffer';
@@ -355,9 +355,9 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
  * (`statusButtons` in `discordActions.ts`), the question cards theirs (`cardButtons` in
  * `discordCards.ts`), every open question's whether or not its card is posted, and the
  * `new-mission` channel's message its own (`newMissionButtons` in `discordNewMission.ts`), drawn
- * whether or not the read has settled, and the message of each chain's interactive session still
+ * whether or not the read has settled, and the message of each reopened task's session still
  * open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
- * `runs.ts`, a click writing that chain's end-session request file through `requestEndSession`),
+ * `runs.ts`, a click writing that task run's end-session request file through `requestEndSession`),
  * and the **Capture principles** of each finished mission's description kept in `finished-missions`
  * (`finishedCaptureButtons` in `discordFinished.ts`), both drawn whatever the read.
  */

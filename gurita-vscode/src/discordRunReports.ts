@@ -81,11 +81,11 @@
 // the link composed from it, `https://claude.ai/code/<id>`, beside them, so it holds both ways in for
 // as long as the session lasts; where the id is never written the name and the list link stand
 // alone. The message of a chain's closing interactive line, its last, mentions every user on the
-// list of who may act. The message of a chain's session, the chain handed an end-session request
-// file, carries **End session** for as long as the session lasts: its click writes that file
-// (`requestEndSession` in `runs.ts`), the runner ends the session as when the person leaves it,
-// and the run is reported finished as any leave is. A task's reopened session, which the runner
-// closes by itself, carries none. Once the session is left the message is edited down to its name
+// list of who may act. The message of a task's reopened session, its task run handed an end-session
+// request file, carries **End session** for as long as the session lasts: its click writes that file
+// (`requestEndSession` in `runs.ts`), and the runner ends the session and goes on as when the person
+// leaves it. A chain's session, which nothing ends from outside its terminal, carries none. Once the
+// session is left the message is edited down to its name
 // and that it was left, its button taken away, and at the run's end, after its end is posted, one message says that each session was
 // left and what it changed, the subjects of the commits made from its opening to its leaving.
 //
@@ -171,39 +171,39 @@ export const SESSION_LIST_URL = 'https://claude.ai/code';
 /** The words of what is posted of a run's interactive sessions once they were left. */
 export const SESSION_WORDS = { left: 'was left.', changed: 'What it changed:', nothing: 'It changed nothing.' } as const;
 
-/** The label of the button ending a chain's interactive session from Discord. */
+/** The label of the button ending a reopened task's session from Discord. */
 export const END_SESSION_LABEL = 'End session';
 
 /** What a click on **End session** is answered with once its request file was written. */
 export const END_SESSION_MADE = 'Ending the session: the run goes on as when the session is left at the machine.';
 
 /**
- * The key **End session** carries on the message of the session `session` of the chain `run`, or
- * undefined where the session holds no line, nothing then ending it from outside its terminal: made
- * from the chain's mission, the moment it started, and the session's line, so a click resolves
- * against the button only while that session stays open (`endableSessions` in `runs.ts`).
+ * The key **End session** carries on the message of the session `session` of `run`, or undefined
+ * where the session is no reopened task's, nothing then ending it from outside its terminal: made
+ * from the run's mission, the moment it started, and the task's title, so a click resolves against
+ * the button only while that session stays open (`endableSessions` in `runs.ts`).
  */
-export function endSessionKey(run: Pick<ReportedRun, 'mission' | 'started'>, session: Pick<ReportedSession, 'line'>): string | undefined {
-  if (session.line === undefined) {
+export function endSessionKey(run: Pick<ReportedRun, 'mission' | 'started'>, session: Pick<ReportedSession, 'task'>): string | undefined {
+  if (session.task === undefined) {
     return undefined;
   }
-  return buttonKey({ kind: 'endSession', mission: run.mission, started: run.started, line: session.line }, null);
+  return buttonKey({ kind: 'endSession', mission: run.mission, started: run.started, task: session.task }, null);
 }
 
 /**
- * **End session** on the message of each of `sessions`, the chains' interactive sessions open now as
+ * **End session** on the message of each of `sessions`, the reopened tasks' sessions open now as
  * `endableSessions` in `runs.ts` lists them, with the key that message carries (`endSessionKey`), a
- * click calling `request` with the chain's mission, its start, and the session's line, which writes
- * that chain's end-session request file (`requestEndSession` in `runs.ts`).
+ * click calling `request` with the run's mission, its start, and the task's title, which writes
+ * that task run's end-session request file (`requestEndSession` in `runs.ts`).
  */
 export function endSessionButtons(
-  sessions: readonly { run: Pick<ReportedRun, 'mission' | 'started'>; session: Pick<ReportedSession, 'line'> }[],
-  request: (mission: string, started: number, line: number) => string | undefined,
+  sessions: readonly { run: Pick<ReportedRun, 'mission' | 'started'>; session: Pick<ReportedSession, 'task'> }[],
+  request: (mission: string, started: number, task: string) => string | undefined,
 ): RequestButton[] {
   return sessions.flatMap(({ run, session }) => {
     const key = endSessionKey(run, session);
-    const line = session.line;
-    return key === undefined || line === undefined ? [] : [{ key, label: END_SESSION_LABEL, made: END_SESSION_MADE, request: () => request(run.mission, run.started, line) }];
+    const task = session.task;
+    return key === undefined || task === undefined ? [] : [{ key, label: END_SESSION_LABEL, made: END_SESSION_MADE, request: () => request(run.mission, run.started, task) }];
   });
 }
 
@@ -212,7 +212,7 @@ export function endSessionButtons(
  * false, **End session** where it can be ended; once it was left, `left` true, no button, taking
  * that one away; and no field at all for a session nothing ends from outside its terminal.
  */
-export function sessionComponents(run: Pick<ReportedRun, 'mission' | 'started'>, session: Pick<ReportedSession, 'line'>, left = false): { components?: Record<string, unknown>[] } {
+export function sessionComponents(run: Pick<ReportedRun, 'mission' | 'started'>, session: Pick<ReportedSession, 'task'>, left = false): { components?: Record<string, unknown>[] } {
   const key = endSessionKey(run, session);
   if (key === undefined) {
     return {};

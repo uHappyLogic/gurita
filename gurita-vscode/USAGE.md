@@ -2332,17 +2332,17 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
   Claude Code too old to set it, or with Remote Control turned off in your Claude Code settings
   (`"disableRemoteControl": true`, which keeps every session off Remote Control, so the session is
   not in the list either), the name and the list link stand alone.
-- **End session.** The message of a chain's session carries one button, **End session**, for as
-  long as the session lasts, so you can end a session you no longer need without the run's
-  terminal. A click from a user under **Who may act** writes the chain's end-session request file
-  and is answered, seen only by you, `Ending the session: the run goes on as when the session is
-  left at the machine.`; the runner then ends the session (see Ending an interactive session on
-  request under The runner), and the chain goes on exactly as when you leave the session at the
-  machine, to its next line or to its end, so a chain whose last line it was is reported
-  `Finished`, with its end and the session said left posted as for any leave. Nothing is typed into
-  the run's terminal. A click once the session was left is answered that the message is stale and
-  ends nothing. A task's reopened session carries no button: the runner closes it by itself at the
-  end of the turn that leaves the task's commit.
+- **End session.** The message of a task's reopened session carries one button, **End session**, for
+  as long as the session lasts, whether or not its composed link was ever written, so you can end a
+  session you no longer need without the run's terminal. A click from a user under **Who may act**
+  writes the task run's end-session request file and is answered, seen only by you, `Ending the
+  session: the run goes on as when the session is left at the machine.`; the runner then ends the
+  session (see Ending an interactive session on request under The runner), and the run goes on
+  exactly as when you leave the session at the machine: with the next task where the task's
+  completion commit was made, and otherwise stopped at the task. Nothing is typed into the run's
+  terminal. A click once the session was left, by you or closed by the run at the end of the turn that
+  leaves the task's commit, is answered that the message is stale and ends nothing. A chain's session
+  carries no button: you leave it at the machine or through Remote Control.
 - **Once it is left.** When the chain goes on to its next line, the reopened task ends, or the run
   ends, the message is edited down to `The session **…** was left.`, its links and its button taken away, and once
   the run's end is posted, one more message says, for each session it left, that it was left and
@@ -3522,34 +3522,35 @@ every headless session and its retry are the same either way, and without the op
 
 ### Ending an interactive session on request
 
-The `chain` command also takes the option `--end-session-file FILE`, naming an end-session request
-file, through which a chain's interactive session can be ended from outside its terminal, with
-nothing typed into it, as `--pause-file` lets the task run be paused (see Pausing the task run
-above). Like the progress file, the option is meant only for the runs of a project connected to
-Discord: the extension hands it, directly after the Remote Control input, to every chain it starts
-for a mission while the project is connected whose lines hold an interactive line, naming
-`end-session` beside the end file, and to no other run, a task run, Auto-assign's run, a chain of
-headless lines alone, a run of no mission, and every run on a project not connected among them. The
+The `loop` command, the task run, also takes the option `--end-session-file FILE`, naming an
+end-session request file, through which the session of a stopped task reopened for you on Claude Code
+can be ended from outside its terminal, with nothing typed into it, as `--pause-file` lets the run be
+paused (see Pausing the task run above). Like the progress file, the option is meant only for the runs
+of a project connected to Discord: the extension hands it, directly after the Remote Control input, to
+every task run it starts for a mission while the project is connected, that of **Derive and complete
+tasks** included, naming `end-session` beside the end file, and to no other run, a chain,
+Auto-assign's run, a run of no mission, and every run on a project not connected among them. The
 extension writes FILE only on a click on **End session** in Discord, while the session the click was
 drawn for is still open (see An interactive session under Discord in The Settings window), and the
 runner itself never writes it.
 
-While the chain's shell runs, the runner looks for FILE five times a second. When it finds FILE
-while an interactive line runs, it removes FILE and ends that line: an interactive shell keeps each
-line it runs in a process group of its own, the terminal's foreground group while the line runs, and
-the runner sends that group, the line's command and every process it started, SIGTERM, then SIGKILL
-when a process of it still stands five seconds later, as it closes a task session reopened for you
-(see The task run above). The shell then goes on past the line exactly as when you leave the session
-yourself, to the chain's next line or to its end, so a chain whose last line is the one ended
-reports `Chain finished after recipe line …` and its end file's `outcome` is `finished`.
+With the option the runner starts such a session in a process group of its own, the terminal's
+foreground group while the session is open, so that it can be ended whole without touching the run,
+and takes the terminal back once it has ended; the session's line, its environment, and what the
+terminal shows are the same. While the session is open the runner looks for FILE twice a second, as it
+looks for the end of each of the session's turns (see The task run above). When it finds FILE it
+removes it and sends that group, the session and the processes it started in it, SIGTERM, then SIGKILL
+when a process of it still stands five seconds later. The run then goes on exactly as when you leave
+the session yourself: it prints `Reopened session ended, its process exiting with status …` and judges
+the task by its commit, going on headless with the next task where `Task-completion: <Task Title>` was
+made after the run reached the task, and stopping there where it was not.
 
-FILE found while no line runs, or while a headless line or a shell step runs, is removed and ends
-nothing, so each request ends at most one session. While an interactive line runs with no process
-group of its own, before its process has started, or under `/bin/sh` with no startup files, the
-shell used when `$SHELL` is unset or names a shell outside the sh, bash, zsh family, which runs no
-job control, FILE is left standing and looked at again, so it ends nothing there either. A FILE that
-cannot be removed stops the looking for the rest of the run, so no later line is ended by it.
-Without the option the runner looks for nothing.
+Each request ends at most one session. A FILE already standing as a session is about to be reopened
+was meant for one that has ended, so it is removed and ends nothing, and where it cannot be removed
+FILE is not looked for while that session is open. FILE is not looked for while a headless session
+runs, nor while a session reopened on Antigravity or Codex is open: that session is started as without
+the option and is left at the machine. Without the option the runner looks for nothing and starts every
+session as The task run describes it.
 
 ## Sending an action to Claude Desktop
 

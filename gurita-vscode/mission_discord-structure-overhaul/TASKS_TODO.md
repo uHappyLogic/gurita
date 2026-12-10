@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Move End Session To Reopened Tasks
-
-The runner's `loop` command takes `--end-session-file` and, when the request file stands while a stopped task's session reopened on Claude Code is open, ends that session by signalling its process group as the chain's is signalled today, the run going on as when the person leaves the session at the machine; the `chain` command stops taking the option. The extension hands the file to a connected project's task runs alone, and `requestEndSession` writes it for a reopened task, because End session is the one action still taken from Discord and stands only on a task handed over. It is verified by the runner's end-session tests under both pytest runs and by `runs.test.ts`, with Ending an interactive session on request in `USAGE.md` rewritten to match.
-
----
-
 ## Read A Reopened Session's Id From Its Transcript
 
 While a task reopened on Claude Code is open, the extension reads the remote session's id also from that session's own Claude Code transcript, from the `bridge-session` and `bridge_status` records written as Remote Control connects, and tells the session linked from whichever of the transcript and the runner's id file gives the id first. It is needed so that a handed-over task's `needs-you` message can carry the direct link within its hold. It is verified in `runs.test.ts` with a scripted transcript and id file, each giving the id first in turn and the link told once.

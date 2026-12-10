@@ -38,7 +38,7 @@
 //   whoever clicked, each further one following as a follow-up reply seen only by that user, so
 //   nothing is posted where anyone else sees it.
 // - **What a button requests.** A button asking a run already going for something (`request`),
-//   **End session** on the message of a chain's interactive session, once the user and the key
+//   **End session** on the message of a reopened task's session, once the user and the key
 //   pass, makes its request at once, starting no action, and is answered with its own words once
 //   it was made, or with the words it was refused in, seen only by whoever clicked.
 // - **The token serves the answer alone.** The interaction's token is used for its callback and,
@@ -129,15 +129,15 @@ export interface ShowingButton {
 }
 
 /**
- * What a button that requests names, for its key: **End session** on the message of a chain's
- * interactive session, by the chain's mission, the moment it started, and the line the session
- * stands at.
+ * What a button that requests names, for its key: **End session** on the message of the session of a
+ * task reopened for the person, by its run's mission, the moment that run started, and the task's
+ * title.
  */
 export interface EndSessionRequest {
   kind: 'endSession';
   mission: string;
   started: number;
-  line: number;
+  task: string;
 }
 
 /**
