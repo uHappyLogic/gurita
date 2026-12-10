@@ -1,11 +1,9 @@
 // How a message the Discord bridge keeps lays out its buttons, importing nothing from `vscode`:
 // Discord's limits on a message's buttons and a button's label, a label fitted within them, a
 // variant named in parentheses, the rows of five a message's buttons stand in, and the line saying
-// how many were left out past those rows. The status message (`discordActions.ts`) and the question
-// cards (`discordCards.ts`) draw theirs through it. It imports no other module of the extension, so
-// a module drawing buttons pulls in nothing more by it: the cards load with `discordInteractions.ts`,
-// which `src/test/pane.test.ts` imports before it stubs the Claude Desktop opener, so the cards must
-// not reach `discordActions.ts`, which loads `desktop.js`.
+// how many were left out past those rows. The inbox (`discordInbox.ts`) and the status message's
+// actions (`discordActions.ts`) draw theirs through it. It imports no other module of the extension,
+// so a module drawing buttons pulls in nothing more by it.
 
 /** The most buttons Discord takes on one row, and the most rows on one message. */
 export const ROW_LIMIT = 5;

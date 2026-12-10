@@ -23,13 +23,17 @@
 //   own, `absent`, worded `Not checked out`, and its text says that it is not in the checked-out
 //   tree.
 
-import { NOT_IN_TREE, escapeMarkdown } from './discordMessages';
+import { escapeMarkdown } from './discordMarkdown';
 import type { RunFacts } from './discordRunFacts';
 import { STATE_TAG_NAMES } from './discordStanding';
 import type { MissionState } from './discordStore';
 import type { MissionDocuments } from './documents';
 import { type RowRun, STEP_FULL_NAMES, missionWaits, noticeCause, stepCause } from './missionRows';
 import type { MissionWorkflow } from './workflow';
+
+/** What the status message of a mission gone from the live missions without a finish says beneath its state. */
+export const NOT_IN_TREE =
+  'This mission is not in the checked-out tree: its directory left the live missions without a finish, after a branch switch, a pull, or a reset. This message is drawn again when the mission returns.';
 
 /** What a mission's state is read from. */
 export interface StateFacts {

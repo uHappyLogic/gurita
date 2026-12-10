@@ -8,7 +8,7 @@
 //   itself among them, until that run's end.
 // - **Only a mission finished while its post was kept is posted**: one the bridge keeps a post for,
 //   which it makes for live missions alone, and whose finish was made no earlier than the day before
-//   that post was (`finishedSince` in `discordFinished.ts`), so an older finish of a path used again
+//   that post was (`finishedSince`), so an older finish of a path used again
 //   is none of the newer mission's. No mission finished before the project was connected is posted.
 // - **The post** is named by the mission's title, cut to Discord's limit, and carries no tag. Its
 //   first message, made silently and mentioning no one, is one embed holding the finished mission's
@@ -31,13 +31,56 @@
 // holding a mission as live would make it a post again just after its finish removed it.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import { EMBED_DESCRIPTION_LIMIT } from './discordCards';
-import { type FinishedRecord, finishedDescription, finishedSince, finishedTitle } from './discordFinished';
 import { CUT_MARK, cutWords } from './discordGoal';
+import { escapeMarkdown } from './discordMarkdown';
 import { type PostRefusal, type PostsInput, keepMissionPosts, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
 import { FINISHED_MISSIONS_CHANNEL, remakeStanding } from './discordStanding';
 import { type MissionPost, rememberFinishedMissionPost, rememberMissionPost, storedBridgeState } from './discordStore';
+
+/** The most characters Discord takes in an embed's description. */
+export const EMBED_DESCRIPTION_LIMIT = 4096;
+
+/** The line a description holds where its finish commit's body holds no summary beneath the title. */
+export const NO_SUMMARY = 'No summary is written.';
+
+/** The moment Discord's ids count from, 2015-01-01 UTC, in milliseconds. */
+export const DISCORD_EPOCH = 1420070400000n;
+
+/** One mission listed finished, with what its description shows. */
+export interface FinishedRecord {
+  /** The mission path, with its trailing slash. */
+  path: string;
+  /** The title the finish commit's body opens with, `-` when it holds none. */
+  title: string;
+  /** The finish commit's author date, as YYYY-MM-DD. */
+  date: string;
+  /** The finish commit's body beneath the title, its bullets. */
+  summary: string;
+}
+
+/** The title of `record`, or its path where its finish commit holds none. */
+export function finishedTitle(record: FinishedRecord): string {
+  return record.title === '-' || record.title.trim() === '' ? record.path : record.title;
+}
+
+/** The description of `record`: its title in bold, its path, the day it was finished, and its summary. */
+export function finishedDescription(record: FinishedRecord): string {
+  const summary = record.summary.trim() === '' ? NO_SUMMARY : record.summary.trim();
+  return `**${escapeMarkdown(finishedTitle(record))}**\n${escapeMarkdown(record.path)}\nFinished on ${record.date}.\n\n${summary}`;
+}
+
+/** The day, YYYY-MM-DD in UTC, Discord made what the id `id` names. */
+export function madeOn(id: string): string {
+  return new Date(Number((BigInt(id) >> 22n) + DISCORD_EPOCH)).toISOString().slice(0, 10);
+}
+
+/** Whether a finish made on `date` was made no earlier than the day before the post `post` was, the slack the author's own time zone takes. */
+export function finishedSince(date: string, post: string): boolean {
+  const made = new Date(`${madeOn(post)}T00:00:00Z`);
+  made.setUTCDate(made.getUTCDate() - 1);
+  return date >= made.toISOString().slice(0, 10);
+}
 
 /** How the finishes are learnt. */
 export interface Finishes {

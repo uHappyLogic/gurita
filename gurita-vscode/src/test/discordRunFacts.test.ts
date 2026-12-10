@@ -18,11 +18,11 @@ const STARTED = 1_765_000_000;
 const LIST = 'find it under its name in the session list, <https://claude.ai/code>';
 
 function run(about: Partial<ReportedRun> = {}): ReportedRun {
-  return { mission: MISSION, title: 'Alpha', recipe: 'Derive tasks', started: STARTED, ...about };
+  return { mission: MISSION, recipe: 'Derive tasks', started: STARTED, ...about };
 }
 
 function ending(about: Partial<ReportedEnd> = {}): ReportedEnd {
-  return { end: { outcome: 'finished' }, notice: 'Alpha: it ended.', ended: STARTED + 60, ...about };
+  return { end: { outcome: 'finished' }, ...about };
 }
 
 /** A holder whose counts are answered from `counts` in turn, every change it tells noted in `changed`. */
@@ -69,7 +69,7 @@ test("a run's reports told once the mission's next run started, or once it ended
   runs.progressed(first, { line: 1, total: 1 });
   assert.deepStrictEqual(runs.facts(MISSION), { running: 'Finish', sessions: [] });
   runs.ended(second, ending());
-  await runs.taskStarted(second, { title: 'Late', started: STARTED });
+  await runs.taskStarted(second, { title: 'Late' });
   assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Finish finished', sessions: [] });
   assert.deepStrictEqual(changed, [MISSION]);
 });
@@ -79,11 +79,11 @@ test("a task run's line counts the mission's tasks done and names the one in fli
   const tasks = run({ recipe: 'Complete tasks', tasks: true });
   await runs.started(tasks);
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · 3 of 11 done');
-  await runs.taskStarted(tasks, { title: 'Write the parser', started: STARTED + 1 });
+  await runs.taskStarted(tasks, { title: 'Write the parser' });
   assert.deepStrictEqual(runs.facts(MISSION), { running: 'Complete tasks · 3 of 11 done · on Write the parser', sessions: [] });
 
   const reopened = { title: 'Write the parser', harness: 'claude', endedOn: 'Which grammar?' };
-  const session: ReportedSession = { name: 'Alpha · Complete tasks', closing: false, task: 'Write the parser' };
+  const session: ReportedSession = { name: 'Alpha · Complete tasks', task: 'Write the parser' };
   runs.taskReopened(tasks, reopened);
   runs.sessionOpened(tasks, session);
   assert.deepStrictEqual(runs.facts(MISSION).handed, { ...reopened, started: STARTED, awaitsId: true });
@@ -103,10 +103,10 @@ test("a task run's line counts the mission's tasks done and names the one in fli
   assert.deepStrictEqual(runs.facts(MISSION), { running: 'Complete tasks · 3 of 11 done · on Write the parser', sessions: [] });
 
   changed.length = 0;
-  await runs.taskStarted(tasks, { title: 'Ship it', started: STARTED + 2 });
+  await runs.taskStarted(tasks, { title: 'Ship it' });
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · 4 of 11 done · on Ship it');
   assert.deepStrictEqual(changed, [MISSION], 'a task reached is told once, its counts read');
-  await runs.taskStarted(tasks, { title: 'Tag it', started: STARTED + 3 });
+  await runs.taskStarted(tasks, { title: 'Tag it' });
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · on Tag it', 'counts that cannot be read are left out');
   runs.ended(tasks, ending({ end: { outcome: 'stopped' }, endedOn: 'Which tag?', taskRun: { paused: false, remaining: ['Tag it', 'Rest'] } }));
   assert.deepStrictEqual(runs.facts(MISSION), {
@@ -122,9 +122,9 @@ test('a task handed over with no session told, as on Codex, is let go at the nex
   await runs.started(tasks);
   const reopened = { title: 'First', harness: 'codex' };
   runs.taskReopened(tasks, reopened);
-  await runs.taskStarted(tasks, { title: 'First', started: STARTED });
+  await runs.taskStarted(tasks, { title: 'First' });
   assert.deepStrictEqual(runs.facts(MISSION).handed, { ...reopened, started: STARTED }, 'the task named in flight after it was handed over still waits');
-  await runs.taskStarted(tasks, { title: 'Second', started: STARTED });
+  await runs.taskStarted(tasks, { title: 'Second' });
   assert.strictEqual(runs.facts(MISSION).handed, undefined);
   runs.taskReopened(tasks, { title: 'Second', harness: 'codex' });
   runs.ended(tasks, ending());
@@ -136,7 +136,7 @@ test("a task reopened on Claude Code awaits its session's id for 15 seconds at m
   const { runs, changed } = holder();
   const tasks = run({ recipe: 'Complete tasks', tasks: true });
   await runs.started(tasks);
-  const session: ReportedSession = { name: 'Alpha · Complete tasks', closing: false, task: 'First' };
+  const session: ReportedSession = { name: 'Alpha · Complete tasks', task: 'First' };
   const handOver = (): void => {
     runs.taskReopened(tasks, { title: 'First', harness: 'claude' });
     runs.sessionOpened(tasks, session);
@@ -155,7 +155,7 @@ test("a task reopened on Claude Code awaits its session's id for 15 seconds at m
   const ends: [string, () => unknown][] = [
     ['the id told', () => runs.sessionLinked(tasks, session, 'session_01')],
     ['the session left', () => runs.sessionLeft(tasks, session)],
-    ['another task reached', () => runs.taskStarted(tasks, { title: 'Second', started: STARTED })],
+    ['another task reached', () => runs.taskStarted(tasks, { title: 'Second' })],
     ['the run ended', () => runs.ended(tasks, ending())],
   ];
   for (const [what, end] of ends) {
@@ -175,13 +175,13 @@ test('of two reads of the counts under way, only the newest one is taken, whiche
   });
   const tasks = run({ recipe: 'Complete tasks', tasks: true });
   const started = runs.started(tasks);
-  const reached = runs.taskStarted(tasks, { title: 'First', started: STARTED });
+  const reached = runs.taskStarted(tasks, { title: 'First' });
   answers[1].resolve('1 of 2 done');
   await reached;
   answers[0].resolve('0 of 2 done');
   await started;
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · 1 of 2 done · on First');
-  const next = runs.taskStarted(tasks, { title: 'Second', started: STARTED });
+  const next = runs.taskStarted(tasks, { title: 'Second' });
   answers[2].reject(new Error('git failed'));
   await next;
   assert.strictEqual(runs.facts(MISSION).running, 'Complete tasks · on Second');
@@ -189,7 +189,7 @@ test('of two reads of the counts under way, only the newest one is taken, whiche
 
 test("Derive and complete tasks keeps its one name through its chain's lines, its Auto-assign step, and its task run", async () => {
   const { runs, counts } = holder(['0 of 2 done', '0 of 2 done', '1 of 2 done']);
-  const chained = run({ recipe: 'Derive and complete tasks', stage: 'derive', chained: true });
+  const chained = run({ recipe: 'Derive and complete tasks', chained: true });
   await runs.started(chained);
   assert.strictEqual(counts.length, 3, 'no counts are read for its chain');
   runs.progressed(chained, { line: 1, total: 1, skill: 'derive-tasks' });
@@ -198,8 +198,8 @@ test("Derive and complete tasks keeps its one name through its chain's lines, it
   assert.strictEqual(runs.facts(MISSION).running, 'Derive and complete tasks · Auto-assign step');
   await runs.partStarted(chained, 'tasks');
   assert.strictEqual(runs.facts(MISSION).running, 'Derive and complete tasks · task run · 0 of 2 done');
-  await runs.taskStarted(chained, { title: 'First', started: STARTED });
-  await runs.taskStarted(chained, { title: 'Second', started: STARTED });
+  await runs.taskStarted(chained, { title: 'First' });
+  await runs.taskStarted(chained, { title: 'Second' });
   assert.strictEqual(runs.facts(MISSION).running, 'Derive and complete tasks · task run · 1 of 2 done · on Second');
   runs.ended(chained, ending({ end: { outcome: 'stopped' }, part: 'tasks', taskRun: { paused: true, remaining: ['Third'] } }));
   assert.strictEqual(runs.facts(MISSION).last, 'Last run: Derive and complete tasks paused on request before Third');
@@ -210,7 +210,7 @@ test("a chain's interactive line has its way in held while its session is open, 
   const chain = run({ recipe: 'Discuss mission goal' });
   await runs.started(chain);
   runs.progressed(chain, { line: 1, total: 2, skill: 'discuss-mission-goal' });
-  const session: ReportedSession = { name: 'Alpha · Discuss mission goal', closing: false };
+  const session: ReportedSession = { name: 'Alpha · Discuss mission goal' };
   runs.sessionOpened(chain, session);
   const facts = runs.facts(MISSION);
   assert.strictEqual(facts.running, 'Discuss mission goal · line 1 of 2 (discuss-mission-goal)');
@@ -227,7 +227,7 @@ test("a chain's interactive line has its way in held while its session is open, 
   runs.sessionLinked(chain, session, 'session_03');
   assert.deepStrictEqual(runs.facts(MISSION).sessions, [], 'a link told once the session was left opens nothing');
 
-  const closing: ReportedSession = { name: 'Alpha · Discuss mission goal', closing: true };
+  const closing: ReportedSession = { name: 'Alpha · Discuss mission goal' };
   runs.sessionOpened(chain, closing);
   runs.ended(chain, ending());
   assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Discuss mission goal finished', sessions: [] }, 'an ended run holds no session');
@@ -242,7 +242,7 @@ test('the last-run line says where each kind of run stopped', () => {
   assert.strictEqual(line(tasks, { ...stopped, taskRun: { paused: false } }, 'A'), 'Last run: Complete tasks stopped', 'the list unread and no line it ended on');
   assert.strictEqual(line(tasks, { ...stopped, taskRun: { paused: false, remaining: [] } }, 'A'), 'Last run: Complete tasks stopped');
   assert.strictEqual(line(run(), stopped), 'Last run: Derive tasks stopped', 'a chain whose terminal closed first');
-  assert.strictEqual(line(run({ recipe: 'Auto-assign', assign: true }), stopped), 'Last run: Auto-assign stopped');
+  assert.strictEqual(line(run({ recipe: 'Auto-assign' }), stopped), 'Last run: Auto-assign stopped');
   const chained = run({ recipe: 'Derive and complete tasks', chained: true });
   assert.strictEqual(line(chained, { part: 'chain' }), 'Last run: Derive and complete tasks finished after its chain');
   assert.strictEqual(line(chained, { end: { outcome: 'stopped', line: 1, total: 2 }, part: 'chain' }), 'Last run: Derive and complete tasks stopped at line 1 of 2');

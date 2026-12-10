@@ -2,9 +2,19 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { EMBED_DESCRIPTION_LIMIT } from '../discordCards';
-import { DISCORD_EPOCH, type FinishedRecord, NO_SUMMARY } from '../discordFinished';
-import { type AllPostsInput, type FinishedPostsInput, finishedEmbedText, keepAllPosts, keepFinishedPosts } from '../discordFinishedPosts';
+import {
+  type AllPostsInput,
+  DISCORD_EPOCH,
+  EMBED_DESCRIPTION_LIMIT,
+  type FinishedPostsInput,
+  type FinishedRecord,
+  NO_SUMMARY,
+  finishedEmbedText,
+  finishedSince,
+  keepAllPosts,
+  keepFinishedPosts,
+  madeOn,
+} from '../discordFinishedPosts';
 import { SerialKeeper } from '../discordKeeping';
 import type { PostFace } from '../discordPosts';
 import { type DiscordRequestInit, type DiscordResponse, DiscordRest, SUPPRESS_NOTIFICATIONS } from '../discordRest';
@@ -227,6 +237,14 @@ test('no mission finished before its post was made, and none the bridge keeps no
   assert.deepStrictEqual(older.asked, [[ALPHA]], 'a mission with no post is not asked about');
   assert.deepStrictEqual(discord.take(), []);
   assert.ok(missionPost(storedBridgeState(workspaceState), ALPHA) !== undefined);
+});
+
+test("a finish counts for a post made on its day or the day after, the slack the author's own time zone takes", () => {
+  const post = ((BigInt(Date.UTC(2026, 11, 1, 12)) - DISCORD_EPOCH) << 22n).toString();
+  assert.strictEqual(madeOn(post), '2026-12-01');
+  assert.ok(finishedSince('2026-12-01', post));
+  assert.ok(finishedSince('2026-11-30', post));
+  assert.ok(!finishedSince('2026-11-29', post));
 });
 
 test('a project whose finished-missions forum is not remembered gets nothing sent', async () => {

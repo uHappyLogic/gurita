@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Remove The Old Layout's Modules
-
-The modules of the per-mission channels, the pinned goal and status messages, the stage threads, the question cards with `fullCardParts`, the old `finished-missions` keeping, and the per-message run, task, pause, and session reports are deleted with their tests, together with what the store remembers for them and the request layer's `pin`, anything the new layout still uses moved to where it is used. It is needed because the mission removes the old layout with its code and tests, no code handling two layouts. It is verified by `npm test` passing and no source file left that makes a mission's channel, a stage thread, a pin, or a question card.
-
----
-
 ## Remove The Actions Started From Discord
 
 The status message's and the cards' action buttons, the modals for typed values, Capture principles, and the action and `shows` kinds of click are deleted with `discordActions.ts`, `discordModals.ts`, and their tests, as is whatever `src/pane.ts` offers for the bridge alone to start a page's action, leaving End session on a handed-over task the one click `discordInteractions.ts` takes. It is needed because every action taken from Discord but that one is removed with its code and tests. It is verified by `npm test` passing with the mission page's own actions unchanged, and by the root `CLAUDE.md` description of the bridge no longer saying it takes the page's actions back.

@@ -17,10 +17,9 @@ import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY, rememberAlternativeSelection } from '../selections';
 import { type DrawnButton, STALE, answerInteraction, refusedAnswer, startedAnswer } from '../discordInteractions';
-import { END_SESSION_MADE } from '../discordRunReports';
+import { END_SESSION_MADE } from '../discordInbox';
 import { restFor } from '../discordSettings';
 import { BRIDGE_KEY, setActingUsers, setServerId, rememberIds, storeToken, storedBridgeState } from '../discordStore';
-import { ALTERNATIVE_LABEL, ANSWER_LABEL, DISCUSS_LABEL, SHOW_FULL_CARD_LABEL, allCardButtons, cardButtons, fullCardParts } from '../discordCards';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
 // mission and the one Settings window, the messages each page posts and each panel is posted, the
@@ -5071,7 +5070,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
   }
 });
 
-test("on a connected project Derive and complete tasks is reported as one run, its report carried from its chain to its Auto-assign step and its task run, its end told once with the tasks the chain derived and what the step gave, skipped or taken in part", async () => {
+test("on a connected project Derive and complete tasks is reported as one run, its report carried from its chain to its Auto-assign step and its task run, its end told once, at its task run, whether the step was skipped or took a part", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -5082,10 +5081,10 @@ test("on a connected project Derive and complete tasks is reported as one run, i
     stage: pane.recipeStage,
     report: {
       connected: () => true,
-      started: (run) => void told.push(`started ${run.recipe} ${JSON.stringify({ stage: run.stage, chained: run.chained })}`),
+      started: (run) => void told.push(`started ${run.recipe} ${JSON.stringify({ chained: run.chained })}`),
       progressed: () => undefined,
       ended: (run, ending) =>
-        void told.push(`ended ${run.recipe} ${JSON.stringify({ part: ending.part, derived: ending.derived, assigned: ending.assigned, taskRun: ending.taskRun !== undefined })}`),
+        void told.push(`ended ${run.recipe} ${JSON.stringify({ part: ending.part, taskRun: ending.taskRun !== undefined })}`),
       partStarted: (run, part) => void told.push(`part ${run.recipe} ${part}`),
     },
   });
@@ -5103,7 +5102,6 @@ test("on a connected project Derive and complete tasks is reported as one run, i
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     fs.mkdirSync(path.dirname(store), { recursive: true });
     fs.writeFileSync(store, JSON.stringify({}));
-    const titles = Object.keys(AUTO_BRIEFS);
     const close = (terminal: StubTerminal): void => {
       for (const listener of [...closeListeners]) {
         listener(terminal);
@@ -5133,20 +5131,17 @@ test("on a connected project Derive and complete tasks is reported as one run, i
       return { chain, file: chain.args[4] };
     };
 
-    // No guideline stands: the step is skipped, and the task run carries the chain's report, its end told with the skip.
+    // No guideline stands: the step is skipped, and the task run carries the chain's report.
     let count = created.length;
     let { chain, file } = await click();
-    assert.deepStrictEqual(told, [`started Derive and complete tasks {"stage":"derive","chained":true}`], 'told once, as its chain starts, in the Derive tasks step');
+    assert.deepStrictEqual(told, [`started Derive and complete tasks {"chained":true}`], 'told once, as its chain starts');
     fs.writeFileSync(file, '');
     let loop = await next(count + 1);
     assert.deepStrictEqual(told.slice(1), ['part Derive and complete tasks tasks'], 'its task run starts under the same report');
     close(chain);
     close(loop);
     await toldCount(3, 'its end is told once, at its task run');
-    assert.strictEqual(
-      told[2],
-      `ended Derive and complete tasks ${JSON.stringify({ part: 'tasks', derived: titles, assigned: { taken: [], left: [], total: 3, skipped: AUTO_ASSIGN_SKIPPED }, taskRun: true })}`,
-    );
+    assert.strictEqual(told[2], 'ended Derive and complete tasks {"part":"tasks","taskRun":true}');
 
     // The guideline stands and the step takes one task, leaving two: the report passes through the step to the task run.
     told.length = 0;
@@ -5176,15 +5171,7 @@ test("on a connected project Derive and complete tasks is reported as one run, i
     close(assign);
     close(loop);
     await toldCount(4, 'its end is told once, at its task run');
-    assert.strictEqual(
-      told[3],
-      `ended Derive and complete tasks ${JSON.stringify({
-        part: 'tasks',
-        derived: titles,
-        assigned: { taken: [{ title: 'Parse The Input', harness: 'claude', model: 'opus', effort: 'xhigh' }], left: left.map(([title, reason]) => ({ title, reason })), total: 3 },
-        taskRun: true,
-      })}`,
-    );
+    assert.strictEqual(told[3], 'ended Derive and complete tasks {"part":"tasks","taskRun":true}');
   } finally {
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     workspaceState.delete(SAVED_PICKS_KEY);
@@ -6446,137 +6433,6 @@ test("a mission's status message in Discord draws the buttons its page lists for
   }
 });
 
-test("a question's card in Discord draws Answer with this alternative per alternative, Answer, Discuss, and Show full card, each on the variant its page selects, and a click starts the page's own run with the Short Title and the Alternative Id, Answer and Discuss through their modals, while Show full card starts nothing and answers with the whole card", async () => {
-  const home = process.env.HOME;
-  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
-  process.env.HOME = fakeHome;
-  const realFetch = globalThis.fetch;
-  try {
-    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS);
-    windowFreeSetup(root, fakeHome);
-    await readListing(STATUS_QUESTIONS, STATUS_TASKS);
-
-    const read = pane.sessionRead();
-    assert.ok(read.state === 'read');
-    const documents = read.missions.find((each) => each.mission.path === STATUS_QUESTIONS)?.documents;
-    assert.ok(documents !== undefined && documents.questions.state === 'read');
-    const question = documents.questions.questions[0];
-    assert.strictEqual(question.id, 'Pane Layout');
-
-    // What the card draws, from the page's own selections: the shipped default where nothing is selected.
-    const actions = pane.cardActions(context, STATUS_QUESTIONS);
-    assert.ok(actions !== undefined);
-    assert.deepStrictEqual([...actions.keys()], ['Pane Layout']);
-    const card = actions.get('Pane Layout');
-    assert.ok(card !== undefined);
-    assert.strictEqual(card.answer.variants, 1, 'Answer offers the shipped variant alone');
-    assert.strictEqual(card.discuss.variants, 2, 'Discuss offers the shipped variant and Gemini');
-    assert.deepStrictEqual([...card.alternatives.keys()], ['keep', 'drop']);
-    const shipped = card.alternatives.get('drop')?.variant;
-    assert.ok(shipped !== undefined && shipped !== 'Sonnet', 'each alternative stands on the default');
-    assert.strictEqual(pane.cardActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
-    assert.deepStrictEqual(pane.cardActions(context, STATUS_TASKS), new Map(), 'a mission holding no open question draws no card');
-
-    const drawnCard = () => cardButtons(STATUS_QUESTIONS, question, pane.cardActions(context, STATUS_QUESTIONS)?.get('Pane Layout'));
-    const before = drawnCard();
-    assert.deepStrictEqual(allCardButtons(before).map((button) => button.label), [
-      `${ALTERNATIVE_LABEL}: keep (${shipped})`,
-      `${ALTERNATIVE_LABEL}: drop (${shipped})`,
-      ANSWER_LABEL,
-      `${DISCUSS_LABEL} (${card.discuss.variant})`,
-      SHOW_FULL_CARD_LABEL,
-    ]);
-
-    // Another variant selected on the page for one alternative: its button names it, and the one drawn before is stale.
-    workspaceState.set(ALTERNATIVE_SELECTIONS_KEY, rememberAlternativeSelection({}, STATUS_QUESTIONS, 'Pane Layout', 'drop', 'Sonnet'));
-    const after = drawnCard();
-    assert.strictEqual(after.alternatives[1].label, `${ALTERNATIVE_LABEL}: drop (Sonnet)`);
-    assert.notStrictEqual(after.alternatives[1].key, before.alternatives[1].key, 'a changed selection makes the button drawn before stale');
-    assert.strictEqual(after.alternatives[0].key, before.alternatives[0].key, "the other alternative's button stands");
-
-    // Discord's transport a fake recording every answer.
-    const sent: { url: string; body: { type?: number; data?: Record<string, unknown>; content?: string; flags?: number } }[] = [];
-    globalThis.fetch = (async (url: string, init: { body?: string }) => {
-      assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
-      sent.push({ url: String(url), body: JSON.parse(init.body ?? '{}') });
-      return new Response(null, { status: 204 });
-    }) as typeof fetch;
-    notifications.length = 0;
-    const opened = { panels: panels.length, boxes: inputBoxes.length };
-
-    const interaction = (type: number, data: Record<string, unknown>) => ({
-      id: '7700000000000000007',
-      application_id: '1100000000000000001',
-      type,
-      token: 'interaction-token',
-      data,
-      member: { user: { id: CLICKER } },
-      message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
-    });
-    /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
-    const take = async (data: Record<string, unknown>) => {
-      const count = created.length;
-      const from = sent.length;
-      await answerOver(allCardButtons(drawnCard()), data);
-      assert.strictEqual(sent.length, from + 1, 'answered once');
-      return { callback: sent[sent.length - 1].body, started: created.slice(count) };
-    };
-    const submit = (key: string, name: string, value: string) =>
-      interaction(5, { custom_id: key, components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: name, value } }] });
-
-    // Answer with this alternative: the page's run, on the variant selected, with the Short Title and the Alternative Id.
-    const alternative = await take(interaction(3, { custom_id: after.alternatives[1].key }));
-    assert.strictEqual(alternative.callback.data?.content, `Started: ${ALTERNATIVE_LABEL}: drop (Sonnet).`);
-    assert.strictEqual(alternative.started.length, 1);
-    assert.strictEqual(alternative.started[0].env?.GURITA_PATH, STATUS_QUESTIONS);
-    assert.strictEqual(alternative.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
-    assert.strictEqual(alternative.started[0].env?.GURITA_ALTERNATIVE_ID, 'drop');
-    assert.ok(alternative.started[0].args.join(' ').includes('--model "sonnet"'), 'the Sonnet variant selected for that alternative runs');
-    closeTerminal(alternative.started[0]);
-
-    // Answer: its modal, then the page's run with the Short Title and the answer as typed.
-    const answer = after.rest[0];
-    assert.ok('asks' in answer && answer.asks !== undefined);
-    const answerModal = await take(interaction(3, { custom_id: answer.key }));
-    assert.strictEqual(answerModal.callback.type, 9, 'answered with a modal');
-    assert.deepStrictEqual((answerModal.callback.data?.components as { component: { custom_id: string } }[]).map((each) => each.component.custom_id), ['answer text']);
-    assert.deepStrictEqual(answerModal.started, [], 'the click starts nothing');
-    const answered = await take(submit(answer.key, 'answer text', 'Keep it, "as is".\n'));
-    assert.strictEqual(answered.callback.data?.content, startedAnswer(ANSWER_LABEL));
-    assert.strictEqual(answered.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
-    assert.strictEqual(answered.started[0].env?.GURITA_ANSWER_TEXT, 'Keep it, "as is".\n');
-    assert.ok(answered.started[0].args.join(' ').includes('/gurita:answer-open-question --mission ${GURITA_PATH} ${GURITA_SHORT_TITLE}. ${GURITA_ANSWER_TEXT}'));
-    closeTerminal(answered.started[0]);
-
-    // Discuss: its modal asking for the optional note, then the page's run with the Short Title.
-    const discuss = after.rest[1];
-    const discussModal = await take(interaction(3, { custom_id: discuss.key }));
-    assert.strictEqual(discussModal.callback.type, 9);
-    const noteInput = (discussModal.callback.data?.components as { component: { custom_id: string; required: boolean } }[])[0].component;
-    assert.deepStrictEqual([noteInput.custom_id, noteInput.required], ['note', false], 'the note is optional');
-    const discussed = await take(submit(discuss.key, 'note', ''));
-    assert.strictEqual(discussed.callback.data?.content, startedAnswer(discuss.label));
-    assert.strictEqual(discussed.started[0].env?.GURITA_SHORT_TITLE, 'Pane Layout');
-    assert.ok(discussed.started[0].args.join(' ').includes('/gurita:discuss-open-question --mission ${GURITA_PATH} ${GURITA_SHORT_TITLE}'));
-    closeTerminal(discussed.started[0]);
-
-    // Show full card: the whole card, seen only by whoever clicked, nothing started.
-    const shown = await take(interaction(3, { custom_id: after.rest[2].key }));
-    assert.deepStrictEqual(shown.callback, {
-      type: 4,
-      data: { content: fullCardParts(question)[0], flags: 64, allowed_mentions: { parse: [] } },
-    });
-    assert.ok(String(shown.callback.data?.content).includes('**keep**\nKeep it.'));
-    assert.deepStrictEqual(shown.started, []);
-
-    assert.deepStrictEqual({ panels: panels.length, boxes: inputBoxes.length }, opened, 'no input panel or box was opened at the machine');
-    assert.deepStrictEqual(notifications, [], 'nothing was told at the machine');
-  } finally {
-    globalThis.fetch = realFetch;
-    process.env.HOME = home;
-  }
-});
-
 test("New task and Ask in mission context on a mission's status message open their modal, starting nothing, and its submission starts the page's own run with the value reaching the run's environment exactly as typed, a blank one refused in the page's words", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
@@ -6670,14 +6526,14 @@ test("a run of a mission is handed a progress file only while the project is con
     const reporting = discordMissions.missionRunReports(context);
     workspaceState.delete(BRIDGE_KEY);
     assert.strictEqual(reporting.connected(), false, 'a project never set up');
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', missionChannels: {} });
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004' });
     assert.strictEqual(reporting.connected(), false, 'ids stored while no bridge stands open');
     bridge.openBridge('token');
     assert.strictEqual(reporting.connected(), true, 'the bridge open and the ids stored, whether or not it is up yet');
     assert.strictEqual(discordMissions.connectedNow(context), true);
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], missionChannels: {} });
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [] });
     assert.strictEqual(reporting.connected(), false, "the category's id forgotten, as Disconnect forgets it");
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004', missionChannels: {} });
+    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [], categoryId: '4400000000000000004' });
     bridge.closeBridge();
     assert.strictEqual(reporting.connected(), false, 'the bridge closed');
   } finally {

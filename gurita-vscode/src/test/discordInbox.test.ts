@@ -3,12 +3,11 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
-import { type InboxInput, type InboxWait, inboxText, inboxWait, keepInbox } from '../discordInbox';
+import { END_SESSION_MADE, type InboxInput, type InboxWait, endSessionButtons, inboxText, inboxWait, keepInbox } from '../discordInbox';
 import { SerialKeeper } from '../discordKeeping';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { NOT_LISTED, STALE, answerInteraction } from '../discordInteractions';
 import { MissionRuns, type RunFacts, SESSION_ID_WAIT_MS } from '../discordRunFacts';
-import { END_SESSION_MADE, endSessionButtons } from '../discordRunReports';
 import type { StatusInput } from '../discordStatus';
 import { rememberIds, setActingUsers, setServerId, storedBridgeState } from '../discordStore';
 import { type MissionDocuments, documentFacts } from '../documents';
@@ -380,7 +379,7 @@ test('kept one keeping at a time, a wait told while one runs is posted once, and
 });
 
 const TASK = 'Write the *parser*';
-const SESSION: ReportedSession = { name: 'Beta · Complete tasks', closing: false, task: TASK };
+const SESSION: ReportedSession = { name: 'Beta · Complete tasks', task: TASK };
 const HANDED_TEXT = `${MENTIONS} **Beta**: the task **Write the \\*parser\\*** was handed to you.`;
 const OPEN_WORDS = 'The session **Beta · Complete tasks** of the task **Write the \\*parser\\*** is open for Remote Control:';
 const LIST_WORDS = 'find it under its name in the session list, <https://claude.ai/code>.';
@@ -401,9 +400,9 @@ async function taskRun(context: TestContext): Promise<{ discord: FakeDiscord; st
       keepings.push(keeper.keep({ rest: discord.rest, workspaceState: state, waits: open === undefined ? [] : [open] }));
     },
   });
-  const run: ReportedRun = { mission: BETA.path, title: BETA.title, recipe: 'Complete tasks', started: STARTED, tasks: true };
+  const run: ReportedRun = { mission: BETA.path, recipe: 'Complete tasks', started: STARTED, tasks: true };
   await runs.started(run);
-  await runs.taskStarted(run, { title: TASK, started: STARTED + 1 });
+  await runs.taskStarted(run, { title: TASK });
   const settled = async (): Promise<Sent[]> => {
     assert.deepStrictEqual((await Promise.all(keepings.splice(0))).flat(), [], 'no keeping met a refusal');
     return discord.take();
@@ -470,8 +469,8 @@ test('a task settled while its message is held is never posted, whether its sess
   const { runs, run, settled } = await taskRun(context);
   const settles: (() => unknown)[] = [
     () => runs.sessionLeft(run, SESSION),
-    () => runs.taskStarted(run, { title: 'Next', started: STARTED + 2 }),
-    () => runs.ended(run, { end: { outcome: 'finished' }, notice: 'Beta: it ended.', ended: STARTED + 60 }),
+    () => runs.taskStarted(run, { title: 'Next' }),
+    () => runs.ended(run, { end: { outcome: 'finished' } }),
   ];
   for (const settle of settles) {
     handOver(runs, run);
@@ -491,7 +490,7 @@ test('a task handed over on Antigravity or Codex is posted at once, with no butt
     assert.deepStrictEqual(further, []);
     context.mock.timers.tick(SESSION_ID_WAIT_MS);
     assert.deepStrictEqual(await settled(), [], 'nothing is awaited');
-    await runs.taskStarted(run, { title: 'Next', started: STARTED + 2 });
+    await runs.taskStarted(run, { title: 'Next' });
     assert.deepStrictEqual((await settled()).map(({ method }) => method), ['DELETE']);
     assert.deepStrictEqual(discord.texts(), []);
   }

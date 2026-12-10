@@ -9,7 +9,6 @@ import {
   TOKEN_SECRET_PREFIX,
   connected,
   disconnect,
-  forgetMissionChannel,
   isConnected,
   forgetInboxMessage,
   missionPost,
@@ -129,7 +128,7 @@ test("the bridge's key stands beside the six present workspaceState keys, none o
 test('an untouched project holds nothing of the bridge and is not connected', async () => {
   const context = new StubContext();
   assert.strictEqual(await storedToken(context), undefined);
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [] });
   assert.strictEqual(await isConnected(context), false);
   assert.strictEqual(context.secretValues.size, 0);
   context.assertPresentKeysUntouched();
@@ -141,7 +140,7 @@ test("the token is kept in secret storage under the project's own slot, never in
   const slot = storedBridgeState(context.workspaceState).tokenSlot;
   assert.ok(slot !== undefined, 'the slot is held in the bridge key');
   assert.deepStrictEqual([...context.secretValues], [[`${TOKEN_SECRET_PREFIX}${slot}`, TOKEN]], 'one secret, under the slot');
-  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [] });
   assert.doesNotMatch(JSON.stringify([...context.stateValues]), /token-one/, 'the token itself never reaches workspaceState');
   assert.strictEqual(await storedToken(context), TOKEN);
 
@@ -153,7 +152,7 @@ test("the token is kept in secret storage under the project's own slot, never in
   await removeToken(context);
   assert.strictEqual(context.secretValues.size, 0, 'removed from secret storage');
   assert.strictEqual(await storedToken(context), undefined);
-  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [], missionChannels: {} }, 'the slot stays for the next token');
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, actingUsers: [] }, 'the slot stays for the next token');
   await storeToken(context, TOKEN);
   assert.deepStrictEqual([...context.secretValues], [[`${TOKEN_SECRET_PREFIX}${slot}`, TOKEN]], 'a token set again takes the same key');
   context.assertPresentKeysUntouched();
@@ -187,17 +186,17 @@ test("the server id, the category's name, and the acting users are set, replaced
   await setServerId(context.workspaceState, SERVER);
   await setCategoryName(context.workspaceState, 'gurita');
   await setActingUsers(context.workspaceState, [USER, OTHER_USER, USER]);
-  assert.deepStrictEqual(context.bridge, { serverId: SERVER, categoryName: 'gurita', actingUsers: [USER, OTHER_USER], missionChannels: {} }, 'set, each user once');
+  assert.deepStrictEqual(context.bridge, { serverId: SERVER, categoryName: 'gurita', actingUsers: [USER, OTHER_USER] }, 'set, each user once');
 
   await setServerId(context.workspaceState, OTHER_SERVER);
   await setCategoryName(context.workspaceState, 'Gurita missions');
   await setActingUsers(context.workspaceState, [OTHER_USER]);
-  assert.deepStrictEqual(context.bridge, { serverId: OTHER_SERVER, categoryName: 'Gurita missions', actingUsers: [OTHER_USER], missionChannels: {} }, 'replaced');
+  assert.deepStrictEqual(context.bridge, { serverId: OTHER_SERVER, categoryName: 'Gurita missions', actingUsers: [OTHER_USER] }, 'replaced');
 
   await setServerId(context.workspaceState, undefined);
   await setCategoryName(context.workspaceState, undefined);
   await setActingUsers(context.workspaceState, []);
-  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} }, 'removed');
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] }, 'removed');
   assert.strictEqual(context.secretValues.size, 0, 'no setting reaches secret storage');
   context.assertPresentKeysUntouched();
 });
@@ -211,39 +210,10 @@ test('a setting not in form is refused and leaves what is held as it stands', as
   assert.throws(() => setCategoryName(context.workspaceState, '  '), DiscordStoreError);
   assert.throws(() => setCategoryName(context.workspaceState, 'x'.repeat(101)), DiscordStoreError);
   assert.throws(() => setActingUsers(context.workspaceState, [USER, '@someone']), DiscordStoreError);
-  assert.throws(() => rememberIds(context.workspaceState, { categoryId: 'general', missionChannels: {} }), DiscordStoreError);
-  assert.throws(() => rememberIds(context.workspaceState, { missionChannels: { 'mission_alpha/': 'alpha' } }), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { categoryId: 'general' }), DiscordStoreError);
   assert.deepStrictEqual(context.bridge, before);
   await setCategoryName(context.workspaceState, 'x'.repeat(100));
   assert.strictEqual(storedBridgeState(context.workspaceState).categoryName, 'x'.repeat(100), 'a name of 100 characters is taken');
-});
-
-test("the category's and channels' ids are kept beside the mission path each channel belongs to, replaced and forgotten one by one", async () => {
-  const context = new StubContext();
-  await setServerId(context.workspaceState, SERVER);
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, finishedMissionsChannelId: FINISHED, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } });
-  await rememberIds(context.workspaceState, { missionChannels: { 'gurita-vscode/mission_beta/': BETA_CHANNEL } });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), {
-    serverId: SERVER,
-    actingUsers: [],
-    categoryId: CATEGORY,
-    finishedMissionsChannelId: FINISHED,
-    missionChannels: { 'mission_alpha/': ALPHA_CHANNEL, 'gurita-vscode/mission_beta/': BETA_CHANNEL },
-  });
-
-  const proto: Record<string, string> = {};
-  Object.defineProperty(proto, '__proto__', { value: BETA_CHANNEL, enumerable: true, writable: true, configurable: true });
-  await rememberIds(context.workspaceState, { missionChannels: proto });
-  assert.strictEqual(Object.getOwnPropertyDescriptor(storedBridgeState(context.workspaceState).missionChannels, '__proto__')?.value, BETA_CHANNEL, 'any path is kept as an own property');
-
-  await rememberIds(context.workspaceState, { categoryId: OTHER_SERVER, missionChannels: { 'mission_alpha/': BETA_CHANNEL } });
-  await forgetMissionChannel(context.workspaceState, 'gurita-vscode/mission_beta/');
-  await forgetMissionChannel(context.workspaceState, '__proto__');
-  const state = storedBridgeState(context.workspaceState);
-  assert.strictEqual(state.categoryId, OTHER_SERVER, 'replaced');
-  assert.strictEqual(state.finishedMissionsChannelId, FINISHED, 'an id not given is kept');
-  assert.deepStrictEqual(state.missionChannels, { 'mission_alpha/': BETA_CHANNEL }, 'replaced and forgotten');
-  context.assertPresentKeysUntouched();
 });
 
 test("the three standing channels' ids and the state tags' ids are kept, the tags replaced whole, and cleared by a disconnect", async () => {
@@ -251,9 +221,9 @@ test("the three standing channels' ids and the state tags' ids are kept, the tag
   const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED };
   const tags = { waiting: '11', running: '12', stopped: '13', idle: '14', absent: '15' };
   await rememberIds(context.workspaceState, { ...ids, stateTags: tags });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, stateTags: tags, missionChannels: {} });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, stateTags: tags });
   await rememberIds(context.workspaceState, { needsYouChannelId: OTHER_SERVER });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags, missionChannels: {} }, 'the ids not given are kept');
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags }, 'the ids not given are kept');
   await rememberIds(context.workspaceState, { stateTags: { idle: '24' } });
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).stateTags, { idle: '24' }, "another forum's tags replace those kept");
 
@@ -264,12 +234,12 @@ test("the three standing channels' ids and the state tags' ids are kept, the tag
   assert.deepStrictEqual(context.bridge, before, 'an id not in form is refused and nothing written');
   assert.deepStrictEqual(
     readBridgeState({ needsYouChannelId: 7, stateTags: { idle: '14', running: 'running', paused: '31' } }),
-    { actingUsers: [], stateTags: { idle: '14' }, missionChannels: {} },
+    { actingUsers: [], stateTags: { idle: '14' } },
     'a stored id not in form is passed over',
   );
 
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
@@ -299,7 +269,7 @@ test("each mission's post is kept by its path, replaced whole, forgotten one by 
   );
 
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
@@ -327,7 +297,7 @@ test('the needs-you messages are kept by id in the order they were posted, repla
   await forgetInboxMessage(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped]);
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
@@ -347,14 +317,14 @@ test('the posts of the finished missions are kept in the order they were made, t
   assert.deepStrictEqual(context.bridge, before);
 
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();
 });
 
 test('the project is connected only while its token is held, its server id set, and its category remembered', async () => {
   const context = new StubContext();
   await setServerId(context.workspaceState, SERVER);
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, missionChannels: {} });
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY });
   assert.strictEqual(await isConnected(context), false, 'no token');
   await storeToken(context, TOKEN);
   assert.strictEqual(await isConnected(context), true);
@@ -363,8 +333,8 @@ test('the project is connected only while its token is held, its server id set, 
   await setServerId(context.workspaceState, SERVER);
   await removeToken(context);
   assert.strictEqual(await isConnected(context), false, 'the token removed');
-  assert.strictEqual(connected(TOKEN, { serverId: SERVER, actingUsers: [], missionChannels: {} }), false, 'never set up');
-  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [], missionChannels: {} }), true);
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, actingUsers: [] }), false, 'never set up');
+  assert.strictEqual(connected(TOKEN, { serverId: SERVER, categoryId: CATEGORY, actingUsers: [] }), true);
 });
 
 test('a disconnect clears the ids from the bridge key and nothing else: the token, the settings, and the six present keys stay', async () => {
@@ -373,25 +343,25 @@ test('a disconnect clears the ids from the bridge key and nothing else: the toke
   await setServerId(context.workspaceState, SERVER);
   await setCategoryName(context.workspaceState, 'gurita');
   await setActingUsers(context.workspaceState, [USER]);
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, finishedMissionsChannelId: FINISHED, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } });
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, finishedMissionsChannelId: FINISHED });
   assert.strictEqual(await isConnected(context), true);
   const secretsBefore = [...context.secretValues];
   const slot = storedBridgeState(context.workspaceState).tokenSlot;
 
   await disconnect(context.workspaceState);
-  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, serverId: SERVER, categoryName: 'gurita', actingUsers: [USER], missionChannels: {} });
+  assert.deepStrictEqual(context.bridge, { tokenSlot: slot, serverId: SERVER, categoryName: 'gurita', actingUsers: [USER] });
   assert.deepStrictEqual([...context.secretValues], secretsBefore, 'secret storage untouched');
   assert.strictEqual(await storedToken(context), TOKEN);
   assert.strictEqual(await isConnected(context), false);
   context.assertPresentKeysUntouched();
 
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, missionChannels: {} });
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY });
   assert.strictEqual(await isConnected(context), true, 'a second setup takes the kept settings and token up again');
 });
 
 test('a stored value is read field by field, a field not in form passed over', () => {
-  assert.deepStrictEqual(readBridgeState(undefined), { actingUsers: [], missionChannels: {} });
-  assert.deepStrictEqual(readBridgeState([SERVER]), { actingUsers: [], missionChannels: {} });
+  assert.deepStrictEqual(readBridgeState(undefined), { actingUsers: [] });
+  assert.deepStrictEqual(readBridgeState([SERVER]), { actingUsers: [] });
   assert.deepStrictEqual(
     readBridgeState({
       tokenSlot: 'not-a-slot',
@@ -400,9 +370,8 @@ test('a stored value is read field by field, a field not in form passed over', (
       actingUsers: [USER, 'someone', USER, 7],
       categoryId: CATEGORY,
       finishedMissionsChannelId: 'finished-missions',
-      missionChannels: { 'mission_alpha/': ALPHA_CHANNEL, 'mission_beta/': 'beta', '': BETA_CHANNEL },
       extra: true,
     }),
-    { actingUsers: [USER], categoryId: CATEGORY, missionChannels: { 'mission_alpha/': ALPHA_CHANNEL } },
+    { actingUsers: [USER], categoryId: CATEGORY },
   );
 });

@@ -24,11 +24,13 @@
 //   re-read that finds the file pushed.
 
 import { execFile } from 'node:child_process';
-import { EMPTY_GOAL, escapeMarkdown } from './discordMessages';
+import { escapeMarkdown } from './discordMarkdown';
 import type { MissionState } from './discordStore';
 
 /** The most characters of a mission's goal its status message holds. */
 export const GOAL_CAP = 1100;
+/** What the embed says while the goal is empty. */
+export const EMPTY_GOAL = 'No goal is written.';
 /** What a goal cut at the cap ends with. */
 export const CUT_MARK = '(...)';
 

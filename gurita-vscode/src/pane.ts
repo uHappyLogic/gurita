@@ -324,7 +324,6 @@ import {
   missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
-  reportAssigned,
   runningMissions,
   runNotes,
   runningStage,
@@ -2308,14 +2307,15 @@ function startPrepareAndExecute(context: vscode.ExtensionContext, root: string, 
  * `TASKS_TODO.md`, as the chain's lines left it. With no task remaining the task run starts at
  * once, nothing to assign. While no `task_assignment_guideline.md` stands in the project root, the
  * Auto-assign step is skipped: the mission's last Auto-assign outcome becomes the skipped one, which
- * its page draws and the chain's report carries (`reportAssigned`), and the task run starts at once, each task on its saved pick, its kept auto-assign
- * result, or the default, handed `AUTO_ASSIGN_SKIPPED` to print in its end. Otherwise Auto-assign's
- * run starts as a further runner process (`startMissionAutoAssign`), and once its result is read and
- * kept the task run starts as the `Complete tasks` button would start it, every assignment resolved
- * then, only when the step took a task (`tookSomething`): a step that took nothing stops the chain
- * before the task run, told in an error notification, while one that took only some goes on, its
- * left tasks on their pick, an earlier kept result, or the default, the step's own end and the page
- * naming them. Each run so started follows the one before it, taking the mission's note over. A task
+ * its page draws, and the task run starts at once, each task on its saved pick, its kept
+ * auto-assign result, or the default, handed `AUTO_ASSIGN_SKIPPED` to print in its end. Otherwise
+ * Auto-assign's run starts as a further runner process (`startMissionAutoAssign`), and once its
+ * result is read and kept the task run starts as the `Complete tasks` button would start it, every
+ * assignment resolved then, only when the step took a task (`tookSomething`): a step that took
+ * nothing stops the chain before the task run, told in an error notification, while one that took
+ * only some goes on, its left tasks on their pick, an earlier kept result, or the default, the
+ * step's own end and the page naming them. Each run so started follows the one before it, taking
+ * the mission's note over. A task
  * list that does not read, or a step that cannot start, starts nothing more and is told in an error
  * notification.
  */
@@ -2333,7 +2333,6 @@ function afterChain(context: vscode.ExtensionContext, root: string, mission: str
   if (!guidelineStands(root)) {
     const skipped = skippedOutcome(remaining.map((task) => task.title));
     autoAssignOutcomes.set(mission, skipped);
-    reportAssigned(chain, skipped);
     void assignmentsChanged(context);
     tell(handTaskRun(context, root, mission, TASK_RUN_RECIPE, remaining, chain, [AUTO_ASSIGN_SKIPPED]));
     return;
@@ -2426,10 +2425,11 @@ function missionAutoAssign(context: vscode.ExtensionContext, root: string, missi
  * root (`startAssignRun`), handed that line, the remaining titles, the harnesses with their lists,
  * and a result file of the extension's own outside the project (`autoAssignArguments`,
  * `resultSignal`). That file is read as soon as it stands, or at the latest when the run's terminal
- * closes, the outcome noted for the run's report (`reportAssigned`), and kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with the
- * outcome, whether its results could be written, and the run's terminal, the run's end signal
- * releasing the mission only once that call is made, so the task run it starts follows it unbroken. Returns the cause the run
- * could not be started, values, settings, a guideline, or a prompt that cannot be read among them,
+ * closes, the outcome kept (`keepAutoAssignOutcome`), and then `kept`, when given, is called with
+ * the outcome, whether its results could be written, and the run's terminal, the run's end signal
+ * releasing the mission only once that call is made, so the task run it starts follows it unbroken.
+ * Returns the cause the run could not be started, values, settings, a guideline, or a prompt that
+ * cannot be read among them,
  * or undefined once it started or a run holding the mission refused it.
  */
 function startMissionAutoAssign(
@@ -2472,9 +2472,6 @@ function startMissionAutoAssign(
       outcome = noResultOutcome(titles, `its result file could not be read: ${error instanceof Error ? error.message : String(error)}`);
     }
     result.remove();
-    if (run !== undefined) {
-      reportAssigned(run, outcome);
-    }
     return keepAutoAssignOutcome(context, mission, outcome, briefs).then((written) => {
       if (kept !== undefined && run !== undefined) {
         kept(outcome, written, run);
@@ -3315,61 +3312,6 @@ export function statusActions(context: vscode.ExtensionContext, mission: string)
   });
   const taskRun = taskRunMissions().includes(mission);
   return { recipes, missionActions, ...(taskRun ? { pause: !pausingMissions().includes(mission) } : {}) };
-}
-
-/**
- * The variant a button of a question card stands on, as its dropdown on the page shows it, and how
- * many its recipe offers; no variant where the page draws the button disabled or cannot read its
- * recipe.
- */
-export interface CardVariant {
-  variant?: string;
-  variants: number;
-}
-
-/**
- * What a question's card in Discord draws of the buttons its card on the mission page draws: Answer
- * and Discuss, each on the variant selected for it per mission and recipe, and each alternative's
- * Answer with this alternative on the variant selected for it per mission, question, and
- * alternative, by Alternative Id.
- */
-export interface CardActions {
-  answer: CardVariant;
-  discuss: CardVariant;
-  alternatives: ReadonlyMap<string, CardVariant>;
-}
-
-/**
- * What the question cards of the mission at `mission` draw of their page's card buttons, by each
- * open question's Short Title, from the session's live read as it stands, the recipes and
- * selections as the page drawn now would show them; none while `open_questions.xml` does not read,
- * and undefined while the read lists no such mission. Nothing is read from disk.
- */
-export function cardActions(context: vscode.ExtensionContext, mission: string): Map<string, CardActions> | undefined {
-  if (current === undefined || !current.live.some((each) => each.path === mission)) {
-    return undefined;
-  }
-  const shown = current;
-  const documents = shown.documents.get(mission) as MissionDocuments;
-  const cards = new Map<string, CardActions>();
-  if (documents.questions.state !== 'read') {
-    return cards;
-  }
-  const remembered = missionSelections(liveSelections(context, shown.live, shown.recipes), mission);
-  const chosen = liveAlternativeSelections(context, shown.recipes);
-  const variantOf = (post: ButtonPost): CardVariant =>
-    post.state === 'offered' ? { variant: post.variants[post.selected], variants: post.variants.length } : { variants: 0 };
-  const answer = variantOf(fixedButton(shown.recipes, 'answerQuestion', remembered.get(BUTTON_RECIPES.answerQuestion)).post);
-  const discuss = variantOf(fixedButton(shown.recipes, 'discussQuestion', remembered.get(BUTTON_RECIPES.discussQuestion)).post);
-  for (const question of documents.questions.questions) {
-    const alternatives = new Map<string, CardVariant>();
-    for (const alternative of question.alternatives) {
-      const selected = alternativeSelection(chosen, mission, question.id, alternative.id);
-      alternatives.set(alternative.id, variantOf(fixedButton(shown.recipes, 'answerWithAlternative', selected).post));
-    }
-    cards.set(question.id, { answer, discuss, alternatives });
-  }
-  return cards;
 }
 
 /**

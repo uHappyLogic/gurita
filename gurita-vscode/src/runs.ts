@@ -69,30 +69,23 @@
 // connected to Discord, a chain, a task run, and an Auto-assign run alike; a project not connected,
 // or no such listener, starts every run exactly as before, with no progress file. Of those runs,
 // a chain started through `startChain` or `startAction`, not the chain of `Derive and complete
-// tasks`, is reported to that listener: its start, once its terminal is created, as the action and
-// variant its note holds, the step its recipe declares, and the Short Title of the question its
-// values carry; each line its progress file names, read every `FINISHED_POLL_MS` while it goes; and
-// once, at its end file, or at its terminal's close where none stood, how it ended, the run-end
-// notification's words for it, the line it ended on as the end file's `ended_on` says, and the
-// questions its action answered. A task run of **Complete tasks**, one following no other run, is
-// reported to it too, as a chain is at its start and its end, the end told with whether a pause
-// request stood then and the titles its mission's `TASKS_TODO.md` still held (`TaskRunEnd`), and,
-// between them, read with its session file every `FINISHED_POLL_MS`: each task the session file
-// names in flight, other than the one last told, with the assignment its handed `--task` group or
-// `--default` gives it (`handedAssignments`); each task its progress file names as reopened for the
-// person, other than the one last told; and each pause requested or withdrawn through `setPause`.
-// A chain declaring the Derive tasks step has its end told with the titles its mission's
-// `TASKS_TODO.md` then holds (`ReportedEnd.derived`). An Auto-assign run following no other run is
-// reported too, as at its start and its end, its end told with what it gave, as the extension noted
-// it for the run (`reportAssigned`). The chain of `Derive and complete tasks` (`startChainThen`) is
-// reported as one run throughout: its start and its lines as a chain's, then, as each run following
-// it starts, its report carried on to that run (`carryReport`), the titles the task list holds as its
-// chain finished noted, and the listener told that its Auto-assign step or its task run started, the
-// task run's tasks, reopened tasks, and pauses told as **Complete tasks**' are; its end is told once,
-// at the run it ended in, with the part that is, what its Auto-assign step gave, as noted for the step
-// or for a chain whose step was skipped, and, ended in its task run, how that stood. A chain and a
-// task run of a mission so connected, never Auto-assign's run, are handed `--remote-control` after
-// the progress file too: the session name, the mission's title and the action the run was started
+// tasks`, is reported to that listener: its start, once its terminal is created, as the action its
+// note holds; each line its progress file names, read every `FINISHED_POLL_MS` while it goes; and
+// once, at its end file, or at its terminal's close where none stood, how it ended and the line it
+// ended on as the end file's `ended_on` says. A task run of **Complete tasks**, one following no
+// other run, is reported to it too, as a chain is at its start and its end, the end told with whether
+// a pause request stood then and the titles its mission's `TASKS_TODO.md` still held (`TaskRunEnd`),
+// and, between them, read with its session file every `FINISHED_POLL_MS`: each task the session file
+// names in flight, other than the one last told; and each task its progress file names as reopened
+// for the person, other than the one last told. An Auto-assign run following no other run is
+// reported too, at its start and its end. The chain of `Derive and complete tasks`
+// (`startChainThen`) is reported as one run throughout: its start and its lines as a chain's, then,
+// as each run following it starts, its report carried on to that run (`carryReport`) and the
+// listener told that its Auto-assign step or its task run started, the task run's tasks and
+// reopened tasks told as **Complete tasks**' are; its end is told once, at the run it ended in,
+// with the part that is and, ended in its task run, how that stood. A chain and a task run of a
+// mission so connected, never Auto-assign's run, are handed `--remote-control` after the progress
+// file too: the session name, the mission's title and the action the run was started
 // as (`remoteSessionName`), a run following another named after the action it follows, and the id
 // file `remote-id` in the end signal's directory, so the runner starts each interactive Claude Code
 // session of the run for Remote Control; a project not connected is handed nothing, and the runner
@@ -104,16 +97,15 @@
 // where its completion commit stands and stopped where it does not, the extension typing nothing
 // into its terminal; a chain, whose sessions are left at the machine or through Remote Control, is
 // handed none. A reported run so handed tells its sessions to the `report` listener
-// (`SessionWatch`): a chain's as its progress file names an interactive `claude` line, the closing
-// one where it is the last, a task run's as its progress file names a task reopened on Claude Code;
-// the id file, read with the progress file and the session file every `FINISHED_POLL_MS`, tells the
-// remote session's id the first time it holds one, and while a task reopened on Claude Code is open
-// that session's own transcript, its id the session file's, is read beside it, the records Claude
-// Code writes there as Remote Control connects naming the id before the runner's hook may have run
-// (`RemoteSessionIdReader` in `sessionTranscript.ts`), so the id is told once, from whichever of
-// the two gives it first; and the session is told left, with the subjects of the commits made since
-// it opened (`RunHistory.commits`), once the chain names another line, the reopened task ends, or
-// the run ends, before the run's end is told. The page reads neither the progress file nor
+// (`SessionWatch`): a chain's as its progress file names an interactive `claude` line, a task run's
+// as its progress file names a task reopened on Claude Code; the id file, read with the progress
+// file and the session file every `FINISHED_POLL_MS`, tells the remote session's id the first time
+// it holds one, and while a task reopened on Claude Code is open that session's own transcript, its
+// id the session file's, is read beside it, the records Claude Code writes there as Remote Control
+// connects naming the id before the runner's hook may have run (`RemoteSessionIdReader` in
+// `sessionTranscript.ts`), so the id is told once, from whichever of the two gives it first; and
+// the session is told left once the chain names another line, the reopened task ends, or the run
+// ends, before the run's end is told. The page reads neither the progress file nor
 // `ended_on`: the mission's last run is noted exactly as for a run handed no progress file.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
@@ -433,8 +425,8 @@ const pauses = new Map<vscode.Terminal, PauseRequest>();
 /**
  * Each reported run, by its terminal, from its start until its end is told: the run as its reports
  * name it, and what stops the reading of its progress file after a last read; for a task run, too,
- * the project root it runs at, the progress file its reopened tasks are read from, the assignment
- * each task takes as the run was handed them, and whether a pause stood as it ended.
+ * the project root it runs at, the progress file its reopened tasks are read from, and whether a
+ * pause stood as it ended.
  */
 const reports = new Map<vscode.Terminal, ReportedEntry>();
 
@@ -444,31 +436,13 @@ interface ReportedEntry {
   stop: () => void;
   root?: string;
   progress?: string;
-  assignments?: (title: string) => ReportedAssignment | undefined;
   paused?: boolean;
   /** For `Derive and complete tasks`, the part its run of this terminal is. */
   part?: ChainedPart;
-  /** The titles the task list held as the chain of `Derive and complete tasks` finished. */
-  derived?: string[];
-  /** What the Auto-assign run, or step, gave (`reportAssigned`). */
-  assigned?: ReportedAssigned;
   /** For a run handed `--remote-control`, what tells its interactive sessions (`sessionWatch`). */
   sessions?: SessionWatch;
   /** For a task run handed `--end-session-file`, the request file a click on **End session** writes. */
   endSession?: string;
-}
-
-/**
- * Notes, for the reported run of `terminal`, what an Auto-assign run gave, `assigned`, so its end
- * carries it (`ReportedEnd.assigned`): the Auto-assign run itself, or the chain of `Derive and
- * complete tasks` whose Auto-assign step was skipped, the report then carrying it on to the run that
- * follows. A run not reported notes nothing.
- */
-export function reportAssigned(terminal: vscode.Terminal, assigned: ReportedAssigned): void {
-  const entry = reports.get(terminal);
-  if (entry !== undefined) {
-    entry.assigned = assigned;
-  }
 }
 
 /** The line each run handed a progress file ended on, as its end file's `ended_on` says, by its terminal, read as the file is found standing. */
@@ -519,23 +493,16 @@ export interface RunListeners {
 }
 
 /**
- * A chain of a mission as its report is told: the mission's path and title, the action it was
- * started as, the variant it ran, the moment it started in whole seconds since the Unix epoch, the
- * workflow step its recipe declares, and the Short Title of the question it was fired for, where
- * its values carry one. The same object is handed with each of a run's reports.
+ * A run of a mission as its report is told: the mission's path, the action it was started as, and
+ * the moment it started in whole seconds since the Unix epoch. The same object is handed with each
+ * of a run's reports.
  */
 export interface ReportedRun {
   mission: string;
-  title: string;
   recipe: string;
-  variant?: string;
   started: number;
-  stage?: WorkflowStep;
-  question?: string;
   /** Set for a task run, whose tasks are told one by one (`RunReporting.taskStarted`). */
   tasks?: true;
-  /** Set for an Auto-assign run started on its own, told as one run whose end carries what it assigned (`ReportedEnd.assigned`). */
-  assign?: true;
   /**
    * Set for the chain of `Derive and complete tasks`, told as one run under its own name throughout
    * its chain, its Auto-assign step, and its task run (`RunReporting.partStarted`), its end told once,
@@ -546,43 +513,20 @@ export interface ReportedRun {
 
 /**
  * An interactive Claude Code session a reported run started for Remote Control, as its reports name
- * it: the name it was started under (`remoteSessionName`), whether it is the chain's closing line,
- * its last, and, for a task run, the title of the task whose session was reopened for the person.
+ * it: the name it was started under (`remoteSessionName`) and, for a task run, the title of the task
+ * whose session was reopened for the person.
  */
 export interface ReportedSession {
   name: string;
-  closing: boolean;
   task?: string;
 }
 
 /** The three parts of `Derive and complete tasks`, in the order it runs them: its chain, its Auto-assign step, and its task run. */
 export type ChainedPart = 'chain' | 'assign' | 'tasks';
 
-/** What an Auto-assign run, or the Auto-assign step of `Derive and complete tasks`, gave, as the extension keeps it (`AutoAssignOutcome` in `autoAssign.ts`). */
-export interface ReportedAssigned {
-  taken: readonly { title: string; harness: string; model: string; effort: string }[];
-  left: readonly { title: string; reason: string }[];
-  failure?: string;
-  skipped?: string;
-}
-
-/** A task's assignment as the task run was handed it: its harness, model, and effort, and the source that gave them. */
-export interface ReportedAssignment {
-  harness: string;
-  model: string;
-  effort: string;
-  source: string;
-}
-
-/**
- * A task a reported task run reached, as its session file reports it: the task's title, the moment
- * the run reached it in whole seconds since the Unix epoch, and the assignment it takes, left out
- * where the run was handed none for it.
- */
+/** A task a reported task run reached, as its session file reports it: the task's title. */
 export interface ReportedTask {
   title: string;
-  started: number;
-  assignment?: ReportedAssignment;
 }
 
 /**
@@ -596,34 +540,16 @@ export interface TaskRunEnd {
 }
 
 /**
- * How a reported chain ended: as its end file says, the run-end notification's words for it, the
- * line a stopped run ended on, as the end file's `ended_on` says, the questions its action answered,
- * left out when they could not be read, and the moment its end was seen, in whole seconds.
+ * How a reported run ended: as its end file says, and the line a stopped run ended on, as the end
+ * file's `ended_on` says.
  */
 export interface ReportedEnd {
   end: RunEnd;
-  notice: string;
   endedOn?: string;
-  answered?: Answered[];
-  ended: number;
   /** For a task run, and for `Derive and complete tasks` ended in its task run, how it stood as it ended. */
   taskRun?: TaskRunEnd;
-  /**
-   * For a chain declaring the Derive tasks step, the titles its mission's `TASKS_TODO.md` held as it
-   * ended, in order; for `Derive and complete tasks`, as its chain finished, or as it ended in its
-   * chain. Left out where the list could not be read.
-   */
-  derived?: string[];
-  /** For an Auto-assign run, and for `Derive and complete tasks` past its chain, what its Auto-assign step gave, where it was told. */
-  assigned?: ReportedAssigned;
   /** For `Derive and complete tasks`, the part it ended in. */
   part?: ChainedPart;
-  /**
-   * Set where this end leaves the mission waiting on you for a run that stopped: it stopped at its
-   * end signal and its terminal stays open (`stoppedMissions`). Left out for a finished run and for
-   * one whose terminal closed before its end signal was seen, which leaves nothing waiting.
-   */
-  waits?: true;
 }
 
 /** What decides whether a mission's run is handed a progress file, and what is told a chain's start, progress, and end. */
@@ -643,8 +569,6 @@ export interface RunReporting {
   taskStarted?: (run: ReportedRun, task: ReportedTask) => void;
   /** Called each time a reported task run's progress file names a task whose session was reopened for the person, other than the one last told. */
   taskReopened?: (run: ReportedRun, reopened: ReopenedTask) => void;
-  /** Called each time a pause of a reported task run is requested, `requested` true, or withdrawn. */
-  pauseChanged?: (run: ReportedRun, requested: boolean) => void;
   /** Called as `Derive and complete tasks` (`ReportedRun.chained`) starts its Auto-assign step, `assign`, or its task run, `tasks`. */
   partStarted?: (run: ReportedRun, part: Exclude<ChainedPart, 'chain'>) => void;
   /**
@@ -660,10 +584,9 @@ export interface RunReporting {
   sessionLinked?: (run: ReportedRun, session: ReportedSession, id: string) => void;
   /**
    * Called once `session` was left: the chain passed on to another line, the reopened task ended, or
-   * the run ended. `changed` settles with the subjects of the commits made since the session opened,
-   * undefined where they cannot be read.
+   * the run ended.
    */
-  sessionLeft?: (run: ReportedRun, session: ReportedSession, changed: Promise<string[] | undefined>) => void;
+  sessionLeft?: (run: ReportedRun, session: ReportedSession) => void;
 }
 
 /** What a mission run's end notification reads of the mission windows and opens. */
@@ -716,9 +639,7 @@ function closeRun(terminal: vscode.Terminal): void {
     closed?.();
     if (mission !== undefined) {
       reportClosed(mission, terminal, end);
-      if (reports.has(terminal)) {
-        void answeredSince(terminal, mission).then((answered) => reportEnd(terminal, end, answered));
-      }
+      reportEnd(terminal, end);
       if (stood !== undefined) {
         notifyEnd(mission, terminal, stood);
       }
@@ -728,12 +649,11 @@ function closeRun(terminal: vscode.Terminal): void {
 }
 
 /**
- * Tells the `report` listener, once, that the reported chain of `terminal` ended as `end` says,
- * with the run-end notification's words for it, the line it ended on as its end file said, and the
- * questions `answered`, and stops the reading of its progress file; a run not reported, or one
- * already told, tells nothing.
+ * Tells the `report` listener, once, that the reported run of `terminal` ended as `end` says, with
+ * the line it ended on as its end file said, and stops the reading of its progress file; a run not
+ * reported, or one already told, tells nothing.
  */
-function reportEnd(terminal: vscode.Terminal, end: RunEnd, answered: Answered[] | undefined): void {
+function reportEnd(terminal: vscode.Terminal, end: RunEnd): void {
   const reported = reports.get(terminal);
   if (reported === undefined) {
     return;
@@ -744,25 +664,12 @@ function reportEnd(terminal: vscode.Terminal, end: RunEnd, answered: Answered[] 
   endedOns.delete(terminal);
   const { run } = reported;
   const inTasks = run.tasks === true || reported.part === 'tasks';
-  const taskRun = inTasks ? { paused: reported.paused === true, ...remainingAtEnd(reported.root, run.mission) } : undefined;
-  const derived = reported.derived ?? (derivesTasks(run) && reported.part !== 'assign' && reported.part !== 'tasks' ? remainingAtEnd(reported.root, run.mission).remaining : undefined);
   listeners?.report?.ended(run, {
     end,
-    notice: runEndMessage(run.title, run.recipe, end),
     ...(endedOn === undefined ? {} : { endedOn }),
-    ...(answered === undefined ? {} : { answered }),
-    ended: Math.floor(Date.now() / 1000),
-    ...(taskRun === undefined ? {} : { taskRun }),
-    ...(derived === undefined ? {} : { derived }),
-    ...(reported.assigned === undefined ? {} : { assigned: reported.assigned }),
+    ...(inTasks ? { taskRun: { paused: reported.paused === true, ...remainingAtEnd(reported.root, run.mission) } } : {}),
     ...(reported.part === undefined ? {} : { part: reported.part }),
-    ...(end.outcome === 'stopped' && stoppedMissions().includes(run.mission) ? { waits: true as const } : {}),
   });
-}
-
-/** Whether the reported run `run` derives its mission's tasks: a chain declaring the Derive tasks step, `Derive and complete tasks`' included. */
-function derivesTasks(run: ReportedRun): boolean {
-  return run.chained === true || (run.stage === 'derive' && run.tasks !== true && run.assign !== true);
 }
 
 /**
@@ -861,7 +768,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   stopTaskRun(terminal);
   listeners?.ended();
   notifyEnd(mission, terminal, end);
-  reportEnd(terminal, end, answered);
+  reportEnd(terminal, end);
 }
 
 /**
@@ -953,16 +860,10 @@ export function setPause(mission: string, pause: boolean): boolean {
   if (request === undefined) {
     return false;
   }
-  const before = request.requested();
   if (pause) {
     request.request();
   } else {
     request.withdraw();
-  }
-  const terminal = running.terminal(mission);
-  const reported = terminal === undefined ? undefined : reports.get(terminal);
-  if (reported !== undefined && before !== pause) {
-    listeners?.report?.pauseChanged?.(reported.run, pause);
   }
   return true;
 }
@@ -1033,10 +934,10 @@ export function startChain(
 
 /**
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
- * `finishedFile` when given, noted with the variant named `variant` when given, a mission's chain told to the
- * `report` listener when `reported` holds, with the Short Title `values` carry, as the one run of
- * `Derive and complete tasks` when it is `chained`, and returns its terminal, or undefined when a
- * run for `mission` is running and nothing started.
+ * `finishedFile` when given, noted with the variant named `variant` when given, a mission's chain
+ * told to the `report` listener when `reported` holds, as the one run of `Derive and complete
+ * tasks` when it is `chained`, and returns its terminal, or undefined when a run for `mission` is
+ * running and nothing started.
  */
 function launchChain(
   context: vscode.ExtensionContext,
@@ -1054,14 +955,13 @@ function launchChain(
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
-  const question = values['Short Title'];
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
     ...(reported === 'chained'
       ? { report: { chained: true, lines: filled } }
       : reported
-        ? { report: { ...(question !== undefined && question.trim() !== '' ? { question } : {}), lines: filled } }
+        ? { report: { lines: filled } }
         : {}),
   });
 }
@@ -1253,10 +1153,9 @@ function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (st
  * terminal closes, the run's end signal waiting on the promise it gives back, when it gives one, so
  * a run that work starts following this one takes the mission's note over before it is released. A
  * run following another keeps that run's note, its action, variant, and start. A run following
- * none is told to the `report` listener on a connected project, as one run reporting in the Derive
- * tasks thread, its end carrying what it assigned once that is noted (`reportAssigned`); a run
- * following the chain of `Derive and complete tasks` carries that chain's report on as its Auto-assign
- * step. Returns the run's terminal, or undefined when it did not start.
+ * none is told to the `report` listener on a connected project; a run following the chain of
+ * `Derive and complete tasks` carries that chain's report on as its Auto-assign step. Returns the
+ * run's terminal, or undefined when it did not start.
  */
 export function startAssignRun(
   context: vscode.ExtensionContext,
@@ -1295,9 +1194,9 @@ export function startAssignRun(
  * task reported last held in memory as the run's task in flight (`missionTaskInFlight`) until the
  * run ends. The run is noted with the variant named `variant` when given, and a run following
  * another keeps that run's note, its action, variant, and start. A run following none is told to
- * the `report` listener on a connected project, its tasks with the assignments `args` hand them, and
- * a run following a run of `Derive and complete tasks` carries that run's report on as its task run.
- * Returns whether the run started; a directory that cannot be made starts nothing and throws.
+ * the `report` listener on a connected project, and a run following a run of `Derive and complete
+ * tasks` carries that run's report on as its task run. Returns whether the run started; a directory
+ * that cannot be made starts nothing and throws.
  */
 export function startTaskRun(
   context: vscode.ExtensionContext,
@@ -1323,31 +1222,8 @@ export function startTaskRun(
   launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
     sessionReads.set(terminal, readSessions(context, mission, report, reports.get(terminal)));
-  }, { variant, follows, headless: true, report: { tasks: handedAssignments(args) } });
+  }, { variant, follows, headless: true, report: { tasks: true } });
   return true;
-}
-
-/**
- * The assignment each task takes as the runner `loop`'s arguments `args` hand them: a title one
- * `--task TITLE HARNESS MODEL EFFORT SOURCE` group names takes that group's, any other the
- * `--default HARNESS MODEL EFFORT` group's with the source `default`, and none where no default is
- * handed, as the runner chooses.
- */
-export function handedAssignments(args: readonly string[]): (title: string) => ReportedAssignment | undefined {
-  const tasks = new Map<string, ReportedAssignment>();
-  let fallback: ReportedAssignment | undefined;
-  for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === '--task' && index + 5 < args.length) {
-      const [title, harness, model, effort, source] = args.slice(index + 1, index + 6);
-      tasks.set(title.trim(), { harness, model, effort, source });
-      index += 5;
-    } else if (args[index] === '--default' && index + 3 < args.length) {
-      const [harness, model, effort] = args.slice(index + 1, index + 4);
-      fallback = { harness, model, effort, source: 'default' };
-      index += 3;
-    }
-  }
-  return (title) => tasks.get(title.trim()) ?? fallback;
 }
 
 /**
@@ -1358,11 +1234,11 @@ export function handedAssignments(args: readonly string[]): (title: string) => R
  * a last read, lets the task in flight go, and takes the file's directory away, as the run's
  * terminal closing does. A store that cannot be written is passed over, the next change read trying
  * again. For a run `entry` holds as reported to the `report` listener, each look then tells it the
- * task in flight, each time it is another than the one last told, with the assignment it takes,
- * and, from the run's progress file, read after the session file, the task whose session was
- * reopened for the person, each time it is another than the one last told, a file no longer
- * standing letting the last go. The session of a task reopened on Claude Code is opened with its
- * transcript, the one of the session id the session file reports for the task.
+ * task in flight, each time it is another than the one last told, and, from the run's progress
+ * file, read after the session file, the task whose session was reopened for the person, each time
+ * it is another than the one last told, a file no longer standing letting the last go. The session
+ * of a task reopened on Claude Code is opened with its transcript, the one of the session id the
+ * session file reports for the task.
  */
 function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport, entry?: ReportedEntry): () => void {
   let last: string | undefined;
@@ -1381,8 +1257,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
     const flying = inFlight.get(mission);
     if (flying !== undefined && flying.title !== toldTask) {
       toldTask = flying.title;
-      const assignment = entry.assignments?.(flying.title);
-      reporting.taskStarted?.(entry.run, { title: flying.title, started: flying.started, ...(assignment === undefined ? {} : { assignment }) });
+      reporting.taskStarted?.(entry.run, { title: flying.title });
     }
     const reopened = entry.progress === undefined ? undefined : readReopenedTask(entry.progress);
     if (reopened === undefined) {
@@ -1392,7 +1267,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
       toldReopened = reopened.title;
       reporting.taskReopened?.(entry.run, reopened);
       if (reopened.harness === CLAUDE_HARNESS) {
-        entry.sessions?.open(`task ${reopened.title}`, { closing: false, task: reopened.title }, () => transcript(reopened.title));
+        entry.sessions?.open(`task ${reopened.title}`, { task: reopened.title }, () => transcript(reopened.title));
       } else {
         entry.sessions?.leave();
       }
@@ -1463,7 +1338,7 @@ function launch(
     variant?: string;
     follows?: vscode.Terminal;
     headless?: boolean;
-    report?: { question?: string; tasks?: (title: string) => ReportedAssignment | undefined; assign?: true; chained?: true; lines?: readonly string[] };
+    report?: { tasks?: true; assign?: true; chained?: true; lines?: readonly string[] };
   } = {},
 ): vscode.Terminal {
   let end: EndSignal | undefined;
@@ -1516,27 +1391,21 @@ function launch(
   let part: Exclude<ChainedPart, 'chain'> | undefined;
   if (carried !== undefined && carried.run.chained === true && about.follows !== undefined && mission !== undefined) {
     part = about.report?.tasks === undefined ? 'assign' : 'tasks';
-    carryReport(about.follows, terminal, carried, part, root, end === undefined || reporting === undefined ? undefined : end.progress, about.report?.tasks, remote, endSession);
+    carryReport(about.follows, terminal, carried, part, root, end === undefined || reporting === undefined ? undefined : end.progress, remote, endSession);
   } else if (about.follows === undefined && reporting !== undefined && end !== undefined && mission !== undefined && about.report !== undefined) {
     const note = notes.get(terminal) as RunNote;
-    const stage = running.stage(mission);
     reported = {
       mission,
-      title: listeners?.notice?.title(mission) ?? mission,
       recipe: note.recipe,
-      ...(note.variant === undefined ? {} : { variant: note.variant }),
       started: note.started,
-      ...(stage === undefined ? {} : { stage }),
-      ...(about.report.question === undefined ? {} : { question: about.report.question }),
       ...(about.report.tasks === undefined ? {} : { tasks: true as const }),
-      ...(about.report.assign === undefined ? {} : { assign: true as const, stage: 'derive' as const }),
       ...(about.report.chained === undefined ? {} : { chained: true as const }),
     };
-    const sessions = remote === undefined ? undefined : sessionWatch(reported, remote, root);
+    const sessions = remote === undefined ? undefined : sessionWatch(reported, remote);
     reports.set(
       terminal,
       about.report.tasks !== undefined
-        ? { run: reported, stop: () => undefined, root, progress: end.progress, assignments: about.report.tasks, ...(sessions === undefined ? {} : { sessions }), ...(endSession === undefined ? {} : { endSession }) }
+        ? { run: reported, stop: () => undefined, root, progress: end.progress, ...(sessions === undefined ? {} : { sessions }), ...(endSession === undefined ? {} : { endSession }) }
         : about.report.assign !== undefined
           ? { run: reported, stop: () => undefined, root }
           : {
@@ -1583,11 +1452,10 @@ function launch(
 /**
  * Carries the report of `Derive and complete tasks`, held by the run of `from` as `entry`, on to the
  * run of `to` that follows it as its part `part`, at the project root `root`: the reading of the
- * progress file of the run it follows is stopped after a last read, the titles the task list holds
- * are noted as derived when it follows the chain, and the report is held by `to` from now on, the
- * task run reading its reopened tasks from `progress`, when handed one, with the assignments
- * `assignments` give, telling its sessions through `remote`, when it was handed one, and holding the
- * end-session request file `endSession`, when it was handed one.
+ * progress file of the run it follows is stopped after a last read, and the report is held by `to`
+ * from now on, the task run reading its reopened tasks from `progress`, when handed one, telling its
+ * sessions through `remote`, when it was handed one, and holding the end-session request file
+ * `endSession`, when it was handed one.
  */
 function carryReport(
   from: vscode.Terminal,
@@ -1596,23 +1464,18 @@ function carryReport(
   part: Exclude<ChainedPart, 'chain'>,
   root: string | undefined,
   progress: string | undefined,
-  assignments: ((title: string) => ReportedAssignment | undefined) | undefined,
   remote?: RemoteSession,
   endSession?: string,
 ): void {
   entry.stop();
   reports.delete(from);
-  const derived = entry.part === 'chain' ? remainingAtEnd(root ?? entry.root, entry.run.mission).remaining : entry.derived;
   reports.set(to, {
     run: entry.run,
     stop: () => undefined,
     root: root ?? entry.root,
     part,
     ...(progress === undefined ? {} : { progress }),
-    ...(assignments === undefined ? {} : { assignments }),
-    ...(derived === undefined ? {} : { derived }),
-    ...(entry.assigned === undefined ? {} : { assigned: entry.assigned }),
-    ...(remote === undefined ? {} : { sessions: sessionWatch(entry.run, remote, root ?? entry.root) }),
+    ...(remote === undefined ? {} : { sessions: sessionWatch(entry.run, remote) }),
     ...(endSession === undefined ? {} : { endSession }),
   });
 }
@@ -1639,9 +1502,9 @@ function connectedReporting(): RunReporting | undefined {
  * telling `reporting` each line it names other than the one last told; the function given back
  * reads it a last time and stops the reading, and is safe to call again. For a chain handed
  * `--remote-control`, `sessions` holds its lines as the runner was handed them: a line named that is
- * an interactive `claude` line (`isRemoteControlLine`) opens its session, the closing one where it is
- * the chain's last; any other line leaves the session open before it, each look reads the id file,
- * and the last read leaves the session still open.
+ * an interactive `claude` line (`isRemoteControlLine`) opens its session; any other line leaves the
+ * session open before it, each look reads the id file, and the last read leaves the session still
+ * open.
  */
 function readProgress(reporting: RunReporting, run: ReportedRun, file: string, sessions?: { watch: SessionWatch; lines: readonly string[] }): () => void {
   let told: number | undefined;
@@ -1656,7 +1519,7 @@ function readProgress(reporting: RunReporting, run: ReportedRun, file: string, s
       const key = `line ${progress.line}`;
       const line = sessions.lines[progress.line - 1];
       if (line !== undefined && isRemoteControlLine(line)) {
-        sessions.watch.open(key, { closing: progress.line === progress.total });
+        sessions.watch.open(key, {});
       } else {
         sessions.watch.leave();
       }
@@ -1680,13 +1543,13 @@ function readProgress(reporting: RunReporting, run: ReportedRun, file: string, s
 const REMOTE_COMMANDS: readonly string[] = ['chain', 'loop'];
 
 /**
- * What tells the interactive sessions of one run handed `--remote-control` to the `report` listener:
- * `open` opens the session `key` names, leaving the one open before it where that is another, notes
- * the project's HEAD as it opens, and tells it; `look` reads the id file while a session is open, and
- * the session's transcript where `open` was handed what finds it, `transcript`, and tells its id the
- * first time either holds one; `leave` leaves the open session, where one is,
- * after a last look, taking the id file away so the run's next session writes its own, and tells it
- * with the commits made since it opened; `current` gives the session open now, where one is.
+ * What tells the interactive sessions of one run handed `--remote-control` to the `report`
+ * listener: `open` opens the session `key` names, leaving the one open before it where that is
+ * another, and tells it; `look` reads the id file while a session is open, and the session's
+ * transcript where `open` was handed what finds it, `transcript`, and tells its id the first time
+ * either holds one; `leave` leaves the open session, where one is, after a last look, taking the id
+ * file away so the run's next session writes its own, and tells it; `current` gives the session
+ * open now, where one is.
  */
 interface SessionWatch {
   open(key: string, session: Omit<ReportedSession, 'name'>, transcript?: () => string | undefined): void;
@@ -1695,9 +1558,9 @@ interface SessionWatch {
   current(): ReportedSession | undefined;
 }
 
-/** The session watch of the reported run `run`, handed `remote`, at the project root `root` (`SessionWatch`). */
-function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | undefined): SessionWatch {
-  let current: { key: string; session: ReportedSession; transcript?: RemoteSessionIdReader; id?: string; head?: Promise<string | undefined> } | undefined;
+/** The session watch of the reported run `run`, handed `remote` (`SessionWatch`). */
+function sessionWatch(run: ReportedRun, remote: RemoteSession): SessionWatch {
+  let current: { key: string; session: ReportedSession; transcript?: RemoteSessionIdReader; id?: string } | undefined;
   const look = (): void => {
     if (current === undefined || current.id !== undefined) {
       return;
@@ -1720,7 +1583,7 @@ function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | un
     } catch {
       // A file that cannot be taken away stays; the next session's hook then writes nothing.
     }
-    listeners?.report?.sessionLeft?.(run, left.session, changedSince(root, left.head));
+    listeners?.report?.sessionLeft?.(run, left.session);
   };
   return {
     open: (key, about, transcript) => {
@@ -1728,9 +1591,8 @@ function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | un
         return;
       }
       leave();
-      const history = listeners?.history;
       const session: ReportedSession = { name: remote.name, ...about };
-      current = { key, session, ...(transcript === undefined ? {} : { transcript: new RemoteSessionIdReader(transcript) }), ...(root !== undefined && history !== undefined ? { head: history.head(root).catch(() => undefined) } : {}) };
+      current = { key, session, ...(transcript === undefined ? {} : { transcript: new RemoteSessionIdReader(transcript) }) };
       listeners?.report?.sessionOpened?.(run, session);
       look();
     },
@@ -1792,18 +1654,4 @@ export function requestEndSession(mission: string, started: number, task: string
     return undefined;
   }
   return SESSION_NOT_OPEN;
-}
-
-/** The subjects of the commits made at `root` since the HEAD `head` settles with, through the `history` listener; undefined where any of it cannot be read. */
-async function changedSince(root: string | undefined, head: Promise<string | undefined> | undefined): Promise<string[] | undefined> {
-  const commits = listeners?.history?.commits;
-  if (root === undefined || head === undefined || commits === undefined) {
-    return undefined;
-  }
-  try {
-    const since = await head;
-    return since === undefined ? undefined : await commits(root, since);
-  } catch {
-    return undefined;
-  }
 }

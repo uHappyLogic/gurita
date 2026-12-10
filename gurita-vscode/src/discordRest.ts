@@ -1,4 +1,4 @@
-// The Discord bridge's request layer: every read, post, edit, pin, and removal the bridge makes
+// The Discord bridge's request layer: every read, post, edit, and removal the bridge makes
 // over Discord's HTTP API goes out through one `DiscordRest`, under the bot's token, with no
 // library. A 429 is waited out for the `retry_after` Discord gives and the same request sent
 // again, while any other reply that is not a success, a 403 or a 404 among them, comes back to the
@@ -101,7 +101,7 @@ export interface ForumPost {
   archiveMinutes?: number;
 }
 
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 /** What the request function is handed: the part of `fetch`'s `RequestInit` the layer uses. */
 export interface DiscordRequestInit {
@@ -142,7 +142,7 @@ export class DiscordRefusal {
     readonly status: number,
     readonly method: HttpMethod,
     readonly route: string,
-    /** What the request was to do, in the caller's words, such as `pin the status message`. */
+    /** What the request was to do, in the caller's words, such as `edit the status message`. */
     readonly what: string,
     /** Discord's JSON error code, such as 10008 for an unknown message, when it gave one. */
     readonly code?: number,
@@ -167,7 +167,7 @@ export class DiscordRefusal {
     return this.status === 400 && this.code === ARCHIVED_THREAD;
   }
 
-  /** One line naming what was refused and why, such as `Discord refused to pin the status message: 403 Missing Permissions (50013).` */
+  /** One line naming what was refused and why, such as `Discord refused to edit the status message: 403 Missing Permissions (50013).` */
   get text(): string {
     if (this.status === 0) {
       return `Discord could not be reached to ${this.what}${this.message ? `: ${this.message}` : ''}.`;
@@ -239,7 +239,7 @@ export class DiscordRest {
     return this.request<T>('GET', route, what);
   }
 
-  /** Creates under the route, a message, a channel, a thread, a forum post, or an interaction's answer: POST, a message mentioning no one posted silently (`silentBody`). */
+  /** Creates under the route, a message, a channel, a forum post, or an interaction's answer: POST, a message mentioning no one posted silently (`silentBody`). */
   post<T = unknown>(route: string, body: unknown, what: string): Promise<DiscordReply<T>> {
     return this.request<T>('POST', route, what, silentBody(route, body));
   }
@@ -247,15 +247,6 @@ export class DiscordRest {
   /** Edits what the route names in place: PATCH. */
   edit<T = unknown>(route: string, body: unknown, what: string): Promise<DiscordReply<T>> {
     return this.request<T>('PATCH', route, what, body);
-  }
-
-  /** Pins a message in its channel: PUT on the channel's pins. */
-  pin(channelId: string, messageId: string, what: string): Promise<DiscordReply<undefined>> {
-    return this.request<undefined>(
-      'PUT',
-      `/channels/${encodeURIComponent(channelId)}/messages/pins/${encodeURIComponent(messageId)}`,
-      what,
-    );
   }
 
   /** Removes what the route names, a channel with its threads or a message: DELETE. */

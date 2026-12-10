@@ -23,7 +23,6 @@ import {
   refusedAnswer,
   startedAnswer,
 } from '../discordInteractions';
-import { BRIDGE_KEY, missionOfChannel, rememberIds, rememberMissionStages, rememberQuestionCard, storedBridgeState } from '../discordStore';
 import type { ActionOutcome, PageAction } from '../pane';
 import { COMPONENT, modalData } from '../discordModals';
 
@@ -321,32 +320,6 @@ test("a click reaches the bridge as the Gateway's INTERACTION_CREATE dispatch an
     'each click is answered once, the three answered side by side',
   );
   client.close();
-});
-
-/** An in-memory `workspaceState`. */
-function storage(): { get(key: string): unknown; update(key: string, value: unknown): Promise<void> } {
-  const values = new Map<string, unknown>();
-  return {
-    get: (key: string) => structuredClone(values.get(key)),
-    update: (key: string, value: unknown) => {
-      values.set(key, structuredClone(value));
-      return Promise.resolve();
-    },
-  };
-}
-
-test('the message a stale button stood on is found the mission of its channel, a stage thread, or a card\'s thread, and of none elsewhere', async () => {
-  const workspaceState = storage();
-  await workspaceState.update(BRIDGE_KEY, { actingUsers: [] });
-  await rememberIds(workspaceState, { missionChannels: { [MISSION]: CHANNEL, 'other/mission_x/': '5500000000000000015' } });
-  await rememberMissionStages(workspaceState, MISSION, { stage: 'derive', threads: { 'first-review': '5500000000000000025', derive: '5500000000000000035' } });
-  await rememberQuestionCard(workspaceState, MISSION, 'Short', { channel: '5500000000000000045', message: MESSAGE, question: 'Which?' });
-  const state = storedBridgeState(workspaceState);
-  assert.strictEqual(missionOfChannel(state, CHANNEL), MISSION);
-  assert.strictEqual(missionOfChannel(state, '5500000000000000015'), 'other/mission_x/');
-  assert.strictEqual(missionOfChannel(state, '5500000000000000035'), MISSION);
-  assert.strictEqual(missionOfChannel(state, '5500000000000000045'), MISSION);
-  assert.strictEqual(missionOfChannel(state, '5500000000000000099'), undefined);
 });
 
 /** New task's action, carrying no values until its modal's submission fills them. */

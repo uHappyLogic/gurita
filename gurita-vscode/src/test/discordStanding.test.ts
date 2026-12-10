@@ -171,7 +171,7 @@ test('where none stands the two forums and the inbox are created in the category
   });
   const state = storage();
   await rememberIds(state, ids);
-  assert.deepStrictEqual(storedBridgeState(state), { actingUsers: [], missionChannels: {}, ...ids }, 'the store remembers what was answered');
+  assert.deepStrictEqual(storedBridgeState(state), { actingUsers: [], ...ids }, 'the store remembers what was answered');
 });
 
 test("Send Messages is added where the category has no overwrite for everyone or the bot, and turned where it has the opposite", async () => {

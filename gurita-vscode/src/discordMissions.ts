@@ -48,15 +48,15 @@
 import * as vscode from 'vscode';
 import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, RefusalTeller, faultMessage, faultsOf } from './discordFaults';
-import type { FinishedRecord } from './discordFinished';
+import type { FinishedRecord } from './discordFinishedPosts';
 import { readWholeGoal, requirementsPath } from './discordGoal';
+import { endSessionButtons } from './discordInbox';
 import { type DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { SerialKeeper } from './discordKeeping';
 import { keepLayout } from './discordLayout';
 import type { PostRefusal } from './discordPosts';
 import { DiscordRest } from './discordRest';
 import { MissionRuns, readDoneText } from './discordRunFacts';
-import { endSessionButtons } from './discordRunReports';
 import { restFor } from './discordSettings';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
@@ -204,7 +204,7 @@ export function registerMissionKeeping(context: vscode.ExtensionContext): void {
 
 /**
  * The buttons a click resolves against: **End session** of each reopened task's session open now
- * (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in `runs.ts`), the one button
+ * (`endSessionButtons` in `discordInbox.ts`, over `endableSessions` in `runs.ts`), the one button
  * the bridge draws, each with the key its `needs-you` message carries.
  */
 export function drawnButtons(): DrawnButton[] {
@@ -225,7 +225,7 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
  * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
  * being connected to Discord as it starts (`connectedNow`), and what holds each report of a run so
  * handed for its mission's post and its message in `needs-you` (`MissionRuns`), a keeping made each
- * time what is held changed. A pause is drawn nowhere, so it is not held.
+ * time what is held changed.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
   const runs = new MissionRuns({

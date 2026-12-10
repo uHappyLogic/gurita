@@ -3,8 +3,8 @@ import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { BOT_PERMISSIONS } from '../discordSettings';
 import { SEND_MESSAGES } from '../discordStanding';
-import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, remakeStandingChannel, setUpDiscord } from '../discordSetup';
-import { BRIDGE_KEY, disconnect, rememberIds, setServerId, storedBridgeState } from '../discordStore';
+import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, setUpDiscord } from '../discordSetup';
+import { BRIDGE_KEY, disconnect, rememberIds, storedBridgeState } from '../discordStore';
 
 // Set up Discord's steps against a scripted Discord: a fake request function answers each route
 // from a small model of one server, its roles, the bot's member, and its channels, which a test
@@ -373,32 +373,4 @@ test('a Disconnect then a second setup finds the category and its channels again
   const second = storedBridgeState(state);
   assert.deepStrictEqual(second, first);
   assert.ok(state.has(BRIDGE_KEY));
-});
-
-test("the old layout's finished-missions text channel gone between setups is made again in the category with its overwrites, its new id kept, and nothing is made where the category is gone too", async () => {
-  const discord = new FakeDiscord();
-  const state = storage();
-  await setServerId(state, SERVER);
-  await run(discord, state);
-  const first = storedBridgeState(state);
-  const category = discord.channels.get(first.categoryId!)!;
-  const rest = new DiscordRest({ token: TOKEN, request: discord.request });
-  discord.channels.delete(first.finishedMissionsChannelId!);
-  discord.sent.length = 0;
-  const remade = await remakeStandingChannel(rest, state, 'finished-missions');
-  assert.ok(remade.ok);
-  assert.notStrictEqual(remade.id, first.finishedMissionsChannelId);
-  assert.strictEqual(storedBridgeState(state).finishedMissionsChannelId, remade.id);
-  assert.deepStrictEqual(discord.writes(), [
-    {
-      method: 'POST',
-      route: `/guilds/${SERVER}/channels`,
-      body: { name: 'finished-missions', type: 0, parent_id: category.id, permission_overwrites: category.permission_overwrites },
-    },
-  ]);
-
-  discord.channels.delete(category.id);
-  discord.sent.length = 0;
-  assert.strictEqual((await remakeStandingChannel(rest, state, 'finished-missions')).ok, false);
-  assert.deepStrictEqual(discord.writes(), [], 'neither the category nor a channel in it is made');
 });

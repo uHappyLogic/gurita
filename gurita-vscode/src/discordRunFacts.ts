@@ -25,7 +25,7 @@
 //   reopened on another harness awaits nothing.
 // - **Each open session,** from its opening until it is left, with the text of its way in: its name
 //   and the session list's link, and, once the remote session's id is known, the direct link too
-//   (`sessionText` in `discordRunReports.ts`).
+//   (`sessionText`).
 //
 // The runner writes nothing for any of it beyond its reports: the counts come from neither of its
 // files but from the mission's `Task-completion:` commits against the tasks its `TASKS_TODO.md`
@@ -36,13 +36,43 @@
 // A run's end is told only after git was read for it, so it can come once the mission's next run
 // started: whatever is told of a run other than the one the mission holds changes nothing.
 
-import { CHAINED_PART_WORDS, doneText, lineText, readTaskProgress, sessionText } from './discordRunReports';
-import { escapeMarkdown } from './discordMessages';
+import * as path from 'node:path';
+import { readCompletedTasks } from './completedTasks';
+import { escapeMarkdown } from './discordMarkdown';
 import type { ChainProgress, ReopenedTask } from './lastRun';
 import type { ChainedPart, ReportedEnd, ReportedRun, ReportedSession, ReportedTask, RunReporting } from './runs';
+import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The words opening the line saying how a mission's last run ended. */
 export const LAST_RUN_WORDS = 'Last run:';
+
+/** What the run line and the last-run line call the two parts of `Derive and complete tasks` that follow its chain. */
+export const CHAINED_PART_WORDS = { assignStep: 'Auto-assign step', taskRun: 'task run' } as const;
+
+/** The session list of Claude Code's Remote Control, where a session is found under its name. */
+export const SESSION_LIST_URL = 'https://claude.ai/code';
+
+/** The link to the remote session whose id is `id`, composed as Remote Control's URL holds it, the id after `/code/`. */
+export function sessionLink(id: string): string {
+  return `${SESSION_LIST_URL}/${encodeURIComponent(id)}`;
+}
+
+/**
+ * The way into the interactive session `session` while it lasts: its name in bold and, for a task's
+ * session, the task, the link composed from its remote id `id` once that is known, and the link to
+ * the session list, where it is found under that name.
+ */
+export function sessionText(session: ReportedSession, id?: string): string {
+  const named = `**${escapeMarkdown(session.name)}**${session.task === undefined ? '' : ` of the task **${escapeMarkdown(session.task)}**`}`;
+  const list = `find it under its name in the session list, <${SESSION_LIST_URL}>`;
+  const ways = id === undefined ? `${list}.` : `open it at <${sessionLink(id)}>, or ${list}.`;
+  return `The session ${named} is open for Remote Control: ${ways}`;
+}
+
+/** A line of all a chain's lines, with the skill it invokes where it invokes one: `line 2 of 3 (derive-tasks)`. */
+export function lineText(at: { line: number; total: number; skill?: string }): string {
+  return `line ${at.line} of ${at.total}${at.skill === undefined ? '' : ` (${escapeMarkdown(at.skill)})`}`;
+}
 
 /** One interactive session of a mission's run open now: the session as it was told, the remote id once known, and the text of its way in. */
 export interface OpenSession {
@@ -151,12 +181,21 @@ function endedWords(run: Pick<ReportedRun, 'tasks'>, ending: ReportedEnd, flying
 
 /**
  * How many tasks of the mission at `mission` in the project at `root` are done of all, `3 of 11 done`,
- * as the Tasks pane counts them, read as `readProgressLine` in `discordRunReports.ts` reads them;
- * undefined where they cannot be read.
+ * as the Tasks pane counts them: its completed tasks, as the bundled missions tool at `missionsTool`
+ * prints them (`readCompletedTasks`), against them and the tasks its `TASKS_TODO.md` holds together;
+ * undefined where either cannot be read.
  */
 export async function readDoneText(root: string, missionsTool: string, mission: string): Promise<string | undefined> {
-  const progress = await readTaskProgress(root, missionsTool, mission);
-  return progress === undefined ? undefined : doneText(progress.remaining, progress.durations.length);
+  const list = readTaskList(path.join(root, mission, TASK_LIST_NAME));
+  if (list.state === 'unreadable') {
+    return undefined;
+  }
+  const completed = await readCompletedTasks(root, missionsTool, mission);
+  if (completed.state !== 'read') {
+    return undefined;
+  }
+  const done = completed.tasks.length;
+  return `${done} of ${done + (list.state === 'read' ? list.tasks.length : 0)} done`;
 }
 
 /** What the holder reads and whom it tells. */
@@ -212,7 +251,7 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
     return {
       running: runLine(held.run, held.place),
       ...(held.handed === undefined ? {} : { handed: { ...held.handed, ...(held.awaiting === undefined ? {} : { awaitsId: true as const }) } }),
-      sessions: [...held.sessions].map(([session, id]) => ({ session, ...(id === undefined ? {} : { id }), text: sessionText(session, [], id) })),
+      sessions: [...held.sessions].map(([session, id]) => ({ session, ...(id === undefined ? {} : { id }), text: sessionText(session, id) })),
     };
   }
 

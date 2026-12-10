@@ -81,13 +81,11 @@ test('every request goes out under the bot token to API version 10', async () =>
     { status: 200, body: { id: '2' } },
     { status: 200, body: { id: '3' } },
     { status: 204 },
-    { status: 204 },
   ]);
   await rest.read('/applications/@me', 'read the application');
   await rest.post('/channels/10/messages', { content: 'hi' }, 'post the status message');
   await rest.edit('/channels/10/messages/20', { content: 'hello' }, 'edit the status message');
-  await rest.pin('10', '20', 'pin the status message');
-  await rest.remove('/channels/10', 'remove the mission channel');
+  await rest.remove('/channels/10', 'remove the post');
   assert.strictEqual(API_BASE, 'https://discord.com/api/v10');
   assert.deepStrictEqual(
     calls.map((call) => [call.init.method, call.url]),
@@ -95,7 +93,6 @@ test('every request goes out under the bot token to API version 10', async () =>
       ['GET', `${API_BASE}/applications/@me`],
       ['POST', `${API_BASE}/channels/10/messages`],
       ['PATCH', `${API_BASE}/channels/10/messages/20`],
-      ['PUT', `${API_BASE}/channels/10/messages/pins/20`],
       ['DELETE', `${API_BASE}/channels/10`],
     ],
   );
@@ -230,8 +227,8 @@ test('a success comes back with its status and parsed data, a 204 with none', as
   const { rest } = scripted([{ status: 201, body: { id: '99', name: 'finished-missions' } }, { status: 204 }]);
   const created = await rest.post('/guilds/1/channels', { name: 'finished-missions' }, 'create finished-missions');
   assert.deepStrictEqual(created, { ok: true, status: 201, data: { id: '99', name: 'finished-missions' } });
-  const pinned = await rest.pin('10', '20', 'pin the goal');
-  assert.deepStrictEqual(pinned, { ok: true, status: 204, data: undefined });
+  const removed = await rest.remove('/channels/10/messages/20', 'remove the message');
+  assert.deepStrictEqual(removed, { ok: true, status: 204, data: undefined });
 });
 
 test('a 429 is waited out for its retry_after and the same request sent again', async (t) => {
@@ -299,7 +296,7 @@ test('the wait a 429 asks for is read from its body, then its header, else a sec
 test('a 403 comes back as a refusal naming what was refused, not retried', async (t) => {
   mockTimers(t);
   const { rest, calls } = scripted([{ status: 403, body: { message: 'Missing Permissions', code: 50013 } }]);
-  const reply = await rest.pin('10', '20', 'pin the status message');
+  const reply = await rest.remove('/channels/10/messages/20', 'remove the message');
   assert.strictEqual(calls.length, 1);
   t.mock.timers.tick(60_000);
   await settle();
@@ -311,14 +308,14 @@ test('a 403 comes back as a refusal naming what was refused, not retried', async
   const refusal = reply.refusal;
   assert.ok(refusal instanceof DiscordRefusal);
   assert.strictEqual(refusal.status, 403);
-  assert.strictEqual(refusal.method, 'PUT');
-  assert.strictEqual(refusal.route, '/channels/10/messages/pins/20');
-  assert.strictEqual(refusal.what, 'pin the status message');
+  assert.strictEqual(refusal.method, 'DELETE');
+  assert.strictEqual(refusal.route, '/channels/10/messages/20');
+  assert.strictEqual(refusal.what, 'remove the message');
   assert.strictEqual(refusal.code, 50013);
   assert.strictEqual(refusal.message, 'Missing Permissions');
   assert.strictEqual(refusal.forbidden, true);
   assert.strictEqual(refusal.missing, false);
-  assert.strictEqual(refusal.text, 'Discord refused to pin the status message: 403 Missing Permissions (50013).');
+  assert.strictEqual(refusal.text, 'Discord refused to remove the message: 403 Missing Permissions (50013).');
 });
 
 test('a 404 comes back as a refusal naming what was refused, not retried', async (t) => {

@@ -17,8 +17,8 @@
 //   the text its headless session ended on, on a further line as a stopped run's is. Reopened on
 //   Claude Code it names the session and the session list's link, and the direct link once the
 //   remote session's id is known, and it carries **End session**, the one button here, whether or not
-//   that id ever comes: its key is the one a click is resolved by (`endSessionKey` in
-//   `discordRunReports.ts`). It is held back while the id is awaited (`HandedTask.awaitsId` in
+//   that id ever comes: its key is the one a click is resolved by (`endSessionKey`,
+//   `endSessionButtons`). It is held back while the id is awaited (`HandedTask.awaitsId` in
 //   `discordRunFacts.ts`), so one settled meanwhile is never posted, and an id that comes after it
 //   was posted is added by an edit. Reopened on Antigravity or Codex it is posted at once, saying
 //   that its session waits at the machine, with no button.
@@ -52,14 +52,63 @@
 import type { WorkspaceStorage } from './assignmentStores';
 import { type LaidButton, buttonRows } from './discordButtons';
 import { CUT_MARK } from './discordGoal';
-import { MESSAGE_LIMIT, escapeMarkdown } from './discordMessages';
+import { type RequestButton, buttonKey } from './discordInteractions';
+import { escapeMarkdown } from './discordMarkdown';
 import { type PostRefusal, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
 import type { RunFacts } from './discordRunFacts';
-import { END_SESSION_LABEL, ENDED_ON_WORDS, HARNESS_NAMES, SESSION_ENDED_ON_WORDS, endSessionKey } from './discordRunReports';
 import { NEEDS_YOU_CHANNEL, remakeStanding } from './discordStanding';
 import { type StatusInput, missionWait, pickedWords, stateFacts } from './discordStatus';
 import { type InboxMessage, forgetInboxMessage, rememberInboxMessage, storedBridgeState } from './discordStore';
+import type { ReportedRun, ReportedSession } from './runs';
+
+/** The most characters Discord takes in one message's content. */
+export const MESSAGE_LIMIT = 2000;
+
+/** The words opening the line a stopped run ended on, as the runner's report prints it. */
+export const ENDED_ON_WORDS = 'Run ended on:';
+
+/** The words opening the line the session of a task handed to a person ended on. */
+export const SESSION_ENDED_ON_WORDS = 'Its session ended on:';
+
+/** The name each harness a task runs under is shown by, as the page's assignment line shows it. */
+export const HARNESS_NAMES: Readonly<Record<string, string>> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
+
+/** The label of the button ending a reopened task's session from Discord. */
+export const END_SESSION_LABEL = 'End session';
+
+/** What a click on **End session** is answered with once its request file was written. */
+export const END_SESSION_MADE = 'Ending the session: the run goes on as when the session is left at the machine.';
+
+/**
+ * The key **End session** carries for the session `session` of `run`, or undefined where the session
+ * is no reopened task's, nothing then ending it from outside its terminal: made from the run's
+ * mission, the moment it started, and the task's title, so a click resolves against the button only
+ * while that session stays open (`endableSessions` in `runs.ts`).
+ */
+export function endSessionKey(run: Pick<ReportedRun, 'mission' | 'started'>, session: Pick<ReportedSession, 'task'>): string | undefined {
+  if (session.task === undefined) {
+    return undefined;
+  }
+  return buttonKey({ kind: 'endSession', mission: run.mission, started: run.started, task: session.task }, null);
+}
+
+/**
+ * **End session** of each of `sessions`, the reopened tasks' sessions open now as `endableSessions`
+ * in `runs.ts` lists them, with the key its message carries (`endSessionKey`), a click calling
+ * `request` with the run's mission, its start, and the task's title, which writes that task run's
+ * end-session request file (`requestEndSession` in `runs.ts`).
+ */
+export function endSessionButtons(
+  sessions: readonly { run: Pick<ReportedRun, 'mission' | 'started'>; session: Pick<ReportedSession, 'task'> }[],
+  request: (mission: string, started: number, task: string) => string | undefined,
+): RequestButton[] {
+  return sessions.flatMap(({ run, session }) => {
+    const key = endSessionKey(run, session);
+    const task = session.task;
+    return key === undefined || task === undefined ? [] : [{ key, label: END_SESSION_LABEL, made: END_SESSION_MADE, request: () => request(run.mission, run.started, task) }];
+  });
+}
 
 /** One wait open now, as its message says it. */
 export interface InboxWait {

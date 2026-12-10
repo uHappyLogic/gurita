@@ -4,8 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CUT_MARK, GOAL_CAP, STATE_COLOURS, cutGoal, goalEmbed, parseGitHubRemote, readWholeGoal, requirementsLink, requirementsPath, wholeGoalLine } from '../discordGoal';
-import { EMPTY_GOAL } from '../discordMessages';
+import { CUT_MARK, EMPTY_GOAL, GOAL_CAP, STATE_COLOURS, cutGoal, goalEmbed, parseGitHubRemote, readWholeGoal, requirementsLink, requirementsPath, wholeGoalLine } from '../discordGoal';
 import { MISSION_STATES } from '../discordStore';
 
 // The goal's cut, the embed, and the link's parts, composed from values written out here, then the

@@ -55,7 +55,7 @@
 
 import { createHash } from 'node:crypto';
 import type { DiscordRest } from './discordRest';
-import { escapeMarkdown } from './discordMessages';
+import { escapeMarkdown } from './discordMarkdown';
 import { MODAL_CALLBACK, modalData, submittedValues } from './discordModals';
 import type { ActionOutcome, PageAction } from './pane';
 

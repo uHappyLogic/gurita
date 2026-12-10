@@ -187,10 +187,7 @@ const history: {
   heads: string[];
   answered: import('../lastRun').Answered[] | undefined;
   reads: { root: string; mission: string; since: string }[];
-  /** The subjects each read of the commits made since a HEAD gives, undefined reading as git not read. */
-  commits?: string[];
-  commitReads: { root: string; since: string }[];
-} = { head: undefined, heads: [], answered: undefined, reads: [], commitReads: [] };
+} = { head: undefined, heads: [], answered: undefined, reads: [] };
 /**
  * What the stubbed `report` listener answers and is told: whether the project is connected to
  * Discord, a check that throws when `fails` holds, and each report, or, when `to` is set, the
@@ -214,20 +211,18 @@ runs.registerRuns(context, {
     progressed: (run, progress) =>
       reporting.to === undefined ? void reporting.told.push(`progressed ${run.recipe} ${JSON.stringify(progress)}`) : reporting.to.progressed(run, progress),
     ended: (run, ending) =>
-      reporting.to === undefined ? void reporting.told.push(`ended ${run.recipe} ${JSON.stringify({ ...ending, ended: 'now' })}`) : reporting.to.ended(run, ending),
+      reporting.to === undefined ? void reporting.told.push(`ended ${run.recipe} ${JSON.stringify(ending)}`) : reporting.to.ended(run, ending),
     taskStarted: (run, task) =>
       reporting.to === undefined ? void reporting.told.push(`task ${run.recipe} ${JSON.stringify(task)}`) : reporting.to.taskStarted?.(run, task),
     taskReopened: (run, reopened) =>
       reporting.to === undefined ? void reporting.told.push(`reopened ${run.recipe} ${JSON.stringify(reopened)}`) : reporting.to.taskReopened?.(run, reopened),
-    pauseChanged: (run, requested) =>
-      reporting.to === undefined ? void reporting.told.push(`pause ${run.recipe} ${requested}`) : reporting.to.pauseChanged?.(run, requested),
     partStarted: (run, part) => (reporting.to === undefined ? void reporting.told.push(`part ${run.recipe} ${part}`) : reporting.to.partStarted?.(run, part)),
     sessionOpened: (run, session) =>
       reporting.to === undefined ? void reporting.told.push(`session opened ${run.recipe} ${JSON.stringify(session)}`) : reporting.to.sessionOpened?.(run, session),
     sessionLinked: (run, session, id) =>
       reporting.to === undefined ? void reporting.told.push(`session linked ${run.recipe} ${session.name} ${id}`) : reporting.to.sessionLinked?.(run, session, id),
-    sessionLeft: (run, session, changed) =>
-      reporting.to === undefined ? void reporting.told.push(`session left ${run.recipe} ${session.name}`) : reporting.to.sessionLeft?.(run, session, changed),
+    sessionLeft: (run, session) =>
+      reporting.to === undefined ? void reporting.told.push(`session left ${run.recipe} ${session.name}`) : reporting.to.sessionLeft?.(run, session),
   },
   started: () => events.push(`started ${runs.runningMissions().join(',')}`),
   ended: () => events.push(`ended ${runs.runningMissions().join(',')}`),
@@ -240,10 +235,6 @@ runs.registerRuns(context, {
     answers: (root, mission, since) => {
       history.reads.push({ root, mission, since });
       return Promise.resolve(history.answered);
-    },
-    commits: (root, since) => {
-      history.commitReads.push({ root, since });
-      return Promise.resolve(history.commits);
     },
   },
   notice: {
@@ -1387,7 +1378,7 @@ test("on a project connected to Discord every run of a mission, a chain, the tas
   }
 });
 
-test("a connected project's chain is reported as it starts, as each line its progress file names starts, and once at its end file with the notification's words, the questions it answered, and for a stopped one the line it ended on, while the page's last run holds none of it", async () => {
+test("a connected project's chain is reported as it starts, as each line its progress file names starts, and once at its end file with how it ended and for a stopped one the line it ended on, while the page's last run holds none of it", async () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   const finishedMission = 'lib/mission_reported/';
   const stoppedMission = 'lib/mission_halted/';
@@ -1397,12 +1388,12 @@ test("a connected project's chain is reported as it starts, as each line its pro
     useEditor({ [finishedMission]: 'Reported', [stoppedMission]: 'Halted' });
     useHistory('abc1234', ANSWERED);
 
-    // A finished chain declaring its step.
+    // A finished chain.
     await runs.startAction(context, '/project', finishedMission, 'Review requirements', ['echo one', 'echo two'], { path: finishedMission }, undefined, 'Opus deep');
     const finished = created[created.length - 1];
     const started = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
     assert.ok(Math.abs(started.started - Date.now() / 1000) < 5, "the start is the run note's moment");
-    assert.deepStrictEqual(started, { mission: finishedMission, title: 'Reported', recipe: 'Review requirements', variant: 'Opus deep', started: started.started, stage: 'first-review' });
+    assert.deepStrictEqual(started, { mission: finishedMission, recipe: 'Review requirements', started: started.started });
     assert.deepStrictEqual(runs.runNotes().find((note) => note.mission === finishedMission)?.started, started.started);
     writeProgress(finished, 1, 2, 'answer-all-open-questions-with-recommendation');
     await until(() => reporting.told.length === 2, 'the first line is reported');
@@ -1415,23 +1406,21 @@ test("a connected project's chain is reported as it starts, as each line its pro
     assert.deepStrictEqual(reporting.told.slice(1), [
       'progressed Review requirements {"line":1,"total":2,"skill":"answer-all-open-questions-with-recommendation"}',
       'progressed Review requirements {"line":2,"total":2}',
-      `ended Review requirements ${JSON.stringify({ end: { outcome: 'finished' }, notice: 'Reported: Review requirements finished.', answered: ANSWERED, ended: 'now' })}`,
+      `ended Review requirements ${JSON.stringify({ end: { outcome: 'finished' } })}`,
     ]);
     close(finished);
     await pollsPass();
     assert.strictEqual(reporting.told.length, 4, "its terminal's close reports nothing more");
 
-    // A stopped chain fired from a card, declaring no step: the line it ended on is told, the page's report holding none of it.
+    // A stopped chain fired from a question's control: the line it ended on is told, the page's report holding none of it.
     reporting.told.length = 0;
     useHistory('abc1234', []);
     await runs.startAction(context, '/project', stoppedMission, 'answer-open-question', ['echo answer'], { path: stoppedMission, 'Short Title': 'Data file format', 'answer text': 'csv' });
     const stopped = created[created.length - 1];
     assert.deepStrictEqual(JSON.parse(reporting.told[0].slice('started '.length)), {
       mission: stoppedMission,
-      title: 'Halted',
       recipe: 'answer-open-question',
       started: (JSON.parse(reporting.told[0].slice('started '.length)) as { started: number }).started,
-      question: 'Data file format',
     });
     writeProgress(stopped, 1, 1, 'answer-open-question');
     await until(() => reporting.told.length === 2, 'its line is reported');
@@ -1441,30 +1430,24 @@ test("a connected project's chain is reported as it starts, as each line its pro
       reporting.told[2],
       `ended answer-open-question ${JSON.stringify({
         end: { outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question' },
-        notice: 'Halted: answer-open-question stopped at line 1 of 1 (answer-open-question).',
         endedOn: '(the line printed nothing)',
-        answered: [],
-        ended: 'now',
-        waits: true,
       })}`,
-      'stopped at its end signal with its terminal open, it leaves its mission waiting on you',
     );
     assert.deepStrictEqual(reportsOf(stoppedMission), [{ mission: stoppedMission, outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', answered: [] }], "the page's last run holds no line it ended on");
     close(stopped);
 
-    // A chain whose terminal closed before its end file stood is reported stopped at the close, leaving nothing waiting.
+    // A chain whose terminal closed before its end file stood is reported stopped at the close.
     reporting.told.length = 0;
     runs.startChain(context, '/project', finishedMission, 'ask-in-mission-context', ['echo ask'], { path: finishedMission });
     close(created[created.length - 1]);
-    await until(() => reporting.told.length === 2, 'reported at the close');
-    assert.match(reporting.told[1], /^ended ask-in-mission-context \{"end":\{"outcome":"stopped"\},"notice":"Reported: ask-in-mission-context stopped\.","answered":\[\],"ended":"now"\}$/);
+    assert.deepStrictEqual(reporting.told.slice(1), ['ended ask-in-mission-context {"end":{"outcome":"stopped"}}'], 'reported at the close');
 
     // Derive and complete tasks is one run whose report its task run carries on, told once at the end it reaches.
     reporting.told.length = 0;
     runs.startChainThen(context, '/project', finishedMission, 'Derive and complete tasks', ['echo derive'], { path: finishedMission }, () => undefined);
     const derive = created[created.length - 1];
     const chained = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
-    assert.deepStrictEqual(chained, { mission: finishedMission, title: 'Reported', recipe: 'Derive and complete tasks', started: chained.started, stage: 'derive', chained: true });
+    assert.deepStrictEqual(chained, { mission: finishedMission, recipe: 'Derive and complete tasks', started: chained.started, chained: true });
     runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission], derive as never);
     assert.deepStrictEqual(reporting.told.slice(1), ['part Derive and complete tasks tasks']);
     close(derive);
@@ -1472,23 +1455,21 @@ test("a connected project's chain is reported as it starts, as each line its pro
     assert.strictEqual(reporting.told.length, 2, "the chain's close ends nothing, its report carried on");
     close(created[created.length - 1]);
     await until(() => reporting.told.length === 3, 'its end is told at its task run');
-    assert.match(reporting.told[2], /^ended Derive and complete tasks .*"taskRun":\{"paused":false,"remaining":\[\]\},"derived":\[\],"part":"tasks"\}$/, 'its end told with the part it ended in and the tasks its chain left');
+    assert.match(reporting.told[2], /^ended Derive and complete tasks .*"taskRun":\{"paused":false,"remaining":\[\]\},"part":"tasks"\}$/, 'its end told with the part it ended in');
 
-    // An Auto-assign run started on its own is reported in the Derive tasks step, its end carrying what it gave once noted.
+    // An Auto-assign run started on its own is reported at its start and its end.
     reporting.told.length = 0;
     const assignRun = runs.startAssignRun(context, '/project', finishedMission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined) as unknown as StubTerminal;
     const assigning = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
-    assert.deepStrictEqual(assigning, { mission: finishedMission, title: 'Reported', recipe: 'Auto-assign', started: assigning.started, stage: 'derive', assign: true });
-    runs.reportAssigned(assignRun as never, { taken: [], left: [{ title: 'Ship It', reason: 'no harness fits' }] });
+    assert.deepStrictEqual(assigning, { mission: finishedMission, recipe: 'Auto-assign', started: assigning.started });
     close(assignRun);
-    await until(() => reporting.told.length === 2, 'its end is told at its close');
-    assert.match(reporting.told[1], /^ended Auto-assign .*"assigned":\{"taken":\[\],"left":\[\{"title":"Ship It","reason":"no harness fits"\}\]\}\}$/);
+    assert.deepStrictEqual(reporting.told.slice(1), ['ended Auto-assign {"end":{"outcome":"stopped"}}'], 'its end is told at its close');
     reporting.told.length = 0;
 
-    // The task run of Complete tasks is reported, as a task run, in the step its recipe declares.
+    // The task run of Complete tasks is reported as a task run.
     runs.startTaskRun(context, '/project', finishedMission, 'Complete tasks', ['loop', '--mission', finishedMission]);
     const tasks = JSON.parse(reporting.told[0].slice('started '.length)) as import('../runs').ReportedRun;
-    assert.deepStrictEqual(tasks, { mission: finishedMission, title: 'Reported', recipe: 'Complete tasks', started: tasks.started, stage: 'execute', tasks: true });
+    assert.deepStrictEqual(tasks, { mission: finishedMission, recipe: 'Complete tasks', started: tasks.started, tasks: true });
     close(created[created.length - 1]);
     await until(() => reporting.told.length === 2, 'its end is reported at the close');
     assert.match(reporting.told[1], /^ended Complete tasks .*"taskRun":\{"paused":false,"remaining":\[\]\}\}$/);
@@ -1617,7 +1598,6 @@ function disconnectLayout(): void {
   reporting.connected = false;
   reporting.to = undefined;
   useHistory(undefined, undefined);
-  history.commits = undefined;
   useEditor({});
   delete settings[runs.AUTO_CLOSE_SETTING];
 }
@@ -1820,15 +1800,12 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
   const mission = 'lib/mission_derived/';
   const { root, list, taskContext } = taskProject(mission);
   const TITLES = ['Add The Parser', 'Ship It'];
-  const TOOK_SOME = { taken: [{ title: 'Add The Parser', harness: 'claude', model: 'opus', effort: 'high' }], left: [{ title: 'Ship It', reason: 'no harness fits a release' }] };
-  const failure = 'the assigning line exited with status 1';
-  const TOOK_NOTHING = { taken: [], left: TITLES.map((title) => ({ title, reason: failure })), failure };
   /**
    * Starts Derive and complete tasks as the page does: its chain, and once the chain's finished file
-   * stands, Auto-assign following it, whose result, once it stands, is noted for the report as the
-   * page notes it and leads to the task run following it where `assigned` took a task.
+   * stands, Auto-assign following it, whose result, once it stands, leads to the task run following
+   * it where the step `took` a task.
    */
-  const startDeriveAndComplete = (assigned: import('../runs').ReportedAssigned): { chain: StubTerminal; assign: () => StubTerminal | undefined; result: string } => {
+  const startDeriveAndComplete = (took: boolean): { chain: StubTerminal; assign: () => StubTerminal | undefined; result: string } => {
     const result = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-runs-result-')), 'result');
     let assign: StubTerminal | undefined;
     runs.startChainThen(taskContext, root, mission, 'Derive and complete tasks', ['echo answer', 'echo derive'], { path: mission }, (chain) => {
@@ -1840,8 +1817,7 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
         ['assign', '--line', 'x'],
         () => fs.existsSync(result),
         () => {
-          runs.reportAssigned(assign as never, assigned);
-          if (assigned.taken.length > 0) {
+          if (took) {
             runs.startTaskRun(taskContext, root, mission, 'Complete tasks', ['loop', '--mission', mission, '--task', 'Add The Parser', 'claude', 'opus', 'high', 'auto-assign'], assign as never);
           }
         },
@@ -1878,7 +1854,7 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
 
     // Finished through its three parts.
     list();
-    let run = startDeriveAndComplete(TOOK_SOME);
+    let run = startDeriveAndComplete(true);
     await until(() => runLine() === `Run: ${NAME}`, 'drawn as its chain starts');
     assert.strictEqual(server.inbox().length, 0, 'the run before it settled');
     let assign = await finishChain(run);
@@ -1901,7 +1877,7 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
     }
 
     // Stopped in its chain.
-    run = startDeriveAndComplete(TOOK_SOME);
+    run = startDeriveAndComplete(true);
     writeProgress(run.chain, 1, 2, 'answer-all-open-questions-with-recommendation');
     await until(() => runLine()?.startsWith(`Run: ${NAME} · line 1 of 2`) === true, 'at its first line');
     signalEnd(run.chain, { outcome: 'stopped', line: 1, total: 2, skill: 'answer-all-open-questions-with-recommendation', ended_on: '(the line printed nothing)' } as never);
@@ -1913,7 +1889,7 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
     close(run.chain);
 
     // Stopped at its Auto-assign step, which took nothing: no task run starts.
-    run = startDeriveAndComplete(TOOK_NOTHING);
+    run = startDeriveAndComplete(false);
     assign = await finishChain(run);
     fs.writeFileSync(run.result, '{}');
     signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
@@ -1924,7 +1900,7 @@ test("on a connected project Derive and complete tasks is drawn on its mission's
     close(assign);
 
     // Stopped in its task run, a task handed to the person and left without its commit.
-    run = startDeriveAndComplete(TOOK_SOME);
+    run = startDeriveAndComplete(true);
     assign = await finishChain(run);
     fs.writeFileSync(run.result, '{}');
     signalEnd(assign, { outcome: 'stopped', ended_on: null } as never);
@@ -2030,7 +2006,6 @@ test("a connected chain reaching its closing interactive claude line shows the s
     const { server, state, runLine } = layout;
     const session = (): string | undefined => layout.lines().find((line) => line.startsWith('The session '));
     useHistory('abc1234', []);
-    history.commits = [];
 
     await runs.startAction(context, '/project', mission, 'Review requirements', [HEADLESS_LINE, INTERACTIVE_LINE], { path: mission });
     const linked = created[created.length - 1];
@@ -2121,7 +2096,7 @@ test('on a connected project the task run, of Complete tasks and of Derive and c
 
 test("on a connected project a task reopened on Claude Code waits in needs-you with the way into its session and End session, posted once its session's id is known and removed once the session is left, a click from a listed user writing the task run's end-session request file and typing nothing into its terminal, while a click once it was left is stale, and a task reopened on Codex and a chain's session carry no button", async () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
-  const { END_SESSION_LABEL, END_SESSION_MADE, endSessionButtons, endSessionKey } = require('../discordRunReports') as typeof import('../discordRunReports');
+  const { END_SESSION_LABEL, END_SESSION_MADE, endSessionButtons, endSessionKey } = require('../discordInbox') as typeof import('../discordInbox');
   const { STALE, NOT_LISTED, answerInteraction } = require('../discordInteractions') as typeof import('../discordInteractions');
   const mission = 'lib/mission_ended/';
   const { root, list, taskContext } = taskProject(mission);
@@ -2140,7 +2115,6 @@ test("on a connected project a task reopened on Claude Code waits in needs-you w
       return { outcome, answer: server.sent.slice(before).find((each) => each.route.startsWith('/interactions/'))?.body.data?.content };
     };
     useHistory('abc1234', []);
-    history.commits = [];
 
     list('Add The Parser', 'Write The Docs');
     runs.startTaskRun(taskContext, root, mission, 'Complete tasks', ['loop', '--mission', mission, '--default', 'claude', 'opus', 'high']);

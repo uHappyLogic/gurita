@@ -2,12 +2,10 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { NOT_IN_TREE } from '../discordMessages';
-import type { RunFacts } from '../discordRunFacts';
-import { sessionText } from '../discordRunReports';
+import { type RunFacts, sessionText } from '../discordRunFacts';
 import { STATE_TAG_NAMES } from '../discordStanding';
 import { MISSION_STATES } from '../discordStore';
-import { type StateFacts, type StatusInput, absentStatus, missionState, missionStatus, stateFacts, stateWords } from '../discordStatus';
+import { NOT_IN_TREE, type StateFacts, type StatusInput, absentStatus, missionState, missionStatus, stateFacts, stateWords } from '../discordStatus';
 import { type MissionDocuments, documentFacts } from '../documents';
 import type { Question } from '../questions';
 import type { ReportedSession } from '../runs';
@@ -83,8 +81,8 @@ test("each state's opening is its tag's words with a capital, in bold, so the ta
 });
 
 test('a going run that handed a task to a person shows waiting on you with the task, then the step, the counts, the run line, and the way into its open session', () => {
-  const session: ReportedSession = { name: 'Alpha · Complete tasks', closing: false, task: 'Write the *parser*' };
-  const way = sessionText(session, [], 'session_01');
+  const session: ReportedSession = { name: 'Alpha · Complete tasks', task: 'Write the *parser*' };
+  const way = sessionText(session, 'session_01');
   const facts: RunFacts = {
     running: 'Complete tasks · 3 of 11 done · on Write the \\*parser\\*',
     handed: { title: 'Write the *parser*', harness: 'claude', started: 1_765_000_000, endedOn: 'Which grammar?' },
@@ -108,8 +106,8 @@ test('a going run that handed a task to a person shows waiting on you with the t
 });
 
 test('any other going run shows running, picks standing meanwhile not counting, with its run line and the link of each session open', () => {
-  const closing: ReportedSession = { name: 'Alpha · Review requirements', closing: true };
-  const facts: RunFacts = { running: 'Review requirements · line 2 of 3 (recommend-all-open-questions)', sessions: [{ session: closing, text: sessionText(closing, []) }] };
+  const closing: ReportedSession = { name: 'Alpha · Review requirements' };
+  const facts: RunFacts = { running: 'Review requirements · line 2 of 3 (recommend-all-open-questions)', sessions: [{ session: closing, text: sessionText(closing) }] };
   assert.deepStrictEqual(missionStatus({ ...PICKS, run: { running: true }, facts, done: '0 of 0 done' }), {
     state: 'running',
     text: [
