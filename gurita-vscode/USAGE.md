@@ -399,7 +399,8 @@ each tag's hover text says what it means. The mark changes the moment the connec
 the change, not at the next re-read, and only the mark is redrawn: it takes no room of its own in
 the row, growing into what the title and the button leave and cut short with an ellipsis where that
 is too little, so nothing else on the page moves. It is words alone, with no icon. A project never
-connected, and one whose connection was closed by **Disconnect**, draws no mark, and while the
+connected, one whose connection was closed by **Disconnect**, and one at rest until its rebuild,
+for which no connection is opened, draw no mark, and while the
 connection is still opening for the first time none is drawn either. The mission-wide actions stand in the **Actions** list rather than inside either pane, so
 **Pause execution**, **New task**, **Ask in mission context**, and **Auto-assign** are drawn on every mission page whichever pane is
 shown and whatever step the diagram fills, and on a page whose recipe list could not be read
@@ -1896,11 +1897,12 @@ value, each under its label:
   token in the same password box, kept in place of the one held, and **Remove**, drawn in the error
   colour, deletes it from secret storage. **Add the bot to a server** opens in the browser the
   authorization link composed from the application's id, read afresh at the click, which a member
-  of the server holding Manage Server follows to add the bot. The link asks for exactly View
-  Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach
-  Files, Pin Messages, and Manage Channels, as the control's hover text names them, and never for
-  Manage Roles. The control is drawn disabled until the application is read, and a click that still
-  finds no token or a refused read shows an error notification and opens nothing.
+  of the server holding Manage Server follows to add the bot. The link asks for exactly five
+  permissions, View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage
+  Channels, as the control's hover text names them, and never for Manage Roles or Manage Threads
+  (see The five permissions below). The control is drawn disabled until the application is read,
+  and a click that still finds no token or a refused read shows an error notification and opens
+  nothing.
 - **Server.** The target server's id, or `No server is set.`, with **Pick a server**. The click
   opens VS Code's quick pick, listing the servers the bot was added to, each by its name with its
   id, read from Discord with the token at that moment, and last **Type a server id…**, which asks
@@ -1916,12 +1918,18 @@ value, each under its label:
   chip with its `×` remove control, or `No one: nothing can be clicked in Discord until a user is
   listed.` **Add user** asks for an id in an input box refusing anything but a Discord id and an id
   already listed. Only a click from a listed id is taken, whatever the server's roles say: an
-  administrator not listed is refused like anyone else, as the clicks described below say. The
-  listed users are also the ones the bridge mentions, all of them, when a mission comes to wait on
-  you (see Mentions and silent posts below).
-
-- **Connection.** **Set up Discord** and **Disconnect**, with a line saying `Not set up.`, or `Set
-  up: the category and its channels are remembered.` while the ids of an earlier setup are kept.
+  administrator not listed is refused like anyone else (see End session below). The listed users
+  are also the ones the bridge mentions, all of them, in every message of the inbox (see The
+  needs-you inbox below).
+- **Connection.** **Set up Discord**, **Rebuild**, and **Disconnect**, with a line saying how the
+  project stands: `Not set up.`; `Set up: the category and its channels are remembered.` while the
+  ids of an earlier setup are kept; or, after a **Disconnect**, `Disconnected: nothing is sent to
+  Discord until Set up Discord takes up the category, its channels, and their posts again.` All
+  three controls are drawn disabled while a setup or a rebuild runs and while a rebuild asks
+  whether to start. **Rebuild**, drawn in the error colour, is disabled besides while no token is
+  held, no server is set, no ids are remembered, or the project is disconnected, whatever the
+  connection's state, and **Disconnect**, with no setup or rebuild of this session shown for it to
+  clear, while no ids are remembered or the project is disconnected already.
 
 Every value you set or remove is written at once and the section posted again; a dismissed box or
 pick changes nothing.
@@ -1931,503 +1939,433 @@ stops at the first that fails, naming it:
 
 1. **Read the application the token belongs to**, for its bot's user id.
 2. **Check the bot is in the server, holding its permissions**: the bot's membership of the target
-   server and the permissions its roles and `@everyone` give it there, each of the eight the
+   server and the permissions its roles and `@everyone` give it there, each of the five the
    authorization link asks for (Administrator counting as every one). A bot not in the server says
-   to add it through **Add the bot to a server**, and a lacking permission is named.
-3. **Take or create the category.** While no id is held for the project, on the first click and
-   after a **Disconnect**, a category already standing in the server under the configured name is
-   taken as the project's, keeping the visibility it has; where none stands it is created private,
-   its request denying View Channels to everyone and allowing it to the bot, which leaves the bot
-   and the server's administrators able to see it. Once an id is held the category is known by it:
-   it is renamed in place where you changed the configured name since, and created afresh where it
-   was deleted in Discord.
-4. **Create finished-missions where missing**, in the category. A channel whose id
-   is held stands wherever it was moved and whatever it was renamed to, and is created again only
-   where it was deleted; while no id is held, one standing in the category under its name is taken.
-   The channel is created with the category's permission overwrites, read afresh from the category
-   and passed unchanged, so it stays synced with the category.
-5. **Remember the ids** of the category and its channel, kept for the open workspace.
+   to add it through **Add the bot to a server**, and each lacking permission is named.
+3. **Take or create the category.** While no id is held for the project, on the first click, a
+   category already standing in the server under the configured name is taken as the project's,
+   keeping the visibility it has; where none stands it is created private, its request denying View
+   Channels to everyone and allowing it to the bot, which leaves the bot and the server's
+   administrators able to see it. Once an id is held, a **Disconnect** since keeping it, the
+   category is known by it: it is renamed in place where you changed the configured name since,
+   created afresh where it was deleted in Discord, and looked for by its name, as with no id held,
+   where the id names no category of the server now set. A category standing under its held id
+   with an earlier layout fails the step, nothing in Discord touched (see An earlier layout rests
+   until its rebuild below).
+4. **Take or create the three standing channels** in the category, `active-missions`, `needs-you`,
+   and `finished-missions`, in that order (see The three channels below). A channel whose id is
+   held stands wherever it was moved and whatever it was renamed to, and is created again only
+   where it was deleted; one whose id is not held is looked for in the category by its name and its
+   kind, so a text channel named as a forum is never taken for it. The ids held count only for the
+   category they were held with, so none does where the category was created afresh or looked for
+   by its name.
+5. **Remember the ids** of the category, its three channels, and the state tags, kept for the open
+   workspace with the number of the layout made. The ids of the posts and messages already
+   remembered stay, so the setup takes each up where it stands; only where the ids held were
+   another server's, or an earlier layout's whose category is gone, is every one forgotten first.
 6. **Open the Gateway connection** under the bot's token, the bot showing online while it stands.
    The step fails where Discord refuses the token or the bot's access, or where the connection is
    not up within 30 seconds, in which case it goes on retrying by itself.
 
-While the setup runs the row says `Setting up Discord…` with both buttons disabled. When it ends the
-row lists each step it reached, `✓` before each that passed and `✗` before the one that failed,
-with the cause, and once every step passed it says `Every check passes: the category NAME is set
-up and connected.` The outcome stays shown until the next setup or a **Disconnect**. The click can
-be repeated: it creates no second category or channel, repairs what is missing, a mission's goal or
-status message deleted in Discord among it, and keeps the connection standing rather than opening a
-second one. **Disconnect** forgets the ids of the
-category and its channels and closes the connection, the bot going offline. It deletes nothing in
-Discord, where the category and its channels stand until you remove them, so a later **Set up
-Discord** finds them again by the category's name; the token, the server, the category's name, and
-who may act are kept.
+While the setup runs the row says `Setting up Discord…`. When it ends the section lists each step
+it reached, `✓` before each that passed and `✗` before the one that failed, with the cause, and
+once every step passed the row says `Every check passes: the category NAME is set up and
+connected.` The outcome stays shown until the next setup, a rebuild, or a **Disconnect**. The click
+can be repeated: it creates no second category or channel, makes what is missing, and keeps the
+connection standing rather than opening a second one. A setup whose steps all passed then keeps,
+before its outcome is shown, every live mission's post and every open wait's message, editing each
+afresh, which is what finds a post or a message somebody deleted while nothing about its mission
+changed.
+
+**Disconnect keeps the ids.** It closes the connection, the bot going offline, and marks the
+project disconnected, which is all it writes: every id the bridge remembers, the category's, the
+channels', the tags', and each post's and message's, is kept, with the token, the server, the
+category's name, and who may act. It deletes nothing in Discord, where the category, its channels,
+and their posts stand as they were, and nothing more is sent there: a keeping still running at the
+click sends no further request. A later **Set up Discord** in the same server takes up every
+channel, post, and message by its remembered id, editing, removing, and posting as any keeping
+does, so nothing is made a second time. Where a setup holds no ids at all, as in another checkout
+of the project, whose workspace remembers none, it takes the category and the three channels by
+their names, and the posts and messages standing in them, which it knows nothing of, are left
+beside the ones it makes; a **Rebuild** clears them.
 
 The extension activates in every window shortly after the window has started, and once set up a
 project stays connected across restarts and reloads: in a window whose project holds its token,
-its server, and the ids of an earlier setup, the extension reads the live missions and opens the
-Gateway connection as the window opens, the bot coming online without the side-bar view or the
-Settings window being shown, and the connection closes with the window. In any other window the
-extension starts nothing at startup, reading no mission and opening no connection until the
-side-bar view is first shown or a Gurita command first runs, and in a native Windows window it does
-nothing at all.
+its server, and the ids of an earlier setup, with no **Disconnect** since and no earlier layout,
+the extension reads the live missions and opens the Gateway connection as the window opens, the
+bot coming online without the side-bar view or the Settings window being shown, and the connection
+closes with the window. In any other window the extension starts nothing at startup, reading no
+mission and opening no connection until the side-bar view is first shown or a Gurita command first
+runs, and in a native Windows window it does nothing at all.
 
 Once the connection is opened, every open mission page shows its state in the title row, after
 **Show goal**: connected, reconnecting, or refused (see The mission windows).
 
-While the project is connected, each live mission has a channel of its own in the category. A
-**Set up Discord** whose steps all passed, and after it every re-read of the live missions, makes
-one for each live mission that has none, before the setup's outcome is shown:
+**The three channels.** While the project is connected, its category holds three channels,
+whatever its missions, and nothing else of the bridge's:
 
-- **Its name** is the mission's slug, the name of its directory after `mission_`, such as
-  `discord-bridge`. Where two live missions share a slug, each new channel's name adds the
-  mission's scope after `—`, as the mission windows' tabs add it, such as `docs—gurita-vscode`,
-  written as Discord writes a text channel's name, lowercased, with a space or a slash as `-`.
-- **Its topic** is the mission's title and its path.
-- **Its id** is remembered beside the mission's path, and the channel is known by that id alone,
-  never by its name: rename it or move it in Discord and it stays the mission's, the extension
-  neither renaming it back nor making a second one.
+- **`active-missions`** is a forum holding one post per live mission, the mission's status its
+  first message (see A mission's post below). The forum shows its posts as a list, archives a post
+  nobody has written in for a week, the longest Discord takes, and carries one tag per state a
+  mission can show.
+- **`needs-you`** is a text channel, the inbox: one message per open wait, mentioning you, removed
+  once the wait is settled, so the channel is empty exactly when nothing waits (see The needs-you
+  inbox below). It is the one place the bridge notifies anybody.
+- **`finished-missions`** is a forum holding one post per mission finished since the layout was
+  made (see The finished posts below).
 
-Each channel is created with the category's permission overwrites as they stand at that moment,
-read afresh from the category just before and passed unchanged. Where Discord refuses the request,
-an overwrite naming a permission the bot does not hold among the causes, an error notification
-names the mission and Discord's refusal, under the fault it shows where it shows one (see What
-Discord answers is gone below); the overwrites are never trimmed to get past it, and the
-next re-read tries again, telling the same refusal once until it changes, while a **Set up Discord**
-tells it afresh. A mission that leaves the live missions without a finish, its directory gone from
-the checked-out tree, keeps its channel, which stands again for it when it returns; only a finish
-removes a channel (see The finished-missions channel below). A
-**Disconnect** forgets the missions' channels with the other ids, so the next **Set up Discord**
-makes each live mission a new channel, the one before left standing in Discord.
+Each is created with the category's permission overwrites as they stand at that moment, read afresh
+from the category just before. `finished-missions` is given them unchanged. `active-missions` and
+`needs-you` are made closed to what people would write there, a post of their own and a message:
+their creating request adds Send Messages as denied to everyone and allowed to the bot. Writing
+beneath a mission's post is Send Messages in Threads, which stays as the category has it, so talk
+about a mission, and about a wait, goes into the mission's post. Where Discord refuses the added
+overwrites, the channel is created under the category's overwrites alone and stays open. The bot
+never holds Manage Roles, so a channel's overwrites are set only as it is created and none is
+edited afterwards: a channel already standing keeps what it has, as it keeps its layout and its
+archive time. The one thing put right in a forum taken as it stands is a state's tag it lacks,
+added beside the tags it has.
 
-When it makes a mission's channel the extension posts two messages into it and pins both, the
-goal first and the status message just after it, so the channel's pins hold them whatever is posted
-beneath:
+**A mission's post.** Each live mission has one post in `active-missions`. A **Set up Discord**
+whose steps all passed, a rebuild, and after them every keeping make one for each live mission that
+has none. A keeping is made after every re-read of the live missions, at every run's start and end,
+whenever a pause is requested or withdrawn, and each time what a going run reports changes; they
+run one at a time, each drawing the inbox and the posts from one reading of the missions, so the
+two never disagree.
 
-- **The goal** is a message of its own, opening with **Goal** and holding the Goal section of the
-  mission's `requirements.md`, its own formatting kept. A goal longer than one Discord message's
-  2,000 characters is continued in the next, cut at a line break or else a space, each part pinned.
-  When a re-read finds the goal changed, its message is edited in place; a goal grown by a part has
-  the part posted and pinned, and one shrunk has the part it no longer fills removed. While
-  `requirements.md` does not read, the goal stands as last posted.
-- **The status message** carries the mission's facts as its row's hover text in the side-bar view
-  spells them out: its title in bold, its path, the directory it holds, the next step, the number
-  of open questions and of remaining tasks, and whether a run is going, and beneath them `Current
-  stage:` linking the thread of the stage last run, or, until that stage has its thread, the last
-  thread made, once a thread stands. It carries the buttons of the
-  page's actions that take no typed value, described below. It is edited in place on every re-read,
-  at every run's start and end, and whenever a pause is requested or withdrawn, a request being sent
-  only where what it shows, its text or its buttons, changed.
+- **Its name** is the mission's title, cut to Discord's 100 characters, or the mission's path
+  where the title is blank. The bridge names a post only as it makes it and never renames it.
+- **Its id** is remembered beside the mission's path, and the post is known by that id alone.
+- **Its first message is the status message**, the only message the bridge writes in the post: the
+  status text, with the goal in an embed beneath it, both described below. It carries no button.
+  It is edited in place, and only where what it shows changed, so a re-read or a window opened
+  again that finds nothing new sends nothing.
+- **Its tag shows the mission's state.** The tag is set when the state changes, in a request of its
+  own, and at no other time. The state tags are ordinary tags, never ones only moderators may set,
+  and the bridge does nothing about a tag changed by hand, which stands until the next change of
+  state writes over it.
+- **Beneath the first message the post is people's.** The bridge posts nothing there, no report,
+  no wait, and no mention, and adds nobody to the post.
+- **An archived post is reopened by the bridge** when it has a tag to change or the status message
+  to edit, in the request that changes the tag, or in one leaving the tags as they are, so a post
+  Discord archived after its week of quiet shows the mission again as soon as something of it
+  changes.
 
-Each stage of a mission gets a thread in its channel once work in it begins, one for each of **First
-review round**, **Additional review round**, **Derive tasks**, **Execute tasks**, and **Finish**,
-named by its number, the step's full name, and a status mark, such as `1. First review round ✅` and
-`2. Derive tasks ⏳`. The number counts from 1 in the order the mission's threads were made, so
-Discord, which lists threads by name, lists them in that order; a mission set up while it stands at
-**Execute tasks** has its first thread named `1. Execute tasks ⏳` once its task run starts. A
-thread is made only when a run whose recipe declares that stage by its `Stage:` line starts, from
-the page or from Discord, never because the mission merely stands at the stage, so a thread shows
-work that began, and a channel holds as many threads as its mission has had stages run. **Set up
-Discord** makes no thread for a mission with no run going, and the thread of the stage of a run that
-goes. A run declaring no step, such as **Ask in mission context** or the Auto-assign step of **Derive
-and complete tasks**, makes none. Until a stage has its thread, the status message links the last
-stage that has one, and whatever would be posted into the missing thread goes to the mission's
-channel instead.
+**A mission shows one state**, the first that holds in a fixed order, and the post's tag and the
+status message's opening show the same one:
 
-The mark after the stage's name says how its run stands:
+1. **Waiting on you, in a run**: a run of the mission is going and has handed a task to a person.
+2. **Running**: any other going run. Recommendations standing meanwhile are not a wait.
+3. **Stopped**: no run is going, and the mission's last run stopped with its terminal still open,
+   even when recommendations stand.
+4. **Waiting on you, for picks**: the recommendations stand to be approved, every open question
+   carrying a pick and none of the mission's files holding an uncommitted change, once a stopped
+   run's terminal is closed or where no run stopped.
+5. **Idle**: none of the above.
 
-- **`⏳` in progress** while a run of the stage goes, from the thread's making on, and again when a
-  later run of the same stage starts.
-- **`✅` done** once that run ended finished. **Derive and complete tasks** marks **Derive tasks**
-  done as it passes on from its chain, which it does only once its chain finished, and makes the
-  **Execute tasks** thread as its task run starts.
-- **`⛔` stopped** where the run stopped, the stopped task run's included, and where the run was lost
-  with the VS Code window that started it, at the next window's first re-read.
+The two waits share one tag, so the forum carries five: `waiting on you`, `running`, `stopped`,
+`idle`, and `not checked out`, the last for a mission gone from the checked-out tree (see below).
+The embed's bar is coloured by the same state.
 
-Discord lets a thread's name change only twice in ten minutes, so the extension keeps the time of
-each rename and sends none past that: a mark changed while two renames already stand in the last
-ten minutes is sent by a re-read the extension sets for the moment the window opens again, carrying
-the mark the thread is to carry then, so a run that starts and ends within those minutes leaves its
-thread renamed once, to how it ended. Making a thread is not a rename.
+**The status text** is a few lines, each read as the keeping starts:
 
-Beneath the two pinned messages the channel's timeline holds one line each time a run starts in
-another stage than the one the timeline last named, the first saying which stage the mission's
-first run stands at:
+- **The state**, in bold, in its tag's words, and for a wait what waits: `**Waiting on you**: the
+  task **Write the parser** was handed to you.`, `**Waiting on you**: 3 open questions carry a pick
+  to be approved at the machine.`, `**Stopped**: its last run stopped and waits to be settled at
+  the machine.`, `**Running**`, or `**Idle** at its next step.`
+- **`Step:`** and the step under its full name, such as `Step: Execute tasks`, the going run's step
+  where that run declares one.
+- **`Open questions:`** and their number.
+- **`Tasks:`** and how many are done of all, such as `Tasks: 3 of 11 done`, counted as the Tasks
+  pane counts them: the mission's `Task-completion:` commits against them and the tasks its
+  `TASKS_TODO.md` still holds.
+- **The run line**, `Run:`, while a run goes: the action it was started as, then where it is,
+  joined by ` · `. A chain names the line it is on of all its lines, with that line's skill, as
+  `Run: Derive tasks · line 2 of 3 (derive-tasks)`. A task run names how many tasks are done and
+  the task in flight, as `Run: Complete tasks · 3 of 11 done · on Write the parser`. **Derive and
+  complete tasks** names its chain's line as a chain does, then `Auto-assign step`, then `task run`
+  with the counts and the task in flight. What is not known yet is left out.
+- **The last-run line**, in the run line's place once the run ended and until the mission's next
+  one starts: `Last run:`, the action, and `finished` or where it stopped, such as `Last run:
+  Review requirements stopped at line 2 of 3 (review-mission-requirements)`, `Last run: Complete
+  tasks stopped at Write the parser`, `paused on request before` a task, or `stopped before` one
+  it could not start.
+- **One line per interactive session open**, holding its way in (see Interactive sessions below).
 
-- **A stage run for the first time** has its line, `Moved to Derive tasks.`, start the thread,
-  which hangs beneath it.
-- **A stage run again after another**, as a review round after execution, has its line, `Moved back
-  to Additional review round:`, link the thread it already has, and no thread is made.
-- **Every further review round** shares the **Additional review round** thread, each entry into that
-  stage opening a round there with a line of its own, `Round 2 of the additional review opens
-  here.`, numbered in the order the thread saw them.
+A step or a count that could not be read says `not read`, with the cause where one is known. The
+run line is composed from what the runner already reports, its progress file and its session file
+(see The progress file under The runner), and the counts from the extension's own read of git and
+the task list, so the runner writes nothing more for it; on Antigravity and Codex a task's name can
+arrive a few seconds after the task started. What a run reported is held in memory for the
+extension's session, so a mission no run was started for since the window opened has no run line.
 
-The extension never closes or archives a thread: Discord archives one nobody has written in for a
-week and opens it again by itself when a message is posted into it, so the thread of a stage the
-mission has passed fades from the channel and comes back when the mission returns to it. A rename
-of an archived thread reopens it and archives it again at once, so it stands as it was. Threads
-made before they were numbered, named by the step alone, are given their numbers at the next
-re-read, in the order they were made, and renamed to them once, carrying no mark until their
-stage's next run. A refused rename is told as any refusal is and tried again at the next re-read.
-A refused line, thread, or round is told as any refusal is and tried again at the next re-read,
-nothing posted twice: a thread is started from the line already posted for it, and a line deleted
-before its thread could start is posted anew at once. A thread deleted in Discord is made again by
-itself (see What Discord answers is gone below).
+**The goal** stands beneath the status text in an embed: the Goal section of the mission's
+`requirements.md`, its own formatting kept. A goal of up to 1,100 characters stands whole; a
+longer one is cut at the last whole word within them and ended with `(...)`. While the section is
+empty the embed says `No goal is written.`, and while `requirements.md` does not read the goal is
+left as last drawn. Beneath the goal one line says where the whole of it is read:
 
-Once a mission's recommendations stand to be approved, the state its row shows as waiting on you
-with every open question carrying a pick, each open question is posted as a card of its own into
-the thread of the review round that raised the picks: **Additional review round** once the mission
-has two review commits or more, **First review round** before that, and where no run of that round
-made its thread, as for a mission set up after its review, the mission's channel itself, beneath its
-two pinned messages. The cards are posted in the order of `open_questions.xml`, each question once,
-and stay where they were posted, a thread made later included:
+- **`Whole goal on GitHub`**, a link to
+  `https://github.com/<owner>/<repo>/blob/<branch>/<mission path>/requirements.md`. The repository
+  is read from the remote named `origin`, always, and the branch is the one checked out, by its
+  local name, so the link's address changes only when another branch is checked out and no commit
+  edits the status message.
+- **`Whole goal at the machine: <path>`**, the file's repo-relative path as plain text, wherever
+  the link would lead nowhere: in a project whose `origin` is missing or is no GitHub address,
+  with no branch checked out, and for a mission whose `requirements.md` is not yet pushed. Pushed
+  is checked locally, nothing fetched: the file stands in `origin/<branch>` as your clone last saw
+  it. The line becomes the link at the first re-read that finds the file pushed.
 
-- **A card shows the listing.** It opens with **Open question:** and the question's Short Title,
-  then the question; beneath it, in an embed, the recommended alternative first, marked
-  `Recommended`, with its text and the pick's rationale, then every other alternative with its text.
-  Advantages, drawbacks, dependencies, and applied principles are left to the full card. The
-  question stays within a message's 2,000 characters and the alternatives within an embed
-  description's 4,096 by sharing each limit among the texts: a text within its share is shown
-  whole, and only one passing it is cut, ending with `…`, what the shorter texts leave going to the
-  longer ones.
-- **A card carries the card's buttons.** Beneath the listing stand the buttons the question's card
-  on the mission page draws: **Answer with this alternative** once per alternative, in the
-  listing's order, each naming its Alternative Id, as `Answer with this alternative: keep`; then, on
-  a row of their own, **Answer**, **Discuss**, and **Show full card**. Each starting button runs on
-  the variant its dropdown on the page selects, per alternative for Answer with this alternative and
-  per mission for Answer and Discuss, naming it in parentheses where its recipe offers more than one,
-  and once another is selected the button is stale and its card is redrawn. A click starts what the
-  page's button starts, with the question's Short Title and, for an alternative, its Alternative Id.
-  Discord holds five rows of five buttons, so beyond four rows of alternatives the rest are left out
-  and the card says how many stand on the mission page only.
-- **Show full card shows the whole card to you alone.** A click starts nothing: it is answered with
-  the whole card as the mission page draws it, the question, every alternative whole with its
-  advantages and drawbacks, the pick's rationale, the dependencies, and the applied principles, as a
-  reply seen only by whoever clicked, continued in further such replies where it passes one
-  message's 2,000 characters. Nothing more is posted into the thread.
-- **A card is redrawn from the read.** On every re-read a card whose question is still open is
-  drawn again from `open_questions.xml`, edited in place only where what it shows changed, so a
-  changed pick moves the alternative it names first.
-- **A question no longer open leaves a bare line.** Once a question is gone from the document,
-  answered or pruned alike, its card is edited down to its Short Title, the question, and `This
-  question is no longer open.`, its alternatives and buttons removed. It is never deleted and never
-  says how the question was answered, and it is not touched again unless the question comes back,
-  when it is drawn whole once more.
+**A mission gone from the live missions without a finish**, its directory gone from the
+checked-out tree after a branch switch, a pull, or a reset, keeps its post, which stays open in
+`active-missions` under the fifth tag, `not checked out`. Its status message says `**Not checked
+out**` and that the mission is not in the checked-out tree, above the goal as last drawn. The
+mission is known by its path, so when it returns to the live missions the same post is drawn again
+with its real state. Only a finish removes a post (see The finished posts below).
 
-While no pick stands, while a run of the mission goes, or while one of its files holds an
-uncommitted change, no new card is posted, though the cards standing are still redrawn; while
-`open_questions.xml` does not read, every card is left as it stands. A refused card is told as any
-refusal is and posted at the next re-read, never twice, and an open card deleted in Discord is
-posted anew in its thread at the next re-read.
+**Who a person's message notifies is left to Discord.** The bridge does nothing about it: it adds
+nobody to a post and names nobody in one. You hear of a message someone writes in a mission's post
+once you follow that post, have written in it yourself, are mentioned there by that person, or set
+your own notifications for it in Discord. To follow a post, open it and press **Follow**, the bell
+at its top, or right-click it in the forum's list (press and hold it on a phone) and choose
+**Follow Post**; the same control, then reading **Following**, unfollows it. Every write of the
+bridge's in `active-missions` is silent: a post is made with Discord's `@silent` flag and no
+mention, whatever made it, a new mission, a setup, a rebuild, or a repair, and its first message
+is then edited and its tag changed without notifying anyone. So a post's unread mark means a
+person wrote, and only a message in `needs-you` notifies you of the mission's own doings.
 
-When the recommendations come to stand, every open question carrying a pick and no run of the
-mission going, the mission waits on you to approve them, and the re-read that first finds them so,
-after one that did not, posts one message beneath the cards, in the review round's thread or the
-channel where they stand:
-`<@…> The recommendations stand to be approved: every open question carries a pick, and the mission
-waits on you.`, mentioning every user under **Who may act** once, whoever started the run that
-raised them and whether it was started from Discord or at the machine. A re-read finding them still
-standing mentions no one, and so does the first a window makes of the mission, after the window
-opens or the project is first set up in it, which cannot tell whether they just came to stand. They come to
-stand afresh after any run of the mission, a discussion fired from a card among them, ends with them
-standing, and are then mentioned once more. A refused mention is told as any refusal is and posted
-at the next re-read while they still stand, and none is posted while **Who may act** names no one.
+**The needs-you inbox** holds one message per open wait and nothing else. A mission has one wait
+at most, the one its state shows, so the inbox and the mission's post never disagree. Each message
+opens by mentioning every user under **Who may act**, then names the mission in bold and says what
+waits and where it is settled. There are three waits:
 
-While a mission is gone from the live missions without a finish, its status message says, beneath
-its path, that the mission is not in the checked-out tree, carrying no button, and its goal is left
-as it stands; when the mission returns the status message is drawn again from the read. Nothing in
-either message, a stage line, a round's line, or a question card mentions anyone, and each is posted
-silently (see Mentions and silent posts below), so it notifies no one. Where Discord refuses a
-post, an edit, or a pin, an error notification names the mission and the refusal, told once until
-it changes as for a channel, and the next re-read tries again. A message deleted in Discord, the
-goal's or the status message, is posted and pinned anew at the next re-read, and an open question
-card in its thread, while a card whose question is no longer open is forgotten (see What Discord
-answers is gone below). A **Set up Discord** whose steps all passed edits and pins every message it
-keeps afresh, so one unpinned in Discord is pinned again, and edits every open question card afresh.
+- **Recommendations standing to be approved**, the state waiting on you for picks: `<@…> **Data
+  import**: 3 open questions carry a pick to be approved. They are settled at the machine.` It
+  holds only how many open questions carry a pick: no list of them and nothing to click. The
+  questions and their recommended alternatives are read on the mission page.
+- **A run that stopped**, while its terminal is still open, whatever kind of run it is, a chain, a
+  task run, an Auto-assign run, or **Derive and complete tasks**: what stopped and where, as the
+  last-run line says it, such as `<@…> **Data import**: Review requirements stopped at line 2 of 3
+  (review-mission-requirements). It is settled at the machine.`, and beneath it `Run ended on:`
+  with the line the run ended on, as the terminal printed it. A run started before the project was
+  connected is named as the mission's last run.
+- **A task handed to a person**, while its run goes on with that task's session reopened for you:
+  `<@…> **Data import**: the task **Write the parser** was handed to you.`, followed by the way
+  into its session (see Interactive sessions below), and beneath it `Its session ended on:` with
+  the line the task's last headless session ended on.
 
-Clicks in Discord reach the extension over the bot's Gateway connection, so they are taken only
-while the bridge is up in a window of the project, and each is answered within Discord's three
-seconds with a reply seen only by whoever clicked, saying that the action started or that it was
-refused and why, and nothing more, save **Show full card**, whose reply is the card, and **End
-session**, whose reply says the session is being ended (see An interactive session below):
+The ended-on line is given whole, cut, and then ended with `(...)`, only where the message would
+pass Discord's 2,000 characters, since a wait is one message; it is left out where the runner
+reports none, as for an Auto-assign run, a refused run, or a task with no assignment.
 
-- **Who may act.** A click from a Discord user whose id is not under **Who may act** is answered
-  `You are not on this project's list of who may act, so nothing was started.`, whatever the
-  server's roles and permissions say of that user, and with no one listed every click is.
-- **What a button starts.** A button starts what the same button starts on the mission page, on the
-  variant selected for it there, through the same start: Discord is a second way to click, never a
-  second runner. Where the page would refuse it, the reply gives the page's own words, such as `A
-  chain is already running for this mission.`
-- **A stale message.** Each button carries a short key standing for its action and the state its
-  message was drawn for, and a click is checked against the buttons the extension would draw now.
-  A button that outlived the state it was drawn for starts nothing: the reply says `This message is
-  stale: what it was drawn for has changed since, so nothing was started. It is being redrawn as
-  things stand now.`, and the message it stood on is then edited to show the mission as it stands.
-- **The reply only acknowledges.** Where an action takes longer than two seconds to start, the reply
-  first shows that Discord is waiting on the bot and then says what came of the start. Whatever a run
-  reports afterwards is posted as the bot's own message, never as a reply to the click.
+- **A wait is posted once.** Its message is remembered by its id, so a window opened again posts
+  none twice. Each stopped run is a wait of its own, known by the moment the run started, so a
+  second run stopping the same way is posted, and mentions you, anew; so is each task handed over.
+  The recommendations of a mission are one wait for as long as they stand.
+- **A settled wait's message is removed**, never edited down: once the picks are approved or no
+  longer stand, the stopped run's terminal is closed or another run starts, or the task's session
+  is left, the next keeping removes the message.
+- **While its wait is open a message is edited only where what it says changed**, such as the
+  number of questions carrying a pick, which notifies no one.
+- **Only the listed users are notified.** The message mentions them in its text and allows no
+  other mention, so nothing else in it, an `@everyone` in a run's last line included, notifies
+  anyone. While **Who may act** names no one the wait is posted all the same, silently.
+- **No interactive session of a chain is a wait**, wherever its line stands in the chain: nothing
+  is posted here for it and no one is mentioned. Its way in stands on the mission's post.
 
-The status message's buttons are the page's actions for the mission's step and its mission-wide
-actions:
+**Interactive sessions.** An interactive session of a run started while the project is connected,
+a chain's interactive `claude` line or a stopped task's session reopened for you on Claude Code,
+is started for Claude Code's Remote Control (see Remote Control on interactive lines under The
+runner), so you can carry it from claude.ai/code or the Claude app:
 
-- **The step's recipes.** One button for each recipe the mission page's **Actions** list shows at
-  the step its diagram fills, in the page's order, the shipped ones and then the project's and your
-  own, the one the page marks primary in Discord's primary colour. A recipe with more than one
-  variant names the variant selected for it on the page in parentheses, as `Review requirements
-  (opus)`, and its click runs that variant; once another is selected the button is stale and its
-  message is redrawn. A recipe the page shows as a line of unknown placeholders gets no button.
-  Discord holds five rows of five buttons on a message, so beyond four rows of recipes the rest are
-  left out and the status message says how many stand on the mission page only.
-- **The mission-wide actions,** on a row of their own and in the page's order: only while a task
-  run of the mission goes, **Pause execution**, or **Cancel pause** while a pause is pending, each
-  writing or removing the pause-request file exactly as the page's button does; then **New task** and
-  **Ask in mission context**, each naming the variant selected for it on the page in parentheses
-  where it offers more than one and stale once another is selected; and **Auto-assign**, all three
-  drawn at every step.
-
-A button whose run needs a typed value, an answer, an issue, a question, or a discussion note,
-opens a Discord modal asking for the same values the page's click asks for, in the same
-order, each under a short label with the page's own prompt beneath it: **New task** asks for the
-issue, **Ask in mission context** for the question, a card's **Answer** for the answer, and
-its **Discuss** for the optional note. The click itself starts nothing. The modal's
-**Submit** is the input panel's **Run**: the submission is checked as a click is, its user against
-**Who may act** and its button against those drawn now, so a modal left open while the mission moved
-on is stale, and then starts the action, a required value holding nothing but blanks refused in the
-page's words, such as `No issue description was typed, so nothing was started.` The discussion note
-alone may be left empty, as on the page. Dismissing the modal sends the bot nothing, so nothing
-starts. What was typed reaches the run exactly as typed, through the terminal's environment as for
-any run. The answer and the issue take a paragraph input, the question and the note a one-line one.
-
-Every button is drawn clickable, and a click is refused wherever a click on the page is refused, for
-the same reason and in the same words: a run of the mission already going, Auto-assign with no
-`task_assignment_guideline.md` standing, a pause with no task run going, New task or Ask in
-mission context while the page draws it disabled. Two refusals are Discord's
-own, made after the page's and each with its reason in the reply, while at the machine both run as
-they always have:
-
-- **A variant whose last line goes to Claude Desktop.** The send opens a session in an application
-  on the machine's screen and tracks no run, so there is nothing for Discord to report or reach.
-- **A variant holding an interactive line on Antigravity or Codex,** an action of that one line and
-  a chain ending in it alike. An interactive session is reached from away through Claude Code's
-  Remote Control alone, so the run would open a session no one away can enter.
-
-A chain of a mission started while the project is connected, from Discord or at the machine
-alike, reports itself into the mission's channel, reading the progress file and the end file the
-runner is handed then (see The progress file under The runner):
-
-- **Where it reports.** An answer or a discussion fired from a question's card, from Discord or from
-  the page, reports beneath that card, in the card's thread, each of its messages a reply to the
-  card, while the card stands open. Any other chain whose recipe declares a step by its `Stage:`
-  line reports in that step's thread, made as it starts where no run of the step made one before; a
-  mission-wide action, such as **Ask in mission context** or **New task**, declaring none, reports
-  in the thread the status message links. Where no such thread stands, it reports in the mission's
-  channel itself.
-- **One message as it starts.** It names the action and its variant as the page's status area
-  headline does, with the start as Discord's relative timestamp, which every client draws live,
-  such as `Running **Review requirements** (opus) · started 12 minutes ago`. The message is edited
-  only as the run passes each line, adding the line it is on of all its lines and that line's skill,
-  as `line 2 of 2 (review-mission-requirements)`, never for time's sake.
-- **Its end.** The moment the end file stands, or at the terminal's close where it never stood, the
-  message is edited once more to `Finished` or `Stopped`, for a chain that stopped with the line it
-  stopped on, the timestamp replaced by the time the run took as the page shows a task's time, such
-  as `took 12m 34s`. Beneath it the bridge then posts what the run-end notification says, one
-  `Answered: <Short Title> → <answer>` line for each question the run answered, as the page's list
-  of the last run has them, and, for a stopped run, `Run ended on:` and the line it ended on, as the
-  terminal printed it.
-
-Nothing a chain reports mentions anyone but the message of its closing interactive session (see An
-interactive session below) and the message posted when it stops (see A run that stops below), and a
-refused post or edit is told in an error notification naming the mission and the refusal.
-
-The task run that **Complete tasks** starts while the project is connected, from Discord or at the
-machine alike, shows in the mission's Execute tasks thread what the page's Tasks pane shows of it,
-reading the session file, the progress file, and the end file the runner is handed (see The task
-run and The progress file under The runner):
-
-- **The run's message.** One message as it starts, as a chain's, followed by the Tasks pane's
-  progress line, such as `Running **Complete tasks** (default) · started 12 minutes ago · 3 of 11
-  done · 1h 42m 0s spent`, edited as each task ends where that line changed, and once at the run's
-  end to `Finished` or `Stopped`, the timestamp replaced by the time the run took.
-- **One message per task.** Posted the moment the session file names the task in flight, with the
-  assignment it runs under as its row names it and its start as Discord's relative timestamp, such
-  as `In flight: **Write the parser** · Claude Code · opus · high · by pick · started 3 minutes
-  ago`. When the task ends it is edited once to `Completed:`, or, for the task the run stopped at,
-  `Stopped:`, the timestamp replaced by the time the task took, such as `took 12m 34s`. A task ends
-  for the report as the run reaches the next, which it does only once a task completed, or at the
-  run's end.
-- **A task handed to you.** When the run reopens a stopped task's session for you, its message is
-  edited to say it waits on you, and a reply to it is posted saying that the task stopped and waits
-  on you, with the line its session ended on, mentioning every user under **Who may act**, the one
-  post of the task run that mentions anyone beside the message posted when it stops (see A run that
-  stops below). For a task assigned to Antigravity or Codex the reply
-  adds that its session waits at the machine, since only Claude Code's sessions are reached from
-  away. Once you complete it there, its message says `Completed:` with `by a person's resume`; left
-  without its commit, it is `Stopped:` and the run stops there.
-- **A pause.** Each **Pause execution** and **Cancel pause**, from the page or from Discord, posts
-  one line saying the pause was requested or withdrawn.
-- **Its end.** Beneath the run's message the bridge then posts what the run-end notification says,
-  `Tasks completed:` with how many the run completed and the time it took, and where it stopped:
-  `No task remains.`, `Stopped at` the task it stopped at, followed by `Run ended on:` and the line
-  that task's session ended on, `Paused on request before` the task a pause stopped it ahead of, or
-  `Stopped before` a task it could not start, such as one with no assignment.
-
-A **Derive tasks** run, or any chain whose recipe declares the Derive tasks step, reports as a chain
-does, in the Derive tasks thread, and once it finished it follows its end there with the task list it
-derived, by title and in order, as the mission's `TASKS_TODO.md` then holds it, such as
-`Derived tasks: 2`, `1. **Write the parser**`, and `2. **Ship it**`, or `Derived tasks: none, the
-task list holds no task.` A stopped one posts no list.
-
-An Auto-assign run started from its button, on the page or in Discord, reports in the Derive tasks
-thread, or in the mission's channel where that thread does not stand, as one message: posted as it
-starts, as a chain's, such as `Running **Auto-assign** · started 2 minutes ago`, and edited once, at
-its end, to `Finished` or `Stopped` with the time it took and what it assigned: `Auto-assign took 2
-of 3 tasks`, one line per task it took with the harness, model, and effort it gave it, such as
-`- **Write the parser** · Claude Code · opus · high`, and, under `Left as they were:`, each task it
-left with the reason; where its line or its result failed, `It took nothing:` and why, the reason
-left off each task where it only repeats that. Only an end passing one message is continued in a
-further one.
-
-**Derive and complete tasks** reports in the Derive tasks thread as one message under its own name
-throughout its chain, its Auto-assign step, and its task run. Posted as its chain starts, as a
-chain's, it is edited as the chain passes each line, then to `Auto-assign step` as that step starts,
-then to `task run` with the Tasks pane's progress line as its task run starts, and to the task in
-flight, such as `task run on **Ship it** · 1 of 2 done · 30s spent`, as the run reaches each task;
-no message of a task's own is posted, nor a pause's line. A task the run hands to you is posted as a
-reply to the run's message, mentioning every user under **Who may act**, as for **Complete tasks**.
-At its end, wherever it ends, the message is edited to `Finished` or `Stopped` with the time it took
-and the part it ended in, and one report is posted beneath it: what the run-end notification says,
-the task list its chain derived, once the chain finished, what its Auto-assign step assigned or the
-words saying it was skipped for want of a guideline, and then, ended in its task run, the tasks it
-completed with the run's time and where it stopped, as for **Complete tasks**; stopped in its chain,
-`Stopped in its chain: neither its Auto-assign step nor its task run started.`; or, its step having
-taken nothing, `Ended at its Auto-assign step: its task run did not start.`; and for a stopped run
-`Run ended on:` with the line it ended on.
-
-An interactive session of a run started while the project is connected, a chain's interactive
-`claude` line or a stopped task's session reopened for you on Claude Code, is started for Claude
-Code's Remote Control (see Remote Control on interactive lines under The runner), so you can carry
-it from claude.ai/code or the Claude app, and its way in is posted where the run reports:
-
-- **When the run reaches it.** The moment the chain's progress file names such a line, or the task
-  run's names a task reopened on Claude Code, one message is posted with the session's name and the
-  link to the session list, where you find the session under that name: `The session **Data import
-  · discuss-new-task** is open for Remote Control: find it under its name in the session list,
-  <https://claude.ai/code>.` A task's is a reply to that task's message, after the reply handing it
-  to you, or to the run's message for **Derive and complete tasks**. The message of a chain's closing
-  interactive line, its last, mentions every user under **Who may act**, since the chain waits for
-  you there; a task's mentions no one, the reply handing it to you having done so. No shipped chain
-  of several lines holds an interactive line, so such a message comes from a shipped recipe of one
-  interactive line, such as **New task**'s, or from a variant you made.
+- **Its way in.** While the session is open the mission's status message holds one line for it,
+  with the session's name and the link to the session list, where you find the session under that
+  name: `The session **Data import · discuss-new-task** is open for Remote Control: find it under
+  its name in the session list, <https://claude.ai/code>.`, a task's naming the task too. The line is
+  edited in silently and edited out when the session is left: when the chain goes on to its next
+  line, the reopened task ends, or the run ends.
 - **Once its id is known.** The session's hook writes the remote session's id into the run's id
   file, which the extension reads five times a second while the run goes. For a task reopened on
   Claude Code it reads that session's own transcript as often (see Where the transcript is found
   under Seeing a task's thinking), where Claude Code writes the same id as Remote Control connects,
-  and takes whichever gives it first. The message is then edited once to carry the link composed
-  from it beside the name and the list link, such as `open it at
-  <https://claude.ai/code/session_01AbC>, or find it under its name in the session list`, so it
-  holds both ways in for as long as the session lasts. Where neither ever gives the id, as on a
-  Claude Code too old to write it, or with Remote Control turned off in your Claude Code settings
+  and takes whichever gives it first. The line is then edited to carry the link composed from it
+  beside the name and the list link, as `open it at <https://claude.ai/code/session_01AbC>, or find
+  it under its name in the session list`. Where neither ever gives the id, as on a Claude Code too
+  old to write it, or with Remote Control turned off in your Claude Code settings
   (`"disableRemoteControl": true`, which keeps every session off Remote Control, so the session is
   not in the list either), the name and the list link stand alone.
-- **End session.** The message of a task's reopened session carries one button, **End session**, for
-  as long as the session lasts, whether or not its composed link was ever written, so you can end a
-  session you no longer need without the run's terminal. A click from a user under **Who may act**
-  writes the task run's end-session request file and is answered, seen only by you, `Ending the
-  session: the run goes on as when the session is left at the machine.`; the runner then ends the
-  session (see Ending an interactive session on request under The runner), and the run goes on
-  exactly as when you leave the session at the machine: with the next task where the task's
-  completion commit was made, and otherwise stopped at the task. Nothing is typed into the run's
-  terminal. A click once the session was left, by you or closed by the run at the end of the turn that
-  leaves the task's commit, is answered that the message is stale and ends nothing. A chain's session
-  carries no button: you leave it at the machine or through Remote Control.
-- **Once it is left.** When the chain goes on to its next line, the reopened task ends, or the run
-  ends, the message is edited down to `The session **…** was left.`, its links and its button taken away, and once
-  the run's end is posted, one more message says, for each session it left, that it was left and
-  what it changed: under `What it changed:`, the subject of each commit made from the session's
-  opening to its leaving, oldest first, or `It changed nothing.`, neither where git could not be
-  read.
+- **A task handed to you is held back briefly for that id.** The `needs-you` message of a task
+  reopened on Claude Code carries the same way in, and it is held until the id is known, for at
+  most 15 seconds from the task's reopening, so that the notification on your phone carries the
+  direct link. At the limit it is posted with the session's name and the session list link, and
+  edited once if the id comes later. A wait settled during the hold is never posted.
+- **A task reopened on Antigravity or Codex** is posted at once, saying `Its session on Codex waits
+  at the machine, where it is both entered and left.`, since only Claude Code's sessions are
+  reached from away. An interactive line of a chain on either opens no session here.
 
-An interactive line on Antigravity or Codex, and a task reopened on either, opens no session here: a
-task's reply says its session waits at the machine. A run of no mission is
-handed no session name and posts nothing.
+**End session** is the one button the bridge draws and the one thing taken from Discord. It stands
+on the `needs-you` message of a task reopened on Claude Code, for as long as its session lasts,
+whether or not its direct link was ever written, so you can end a session you no longer need
+without the run's terminal. No other message carries a button: nothing in Discord starts a run,
+answers a question, or asks for a typed value, and a chain's session is left at the machine or
+through Remote Control.
 
-**A run that stops.** A run of a mission that stops at its end file, its terminal left open, leaves
-the mission waiting on you until that terminal is closed, as its row's waiting icon shows. Whoever
-started it, from Discord or at the machine, and whatever kind of run it is, a chain, a task run, an
-Auto-assign run, or **Derive and complete tasks**, once its end is posted, and what its sessions
-changed, one more message is posted where it reported, a reply to the card for a run fired from one:
-`<@…> **Review requirements** (opus) stopped: the mission waits on you.`, mentioning every user
-under **Who may act** once. A run that finished, a run whose terminal was closed before its end file
-stood, which leaves nothing waiting, and the waiting terminal's later close mention no one, and
-nothing is posted while **Who may act** names no one.
+- **What a click does.** A click writes the task run's end-session request file and is answered
+  `Ending the session: the run goes on as when the session is left at the machine.` The runner
+  then ends the session (see Ending an interactive session on request under The runner), and the
+  run goes on exactly as when you leave the session at the machine: with the next task where the
+  task's completion commit was made, and otherwise stopped at the task. Nothing is typed into the
+  run's terminal.
+- **Who may act.** A click from a Discord user whose id is not under **Who may act** is answered
+  `You are not on this project's list of who may act, so nothing was done.`, whatever the server's
+  roles and permissions say of that user, and with no one listed every click is.
+- **A stale message.** The button carries a short key standing for the session it ends, and a click
+  is checked against the sessions open now. A click once the session was left, by you or closed by
+  the run at the end of the turn that leaves the task's commit, ends nothing: it is answered `This
+  message is stale: the session it was drawn for is no longer open, so nothing was done. The
+  message is being removed.`, and a keeping then removes the message.
+- **How a click is answered.** Clicks reach the extension over the bot's Gateway connection, so
+  they are taken only while the bridge is up in a window of the project, and each is answered
+  within Discord's three seconds with a reply seen only by whoever clicked. A request that could
+  not be made is answered `End session was refused.` with the cause.
 
-**Mentions and silent posts.** The bridge mentions every user under **Who may act**, and only them,
-in four messages: the two posted as the mission comes to wait on you, when its recommendations come
-to stand and when a run stops, the reply handing a stopped task to you, and the message of a chain's
-closing interactive session, with its link. Every other message it posts, in a mission's channel,
-its threads, or `finished-missions`, is posted silently, with Discord's `@silent` flag, so it shows in
-the timeline but sends no push or desktop notification, and an edit notifies no one. Clicks are
-answered as replies seen only by whoever clicked.
-
-A project not connected starts every run exactly as it would without Discord.
-
-The `finished-missions` channel holds the missions finished since the project was connected. A
-finished mission keeps no channel: its description is posted here and its channel is removed.
+**The finished posts.** The `finished-missions` forum holds one post per mission finished since
+the layout was made. A finished mission keeps no post in `active-missions`: its description is
+posted here and its post there is removed.
 
 - **What tells the extension.** Only the mission being listed finished, by its `Mission-finish:`
   commit, as the Finished missions row in the side-bar view lists it. The finished missions are
-  read at a re-read of the live missions that finds a mission whose channel is kept gone from them,
-  so the re-read that first lists a mission finished is the one that posts it. A mission gone
-  without a finish keeps its channel, and so does one whose run is still going, the `Finish
-  mission` run itself among them, until that run ends.
-- **What is posted.** One message per mission: its title in bold, its path, `Finished on` and the
-  day it was finished, and the summary its finish commit's body holds, as the finished mission's
-  window shows it, a summary longer than one message's 2,000 characters continued in the next. The
-  last message carries **Capture principles**, whose click starts what the button of a finished
-  mission's window starts, on the variant picked for it there, and is refused where that click
-  would be. Nothing in it mentions anyone, and it is posted silently.
-- **What is removed.** The mission's channel, with every thread in it, once its whole description
-  stands here, and never before. Discord cannot undo the removal, and whatever was written in its
-  threads goes with it, so the channels standing are the live missions' and this channel holds the
-  finished ones.
-- **Only missions finished since the connection.** A mission is posted here only while its channel
-  is kept, that is when it was live while the project was connected, and only when its finish is no
-  older than the day before its channel was made, so an older finish of a mission path used again
-  never removes the newer mission's channel. The missions finished before stand in the git log and
-  under the Finished missions row alone.
+  read at a keeping that finds a mission whose post is kept gone from the live missions, so the
+  re-read that first lists a mission finished is the one that posts it. A mission gone without a
+  finish keeps its post, and so does one whose run is still going, the `Finish mission` run itself
+  among them, until that run ends.
+- **What is posted.** One post per mission, named by its title, carrying no tag. Its first
+  message, the only one the bridge writes there, holds the description in one embed: the mission's
+  title in bold, its path, `Finished on` and the day it was finished, and the summary its finish
+  commit's body holds, as the finished mission's window shows it. A description past the 4,096
+  characters an embed's description takes is cut at the last whole word within them and ends with
+  `(...)`; the whole summary stands in the git log and in the finished mission's window. The post
+  carries no button, mentions no one, is made silently, and is never edited.
+- **What is removed.** The mission's post in `active-missions`, with whatever people wrote in it,
+  once its finished post stands, and never before. Discord cannot undo the removal.
+- **Only missions finished since.** A mission is posted here only while its post is kept, that is
+  when it was live while the project was connected, and only when its finish is no older than the
+  day before that post was made, so an older finish of a mission path used again is none of the
+  newer mission's. The missions finished before stand in the git log and under the Finished
+  missions row alone, and a rebuild posts none of them.
 
-Each description is posted once and each channel removed once. Where Discord refuses a part of the
-description, the channel stays, an error notification names the mission and the refusal, told once
-until it changes, and the next re-read posts the rest of the description, never a part twice, and
-then removes the channel; a refused removal is told the same way and tried again alone, and a
-channel already deleted in Discord counts as removed. A report of a run of the mission refused once
-its channel was removed is not told. A **Disconnect** forgets the descriptions with the other ids,
-so their **Capture principles** buttons answer as stale from then on. A `finished-missions` deleted
-in Discord is made again before a description is posted into it (see What Discord answers is gone
-below).
+Each finished post is made once and each mission's post removed once. Where Discord refuses the
+finished post, the mission's post stays, an error notification names the mission and the refusal,
+and the next keeping tries again; a refused removal is told the same way and tried again alone,
+the finished post never made twice, and a post already deleted in Discord counts as removed.
+
+A project not connected starts every run exactly as it would without Discord.
+
+**Rebuild** removes everything standing in the project's category and makes the layout anew from
+the live missions alone. It is a control of its own, enabled whenever the project is set up, its
+token held, its server set, the category's id remembered, and no **Disconnect** since, whatever
+the Gateway connection's state, and so also while the project rests on an earlier layout.
+
+- **What it removes.** Every channel standing in the category, whoever made it and whatever the
+  bridge remembers, read from the server's own list, together with any of the three standing
+  channels remembered that was moved out of the category, each with all its posts and messages and
+  everything people wrote there. It rests on no record of what was made and recognises no layout,
+  so it also clears what an earlier layout, an earlier **Disconnect**, or another checkout left.
+- **What it keeps.** The category itself, which is never removed, renamed, or written to: it keeps
+  its name, its place, and its permission overwrites, and the new layout is made in it.
+- **It asks first.** Every click first works out what this rebuild would remove, sending Discord
+  read requests alone, while the row says `Rebuild asks first: nothing is removed until you
+  confirm what it would remove.` It then opens VS Code's modal warning, `Rebuild what stands in the
+  Discord category NAME?`, naming every channel that goes by its name, how many mission posts and
+  finished posts go with them, as the bridge remembers them, and that Discord cannot undo the
+  removal. Only its **Rebuild** button starts the removal; closing the dialog any other way leaves
+  everything as it stood, the outcome shown before included. A list that cannot be worked out, as
+  for a category deleted in Discord, is told in an error notification, `Nothing was removed from
+  Discord`, with the cause, and nothing is asked or removed.
+
+Once confirmed, the row says `Rebuilding what stands in Discord…` and the rebuild runs these steps
+in order, stopping at the first that fails, naming it, each shown in the section as a setup's are:
+
+1. **Read the application the token belongs to.**
+2. **Check the bot is in the server, holding its permissions.** These two are the setup's checks,
+   and a rebuild that stops at either has removed nothing.
+3. **Read the category and the channels standing in it**, the category's own read showing it open
+   to the bot. Nothing is removed until this passed.
+4. **Remove every channel standing in the category.** A channel Discord answers is gone already
+   counts as removed, and one it refuses to remove stops the rebuild, the cause saying how many
+   were removed before it. Each channel is forgotten as it goes, with what the bridge had standing
+   in it, and once all are gone everything else remembered is forgotten but the category.
+5. **Create the three standing channels**, as a setup creates them.
+6. **Remember the ids**, with the number of the layout made, which is what ends the rest of a
+   project that held an earlier layout.
+7. **Open the Gateway connection**, or keep the one standing.
+
+Between the last two, every live mission is given its post and every open wait its message in the
+new channels, as after a setup. `finished-missions` starts empty: no mission finished before the
+rebuild is posted. When every step passed the row says `Rebuilt: the category NAME holds the new
+layout and is connected.` A rebuild that stopped leaves the project set up, the bridge sending
+nothing for a channel it no longer remembers, and the next click on **Rebuild** lists the category
+afresh and goes on from there. No keeping runs beside the removal, so nothing just removed is
+taken for something found gone and made again.
+
+**An earlier layout rests until its rebuild.** The setup and the rebuild store the number of the
+layout they made beside the ids, and the extension compares it with the number of the layout its
+own code makes. A project holding a category's id with another number, or with none, as every
+project connected before the layout described here, holds an earlier layout, which no code
+converts. Set up and not disconnected, such a project is at rest:
+
+- **Nothing is sent.** No Gateway connection is opened, nothing is posted, edited, or removed in
+  Discord, and the project's runs are handed none of the options of a connected project, so they
+  start exactly as without Discord.
+- **You are told once per window.** As the window activates, one warning notification says `The
+  layout Gurita keeps in Discord has changed and a rebuild is needed: nothing is sent to Discord
+  for this project until you click Rebuild in the Settings window.`, its **Open Discord settings**
+  opening this window at its Discord section.
+- **The Connection row says so** for as long as the rest lasts, opening with `The layout has
+  changed and a rebuild is needed: nothing is sent to Discord until Rebuild makes the new one.`
+  The check's category row fails saying the same, and its connection row says that no connection
+  is opened meanwhile.
+- **Set up Discord does not end it.** Its category step fails, `The category NAME holds an earlier
+  layout, which a rebuild alone replaces: click Rebuild.`, nothing in Discord touched. For a
+  project disconnected besides, whose row says `Disconnected, and the layout has changed since, so
+  a rebuild is needed: click Set up Discord, then Rebuild.`, that same click clears the
+  **Disconnect**'s mark, which enables **Rebuild**.
+
+The rebuild is what ends the rest. Where the category of an earlier layout was deleted in Discord,
+**Set up Discord** creates it afresh with the new layout instead, forgetting the ids of the old.
+
+**The five permissions.** The authorization link, the setup's permission step, and the check ask
+for the same five, from one list, and for no other:
+
+- **View Channels**, to see the category and its channels.
+- **Send Messages**, to post in `needs-you` and to start a post in a forum.
+- **Send Messages in Threads**, which reopening an archived post requires.
+- **Embed Links**, for the goal and the finished description, each held in an embed.
+- **Manage Channels**, to create the category and its channels and to remove what a finish, a
+  repair, and a rebuild remove.
+
+Manage Roles is never asked for, since a channel's overwrites are set only in the request that
+creates it, nor Manage Threads, since the state tags are ordinary ones.
 
 **What Discord answers is gone.** When a post or an edit is refused between clicks because what it
 names was deleted in Discord (a 404), the extension makes it again by itself, with no notification
-and no click, and draws into it what it held, the category alone excepted:
+and no click, the category alone excepted:
 
-- **A message.** A mission's goal or status message, an open question card,
-  or a run's or a task's or a session's report, deleted in Discord, is posted anew in its
-  place with what it is to show, pinned again where it was pinned, and edited under its new id from
-  then on.
-- **A thread.** A stage's thread deleted in Discord, found when a card, a round's line, a mention,
-  a report, or a rename is sent into it, is made again at once while a run of its stage goes,
-  started from a new line in the channel's timeline naming that stage, the status message linking
-  it and the cards posted anew into it; a report going on goes on there. With no run of its stage
-  going it is made again by that stage's next run, the status message linking the last thread made
-  meanwhile and its cards posted anew into the channel. The thread made again carries the number of
-  the one it replaces, so it sorts where that one stood.
-- **A mission's channel.** A live mission's channel deleted in Discord, found when its messages or
-  a report are posted into it, is made again in the category, with the mission's name, topic, and
-  the category's permission overwrites read afresh, and its goal and status message posted anew, and
-  the stage line and thread of a run going; a mission no longer live has its deleted channel forgotten, and gets a new one
-  when it returns.
-- **The standing channel.** `finished-missions` deleted in Discord is made again in
-  the category with the category's overwrites, and what was being posted is posted into it.
+- **A mission's post, gone whole or left without its first message.** The one repair serves both:
+  what is left of the post is removed, with whatever people wrote in it, and the mission gets a new
+  post in `active-missions`, named by its title and tagged by its state, the status its first
+  message, made silently. The new post's id replaces the old one in what the bridge remembers. A
+  post that cannot be removed is kept, so no mission ever has two, and the next keeping tries
+  again. A status message is edited only where it changed, so a post deleted while its mission
+  stands still is found at the mission's next change, or at the next **Set up Discord**.
+- **A message of the inbox.** An open wait's message deleted in Discord is posted anew, found at
+  its next edit or at the next **Set up Discord**, and mentions you again; one whose wait is
+  settled is forgotten.
+- **A standing channel.** `active-missions`, `needs-you`, or `finished-missions` deleted in
+  Discord, found when something is posted into it, is created again in the category as a setup
+  creates it, and the same keeping goes over the missions once more and makes each live mission's
+  post, or each open wait's message, in the new one. The finished posts that stood in a deleted
+  `finished-missions` are not made again.
 
 The category is never made again by itself. What the extension cannot repair is a fault, of four
 kinds, each shown in one error notification naming the fault, with the first refusal met of it,
@@ -2439,17 +2377,19 @@ whose **Open Discord settings** opens this window at its Discord section, where 
 - **A permission the bot needs was refused**: Discord refuses the bot (a 403) while it is still in
   the server, a permission withdrawn from its role or an overwrite closing a channel to it. The
   check names which permission is lacking.
-- **The category was deleted**: a channel was to be made, for a new mission or as a repair, and
-  Discord answers that the category is gone. **Set up Discord** makes it afresh with its
-  standing channel.
+- **The category was deleted**: a channel was to be made again as a repair, and Discord answers
+  that the category is gone. **Set up Discord** makes it afresh with its three channels.
 - **A repair was refused**: Discord refuses a repair for another cause, such as a server error.
 
-Each fault is told once, however many requests it refuses, and again only after a re-read that
+Each fault is told once, however many requests it refuses, and again only after a keeping that
 reaches Discord meets none of it, or at the next **Set up Discord**; its refusals are not told again
-as a mission's or a channel's. The mission page's notices stay those of what would stop a run: no
-fault is drawn there.
+as a mission's. Every other refusal of a post, an edit, a tag, or a removal is shown in an error
+notification naming the mission and Discord's refusal, told once until a keeping meets it no more,
+while a **Set up Discord** tells every one afresh; what was refused is not remembered as done, so
+the next keeping sends it again. The mission page's notices stay those of what would stop a run:
+no fault is drawn there.
 
-Beneath **Set up Discord** stands the section's **Check**, drawn as the harness check is: one row
+Beneath the Connection row stands the section's **Check**, drawn as the harness check is: one row
 per fact the bridge rests on, `✓` before each that passed and `✗` before each that failed, a failed
 row in the error colour saying what to do. The rows, in order:
 
@@ -2458,17 +2398,17 @@ row in the error colour saying what to do. The rows, in order:
 - **The bot is in the target server**; failed while no server is set (pick one under **Server**)
   or when the bot is not in it (add it through **Add the bot to a server**).
 - **The bot holds each permission** the authorization link asks for, one row per permission, View
-  Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach
-  Files, Pin Messages, and Manage Channels, summed from `@everyone` and the bot's roles in the
-  server, Administrator holding every one; a lacking one says to grant it to the bot's role or to
-  add the bot again through the link.
-- **The category and its standing channel stand and are open to the bot.** They are looked
+  Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels, summed from
+  `@everyone` and the bot's roles in the server, Administrator holding every one; a lacking one
+  says to grant it to the bot's role or to add the bot again through the link.
+- **The category and its three standing channels stand and are open to the bot.** They are looked
   for as **Set up Discord** looks for them, by the ids it remembered or, while none are, by the
-  category's name, and the bot must hold View Channels on each, the category's and the channel's
-  permission overwrites laid over its server permissions. The row only reports: that the category
-  stands, holding `finished-missions`, or what is missing, which **Set up
-  Discord** beside it creates, a category renamed since, which it renames, or a category or
-  channel closed to the bot, which you open to it in Discord.
+  category's name and each channel's name and kind, and the bot must hold View Channels on each,
+  the category's and the channel's permission overwrites laid over its server permissions. The row
+  only reports: that the category stands, holding `active-missions`, `needs-you`, and
+  `finished-missions`, or what is missing, which **Set up Discord** beside it creates, a category
+  renamed since, which it renames, a category or channel closed to the bot, which you open to it
+  in Discord, or a category holding an earlier layout, which **Rebuild** replaces.
 - **The Gateway connection is up**; failed while none is open, which **Set up Discord** opens,
   while it is down and retrying by itself, while it is still opening, or once Discord refused it.
 
@@ -2477,9 +2417,10 @@ permissions wait on the token reading, and the permissions and the category on t
 the server. The check sends Discord read requests alone, so it takes and creates nothing there,
 opens no connection of its own, and carries no row for Remote Control. It reads `Checking
 Discord…` while it runs and is kept for the session, like the harness check: it first runs when the
-window first opens, then afresh on its **Check again**, at the end of every **Set up Discord** and
-**Disconnect**, and after you change the token, the server, or the category. Check again is
-disabled while the check or a setup runs, and **Refresh** leaves the check as it stands.
+window first opens, then afresh on its **Check again**, at the end of every **Set up Discord**,
+rebuild, and **Disconnect**, and after you change the token, the server, or the category. Check
+again is disabled while the check, a setup, or a rebuild runs, and **Refresh** leaves the check as
+it stands.
 
 ## Recipes
 
@@ -3361,7 +3302,7 @@ and the task whose session the task run has reopened for you. The option is mean
 hands it, as `progress` in the end file's own directory and directly after `--end-file`, to every
 run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
 project is connected as the run starts, so a chain's lines and its end, those of **Derive and
-complete tasks** included, and the task run's tasks handed to you, reach the mission's threads (see Discord under The Settings window), and to no run
+complete tasks** included, and the task run's tasks handed to you, reach the mission's post and the `needs-you` inbox (see Discord under The Settings window), and to no run
 of a project not connected and no run of no mission. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 
@@ -3435,7 +3376,7 @@ joined by ` · `, such as `Data import · Review requirements`, the run followin
 **Derive and complete tasks** named after that action, and a run held under a finished mission's
 path, such as **Capture principles**, after that path, since it has no live title; FILE is
 `remote-id` beside the end file, which the extension reads as it reads the session file (see
-An interactive session under Discord in The Settings window). No recipe line carries the flag, and
+Interactive sessions under Discord in The Settings window). No recipe line carries the flag, and
 no shipped, project, or stored variant is edited for it: the runner adds it as it composes the
 chain's script and as it builds a reopened task session's line.
 
@@ -3497,7 +3438,7 @@ every task run it starts for a mission while the project is connected, that of *
 tasks** included, naming `end-session` beside the end file, and to no other run, a chain,
 Auto-assign's run, a run of no mission, and every run on a project not connected among them. The
 extension writes FILE only on a click on **End session** in Discord, while the session the click was
-drawn for is still open (see An interactive session under Discord in The Settings window), and the
+drawn for is still open (see End session under Discord in The Settings window), and the
 runner itself never writes it.
 
 With the option the runner starts such a session in a process group of its own, the terminal's
