@@ -1,0 +1,282 @@
+// What the bridge holds of each mission's run for the mission's status message, importing nothing
+// from `vscode`: told through the callbacks of `RunReporting` in `runs.ts`, which `MissionRuns`
+// answers, it sends nothing to Discord itself. Everything here is held in memory, by the mission's
+// path, for the extension's session.
+//
+// - **The run line,** while a run goes: the action it was started as, then where it is, joined by
+//   ` · `. A chain names the line its progress file names, with that line's skill, `Derive tasks ·
+//   line 2 of 3 (derive-tasks)`. A task run names how many of the mission's tasks are done and the
+//   task in flight, `Complete tasks · 3 of 11 done · on Write the parser`. `Derive and complete tasks`
+//   names its chain's line as a chain does, then its Auto-assign step, then its task run as a task
+//   run does, `Derive and complete tasks · task run · 3 of 11 done · on Write the parser`. What is not
+//   known yet, or could not be read, is left out.
+// - **The last-run line,** once the run ended and until the mission's next one starts: the action,
+//   and whether it finished or where it stopped, the line a chain stopped on, the task a task run
+//   stopped at, before which a pause stopped it, or ahead of which it stopped, and the part `Derive
+//   and complete tasks` ended in where it never reached its task run.
+// - **The task handed to a person,** from the moment its session is reopened until that session is
+//   left, another task is reached, or the run ends.
+// - **Each open session,** from its opening until it is left, with the text of its way in: its name
+//   and the session list's link, and, once the remote session's id is known, the direct link too
+//   (`sessionText` in `discordRunReports.ts`).
+//
+// The runner writes nothing for any of it beyond its reports: the counts come from neither of its
+// files but from the mission's `Task-completion:` commits against the tasks its `TASKS_TODO.md`
+// holds (`readDoneText`), read as a task run starts and again at each task it reaches, the moment the
+// one before it completed. Counts still being read are drawn as last read, and the holder tells the
+// change once they are, so a task reached is one change and not two.
+//
+// A run's end is told only after git was read for it, so it can come once the mission's next run
+// started: whatever is told of a run other than the one the mission holds changes nothing.
+
+import { CHAINED_PART_WORDS, doneText, lineText, readTaskProgress, sessionText } from './discordRunReports';
+import { escapeMarkdown } from './discordMessages';
+import type { ChainProgress, ReopenedTask } from './lastRun';
+import type { ChainedPart, ReportedEnd, ReportedRun, ReportedSession, ReportedTask, RunReporting } from './runs';
+
+/** The words opening the line saying how a mission's last run ended. */
+export const LAST_RUN_WORDS = 'Last run:';
+
+/** One interactive session of a mission's run open now: the session as it was told, the remote id once known, and the text of its way in. */
+export interface OpenSession {
+  session: ReportedSession;
+  id?: string;
+  text: string;
+}
+
+/** What a mission's status message says of its run. */
+export interface RunFacts {
+  /** The line of the run going now, left out while none is. */
+  running?: string;
+  /** The line saying how the last run ended, left out while one goes and until one ended. */
+  last?: string;
+  /** The task the run handed to a person, left out while it waits on none. */
+  handed?: ReopenedTask;
+  /** The sessions open now, in the order they were opened. */
+  sessions: OpenSession[];
+}
+
+/** Where a going run stands, as its reports told it: what `runLine` draws. */
+export interface RunPlace {
+  progress?: ChainProgress;
+  part?: Exclude<ChainedPart, 'chain'>;
+  /** How many of the mission's tasks are done, as `doneText` says it. */
+  done?: string;
+  /** The title of the task in flight. */
+  flying?: string;
+}
+
+/** The line of the going run `run`, standing at `place`: its action, then each part of where it is that is known. */
+export function runLine(run: Pick<ReportedRun, 'recipe'>, place: RunPlace): string {
+  const parts = [escapeMarkdown(run.recipe)];
+  if (place.part === 'assign') {
+    parts.push(CHAINED_PART_WORDS.assignStep);
+  } else if (place.part === 'tasks') {
+    parts.push(CHAINED_PART_WORDS.taskRun);
+  } else if (place.progress !== undefined) {
+    parts.push(lineText(place.progress));
+  }
+  if (place.done !== undefined) {
+    parts.push(place.done);
+  }
+  if (place.flying !== undefined) {
+    parts.push(`on ${escapeMarkdown(place.flying)}`);
+  }
+  return parts.join(' · ');
+}
+
+/** The line saying how `run` ended as `ending` says, the task in flight then titled `flying`, where one was. */
+export function lastRunLine(run: Pick<ReportedRun, 'recipe' | 'tasks'>, ending: ReportedEnd, flying?: string): string {
+  return `${LAST_RUN_WORDS} ${escapeMarkdown(run.recipe)} ${endedWords(run, ending, flying)}`;
+}
+
+/** Whether the run finished or where it stopped, in the words ending its last-run line. */
+function endedWords(run: Pick<ReportedRun, 'tasks'>, ending: ReportedEnd, flying: string | undefined): string {
+  const { end } = ending;
+  if (ending.part === 'assign') {
+    return `${end.outcome} at its ${CHAINED_PART_WORDS.assignStep}`;
+  }
+  if (end.outcome === 'finished') {
+    return ending.part === 'chain' ? 'finished after its chain' : 'finished';
+  }
+  if (run.tasks !== true && ending.part !== 'tasks') {
+    return end.line !== undefined && end.total !== undefined ? `stopped at ${lineText({ line: end.line, total: end.total, skill: end.skill })}` : 'stopped';
+  }
+  // The run takes the list's first task each time, so the first one left is where it stopped; with
+  // the list unread, a line it ended on says the task in flight is.
+  const remaining = ending.taskRun?.remaining;
+  const at = remaining === undefined ? (ending.endedOn === undefined ? undefined : flying) : remaining[0];
+  if (at === undefined) {
+    return 'stopped';
+  }
+  if (ending.endedOn !== undefined) {
+    return `stopped at ${escapeMarkdown(at)}`;
+  }
+  return `${ending.taskRun?.paused === true ? 'paused on request' : 'stopped'} before ${escapeMarkdown(at)}`;
+}
+
+/**
+ * How many tasks of the mission at `mission` in the project at `root` are done of all, `3 of 11 done`,
+ * as the Tasks pane counts them, read as `readProgressLine` in `discordRunReports.ts` reads them;
+ * undefined where they cannot be read.
+ */
+export async function readDoneText(root: string, missionsTool: string, mission: string): Promise<string | undefined> {
+  const progress = await readTaskProgress(root, missionsTool, mission);
+  return progress === undefined ? undefined : doneText(progress.remaining, progress.durations.length);
+}
+
+/** What the holder reads and whom it tells. */
+export interface RunFactsLink {
+  /** How many of the tasks of the mission at `mission` are done as it stands now (`readDoneText`), undefined where it cannot be read. */
+  done(mission: string): Promise<string | undefined>;
+  /** Called each time what is held of the mission at `mission` changed. */
+  changed(mission: string): void;
+}
+
+/** What is held of one mission's run, the last one told to have started. */
+interface HeldRun {
+  run: ReportedRun;
+  place: RunPlace;
+  handed?: ReopenedTask;
+  sessions: Map<ReportedSession, string | undefined>;
+  /** How many reads of the counts were begun, so only the newest one's answer is taken. */
+  reads: number;
+  /** The last-run line, once the run ended. */
+  last?: string;
+}
+
+/** What the bridge holds of each mission's run, told through the callbacks of `RunReporting`. */
+export class MissionRuns implements Omit<RunReporting, 'connected'> {
+  private readonly held = new Map<string, HeldRun>();
+
+  constructor(private readonly link: RunFactsLink) {}
+
+  /** What the status message of the mission at `mission` says of its run now. */
+  facts(mission: string): RunFacts {
+    const held = this.held.get(mission);
+    if (held === undefined) {
+      return { sessions: [] };
+    }
+    if (held.last !== undefined) {
+      return { last: held.last, sessions: [] };
+    }
+    return {
+      running: runLine(held.run, held.place),
+      ...(held.handed === undefined ? {} : { handed: held.handed }),
+      sessions: [...held.sessions].map(([session, id]) => ({ session, ...(id === undefined ? {} : { id }), text: sessionText(session, [], id) })),
+    };
+  }
+
+  /** Holds `run` as its mission's going run, in place of whatever was held of the one before it. */
+  async started(run: ReportedRun): Promise<void> {
+    const held: HeldRun = { run, place: {}, sessions: new Map(), reads: 0 };
+    this.held.set(run.mission, held);
+    if (run.tasks === true) {
+      await this.count(held);
+    }
+    this.tell(held);
+  }
+
+  progressed(run: ReportedRun, progress: ChainProgress): void {
+    this.change(run, (held) => {
+      held.place.progress = progress;
+    });
+  }
+
+  async partStarted(run: ReportedRun, part: Exclude<ChainedPart, 'chain'>): Promise<void> {
+    const held = this.going(run);
+    if (held === undefined) {
+      return;
+    }
+    held.place = { part };
+    if (part === 'tasks') {
+      await this.count(held);
+    }
+    this.tell(held);
+  }
+
+  async taskStarted(run: ReportedRun, task: ReportedTask): Promise<void> {
+    const held = this.going(run);
+    if (held === undefined) {
+      return;
+    }
+    held.place.flying = task.title;
+    if (held.handed?.title !== task.title) {
+      held.handed = undefined;
+    }
+    await this.count(held);
+    this.tell(held);
+  }
+
+  taskReopened(run: ReportedRun, reopened: ReopenedTask): void {
+    this.change(run, (held) => {
+      held.handed = reopened;
+    });
+  }
+
+  sessionOpened(run: ReportedRun, session: ReportedSession): void {
+    this.change(run, (held) => {
+      held.sessions.set(session, undefined);
+    });
+  }
+
+  sessionLinked(run: ReportedRun, session: ReportedSession, id: string): void {
+    this.change(run, (held) => {
+      if (held.sessions.has(session)) {
+        held.sessions.set(session, id);
+      }
+    });
+  }
+
+  sessionLeft(run: ReportedRun, session: ReportedSession): void {
+    this.change(run, (held) => {
+      held.sessions.delete(session);
+      if (session.task !== undefined && held.handed?.title === session.task) {
+        held.handed = undefined;
+      }
+    });
+  }
+
+  ended(run: ReportedRun, ending: ReportedEnd): void {
+    this.change(run, (held) => {
+      held.last = lastRunLine(run, ending, held.place.flying);
+    });
+  }
+
+  /** What is held of `run` while it is its mission's going run, undefined once it ended or another started. */
+  private going(run: ReportedRun): HeldRun | undefined {
+    const held = this.held.get(run.mission);
+    return held?.run === run && held.last === undefined ? held : undefined;
+  }
+
+  /** Changes what is held of `run` by `change` and tells it, while `run` is its mission's going run. */
+  private change(run: ReportedRun, change: (held: HeldRun) => void): void {
+    const held = this.going(run);
+    if (held !== undefined) {
+      change(held);
+      this.link.changed(run.mission);
+    }
+  }
+
+  /** Reads the counts of the mission of `held` afresh, taking the answer unless a newer read was begun meanwhile. */
+  private async count(held: HeldRun): Promise<void> {
+    held.reads += 1;
+    const read = held.reads;
+    let done: string | undefined;
+    try {
+      done = await this.link.done(held.run.mission);
+    } catch {
+      done = undefined;
+    }
+    if (held.reads === read) {
+      held.place.done = done;
+    }
+  }
+
+  /** Tells that what `held` holds changed, unless its run ended, which told it, or another started while the counts were read. */
+  private tell(held: HeldRun): void {
+    if (this.going(held.run) === held) {
+      this.link.changed(held.run.mission);
+    }
+  }
+}

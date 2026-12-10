@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Hold Run Facts For The Run Line
-
-From the `RunReporting` callbacks, with nothing new written into the runner's progress file, the bridge holds for each mission what its status message says of its run: one line for a going run, such as `Complete tasks · 3 of 11 done · on Write the parser`, composed from a chain's line, total, and skill, the task in flight, the part of `Derive and complete tasks`, and the counts `readProgressLine` reads; one line saying how the last run ended; the task handed to a person; and each open session's link, its name and the session list link, then the direct link once the id is known, taken away when the session is left. It replaces the per-message run reports as the source of the status message's run line and way in. It is verified by unit tests driving the callbacks for a chain, a task run, `Derive and complete tasks`, and a chain's interactive line.
-
----
-
 ## Compose A Mission's State And Status Text
 
 A module importing nothing from `vscode` gives a mission its one state, the first that holds of waiting on you in a run, running, stopped, waiting on you for picks, and idle, and composes the status message's text with no button: the state in words first, then the step, the open questions, and the tasks done of all, the run line, and the link of any session open. A going run that has handed a task to a person is waiting on you and any other going run is running, picks standing meanwhile not counting; with no run going, a stopped run whose terminal is still open is stopped even when picks stand, and picks wait once that terminal is closed or no run stopped; a mission gone from the live missions without a finish shows not checked out and says it is not in the checked-out tree. It is verified by unit tests walking the order and each state's text.

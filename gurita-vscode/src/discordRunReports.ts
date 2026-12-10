@@ -327,7 +327,7 @@ function runName(run: Pick<ReportedRun, 'recipe' | 'variant'>): string {
 }
 
 /** A line of all a chain's lines, with the skill it invokes where it invokes one: `line 2 of 3 (derive-tasks)`. */
-function lineText(at: { line: number; total: number; skill?: string }): string {
+export function lineText(at: { line: number; total: number; skill?: string }): string {
   return `line ${at.line} of ${at.total}${at.skill === undefined ? '' : ` (${escapeMarkdown(at.skill)})`}`;
 }
 
@@ -366,6 +366,11 @@ export function endReportText(ending: ReportedEnd): string {
   return lines.join('\n');
 }
 
+/** How many of a mission's tasks are done, `done` of them completed and `remaining` left: `3 of 11 done`. */
+export function doneText(remaining: number, done: number): string {
+  return `${done} of ${done + remaining} done`;
+}
+
 /**
  * The Tasks pane's progress line, as the mission page sums it: `done` completed tasks counted against
  * them and the `remaining` together, then, while at least one of `durations`, one per completed task,
@@ -375,7 +380,7 @@ export function endReportText(ending: ReportedEnd): string {
 export function progressLine(remaining: number, durations: readonly (number | undefined)[]): string {
   const done = durations.length;
   const times = durations.filter((each): each is number => each !== undefined);
-  const parts = [`${done} of ${done + remaining} done`];
+  const parts = [doneText(remaining, done)];
   if (times.length > 0) {
     parts.push(`${shownDuration(times.reduce((sum, each) => sum + each, 0))} spent`);
     if (times.length < done) {
@@ -385,13 +390,19 @@ export function progressLine(remaining: number, durations: readonly (number | un
   return parts.join(' · ');
 }
 
+/** How a mission's tasks stand: how many its `TASKS_TODO.md` holds, and the time each completed one took, undefined for one whose commit names none. */
+export interface TaskProgress {
+  remaining: number;
+  durations: (number | undefined)[];
+}
+
 /**
- * The Tasks pane's progress line of the mission at `mission` in the project at `root` as it stands
- * now (`progressLine`): its completed tasks with their times, as the bundled missions tool at
- * `missionsTool` prints them (`readCompletedTasks`), against the tasks its `TASKS_TODO.md` holds;
- * undefined where either cannot be read, as the page then draws no line.
+ * How the tasks of the mission at `mission` in the project at `root` stand now: its completed tasks
+ * with their times, as the bundled missions tool at `missionsTool` prints them
+ * (`readCompletedTasks`), against the tasks its `TASKS_TODO.md` holds; undefined where either cannot
+ * be read, as the page then draws no progress line.
  */
-export async function readProgressLine(root: string, missionsTool: string, mission: string): Promise<string | undefined> {
+export async function readTaskProgress(root: string, missionsTool: string, mission: string): Promise<TaskProgress | undefined> {
   const list = readTaskList(path.join(root, mission, TASK_LIST_NAME));
   if (list.state === 'unreadable') {
     return undefined;
@@ -400,7 +411,13 @@ export async function readProgressLine(root: string, missionsTool: string, missi
   if (completed.state !== 'read') {
     return undefined;
   }
-  return progressLine(list.state === 'read' ? list.tasks.length : 0, completed.tasks.map((task) => task.duration));
+  return { remaining: list.state === 'read' ? list.tasks.length : 0, durations: completed.tasks.map((task) => task.duration) };
+}
+
+/** The Tasks pane's progress line (`progressLine`) of the mission at `mission` as it stands now (`readTaskProgress`), undefined where it cannot be read. */
+export async function readProgressLine(root: string, missionsTool: string, mission: string): Promise<string | undefined> {
+  const progress = await readTaskProgress(root, missionsTool, mission);
+  return progress === undefined ? undefined : progressLine(progress.remaining, progress.durations);
 }
 
 /** A task's assignment as the page's assignment line names it: `Claude Code · opus · high · by pick`. */
