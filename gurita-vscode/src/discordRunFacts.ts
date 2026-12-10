@@ -18,7 +18,11 @@
 //   without the opening, the moment the run started, and the line the runner reports it ended on,
 //   which the mission's message in `needs-you` says (`discordInbox.ts`).
 // - **The task handed to a person,** from the moment its session is reopened until that session is
-//   left, another task is reached, or the run ends.
+//   left, another task is reached, or the run ends. One reopened on Claude Code awaits its remote
+//   session's id at first (`HandedTask.awaitsId`), until the id is told or `SESSION_ID_WAIT_MS` have
+//   passed since the reopening, whichever comes first, and the end of that wait is told as a change:
+//   its message in `needs-you` is held back so long, so that the notification carries the link. One
+//   reopened on another harness awaits nothing.
 // - **Each open session,** from its opening until it is left, with the text of its way in: its name
 //   and the session list's link, and, once the remote session's id is known, the direct link too
 //   (`sessionText` in `discordRunReports.ts`).
@@ -54,6 +58,19 @@ export interface StoppedRun {
   endedOn?: string;
 }
 
+/** How long the id of the remote session of a task reopened on Claude Code is awaited, from its reopening. */
+export const SESSION_ID_WAIT_MS = 15_000;
+
+/** The harness whose reopened session has a remote id, as a task run's progress file names it. */
+const REMOTE_HARNESS = 'claude';
+
+/** A task a run handed to a person, with the moment that run started, in whole seconds since the Unix epoch. */
+export interface HandedTask extends ReopenedTask {
+  started: number;
+  /** Set while the id of its remote session is still awaited. */
+  awaitsId?: true;
+}
+
 /** What a mission's status message, and its message in `needs-you`, say of its run. */
 export interface RunFacts {
   /** The line of the run going now, left out while none is. */
@@ -63,7 +80,7 @@ export interface RunFacts {
   /** What the last run stopped at, beside `last`, left out where it finished. */
   stopped?: StoppedRun;
   /** The task the run handed to a person, left out while it waits on none. */
-  handed?: ReopenedTask;
+  handed?: HandedTask;
   /** The sessions open now, in the order they were opened. */
   sessions: OpenSession[];
 }
@@ -154,13 +171,27 @@ export interface RunFactsLink {
 interface HeldRun {
   run: ReportedRun;
   place: RunPlace;
-  handed?: ReopenedTask;
+  handed?: HandedTask;
+  /** Ends the wait for the remote session's id of the task handed over, set only while it is awaited. */
+  awaiting?: ReturnType<typeof setTimeout>;
   sessions: Map<ReportedSession, string | undefined>;
   /** How many reads of the counts were begun, so only the newest one's answer is taken. */
   reads: number;
   /** The last-run line, once the run ended, and what stopped, where it stopped. */
   last?: string;
   stopped?: StoppedRun;
+}
+
+/** Ends the wait for the id of the remote session of the task `held` handed over, where one is awaited. */
+function awaitNoMore(held: HeldRun): void {
+  clearTimeout(held.awaiting);
+  held.awaiting = undefined;
+}
+
+/** Lets the task `held` handed over go, with the wait for its session's id. */
+function takeBack(held: HeldRun): void {
+  awaitNoMore(held);
+  held.handed = undefined;
 }
 
 /** What the bridge holds of each mission's run, told through the callbacks of `RunReporting`. */
@@ -180,13 +211,17 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
     }
     return {
       running: runLine(held.run, held.place),
-      ...(held.handed === undefined ? {} : { handed: held.handed }),
+      ...(held.handed === undefined ? {} : { handed: { ...held.handed, ...(held.awaiting === undefined ? {} : { awaitsId: true as const }) } }),
       sessions: [...held.sessions].map(([session, id]) => ({ session, ...(id === undefined ? {} : { id }), text: sessionText(session, [], id) })),
     };
   }
 
   /** Holds `run` as its mission's going run, in place of whatever was held of the one before it. */
   async started(run: ReportedRun): Promise<void> {
+    const before = this.held.get(run.mission);
+    if (before !== undefined) {
+      takeBack(before);
+    }
     const held: HeldRun = { run, place: {}, sessions: new Map(), reads: 0 };
     this.held.set(run.mission, held);
     if (run.tasks === true) {
@@ -220,7 +255,7 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
     }
     held.place.flying = task.title;
     if (held.handed?.title !== task.title) {
-      held.handed = undefined;
+      takeBack(held);
     }
     await this.count(held);
     this.tell(held);
@@ -228,7 +263,15 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
 
   taskReopened(run: ReportedRun, reopened: ReopenedTask): void {
     this.change(run, (held) => {
-      held.handed = reopened;
+      takeBack(held);
+      held.handed = { ...reopened, started: run.started };
+      if (reopened.harness === REMOTE_HARNESS) {
+        held.awaiting = setTimeout(() => {
+          awaitNoMore(held);
+          this.link.changed(run.mission);
+        }, SESSION_ID_WAIT_MS);
+        held.awaiting.unref?.();
+      }
     });
   }
 
@@ -242,6 +285,9 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
     this.change(run, (held) => {
       if (held.sessions.has(session)) {
         held.sessions.set(session, id);
+        if (session.task !== undefined && held.handed?.title === session.task) {
+          awaitNoMore(held);
+        }
       }
     });
   }
@@ -250,13 +296,14 @@ export class MissionRuns implements Omit<RunReporting, 'connected'> {
     this.change(run, (held) => {
       held.sessions.delete(session);
       if (session.task !== undefined && held.handed?.title === session.task) {
-        held.handed = undefined;
+        takeBack(held);
       }
     });
   }
 
   ended(run: ReportedRun, ending: ReportedEnd): void {
     this.change(run, (held) => {
+      takeBack(held);
       held.last = lastRunLine(run, ending, held.place.flying);
       if (ending.end.outcome === 'stopped') {
         held.stopped = { started: run.started, what: endingText(run, ending, held.place.flying), ...(ending.endedOn === undefined ? {} : { endedOn: ending.endedOn }) };

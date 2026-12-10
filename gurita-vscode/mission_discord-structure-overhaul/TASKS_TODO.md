@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Hand A Task Over Through The Inbox
-
-A task handed to a person gets a `needs-you` message of its own, removed once the task ends: reopened on Claude Code it is held until the session's id is known, for at most about 15 seconds from the reopening, then posted with the session's name and the session list link and edited once if the id comes later, a wait settled during the hold never posted, and it carries End session whether or not its direct link was ever written; reopened on Antigravity or Codex it is posted at once, with no button, saying its session waits at the machine, where it is both entered and left. Each carries the `ended_on` line as a stopped run's message does, and a click on End session from a listed user writes the task run's end-session request and is answered to whoever clicked, an unlisted or stale click ending nothing. It is verified with scripted replies under mock timers: the hold's two ends, both harness kinds, and the click.
-
----
-
 ## Keep Finished Missions As Forum Posts
 
 When a mission whose post is kept is listed finished and no run of it is going, the bridge makes it one post in `finished-missions`, named by its title, whose first message holds the finished mission's description in one embed, cut at the embed description's 4,096 characters and ended with `(...)` when longer, made silently with no button and nothing written beneath it, and then removes the mission's post from `active-missions`. Only a mission finished while its post was kept is posted, so none finished before the connection appears. It is verified in the keeper's tests with scripted replies, a description past the limit and a refused post among them.

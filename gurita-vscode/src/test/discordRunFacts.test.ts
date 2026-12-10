@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { MissionRuns, lastRunLine, readDoneText } from '../discordRunFacts';
+import { MissionRuns, SESSION_ID_WAIT_MS, lastRunLine, readDoneText } from '../discordRunFacts';
 import type { ReportedEnd, ReportedRun, ReportedSession } from '../runs';
 
 // What the bridge holds of a mission's run, driven through the callbacks a run is reported by: the
@@ -86,7 +86,7 @@ test("a task run's line counts the mission's tasks done and names the one in fli
   const session: ReportedSession = { name: 'Alpha · Complete tasks', closing: false, task: 'Write the parser' };
   runs.taskReopened(tasks, reopened);
   runs.sessionOpened(tasks, session);
-  assert.deepStrictEqual(runs.facts(MISSION).handed, reopened);
+  assert.deepStrictEqual(runs.facts(MISSION).handed, { ...reopened, started: STARTED, awaitsId: true });
   assert.deepStrictEqual(runs.facts(MISSION).sessions, [
     { session, text: `The session **Alpha · Complete tasks** of the task **Write the parser** is open for Remote Control: ${LIST}.` },
   ]);
@@ -98,6 +98,7 @@ test("a task run's line counts the mission's tasks done and names the one in fli
       text: `The session **Alpha · Complete tasks** of the task **Write the parser** is open for Remote Control: open it at <https://claude.ai/code/session_01>, or ${LIST}.`,
     },
   ]);
+  assert.deepStrictEqual(runs.facts(MISSION).handed, { ...reopened, started: STARTED }, 'its id awaited no more');
   runs.sessionLeft(tasks, session);
   assert.deepStrictEqual(runs.facts(MISSION), { running: 'Complete tasks · 3 of 11 done · on Write the parser', sessions: [] });
 
@@ -122,12 +123,48 @@ test('a task handed over with no session told, as on Codex, is let go at the nex
   const reopened = { title: 'First', harness: 'codex' };
   runs.taskReopened(tasks, reopened);
   await runs.taskStarted(tasks, { title: 'First', started: STARTED });
-  assert.deepStrictEqual(runs.facts(MISSION).handed, reopened, 'the task named in flight after it was handed over still waits');
+  assert.deepStrictEqual(runs.facts(MISSION).handed, { ...reopened, started: STARTED }, 'the task named in flight after it was handed over still waits');
   await runs.taskStarted(tasks, { title: 'Second', started: STARTED });
   assert.strictEqual(runs.facts(MISSION).handed, undefined);
   runs.taskReopened(tasks, { title: 'Second', harness: 'codex' });
   runs.ended(tasks, ending());
   assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Complete tasks finished', sessions: [] });
+});
+
+test("a task reopened on Claude Code awaits its session's id for 15 seconds at most, the end of the wait told once, and a wait ended by the id or by the task's end is told no more", async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { runs, changed } = holder();
+  const tasks = run({ recipe: 'Complete tasks', tasks: true });
+  await runs.started(tasks);
+  const session: ReportedSession = { name: 'Alpha · Complete tasks', closing: false, task: 'First' };
+  const handOver = (): void => {
+    runs.taskReopened(tasks, { title: 'First', harness: 'claude' });
+    runs.sessionOpened(tasks, session);
+    changed.length = 0;
+  };
+  const waited = { title: 'First', harness: 'claude', started: STARTED };
+  handOver();
+  context.mock.timers.tick(SESSION_ID_WAIT_MS - 1);
+  assert.deepStrictEqual([runs.facts(MISSION).handed, changed], [{ ...waited, awaitsId: true }, []]);
+  context.mock.timers.tick(1);
+  assert.deepStrictEqual([runs.facts(MISSION).handed, changed], [waited, [MISSION]], 'at the limit');
+
+  handOver();
+  runs.sessionLinked(tasks, session, 'session_01');
+  assert.deepStrictEqual([runs.facts(MISSION).handed, changed], [waited, [MISSION]], 'at the id');
+  const ends: [string, () => unknown][] = [
+    ['the id told', () => runs.sessionLinked(tasks, session, 'session_01')],
+    ['the session left', () => runs.sessionLeft(tasks, session)],
+    ['another task reached', () => runs.taskStarted(tasks, { title: 'Second', started: STARTED })],
+    ['the run ended', () => runs.ended(tasks, ending())],
+  ];
+  for (const [what, end] of ends) {
+    handOver();
+    await end();
+    changed.length = 0;
+    context.mock.timers.tick(SESSION_ID_WAIT_MS);
+    assert.deepStrictEqual(changed, [], what);
+  }
 });
 
 test('of two reads of the counts under way, only the newest one is taken, whichever answers last, and a failed read gives none', async () => {

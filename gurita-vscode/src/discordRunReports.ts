@@ -135,6 +135,9 @@ export const ANSWERED_WORD = 'Answered:';
 /** The words opening the line a stopped run ended on, as the runner's report prints it. */
 export const ENDED_ON_WORDS = 'Run ended on:';
 
+/** The words opening the line the session of a task handed to the person ended on. */
+export const SESSION_ENDED_ON_WORDS = 'Its session ended on:';
+
 /** The words opening a task's message while it is in flight, once it waits on the person, and once it ended. */
 export const TASK_WORDS = { flying: 'In flight:', waiting: 'Waiting on you:', completed: 'Completed:', stopped: 'Stopped:' } as const;
 
@@ -460,7 +463,7 @@ export function handedTaskText(reopened: ReopenedTask, users: readonly string[])
   const mentions = users.map((user) => `<@${user}>`).join(' ');
   const lines = [`${mentions === '' ? '' : `${mentions} `}**${escapeMarkdown(reopened.title)}** stopped and waits on you: its session was reopened for you.`];
   if (reopened.endedOn !== undefined) {
-    lines.push(`Its session ended on: ${escapeMarkdown(reopened.endedOn)}`);
+    lines.push(`${SESSION_ENDED_ON_WORDS} ${escapeMarkdown(reopened.endedOn)}`);
   }
   if (reopened.harness !== 'claude') {
     lines.push(`Its session waits at the machine: a session on ${HARNESS_NAMES[reopened.harness] ?? escapeMarkdown(reopened.harness)} is reached only in the run's terminal there.`);

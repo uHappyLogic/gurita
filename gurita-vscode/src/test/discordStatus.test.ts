@@ -62,7 +62,7 @@ test('a mission shows the first state that holds of waiting on you in a run, run
 });
 
 test("a mission's state facts read its run, the task its run handed over, and its picks as its row reads them, whatever its run", () => {
-  const handed: RunFacts = { running: 'Complete tasks', handed: { title: 'Task 1', harness: 'claude' }, sessions: [] };
+  const handed: RunFacts = { running: 'Complete tasks', handed: { title: 'Task 1', harness: 'claude', started: 1_765_000_000 }, sessions: [] };
   assert.deepStrictEqual(stateFacts({ ...PICKS, run: { running: false }, facts: NO_RUN }), { going: false, handed: false, stopped: false, picks: true });
   assert.deepStrictEqual(stateFacts({ ...PICKS, run: { running: true, stopped: false }, facts: handed }), { going: true, handed: true, stopped: false, picks: true });
   assert.deepStrictEqual(stateFacts({ ...PICKS, run: { running: false, stopped: true }, facts: NO_RUN }), { going: false, handed: false, stopped: true, picks: true });
@@ -87,7 +87,7 @@ test('a going run that handed a task to a person shows waiting on you with the t
   const way = sessionText(session, [], 'session_01');
   const facts: RunFacts = {
     running: 'Complete tasks · 3 of 11 done · on Write the \\*parser\\*',
-    handed: { title: 'Write the *parser*', harness: 'claude', endedOn: 'Which grammar?' },
+    handed: { title: 'Write the *parser*', harness: 'claude', started: 1_765_000_000, endedOn: 'Which grammar?' },
     sessions: [{ session, id: 'session_01', text: way }],
   };
   assert.deepStrictEqual(missionStatus({ ...TASKS, run: { running: true }, facts, done: '3 of 11 done' }), {
@@ -101,7 +101,7 @@ test('a going run that handed a task to a person shows waiting on you with the t
       'The session **Alpha · Complete tasks** of the task **Write the \\*parser\\*** is open for Remote Control: open it at <https://claude.ai/code/session_01>, or find it under its name in the session list, <https://claude.ai/code>.',
     ].join('\n'),
   });
-  const atMachine: RunFacts = { running: 'Complete tasks · on Task 1', handed: { title: 'Task 1', harness: 'codex' }, sessions: [] };
+  const atMachine: RunFacts = { running: 'Complete tasks · on Task 1', handed: { title: 'Task 1', harness: 'codex', started: 1_765_000_000 }, sessions: [] };
   const status = missionStatus({ ...TASKS, run: { running: true }, facts: atMachine, done: '0 of 8 done' });
   assert.strictEqual(status.state, 'waiting', 'a task handed over on a harness with no session waits the same');
   assert.strictEqual(status.text.split('\n')[0], '**Waiting on you**: the task **Task 1** was handed to you.');

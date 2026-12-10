@@ -13,16 +13,26 @@
 //   message would pass Discord's 2,000 characters, and left out where the runner reports none. A run
 //   the bridge was never told of, one started before the project was connected, is named as the
 //   mission's last run.
+// - **A task handed to a person**, while its run goes: the task and the way into its session, with
+//   the text its headless session ended on, on a further line as a stopped run's is. Reopened on
+//   Claude Code it names the session and the session list's link, and the direct link once the
+//   remote session's id is known, and it carries **End session**, the one button here, whether or not
+//   that id ever comes: its key is the one a click is resolved by (`endSessionKey` in
+//   `discordRunReports.ts`). It is held back while the id is awaited (`HandedTask.awaitsId` in
+//   `discordRunFacts.ts`), so one settled meanwhile is never posted, and an id that comes after it
+//   was posted is added by an edit. Reopened on Antigravity or Codex it is posted at once, saying
+//   that its session waits at the machine, with no button.
 //
-// A task handed to a person is no wait of this module yet. No interactive session of a chain is one:
-// a mission whose run goes with a session open has nothing here, the way in standing on its post.
+// No interactive session of a chain is a wait: a mission whose run goes with such a session open has
+// nothing here, the way in standing on its post.
 //
 // **A keeping** (`keepInbox`) is handed every wait open now and leaves exactly their messages:
 //
 // - A wait is posted once and its message remembered by id in the store (`InboxMessage` in
 //   `discordStore.ts`), so a window opened again posts none twice. A wait is known by its mission and
-//   its key: the recommendations of a mission, and each stopped run by the moment it started, so a
-//   second run stopping the same way is a wait of its own and mentions anew.
+//   its key: the recommendations of a mission, each stopped run by the moment it started, so a
+//   second run stopping the same way is a wait of its own and mentions anew, and each task handed
+//   over by its run's start and its title.
 // - A message whose wait is no longer open is removed, never edited down. One Discord answers is gone
 //   already is forgotten, and one whose removal is refused is kept and removed by the next keeping.
 // - While its wait is open a message is edited only where what it says changed, such as the count of
@@ -39,12 +49,14 @@
 // remembered as done, so the next keeping sends it again. `InboxKeeper` runs one keeping at a time.
 
 import type { WorkspaceStorage } from './assignmentStores';
+import { type LaidButton, buttonRows } from './discordButtons';
 import { CUT_MARK } from './discordGoal';
 import { SerialKeeper } from './discordKeeping';
 import { MESSAGE_LIMIT, escapeMarkdown } from './discordMessages';
 import { type PostRefusal, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
-import { ENDED_ON_WORDS } from './discordRunReports';
+import type { RunFacts } from './discordRunFacts';
+import { END_SESSION_LABEL, ENDED_ON_WORDS, HARNESS_NAMES, SESSION_ENDED_ON_WORDS, endSessionKey } from './discordRunReports';
 import { NEEDS_YOU_CHANNEL, remakeStanding } from './discordStanding';
 import { type StatusInput, missionWait, pickedWords, stateFacts } from './discordStatus';
 import { type InboxMessage, forgetInboxMessage, rememberInboxMessage, storedBridgeState } from './discordStore';
@@ -59,12 +71,34 @@ export interface InboxWait {
   text: string;
   /** The line the run ended on, as the runner reports it, with the words opening it; left out where it reports none. */
   endedOn?: { words: string; line: string };
+  /** The one button its message carries, **End session** on a task reopened on Claude Code. */
+  button?: LaidButton;
+}
+
+/** The wait of the task the going run of `mission`, named `named`, handed to a person, undefined while its message is held back for its session's id. */
+function handedWait(mission: string, named: string, { handed, sessions }: RunFacts): InboxWait | undefined {
+  if (handed === undefined || handed.awaitsId === true) {
+    return undefined;
+  }
+  const open = sessions.find((each) => each.session.task === handed.title);
+  const key = open === undefined ? undefined : endSessionKey({ mission, started: handed.started }, open.session);
+  const way = open?.text ?? `Its session on ${HARNESS_NAMES[handed.harness] ?? escapeMarkdown(handed.harness)} waits at the machine, where it is both entered and left.`;
+  return {
+    mission,
+    key: `task ${handed.started} ${handed.title}`,
+    text: `${named}: the task **${escapeMarkdown(handed.title)}** was handed to you. ${way}`,
+    ...(handed.endedOn === undefined ? {} : { endedOn: { words: SESSION_ENDED_ON_WORDS, line: handed.endedOn } }),
+    ...(key === undefined ? {} : { button: { key, label: END_SESSION_LABEL } }),
+  };
 }
 
 /** The wait open for the live mission titled `title` at `path`, read from what its status is composed from, undefined while the inbox holds none for it. */
 export function inboxWait(mission: { path: string; title: string }, input: Pick<StatusInput, 'documents' | 'workflow' | 'run' | 'facts'>): InboxWait | undefined {
   const named = `**${escapeMarkdown(postName(mission.title, mission.path))}**`;
   const wait = missionWait(stateFacts(input));
+  if (wait === 'task') {
+    return handedWait(mission.path, named, input.facts);
+  }
   if (wait === 'picks') {
     const { count, words } = pickedWords(input.documents);
     return {
@@ -168,9 +202,13 @@ class Pass {
     }
   }
 
-  /** The body of the message reading `content`: its listed users alone mentioned. */
-  private body(content: string, users: readonly string[]): Record<string, unknown> {
-    return { content, allowed_mentions: { parse: [], ...(users.length === 0 ? {} : { users: [...users] }) } };
+  /** The body of the message of `wait` reading `content`: its listed users alone mentioned, and the wait's button, where it has one. */
+  private body(wait: InboxWait, content: string, users: readonly string[]): Record<string, unknown> {
+    return {
+      content,
+      allowed_mentions: { parse: [], ...(users.length === 0 ? {} : { users: [...users] }) },
+      ...(wait.button === undefined ? {} : { components: buttonRows([wait.button]) }),
+    };
   }
 
   /** Keeps the message of the open wait `wait`, posted where none stands in the channel and posted anew where it is found gone. */
@@ -186,7 +224,7 @@ class Pass {
     if (!this.atSetup && message.content === content) {
       return;
     }
-    const edited = await rest.edit(`/channels/${message.channel}/messages/${message.id}`, this.body(content, users), `edit the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+    const edited = await rest.edit(`/channels/${message.channel}/messages/${message.id}`, this.body(wait, content, users), `edit the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
     if (edited.ok) {
       await rememberInboxMessage(workspaceState, { ...message, content });
     } else if (edited.refusal.missing) {
@@ -203,7 +241,7 @@ class Pass {
   private async post(rest: DiscordRest, wait: InboxWait, content: string, users: readonly string[]): Promise<void> {
     const { workspaceState } = this.input;
     const send = (layer: DiscordRest): Promise<DiscordReply> =>
-      layer.post(`/channels/${this.channel}/messages`, this.body(content, users), `post the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+      layer.post(`/channels/${this.channel}/messages`, this.body(wait, content, users), `post the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
     let posted = await send(rest);
     if (!posted.ok && posted.refusal.missing && !this.remade) {
       const channel = await remakeStanding(rest, workspaceState, NEEDS_YOU_CHANNEL);

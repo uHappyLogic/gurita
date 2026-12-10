@@ -1,15 +1,18 @@
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
 import { InboxKeeper, type InboxInput, type InboxWait, inboxText, inboxWait, keepInbox } from '../discordInbox';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
-import type { RunFacts } from '../discordRunFacts';
+import { NOT_LISTED, STALE, answerInteraction } from '../discordInteractions';
+import { MissionRuns, type RunFacts, SESSION_ID_WAIT_MS } from '../discordRunFacts';
+import { END_SESSION_MADE, endSessionButtons } from '../discordRunReports';
 import type { StatusInput } from '../discordStatus';
 import { rememberIds, setActingUsers, setServerId, storedBridgeState } from '../discordStore';
 import { type MissionDocuments, documentFacts } from '../documents';
 import type { Question } from '../questions';
+import type { ReportedRun, ReportedSession } from '../runs';
 
 // The inbox against a scripted Discord: a fake request function answers each route from a small
 // model of one server's text channels and their messages, answering 404 for what is gone, and a test
@@ -76,6 +79,9 @@ class FakeDiscord {
       const id = (this.next++).toString();
       this.channels.set(id, new Map());
       return [201, { ...body, id }];
+    }
+    if (method === 'POST' && route.startsWith('/interactions/')) {
+      return [204, undefined];
     }
     const named = /^\/channels\/([0-9]+)\/messages(?:\/([0-9]+))?$/.exec(route);
     assert.ok(named !== null, `${method} ${route}`);
@@ -370,4 +376,153 @@ test('the keeper runs one keeping at a time, so a wait told while one runs is po
   assert.deepStrictEqual(await Promise.all(calls), [[], [], [], []]);
   assert.deepStrictEqual(discord.take().map(({ method }) => method), ['POST', 'DELETE', 'POST']);
   assert.deepStrictEqual(discord.texts(), [STOPPED_TEXT]);
+});
+
+const TASK = 'Write the *parser*';
+const SESSION: ReportedSession = { name: 'Beta · Complete tasks', closing: false, task: TASK };
+const HANDED_TEXT = `${MENTIONS} **Beta**: the task **Write the \\*parser\\*** was handed to you.`;
+const OPEN_WORDS = 'The session **Beta · Complete tasks** of the task **Write the \\*parser\\*** is open for Remote Control:';
+const LIST_WORDS = 'find it under its name in the session list, <https://claude.ai/code>.';
+const BY_LIST = `${HANDED_TEXT} ${OPEN_WORDS} ${LIST_WORDS}`;
+const BY_LINK = `${HANDED_TEXT} ${OPEN_WORDS} open it at <https://claude.ai/code/session_01>, or ${LIST_WORDS}`;
+
+/** A going task run of Beta, its inbox kept at every change its facts tell, as the bridge keeps it, under mock timers. */
+async function taskRun(context: TestContext): Promise<{ discord: FakeDiscord; state: Storage; runs: MissionRuns; run: ReportedRun; settled: () => Promise<Sent[]> }> {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const discord = new FakeDiscord();
+  const state = await connectedProject();
+  const keeper = new InboxKeeper();
+  const keepings: Promise<unknown>[] = [];
+  const runs: MissionRuns = new MissionRuns({
+    done: () => Promise.resolve('3 of 11 done'),
+    changed: () => {
+      const open = inboxWait(BETA, picks(0, { run: { running: true }, facts: runs.facts(BETA.path) }));
+      keepings.push(keeper.keep({ rest: discord.rest, workspaceState: state, waits: open === undefined ? [] : [open] }));
+    },
+  });
+  const run: ReportedRun = { mission: BETA.path, title: BETA.title, recipe: 'Complete tasks', started: STARTED, tasks: true };
+  await runs.started(run);
+  await runs.taskStarted(run, { title: TASK, started: STARTED + 1 });
+  const settled = async (): Promise<Sent[]> => {
+    assert.deepStrictEqual((await Promise.all(keepings.splice(0))).flat(), [], 'no keeping met a refusal');
+    return discord.take();
+  };
+  assert.deepStrictEqual(await settled(), [], 'a task in flight is no wait');
+  return { discord, state, runs, run, settled };
+}
+
+/** Hands the task over as a run's reports do: reopened, and on Claude Code its session opened after it. */
+function handOver(runs: MissionRuns, run: ReportedRun, harness = 'claude', endedOn?: string): void {
+  runs.taskReopened(run, { title: TASK, harness, ...(endedOn === undefined ? {} : { endedOn }) });
+  if (harness === 'claude') {
+    runs.sessionOpened(run, SESSION);
+  }
+}
+
+/** The key of the one button, End session, the request `sent` carries. */
+function endSessionOn(sent: Sent): string {
+  const key = sent.body.components?.[0]?.components?.[0]?.custom_id;
+  assert.deepStrictEqual(sent.body.components, [{ type: 1, components: [{ type: 2, style: 2, label: 'End session', custom_id: key }] }]);
+  return key;
+}
+
+test("a task handed over on Claude Code is held until its session's id is known, then posted once with the direct link and End session, and removed once the session is left", async (context) => {
+  const { discord, state, runs, run, settled } = await taskRun(context);
+  handOver(runs, run, 'claude', 'Which *grammar*?');
+  context.mock.timers.tick(4_000);
+  assert.deepStrictEqual(await settled(), [], 'held back while the id is awaited');
+  runs.sessionLinked(run, SESSION, 'session_01');
+  const [sent, ...further] = await settled();
+  assert.deepStrictEqual(further, []);
+  assert.strictEqual(sent.route, `/channels/${INBOX}/messages`);
+  assert.strictEqual(sent.body.content, `${BY_LINK}\nIts session ended on: Which \\*grammar\\*?`);
+  assert.deepStrictEqual(sent.body.allowed_mentions, { parse: [], users: USERS });
+  assert.strictEqual(sent.body.flags, undefined, 'not silent');
+  endSessionOn(sent);
+  context.mock.timers.tick(SESSION_ID_WAIT_MS);
+  assert.deepStrictEqual(await settled(), [], 'the limit passing afterwards sends nothing');
+  const [id] = keptIds(state);
+  runs.sessionLeft(run, SESSION);
+  assert.deepStrictEqual(await settled(), [{ method: 'DELETE', route: `/channels/${INBOX}/messages/${id}` }]);
+  assert.deepStrictEqual(discord.texts(), []);
+});
+
+test("a task whose session's id is not known within 15 seconds of its reopening is posted then with the session list link, carrying End session all the same, and edited once when the id comes", async (context) => {
+  const { state, runs, run, settled } = await taskRun(context);
+  handOver(runs, run);
+  context.mock.timers.tick(14_999);
+  assert.deepStrictEqual(await settled(), []);
+  context.mock.timers.tick(1);
+  const [sent, ...further] = await settled();
+  assert.deepStrictEqual([sent.method, sent.body.content, further], ['POST', BY_LIST, []], 'and no line it ended on, the runner reporting none');
+  const key = endSessionOn(sent);
+  const [id] = keptIds(state);
+  runs.sessionLinked(run, SESSION, 'session_01');
+  const [edit, ...more] = await settled();
+  assert.deepStrictEqual([edit.method, edit.route, edit.body.content, more], ['PATCH', `/channels/${INBOX}/messages/${id}`, BY_LINK, []]);
+  assert.strictEqual(endSessionOn(edit), key, 'the same button');
+  runs.progressed(run, { line: 1, total: 1 });
+  assert.deepStrictEqual(await settled(), [], 'edited once');
+});
+
+test('a task settled while its message is held is never posted, whether its session is left, the next task is reached, or the run ends', async (context) => {
+  const { runs, run, settled } = await taskRun(context);
+  const settles: (() => unknown)[] = [
+    () => runs.sessionLeft(run, SESSION),
+    () => runs.taskStarted(run, { title: 'Next', started: STARTED + 2 }),
+    () => runs.ended(run, { end: { outcome: 'finished' }, notice: 'Beta: it ended.', ended: STARTED + 60 }),
+  ];
+  for (const settle of settles) {
+    handOver(runs, run);
+    context.mock.timers.tick(10_000);
+    await settle();
+    context.mock.timers.tick(SESSION_ID_WAIT_MS);
+    assert.deepStrictEqual(await settled(), []);
+  }
+});
+
+test('a task handed over on Antigravity or Codex is posted at once, with no button, saying its session waits at the machine, and removed once the task ends', async (context) => {
+  const { discord, runs, run, settled } = await taskRun(context);
+  for (const [harness, name] of [['antigravity', 'Antigravity'], ['codex', 'Codex']]) {
+    handOver(runs, run, harness, 'Which grammar?');
+    const [sent, ...further] = await settled();
+    assert.deepStrictEqual(sent, posted(`${HANDED_TEXT} Its session on ${name} waits at the machine, where it is both entered and left.\nIts session ended on: Which grammar?`));
+    assert.deepStrictEqual(further, []);
+    context.mock.timers.tick(SESSION_ID_WAIT_MS);
+    assert.deepStrictEqual(await settled(), [], 'nothing is awaited');
+    await runs.taskStarted(run, { title: 'Next', started: STARTED + 2 });
+    assert.deepStrictEqual((await settled()).map(({ method }) => method), ['DELETE']);
+    assert.deepStrictEqual(discord.texts(), []);
+  }
+});
+
+test("a listed user's click on End session requests the end of the task's session and is answered to them alone, while an unlisted or a stale click ends nothing", async (context) => {
+  const { discord, runs, run, settled } = await taskRun(context);
+  handOver(runs, run);
+  runs.sessionLinked(run, SESSION, 'session_01');
+  const [message] = await settled();
+  const requested: unknown[] = [];
+  let open = [{ run, session: SESSION }];
+  const click = async (user: string): Promise<unknown> => {
+    const outcome = await answerInteraction(
+      { id: '7', token: 'click-token', type: 3, data: { custom_id: endSessionOn(message) }, member: { user: { id: user } }, message: { id: '1', channel_id: INBOX } },
+      {
+        rest: discord.rest,
+        actingUsers: USERS,
+        buttons: () => endSessionButtons(open, (...asked) => void requested.push(asked)),
+        start: () => assert.fail('End session starts no action'),
+        redraw: () => undefined,
+      },
+    );
+    const [answer, ...further] = discord.take();
+    assert.deepStrictEqual([answer.route, answer.body.data.flags, further], ['/interactions/7/click-token/callback', 64, []], 'answered once, seen only by whoever clicked');
+    return [outcome, answer.body.data.content];
+  };
+  assert.deepStrictEqual(await click('400000000000000009'), ['unlisted', NOT_LISTED]);
+  assert.deepStrictEqual(requested, []);
+  assert.deepStrictEqual(await click(USERS[1]), ['started', END_SESSION_MADE]);
+  assert.deepStrictEqual(requested, [[BETA.path, STARTED, TASK]]);
+  open = [];
+  assert.deepStrictEqual(await click(USERS[0]), ['stale', STALE]);
+  assert.strictEqual(requested.length, 1);
 });

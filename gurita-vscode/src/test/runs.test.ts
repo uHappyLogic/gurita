@@ -2542,6 +2542,8 @@ test("on a connected project the message of a task's session reopened on Claude 
   const { DiscordRest } = require('../discordRest') as typeof import('../discordRest');
   const { BRIDGE_KEY } = require('../discordStore') as typeof import('../discordStore');
   const { STALE, NOT_LISTED, answerInteraction } = require('../discordInteractions') as typeof import('../discordInteractions');
+  const { MissionRuns } = require('../discordRunFacts') as typeof import('../discordRunFacts');
+  const { inboxWait } = require('../discordInbox') as typeof import('../discordInbox');
   const mission = 'lib/mission_ended/';
   const THREAD = '6600000000000000001';
   const USERS = ['3300000000000000003'];
@@ -2580,6 +2582,13 @@ test("on a connected project the message of a task's session reopened on Claude 
     keep: () => Promise.resolve(),
     refused: (_mission, text) => assert.fail(text),
   });
+  const held = new MissionRuns({ done: () => Promise.resolve(undefined), changed: () => undefined });
+  /** The key of the button the mission's message in needs-you carries now, none while it has no message or no button. */
+  const inboxKey = (): string | undefined => {
+    const unread = { state: 'unread', notice: 'Not read.' } as never;
+    const documents = { introduction: unread, questions: unread, tasks: unread, facts: {} } as never;
+    return inboxWait({ path: mission, title: 'Ended' }, { documents, workflow: { defaultPane: 'tasks' }, run: { running: true }, facts: held.facts(mission) })?.button?.key;
+  };
   /** The buttons a click resolves against, as `drawnButtons` in `discordMissions.ts` draws End session. */
   const drawn = () => endSessionButtons(runs.endableSessions(), runs.requestEndSession);
   /** Clicks the button whose key is `key` as the user `user`, giving what it came to and the words it was answered with. */
@@ -2598,14 +2607,14 @@ test("on a connected project the message of a task's session reopened on Claude 
   try {
     reporting.connected = true;
     reporting.to = {
-      started: (run) => void reports.started(run),
+      started: (run) => void [reports.started(run), held.started(run)],
       progressed: (run, progress) => void reports.progressed(run, progress),
       ended: (run, ending) => void reports.ended(run, ending),
-      taskStarted: (run, task) => void reports.taskStarted(run, task),
-      taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
-      sessionOpened: (run, session) => void reports.sessionOpened(run, session),
-      sessionLinked: (run, session, id) => void reports.sessionLinked(run, session, id),
-      sessionLeft: (run, session, changed) => void reports.sessionLeft(run, session, changed),
+      taskStarted: (run, task) => void [reports.taskStarted(run, task), held.taskStarted(run, task)],
+      taskReopened: (run, reopened) => void [reports.taskReopened(run, reopened), held.taskReopened(run, reopened)],
+      sessionOpened: (run, session) => void [reports.sessionOpened(run, session), held.sessionOpened(run, session)],
+      sessionLinked: (run, session, id) => void [reports.sessionLinked(run, session, id), held.sessionLinked(run, session, id)],
+      sessionLeft: (run, session, changed) => void [reports.sessionLeft(run, session, changed), held.sessionLeft(run, session)],
     };
     useEditor({ [mission]: 'Ended' });
     useHistory('abc1234', []);
@@ -2634,6 +2643,7 @@ test("on a connected project the message of a task's session reopened on Claude 
     writeRemoteId(run, 'session_01AbCdEf');
     await until(() => openings().length === 2, 'edited once the id is written');
     assert.deepStrictEqual(openings()[1].body.components, openings()[0].body.components, 'the edit adding the composed link keeps it');
+    assert.strictEqual(inboxKey(), button.key, "and the mission's message in needs-you carries the same button");
 
     assert.deepStrictEqual(await click(button.key, '3300000000000000009'), { outcome: 'unlisted', answer: NOT_LISTED }, 'a user not listed ends nothing');
     assert.strictEqual(fs.existsSync(request), false);
@@ -2655,6 +2665,7 @@ test("on a connected project the message of a task's session reopened on Claude 
     assert.match(edited?.route ?? '', /^PATCH /);
     assert.deepStrictEqual(edited?.body.components, [], 'its button taken away');
     assert.deepStrictEqual(drawn(), [], 'no End session is drawn once the session was left');
+    assert.strictEqual(inboxKey(), undefined);
     assert.deepStrictEqual(await click(button.key), { outcome: 'stale', answer: STALE }, 'a click once it was left is stale');
     assert.strictEqual(fs.existsSync(request), false, 'and writes nothing');
 
