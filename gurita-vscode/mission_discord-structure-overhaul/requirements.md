@@ -68,5 +68,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 ## Decisions
 
+### Mission posts and the status message
+
+- **The run line is composed from the runner's reports as they are.** The runner writes nothing new into its progress file for the status message's run line. A chain's line, total, and skill come from the progress file, the task in flight from the session file, and a task handed to a person from the progress file's reopened task. The counts come from neither file but from the extension's own read, the mission's `Task-completion:` commits against the tasks left in `TASKS_TODO.md` (`readProgressLine`), as the Tasks pane counts them, and the part of `Derive and complete tasks` comes from the extension, which starts each part itself. A task's name arriving a few seconds late on Antigravity and Codex is accepted.
+
 ## Out of Scope
 
