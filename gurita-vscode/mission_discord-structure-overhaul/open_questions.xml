@@ -1,43 +1,4 @@
 <open-questions>
-  <open-question id="Rebuild confirmation">
-    <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
-    <recommendation option="Modal dialog, itemised">A removal Discord cannot undo is confirmed against what it would actually take, named channel by channel, so a wrong window or a channel the person did not expect is caught before anything is gone, and a list that cannot be read removes nothing.</recommendation>
-    <alternative id="Modal dialog, itemised">
-      Every click first works out what this rebuild would remove, then opens VS Code&apos;s modal warning naming it: the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it. Only the confirming button starts the removal, and a list that cannot be worked out is reported and removes nothing.
-      <advantage>The person consents to the actual loss in the actual project, so a wrong window, or a channel they did not expect on the list, is caught before anything is gone.</advantage>
-      <drawback>It splits the rebuild into a listing step and a removal step, with the listing&apos;s own delay, failure path, and tests, and what it finds can change while the dialog is open. How much must be read from Discord, and whether the remembered ids are enough, depends on the rebuild&apos;s reach, which is another question&apos;s to settle.</drawback>
-    </alternative>
-    <alternative id="Start at once">
-      A click on the rebuild control starts the removal at once. What it removes is said only in the button&apos;s title, as Disconnect&apos;s title says it deletes nothing, and in `USAGE.md`.
-      <advantage>It is the least to build and test, and it follows the Settings window&apos;s own rule: an install, an update, and Set up Discord all start on the click, which `USAGE.md` calls the person&apos;s consent.</advantage>
-      <drawback>A slip of the mouse beside Set up Discord and Disconnect, both harmless to what stands in Discord, removes people&apos;s conversations and the finished posts for good. The only warning is a tooltip the person may never have seen, and the rebuild would be the first control in the window that destroys something nothing can restore.</drawback>
-    </alternative>
-    <alternative id="Start at once, standing warning line">
-      The click starts the removal at once, and a line always shown beside the control in the Discord section says that a rebuild removes every mission&apos;s post with what people wrote in it and every finished post, and that Discord cannot undo it.
-      <advantage>The person reads what will be lost before clicking, with no second step and no new state, so the window&apos;s rule that a click is the consent still holds.</advantage>
-      <drawback>It informs but does not stop an accidental click, and a warning that always stands takes room in the section on every visit and soon goes unread, for a control used only when a layout changes.</drawback>
-    </alternative>
-    <alternative id="Modal dialog, fixed text">
-      Every click first opens VS Code&apos;s own modal warning (`showWarningMessage` with `modal: true`), whose fixed text names the kinds of thing removed: every mission&apos;s post with what people wrote in it, and everything `finished-missions` held, which a rebuild does not post again. Only its one confirming button starts the removal; Cancel or closing it changes nothing.
-      <advantage>It stops every accidental click for the cost of one host call and one constant text, needing no request to Discord and no state in the page, in the form VS Code users know for an action that cannot be undone.</advantage>
-      <drawback>The text is the same whether nothing or months of conversation would go, so it is easily clicked through, and it names no channel or project. It is also the extension&apos;s first modal confirmation, an exception to its controls that start on the click.</drawback>
-    </alternative>
-    <alternative id="Second click in the section">
-      The first click removes nothing. In the Connection row the control gives way to a line saying what will be removed and that Discord cannot undo it, with a button that starts the rebuild and a Cancel beside it; leaving the window or pressing Cancel puts the control back.
-      <advantage>It guards every rebuild without a dialog, keeping the warning and the choice in the section where the rebuild&apos;s progress and outcome are shown, and it can be tested wholly in the page.</advantage>
-      <drawback>The section is redrawn whole on each post, such as the end of a Discord check, so the waiting state must be kept across redraws, a pattern the window would gain for this one control. The confirming button standing close to the first also guards less well against a quick double click than a dialog does.</drawback>
-    </alternative>
-    <alternative id="Typed confirmation">
-      Every click opens an input box that says what will be removed and that Discord cannot undo it, and the removal starts only once the person has typed the category&apos;s name exactly; anything else, or Escape, changes nothing.
-      <advantage>It is the strongest guard: it cannot be passed by reflex, and typing the category&apos;s name makes the person check which project&apos;s Discord they are about to clear.</advantage>
-      <drawback>It is the slowest to pass for a procedure every later change of layout is meant to reuse, and heavy where little is lost, since the live missions&apos; posts are made again at once and the finished missions&apos; summaries stand in the git log.</drawback>
-    </alternative>
-    <alternative id="Ask only when something is lost">
-      The click first reads whether anything standing could not be made again: a post people wrote in, a finished post, or a channel the bridge does not know as its own layout. If so, a modal warning says what would be lost and waits for a confirmation; if only the bridge&apos;s own status posts and inbox messages would go, the rebuild starts at once.
-      <advantage>A question appears only when there is a real loss to weigh, so it is worth reading when it does, and a rebuild of a fresh or unused layout stays one click.</advantage>
-      <drawback>Telling people&apos;s messages from the bridge&apos;s needs a read of every post before the removal, and the bot is not asked for Read Message History today, so it would have to rest on the reply counts Discord gives for a post. A wrong or failed count would skip the question exactly when it matters, unless every doubt asks, and a control that sometimes asks is harder to predict and to document.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Old layout before rebuild">
     <question>A project connected before the overhaul remembers the ids of the earlier layout, the `new-mission` and `finished-missions` text channels and one channel per mission, and no code is to handle two layouts. What does the bridge do in such a project from the upgrade until its first rebuild, and how does it tell that what it remembers was made under the earlier layout?</question>
     <recommendation option="Rest until rebuild, told by a layout number">One stored number tells this change of layout and every later one, nothing in Discord changes until the person clicks, and the person is told why the bridge went quiet, where counting as not connected would say nothing and invite a setup that leaves the earlier channels standing.</recommendation>
