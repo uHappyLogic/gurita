@@ -124,6 +124,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **A rebuild asks for confirmation in a modal dialog naming what it would remove.** Every click first works out what this rebuild would remove, then opens VS Code's modal warning naming it: the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it. Only the confirming button starts the removal, and a list that cannot be worked out is reported and removes nothing.
 
+- **A project holding an earlier layout rests until its rebuild, told by a stored layout number.** The setup and the rebuild store the number of the layout they made beside the ids in `workspaceState`, and the bridge compares it with the number its code makes. A project holding a category id with another number, or with none as every project connected before the overhaul, is at rest: no Gateway connection is opened, nothing is posted, edited, or removed in Discord, and its runs are handed none of the options of a connected project. One notification opening the Settings window, and the Connection row for as long as the rest lasts, say that the layout has changed and a rebuild is needed.
+
 ### Permissions
 
 - **The bot is asked for five permissions, three fewer than today.** The authorization link, the setup's permission step, and the Check all stop asking for Pin Messages, Create Public Threads, and Attach Files. View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels stay, one list (`BOT_PERMISSIONS`) serving all three places as today. Send Messages in Threads stays because reopening an archived post requires it.
