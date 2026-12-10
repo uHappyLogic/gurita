@@ -44,7 +44,7 @@
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
-import { TEXT_CHANNEL } from './discordSetup';
+import { TEXT_CHANNEL } from './discordStanding';
 import type { PicksMention } from './discordCards';
 import { type FinishesInput, keepFinishedMissions } from './discordFinished';
 import { DrawnMessages, MissionFace, keepMissionMessages } from './discordMessages';

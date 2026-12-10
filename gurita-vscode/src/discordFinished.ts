@@ -45,7 +45,8 @@ import type { ChannelRefusal } from './discordChannels';
 import { type ActionButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown, messageParts } from './discordMessages';
 import type { DiscordRest } from './discordRest';
-import { FINISHED_MISSIONS_CHANNEL, remakeStandingChannel } from './discordSetup';
+import { remakeStandingChannel } from './discordSetup';
+import { FINISHED_MISSIONS_CHANNEL } from './discordStanding';
 import { type BridgeState, type FinishedPost, finishedPost, forgetMissionChannel, rememberFinishedPost, storedBridgeState } from './discordStore';
 import type { PageAction } from './pane';
 

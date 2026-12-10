@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Make The Three Standing Channels
-
-Functions the setup and the repairs call take or create in the category, as the standing channels are taken or created today and each only where it is of its kind, `active-missions` as a forum with list view as its default layout, an archive time of a week, and five ordinary state tags never marked moderated (waiting on you, running, stopped, idle, and not checked out), `needs-you` as a text channel, and `finished-missions` as a forum, the store remembering the three ids and the tags' ids. `active-missions` and `needs-you` are created with the category's permission overwrites as they stand plus Send Messages denied to everyone and allowed to the bot, and under the category's overwrites alone where Discord refuses that, a channel already standing keeping what it has. The setup goes on making the old layout until the switch, so it is verified in tests of these functions with scripted replies, the refused overwrite among them.
-
----
-
 ## Hold Run Facts For The Run Line
 
 From the `RunReporting` callbacks, with nothing new written into the runner's progress file, the bridge holds for each mission what its status message says of its run: one line for a going run, such as `Complete tasks · 3 of 11 done · on Write the parser`, composed from a chain's line, total, and skill, the task in flight, the part of `Derive and complete tasks`, and the counts `readProgressLine` reads; one line saying how the last run ended; the task handed to a person; and each open session's link, its name and the session list link, then the direct link once the id is known, taken away when the session is left. It replaces the per-message run reports as the source of the status message's run line and way in. It is verified by unit tests driving the callbacks for a chain, a task run, `Derive and complete tasks`, and a chain's interactive line.

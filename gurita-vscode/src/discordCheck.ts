@@ -27,7 +27,8 @@
 import type { GatewayState } from './discordGateway';
 import { DiscordRefusal, DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
-import { ADMINISTRATOR, CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, STANDING_CHANNELS, TEXT_CHANNEL, VIEW_CHANNEL } from './discordSetup';
+import { ADMINISTRATOR, STANDING_CHANNELS, VIEW_CHANNEL } from './discordSetup';
+import { CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, TEXT_CHANNEL } from './discordStanding';
 
 /** The facts the check holds a row for, in the order the rows stand. */
 export type CheckFact = 'credential' | 'server' | 'permission' | 'category' | 'connection';

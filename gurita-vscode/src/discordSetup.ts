@@ -39,19 +39,13 @@
 import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
+import { CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, type ServerChannel, TEXT_CHANNEL, bits, readBotId, readChannel } from './discordStanding';
 import { rememberIds, storedBridgeState } from './discordStore';
 
 /** The standing channels' names, as the bridge gives them, in the order the setup makes them. */
-export const FINISHED_MISSIONS_CHANNEL = 'finished-missions';
 export const STANDING_CHANNELS = [FINISHED_MISSIONS_CHANNEL] as const;
 export type StandingChannel = (typeof STANDING_CHANNELS)[number];
 
-/** Discord's channel types the setup reads and creates. */
-export const TEXT_CHANNEL = 0;
-export const CATEGORY_CHANNEL = 4;
-/** An overwrite's target type: a role or a member. */
-export const ROLE_OVERWRITE = 0;
-export const MEMBER_OVERWRITE = 1;
 /** View Channels' bit, denied to everyone and allowed to the bot on a category the setup creates. */
 export const VIEW_CHANNEL = 1n << 10n;
 /** Administrator's bit, which holds every permission. */
@@ -103,35 +97,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A channel as Discord gives it, the fields the setup reads. */
-interface Channel {
-  id: string;
-  type: number;
-  name: string;
-  parentId: string | null;
-  guildId?: string;
-  overwrites: unknown[];
-}
-
-function readChannel(value: unknown): Channel | undefined {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.type !== 'number') {
-    return undefined;
-  }
-  return {
-    id: value.id,
-    type: value.type,
-    name: typeof value.name === 'string' ? value.name : '',
-    parentId: typeof value.parent_id === 'string' ? value.parent_id : null,
-    ...(typeof value.guild_id === 'string' ? { guildId: value.guild_id } : {}),
-    overwrites: Array.isArray(value.permission_overwrites) ? value.permission_overwrites : [],
-  };
-}
-
-/** A permission bit field Discord gives as a string of decimal digits, 0 where it is not one. */
-function bits(value: unknown): bigint {
-  return typeof value === 'string' && /^[0-9]+$/.test(value) ? BigInt(value) : 0n;
-}
-
 /** Joins names as a sentence lists them: `a`, `a and b`, `a, b, and c`. */
 function listed(names: string[]): string {
   return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
@@ -146,15 +111,11 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     if (input.token === undefined) {
       throw new StepFailed('application', "No bot's token is held for this project.");
     }
-    const application = await rest.read('/applications/@me', 'read the application the token belongs to');
-    if (!application.ok) {
-      throw new StepFailed('application', application.refusal.text);
+    const bot = await readBotId(rest);
+    if (!bot.ok) {
+      throw new StepFailed('application', bot.text);
     }
-    const data = application.data;
-    if (!isRecord(data) || typeof data.id !== 'string') {
-      throw new StepFailed('application', 'Discord gave no application for the token.');
-    }
-    const botId = isRecord(data.bot) && typeof data.bot.id === 'string' ? data.bot.id : data.id;
+    const botId = bot.value;
     passed.push('application');
 
     // 2. The bot in the target server, holding its permissions.
@@ -199,16 +160,16 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
       throw new StepFailed('category', 'No category name stands: set one under Category.');
     }
     const stored = storedBridgeState(input.workspaceState);
-    let category: Channel | undefined;
+    let category: ServerChannel | undefined;
     let fresh = false;
-    let serverChannels: Channel[] | undefined;
-    const listChannels = async (step: SetupStep): Promise<Channel[]> => {
+    let serverChannels: ServerChannel[] | undefined;
+    const listChannels = async (step: SetupStep): Promise<ServerChannel[]> => {
       if (serverChannels === undefined) {
         const reply = await rest.read(`/guilds/${serverId}/channels`, "list the server's channels");
         if (!reply.ok) {
           throw new StepFailed(step, reply.refusal.text);
         }
-        serverChannels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).filter((each): each is Channel => each !== undefined);
+        serverChannels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).filter((each): each is ServerChannel => each !== undefined);
       }
       return serverChannels;
     };

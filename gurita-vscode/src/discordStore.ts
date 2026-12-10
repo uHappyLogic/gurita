@@ -15,7 +15,9 @@
 // beside the six keys the extension keeps there for variant selections, assignment, and task
 // sessions, which this module never reads or writes: the bridge's three settings, the target
 // server's id, the category's name, and the list of Discord user ids that may act, and the ids the
-// bridge remembers once set up, the category's, its standing channel's, `finished-missions`,
+// bridge remembers once set up, the category's, its standing channels', `active-missions`,
+// `needs-you`, and `finished-missions`, the state tags' of the `active-missions` forum by the state
+// each shows (`StateTags`),
 // each mission's channel's by the mission path it belongs to, and the
 // ids of the messages pinned in a mission's channel, its goal's (one per part, in order) and its
 // status message's, by the same path, written only once one is posted, and each mission's stages
@@ -70,10 +72,24 @@ export interface BridgeStorage {
   workspaceState: WorkspaceStorage;
 }
 
-/** The ids the bridge remembers once the project is set up: the category's, its standing channel's, and each mission's channel's. */
+/** The states a mission shows, one at a time: waiting on a person, a run going, a run stopped, idle, and absent, not in the checked-out tree. */
+export const MISSION_STATES = ['waiting', 'running', 'stopped', 'idle', 'absent'] as const;
+export type MissionState = (typeof MISSION_STATES)[number];
+
+/** The ids of the tags of the `active-missions` forum, by the state each shows. */
+export type StateTags = Partial<Record<MissionState, string>>;
+
+/** The fields an id of the category or of a standing channel is kept under, in the order they are written. */
+const CHANNEL_FIELDS = ['categoryId', 'activeMissionsChannelId', 'needsYouChannelId', 'finishedMissionsChannelId'] as const;
+
+/** The ids the bridge remembers once the project is set up: the category's, its standing channels', the state tags', and each mission's channel's. */
 export interface BridgeIds {
   categoryId?: string;
+  activeMissionsChannelId?: string;
+  needsYouChannelId?: string;
   finishedMissionsChannelId?: string;
+  /** The state tags of the `active-missions` forum, left out while none is kept. */
+  stateTags?: StateTags;
   /** Each mission's channel's id, by the mission path it belongs to. */
   missionChannels: Record<string, string>;
 }
@@ -202,10 +218,14 @@ export function readBridgeState(value: unknown): BridgeState {
   if (Array.isArray(value.actingUsers)) {
     state.actingUsers = [...new Set(value.actingUsers.filter(isDiscordId))];
   }
-  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
+  for (const field of CHANNEL_FIELDS) {
     if (isDiscordId(value[field])) {
       state[field] = value[field];
     }
+  }
+  const tags = readStateTags(value.stateTags);
+  if (tags !== undefined) {
+    state.stateTags = tags;
   }
   if (isRecord(value.missionChannels)) {
     for (const [mission, id] of Object.entries(value.missionChannels)) {
@@ -263,6 +283,21 @@ export function readBridgeState(value: unknown): BridgeState {
     }
   }
   return state;
+}
+
+/** The state tags a stored value holds, in the states' order, each not in form passed over, undefined when it holds none. */
+function readStateTags(value: unknown): StateTags | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const tags: StateTags = {};
+  for (const state of MISSION_STATES) {
+    const id = value[state];
+    if (isDiscordId(id)) {
+      tags[state] = id;
+    }
+  }
+  return Object.keys(tags).length > 0 ? tags : undefined;
 }
 
 /** One finished mission's description a stored value holds, undefined when it is not in form. */
@@ -513,10 +548,14 @@ function written(state: BridgeState): Record<string, unknown> {
     }
   }
   value.actingUsers = [...state.actingUsers];
-  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
+  for (const field of CHANNEL_FIELDS) {
     if (state[field] !== undefined) {
       value[field] = state[field];
     }
+  }
+  const tags = readStateTags(state.stateTags);
+  if (tags !== undefined) {
+    value.stateTags = tags;
   }
   const channels: Record<string, string> = {};
   for (const [mission, id] of Object.entries(state.missionChannels)) {
@@ -606,9 +645,14 @@ export function setActingUsers(workspaceState: WorkspaceStorage, userIds: readon
 
 /** The ids `ids` gives, refused whole when one is not a Discord id. */
 function checkedIds(ids: Partial<BridgeIds>): void {
-  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
+  for (const field of CHANNEL_FIELDS) {
     if (ids[field] !== undefined && !isDiscordId(ids[field])) {
       throw new DiscordStoreError(`Not a Discord id for ${field}: ${JSON.stringify(ids[field])}.`);
+    }
+  }
+  for (const [tagged, id] of Object.entries(ids.stateTags ?? {})) {
+    if (!(MISSION_STATES as readonly string[]).includes(tagged) || !isDiscordId(id)) {
+      throw new DiscordStoreError(`Not a mission's state and its tag's id: ${JSON.stringify(tagged)}, ${JSON.stringify(id)}.`);
     }
   }
   for (const [mission, id] of Object.entries(ids.missionChannels ?? {})) {
@@ -619,17 +663,21 @@ function checkedIds(ids: Partial<BridgeIds>): void {
 }
 
 /**
- * Remembers the ids `ids` gives, each replacing the one before, the ids it does not give kept;
+ * Remembers the ids `ids` gives, each replacing the one before, the ids it does not give kept; the
+ * state tags, which belong to one forum, replace those kept whole;
  * each mission channel it gives is set by its mission path beside those already remembered.
  */
 export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<BridgeIds>): Promise<BridgeState> {
   checkedIds(ids);
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: { ...state.missionChannels } };
-    for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
+    for (const field of CHANNEL_FIELDS) {
       if (ids[field] !== undefined) {
         next[field] = ids[field];
       }
+    }
+    if (ids.stateTags !== undefined) {
+      next.stateTags = { ...ids.stateTags };
     }
     for (const [mission, id] of Object.entries(ids.missionChannels ?? {})) {
       put(next.missionChannels, mission, id);
@@ -836,7 +884,7 @@ export function forgetThread(workspaceState: WorkspaceStorage, mission: string, 
   });
 }
 
-/** Clears every id the bridge remembers, the category's, every channel's, and every message's, and nothing else. */
+/** Clears every id the bridge remembers, the category's, every channel's, every tag's, and every message's, and nothing else. */
 export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: {} };
@@ -844,8 +892,10 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     delete next.missionStages;
     delete next.missionCards;
     delete next.finishedPosts;
-    delete next.categoryId;
-    delete next.finishedMissionsChannelId;
+    for (const field of CHANNEL_FIELDS) {
+      delete next[field];
+    }
+    delete next.stateTags;
     return next;
   });
 }

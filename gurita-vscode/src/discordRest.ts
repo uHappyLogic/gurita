@@ -12,7 +12,9 @@
 // among them whatever the caller then does with it, so the bridge can tell from the refusals it
 // meets which fault stands behind them (`discordFaults.ts`). A repair, a request remaking what a refusal showed gone,
 // goes out through the layer's repair view (`forRepair`), the same layer under the same token and
-// watch whose refusals say they were met by a repair (`DiscordRefusal.repair`).
+// watch whose refusals say they were met by a repair (`DiscordRefusal.repair`). A request whose
+// refusal its sender expects and answers by itself goes out through the unwatched view
+// (`unwatched`), so that refusal never reads as a fault.
 //
 // A forum post is a thread whose first message carries the thread's own id, so one id names both
 // (`startPost`, `editFirstMessage`, `setTags`, `reopenPost`, `removePost`). Discord archives a quiet
@@ -225,6 +227,11 @@ export class DiscordRest {
   /** The repair view of this layer: the same token, request function, and watch, each refusal it meets marked as a repair's. */
   forRepair(): DiscordRest {
     return this.repairing ? this : new DiscordRest({ token: this.token, request: this.send, base: this.base, watch: this.watch }, true);
+  }
+
+  /** The unwatched view of this layer: the same token and request function, a repair's where this one is, its replies shown to no watch. */
+  unwatched(): DiscordRest {
+    return new DiscordRest({ token: this.token, request: this.send, base: this.base }, this.repairing);
   }
 
   /** Reads what the route names: GET. */

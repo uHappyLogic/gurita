@@ -241,6 +241,33 @@ test("the category's and channels' ids are kept beside the mission path each cha
   context.assertPresentKeysUntouched();
 });
 
+test("the three standing channels' ids and the state tags' ids are kept, the tags replaced whole, and cleared by a disconnect", async () => {
+  const context = new StubContext();
+  const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED };
+  const tags = { waiting: '11', running: '12', stopped: '13', idle: '14', absent: '15' };
+  await rememberIds(context.workspaceState, { ...ids, stateTags: tags });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, stateTags: tags, missionChannels: {} });
+  await rememberIds(context.workspaceState, { needsYouChannelId: OTHER_SERVER });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags, missionChannels: {} }, 'the ids not given are kept');
+  await rememberIds(context.workspaceState, { stateTags: { idle: '24' } });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).stateTags, { idle: '24' }, "another forum's tags replace those kept");
+
+  const before = context.bridge;
+  assert.throws(() => rememberIds(context.workspaceState, { activeMissionsChannelId: 'active-missions' }), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { stateTags: { idle: 'idle' } }), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { stateTags: { paused: '31' } as never }), DiscordStoreError);
+  assert.deepStrictEqual(context.bridge, before, 'an id not in form is refused and nothing written');
+  assert.deepStrictEqual(
+    readBridgeState({ needsYouChannelId: 7, stateTags: { idle: '14', running: 'running', paused: '31' } }),
+    { actingUsers: [], stateTags: { idle: '14' }, missionChannels: {} },
+    'a stored id not in form is passed over',
+  );
+
+  await disconnect(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  context.assertPresentKeysUntouched();
+});
+
 test('the project is connected only while its token is held, its server id set, and its category remembered', async () => {
   const context = new StubContext();
   await setServerId(context.workspaceState, SERVER);
