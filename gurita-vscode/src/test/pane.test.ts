@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { FakeServer, SERVER_ID } from './fakeServer';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
@@ -15,8 +16,10 @@ import { parseShippedRecipes } from '../recipes';
 import { gitRunHistory } from '../lastRun';
 import { readHarnessLists, readHarnessStates } from '../harnessSettings';
 import { ALTERNATIVE_SELECTIONS_KEY, PROJECT_SELECTIONS_KEY, SELECTIONS_KEY, rememberAlternativeSelection } from '../selections';
-import { refusedAnswer, startedAnswer } from '../discordInteractions';
-import { BRIDGE_KEY, storeToken } from '../discordStore';
+import { type DrawnButton, STALE, answerInteraction, refusedAnswer, startedAnswer } from '../discordInteractions';
+import { END_SESSION_MADE } from '../discordRunReports';
+import { restFor } from '../discordSettings';
+import { BRIDGE_KEY, setActingUsers, setServerId, rememberIds, storeToken, storedBridgeState } from '../discordStore';
 import { ALTERNATIVE_LABEL, ANSWER_LABEL, DISCUSS_LABEL, SHOW_FULL_CARD_LABEL, allCardButtons, cardButtons, fullCardParts } from '../discordCards';
 // The mission windows' and the Settings window's answers to what their pages post, against a stub
 // of the `vscode` module standing in for the editor: the webview panels, a mission window per
@@ -6309,6 +6312,26 @@ claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # intera
 \`\`\`
 `;
 
+/** Who clicks in the tests below, listed among who may act. */
+const CLICKER = '3300000000000000003';
+
+/**
+ * Answers the interaction `data` over `buttons`, those of the old layout's messages and cards, which
+ * the bridge draws no more and so are handed here in place of `drawnButtons`, each started through the
+ * page's own start as it was from Discord.
+ */
+async function answerOver(buttons: readonly DrawnButton[], data: unknown): Promise<void> {
+  const keys = new Set(discordMissions.drawnButtons().map((each) => each.key));
+  assert.ok(!buttons.some((each) => keys.has(each.key)), 'the bridge offers none of them');
+  await answerInteraction(data, {
+    rest: restFor('bot-token'),
+    actingUsers: [CLICKER],
+    buttons: () => buttons,
+    start: (action) => pane.startPageAction(context, action, discordRefusal),
+    redraw: () => assert.fail('no button clicked here is stale'),
+  });
+}
+
 test("a mission's status message in Discord draws the buttons its page lists for its step and Auto-assign, Pause execution or Cancel pause while a task run goes, and a click on each starts through the page's own start, refused in the page's words, a run already going among them, and in Discord's own for a variant sent to Claude Desktop or holding an interactive line on Antigravity or Codex", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
@@ -6344,19 +6367,7 @@ test("a mission's status message in Discord draws the buttons its page lists for
     assert.deepStrictEqual(labels(STATUS_FINISH), ['*Finish mission', ...ownRows, NEW_TASK_LABEL, ASK_MISSION_LABEL, AUTO_ASSIGN_LABEL], 'finish');
     assert.strictEqual(pane.statusActions(context, 'pkg/mission_nowhere/'), undefined, 'a mission the read does not list draws nothing');
 
-    // The project connected, one user listed, and Discord's transport a fake recording every answer.
-    const secrets = new Map<string, string>();
-    const discordContext = {
-      ...context,
-      secrets: {
-        get: (key: string) => Promise.resolve(secrets.get(key)),
-        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
-        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
-      },
-    } as unknown as import('vscode').ExtensionContext;
-    const LISTED = '3300000000000000003';
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
-    await storeToken(discordContext, 'bot-token');
+    // Discord's transport a fake recording every answer.
     const answers: string[] = [];
     globalThis.fetch = (async (url: string, init: { body?: string }) => {
       assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the click's callback is reached, not ${url}`);
@@ -6370,16 +6381,15 @@ test("a mission's status message in Discord draws the buttons its page lists for
     const click = async (mission: string, label: string): Promise<{ answer: string; started: StubTerminal[] }> => {
       const button = allButtons(drawn(mission)).find((each) => each.label === label);
       assert.ok(button !== undefined, `${label} is drawn on ${mission}'s status message`);
-      assert.ok(discordMissions.drawnButtons(discordContext).some((each) => each.key === button.key), 'a click resolves against the buttons the bridge draws');
       const count = created.length;
       const before = answers.length;
-      await discordMissions.takeInteraction(discordContext, {
+      await answerOver(allButtons(drawn(mission)), {
         id: '7700000000000000007',
         application_id: '1100000000000000001',
         type: 3,
         token: 'interaction-token',
         data: { custom_id: button.key },
-        member: { user: { id: LISTED } },
+        member: { user: { id: CLICKER } },
         message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
       });
       assert.strictEqual(answers.length, before + 1, 'the click is answered once');
@@ -6484,19 +6494,7 @@ test("a question's card in Discord draws Answer with this alternative per altern
     assert.notStrictEqual(after.alternatives[1].key, before.alternatives[1].key, 'a changed selection makes the button drawn before stale');
     assert.strictEqual(after.alternatives[0].key, before.alternatives[0].key, "the other alternative's button stands");
 
-    // The project connected, one user listed, and Discord's transport a fake recording every answer.
-    const secrets = new Map<string, string>();
-    const discordContext = {
-      ...context,
-      secrets: {
-        get: (key: string) => Promise.resolve(secrets.get(key)),
-        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
-        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
-      },
-    } as unknown as import('vscode').ExtensionContext;
-    const LISTED = '3300000000000000003';
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
-    await storeToken(discordContext, 'bot-token');
+    // Discord's transport a fake recording every answer.
     const sent: { url: string; body: { type?: number; data?: Record<string, unknown>; content?: string; flags?: number } }[] = [];
     globalThis.fetch = (async (url: string, init: { body?: string }) => {
       assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
@@ -6505,11 +6503,6 @@ test("a question's card in Discord draws Answer with this alternative per altern
     }) as typeof fetch;
     notifications.length = 0;
     const opened = { panels: panels.length, boxes: inputBoxes.length };
-    const drawnKeys = new Set(discordMissions.drawnButtons(discordContext).map((each) => each.key));
-    for (const button of allCardButtons(after)) {
-      assert.ok(drawnKeys.has(button.key), `a click on ${button.label} resolves against the buttons the bridge draws`);
-    }
-    assert.ok(!drawnKeys.has(before.alternatives[1].key), 'the stale one does not');
 
     const interaction = (type: number, data: Record<string, unknown>) => ({
       id: '7700000000000000007',
@@ -6517,14 +6510,14 @@ test("a question's card in Discord draws Answer with this alternative per altern
       type,
       token: 'interaction-token',
       data,
-      member: { user: { id: LISTED } },
+      member: { user: { id: CLICKER } },
       message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
     });
     /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
     const take = async (data: Record<string, unknown>) => {
       const count = created.length;
       const from = sent.length;
-      await discordMissions.takeInteraction(discordContext, data);
+      await answerOver(allCardButtons(drawnCard()), data);
       assert.strictEqual(sent.length, from + 1, 'answered once');
       return { callback: sent[sent.length - 1].body, started: created.slice(count) };
     };
@@ -6594,18 +6587,6 @@ test("New task and Ask in mission context on a mission's status message open the
     windowFreeSetup(root, fakeHome);
     await readListing(STATUS_QUESTIONS, STATUS_TASKS, STATUS_DERIVE);
 
-    const secrets = new Map<string, string>();
-    const discordContext = {
-      ...context,
-      secrets: {
-        get: (key: string) => Promise.resolve(secrets.get(key)),
-        store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
-        delete: (key: string) => (secrets.delete(key), Promise.resolve()),
-      },
-    } as unknown as import('vscode').ExtensionContext;
-    const LISTED = '3300000000000000003';
-    workspaceState.set(BRIDGE_KEY, { serverId: '2200000000000000002', categoryName: 'Gurita', actingUsers: [LISTED], categoryId: '4400000000000000004', missionChannels: {} });
-    await storeToken(discordContext, 'bot-token');
     const callbacks: { type: number; data: Record<string, unknown> }[] = [];
     globalThis.fetch = (async (url: string, init: { body?: string }) => {
       assert.ok(String(url).startsWith('https://discord.com/api/v10/interactions/'), `only the interaction's callback is reached, not ${url}`);
@@ -6626,14 +6607,14 @@ test("New task and Ask in mission context on a mission's status message open the
       type,
       token: 'interaction-token',
       data,
-      member: { user: { id: LISTED } },
+      member: { user: { id: CLICKER } },
       message: { id: '6600000000000000006', channel_id: '5500000000000000005' },
     });
     /** Takes `data` and returns the one callback it was answered with and the terminals it created. */
     const take = async (data: Record<string, unknown>) => {
       const count = created.length;
       const before = callbacks.length;
-      await discordMissions.takeInteraction(discordContext, data);
+      await answerOver(allButtons(statusButtons(STATUS_TASKS, pane.statusActions(context, STATUS_TASKS))), data);
       assert.strictEqual(callbacks.length, before + 1, 'answered once');
       return { callback: callbacks[callbacks.length - 1], started: created.slice(count) };
     };
@@ -6707,5 +6688,144 @@ test("a run of a mission is handed a progress file only while the project is con
       workspaceState.set(BRIDGE_KEY, saved);
     }
     (globalThis as { WebSocket?: unknown }).WebSocket = realSocket;
+  }
+});
+
+test("a connected project's missions stand in the new layout through the extension's own wiring: every re-read keeps a post per live mission and a message per wait, a task run is drawn on its mission's post and waits in needs-you once it hands a task over, End session is the one click answered, and no request is one of the old layout's", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const realFetch = globalThis.fetch;
+  const realSocket = (globalThis as { WebSocket?: unknown }).WebSocket;
+  const bridge = require('../discordBridge') as typeof import('../discordBridge');
+  const secrets = new Map<string, string>();
+  const subscriptions: { dispose(): void }[] = [];
+  const bridged = {
+    ...context,
+    subscriptions,
+    secrets: {
+      get: (key: string) => Promise.resolve(secrets.get(key)),
+      store: (key: string, value: string) => (secrets.set(key, value), Promise.resolve()),
+      delete: (key: string) => (secrets.delete(key), Promise.resolve()),
+    },
+  } as unknown as import('vscode').ExtensionContext;
+  const until = async (condition: () => boolean, message: string): Promise<void> => {
+    for (let attempt = 0; attempt < 400 && !condition(); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(condition(), message);
+  };
+  const server = new FakeServer();
+  try {
+    const root = windowFreeProject(STATUS_QUESTIONS, STATUS_TASKS);
+    /** Commits the open question carrying `pick`, its recommendation, or none. */
+    const picked = (pick: string): void => {
+      fs.writeFileSync(path.join(root, STATUS_QUESTIONS, 'open_questions.xml'), SELECTION_QUESTIONS.replace('  </open-question>', `${pick}  </open-question>`));
+      git(root, 'commit', '-q', '-a', '-m', 'Recommendation: Pane Layout');
+    };
+    windowFreeSetup(root, fakeHome);
+    const ids = server.setUp();
+    await setServerId(bridged.workspaceState, SERVER_ID);
+    await setActingUsers(bridged.workspaceState, [CLICKER]);
+    await rememberIds(bridged.workspaceState, ids);
+    await storeToken(bridged, 'bot-token');
+    globalThis.fetch = server.request as unknown as typeof fetch;
+    (globalThis as { WebSocket: unknown }).WebSocket = MarkSocket;
+    bridge.openBridge('bot-token');
+    const socket = MarkSocket.made[MarkSocket.made.length - 1];
+    socket.comeUp();
+    notifications.length = 0;
+
+    // As the extension's activation registers them.
+    discordMissions.registerMissionKeeping(bridged);
+    discordMissions.registerInteractions(bridged);
+    runs.registerRuns(context, {
+      started: () => pane.postRunning(),
+      ended: () => {
+        pane.postRunning();
+        pane.refreshMissions(context);
+      },
+      stage: pane.recipeStage,
+      report: discordMissions.missionRunReports(bridged),
+    });
+    const tag = (mission: string): string | undefined => {
+      const post = server.posts.get(storedBridgeState(bridged.workspaceState).missionPosts?.[mission]?.id ?? '');
+      return Object.entries(ids.stateTags).find(([, id]) => post?.tags.includes(id))?.[0];
+    };
+    const content = (mission: string): string => server.posts.get(storedBridgeState(bridged.workspaceState).missionPosts?.[mission]?.id ?? '')?.message.content ?? '';
+
+    // A re-read: a post per live mission and nothing waiting, then the picks coming to stand waiting in needs-you.
+    await readListing(STATUS_QUESTIONS, STATUS_TASKS);
+    await until(() => tag(STATUS_QUESTIONS) === 'idle' && tag(STATUS_TASKS) === 'idle', 'each live mission has its post');
+    assert.strictEqual(server.postsIn('active-missions').length, 2);
+    assert.ok(content(STATUS_TASKS).includes('Tasks: 0 of 3 done'), 'its counts read from the project');
+    assert.deepStrictEqual(server.inbox(), []);
+    picked('    <recommendation option="keep">It stays.</recommendation>\n');
+    pane.refreshMissions(context);
+    await until(() => server.inbox().length === 1 && tag(STATUS_QUESTIONS) === 'waiting', 'the pick waits to be approved');
+    assert.match(server.inbox()[0].content, /1 open question carries a pick to be approved\. It is settled at the machine\.$/);
+    picked('');
+    pane.refreshMissions(context);
+    await until(() => server.inbox().length === 0 && tag(STATUS_QUESTIONS) === 'idle', 'the pick gone, its message is removed');
+
+    // The task run: drawn on its mission's post, then waiting once it hands its task over.
+    const count = created.length;
+    assert.deepStrictEqual(await pane.startPageAction(context, { kind: 'recipe', mission: STATUS_TASKS, recipe: 'Complete tasks' }), { state: 'started' });
+    const run = created[count];
+    await until(() => tag(STATUS_TASKS) === 'running' && content(STATUS_TASKS).includes('Run: Complete tasks · 0 of 3 done'), 'the run is drawn');
+    const files = path.dirname(run.endFile as string);
+    const started = Math.floor(Date.now() / 1000);
+    fs.writeFileSync(run.args[run.args.indexOf('--session-file') + 1], JSON.stringify({ sessions: [{ title: 'Parse The Input', harness: 'claude', started, session_id: 'session-0' }] }));
+    await until(() => content(STATUS_TASKS).includes('· on Parse The Input'), 'its task in flight too');
+    assert.deepStrictEqual(discordMissions.drawnButtons(), []);
+    fs.writeFileSync(path.join(files, 'progress'), JSON.stringify({ title: 'Parse The Input', harness: 'claude', ended_on: null }));
+    await until(() => runs.endableSessions().length === 1, 'the task is handed over');
+    fs.writeFileSync(path.join(files, 'remote-id'), 'session_01AbCdEf\n');
+    await until(() => server.inbox().length === 1 && tag(STATUS_TASKS) === 'waiting', 'it waits in needs-you');
+    const [message] = server.inbox();
+    assert.ok(message.content.startsWith(`<@${CLICKER}> `) && message.content.includes('<https://claude.ai/code/session_01AbCdEf>'));
+    const [button] = discordMissions.drawnButtons();
+    assert.strictEqual(message.components[0].components[0].custom_id, button.key, 'End session, the one button the bridge draws');
+    assert.strictEqual(discordMissions.drawnButtons().length, 1);
+
+    // Clicks, as the Gateway hands them over: a button of the old layout is stale, End session is answered.
+    const click = async (key: string): Promise<string> => {
+      const from = server.sent.length;
+      socket.deliver({
+        op: 0,
+        t: 'INTERACTION_CREATE',
+        s: 2,
+        d: { id: '7700000000000000007', application_id: '1100000000000000001', type: 3, token: 'interaction-token', data: { custom_id: key }, member: { user: { id: CLICKER } }, message: { id: '1', channel_id: '2' } },
+      });
+      const answer = (): any => server.sent.slice(from).find((each) => each.route.startsWith('/interactions/'));
+      await until(() => answer() !== undefined, 'the click is answered');
+      return answer().body.data.content;
+    };
+    const terminals = created.length;
+    const [recipe] = allButtons(statusButtons(STATUS_QUESTIONS, pane.statusActions(context, STATUS_QUESTIONS)));
+    assert.strictEqual(await click(recipe.key), STALE);
+    assert.strictEqual(created.length, terminals, 'and starts nothing');
+    assert.strictEqual(await click(button.key), END_SESSION_MADE);
+    assert.strictEqual(fs.existsSync(path.join(files, 'end-session')), true, "the task run's end-session request file is written");
+
+    // The session left and the run finished: nothing waits.
+    fs.rmSync(path.join(files, 'progress'));
+    fs.writeFileSync(run.endFile as string, '{"outcome": "finished", "line": null, "total": null, "skill": null}');
+    await until(() => server.inbox().length === 0 && tag(STATUS_TASKS) === 'idle' && content(STATUS_TASKS).includes('Last run: Complete tasks finished'), 'the run ended');
+    closeTerminal(run);
+
+    server.assertNoOldLayout();
+    assert.strictEqual(server.postsIn('active-missions').length, 2, 'each mission kept its one post throughout');
+    assert.deepStrictEqual(notifications, [], 'nothing was refused');
+  } finally {
+    for (const each of subscriptions) {
+      each.dispose();
+    }
+    bridge.closeBridge();
+    workspaceState.delete(BRIDGE_KEY);
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    globalThis.fetch = realFetch;
+    (globalThis as { WebSocket?: unknown }).WebSocket = realSocket;
+    process.env.HOME = home;
   }
 });

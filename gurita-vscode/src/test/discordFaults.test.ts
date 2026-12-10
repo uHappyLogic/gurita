@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { FaultTeller, FaultWatch, faultsOf } from '../discordFaults';
+import { FaultTeller, FaultWatch, RefusalTeller, faultsOf } from '../discordFaults';
 import { DiscordRefusal, DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 
 // The faults behind the refusals the Discord bridge meets, against a scripted server read: each
@@ -62,6 +62,17 @@ test('a fault is told once until a drain that landed a request meets none of it,
   assert.deepStrictEqual(teller.take([permission], true, true), [permission], 'a setup tells it again');
   assert.deepStrictEqual(teller.take([], true), [], 'a drain that landed a request and met none of it forgets it');
   assert.deepStrictEqual(teller.take([permission], true), [permission], 'so it is told when met again');
+});
+
+test('any other refusal is told once until a keeping meets it no more, and every one again at a setup', () => {
+  const teller = new RefusalTeller();
+  const alpha = { mission: 'mission_alpha/', text: 'Discord refused to edit the post.' };
+  const beta = { ...alpha, mission: 'mission_beta/' };
+  assert.deepStrictEqual(teller.take([alpha, alpha]), [alpha], 'met twice in one keeping, told once');
+  assert.deepStrictEqual(teller.take([alpha, beta]), [beta], 'another mission met with the same refusal is told, the first not again');
+  assert.deepStrictEqual(teller.take([alpha, beta], true), [alpha, beta], 'a setup tells every one again');
+  assert.deepStrictEqual(teller.take([beta]), []);
+  assert.deepStrictEqual(teller.take([alpha, beta]), [alpha], 'one the keeping before did not meet is told when met again');
 });
 
 test('the watch collects what the request layer meets, its repair view included, until drained', async () => {

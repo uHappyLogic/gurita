@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
 import { BOT_PERMISSIONS } from '../discordSettings';
+import { SEND_MESSAGES } from '../discordStanding';
 import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, remakeStandingChannel, setUpDiscord } from '../discordSetup';
 import { BRIDGE_KEY, disconnect, rememberIds, setServerId, storedBridgeState } from '../discordStore';
 
@@ -27,6 +28,7 @@ interface ChannelModel {
   parent_id: string | null;
   guild_id: string;
   permission_overwrites: unknown[];
+  available_tags?: { id: string; name: string }[];
 }
 
 interface Sent {
@@ -87,6 +89,9 @@ class FakeDiscord {
     }
     if (method === 'POST' && route === `/guilds/${SERVER}/channels`) {
       const made = this.add({ name: body.name, type: body.type, parent_id: body.parent_id ?? null, permission_overwrites: body.permission_overwrites ?? [] });
+      if (body.available_tags !== undefined) {
+        made.available_tags = body.available_tags.map((tag: { name: string }) => ({ ...tag, id: (this.next++).toString() }));
+      }
       return [201, made];
     }
     const channel = /^\/channels\/([0-9]+)$/.exec(route);
@@ -140,12 +145,33 @@ async function run(
 
 const EVERY_STEP = [...SETUP_STEPS];
 
+/** The standing channels a setup makes, by name and kind, in their order. */
+const STANDING = [
+  ['active-missions', 15],
+  ['needs-you', 0],
+  ['finished-missions', 15],
+] as const;
+
+/** The ids of the standing channels remembered in `state`, in their order. */
+function standingIds(state: SetupInput['workspaceState']): (string | undefined)[] {
+  const kept = storedBridgeState(state);
+  return [kept.activeMissionsChannelId, kept.needsYouChannelId, kept.finishedMissionsChannelId];
+}
+
+/** The channel each request creating one made: its name, its kind, and the category it stands in. */
+function created(discord: FakeDiscord): unknown[][] {
+  return discord.writes().map(({ method, body }) => {
+    assert.strictEqual(method, 'POST');
+    return [body.name, body.type, body.parent_id];
+  });
+}
+
 /** The category the model holds under `name`. */
 function categoryNamed(discord: FakeDiscord, name: string): ChannelModel[] {
   return [...discord.channels.values()].filter((each) => each.type === 4 && each.name === name);
 }
 
-test('a first click creates the category private to the bot, creates the standing channel in it passing its overwrites verbatim, remembers the ids, and connects', async () => {
+test('a first click creates the category private to the bot, creates the three standing channels in it, remembers the ids, and connects', async () => {
   const discord = new FakeDiscord();
   const state = storage();
   const { outcome, connects } = await run(discord, state);
@@ -156,48 +182,44 @@ test('a first click creates the category private to the bot, creates the standin
     { id: SERVER, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() },
     { id: BOT_ID, type: 1, allow: VIEW_CHANNEL.toString(), deny: '0' },
   ];
+  const closed = [
+    { id: SERVER, type: 0, allow: '0', deny: (VIEW_CHANNEL | SEND_MESSAGES).toString() },
+    { id: BOT_ID, type: 1, allow: (VIEW_CHANNEL | SEND_MESSAGES).toString(), deny: '0' },
+  ];
+  assert.deepStrictEqual(created(discord), [['gurita', 4, undefined], ...STANDING.map(([name, type]) => [name, type, category.id])]);
   assert.deepStrictEqual(
-    discord.writes(),
-    [
-      { method: 'POST', route: `/guilds/${SERVER}/channels`, body: { name: 'gurita', type: 4, permission_overwrites: overwrites } },
-      { method: 'POST', route: `/guilds/${SERVER}/channels`, body: { name: 'finished-missions', type: 0, parent_id: category.id, permission_overwrites: overwrites } },
-    ],
-    'the category denies View Channels to everyone and allows it to the bot, and the channel is created with those overwrites',
+    discord.writes().map((each) => each.body.permission_overwrites),
+    [overwrites, closed, closed, overwrites],
+    "the category is private to the bot, and each channel is made under its overwrites, the first two closed to people's messages",
   );
-  const reads = discord.sent.map((each) => `${each.method} ${each.route}`);
-  assert.deepStrictEqual(reads.filter((each) => each === `GET /channels/${category.id}`).length, 1, "the category's overwrites are read afresh before the channel is created");
   const kept = storedBridgeState(state);
-  const [finished] = [...discord.channels.values()].filter((each) => each.name === 'finished-missions');
   assert.strictEqual(kept.categoryId, category.id);
-  assert.strictEqual(kept.finishedMissionsChannelId, finished.id);
+  assert.deepStrictEqual(standingIds(state), STANDING.map(([name]) => [...discord.channels.values()].find((each) => each.name === name)?.id));
+  const forum = discord.channels.get(kept.activeMissionsChannelId!)!;
+  assert.deepStrictEqual(Object.values(kept.stateTags ?? {}), forum.available_tags?.map((tag) => tag.id), "the state tags' ids are remembered too");
+  assert.strictEqual(Object.keys(kept.stateTags ?? {}).length, 5);
 });
 
-test("a category standing under the configured name is taken as the project's, with the standing channel in it, only what is missing created", async () => {
+test("a category standing under the configured name is taken as the project's, with each standing channel in it, only what is missing created", async () => {
   const discord = new FakeDiscord();
   discord.add({ name: 'gurita', type: 0, parent_id: null });
   const prepared = discord.add({ name: 'gurita', type: 4, parent_id: null, permission_overwrites: [{ id: SERVER, type: 0, allow: '0', deny: '1024' }, { id: '44', type: 0, allow: '1024', deny: '0' }] });
   const other = discord.add({ name: 'elsewhere', type: 4, parent_id: null });
-  discord.add({ name: 'finished-missions', type: 0, parent_id: other.id });
+  discord.add({ name: 'finished-missions', type: 15, parent_id: other.id });
+  discord.add({ name: 'finished-missions', type: 0, parent_id: prepared.id });
+  const inbox = discord.add({ name: 'needs-you', type: 0, parent_id: prepared.id });
   const state = storage();
   const { outcome } = await run(discord, state);
   assert.deepStrictEqual(outcome, { ok: true, passed: EVERY_STEP, categoryName: 'gurita' });
-  assert.deepStrictEqual(discord.writes(), [
-    {
-      method: 'POST',
-      route: `/guilds/${SERVER}/channels`,
-      body: { name: 'finished-missions', type: 0, parent_id: prepared.id, permission_overwrites: prepared.permission_overwrites },
-    },
-  ], 'no category is created, the visibility the found category has is kept, and finished-missions is created in it, the one of the same name elsewhere passed over');
+  assert.deepStrictEqual(
+    created(discord),
+    [['active-missions', 15, prepared.id], ['finished-missions', 15, prepared.id]],
+    'no category is created, and neither the forum of the same name elsewhere nor the text channel named as one is taken for it',
+  );
+  assert.deepStrictEqual(discord.writes()[1].body.permission_overwrites, prepared.permission_overwrites, 'the visibility the found category has is kept');
   const kept = storedBridgeState(state);
   assert.strictEqual(kept.categoryId, prepared.id);
-
-  const standing = new FakeDiscord();
-  const holding = standing.add({ name: 'gurita', type: 4, parent_id: null });
-  const finished = standing.add({ name: 'finished-missions', type: 0, parent_id: holding.id });
-  const taken = storage();
-  assert.strictEqual((await run(standing, taken)).outcome.ok, true);
-  assert.deepStrictEqual(standing.writes(), [], 'nothing is created where both stand');
-  assert.strictEqual(storedBridgeState(taken).finishedMissionsChannelId, finished.id, 'the standing channel in the category is taken');
+  assert.strictEqual(kept.needsYouChannelId, inbox.id, 'the standing channel in the category is taken');
 });
 
 test('each step that fails stops the setup, named with its cause, every step before it passed and nothing after it sent', async () => {
@@ -236,7 +258,7 @@ test('each step that fails stops the setup, named with its cause, every step bef
         discord.refusals.set(`POST /guilds/${SERVER}/channels`, { status: 403, body: { message: 'Missing Permissions', code: 50013 } });
       },
       failed: 'channels',
-      cause: /^Discord refused to create the finished-missions channel: 403 Missing Permissions \(50013\)\.$/,
+      cause: /^Discord refused to create the active-missions channel: 403 Missing Permissions \(50013\)\.$/,
     },
     {
       name: 'the ids not kept',
@@ -287,7 +309,7 @@ test('a repeated click creates nothing while everything stands, recreates a dele
   assert.ok(!discord.sent.some((each) => each.route === `/guilds/${SERVER}/channels`), 'the ids held are read, not the names');
   assert.strictEqual(categoryNamed(discord, 'gurita').length, 1, 'no second category');
 
-  const moved = discord.channels.get(first.finishedMissionsChannelId!)!;
+  const moved = discord.channels.get(first.activeMissionsChannelId!)!;
   moved.name = 'archive';
   moved.parent_id = null;
   assert.strictEqual((await run(discord, state)).outcome.ok, true);
@@ -296,13 +318,10 @@ test('a repeated click creates nothing while everything stands, recreates a dele
   discord.channels.delete(first.finishedMissionsChannelId!);
   discord.sent.length = 0;
   assert.strictEqual((await run(discord, state)).outcome.ok, true);
-  assert.deepStrictEqual(
-    discord.writes().map((each) => [each.method, each.body?.name, each.body?.parent_id]),
-    [['POST', 'finished-missions', first.categoryId]],
-    'only the deleted channel is created again, in the category',
-  );
+  assert.deepStrictEqual(created(discord), [['finished-missions', 15, first.categoryId]], 'only the deleted channel is created again, in the category');
   const second = storedBridgeState(state);
   assert.strictEqual(second.categoryId, first.categoryId);
+  assert.strictEqual(second.needsYouChannelId, first.needsYouChannelId);
   assert.notStrictEqual(second.finishedMissionsChannelId, first.finishedMissionsChannelId);
 
   discord.channels.delete(first.categoryId!);
@@ -310,14 +329,10 @@ test('a repeated click creates nothing while everything stands, recreates a dele
   assert.strictEqual((await run(discord, state)).outcome.ok, true);
   const [category] = categoryNamed(discord, 'gurita');
   assert.deepStrictEqual(
-    discord.writes().map((each) => [each.method, each.body?.name, each.body?.type, each.body?.parent_id]),
-    [
-      ['POST', 'gurita', 4, undefined],
-      ['POST', 'finished-missions', 0, category.id],
-    ],
-    'the deleted category is created afresh, with its standing channel in it',
+    created(discord),
+    [['gurita', 4, undefined], ...STANDING.map(([name, type]) => [name, type, category.id])],
+    'the deleted category is created afresh, with its standing channels in it, the ids held for the old one applying no more',
   );
-  assert.ok(!discord.sent.some((each) => each.route === `/guilds/${SERVER}/channels` && each.method === 'GET'), 'a deleted category is created, not looked for by name');
   assert.strictEqual(storedBridgeState(state).categoryId, category.id);
 });
 
@@ -339,13 +354,13 @@ test('a held id naming no category of the server set is passed over, the categor
   const state = storage();
   const standing = discord.add({ name: 'gurita', type: 4, parent_id: null });
   const text = discord.add({ name: 'chat', type: 0, parent_id: null });
-  await rememberIds(state, { categoryId: text.id, finishedMissionsChannelId: text.id });
+  await rememberIds(state, { categoryId: text.id, needsYouChannelId: text.id });
   assert.strictEqual((await run(discord, state)).outcome.ok, true);
   assert.strictEqual(storedBridgeState(state).categoryId, standing.id);
-  assert.notStrictEqual(storedBridgeState(state).finishedMissionsChannelId, text.id, 'the ids held for it apply no more');
+  assert.notStrictEqual(storedBridgeState(state).needsYouChannelId, text.id, 'the ids held for it apply no more');
 });
 
-test('a Disconnect then a second setup finds the category and its channel again by name, creating nothing', async () => {
+test('a Disconnect then a second setup finds the category and its channels again by name, creating nothing', async () => {
   const discord = new FakeDiscord();
   const state = storage();
   await run(discord, state);
@@ -356,12 +371,11 @@ test('a Disconnect then a second setup finds the category and its channel again 
   assert.deepStrictEqual((await run(discord, state)).outcome, { ok: true, passed: EVERY_STEP, categoryName: 'gurita' });
   assert.deepStrictEqual(discord.writes(), [], 'nothing is created');
   const second = storedBridgeState(state);
-  assert.strictEqual(second.categoryId, first.categoryId);
-  assert.strictEqual(second.finishedMissionsChannelId, first.finishedMissionsChannelId);
+  assert.deepStrictEqual(second, first);
   assert.ok(state.has(BRIDGE_KEY));
 });
 
-test("a standing channel gone between setups is made again in the category with its overwrites, its new id kept, and nothing is made where the category is gone too", async () => {
+test("the old layout's finished-missions text channel gone between setups is made again in the category with its overwrites, its new id kept, and nothing is made where the category is gone too", async () => {
   const discord = new FakeDiscord();
   const state = storage();
   await setServerId(state, SERVER);

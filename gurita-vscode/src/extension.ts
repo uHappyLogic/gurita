@@ -8,18 +8,18 @@
 // connection, so the bridge is up from the moment the window opens; anywhere else the live read
 // waits for the side-bar view's first showing or a Gurita command's first run, as it always has,
 // and no connection is opened. A check that cannot read the store counts as not connected. In every
-// window activation also registers the keeping of the live missions' Discord channels after each
+// window activation also registers the keeping of what stands in Discord for the missions after each
 // re-read the session keeps and each time the running missions are posted afresh, a run's start
 // among them (`discordMissions.ts`), which sends nothing where the project is not
 // connected, and the answering of every click Discord sends over the bridge's connection, which
 // hears none while no bridge stands. The runs are registered with what hands a run of a mission a
-// progress file only where the project is connected as it starts, and reports each chain into its thread
-// (`missionRunReports`).
+// progress file only where the project is connected as it starts, and holds what each tells for its
+// mission's post in Discord (`missionRunReports`).
 
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
-import { missionRunReports, registerInteractions, registerMissionChannels } from './discordMissions';
+import { missionRunReports, registerInteractions, registerMissionKeeping } from './discordMissions';
 import { connected, storedBridgeState, storedToken } from './discordStore';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
@@ -76,7 +76,7 @@ export function activate(context: vscode.ExtensionContext): void {
   registerMissionWindows(context);
   registerCommitDocuments(context);
   registerSettingsWindow(context);
-  registerMissionChannels(context);
+  registerMissionKeeping(context);
   registerInteractions(context);
   registerRuns(context, {
     started: () => {

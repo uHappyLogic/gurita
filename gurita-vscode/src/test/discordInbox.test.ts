@@ -3,7 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
-import { InboxKeeper, type InboxInput, type InboxWait, inboxText, inboxWait, keepInbox } from '../discordInbox';
+import { type InboxInput, type InboxWait, inboxText, inboxWait, keepInbox } from '../discordInbox';
+import { SerialKeeper } from '../discordKeeping';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { NOT_LISTED, STALE, answerInteraction } from '../discordInteractions';
 import { MissionRuns, type RunFacts, SESSION_ID_WAIT_MS } from '../discordRunFacts';
@@ -359,10 +360,10 @@ test('a project whose channel is not remembered gets nothing sent', async () => 
   assert.deepStrictEqual(await keep(discord, storage(), [wait(ALPHA, picks(3))]), []);
 });
 
-test('the keeper runs one keeping at a time, so a wait told while one runs is posted once, and one settled meanwhile is removed', async () => {
+test('kept one keeping at a time, a wait told while one runs is posted once, and one settled meanwhile is removed', async () => {
   const discord = new FakeDiscord();
   const state = await connectedProject();
-  const keeper = new InboxKeeper();
+  const keeper = new SerialKeeper(keepInbox);
   let release: () => void = () => undefined;
   discord.hold = new Promise((resolve) => {
     release = resolve;
@@ -391,7 +392,7 @@ async function taskRun(context: TestContext): Promise<{ discord: FakeDiscord; st
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const discord = new FakeDiscord();
   const state = await connectedProject();
-  const keeper = new InboxKeeper();
+  const keeper = new SerialKeeper(keepInbox);
   const keepings: Promise<unknown>[] = [];
   const runs: MissionRuns = new MissionRuns({
     done: () => Promise.resolve('3 of 11 done'),

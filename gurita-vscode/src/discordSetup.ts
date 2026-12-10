@@ -16,13 +16,13 @@
 //    place, `PATCH`, where the configured name changed since, created afresh where Discord answers
 //    that it is gone (404), and looked for by its name, as with none held, where the id names no
 //    category of the server set.
-// 4. Create the standing channel `finished-missions` in the category where missing: one whose id
-//    is held is read by it and stands wherever it was moved and whatever it was renamed to, missing
-//    only where Discord answers that it is gone; one whose id is not held, or any when the
-//    category was created afresh, is looked for among the category's text channels by its name
-//    and created when none stands. Each creating request passes the category's permission
-//    overwrites verbatim, as they stand at that moment, read afresh from the category by its id.
-// 5. Remember the category's and the standing channel's ids for the project, which makes it connected.
+// 4. Take or create the three standing channels in the category, `active-missions`, `needs-you`, and
+//    `finished-missions` (`takeStandingChannels` in `discordStanding.ts`): each is taken by its held
+//    id, or by its name and kind in the category, and created where missing. The ids held apply only
+//    to the category they were held with, so none does where the category was created afresh or
+//    looked for by its name.
+// 5. Remember the category's, the standing channels', and the state tags' ids for the project, which
+//    makes it connected.
 // 6. Open the Gateway connection, handed in as `connect`, and wait for it to come up; a connection
 //    refused, or not up within the wait, fails the step.
 //
@@ -30,21 +30,15 @@
 // a fake request function with scripted replies; nothing in Discord is deleted, and a refusal is
 // never masked or retried beyond the 429s the request layer waits out.
 //
-// Between setups, a standing channel found gone, a post into it answered 404, is made again by
-// itself (`remakeStandingChannel`), as step 4 makes it: in the category kept, with the category's
-// overwrites read afresh by its id and passed verbatim, through the request layer's repair view, and
-// its new id kept in place of the gone one. The category is never made there: one Discord answers
-// is gone is a refusal answered, Set up Discord being what makes it afresh.
+// A setup that passed keeps every live mission's post after it (`settingsWindow.ts`). The text channel
+// the old `finished-missions` keeping (`discordFinished.ts`) posted into is made again by
+// `remakeStandingChannel`, which nothing else calls.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
-import { CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, type ServerChannel, TEXT_CHANNEL, bits, readBotId, readChannel } from './discordStanding';
+import { CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, type ServerChannel, TEXT_CHANNEL, bits, readBotId, readChannel, takeStandingChannels } from './discordStanding';
 import { rememberIds, storedBridgeState } from './discordStore';
-
-/** The standing channels' names, as the bridge gives them, in the order the setup makes them. */
-export const STANDING_CHANNELS = [FINISHED_MISSIONS_CHANNEL] as const;
-export type StandingChannel = (typeof STANDING_CHANNELS)[number];
 
 /** View Channels' bit, denied to everyone and allowed to the bot on a category the setup creates. */
 export const VIEW_CHANNEL = 1n << 10n;
@@ -60,7 +54,7 @@ export const SETUP_STEP_NAMES: Record<SetupStep, string> = {
   application: 'Read the application the token belongs to',
   server: 'Check the bot is in the server, holding its permissions',
   category: 'Take or create the category',
-  channels: 'Create finished-missions where missing',
+  channels: 'Take or create the three standing channels',
   remember: 'Remember the ids',
   connection: 'Open the Gateway connection',
 };
@@ -161,18 +155,6 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     }
     const stored = storedBridgeState(input.workspaceState);
     let category: ServerChannel | undefined;
-    let fresh = false;
-    let serverChannels: ServerChannel[] | undefined;
-    const listChannels = async (step: SetupStep): Promise<ServerChannel[]> => {
-      if (serverChannels === undefined) {
-        const reply = await rest.read(`/guilds/${serverId}/channels`, "list the server's channels");
-        if (!reply.ok) {
-          throw new StepFailed(step, reply.refusal.text);
-        }
-        serverChannels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).filter((each): each is ServerChannel => each !== undefined);
-      }
-      return serverChannels;
-    };
     // The ids held apply while the category they name stands in the target server; a held id
     // naming a category gone (404) has it created afresh, and one naming a channel that is no
     // category of this server is passed over, the category looked for by its name as with none held.
@@ -193,7 +175,11 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
       }
     }
     if (byName) {
-      category = (await listChannels('category')).find((each) => each.type === CATEGORY_CHANNEL && each.name === name);
+      const reply = await rest.read(`/guilds/${serverId}/channels`, "list the server's channels");
+      if (!reply.ok) {
+        throw new StepFailed('category', reply.refusal.text);
+      }
+      category = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).find((each) => each?.type === CATEGORY_CHANNEL && each.name === name);
     }
     if (category === undefined) {
       const created = await rest.post(
@@ -215,7 +201,6 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
       if (category === undefined) {
         throw new StepFailed('category', 'Discord gave no channel for the category it created.');
       }
-      fresh = true;
     } else if (category.name !== name) {
       const renamed = await rest.edit(`/channels/${category.id}`, { name }, 'rename the category');
       if (!renamed.ok) {
@@ -225,58 +210,16 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     const categoryId = category.id;
     passed.push('category');
 
-    // 4. The standing channels, where missing.
-    const standing: Record<StandingChannel, string | undefined> = {
-      [FINISHED_MISSIONS_CHANNEL]: idsApply ? stored.finishedMissionsChannelId : undefined,
-    };
-    const ids: Record<string, string> = {};
-    for (const channelName of STANDING_CHANNELS) {
-      const heldId = standing[channelName];
-      if (heldId !== undefined) {
-        const reply = await rest.read(`/channels/${heldId}`, `read the ${channelName} channel`);
-        if (reply.ok) {
-          ids[channelName] = heldId;
-          continue;
-        }
-        if (!reply.refusal.missing) {
-          throw new StepFailed('channels', reply.refusal.text);
-        }
-      } else if (!fresh) {
-        const found = (await listChannels('channels')).find(
-          (each) => each.type === TEXT_CHANNEL && each.parentId === categoryId && each.name === channelName,
-        );
-        if (found !== undefined) {
-          ids[channelName] = found.id;
-          continue;
-        }
-      }
-      const current = await rest.read(`/channels/${categoryId}`, "read the category's permission overwrites");
-      if (!current.ok) {
-        throw new StepFailed('channels', current.refusal.text);
-      }
-      const overwrites = isRecord(current.data) && Array.isArray(current.data.permission_overwrites) ? current.data.permission_overwrites : [];
-      const created = await rest.post(
-        `/guilds/${serverId}/channels`,
-        { name: channelName, type: TEXT_CHANNEL, parent_id: categoryId, permission_overwrites: overwrites },
-        `create the ${channelName} channel`,
-      );
-      if (!created.ok) {
-        throw new StepFailed('channels', created.refusal.text);
-      }
-      const made = readChannel(created.data);
-      if (made === undefined) {
-        throw new StepFailed('channels', `Discord gave no channel for the ${channelName} channel it created.`);
-      }
-      ids[channelName] = made.id;
+    // 4. The standing channels.
+    const standing = await takeStandingChannels({ rest, serverId, categoryId, botId, held: idsApply ? stored : {} });
+    if (!standing.ok) {
+      throw new StepFailed('channels', standing.text);
     }
     passed.push('channels');
 
     // 5. The ids, remembered for the project.
     try {
-      await rememberIds(input.workspaceState, {
-        categoryId,
-        finishedMissionsChannelId: ids[FINISHED_MISSIONS_CHANNEL],
-      });
+      await rememberIds(input.workspaceState, { categoryId, ...standing.value });
     } catch (error) {
       throw new StepFailed('remember', error instanceof Error ? error.message : String(error));
     }
@@ -301,7 +244,7 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
 }
 
 /**
- * Makes the standing channel `channelName` again in the project's category, found gone in Discord
+ * Makes the text channel `channelName` again in the project's category, found gone in Discord
  * between setups, through the repair view of `rest`: the category read afresh by its kept id for its
  * permission overwrites, passed verbatim, and the made channel's id kept in place of the gone one.
  * Answers with its id, or with the refusal's line where Discord refused a step; nothing is made
@@ -310,7 +253,7 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
 export async function remakeStandingChannel(
   rest: DiscordRest,
   workspaceState: WorkspaceStorage,
-  channelName: StandingChannel,
+  channelName: typeof FINISHED_MISSIONS_CHANNEL,
 ): Promise<{ ok: true; id: string } | { ok: false; text?: string }> {
   const { serverId, categoryId } = storedBridgeState(workspaceState);
   if (serverId === undefined || categoryId === undefined) {

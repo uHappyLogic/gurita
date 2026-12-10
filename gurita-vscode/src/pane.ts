@@ -907,7 +907,7 @@ const runningListeners: (() => void)[] = [];
 /**
  * Calls `listener` each time the running missions are posted afresh (`postRunning`), at a run's
  * start and end and at a pause requested or withdrawn, from the page or from Discord, whether or not
- * a window is open; Discord's status messages are redrawn from it. Disposing removes it.
+ * a window is open; the missions' posts in Discord are redrawn from it. Disposing removes it.
  */
 export function onRunningPosted(listener: () => void): vscode.Disposable {
   runningListeners.push(listener);

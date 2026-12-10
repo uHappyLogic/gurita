@@ -46,12 +46,12 @@
 // The message mentions its users in its text and in `allowed_mentions`, so nothing else in it, an
 // `@everyone` in a run's last line included, notifies anyone. While the list names no one the wait is
 // posted all the same, silently. Every other refusal is answered for its mission and nothing is
-// remembered as done, so the next keeping sends it again. `InboxKeeper` runs one keeping at a time.
+// remembered as done, so the next keeping sends it again. Its caller runs one keeping at a time
+// (`discordLayout.ts`), so no two post one wait twice.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { type LaidButton, buttonRows } from './discordButtons';
 import { CUT_MARK } from './discordGoal';
-import { SerialKeeper } from './discordKeeping';
 import { MESSAGE_LIMIT, escapeMarkdown } from './discordMessages';
 import { type PostRefusal, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
@@ -288,11 +288,4 @@ export async function keepInbox(input: InboxInput): Promise<PostRefusal[]> {
   await again.run();
   const met = new Set(again.refusals.map((each) => JSON.stringify(each)));
   return [...pass.refusals.filter((each) => !met.has(JSON.stringify(each))), ...again.refusals];
-}
-
-/** Runs `keepInbox` one keeping at a time (`SerialKeeper`), so no two post one wait twice. */
-export class InboxKeeper extends SerialKeeper<InboxInput, PostRefusal[]> {
-  constructor() {
-    super(keepInbox);
-  }
 }

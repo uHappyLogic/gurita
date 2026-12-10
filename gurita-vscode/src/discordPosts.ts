@@ -35,8 +35,8 @@
 //
 // Every other refusal is answered for its mission, nothing retried: what was refused is not
 // remembered as done, so the next keeping sends it again. Which refusals to tell is the caller's.
-// `MissionPostKeeper` in `discordFinishedPosts.ts` runs the finishes and this as one keeping, one at
-// a time, so no two keepings make a post for one mission.
+// `keepAllPosts` in `discordFinishedPosts.ts` runs the finishes and this as one keeping, and
+// `discordLayout.ts` has one made at a time, so no two keepings make a post for one mission.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordReply, DiscordRest } from './discordRest';

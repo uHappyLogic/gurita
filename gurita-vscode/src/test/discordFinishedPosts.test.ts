@@ -4,7 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { EMBED_DESCRIPTION_LIMIT } from '../discordCards';
 import { DISCORD_EPOCH, type FinishedRecord, NO_SUMMARY } from '../discordFinished';
-import { type AllPostsInput, type FinishedPostsInput, MissionPostKeeper, finishedEmbedText, keepAllPosts, keepFinishedPosts } from '../discordFinishedPosts';
+import { type AllPostsInput, type FinishedPostsInput, finishedEmbedText, keepAllPosts, keepFinishedPosts } from '../discordFinishedPosts';
+import { SerialKeeper } from '../discordKeeping';
 import type { PostFace } from '../discordPosts';
 import { type DiscordRequestInit, type DiscordResponse, DiscordRest, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { absentStatus } from '../discordStatus';
@@ -325,10 +326,10 @@ test('one keeping of all posts finishes first, leaves a finish not yet done with
   assert.deepStrictEqual(routes(discord.take()), [MAKE, REMOVE]);
 });
 
-test('the keeper runs one keeping at a time, so a finish met while one still draws the mission as live makes it no second post', async () => {
+test('kept one keeping at a time, a finish met while one still draws the mission as live makes it no second post', async () => {
   const discord = new FakeDiscord();
   const workspaceState = await connectedProject();
-  const keeper = new MissionPostKeeper();
+  const keeper = new SerialKeeper(keepAllPosts);
   let release: () => void = () => undefined;
   discord.hold = new Promise((resolve) => {
     release = resolve;

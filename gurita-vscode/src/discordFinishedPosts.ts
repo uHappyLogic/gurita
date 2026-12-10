@@ -26,15 +26,14 @@
 // Every other refusal is answered for its mission. A keeping answers too with the gone missions whose
 // posts the mission posts' keeping (`discordPosts.ts`) is to leave as they stand: each listed finished
 // and not yet done with, and, where the finished missions did not read, each one gone, since none is
-// then known to have left without a finish. `MissionPostKeeper` runs the two as one keeping, the
-// finishes first, and one at a time: side by side, a keeping still holding a mission as live would
-// make it a post again just after its finish removed it.
+// then known to have left without a finish. `keepAllPosts` runs the two as one keeping, the finishes
+// first, and its caller one keeping at a time (`discordLayout.ts`): side by side, a keeping still
+// holding a mission as live would make it a post again just after its finish removed it.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { EMBED_DESCRIPTION_LIMIT } from './discordCards';
 import { type FinishedRecord, finishedDescription, finishedSince, finishedTitle } from './discordFinished';
 import { CUT_MARK, cutWords } from './discordGoal';
-import { SerialKeeper } from './discordKeeping';
 import { type PostRefusal, type PostsInput, keepMissionPosts, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
 import { FINISHED_MISSIONS_CHANNEL, remakeStanding } from './discordStanding';
@@ -171,11 +170,4 @@ export async function keepAllPosts(input: AllPostsInput): Promise<PostRefusal[]>
   const { finishes, ...posts } = input;
   const finished = await keepFinishedPosts({ rest: input.rest, workspaceState: input.workspaceState, live: input.live.map((face) => face.path), ...finishes });
   return [...finished.refused, ...(await keepMissionPosts({ ...posts, finished: finished.left }))];
-}
-
-/** Runs `keepAllPosts` one keeping at a time (`SerialKeeper`). */
-export class MissionPostKeeper extends SerialKeeper<AllPostsInput, PostRefusal[]> {
-  constructor() {
-    super(keepAllPosts);
-  }
 }

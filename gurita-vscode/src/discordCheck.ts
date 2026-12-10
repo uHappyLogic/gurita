@@ -7,10 +7,11 @@
 // - `permission`, once per permission the authorization link asks for (`BOT_PERMISSIONS`): the bot
 //   holds it in the server, the permissions of `@everyone` and of the bot's roles summed from
 //   `GET /guilds/<server>/roles`, Administrator holding every one.
-// - `category`: the category and its standing channel, `finished-missions`, stand
-//   and are open to the bot. They are looked for as Set up Discord looks for them, by the ids
-//   remembered while those name a category of the server, else by the configured name among the
-//   server's channels (`GET /guilds/<server>/channels`), a held id read with `GET /channels/<id>`.
+// - `category`: the category and its three standing channels, `active-missions`, `needs-you`, and
+//   `finished-missions`, stand and are open to the bot. They are looked for as Set up Discord looks
+//   for them, by the ids remembered while those name a category of the server, a standing channel of
+//   its kind for each, else by their names and kinds among the server's channels
+//   (`GET /guilds/<server>/channels`), a held id read with `GET /channels/<id>`.
 //   Open to the bot means the bot holds View Channels on each, the server's permissions laid under
 //   the channel's overwrites as Discord lays them, `@everyone`'s, then its roles', then its own. The
 //   row only reports: that they stand, or what is missing or closed, Set up Discord being the way
@@ -27,8 +28,8 @@
 import type { GatewayState } from './discordGateway';
 import { DiscordRefusal, DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
-import { ADMINISTRATOR, STANDING_CHANNELS, VIEW_CHANNEL } from './discordSetup';
-import { CATEGORY_CHANNEL, FINISHED_MISSIONS_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, TEXT_CHANNEL } from './discordStanding';
+import { ADMINISTRATOR, VIEW_CHANNEL } from './discordSetup';
+import { CATEGORY_CHANNEL, MEMBER_OVERWRITE, ROLE_OVERWRITE, STANDING_CHANNELS, type ServerChannel, type StandingIds, bits, readChannel } from './discordStanding';
 
 /** The facts the check holds a row for, in the order the rows stand. */
 export type CheckFact = 'credential' | 'server' | 'permission' | 'category' | 'connection';
@@ -51,7 +52,7 @@ export interface CheckInput {
   /** The category's name standing, set or the folder's, undefined while none stands. */
   categoryName: string | undefined;
   /** The ids Set up Discord remembered, those not remembered undefined. */
-  ids: { categoryId?: string; finishedMissionsChannelId?: string };
+  ids: { categoryId?: string } & Omit<StandingIds, 'stateTags'>;
   /** The request layer under the token. */
   rest: DiscordRest;
   /** The state the bridge's Gateway client last told, undefined while no client stands or none was told yet; `client` false while none stands. */
@@ -60,35 +61,6 @@ export interface CheckInput {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A permission bit field Discord gives as a string of decimal digits, 0 where it is not one. */
-function bits(value: unknown): bigint {
-  return typeof value === 'string' && /^[0-9]+$/.test(value) ? BigInt(value) : 0n;
-}
-
-/** A channel as Discord gives it, the fields the check reads. */
-interface Channel {
-  id: string;
-  type: number;
-  name: string;
-  parentId: string | null;
-  guildId?: string;
-  overwrites: unknown[];
-}
-
-function readChannel(value: unknown): Channel | undefined {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.type !== 'number') {
-    return undefined;
-  }
-  return {
-    id: value.id,
-    type: value.type,
-    name: typeof value.name === 'string' ? value.name : '',
-    parentId: typeof value.parent_id === 'string' ? value.parent_id : null,
-    ...(typeof value.guild_id === 'string' ? { guildId: value.guild_id } : {}),
-    overwrites: Array.isArray(value.permission_overwrites) ? value.permission_overwrites : [],
-  };
 }
 
 /** The bot as the server knows it: its user id, its roles, and the permissions they sum to there. */
@@ -104,7 +76,7 @@ interface ServerMember {
  * server's permissions with `@everyone`'s overwrite, then the bot's roles' overwrites together, then
  * its own, each denying and then allowing, as Discord lays them.
  */
-function viewsChannel(member: ServerMember, channel: Channel): boolean {
+function viewsChannel(member: ServerMember, channel: ServerChannel): boolean {
   if ((member.permissions & ADMINISTRATOR) !== 0n) {
     return true;
   }
@@ -130,6 +102,9 @@ function viewsChannel(member: ServerMember, channel: Channel): boolean {
   return (held & VIEW_CHANNEL) !== 0n;
 }
 
+/** The standing channels' names, in the order they are made. */
+const STANDING_NAMES = STANDING_CHANNELS.map((each) => each.name);
+
 /** Joins names as a sentence lists them: `a`, `a and b`, `a, b, and c`. */
 function listed(names: string[]): string {
   return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
@@ -140,20 +115,20 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
   const fail = (text: string): DiscordCheckRow => ({ fact: 'category', passed: false, text });
   const { rest } = input;
   const serverId = member.serverId;
-  let serverChannels: Channel[] | undefined;
-  const listChannels = async (): Promise<Channel[] | DiscordRefusal> => {
+  let serverChannels: ServerChannel[] | undefined;
+  const listChannels = async (): Promise<ServerChannel[] | DiscordRefusal> => {
     if (serverChannels === undefined) {
       const reply = await rest.read(`/guilds/${serverId}/channels`, "list the server's channels");
       if (!reply.ok) {
         return reply.refusal;
       }
-      serverChannels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).filter((each): each is Channel => each !== undefined);
+      serverChannels = (Array.isArray(reply.data) ? reply.data : []).map(readChannel).filter((each): each is ServerChannel => each !== undefined);
     }
     return serverChannels;
   };
 
   // The category: by its held id while that names a category of the server, else by its name.
-  let category: Channel | undefined;
+  let category: ServerChannel | undefined;
   let idsApply = false;
   let byName = input.ids.categoryId === undefined;
   if (input.ids.categoryId !== undefined) {
@@ -169,7 +144,7 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
     } else if (reply.refusal.forbidden) {
       return fail(`The category ${name} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
     } else if (reply.refusal.missing) {
-      return fail(`The category ${name} is missing: it was deleted in Discord, and Set up Discord creates it afresh with ${listed([...STANDING_CHANNELS])}.`);
+      return fail(`The category ${name} is missing: it was deleted in Discord, and Set up Discord creates it afresh with ${listed(STANDING_NAMES)}.`);
     } else {
       return fail(`The category could not be read: ${reply.refusal.text} Check again once Discord answers.`);
     }
@@ -182,7 +157,7 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
     category = channels.find((each) => each.type === CATEGORY_CHANNEL && each.name === name);
   }
   if (category === undefined) {
-    return fail(`No category stands under ${name}: Set up Discord creates it with ${listed([...STANDING_CHANNELS])}.`);
+    return fail(`No category stands under ${name}: Set up Discord creates it with ${listed(STANDING_NAMES)}.`);
   }
   if (!viewsChannel(member, category)) {
     return fail(`The category ${category.name} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
@@ -191,33 +166,37 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
   // The standing channels: by their held ids while the category's applies, else by their names in it.
   const missing: string[] = [];
   const closed: string[] = [];
-  const held: Record<string, string | undefined> = {
-    [FINISHED_MISSIONS_CHANNEL]: idsApply ? input.ids.finishedMissionsChannelId : undefined,
-  };
-  for (const channelName of STANDING_CHANNELS) {
-    const heldId = held[channelName];
-    let channel: Channel | undefined;
+  for (const standing of STANDING_CHANNELS) {
+    const heldId = idsApply ? input.ids[standing.field] : undefined;
+    let channel: ServerChannel | undefined;
+    let named = heldId === undefined;
     if (heldId !== undefined) {
-      const reply = await rest.read(`/channels/${heldId}`, `read the ${channelName} channel`);
+      const reply = await rest.read(`/channels/${heldId}`, `read the ${standing.name} channel`);
       if (reply.ok) {
-        channel = readChannel(reply.data);
+        const read = readChannel(reply.data);
+        if (read?.type === standing.type) {
+          channel = read;
+        } else {
+          named = true;
+        }
       } else if (reply.refusal.forbidden) {
-        closed.push(channelName);
+        closed.push(standing.name);
         continue;
       } else if (!reply.refusal.missing) {
-        return fail(`The ${channelName} channel could not be read: ${reply.refusal.text} Check again once Discord answers.`);
+        return fail(`The ${standing.name} channel could not be read: ${reply.refusal.text} Check again once Discord answers.`);
       }
-    } else {
+    }
+    if (named) {
       const channels = await listChannels();
       if (channels instanceof DiscordRefusal) {
-        return fail(`The ${channelName} channel could not be looked for: ${channels.text} Check again once Discord answers.`);
+        return fail(`The ${standing.name} channel could not be looked for: ${channels.text} Check again once Discord answers.`);
       }
-      channel = channels.find((each) => each.type === TEXT_CHANNEL && each.parentId === category?.id && each.name === channelName);
+      channel = channels.find((each) => each.type === standing.type && each.parentId === category?.id && each.name === standing.name);
     }
     if (channel === undefined) {
-      missing.push(channelName);
+      missing.push(standing.name);
     } else if (!viewsChannel(member, channel)) {
-      closed.push(channelName);
+      closed.push(standing.name);
     }
   }
   if (missing.length > 0) {
@@ -229,7 +208,7 @@ async function categoryRow(input: CheckInput, member: ServerMember, name: string
   if (category.name !== name) {
     return fail(`The category stands as ${category.name}, not under ${name}: Set up Discord renames it.`);
   }
-  return { fact: 'category', passed: true, text: `The category ${name} stands, holding ${listed([...STANDING_CHANNELS])}, open to the bot.` };
+  return { fact: 'category', passed: true, text: `The category ${name} stands, holding ${listed(STANDING_NAMES)}, open to the bot.` };
 }
 
 /** The row of the Gateway connection, as the bridge's client last told its state. */

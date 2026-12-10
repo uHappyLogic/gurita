@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Switch The Bridge To The New Layout
-
-The setup's channel step makes the three standing channels and a setup that passed keeps every live mission's post, the Check's row reports the category with its three standing channels, and every keeping after a re-read or a run's start or end keeps the mission posts, the inbox, and the finished posts through the new keepers, the run reports feeding the run facts and End session on a handed-over task the one click answered. From this task on the old layout's keepers, reports, and buttons are no longer called, which is what puts the drafted shape in place of today's layout. It is verified by the tests exercising the bridge through the extension (`pane.test.ts`, `runs.test.ts`, `settingsWindow.test.ts`, `startupActivation.test.ts`) passing against scripted forum replies, no request sent for a mission channel, a pin, a thread, or a card.
-
----
-
 ## Remove The Old Layout's Modules
 
 The modules of the per-mission channels, the pinned goal and status messages, the stage threads, the question cards with `fullCardParts`, the old `finished-missions` keeping, and the per-message run, task, pause, and session reports are deleted with their tests, together with what the store remembers for them and the request layer's `pin`, anything the new layout still uses moved to where it is used. It is needed because the mission removes the old layout with its code and tests, no code handling two layouts. It is verified by `npm test` passing and no source file left that makes a mission's channel, a stage thread, a pin, or a question card.

@@ -1,28 +1,30 @@
 // The faults behind the refusals the Discord bridge meets, importing nothing from `vscode`. When a
 // post or an edit is refused between clicks, the bridge recreates by itself what the refusal shows
-// gone, a message, a thread, a mission's channel, or a standing channel, but never the category
-// (the repairs live where each is kept: `discordMessages.ts`, `discordStages.ts`,
-// `discordCards.ts`, `discordChannels.ts`, `discordFinished.ts`, and
-// `discordRunReports.ts`). What it cannot repair is a fault, of four kinds, each told in one VS Code
+// gone, a mission's post, a message of `needs-you`, or a standing channel, but never the category
+// (the repairs live where each is kept: `discordPosts.ts`, `discordInbox.ts`,
+// `discordFinishedPosts.ts`, and, for the channels, `remakeStanding` in `discordStanding.ts`). What it
+// cannot repair is a fault, of four kinds, each told in one VS Code
 // notification opening the Settings window's Discord section (`discordMissions.ts`):
 //
 // - **The bot removed from the server**: a 403, or a 404 on a route of the server itself, met while
 //   the server cannot be read either (`GET /guilds/<server>` refused with 403 or 404).
 // - **A withdrawn permission**: a 403, or a 404 on a route of the server, while the server reads.
 // - **A deleted category**: the category's own read, `GET /channels/<category>`, answered 404, which
-//   only a channel's making sends; the bridge never makes the category again by itself, Set up
+//   only a channel's making again sends; the bridge never makes the category again by itself, Set up
 //   Discord being the way to.
 // - **A repair that is itself refused**: a request sent as a repair (`forRepair` in
 //   `discordRest.ts`) refused with anything but a 403 or a 404, a 404 being what makes a repair
 //   reach further, from a message to its channel.
 //
-// `FaultWatch` is the watch every request layer of the bridge's keepings and reports is handed: it
+// `FaultWatch` is the watch every request layer of the bridge's keepings is handed: it
 // collects what they meet until it is drained, and `faultsOf` sorts what one drain holds into its
 // faults, each with the first refusal met of it. `FaultTeller` says which to tell: a fault not told
 // since a drain that met a success and none of it, every fault again at **Set up Discord**, so a
 // fault standing across re-reads is told once rather than on every one. The refusals sorted into a
-// fault are told by it alone, never again as a refusal of a mission's channel.
+// fault are told by it alone, never again as a refusal met for a mission. `RefusalTeller` says which
+// of those others to tell: one the keeping before did not meet too, every one again at a setup.
 
+import type { PostRefusal } from './discordPosts';
 import type { DiscordRefusal, DiscordRest, RestWatch } from './discordRest';
 
 /** The four faults, in the order they are told. */
@@ -60,7 +62,7 @@ export interface Drained {
   landed: boolean;
 }
 
-/** The watch every request layer of the bridge's keepings and reports is handed, collecting what they meet until drained. */
+/** The watch every request layer of the bridge's keepings is handed, collecting what they meet until drained. */
 export class FaultWatch implements RestWatch {
   private refused: DiscordRefusal[] = [];
   private landed = false;
@@ -164,6 +166,26 @@ export class FaultTeller {
     const tell = faults.filter((fault) => !this.told.has(fault.kind));
     for (const fault of tell) {
       this.told.add(fault.kind);
+    }
+    return tell;
+  }
+}
+
+/** Says which refusals sorted into no fault to tell: each once, until a keeping meets it no more, and every one again at a setup. */
+export class RefusalTeller {
+  private told = new Set<string>();
+
+  /** The refusals of `refused`, all those one keeping met, to tell now, one met twice for a mission told once. */
+  take(refused: readonly PostRefusal[], atSetup = false): PostRefusal[] {
+    const before = atSetup ? new Set<string>() : this.told;
+    this.told = new Set();
+    const tell: PostRefusal[] = [];
+    for (const refusal of refused) {
+      const key = JSON.stringify([refusal.mission, refusal.text]);
+      if (!this.told.has(key) && !before.has(key)) {
+        tell.push(refusal);
+      }
+      this.told.add(key);
     }
     return tell;
   }

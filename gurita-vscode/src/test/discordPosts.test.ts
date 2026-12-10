@@ -4,7 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
 import { STATE_COLOURS } from '../discordGoal';
-import { MissionPostKeeper } from '../discordFinishedPosts';
+import { keepAllPosts } from '../discordFinishedPosts';
+import { SerialKeeper } from '../discordKeeping';
 import { type PostFace, type PostsInput, keepMissionPosts, postName } from '../discordPosts';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { absentStatus } from '../discordStatus';
@@ -420,7 +421,7 @@ test('where the category is gone too neither it nor a post is made, and the refu
 test('the keeper runs one keeping at a time, the calls made meanwhile one keeping of the latest values', async () => {
   const discord = new FakeDiscord();
   const state = await connectedProject();
-  const keeper = new MissionPostKeeper();
+  const keeper = new SerialKeeper(keepAllPosts);
   let release: () => void = () => undefined;
   discord.hold = new Promise((resolve) => {
     release = resolve;

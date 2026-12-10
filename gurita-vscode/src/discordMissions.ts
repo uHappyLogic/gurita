@@ -1,143 +1,93 @@
-// Where the bridge's mission channels (`discordChannels.ts`) meet the extension: while this
-// project is connected to Discord, after every re-read the session's live read keeps
-// (`onSessionRead` in `pane.ts`) and at the end of every **Set up Discord** that passed
-// (`settingsWindow.ts`), the channels of the live missions the read lists are kept, one keeping at
-// a time, under the bot's token held for the project, and with them the goal and status messages
-// pinned in each (`discordMessages.ts`), drawn from the same read: the goal from the mission's
-// `requirements.md` as the read holds it, and the status message from the mission's side-bar row
-// (`missionRow` in `missionRows.ts`, given the run facts the tree gives it), so it says whether a
-// run is going exactly as the row's hover text does, and the threads of the stages its runs were
-// started for (`discordStages.ts`), each made as a run whose recipe declares its stage starts
-// (`runningStage` in `runs.ts`) and marked by how that run ended (`lastRunReports`), a rename
-// Discord's window held no room for sent by a keeping set for the moment it opens, and its question cards (`discordCards.ts`), drawn from the open questions the read holds
-// once its recommendations stand to be approved (`missionFace` in `discordMessages.ts`), the
-// status message's buttons (`discordActions.ts`), drawn from what the mission's page lists
-// (`statusActions` in `pane.ts`), and each card's buttons (`cardButtons` in `discordCards.ts`), drawn
-// from what the question's card on the page draws (`cardActions` in `pane.ts`). Every time the running missions are posted afresh, a run's start,
-// which no re-read follows, its end, and a pause requested or withdrawn, keeps them too. A project not connected, its token, its server,
-// or its category's id missing, sends nothing, and neither does a read still pending or failed.
+// Where the Discord bridge meets the extension. While this project is connected to Discord, what
+// stands there for its missions is kept (`keepLayout` in `discordLayout.ts`): a message in
+// `needs-you` per open wait, a post in `active-missions` per live mission, and a post in
+// `finished-missions` per mission finished since its post was made. A project not connected, its
+// token, its server, or its category's id missing, sends nothing, and neither does a read still
+// pending or failed.
 //
-// What a refused post or edit shows gone between clicks is made again by the keeping and the
-// reports themselves (`discordFaults.ts` names where). What they cannot repair is a fault, a bot
-// removed from the server, a withdrawn permission, a deleted category, or a repair itself refused,
-// sorted from the refusals the keepings' request layers meet (`FaultWatch`) and those a run's report
-// meets, and each is shown in one error notification naming it, with the first refusal met of it,
-// whose **Open Discord settings** opens the Settings window at its Discord section, where the check
-// and **Set up Discord** stand (`openSettings` in `settingsWindow.ts`): once, until a keeping that
-// lands a request meets none of it, and again at every setup. A refusal sorted into a fault is told
-// by it alone. Each other refusal the keeping answers is shown in an error notification naming the
-// mission and Discord's refusal, a setup telling every one and a re-read only one not already told.
-// The mission page's notices stay those of what would stop a run: no fault is drawn on it.
+// **When.** A keeping is made after every re-read the session's live read keeps (`onSessionRead` in
+// `pane.ts`), every time the running missions are posted afresh (`onRunningPosted`), a run's start,
+// which no re-read follows, its end, and a pause requested or withdrawn, each time what is held of a
+// mission's run changes, and at the end of every **Set up Discord** that passed (`settingsWindow.ts`).
+// They run one at a time, those asked for meanwhile made as one (`SerialKeeper` in
+// `discordKeeping.ts`), and each takes what it draws at the moment it starts, all at once: the live
+// read, the runs going and stopped, and what is held of each run. A post's counts and the link to its
+// goal are read after that, from the project root the read reads (`readDoneText`, `readWholeGoal`), as
+// are the finished missions where a mission whose post is kept is gone from the read
+// (`readFinishedMissions` and `readFinishedSummary` in `finishedMissions.ts`).
 //
-// Each keeping also keeps the finishes (`discordFinished.ts`): where a mission whose channel is kept
-// is gone from the read and no run of it is going, the finished missions are read afresh from the
-// project root the session's read reads (`readFinishedMissions` and `readFinishedSummary` in
-// `finishedMissions.ts`), and each listed finished has its description posted into
-// `finished-missions`, carrying **Capture principles**, and then its channel removed. Those buttons
-// are among those a click resolves against for as long as the store keeps their descriptions. A
-// refusal met in reporting a run of a mission whose channel is no longer kept, removed by its finish
-// while the run's last report was still on its way, is not told.
+// **What a run tells** is held by `MissionRuns` in `discordRunFacts.ts` and sent nowhere by itself:
+// `missionRunReports`, handed to `registerRuns` by `extension.ts`, hands it every report, and each
+// change it tells makes a keeping, which draws the run on its mission's post and what it waits on in
+// `needs-you`. A run of a mission is handed a progress file, and `--remote-control` with it, only while
+// this project is connected as it starts (`connectedNow`), read without waiting from the bridge
+// standing open, which only a connected project's activation or setup opens and Disconnect closes, and
+// the store holding the server's and the category's ids.
 //
-// While the bridge stands, each interaction its Gateway connection receives is answered here
-// (`answerInteraction` in `discordInteractions.ts`), under the token held for the project at the
-// click and against the list of who may act as the store holds it then: a button's action is started
-// through the page's own start (`startPageAction` in `pane.ts`), Discord's own two refusals weighed
-// after the page's (`discordRefusal` in `discordActions.ts`), resolved against the buttons the
-// bridge draws from the session's read as it stands (`drawnButtons`), and a message a stale button
-// stood on is redrawn by forgetting what this window last drew of its mission's messages, the
-// mission found by the channel or thread the message stands in, every mission's where none is, and
-// keeping them again.
+// **What is refused.** What a refused post or edit shows gone is made again by the keeping itself
+// (`discordFaults.ts` names where). What it cannot repair is a fault, a bot removed from the server, a
+// withdrawn permission, a deleted category, or a repair itself refused, sorted from the refusals the
+// keeping's request layer meets (`FaultWatch`), and each is shown in one error notification naming it,
+// with the first refusal met of it, whose **Open Discord settings** opens the Settings window at its
+// Discord section, where the check and **Set up Discord** stand (`openSettings` in
+// `settingsWindow.ts`): once, until a keeping that lands a request meets none of it, and again at every
+// setup. A refusal sorted into a fault is told by it alone. Each other refusal is shown in an error
+// notification naming the mission and Discord's refusal, a setup telling every one and any other
+// keeping only those the keeping before it did not meet (`RefusalTeller`). The mission page's notices
+// stay those of what would stop a run: no fault is drawn on it.
 //
-// A run of a mission is handed a progress file only while this project is connected as it starts
-// (`missionRunReports`, handed to `registerRuns` by `extension.ts`), read without waiting from the
-// bridge standing open, which only a connected project's activation or setup opens and Disconnect
-// closes, and the store holding the server's and the category's ids. Each chain so started is
-// reported into its thread (`RunReports` in `discordRunReports.ts`), under the bot's token held at
-// each request, once the mission channels were kept for its start, a refusal told in an error
-// notification naming the mission, and one that stops at its end signal, leaving its mission
-// waiting on you, followed there by a message mentioning every user on the list of who may act. A
-// task run of **Complete tasks** so started is reported into its
-// thread the same way, task by task, with the Tasks pane's progress line read afresh from the
-// project root the session's read reads (`readProgressLine`), each task handed to the person
-// mentioning every user on the list of who may act, and each pause requested or withdrawn told. A
-// `Derive tasks` run is followed in its thread by the task list it derived; an Auto-assign run
-// started on its own is reported into the Derive tasks thread as one message, edited at its end to
-// what it assigned and left; and `Derive and complete tasks` is reported there as one message under
-// its own name across its chain, its Auto-assign step, and its task run, with one report at its end.
-// A chain or a task run so started is handed `--remote-control` too, and each interactive Claude
-// Code session it reaches is posted where it reports with its name and the session list's link, the
-// link composed from the remote session's id added once its id file holds one, and said left, with
-// what it changed, at the run's end. A reopened task's session carries **End session** while it lasts,
-// among the buttons a click resolves against (`endSessionButtons`), its click writing the task run's
-// end-session request file, so the runner ends the session and goes on as when it is left.
+// **The one click.** While the bridge stands, each interaction its Gateway connection receives is
+// answered here (`answerInteraction` in `discordInteractions.ts`), under the token held for the project
+// at the click and against the list of who may act as the store holds it then. The one button the
+// bridge draws is **End session**, on the `needs-you` message of a task reopened on Claude Code, and a
+// click resolves against those of the sessions open now (`drawnButtons`), writing the task run's
+// end-session request file, so the runner ends the session and goes on as when it is left at the
+// machine. A button that outlived its session starts nothing, and a keeping made then removes the
+// message it stood on.
 
 import * as vscode from 'vscode';
-import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponents } from './discordActions';
 import { bridgeClient, onBridgeDispatch } from './discordBridge';
-import { type CardButtons, allCardButtons, cardButtons } from './discordCards';
-import { MissionChannelKeeper } from './discordChannels';
-import { type FinishedRecord, finishedCaptureButtons } from './discordFinished';
-import { ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
-import { type ReadMission, missionFace } from './discordMessages';
-import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, faultMessage, faultsOf } from './discordFaults';
-import { DiscordRefusal, DiscordRest } from './discordRest';
-import { RunReports, endSessionButtons, readProgressLine } from './discordRunReports';
+import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, RefusalTeller, faultMessage, faultsOf } from './discordFaults';
+import type { FinishedRecord } from './discordFinished';
+import { readWholeGoal, requirementsPath } from './discordGoal';
+import { type DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
+import { SerialKeeper } from './discordKeeping';
+import { keepLayout } from './discordLayout';
+import type { PostRefusal } from './discordPosts';
+import { DiscordRest } from './discordRest';
+import { MissionRuns, readDoneText } from './discordRunFacts';
+import { endSessionButtons } from './discordRunReports';
 import { restFor } from './discordSettings';
-import { connected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
+import { connected, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
-import {
-  cardActions,
-  onRunningPosted,
-  onSessionRead,
-  sessionRead,
-  sessionRoot,
-  startPageAction,
-  statusActions,
-} from './pane';
-import {
-  type RunReporting,
-  endableSessions,
-  lastRunReports,
-  requestEndSession,
-  runningMissions,
-  runningStage,
-  stoppedMissions,
-} from './runs';
+import { onRunningPosted, onSessionRead, sessionRead, sessionRoot, startPageAction } from './pane';
+import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
 import { DISCORD_SECTION, openSettings } from './settingsWindow';
 
-/** The one keeper of the window's mission channels. */
-const keeper = new MissionChannelKeeper();
+/** Where the missions tool the extension bundles stands in it. */
+const MISSIONS_TOOL = 'bundled/missions.py';
 
-/** The keeping set for the moment a stage thread's rename can be sent, with that moment, while one is set. */
-let renameKeeping: { at: number; timer: ReturnType<typeof setTimeout> } | undefined;
+/** What is held of each mission's run, once the runs are registered with what reports them (`missionRunReports`). */
+let missionRuns: MissionRuns | undefined;
 
-/**
- * Sets a keeping of the mission channels for the moment `at`, in milliseconds since the Unix epoch, a
- * stage thread's rename Discord's window held no room for can be sent, unless one is set for that
- * moment or earlier, which keeps every mission then; a later one set before is replaced.
- */
-function keepAt(context: vscode.ExtensionContext, at: number): void {
-  if (renameKeeping !== undefined && renameKeeping.at <= at) {
-    return;
-  }
-  if (renameKeeping !== undefined) {
-    clearTimeout(renameKeeping.timer);
-  }
-  const timer = setTimeout(() => {
-    renameKeeping = undefined;
-    void keepMissionChannelsNow(context);
-  }, Math.max(0, at - Date.now()) + 1000);
-  renameKeeping = { at, timer };
-}
-
-/** The watch the request layer of every keeping of the window's channels is handed. */
+/** The watch the request layer of every keeping is handed. */
 const keepingWatch = new FaultWatch();
 
 /** Which faults to tell, each once until a keeping meets none of it. */
 const faultTeller = new FaultTeller();
 
-/** The line of every refusal sorted into a fault, which is told by its fault alone and never as a channel's refusal. */
-const faultTexts = new Set<string>();
+/** Which other refusals to tell, each once until a keeping meets it no more. */
+const refusalTeller = new RefusalTeller();
+
+/** The bot's token held for this project while it is connected, undefined otherwise; a store that cannot be read counts as not connected. */
+async function connectedToken(context: vscode.ExtensionContext): Promise<string | undefined> {
+  try {
+    const token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
+    return connected(token, storedBridgeState(context.workspaceState)) ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Shows the fault `fault` in one error notification naming it, whose action opens the Settings
@@ -154,103 +104,75 @@ function tellFault(context: vscode.ExtensionContext, fault: Fault): void {
   );
 }
 
+/** The notification telling that something standing in Discord for the mission at `mission` could not be kept, with Discord's refusal. */
+export function missionRefusedMessage(mission: string, text: string): string {
+  return `Gurita could not keep what stands in Discord for the mission ${mission}. ${text}`;
+}
+
 /**
- * Sorts the refusals `refused` into their faults (`faultsOf` in `discordFaults.ts`), the server read
- * under `token` where one asks for it, and tells each fault the teller says to tell, `landed` where
- * a keeping that landed a request met them, which forgets the faults it met none of, and `atSetup` at
- * **Set up Discord**, which tells every one again.
+ * Tells what one keeping under `token` was refused, `atSetup` for the one **Set up Discord** makes:
+ * each fault the refusals its request layer met show (`faultsOf`), where the teller says to, and
+ * each refusal of `refused` sorted into none.
  */
-async function tellFaults(context: vscode.ExtensionContext, token: string, refused: readonly DiscordRefusal[], landed: boolean, atSetup = false): Promise<void> {
-  const sorted = await faultsOf(refused, storedBridgeState(context.workspaceState), restFor(token));
-  for (const text of sorted.texts.keys()) {
-    faultTexts.add(text);
-  }
-  for (const fault of faultTeller.take(sorted.faults, landed, atSetup)) {
+async function tellRefusals(context: vscode.ExtensionContext, token: string, refused: readonly PostRefusal[], atSetup: boolean): Promise<void> {
+  const met = keepingWatch.drain();
+  const sorted = await faultsOf(met.refused, storedBridgeState(context.workspaceState), restFor(token));
+  for (const fault of faultTeller.take(sorted.faults, met.landed, atSetup)) {
     tellFault(context, fault);
   }
+  for (const refusal of refusalTeller.take(refused.filter((each) => !sorted.texts.has(each.text)), atSetup)) {
+    void vscode.window.showErrorMessage(missionRefusedMessage(refusal.mission, refusal.text));
+  }
 }
 
-/** The notification telling that the channel of the mission at `mission`, or a message pinned in it, could not be kept, with Discord's refusal. */
-export function channelRefusedMessage(mission: string, text: string): string {
-  return `Gurita could not keep the Discord channel of the mission ${mission}. ${text}`;
-}
-
-/**
- * Keeps the channels of the live missions the session's read lists while this project is
- * connected, `atSetup` for the keeping **Set up Discord** makes, under a request layer the keeping
- * watch sees; then tells each fault its refusals show in one notification (`tellFaults`), and each
- * other refusal to tell in an error notification; resolves once the keeping ended.
- */
-export async function keepMissionChannelsNow(context: vscode.ExtensionContext, atSetup = false): Promise<void> {
-  const state = storedBridgeState(context.workspaceState);
-  if (state.serverId === undefined || state.categoryId === undefined) {
-    return;
-  }
-  let token: string | undefined;
-  try {
-    token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
-  } catch {
-    return;
-  }
+/** One keeping, drawn from what stands as it starts; nothing is sent while the project is not connected or no read stands. */
+async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext; atSetup?: boolean }): Promise<void> {
+  const token = await connectedToken(context);
   const read = sessionRead();
-  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState)) || read.state !== 'read') {
+  const root = sessionRoot();
+  if (token === undefined || read.state !== 'read' || root === undefined) {
     return;
   }
   const running = new Set(runningMissions());
   const stopped = new Set(stoppedMissions());
-  const last = new Map(lastRunReports().map((each) => [each.mission, each.outcome]));
-  const faces = read.missions.map((each) => {
-    const path = each.mission.path;
-    const stage = runningStage(path);
-    const outcome = last.get(path);
-    const face = missionFace(each, {
-      running: running.has(path),
-      stopped: stopped.has(path),
-      ...(stage === undefined ? {} : { stage }),
-      ...(outcome === undefined ? {} : { last: outcome }),
-    });
-    const buttons = statusButtons(each.mission.path, statusActions(context, each.mission.path));
-    const line = leftOutLine(buttons.leftOut);
-    return {
-      ...face,
-      ...(line === undefined ? {} : { status: `${face.status}\n${line}` }),
-      components: statusComponents(buttons),
-      cardButtons: missionCardButtons(context, each),
-    };
+  const tool = context.asAbsolutePath(MISSIONS_TOOL);
+  const refused = await keepLayout({
+    rest: new DiscordRest({ token, watch: keepingWatch }),
+    workspaceState: context.workspaceState,
+    missions: read.missions.map(({ mission, documents, workflow, stops }) => ({
+      mission,
+      documents,
+      workflow,
+      run: { running: running.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 },
+      facts: missionRuns?.facts(mission.path) ?? { sessions: [] },
+    })),
+    done: (mission) => readDoneText(root, tool, mission),
+    whole: (mission) => readWholeGoal(root, mission).catch(() => ({ path: requirementsPath(mission) })),
+    finishes: { read: (gone) => readFinishedRecords(root, tool, gone), busy: running },
+    ...(atSetup === true ? { atSetup } : {}),
   });
-  const rest = new DiscordRest({ token, watch: keepingWatch });
-  const refused = await keeper.keep(
-    {
-      rest,
-      workspaceState: context.workspaceState,
-      live: read.missions.map((each) => each.mission),
-      faces,
-      finishes: { read: (gone) => readFinishedRecords(context, gone), busy: running },
-      renameDue: (at) => keepAt(context, at),
-    },
-    atSetup,
-  );
-  const drained = keepingWatch.drain();
-  await tellFaults(context, token, drained.refused, drained.landed, atSetup);
-  for (const refusal of refused) {
-    if (!faultTexts.has(refusal.text)) {
-      void vscode.window.showErrorMessage(channelRefusedMessage(refusal.mission, refusal.text));
-    }
-  }
+  await tellRefusals(context, token, refused, atSetup === true);
+}
+
+/** The one keeper of the window's keepings. */
+const keeper = new SerialKeeper(keepOnce);
+
+/**
+ * Keeps what stands in Discord for this project's missions, once any keeping running has ended,
+ * `atSetup` for the keeping **Set up Discord** makes, and tells what was refused; resolves once the
+ * keeping ended.
+ */
+export function keepMissionsNow(context: vscode.ExtensionContext, atSetup = false): Promise<void> {
+  return keeper.keep({ context, atSetup });
 }
 
 /**
  * Which of the missions at `gone` the record lists finished, each with its title, its finish's day,
- * and its summary, read with the bundled missions tool from the project root the session's read
- * reads, the newest finish of a path taken; undefined while no root is known or the list does not
- * read, and a mission whose summary does not read, or reads as live again, left out until it does.
+ * and its summary, read with the missions tool at `tool` from the project root `root`, the newest
+ * finish of a path taken; undefined while the list does not read, and a mission whose summary does
+ * not read, or reads as live again, left out until it does.
  */
-async function readFinishedRecords(context: vscode.ExtensionContext, gone: readonly string[]): Promise<FinishedRecord[] | undefined> {
-  const root = sessionRoot();
-  if (root === undefined) {
-    return undefined;
-  }
-  const tool = context.asAbsolutePath('bundled/missions.py');
+async function readFinishedRecords(root: string, tool: string, gone: readonly string[]): Promise<FinishedRecord[] | undefined> {
   const listed = await readFinishedMissions(root, tool);
   if (listed.state !== 'read') {
     return undefined;
@@ -270,75 +192,23 @@ async function readFinishedRecords(context: vscode.ExtensionContext, gone: reado
   return records;
 }
 
-/** The card buttons of each open question of the live mission `read`, by its Short Title, none while `open_questions.xml` does not read. */
-function missionCardButtons(context: vscode.ExtensionContext, read: ReadMission): Map<string, CardButtons> {
-  const buttons = new Map<string, CardButtons>();
-  if (read.documents.questions.state !== 'read') {
-    return buttons;
-  }
-  const actions = cardActions(context, read.mission.path);
-  for (const question of read.documents.questions.questions) {
-    buttons.set(question.id, cardButtons(read.mission.path, question, actions?.get(question.id)));
-  }
-  return buttons;
+/**
+ * Makes a keeping after every re-read the session keeps and every time the running missions are
+ * posted afresh, a run's start or end and a pause requested or withdrawn, for as long as the
+ * extension runs.
+ */
+export function registerMissionKeeping(context: vscode.ExtensionContext): void {
+  context.subscriptions.push(onSessionRead(() => void keepMissionsNow(context)));
+  context.subscriptions.push(onRunningPosted(() => void keepMissionsNow(context)));
 }
 
 /**
- * Keeps the live missions' channels after every re-read the session keeps and every time the
- * running missions are posted afresh, a run's start or end and a pause requested or withdrawn, for
- * as long as the extension runs.
+ * The buttons a click resolves against: **End session** of each reopened task's session open now
+ * (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in `runs.ts`), the one button
+ * the bridge draws, each with the key its `needs-you` message carries.
  */
-export function registerMissionChannels(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(onSessionRead(() => void keepMissionChannelsNow(context)));
-  context.subscriptions.push(onRunningPosted(() => void keepMissionChannelsNow(context)));
-  context.subscriptions.push({
-    dispose: () => {
-      if (renameKeeping !== undefined) {
-        clearTimeout(renameKeeping.timer);
-        renameKeeping = undefined;
-      }
-    },
-  });
-}
-
-/**
- * The buttons the messages the bridge keeps draw from the session's read as it stands, each with
- * the key its `custom_id` carries (`buttonKey` in `discordInteractions.ts`): a click is resolved
- * against this list alone, so each message drawing a button draws it through the function that
- * lists it here, and a key found in none is a stale button. The status messages draw theirs
- * (`statusButtons` in `discordActions.ts`), the question cards theirs (`cardButtons` in
- * `discordCards.ts`), every open question's whether or not its card is posted, and the message of
- * each reopened task's session still open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
- * `runs.ts`, a click writing that task run's end-session request file through `requestEndSession`),
- * and the **Capture principles** of each finished mission's description kept in `finished-missions`
- * (`finishedCaptureButtons` in `discordFinished.ts`), both drawn whatever the read.
- */
-export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
-  const unread = [
-    ...endSessionButtons(endableSessions(), requestEndSession),
-    ...finishedCaptureButtons(storedBridgeState(context.workspaceState)),
-  ];
-  const read = sessionRead();
-  if (read.state !== 'read') {
-    return unread;
-  }
-  return [
-    ...read.missions.flatMap((each) => [
-      ...allButtons(statusButtons(each.mission.path, statusActions(context, each.mission.path))),
-      ...[...missionCardButtons(context, each).values()].flatMap(allCardButtons),
-    ]),
-    ...unread,
-  ];
-}
-
-/**
- * Redraws the message `message` stands on: the messages of the mission it stands in, every
- * mission's where none is found, from the session's read.
- */
-function redrawMessage(context: vscode.ExtensionContext, message: ClickedMessage): void {
-  const state = storedBridgeState(context.workspaceState);
-  keeper.forget(message.channelId === undefined ? undefined : missionOfChannel(state, message.channelId));
-  void keepMissionChannelsNow(context);
+export function drawnButtons(): DrawnButton[] {
+  return endSessionButtons(endableSessions(), requestEndSession);
 }
 
 /**
@@ -353,69 +223,31 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
 
 /**
  * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
- * being connected to Discord as it starts (`connectedNow`), and what reports a chain's start, the
- * lines it passes, and its end, a task run's start, its tasks, the tasks it hands to the person,
- * its pauses, and its end, an Auto-assign run's start and end, the parts `Derive and complete
- * tasks` passes, and each interactive session a run handed `--remote-control` opens, links, and
- * leaves, into its thread, under the bot's token read at each request, after the
- * mission channels were kept for its start; a refusal is told in an error notification.
+ * being connected to Discord as it starts (`connectedNow`), and what holds each report of a run so
+ * handed for its mission's post and its message in `needs-you` (`MissionRuns`), a keeping made each
+ * time what is held changed. A pause is drawn nowhere, so it is not held.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
-  const reports = new RunReports({
-    connection: async () => {
-      let token: string | undefined;
-      try {
-        token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
-      } catch {
-        return undefined;
-      }
-      if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
-        return undefined;
-      }
-      return { rest: restFor(token), workspaceState: context.workspaceState };
-    },
-    keep: () => keepMissionChannelsNow(context),
-    refused: (mission, text, refusal) => void tellReportRefusal(context, mission, text, refusal),
-    progress: (mission) => {
+  const runs = new MissionRuns({
+    done: (mission) => {
       const root = sessionRoot();
-      return root === undefined ? Promise.resolve(undefined) : readProgressLine(root, context.asAbsolutePath('bundled/missions.py'), mission);
+      return root === undefined ? Promise.resolve(undefined) : readDoneText(root, context.asAbsolutePath(MISSIONS_TOOL), mission);
     },
+    changed: () => void keepMissionsNow(context),
   });
+  missionRuns = runs;
   return {
     connected: () => connectedNow(context),
-    started: (run) => void reports.started(run),
-    progressed: (run, progress) => void reports.progressed(run, progress),
-    ended: (run, ending) => void reports.ended(run, ending),
-    taskStarted: (run, task) => void reports.taskStarted(run, task),
-    taskReopened: (run, reopened) => void reports.taskReopened(run, reopened),
-    pauseChanged: (run, requested) => void reports.pauseChanged(run, requested),
-    partStarted: (run, part) => void reports.partStarted(run, part),
-    sessionOpened: (run, session) => void reports.sessionOpened(run, session),
-    sessionLinked: (run, session, id) => void reports.sessionLinked(run, session, id),
-    sessionLeft: (run, session, changed) => void reports.sessionLeft(run, session, changed),
+    started: (run) => void runs.started(run),
+    progressed: (run, progress) => runs.progressed(run, progress),
+    ended: (run, ending) => runs.ended(run, ending),
+    taskStarted: (run, task) => void runs.taskStarted(run, task),
+    taskReopened: (run, reopened) => runs.taskReopened(run, reopened),
+    partStarted: (run, part) => void runs.partStarted(run, part),
+    sessionOpened: (run, session) => runs.sessionOpened(run, session),
+    sessionLinked: (run, session, id) => runs.sessionLinked(run, session, id),
+    sessionLeft: (run, session) => runs.sessionLeft(run, session),
   };
-}
-
-/**
- * Tells a refusal a run's report met for the mission at `mission`: in the notification of its fault
- * where it belongs to one, else, while the mission's channel is still kept, in an error notification
- * naming the mission.
- */
-async function tellReportRefusal(context: vscode.ExtensionContext, mission: string, text: string, refusal: DiscordRefusal | undefined): Promise<void> {
-  if (refusal !== undefined) {
-    let token: string | undefined;
-    try {
-      token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
-    } catch {
-      token = undefined;
-    }
-    if (token !== undefined) {
-      await tellFaults(context, token, [refusal], false);
-    }
-  }
-  if (!faultTexts.has(text) && Object.prototype.hasOwnProperty.call(storedBridgeState(context.workspaceState).missionChannels, mission)) {
-    void vscode.window.showErrorMessage(channelRefusedMessage(mission, text));
-  }
 }
 
 /**
@@ -435,9 +267,9 @@ export async function takeInteraction(context: vscode.ExtensionContext, data: un
   await answerInteraction(data, {
     rest: restFor(token),
     actingUsers: storedBridgeState(context.workspaceState).actingUsers,
-    buttons: () => drawnButtons(context),
-    start: (action) => startPageAction(context, action, discordRefusal),
-    redraw: (message) => redrawMessage(context, message),
+    buttons: drawnButtons,
+    start: (action) => startPageAction(context, action),
+    redraw: () => void keepMissionsNow(context),
   });
 }
 

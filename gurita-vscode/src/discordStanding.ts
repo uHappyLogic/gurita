@@ -72,7 +72,7 @@ export const STATE_TAG_NAMES: Record<MissionState, string> = {
 export type StandingIds = Pick<BridgeIds, 'activeMissionsChannelId' | 'needsYouChannelId' | 'finishedMissionsChannelId' | 'stateTags'>;
 
 /** One standing channel: its kind, where its id is kept, and what its creating request adds. */
-interface Standing {
+export interface Standing {
   name: string;
   type: number;
   field: 'activeMissionsChannelId' | 'needsYouChannelId' | 'finishedMissionsChannelId';
@@ -84,7 +84,7 @@ interface Standing {
   settings: Record<string, unknown>;
 }
 
-/** The standing channels, in the order they are taken or created. */
+/** The standing channels by their names. */
 const STANDING = {
   [ACTIVE_MISSIONS_CHANNEL]: {
     name: ACTIVE_MISSIONS_CHANNEL,
@@ -103,6 +103,9 @@ const STANDING = {
 } as const satisfies Record<string, Standing>;
 
 export type StandingName = keyof typeof STANDING;
+
+/** The standing channels, in the order they are taken or created. */
+export const STANDING_CHANNELS: readonly Standing[] = Object.values<Standing>(STANDING);
 
 /** What a step here came to: its value, or the line of what was refused. */
 export type Answer<T> = { ok: true; value: T } | { ok: false; text: string };
@@ -260,7 +263,7 @@ export async function takeStandingChannels(input: TakeInput): Promise<Answer<Req
   const { rest, held } = input;
   const ids: StandingIds = {};
   let serverChannels: ServerChannel[] | undefined;
-  for (const standing of Object.values<Standing>(STANDING)) {
+  for (const standing of STANDING_CHANNELS) {
     const heldId = held[standing.field];
     let channel: ServerChannel | undefined;
     let byName = heldId === undefined;
