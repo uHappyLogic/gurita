@@ -94,5 +94,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **No interactive session of a chain is a wait.** This holds wherever the session's line stands in the chain. While the session is open, the mission's status message carries its link (the session's name and the session list link, then the direct link once the id is written), edited in silently and edited out when the session is left. Nothing is posted in `needs-you` for it and no one is mentioned, so the inbox holds only recommendations standing, a stopped run, and a task handed to a person.
 
+- **The `needs-you` messages for a stopped run and for a task handed over carry the ended-on line.** Each carries, beneath what waits and where it is settled, one further line with the runner's `ended_on` text, as `Run ended on:` and `Its session ended on:` do today. The line is given whole, cut only where the message would pass Discord's 2,000 characters, since a wait is one message, and left out where the runner reports none, as for an Auto-assign run, a refused run, or a task with no assignment.
+
 ## Out of Scope
 
