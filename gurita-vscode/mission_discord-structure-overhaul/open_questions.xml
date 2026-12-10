@@ -591,5 +591,25 @@
   </open-question>
   <open-question id="Moderated state tags">
     <question>A forum tag can be marked moderated, so that only a member holding Manage Threads may set it. Does the bridge mark the state tags of the `active-missions` forum that way, so that nobody retags a mission by hand, which adds Manage Threads to the permissions its bot is asked for, or does it leave them ordinary tags?</question>
+    <alternative id="Ordinary tags, no guard">
+      The four state tags are made as ordinary tags, never marked moderated, and Manage Threads is not asked for. The bridge sets a mission&apos;s tag when its state changes and does nothing about a tag changed by hand, which stands until the next state change writes over it.
+      <advantage>It needs no permission and no code beyond the tag change itself, and loses little protection: Discord&apos;s Modify Channel documentation already requires Manage Threads to edit a post one does not own, so on the posts the bridge makes, ordinary members cannot change even an ordinary tag, while the trial&apos;s bot changed the tag of its own post in a forum that denied it Manage Threads.</advantage>
+      <drawback>A member who does hold Manage Threads, the server&apos;s owner first of all, can retag a mission, and the forum&apos;s list then shows a wrong state until the mission&apos;s next state change, the status message&apos;s own words staying right. Where the forum could not be made closed to people&apos;s posts, anyone may also start a post of their own carrying a state tag, which then reads like a mission in the list.</drawback>
+    </alternative>
+    <alternative id="Ordinary tags, set back by the bridge">
+      The four state tags are made as ordinary tags, never marked moderated, and Manage Threads is not asked for. The bridge also compares the tag a mission&apos;s post carries with the mission&apos;s state, when it keeps the post or when the Gateway reports the post changed, and sets the state&apos;s tag back where they differ.
+      <advantage>It is a guard that also covers members holding Manage Threads, whom a moderated mark lets through, so a mission&apos;s tag in the list is corrected whoever changed it, and the bot&apos;s permissions do not grow for it.</advantage>
+      <drawback>It adds a read of each post, or a second Gateway dispatch beside the one the bridge consumes today, with its code and tests, for a retag only a few people can make and the next state change corrects anyway. It leaves a person&apos;s own post carrying a state tag untouched where the forum is open to people&apos;s posts.</drawback>
+    </alternative>
+    <alternative id="Moderated tags, no guard beyond the mark">
+      The four state tags are marked moderated in the forum&apos;s creating request, and Manage Threads joins the permissions the authorization link, the setup&apos;s permission step, and the Check ask for. The bridge does nothing about a tag changed by a member who holds that permission.
+      <advantage>Discord itself enforces that a state tag is set by the bot or a moderator alone, including on posts people start themselves where the forum could not be made closed, so a state tag in the list never comes from an ordinary member.</advantage>
+      <drawback>The bot is asked for a permission that lets it lock, archive, and delete anyone&apos;s threads, server-wide under the authorization link, and without it every state change of a tag is refused, so a bot added earlier must be authorized again. On the bridge&apos;s own posts it stops almost nobody, since those who may retag them, the holders of Manage Threads, are the ones the mark lets through. The trial left a moderated tag untried, and the mission makes no live pass.</drawback>
+    </alternative>
+    <alternative id="Moderated tags, set back by the bridge">
+      The four state tags are marked moderated in the forum&apos;s creating request, and Manage Threads joins the permissions the authorization link, the setup&apos;s permission step, and the Check ask for. The bridge also compares the tag a mission&apos;s post carries with the mission&apos;s state, when it keeps the post or when the Gateway reports the post changed, and sets the state&apos;s tag back where they differ.
+      <advantage>It is the only complete guard: ordinary members cannot put a state tag on any post, their own included, and a retag by a member holding Manage Threads is corrected on the missions&apos; posts.</advantage>
+      <drawback>It carries both costs, a broad permission without which every tag change is refused, untried in the trial and unproven without a live pass, and a comparison of each post with its code and tests, for a mark the status message already states in words.</drawback>
+    </alternative>
   </open-question>
 </open-questions>
