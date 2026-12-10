@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Compose The Goal Embed And Requirements Link
-
-The status message's embed holds the mission's goal, cut at the last whole word within 1,100 characters and ended with `(...)` when longer, coloured by the mission's state, with the link `https://github.com/<owner>/<repo>/blob/<local branch>/<mission path>/requirements.md` beneath it, the repository always read from the remote named `origin` and the branch the one checked out, by its local name. Where a local check finds no GitHub `origin` or the mission's `requirements.md` not yet pushed, one line holding the file's repo-relative path as plain text stands in the link's place, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`, until a later re-read finds the file pushed. It is verified by unit tests of the cut, the link's parts, and both fallbacks against temporary git repositories.
-
----
-
 ## Keep One Post Per Live Mission
 
 A keeper holds one post per live mission in `active-missions`, named by the mission's title and never renamed, its first message the status text and the goal embed, made with the silent flag and no mention, edited in place only where it changed, and given an archive time of a week; its tag is set only when the mission's state changes, never in one request with a name, and a post found archived is reopened in the request that changes its tag before its message is edited. A mission gone from the live missions without a finish keeps its post under the not checked out tag and is drawn again with its real state when it returns, and a post gone whole or left without its first message is removed with what is left of it and made anew, the new id replacing the old in the store. The bridge adds nobody to a post and writes nothing beneath its first message; it is verified in the keeper's tests with scripted replies, an archived post and a deleted first message among them.
