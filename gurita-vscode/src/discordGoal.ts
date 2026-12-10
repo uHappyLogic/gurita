@@ -58,12 +58,20 @@ export interface WholeGoal {
  * cut at the last whole word within them and ended with `CUT_MARK`.
  */
 export function cutGoal(goal: string): string {
-  const characters = Array.from(goal.trim());
-  if (characters.length <= GOAL_CAP) {
-    return characters.join('');
+  return cutWords(goal.trim(), GOAL_CAP);
+}
+
+/**
+ * `text` whole up to `cap` characters, a longer one cut at the last whole word within them, a
+ * single word longer than the cap at the cap, and ended with `CUT_MARK` beyond them.
+ */
+export function cutWords(text: string, cap: number): string {
+  const characters = Array.from(text);
+  if (characters.length <= cap) {
+    return text;
   }
-  const within = characters.slice(0, GOAL_CAP).join('');
-  const words = (/\s/.test(characters[GOAL_CAP]) ? within : within.replace(/\S+$/, '')).trimEnd();
+  const within = characters.slice(0, cap).join('');
+  const words = (/\s/.test(characters[cap]) ? within : within.replace(/\S+$/, '')).trimEnd();
   return `${words === '' ? within : words} ${CUT_MARK}`;
 }
 

@@ -106,11 +106,20 @@ export function finishedCaptureButtons(state: BridgeState): ActionButton[] {
     .map(([mission]) => finishedCaptureButton(mission));
 }
 
-/** The description of `record` as messages: its title in bold, its path, the day it was finished, and its summary, continued where it passes one message. */
-export function finishedParts(record: FinishedRecord): string[] {
-  const title = record.title === '-' || record.title.trim() === '' ? record.path : record.title;
+/** The title of `record`, or its path where its finish commit holds none. */
+export function finishedTitle(record: FinishedRecord): string {
+  return record.title === '-' || record.title.trim() === '' ? record.path : record.title;
+}
+
+/** The description of `record`: its title in bold, its path, the day it was finished, and its summary. */
+export function finishedDescription(record: FinishedRecord): string {
   const summary = record.summary.trim() === '' ? NO_SUMMARY : record.summary.trim();
-  return messageParts(`**${escapeMarkdown(title)}**\n${escapeMarkdown(record.path)}\nFinished on ${record.date}.\n\n${summary}`);
+  return `**${escapeMarkdown(finishedTitle(record))}**\n${escapeMarkdown(record.path)}\nFinished on ${record.date}.\n\n${summary}`;
+}
+
+/** The description of `record` as messages, continued where it passes one message. */
+export function finishedParts(record: FinishedRecord): string[] {
+  return messageParts(finishedDescription(record));
 }
 
 /** The day, YYYY-MM-DD in UTC, Discord made what the id `id` names. */

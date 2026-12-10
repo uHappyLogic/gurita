@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep Finished Missions As Forum Posts
-
-When a mission whose post is kept is listed finished and no run of it is going, the bridge makes it one post in `finished-missions`, named by its title, whose first message holds the finished mission's description in one embed, cut at the embed description's 4,096 characters and ended with `(...)` when longer, made silently with no button and nothing written beneath it, and then removes the mission's post from `active-missions`. Only a mission finished while its post was kept is posted, so none finished before the connection appears. It is verified in the keeper's tests with scripted replies, a description past the limit and a refused post among them.
-
----
-
 ## Switch The Bridge To The New Layout
 
 The setup's channel step makes the three standing channels and a setup that passed keeps every live mission's post, the Check's row reports the category with its three standing channels, and every keeping after a re-read or a run's start or end keeps the mission posts, the inbox, and the finished posts through the new keepers, the run reports feeding the run facts and End session on a handed-over task the one click answered. From this task on the old layout's keepers, reports, and buttons are no longer called, which is what puts the drafted shape in place of today's layout. It is verified by the tests exercising the bridge through the extension (`pane.test.ts`, `runs.test.ts`, `settingsWindow.test.ts`, `startupActivation.test.ts`) passing against scripted forum replies, no request sent for a mission channel, a pin, a thread, or a card.

@@ -15,6 +15,7 @@ import {
   missionPost,
   readBridgeState,
   rememberIds,
+  rememberFinishedMissionPost,
   rememberInboxMessage,
   rememberMissionPost,
   removeToken,
@@ -325,6 +326,26 @@ test('the needs-you messages are kept by id in the order they were posted, repla
 
   await forgetInboxMessage(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped]);
+  await disconnect(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
+  context.assertPresentKeysUntouched();
+});
+
+test('the posts of the finished missions are kept in the order they were made, two of one path side by side, and cleared by a disconnect', async () => {
+  const context = new StubContext();
+  const first = { id: ALPHA_CHANNEL, forum: FINISHED, mission: 'mission_alpha/', for: BETA_CHANNEL };
+  const second = { id: BETA_CHANNEL, forum: FINISHED, mission: 'mission_alpha/', for: ALPHA_CHANNEL };
+  await rememberFinishedMissionPost(context.workspaceState, first);
+  await rememberFinishedMissionPost(context.workspaceState, second);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).finishedMissionPosts, [first, second]);
+
+  const before = context.bridge;
+  for (const wrong of [{ id: 'x' }, { forum: 'x' }, { mission: '' }, { for: 'x' }]) {
+    assert.throws(() => rememberFinishedMissionPost(context.workspaceState, { ...first, ...wrong }), DiscordStoreError);
+    assert.strictEqual(readBridgeState({ finishedMissionPosts: [{ ...first, ...wrong }] }).finishedMissionPosts, undefined, 'a stored post not in form is passed over');
+  }
+  assert.deepStrictEqual(context.bridge, before);
+
   await disconnect(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [], missionChannels: {} });
   context.assertPresentKeysUntouched();

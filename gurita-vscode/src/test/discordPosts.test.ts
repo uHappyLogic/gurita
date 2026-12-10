@@ -4,7 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
 import { STATE_COLOURS } from '../discordGoal';
-import { MissionPostKeeper, type PostFace, type PostsInput, keepMissionPosts, postName } from '../discordPosts';
+import { MissionPostKeeper } from '../discordFinishedPosts';
+import { type PostFace, type PostsInput, keepMissionPosts, postName } from '../discordPosts';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { absentStatus } from '../discordStatus';
 import { type MissionState, missionPost, rememberIds, setActingUsers, setServerId, storedBridgeState } from '../discordStore';
@@ -424,7 +425,7 @@ test('the keeper runs one keeping at a time, the calls made meanwhile one keepin
   discord.hold = new Promise((resolve) => {
     release = resolve;
   });
-  const at = (text: string, atSetup = false) => keeper.keep({ rest: discord.rest, workspaceState: state, live: [face(ALPHA, 'idle', text)], atSetup });
+  const at = (text: string, atSetup = false) => keeper.keep({ rest: discord.rest, workspaceState: state, live: [face(ALPHA, 'idle', text)], finishes: { read: () => Promise.resolve([]) }, atSetup });
   const calls = [at('one'), at('two', true), at('three')];
   await new Promise((resolve) => setImmediate(resolve));
   assert.strictEqual(discord.sent.length, 1, 'the second waits for the first');

@@ -35,13 +35,12 @@
 //
 // Every other refusal is answered for its mission, nothing retried: what was refused is not
 // remembered as done, so the next keeping sends it again. Which refusals to tell is the caller's.
-// `MissionPostKeeper` runs one keeping at a time (`discordKeeping.ts`), so no two keepings make a
-// post for one mission.
+// `MissionPostKeeper` in `discordFinishedPosts.ts` runs the finishes and this as one keeping, one at
+// a time, so no two keepings make a post for one mission.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordReply, DiscordRest } from './discordRest';
 import { type WholeGoal, describedEmbed, goalDescription } from './discordGoal';
-import { SerialKeeper } from './discordKeeping';
 import { ACTIVE_MISSIONS_CHANNEL, ARCHIVE_MINUTES, remakeStanding } from './discordStanding';
 import { type MissionStatus, absentStatus } from './discordStatus';
 import { type MissionPost, type MissionState, missionPost, rememberMissionPost, storedBridgeState } from './discordStore';
@@ -66,7 +65,7 @@ export interface PostsInput {
   workspaceState: WorkspaceStorage;
   /** Every live mission's face, in the read's order: a mission kept and not among them is gone. */
   live: readonly PostFace[];
-  /** The gone missions that left by their finish, by path, whose posts are left as they stand. */
+  /** The gone missions that left by their finish, by path, whose posts are left as they stand (`keepFinishedPosts` in `discordFinishedPosts.ts`). */
   finished?: ReadonlySet<string>;
   /** Whether the keeping is the one **Set up Discord** makes, which edits every first message afresh. */
   atSetup?: boolean;
@@ -296,11 +295,4 @@ export async function keepMissionPosts(input: PostsInput): Promise<PostRefusal[]
   await again.run();
   const met = new Set(again.refusals.map((each) => JSON.stringify(each)));
   return [...pass.refusals.filter((each) => !met.has(JSON.stringify(each))), ...again.refusals];
-}
-
-/** Runs `keepMissionPosts` one keeping at a time (`SerialKeeper`). */
-export class MissionPostKeeper extends SerialKeeper<PostsInput, PostRefusal[]> {
-  constructor() {
-    super(keepMissionPosts);
-  }
 }

@@ -38,7 +38,11 @@
 // so a window opened again edits no message and sets no tag that stands as it is, and the messages
 // standing in `needs-you` (`InboxMessage`), one per open wait: each one's id, the id of the channel it
 // stands in, the mission and the wait it is for, and what it last said, so a window opened again
-// posts no wait twice and removes the message of one settled since. A project is connected when its token is
+// posts no wait twice and removes the message of one settled since, and the posts made in the
+// `finished-missions` forum (`FinishedMissionPost`), one per finished mission, in the order they were
+// made: each one's id, the id of the forum it stands in, the mission's path, and the id of the post in
+// `active-missions` it took the place of, so a finish whose removal of that post was refused is
+// posted once. A project is connected when its token is
 // held, its server id is set, and the category's id is remembered (`connected`). A disconnect (`disconnect`) clears those ids from that same entry and
 // nothing else: the token, the slot, and the three settings stay, so a second setup takes them up
 // again. Forgetting a mission's channel forgets its messages' ids, its stages, and its cards with it, and
@@ -186,6 +190,18 @@ export interface InboxMessage {
   content?: string;
 }
 
+/**
+ * The post made in the `finished-missions` forum for a finished mission: its id, the id of the forum
+ * it was made in, the mission's path, and the id of the post in `active-missions` it was made for,
+ * which tells the finish of a mission from an earlier one of the same path.
+ */
+export interface FinishedMissionPost {
+  id: string;
+  forum: string;
+  mission: string;
+  for: string;
+}
+
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -206,6 +222,8 @@ export interface BridgeState extends BridgeIds {
   missionPosts?: Record<string, MissionPost>;
   /** The messages standing in `needs-you`, in the order they were posted, left out while none does. */
   inboxMessages?: InboxMessage[];
+  /** The posts made in the `finished-missions` forum, in the order they were made, left out while none is kept. */
+  finishedMissionPosts?: FinishedMissionPost[];
 }
 
 /** A value a write was handed that is not in the store's form. */
@@ -326,6 +344,12 @@ export function readBridgeState(value: unknown): BridgeState {
       state.inboxMessages = messages;
     }
   }
+  if (Array.isArray(value.finishedMissionPosts)) {
+    const posts = value.finishedMissionPosts.map(readFinishedMissionPost).filter((each): each is FinishedMissionPost => each !== undefined);
+    if (posts.length > 0) {
+      state.finishedMissionPosts = posts;
+    }
+  }
   if (isRecord(value.missionCards)) {
     const cards: Record<string, Record<string, QuestionCard>> = {};
     for (const [mission, kept] of Object.entries(value.missionCards)) {
@@ -405,6 +429,14 @@ function readInboxMessage(value: unknown): InboxMessage | undefined {
     return undefined;
   }
   return { id: value.id, channel: value.channel, mission: value.mission, wait: value.wait, ...(typeof value.content === 'string' ? { content: value.content } : {}) };
+}
+
+/** One post of the `finished-missions` forum a stored value holds, undefined when it is not in form. */
+function readFinishedMissionPost(value: unknown): FinishedMissionPost | undefined {
+  if (!isRecord(value) || !isDiscordId(value.id) || !isDiscordId(value.forum) || typeof value.mission !== 'string' || value.mission === '' || !isDiscordId(value.for)) {
+    return undefined;
+  }
+  return { id: value.id, forum: value.forum, mission: value.mission, for: value.for };
 }
 
 /** One card a stored value holds, undefined when it is not in form. */
@@ -698,6 +730,9 @@ function written(state: BridgeState): Record<string, unknown> {
   if (state.inboxMessages !== undefined && state.inboxMessages.length > 0) {
     value.inboxMessages = state.inboxMessages.map((each) => ({ ...each }));
   }
+  if (state.finishedMissionPosts !== undefined && state.finishedMissionPosts.length > 0) {
+    value.finishedMissionPosts = state.finishedMissionPosts.map((each) => ({ ...each }));
+  }
   return value;
 }
 
@@ -937,6 +972,15 @@ export function forgetInboxMessage(workspaceState: WorkspaceStorage, id: string)
   return updateState(workspaceState, (state) => ({ ...state, inboxMessages: (state.inboxMessages ?? []).filter((each) => each.id !== id) }));
 }
 
+/** Remembers the post `post` made in the `finished-missions` forum, after every other. */
+export function rememberFinishedMissionPost(workspaceState: WorkspaceStorage, post: FinishedMissionPost): Promise<BridgeState> {
+  const read = readFinishedMissionPost(post);
+  if (read === undefined) {
+    throw new DiscordStoreError(`Not a finished mission's post: ${JSON.stringify(post)}.`);
+  }
+  return updateState(workspaceState, (state) => ({ ...state, finishedMissionPosts: [...(state.finishedMissionPosts ?? []), read] }));
+}
+
 /** Forgets the channel remembered for the mission at `mission`, its messages' ids, its stages, and its cards, every other id kept. */
 export function forgetMissionChannel(workspaceState: WorkspaceStorage, mission: string): Promise<BridgeState> {
   return updateState(workspaceState, (state) => {
@@ -1033,6 +1077,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     delete next.finishedPosts;
     delete next.missionPosts;
     delete next.inboxMessages;
+    delete next.finishedMissionPosts;
     for (const field of CHANNEL_FIELDS) {
       delete next[field];
     }
