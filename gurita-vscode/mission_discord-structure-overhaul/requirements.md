@@ -74,5 +74,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The goal in a mission's status message is cut at 1,100 characters.** It is cut at the last whole word within them and ended with `(...)`, so a goal of ordinary length stands whole and only an unusually long one is cut.
 
+- **The requirements link names the checked-out branch on `origin`.** The repository's GitHub address is read from the remote named `origin`, always, and the link names the branch checked out, by its local name: `https://github.com/<owner>/<repo>/blob/<local branch>/<mission path>/requirements.md`. The link's address changes only when another branch is checked out, so no commit edits the status message.
+
 ## Out of Scope
 
