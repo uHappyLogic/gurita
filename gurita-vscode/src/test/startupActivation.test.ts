@@ -114,7 +114,7 @@ interface Stored {
 /** A connected project: its token held, its server id set, and its category's and channels' ids remembered. */
 const CONNECTED: Stored = {
   token: TOKEN,
-  bridge: { tokenSlot: SLOT, serverId: '111', categoryName: 'gurita', actingUsers: ['222'], categoryId: '333', newMissionChannelId: '444', finishedMissionsChannelId: '555' },
+  bridge: { tokenSlot: SLOT, serverId: '111', categoryName: 'gurita', actingUsers: ['222'], categoryId: '333', finishedMissionsChannelId: '555' },
 };
 
 /**
@@ -180,7 +180,7 @@ test('a project not connected starts neither the live read nor a connection at a
     ['no token held', { bridge: { ...CONNECTED.bridge, tokenSlot: undefined } }],
     ['a slot whose token was removed', { bridge: CONNECTED.bridge }],
     ['no server id', { token: TOKEN, bridge: { ...CONNECTED.bridge, serverId: undefined } }],
-    ['never set up, or disconnected: no category id', { token: TOKEN, bridge: { ...CONNECTED.bridge, categoryId: undefined, newMissionChannelId: undefined, finishedMissionsChannelId: undefined } }],
+    ['never set up, or disconnected: no category id', { token: TOKEN, bridge: { ...CONNECTED.bridge, categoryId: undefined, finishedMissionsChannelId: undefined } }],
   ];
   for (const [what, stored] of cases) {
     const seen = await activateWith(stored);

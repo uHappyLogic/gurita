@@ -72,16 +72,15 @@ class FakeDiscord {
   }
 }
 
-/** A server set up as Set up Discord leaves it: the private category and its two channels, synced. */
-function setUpServer(discord: FakeDiscord): { category: ChannelModel; newMission: ChannelModel; finished: ChannelModel } {
+/** A server set up as Set up Discord leaves it: the private category and its standing channel, synced. */
+function setUpServer(discord: FakeDiscord): { category: ChannelModel; finished: ChannelModel } {
   const overwrites = [
     { id: SERVER, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() },
     { id: BOT_ID, type: 1, allow: VIEW_CHANNEL.toString(), deny: '0' },
   ];
   const category = discord.add({ type: 4, name: CATEGORY, parent_id: null, permission_overwrites: overwrites });
-  const newMission = discord.add({ type: 0, name: 'new-mission', parent_id: category.id, permission_overwrites: overwrites });
   const finished = discord.add({ type: 0, name: 'finished-missions', parent_id: category.id, permission_overwrites: overwrites });
-  return { category, newMission, finished };
+  return { category, finished };
 }
 
 function input(discord: FakeDiscord, values: Partial<CheckInput> = {}): CheckInput {
@@ -128,19 +127,19 @@ test('every row passes on a server set up as Set up Discord leaves it, one row p
     "The bot's token reads: it belongs to the application Gurita bridge.",
     `The bot is in the server ${SERVER}.`,
     ...BOT_PERMISSIONS.map(([name]) => `The bot holds ${name}.`),
-    `The category ${CATEGORY} stands, holding new-mission and finished-missions, open to the bot.`,
+    `The category ${CATEGORY} stands, holding finished-missions, open to the bot.`,
     'The Gateway connection is up.',
   ]);
   assert.ok(!rows.some((each) => /remote control/i.test(each.text)), 'no row for Remote Control');
   onlyRead(discord);
 });
 
-test('every row passes with the ids Set up Discord remembered, the channels read by them wherever they were moved and renamed', async () => {
+test('every row passes with the ids Set up Discord remembered, the channel read by its own wherever it was moved and renamed', async () => {
   const discord = new FakeDiscord();
-  const { category, newMission, finished } = setUpServer(discord);
-  newMission.name = 'renamed-in-discord';
+  const { category, finished } = setUpServer(discord);
+  finished.name = 'renamed-in-discord';
   finished.parent_id = null;
-  const rows = await checkDiscord(input(discord, { ids: { categoryId: category.id, newMissionChannelId: newMission.id, finishedMissionsChannelId: finished.id } }));
+  const rows = await checkDiscord(input(discord, { ids: { categoryId: category.id, finishedMissionsChannelId: finished.id } }));
   assert.deepStrictEqual(marks(rows), expected());
   assert.ok(discord.sent.some((each) => each.route === `/channels/${category.id}`), 'the category is read by its id');
   assert.ok(!discord.sent.some((each) => each.route === `/guilds/${SERVER}/channels`), 'and not looked for by its name');
@@ -218,7 +217,7 @@ test("the category's row reports it missing, with a channel missing, or not open
   const empty = new FakeDiscord();
   const missing = await checkDiscord(input(empty));
   assert.deepStrictEqual(marks(missing), expected('category'));
-  assert.strictEqual(row(missing, 'category').text, `No category stands under ${CATEGORY}: Set up Discord creates it with its two channels.`);
+  assert.strictEqual(row(missing, 'category').text, `No category stands under ${CATEGORY}: Set up Discord creates it with finished-missions.`);
   onlyRead(empty);
 
   const partial = new FakeDiscord();
@@ -228,15 +227,6 @@ test("the category's row reports it missing, with a channel missing, or not open
   assert.deepStrictEqual(marks(oneMissing), expected('category'));
   assert.strictEqual(row(oneMissing, 'category').text, `The category ${CATEGORY} stands, but finished-missions is missing from it: Set up Discord creates it.`);
   onlyRead(partial);
-
-  const bare = new FakeDiscord();
-  const parts = setUpServer(bare);
-  bare.channels.delete(parts.newMission.id);
-  bare.channels.delete(parts.finished.id);
-  assert.strictEqual(
-    row(await checkDiscord(input(bare)), 'category').text,
-    `The category ${CATEGORY} stands, but new-mission and finished-missions are missing from it: Set up Discord creates them.`,
-  );
 
   const closed = new FakeDiscord();
   const shut = setUpServer(closed);
@@ -248,10 +238,10 @@ test("the category's row reports it missing, with a channel missing, or not open
 
   const channelShut = new FakeDiscord();
   const synced = setUpServer(channelShut);
-  synced.newMission.permission_overwrites = [{ id: BOT_ROLE, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() }];
+  synced.finished.permission_overwrites = [{ id: BOT_ROLE, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() }];
   const channelClosed = await checkDiscord(input(channelShut));
   assert.deepStrictEqual(marks(channelClosed), expected('category'));
-  assert.strictEqual(row(channelClosed, 'category').text, `The category ${CATEGORY} stands, but new-mission is not open to the bot: allow View Channels to the bot on it in Discord.`);
+  assert.strictEqual(row(channelClosed, 'category').text, `The category ${CATEGORY} stands, but finished-missions is not open to the bot: allow View Channels to the bot on it in Discord.`);
   onlyRead(channelShut);
 });
 
@@ -259,10 +249,10 @@ test("with the ids remembered the category's row reports it deleted, closed to t
   const deleted = new FakeDiscord();
   const gone = setUpServer(deleted);
   deleted.channels.delete(gone.category.id);
-  const ids = { categoryId: gone.category.id, newMissionChannelId: gone.newMission.id, finishedMissionsChannelId: gone.finished.id };
+  const ids = { categoryId: gone.category.id, finishedMissionsChannelId: gone.finished.id };
   const missing = await checkDiscord(input(deleted, { ids }));
   assert.deepStrictEqual(marks(missing), expected('category'));
-  assert.strictEqual(row(missing, 'category').text, `The category ${CATEGORY} is missing: it was deleted in Discord, and Set up Discord creates it afresh with its two channels.`);
+  assert.strictEqual(row(missing, 'category').text, `The category ${CATEGORY} is missing: it was deleted in Discord, and Set up Discord creates it afresh with finished-missions.`);
   onlyRead(deleted);
 
   const hidden = new FakeDiscord();
@@ -276,7 +266,7 @@ test("with the ids remembered the category's row reports it deleted, closed to t
   const shown = await checkDiscord(
     input(renamed, {
       categoryName: 'Another name',
-      ids: { categoryId: standing.category.id, newMissionChannelId: standing.newMission.id, finishedMissionsChannelId: standing.finished.id },
+      ids: { categoryId: standing.category.id, finishedMissionsChannelId: standing.finished.id },
     }),
   );
   assert.deepStrictEqual(marks(shown), expected('category'));

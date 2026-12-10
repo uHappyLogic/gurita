@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Drop The New-Mission Channel
-
-The bridge stops making and keeping `new-mission`: its standing message, its three buttons, and the posted end of a run of no mission go with `discordNewMission.ts` and its tests, the setup and the Check stop making and reporting the channel, the store stops remembering it, and a run of no mission is handed no end file. It is needed because the new layout starts a mission at the machine alone and posts nothing for a run of no mission. It is verified by `npm test` passing with no source file naming the channel, and by the root `CLAUDE.md` rule on what a connected project's runs get no longer naming an end file for no mission.
-
----
-
 ## Serve Forum Posts In The Request Layer
 
 The request layer gains the forum's requests the new layout rests on: starting a post with its first message, flagged silent by `silentBody` when it mentions no one, editing that first message, setting a post's tags, reopening an archived post in the request that changes its tag, and removing a post, each refusal handed back to its caller as today. It is needed because nothing in the bridge yet makes a forum post, sets a tag, or reopens an archived post. It is verified in `discordRest.test.ts` with scripted replies, a post started silently and an archived post's refusal among them.

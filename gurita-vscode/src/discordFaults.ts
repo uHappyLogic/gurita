@@ -2,7 +2,7 @@
 // post or an edit is refused between clicks, the bridge recreates by itself what the refusal shows
 // gone, a message, a thread, a mission's channel, or a standing channel, but never the category
 // (the repairs live where each is kept: `discordMessages.ts`, `discordStages.ts`,
-// `discordCards.ts`, `discordChannels.ts`, `discordNewMission.ts`, `discordFinished.ts`, and
+// `discordCards.ts`, `discordChannels.ts`, `discordFinished.ts`, and
 // `discordRunReports.ts`). What it cannot repair is a fault, of four kinds, each told in one VS Code
 // notification opening the Settings window's Discord section (`discordMissions.ts`):
 //
@@ -21,7 +21,7 @@
 // faults, each with the first refusal met of it. `FaultTeller` says which to tell: a fault not told
 // since a drain that met a success and none of it, every fault again at **Set up Discord**, so a
 // fault standing across re-reads is told once rather than on every one. The refusals sorted into a
-// fault are told by it alone, never again as a refusal of a mission's channel or of `new-mission`.
+// fault are told by it alone, never again as a refusal of a mission's channel.
 
 import type { DiscordRefusal, DiscordRest, RestWatch } from './discordRest';
 

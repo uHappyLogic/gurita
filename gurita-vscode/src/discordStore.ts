@@ -15,9 +15,8 @@
 // beside the six keys the extension keeps there for variant selections, assignment, and task
 // sessions, which this module never reads or writes: the bridge's three settings, the target
 // server's id, the category's name, and the list of Discord user ids that may act, and the ids the
-// bridge remembers once set up, the category's, those of its two standing channels, `new-mission`
-// and `finished-missions`, the id of the message standing in `new-mission` with the id of the
-// channel it was posted into (`NewMissionMessage`), each mission's channel's by the mission path it belongs to, and the
+// bridge remembers once set up, the category's, its standing channel's, `finished-missions`,
+// each mission's channel's by the mission path it belongs to, and the
 // ids of the messages pinned in a mission's channel, its goal's (one per part, in order) and its
 // status message's, by the same path, written only once one is posted, and each mission's stages
 // (`MissionStages`), by the same path: the stage its channel's timeline last announced, the id of
@@ -71,10 +70,9 @@ export interface BridgeStorage {
   workspaceState: WorkspaceStorage;
 }
 
-/** The ids the bridge remembers once the project is set up: the category's, its two standing channels', and each mission's channel's. */
+/** The ids the bridge remembers once the project is set up: the category's, its standing channel's, and each mission's channel's. */
 export interface BridgeIds {
   categoryId?: string;
-  newMissionChannelId?: string;
   finishedMissionsChannelId?: string;
   /** Each mission's channel's id, by the mission path it belongs to. */
   missionChannels: Record<string, string>;
@@ -138,12 +136,6 @@ export interface FinishedPost {
   complete?: true;
 }
 
-/** The message standing in the `new-mission` channel: the id of the channel it was posted into, and its own. */
-export interface NewMissionMessage {
-  channel: string;
-  message: string;
-}
-
 /** What the bridge keeps in `workspaceState`: its three settings, its token's slot, and its ids. */
 export interface BridgeState extends BridgeIds {
   /** The slot the token is kept under in secret storage, once a token was first set. */
@@ -152,8 +144,6 @@ export interface BridgeState extends BridgeIds {
   categoryName?: string;
   /** The Discord user ids that may act, each once, in the order they were given. */
   actingUsers: string[];
-  /** The message standing in `new-mission`, left out while none is kept. */
-  newMissionMessage?: NewMissionMessage;
   /** The ids of each mission's pinned messages, by its path, left out while none is kept. */
   missionMessages?: Record<string, MissionMessages>;
   /** Each mission's stages, by its path, left out while none is kept. */
@@ -212,13 +202,10 @@ export function readBridgeState(value: unknown): BridgeState {
   if (Array.isArray(value.actingUsers)) {
     state.actingUsers = [...new Set(value.actingUsers.filter(isDiscordId))];
   }
-  for (const field of ['categoryId', 'newMissionChannelId', 'finishedMissionsChannelId'] as const) {
+  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
     if (isDiscordId(value[field])) {
       state[field] = value[field];
     }
-  }
-  if (isRecord(value.newMissionMessage) && isDiscordId(value.newMissionMessage.channel) && isDiscordId(value.newMissionMessage.message)) {
-    state.newMissionMessage = { channel: value.newMissionMessage.channel, message: value.newMissionMessage.message };
   }
   if (isRecord(value.missionChannels)) {
     for (const [mission, id] of Object.entries(value.missionChannels)) {
@@ -526,13 +513,10 @@ function written(state: BridgeState): Record<string, unknown> {
     }
   }
   value.actingUsers = [...state.actingUsers];
-  for (const field of ['categoryId', 'newMissionChannelId', 'finishedMissionsChannelId'] as const) {
+  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
     if (state[field] !== undefined) {
       value[field] = state[field];
     }
-  }
-  if (state.newMissionMessage !== undefined) {
-    value.newMissionMessage = { channel: state.newMissionMessage.channel, message: state.newMissionMessage.message };
   }
   const channels: Record<string, string> = {};
   for (const [mission, id] of Object.entries(state.missionChannels)) {
@@ -622,7 +606,7 @@ export function setActingUsers(workspaceState: WorkspaceStorage, userIds: readon
 
 /** The ids `ids` gives, refused whole when one is not a Discord id. */
 function checkedIds(ids: Partial<BridgeIds>): void {
-  for (const field of ['categoryId', 'newMissionChannelId', 'finishedMissionsChannelId'] as const) {
+  for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
     if (ids[field] !== undefined && !isDiscordId(ids[field])) {
       throw new DiscordStoreError(`Not a Discord id for ${field}: ${JSON.stringify(ids[field])}.`);
     }
@@ -642,7 +626,7 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
   checkedIds(ids);
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state, missionChannels: { ...state.missionChannels } };
-    for (const field of ['categoryId', 'newMissionChannelId', 'finishedMissionsChannelId'] as const) {
+    for (const field of ['categoryId', 'finishedMissionsChannelId'] as const) {
       if (ids[field] !== undefined) {
         next[field] = ids[field];
       }
@@ -651,18 +635,6 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
       put(next.missionChannels, mission, id);
     }
     return next;
-  });
-}
-
-/** Remembers the message standing in `new-mission`, replacing the one kept, or forgets it when given undefined. */
-export function rememberNewMissionMessage(workspaceState: WorkspaceStorage, kept: NewMissionMessage | undefined): Promise<BridgeState> {
-  if (kept !== undefined && (!isDiscordId(kept.channel) || !isDiscordId(kept.message))) {
-    throw new DiscordStoreError(`Not a channel and message id: ${JSON.stringify(kept)}.`);
-  }
-  return updateState(workspaceState, (state) => {
-    const next = { ...state };
-    delete next.newMissionMessage;
-    return kept === undefined ? next : { ...next, newMissionMessage: { channel: kept.channel, message: kept.message } };
   });
 }
 
@@ -872,9 +844,7 @@ export function disconnect(workspaceState: WorkspaceStorage): Promise<BridgeStat
     delete next.missionStages;
     delete next.missionCards;
     delete next.finishedPosts;
-    delete next.newMissionMessage;
     delete next.categoryId;
-    delete next.newMissionChannelId;
     delete next.finishedMissionsChannelId;
     return next;
   });

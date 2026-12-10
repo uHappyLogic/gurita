@@ -2070,12 +2070,12 @@ const STEP_NAMES = [
   'Read the application the token belongs to',
   'Check the bot is in the server, holding its permissions',
   'Take or create the category',
-  'Create new-mission and finished-missions where missing',
+  'Create finished-missions where missing',
   'Remember the ids',
   'Open the Gateway connection',
 ];
 
-test('Set up Discord creates the category and its two channels, remembers their ids, connects, and shows every check passing with the category; Disconnect forgets the ids and closes the connection, deleting nothing, and a second setup finds them again', async () => {
+test('Set up Discord creates the category and its standing channel, remembers their ids, connects, and shows every check passing with the category; Disconnect forgets the ids and closes the connection, deleting nothing, and a second setup finds them again', async () => {
   clearDiscord();
   gatewaySockets.length = 0;
   gatewayAnswer = 'ready';
@@ -2093,14 +2093,13 @@ test('Set up Discord creates the category and its two channels, remembers their 
     const creations = () => discord.writes.filter(([method, route]) => method === 'POST' && route === `/guilds/${SERVER_ID}/channels`);
     assert.deepStrictEqual(creations().map(([method, , body]) => [method, body.name, body.type]), [
       ['POST', 'Gurita missions', 4],
-      ['POST', 'new-mission', 0],
       ['POST', 'finished-missions', 0],
       ['POST', 'alpha', 0],
     ]);
     const kept = workspaceStore.get('gurita.discordBridge') as Record<string, any>;
     const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
     assert.strictEqual(kept.categoryId, category.id);
-    assert.ok(kept.newMissionChannelId !== undefined && kept.finishedMissionsChannelId !== undefined);
+    assert.ok(kept.finishedMissionsChannelId !== undefined);
     const alphaChannel = [...discord.channels.values()].find((each) => each.name === 'alpha') as Record<string, unknown>;
     assert.deepStrictEqual(
       [alphaChannel.parent_id, alphaChannel.topic, alphaChannel.permission_overwrites],
@@ -2151,7 +2150,7 @@ test('Set up Discord creates the category and its two channels, remembers their 
     assert.deepStrictEqual(disconnected.setup, { remembered: false });
     const forgotten = workspaceStore.get('gurita.discordBridge') as Record<string, unknown>;
     assert.strictEqual(forgotten.categoryId, undefined);
-    assert.strictEqual(forgotten.newMissionChannelId, undefined);
+    assert.strictEqual(forgotten.finishedMissionsChannelId, undefined);
     assert.strictEqual(forgotten.serverId, SERVER_ID, 'the settings are kept');
     assert.strictEqual(gatewaySockets[0].closedWith, 1000, 'the connection is closed, the bot going offline');
     assert.deepStrictEqual(discord.writes, [], 'nothing in Discord is deleted');
@@ -2161,7 +2160,7 @@ test('Set up Discord creates the category and its two channels, remembers their 
     assert.deepStrictEqual(
       creations().map(([method, , body]) => [method, body.name, body.type]),
       [['POST', 'alpha', 0]],
-      "the second setup finds the category and its standing channels by name, while the mission's channel, known by its id alone, is made afresh",
+      "the second setup finds the category and its standing channel by name, while the mission's channel, known by its id alone, is made afresh",
     );
     assert.strictEqual((workspaceStore.get('gurita.discordBridge') as Record<string, string>).categoryId, category.id);
     assert.strictEqual(gatewaySockets.length, 2, 'and connects again');
@@ -2270,7 +2269,7 @@ test('the Discord check runs on Check again and after Set up Discord and Disconn
     const before = await discordCheckSettled(window, from);
     assert.strictEqual((postedOf(window, 'discordCheck', from)[0].check as { state: string }).state, 'running', 'the check is posted while it runs');
     assert.deepStrictEqual(checkMarks(before), facts('category', 'connection'));
-    assert.strictEqual(before.rows.find((row: { fact: string }) => row.fact === 'category').text, 'No category stands under Gurita missions: Set up Discord creates it with its two channels.');
+    assert.strictEqual(before.rows.find((row: { fact: string }) => row.fact === 'category').text, 'No category stands under Gurita missions: Set up Discord creates it with finished-missions.');
     assert.deepStrictEqual(discord.writes, [], 'the check creates nothing');
 
     from = window.posted.length;
@@ -2305,60 +2304,10 @@ test('the Discord check runs on Check again and after Set up Discord and Disconn
 // What a refused request shows gone between clicks, made again by the bridge, and the faults it
 // cannot repair, each told in one error notification opening the Settings window's Discord section.
 
-/** A run of no mission that finished, as the runner's end file tells it. */
-const DEFINED: import('../runs').NoMissionRun = { recipe: 'define-mission-goal', variant: 'default', end: { outcome: 'finished' } as never };
-
 /** The error notifications shown beyond the first `from`. */
 function errorsFrom(from: number): string[] {
   return notifications.filter((each) => each.kind === 'error').slice(from).map((each) => each.message);
 }
-
-test('a new-mission channel deleted in Discord is made again in the category with its overwrites when a run end is posted into it, the end posted there and the standing message drawn into it at the next keeping, nothing told', async () => {
-  clearDiscord();
-  gatewaySockets.length = 0;
-  gatewayAnswer = 'ready';
-  const discordMissions = require('../discordMissions') as typeof import('../discordMissions');
-  try {
-    const window = discordWindow();
-    await storeTokenForTest();
-    workspaceStore.set('gurita.discordBridge', { ...(workspaceStore.get('gurita.discordBridge') as object), serverId: SERVER_ID, categoryName: 'Gurita missions' });
-    const discord = standInDiscord();
-    await setUpClicked(window);
-    const gone = (workspaceStore.get('gurita.discordBridge') as Record<string, any>).newMissionChannelId as string;
-    discord.channels.delete(gone);
-    discord.messages.delete(gone);
-    discord.writes.length = 0;
-    const errors = notifications.filter((each) => each.kind === 'error').length;
-
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
-    const remade = (workspaceStore.get('gurita.discordBridge') as Record<string, any>).newMissionChannelId as string;
-    assert.notStrictEqual(remade, gone, 'a new channel is kept');
-    const [category] = [...discord.channels.values()].filter((each) => each.type === 4);
-    const made = discord.channels.get(remade) as Record<string, unknown>;
-    assert.deepStrictEqual(
-      [made.name, made.type, made.parent_id, made.permission_overwrites],
-      ['new-mission', 0, category.id, category.permission_overwrites],
-      "made again in the category under its name, with the category's overwrites",
-    );
-    assert.deepStrictEqual(
-      (discord.messages.get(remade) ?? []).map((each) => each.content),
-      ['**Define mission** (default) finished.'],
-      "the run's end is posted into it",
-    );
-    assert.strictEqual(discord.writes.filter(([method, , body]) => method === 'POST' && body?.type === 4).length, 0, 'the category is not made');
-
-    await discordMissions.keepMissionChannelsNow(context as never);
-    const standing = (workspaceStore.get('gurita.discordBridge') as Record<string, any>).newMissionMessage;
-    assert.strictEqual(standing.channel, remade, 'the standing message is kept in the channel made again');
-    assert.ok(discord.pins.has(standing.message), 'posted and pinned there');
-    assert.match((discord.messages.get(remade) ?? []).at(-1)?.content ?? '', /^\*\*Start a mission\.\*\*/);
-    assert.deepStrictEqual(errorsFrom(errors), [], 'nothing is told');
-  } finally {
-    sendSettings({ type: 'disconnectDiscord' });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    clearDiscord();
-  }
-});
 
 test('a withdrawn permission, a bot removed from the server, and a deleted category each raise exactly one error notification naming the fault, whose action opens the Settings window at its Discord section', async () => {
   clearDiscord();
@@ -2374,6 +2323,8 @@ test('a withdrawn permission, a bot removed from the server, and a deleted categ
     await setUpClicked(window);
     const standIn = discordHandler;
     const ids = () => workspaceStore.get('gurita.discordBridge') as Record<string, any>;
+    /** Forgets the messages kept of the mission, so the next keeping posts them. */
+    const forgetMessages = () => workspaceStore.set('gurita.discordBridge', { ...ids(), missionMessages: {} });
     const missing = { status: 403, body: { message: 'Missing Permissions', code: 50013 } };
 
     // A withdrawn permission: every write into a channel refused 403 while the server reads.
@@ -2382,14 +2333,14 @@ test('a withdrawn permission, a bot removed from the server, and a deleted categ
     errorAnswers.push(OPEN_DISCORD_SETTINGS);
     const posted = window.posted.length;
     const reveals = window.reveals;
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
+    forgetMessages();
+    await discordMissions.keepMissionChannelsNow(context as never);
     await discordMissions.keepMissionChannelsNow(context as never);
     const permission = errorsFrom(errors);
     assert.strictEqual(permission.length, 1, 'one notification however many requests it refused');
     assert.strictEqual(
       permission[0],
-      `${FAULT_WORDS.permission} Discord refused to post the end of a run into the new-mission channel: 403 Missing Permissions (50013). ${FAULT_HELP}`,
+      `${FAULT_WORDS.permission} Discord refused to post the goal of the mission ${ALPHA}: 403 Missing Permissions (50013). ${FAULT_HELP}`,
     );
     assert.deepStrictEqual(errorItems.at(-1), [OPEN_DISCORD_SETTINGS], 'it carries the action opening the Discord section');
     await until(() => postedOf(window, 'openSection', posted).length > 0, 'the window is opened at its Discord section');
@@ -2406,22 +2357,22 @@ test('a withdrawn permission, a bot removed from the server, and a deleted categ
     discordHandler = (method, route, body) => (route.startsWith('/channels/') || route.startsWith('/guilds/') ? access : standIn?.(method, route, body));
     errors = notifications.filter((each) => each.kind === 'error').length;
     await discordMissions.keepMissionChannelsNow(context as never, true);
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
+    await discordMissions.keepMissionChannelsNow(context as never);
     const removed = errorsFrom(errors);
     assert.strictEqual(removed.length, 1, 'one notification');
     assert.ok(removed[0].startsWith(`${FAULT_WORDS.removed} Discord refused to `), removed[0]);
     assert.ok(removed[0].endsWith(FAULT_HELP));
 
-    // A deleted category: the new-mission channel is found gone and is to be made again, but the
+    // A deleted category: the mission's channel is found gone and is to be made again, but the
     // category it would stand in is gone too, and is never made by itself.
     discordHandler = standIn;
     const category = ids().categoryId as string;
     discord.channels.delete(category);
-    discord.channels.delete(ids().newMissionChannelId);
+    discord.channels.delete(ids().missionChannels[ALPHA]);
     discord.writes.length = 0;
     errors = notifications.filter((each) => each.kind === 'error').length;
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
-    await discordMissions.reportNoMissionEnd(context as never, DEFINED);
+    await discordMissions.keepMissionChannelsNow(context as never);
+    await discordMissions.keepMissionChannelsNow(context as never);
     const deleted = errorsFrom(errors);
     assert.deepStrictEqual(
       deleted,

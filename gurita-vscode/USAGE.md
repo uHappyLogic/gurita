@@ -588,13 +588,10 @@ mission over before the one it follows is released, so the page shows the action
 click until the task run's own end file stands. A run whose terminal is closed before its file
 stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
 could not be made, which is started without the option; its report then calls it stopped. A run that belongs to no live mission,
-**New mission**, **Define mission**, and **Bootstrap the workflow** among them, ends when its
-terminal closes. Only on a project connected to Discord as it starts (see Discord under The
-Settings window) is such a run handed an end file, whichever surface it was started from, and the
-moment that file stands its end is posted into the project's `new-mission` channel; the extension
-itself still ends the run at its terminal's close, exactly as it ends one handed none. On such a
-project a run of a mission is also handed a progress file beside its end file, which Discord alone
-reads (see The progress file under The runner); the page draws the run's end exactly as above.
+**New mission**, **Define mission**, and **Bootstrap the workflow** among them, is handed no end file and
+ends when its terminal closes. On a project connected to Discord as the run starts (see Discord
+under The Settings window) a run of a mission is also handed a progress file beside its end file,
+which Discord alone reads (see The progress file under The runner); the page draws the run's end exactly as above.
 
 **The run-end notification.** So you need not watch the page while a run goes, the moment a run's
 end file stands VS Code shows one information notification saying how it ended, with one button,
@@ -1944,12 +1941,12 @@ stops at the first that fails, naming it:
    and the server's administrators able to see it. Once an id is held the category is known by it:
    it is renamed in place where you changed the configured name since, and created afresh where it
    was deleted in Discord.
-4. **Create new-mission and finished-missions where missing**, in the category. A channel whose id
+4. **Create finished-missions where missing**, in the category. A channel whose id
    is held stands wherever it was moved and whatever it was renamed to, and is created again only
    where it was deleted; while no id is held, one standing in the category under its name is taken.
-   Each channel is created with the category's permission overwrites, read afresh from the category
+   The channel is created with the category's permission overwrites, read afresh from the category
    and passed unchanged, so it stays synced with the category.
-5. **Remember the ids** of the category and its two channels, kept for the open workspace.
+5. **Remember the ids** of the category and its channel, kept for the open workspace.
 6. **Open the Gateway connection** under the bot's token, the bot showing online while it stands.
    The step fails where Discord refuses the token or the bot's access, or where the connection is
    not up within 30 seconds, in which case it goes on retrying by itself.
@@ -2188,21 +2185,18 @@ actions:
   where it offers more than one and stale once another is selected; and **Auto-assign**, all three
   drawn at every step.
 
-A button whose run needs a typed value, an answer, an issue, a goal, a question, a discussion note,
-or a scope, opens a Discord modal asking for the same values the page's click asks for, in the same
+A button whose run needs a typed value, an answer, an issue, a question, or a discussion note,
+opens a Discord modal asking for the same values the page's click asks for, in the same
 order, each under a short label with the page's own prompt beneath it: **New task** asks for the
-issue, **Ask in mission context** for the question, a card's **Answer** for the answer, its
-**Discuss** for the optional note, and in `new-mission` **New mission** for the goal and **Define
-mission** for the goal and then the scope. The click itself starts nothing. The modal's
+issue, **Ask in mission context** for the question, a card's **Answer** for the answer, and
+its **Discuss** for the optional note. The click itself starts nothing. The modal's
 **Submit** is the input panel's **Run**: the submission is checked as a click is, its user against
 **Who may act** and its button against those drawn now, so a modal left open while the mission moved
 on is stale, and then starts the action, a required value holding nothing but blanks refused in the
 page's words, such as `No issue description was typed, so nothing was started.` The discussion note
 alone may be left empty, as on the page. Dismissing the modal sends the bot nothing, so nothing
 starts. What was typed reaches the run exactly as typed, through the terminal's environment as for
-any run. The answer, the issue, and the goal take a paragraph input and the question, the note, and
-the scope a one-line one; the goal's input takes at most Discord's 4,000 characters and its label
-says that a longer goal is defined at the machine, in the editor's Goal panel.
+any run. The answer and the issue take a paragraph input, the question and the note a one-line one.
 
 Every button is drawn clickable, and a click is refused wherever a click on the page is refused, for
 the same reason and in the same words: a run of the mission already going, Auto-assign with no
@@ -2354,8 +2348,8 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
   read.
 
 An interactive line on Antigravity or Codex, and a task reopened on either, opens no session here: a
-task's reply says its session waits at the machine. A run of no mission, started from `new-mission`
-or at the machine, is handed no session name and posts no session.
+task's reply says its session waits at the machine. A run of no mission is
+handed no session name and posts nothing.
 
 **A run that stops.** A run of a mission that stops at its end file, its terminal left open, leaves
 the mission waiting on you until that terminal is closed, as its row's waiting icon shows. Whoever
@@ -2371,43 +2365,11 @@ nothing is posted while **Who may act** names no one.
 in four messages: the two posted as the mission comes to wait on you, when its recommendations come
 to stand and when a run stops, the reply handing a stopped task to you, and the message of a chain's
 closing interactive session, with its link. Every other message it posts, in a mission's channel,
-its threads, `new-mission`, or `finished-missions`, is posted silently, with Discord's `@silent` flag, so it shows in
+its threads, or `finished-missions`, is posted silently, with Discord's `@silent` flag, so it shows in
 the timeline but sends no push or desktop notification, and an edit notifies no one. Clicks are
 answered as replies seen only by whoever clicked.
 
 A project not connected starts every run exactly as it would without Discord.
-
-The `new-mission` channel holds what belongs to no mission. While the project is connected, one
-message of the extension's stands there, posted and pinned at the first **Set up Discord** or
-re-read that finds none, and edited in place on every re-read, whenever a variant is picked for
-one of the side-bar view's controls or the Settings window is edited, only where what it shows
-changed:
-
-- **What it says.** A line saying that a mission is started here, and, while the project is not
-  bootstrapped, a second line saying so and why: neither `CLAUDE.md` nor `AGENTS.md` at the project
-  root holds the `## Mission Workflow` section.
-- **Its buttons** are the controls the side-bar view draws above the mission rows, in its order:
-  **Bootstrap the workflow** only while that offer stands, then **New mission** and **Define
-  mission**. Each runs the variant you picked for it in the side-bar view, naming it in parentheses
-  where its recipe offers more than one, and once another is picked, or the bootstrap offer is gone,
-  the button is stale and the message is redrawn. **New mission** and **Define mission** open the
-  goal's modal, Define mission's asking for the scope too; **Bootstrap the workflow** starts at
-  once. A click starts what a click on the side-bar row starts, through the same start, and is
-  refused where that click would be, such as for a control with no variant to run.
-- **A run's end.** A run of no mission started while the project is connected, from this channel
-  or at the machine alike, has its end posted here as one message, the moment the runner's end
-  file stands: the control it was started as and its variant, then `finished.`, or `stopped.` with,
-  for a chain that stopped, the line it stopped on of all its lines and that line's skill, such as
-  `**Define mission** (default) stopped at line 1 of 1 (define-mission-goal).` A run whose terminal
-  is closed before the file stands posts nothing. At the machine nothing changes: the run ends for
-  the extension when its terminal closes, and a project not connected starts it with no end file.
-
-Nothing posted in `new-mission` mentions anyone, and each post is silent. Where Discord refuses to keep the message, an
-error notification names the channel and Discord's refusal, once until the refusal changes and
-afresh at a **Set up Discord**, which also edits and pins the message afresh; a refused post of a
-run's end is told the same way each time. The message deleted in Discord is posted and pinned anew
-at the next re-read, and the channel deleted in Discord is made again (see What Discord answers is
-gone below). A **Disconnect** forgets the message with the channel's id.
 
 The `finished-missions` channel holds the missions finished since the project was connected. A
 finished mission keeps no channel: its description is posted here and its channel is removed.
@@ -2448,8 +2410,8 @@ below).
 names was deleted in Discord (a 404), the extension makes it again by itself, with no notification
 and no click, and draws into it what it held, the category alone excepted:
 
-- **A message.** A mission's goal or status message, an open question card, the `new-mission`
-  message, or a run's or a task's or a session's report, deleted in Discord, is posted anew in its
+- **A message.** A mission's goal or status message, an open question card,
+  or a run's or a task's or a session's report, deleted in Discord, is posted anew in its
   place with what it is to show, pinned again where it was pinned, and edited under its new id from
   then on.
 - **A thread.** A stage's thread deleted in Discord, found when a card, a round's line, a mention,
@@ -2464,7 +2426,7 @@ and no click, and draws into it what it held, the category alone excepted:
   the category's permission overwrites read afresh, and its goal and status message posted anew, and
   the stage line and thread of a run going; a mission no longer live has its deleted channel forgotten, and gets a new one
   when it returns.
-- **A standing channel.** `new-mission` or `finished-missions` deleted in Discord is made again in
+- **The standing channel.** `finished-missions` deleted in Discord is made again in
   the category with the category's overwrites, and what was being posted is posted into it.
 
 The category is never made again by itself. What the extension cannot repair is a fault, of four
@@ -2478,8 +2440,8 @@ whose **Open Discord settings** opens this window at its Discord section, where 
   the server, a permission withdrawn from its role or an overwrite closing a channel to it. The
   check names which permission is lacking.
 - **The category was deleted**: a channel was to be made, for a new mission or as a repair, and
-  Discord answers that the category is gone. **Set up Discord** makes it afresh with its two
-  standing channels.
+  Discord answers that the category is gone. **Set up Discord** makes it afresh with its
+  standing channel.
 - **A repair was refused**: Discord refuses a repair for another cause, such as a server error.
 
 Each fault is told once, however many requests it refuses, and again only after a re-read that
@@ -2500,11 +2462,11 @@ row in the error colour saying what to do. The rows, in order:
   Files, Pin Messages, and Manage Channels, summed from `@everyone` and the bot's roles in the
   server, Administrator holding every one; a lacking one says to grant it to the bot's role or to
   add the bot again through the link.
-- **The category and its two standing channels stand and are open to the bot.** They are looked
+- **The category and its standing channel stand and are open to the bot.** They are looked
   for as **Set up Discord** looks for them, by the ids it remembered or, while none are, by the
-  category's name, and the bot must hold View Channels on each, the category's and the channels'
+  category's name, and the bot must hold View Channels on each, the category's and the channel's
   permission overwrites laid over its server permissions. The row only reports: that the category
-  stands, holding `new-mission` and `finished-missions`, or what is missing, which **Set up
+  stands, holding `finished-missions`, or what is missing, which **Set up
   Discord** beside it creates, a category renamed since, which it renames, or a category or
   channel closed to the bot, which you open to it in Discord.
 - **The Gateway connection is up**; failed while none is open, which **Set up Discord** opens,
@@ -3361,10 +3323,8 @@ Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the op
 terminal to close; the extension hands it to every run it starts for a mission, shows the run
 ended the moment the file stands (see When a run ends above), and reads the file's fields into the
 status area's report (see The last run's report above). A run it starts for no mission, from
-**New mission**, **Define mission**, or **Bootstrap the workflow**, is handed it only while the
-project is connected to Discord as the run starts, and then serves Discord alone: the file's fields
-are posted into the `new-mission` channel, and the run still ends for the extension when its
-terminal closes. On every end of the run, finished or stopped, the runner writes FILE once its
+**New mission**, **Define mission**, or **Bootstrap the workflow**, is handed none and ends for the
+extension when its terminal closes. On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
 it writes on that end. A run refused before anything runs, such as a task run handed a blank model,

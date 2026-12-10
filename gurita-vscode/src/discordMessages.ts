@@ -260,8 +260,7 @@ async function postPinned(rest: DiscordRest, channelId: string, body: Record<str
  * Keeps one message drawn as `body`: posts and pins it where no id is kept, and otherwise edits it
  * in place, posting and pinning it anew through the repair view where Discord answers it is gone,
  * and at a setup pinning it afresh. Answers with the id kept for it afterwards, whether it now shows
- * `body`, and `gone` where a post found the channel itself gone (404). The `new-mission` channel's
- * standing message (`discordNewMission.ts`) is kept through it too.
+ * `body`, and `gone` where a post found the channel itself gone (404).
  */
 export async function keepMessage(
   rest: DiscordRest,

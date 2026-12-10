@@ -2755,7 +2755,7 @@ test('once every step passed the Connection row names the category and each step
     'Read the application the token belongs to',
     'Check the bot is in the server, holding its permissions',
     'Take or create the category',
-    'Create new-mission and finished-missions where missing',
+    'Create finished-missions where missing',
     'Remember the ids',
     'Open the Gateway connection',
   ];
@@ -2825,7 +2825,7 @@ test('the Discord check is drawn beside Set up Discord as the harness check is: 
     { fact: 'server', passed: true, text: 'The bot is in the server 1300000000000000004.' },
     { fact: 'permission', permission: 'View Channels', passed: true, text: 'The bot holds View Channels.' },
     { fact: 'permission', permission: 'Pin Messages', passed: false, text: "The bot lacks Pin Messages in the server: grant it to the bot's role, or add the bot again through Add the bot to a server." },
-    { fact: 'category', passed: false, text: 'No category stands under Gurita missions: Set up Discord creates it with its two channels.' },
+    { fact: 'category', passed: false, text: 'No category stands under Gurita missions: Set up Discord creates it with finished-missions.' },
     { fact: 'connection', passed: true, text: 'The Gateway connection is up.' },
   ];
   page.send({ type: 'discordCheck', check: { state: 'checked', rows } });

@@ -48,16 +48,6 @@
 // mission found by the channel or thread the message stands in, every mission's where none is, and
 // keeping them again.
 //
-// The `new-mission` channel's standing message (`discordNewMission.ts`) is kept beside the mission
-// channels, at every keeping above and after every change to a variant remembered once per project
-// or edit in the Settings window (`onStartingSelection` in `pane.ts`), drawn from what the side-bar
-// view's controls run, read afresh (`readStartingOffers`), and from whether the project root the
-// session's read reads holds the workflow section; its buttons are among those a click resolves
-// against, and a stale one on it redraws it. A run of no mission is handed an end file only while
-// this project is connected as it starts (`noMissionRunEnds`, handed to `registerRuns` by
-// `extension.ts`), and its end is posted into that channel the moment the file stands, a refusal
-// told in an error notification.
-//
 // A run of a mission is handed a progress file only while this project is connected as it starts
 // (`missionRunReports`, handed to `registerRuns` by `extension.ts`), read without waiting from the
 // bridge standing open, which only a connected project's activation or setup opens and Disconnect
@@ -82,35 +72,29 @@
 // end-session request file, so the runner ends the session and goes on as when it is left.
 
 import * as vscode from 'vscode';
-import { bootstrapOffered } from './bootstrapOffer';
 import { allButtons, discordRefusal, leftOutLine, statusButtons, statusComponents } from './discordActions';
 import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type CardButtons, allCardButtons, cardButtons } from './discordCards';
 import { MissionChannelKeeper } from './discordChannels';
 import { type FinishedRecord, finishedCaptureButtons } from './discordFinished';
-import { type ActionButton, ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
+import { ClickedMessage, DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { type ReadMission, missionFace } from './discordMessages';
-import { NewMissionKeeper, newMissionBody, newMissionButtons, postNoMissionEnd } from './discordNewMission';
 import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, faultMessage, faultsOf } from './discordFaults';
 import { DiscordRefusal, DiscordRest } from './discordRest';
 import { RunReports, endSessionButtons, readProgressLine } from './discordRunReports';
 import { restFor } from './discordSettings';
-import { connected, isConnected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
+import { connected, missionOfChannel, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
 import {
   cardActions,
   onRunningPosted,
   onSessionRead,
-  onStartingSelection,
-  readStartingOffers,
   sessionRead,
   sessionRoot,
   startPageAction,
   statusActions,
 } from './pane';
 import {
-  type NoMissionEnd,
-  type NoMissionRun,
   type RunReporting,
   endableSessions,
   lastRunReports,
@@ -145,9 +129,6 @@ function keepAt(context: vscode.ExtensionContext, at: number): void {
   }, Math.max(0, at - Date.now()) + 1000);
   renameKeeping = { at, timer };
 }
-
-/** The one keeper of the `new-mission` channel's standing message. */
-const newMissionKeeper = new NewMissionKeeper();
 
 /** The watch the request layer of every keeping of the window's channels is handed. */
 const keepingWatch = new FaultWatch();
@@ -187,22 +168,6 @@ async function tellFaults(context: vscode.ExtensionContext, token: string, refus
   for (const fault of faultTeller.take(sorted.faults, landed, atSetup)) {
     tellFault(context, fault);
   }
-}
-
-/** The notification telling that the `new-mission` channel's message, or a run's end posted there, could not be kept, with Discord's refusal. */
-export function newMissionRefusedMessage(text: string): string {
-  return `Gurita could not keep the Discord channel new-mission. ${text}`;
-}
-
-/** Whether the project root the session's read reads, else none, is not bootstrapped, so the bootstrap offer stands. */
-function bootstrapStands(): boolean {
-  const root = sessionRoot();
-  return root !== undefined && bootstrapOffered(root);
-}
-
-/** The buttons of the `new-mission` channel's standing message, drawn from what the side-bar view's controls run now. */
-export function newMissionButtonsNow(context: vscode.ExtensionContext): ActionButton[] {
-  return newMissionButtons(readStartingOffers(context), bootstrapStands());
 }
 
 /** The notification telling that the channel of the mission at `mission`, or a message pinned in it, could not be kept, with Discord's refusal. */
@@ -265,21 +230,11 @@ export async function keepMissionChannelsNow(context: vscode.ExtensionContext, a
     },
     atSetup,
   );
-  const buttons = newMissionButtonsNow(context);
-  const told = await newMissionKeeper.keep(
-    { rest, workspaceState: context.workspaceState, body: newMissionBody(buttons, bootstrapStands()) },
-    atSetup,
-  );
   const drained = keepingWatch.drain();
   await tellFaults(context, token, drained.refused, drained.landed, atSetup);
   for (const refusal of refused) {
     if (!faultTexts.has(refusal.text)) {
       void vscode.window.showErrorMessage(channelRefusedMessage(refusal.mission, refusal.text));
-    }
-  }
-  for (const text of told) {
-    if (!faultTexts.has(text)) {
-      void vscode.window.showErrorMessage(newMissionRefusedMessage(text));
     }
   }
 }
@@ -336,7 +291,6 @@ function missionCardButtons(context: vscode.ExtensionContext, read: ReadMission)
 export function registerMissionChannels(context: vscode.ExtensionContext): void {
   context.subscriptions.push(onSessionRead(() => void keepMissionChannelsNow(context)));
   context.subscriptions.push(onRunningPosted(() => void keepMissionChannelsNow(context)));
-  context.subscriptions.push(onStartingSelection(() => void keepMissionChannelsNow(context)));
   context.subscriptions.push({
     dispose: () => {
       if (renameKeeping !== undefined) {
@@ -353,80 +307,38 @@ export function registerMissionChannels(context: vscode.ExtensionContext): void 
  * against this list alone, so each message drawing a button draws it through the function that
  * lists it here, and a key found in none is a stale button. The status messages draw theirs
  * (`statusButtons` in `discordActions.ts`), the question cards theirs (`cardButtons` in
- * `discordCards.ts`), every open question's whether or not its card is posted, and the
- * `new-mission` channel's message its own (`newMissionButtons` in `discordNewMission.ts`), drawn
- * whether or not the read has settled, and the message of each reopened task's session still
- * open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
+ * `discordCards.ts`), every open question's whether or not its card is posted, and the message of
+ * each reopened task's session still open its **End session** (`endSessionButtons` in `discordRunReports.ts`, over `endableSessions` in
  * `runs.ts`, a click writing that task run's end-session request file through `requestEndSession`),
  * and the **Capture principles** of each finished mission's description kept in `finished-missions`
  * (`finishedCaptureButtons` in `discordFinished.ts`), both drawn whatever the read.
  */
 export function drawnButtons(context: vscode.ExtensionContext): DrawnButton[] {
-  const starting = [
-    ...newMissionButtonsNow(context),
+  const unread = [
     ...endSessionButtons(endableSessions(), requestEndSession),
     ...finishedCaptureButtons(storedBridgeState(context.workspaceState)),
   ];
   const read = sessionRead();
   if (read.state !== 'read') {
-    return starting;
+    return unread;
   }
   return [
     ...read.missions.flatMap((each) => [
       ...allButtons(statusButtons(each.mission.path, statusActions(context, each.mission.path))),
       ...[...missionCardButtons(context, each).values()].flatMap(allCardButtons),
     ]),
-    ...starting,
+    ...unread,
   ];
 }
 
 /**
- * Redraws the message `message` stands on: the `new-mission` channel's standing message where it
- * stands in that channel, and otherwise the messages of the mission it stands in, every mission's
- * where none is found, from the session's read.
+ * Redraws the message `message` stands on: the messages of the mission it stands in, every
+ * mission's where none is found, from the session's read.
  */
 function redrawMessage(context: vscode.ExtensionContext, message: ClickedMessage): void {
   const state = storedBridgeState(context.workspaceState);
-  if (message.channelId !== undefined && message.channelId === state.newMissionChannelId) {
-    newMissionKeeper.forget();
-  } else {
-    keeper.forget(message.channelId === undefined ? undefined : missionOfChannel(state, message.channelId));
-  }
+  keeper.forget(message.channelId === undefined ? undefined : missionOfChannel(state, message.channelId));
   void keepMissionChannelsNow(context);
-}
-
-/**
- * Posts the end of the run of no mission `run` into the `new-mission` channel, under the bot's
- * token held for the project, while it is connected; a refusal is told in an error notification.
- */
-export async function reportNoMissionEnd(context: vscode.ExtensionContext, run: NoMissionRun): Promise<void> {
-  let token: string | undefined;
-  try {
-    token = await storedToken({ secrets: context.secrets, workspaceState: context.workspaceState });
-  } catch {
-    return;
-  }
-  if (token === undefined || !connected(token, storedBridgeState(context.workspaceState))) {
-    return;
-  }
-  const watch = new FaultWatch();
-  const refusal = await postNoMissionEnd(new DiscordRest({ token, watch }), context.workspaceState, run);
-  await tellFaults(context, token, watch.drain().refused, false);
-  if (refusal !== undefined && !faultTexts.has(refusal)) {
-    void vscode.window.showErrorMessage(newMissionRefusedMessage(refusal));
-  }
-}
-
-/**
- * What decides, for `registerRuns`, whether a run of no mission is handed an end file, this project
- * being connected to Discord as it starts, read from its token and its values, a store that cannot
- * be read counting as not connected, and what posts its end (`reportNoMissionEnd`).
- */
-export function noMissionRunEnds(context: vscode.ExtensionContext): NoMissionEnd {
-  return {
-    connected: () => isConnected({ secrets: context.secrets, workspaceState: context.workspaceState }).catch(() => false),
-    ended: (run) => void reportNoMissionEnd(context, run),
-  };
 }
 
 /**

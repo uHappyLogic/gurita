@@ -191,17 +191,6 @@ const history: {
   commitReads: { root: string; since: string }[];
 } = { head: undefined, heads: [], answered: undefined, reads: [], commitReads: [] };
 /**
- * What the stubbed `noMissionEnd` listener answers and was told: whether the project is connected to
- * Discord, a check that throws when `fails` holds, how many checks were made, and each end of a run
- * of no mission told to it.
- */
-const discord: { connected: boolean; fails: boolean; checks: number; ended: import('../runs').NoMissionRun[] } = {
-  connected: false,
-  fails: false,
-  checks: 0,
-  ended: [],
-};
-/**
  * What the stubbed `report` listener answers and is told: whether the project is connected to
  * Discord, a check that throws when `fails` holds, and each report, or, when `to` is set, the
  * listener every report is handed on to instead.
@@ -238,13 +227,6 @@ runs.registerRuns(context, {
       reporting.to === undefined ? void reporting.told.push(`session linked ${run.recipe} ${session.name} ${id}`) : reporting.to.sessionLinked?.(run, session, id),
     sessionLeft: (run, session, changed) =>
       reporting.to === undefined ? void reporting.told.push(`session left ${run.recipe} ${session.name}`) : reporting.to.sessionLeft?.(run, session, changed),
-  },
-  noMissionEnd: {
-    connected: () => {
-      discord.checks += 1;
-      return discord.fails ? Promise.reject(new Error('secret storage unreadable')) : Promise.resolve(discord.connected);
-    },
-    ended: (run) => void discord.ended.push(run),
   },
   started: () => events.push(`started ${runs.runningMissions().join(',')}`),
   ended: () => events.push(`ended ${runs.runningMissions().join(',')}`),
@@ -1320,96 +1302,29 @@ test('Derive and complete tasks notifies once, at the task run that ends it, or 
   }
 });
 
-/** Writes the end file the runner was handed for `terminal` as the runner does, whole and at once. */
-function writeEnd(terminal: StubTerminal, end: Record<string, unknown>): void {
-  assert.ok(terminal.endFile !== undefined);
-  fs.writeFileSync(terminal.endFile, JSON.stringify(end));
-}
-
-test("a run of no mission started through startAction is handed an end file only while the project is connected to Discord as it starts, the rest of its arguments as they stand, and a check that fails counts as not connected", async () => {
+test('a run of no mission started through startAction is handed no end file and no progress file, on a project connected to Discord as on any other, and ends at its terminal\'s close', async () => {
   const lines = ['claude -p "/gurita:define-mission-goal <goal> --scope <scope>"'];
+  const start = async (): Promise<StubTerminal> => {
+    assert.strictEqual(await runs.startAction(context, '/project', undefined, 'define-mission-goal', lines, { goal: 'A goal', scope: '.' }, () => void (closedTold += 1), 'default'), true);
+    return created[created.length - 1];
+  };
+  let closedTold = 0;
   try {
-    discord.connected = false;
-    discord.checks = 0;
-    assert.strictEqual(await runs.startAction(context, '/project', undefined, 'define-mission-goal', lines, { goal: 'A goal', scope: '.' }, undefined, 'default'), true);
-    const unconnected = created[created.length - 1];
-    assert.strictEqual(unconnected.endFile, undefined, 'an unconnected project starts it with no end file');
-    assert.strictEqual(discord.checks, 1, 'the connection is checked as the run starts');
-
-    discord.connected = true;
-    assert.strictEqual(await runs.startAction(context, '/project', undefined, 'define-mission-goal', lines, { goal: 'A goal', scope: '.' }, undefined, 'default'), true);
-    const connected = created[created.length - 1];
-    assert.ok(connected.endFile !== undefined, 'a connected project hands it one, directly after the command');
-    assert.deepStrictEqual(connected.args, unconnected.args, 'every other argument as an unconnected run has it');
-    assert.deepStrictEqual(connected.env, unconnected.env);
-
-    discord.fails = true;
-    await runs.startAction(context, '/project', undefined, 'define-mission-goal', lines, { goal: 'A goal', scope: '.' });
-    const failing = created[created.length - 1];
-    assert.strictEqual(failing.endFile, undefined, 'a check that fails hands none');
-    discord.fails = false;
-
-    discord.checks = 0;
-    await runs.startAction(context, '/project', 'mission_mu/', 'review', ['echo review'], { path: 'mission_mu/' });
-    const missionRun = created[created.length - 1];
-    assert.strictEqual(discord.checks, 0, 'a run of a mission asks nothing');
-    assert.ok(missionRun.endFile !== undefined, 'and is handed its end file as always');
-    runs.startChain(context, '/project', undefined, 'define-mission-goal', ['echo define'], { goal: 'A goal', scope: '.' });
-    const direct = created[created.length - 1];
-    assert.strictEqual(direct.endFile, undefined, 'a run of no mission started with no listener to tell is handed none');
-    for (const terminal of [unconnected, connected, failing, missionRun, direct]) {
-      close(terminal);
+    const unconnected = await start();
+    reporting.connected = true;
+    reporting.told.length = 0;
+    const connected = await start();
+    for (const terminal of [unconnected, connected]) {
+      assert.deepStrictEqual([terminal.endFile, terminal.progressFile], [undefined, undefined]);
     }
-    assert.strictEqual(fs.existsSync(path.dirname(connected.endFile)), false, "the end file's directory is taken away at the close");
+    assert.deepStrictEqual(connected.args, unconnected.args, 'a connected project starts it with the same arguments');
+    assert.strictEqual(closedTold, 0);
+    close(unconnected);
+    close(connected);
+    assert.strictEqual(closedTold, 2, 'each ends at its close');
+    assert.deepStrictEqual(reporting.told, [], 'and nothing of it is reported');
   } finally {
-    discord.connected = false;
-    discord.fails = false;
-  }
-});
-
-test("the moment a connected run of no mission's end file stands its end is told, with its action and variant, while the extension still ends the run at its terminal's close, as for a run handed none", async () => {
-  settings[runs.AUTO_CLOSE_SETTING] = false;
-  try {
-    discord.connected = true;
-    discord.ended.length = 0;
-    events.length = 0;
-    let closedTold = 0;
-    await runs.startAction(context, '/project', undefined, 'define-mission-goal', ['echo define'], { goal: 'A goal', scope: '.' }, () => void (closedTold += 1), 'Opus deep');
-    const terminal = created[created.length - 1];
-    await pollsPass();
-    assert.deepStrictEqual(discord.ended, [], 'nothing is told while no end file stands');
-
-    writeEnd(terminal, { outcome: 'stopped', line: 1, total: 1, skill: 'define-mission-goal' });
-    await until(() => discord.ended.length === 1, 'the end is told the moment the file stands');
-    assert.deepStrictEqual(discord.ended, [{ recipe: 'define-mission-goal', variant: 'Opus deep', end: { outcome: 'stopped', line: 1, total: 1, skill: 'define-mission-goal' } }]);
-    await until(() => !fs.existsSync(path.dirname(terminal.endFile as string)), "the end file's directory is taken away once read");
-    await pollsPass();
-    assert.deepStrictEqual(events, ['started '], 'no `ended` is told at the file');
-    assert.strictEqual(closedTold, 0, "and the starter's close is not called");
-    assert.deepStrictEqual(runs.waitingMissions(), []);
-
-    close(terminal);
-    assert.deepStrictEqual(events, ['started ', 'ended '], "the run ends for the extension at its terminal's close");
-    assert.strictEqual(closedTold, 1);
-    assert.strictEqual(discord.ended.length, 1, 'the end is told once');
-
-    // A run whose terminal closed before its end file stood tells nothing.
-    await runs.startAction(context, '/project', undefined, 'discuss-mission-goal', ['echo discuss'], { goal: 'A goal' }, undefined, 'default');
-    const killed = created[created.length - 1];
-    close(killed);
-    await pollsPass();
-    assert.strictEqual(discord.ended.length, 1, 'a run closed with no end file standing tells nothing');
-
-    // One that finished and closed by itself before the next look is told at its close.
-    await runs.startAction(context, '/project', undefined, 'init-mission-base-workflow', ['echo bootstrap'], {}, undefined, 'default');
-    const quick = created[created.length - 1];
-    writeEnd(quick, { outcome: 'finished', line: null, total: null, skill: null });
-    close(quick);
-    await until(() => discord.ended.length === 2, 'told at the close');
-    assert.deepStrictEqual(discord.ended[1], { recipe: 'init-mission-base-workflow', variant: 'default', end: { outcome: 'finished' } });
-  } finally {
-    discord.connected = false;
-    delete settings[runs.AUTO_CLOSE_SETTING];
+    reporting.connected = false;
   }
 });
 

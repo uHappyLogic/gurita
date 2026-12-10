@@ -157,7 +157,7 @@
 //
 // Beside Set up Discord stands the section's check (`discordCheck.ts`), one row per fact the bridge
 // rests on, each passed or failed: the token reads, the bot is in the server, it holds each
-// permission the link asks for, the category and its two standing channels stand open to the bot,
+// permission the link asks for, the category and its standing channel stand open to the bot,
 // and the connection is up. It sends GET requests alone and reads the Gateway client's state, so
 // it takes and creates nothing in Discord. Like the harness check it is kept for the session: it
 // first runs on the window's first ready message, then afresh on its Check again, at the end of
@@ -1804,7 +1804,6 @@ async function runDiscordCheck(context: vscode.ExtensionContext, force = false):
       categoryName: state.categoryName ?? folderCategoryName(await startingRoot()),
       ids: {
         ...(state.categoryId === undefined ? {} : { categoryId: state.categoryId }),
-        ...(state.newMissionChannelId === undefined ? {} : { newMissionChannelId: state.newMissionChannelId }),
         ...(state.finishedMissionsChannelId === undefined ? {} : { finishedMissionsChannelId: state.finishedMissionsChannelId }),
       },
       rest: restFor(token ?? ''),

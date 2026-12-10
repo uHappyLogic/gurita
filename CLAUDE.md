@@ -76,7 +76,7 @@ The VS Code extension, published as `BusyMinds.gurita-vscode`: a TypeScript proj
 - **`media/demo.gif` is a capture, not derived output.** `scripts/capture_demo.js` makes it, not reproducibly byte for byte, so unlike the two icons nothing compares it with its maker's output. Reason: a capture records a live session. Retired forms: none recorded.
 - **The VSIX carries no library.** `package.json` holds `devDependencies` only, the bridge using the editor's global `WebSocket` and `fetch`, and `engines.vscode` and `@types/vscode` stay at the oldest VS Code whose Node has that `WebSocket` (1.107.0). Reason: the build is `tsc` alone and `.vscodeignore` drops `node_modules/`. Retired forms: a WebSocket or Discord library.
 - **Tests fake Discord and Remote Control in process.** The bridge's script its socket and requests under mock timers, the runner's put a `claude` on `PATH`; none opens a connection. Reason: CI runs offline. Retired forms: a fake Discord server; a live pass.
-- **A project not connected runs as before the bridge.** Only a connected project's runs get `--progress-file`, `--remote-control`, or, for no mission, an end file; no stored line holds `--remote-control`, the page reads neither report, and the bridge keeps nothing in the tree. Reason: the bridge is optional. Retired forms: a variant carrying `--remote-control`.
+- **A project not connected runs as before the bridge.** Only a connected project's runs get `--progress-file` or `--remote-control`; no stored line holds `--remote-control`, the page reads neither report, and the bridge keeps nothing in the tree. Reason: the bridge is optional. Retired forms: a variant carrying `--remote-control`.
 
 #### Commands
 

@@ -62,13 +62,8 @@
 // without the option), and a run belonging to no mission. At that close the extension re-reads the
 // live missions again; a Define mission run's starter is told of that close first, so the re-read
 // can open the window of the mission the run defined. A run belonging to no mission, one a
-// mission-starting row or the bootstrap offer starts through `startAction`, is handed `--end-file`
-// only when the `noMissionEnd` listener tells, as the run starts, that the project is connected to
-// Discord, whichever surface the click came from; the moment its file stands, looked for as a
-// mission run's is, the listener is told how it ended (`readRunEnd`), so the bridge reports that end,
-// and nothing else: no mission is released, no `ended` is told, and the extension's own handling of
-// the run stays on its terminal's close, exactly as for a run handed none. A project not connected,
-// or no such listener, starts it as it always has, with no end file.
+// mission-starting row or the bootstrap offer starts through `startAction`, is handed no
+// `--end-file`, on a project connected to Discord as on any other.
 // A run of a mission is handed `--progress-file` beside its end file, naming `progress` in the end
 // signal's directory, only when the `report` listener tells, as the run starts, that the project is
 // connected to Discord, a chain, a task run, and an Auto-assign run alike; a project not connected,
@@ -517,11 +512,6 @@ export interface RunListeners {
   /** What a run's end notification reads and opens (`notifyEnd`). Left out, no run's end is notified. */
   notice?: RunEndNotice;
   /**
-   * Whether a run of no mission is handed an end file, and whom its end is told to (`startAction`).
-   * Left out, no run of no mission is handed one.
-   */
-  noMissionEnd?: NoMissionEnd;
-  /**
    * Whether a mission's run is handed a progress file, and whom a chain's start, the lines it
    * passes, and its end are told to (`launch`). Left out, no run is handed one and none is reported.
    */
@@ -674,21 +664,6 @@ export interface RunReporting {
    * undefined where they cannot be read.
    */
   sessionLeft?: (run: ReportedRun, session: ReportedSession, changed: Promise<string[] | undefined>) => void;
-}
-
-/** A run of no mission as its end is told: the action it was started as, the variant it ran, and how it ended, as its end file says. */
-export interface NoMissionRun {
-  recipe: string;
-  variant?: string;
-  end: RunEnd;
-}
-
-/** What decides whether a run of no mission is handed an end file, and what is told its end. */
-export interface NoMissionEnd {
-  /** Whether the project is connected to Discord as the run starts; a run is handed an end file only while it settles true. */
-  connected: () => Promise<boolean>;
-  /** Called once, the moment the end file of a run of no mission handed one stands, before the file is taken away. */
-  ended: (run: NoMissionRun) => void;
 }
 
 /** What a mission run's end notification reads of the mission windows and opens. */
@@ -1037,8 +1012,6 @@ export function bringRunTerminal(mission: string): boolean {
  * starts at `root`, the project root, or where the terminal starts by default when undefined.
  * `closed`, when given, is called once the run's terminal closes, ahead of the `ended` listener.
  * `variant`, when given, is the name of the variant the click ran, noted beside the run's terminal.
- * `ended`, when given for a run of no mission, hands the runner `--end-file` and is called with how
- * the run ended the moment that file stands (`launch`).
  * Returns whether a run started, its terminal created.
  */
 export function startChain(
@@ -1050,9 +1023,8 @@ export function startChain(
   values: Readonly<Record<string, string>>,
   closed?: () => void,
   variant?: string,
-  ended?: (end: RunEnd) => void,
 ): boolean {
-  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant, ended, true);
+  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant, true);
   if (terminal !== undefined && closed !== undefined) {
     closers.set(terminal, closed);
   }
@@ -1061,8 +1033,7 @@ export function startChain(
 
 /**
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
- * `finishedFile` when given, noted with the variant named `variant` when given, a run of no mission
- * handed an end file whose standing is told to `ended` when given, a mission's chain told to the
+ * `finishedFile` when given, noted with the variant named `variant` when given, a mission's chain told to the
  * `report` listener when `reported` holds, with the Short Title `values` carry, as the one run of
  * `Derive and complete tasks` when it is `chained`, and returns its terminal, or undefined when a
  * run for `mission` is running and nothing started.
@@ -1076,7 +1047,6 @@ function launchChain(
   values: Readonly<Record<string, string>>,
   finishedFile?: string,
   variant?: string,
-  ended?: (end: RunEnd) => void,
   reported: boolean | 'chained' = false,
 ): vscode.Terminal | undefined {
   if (mission !== undefined && refuseWhileRunning(mission)) {
@@ -1088,7 +1058,6 @@ function launchChain(
   return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
-    ...(mission === undefined && ended !== undefined ? { ended } : {}),
     ...(reported === 'chained'
       ? { report: { chained: true, lines: filled } }
       : reported
@@ -1126,7 +1095,7 @@ export function startChainThen(
     return false;
   }
   const finished = finishedSignal(CHAIN_SIGNAL_PREFIX);
-  const terminal = launchChain(context, root, mission, recipe, lines, values, finished.file, variant, undefined, 'chained');
+  const terminal = launchChain(context, root, mission, recipe, lines, values, finished.file, variant, 'chained');
   if (terminal === undefined) {
     finished.remove();
     return false;
@@ -1174,10 +1143,7 @@ export function desktopPromptTooLong(recipe: string, length: number): string {
  * error notification carrying the cause the opener reported, and at once for a chain, whose later
  * send is shown the same way. A run it starts is noted with the variant named `variant` when given.
  * The promise tells whether a run started, its terminal created, so `closed` will be called at its
- * close: never for a one-line variant sent to Claude Desktop. A run of no mission, `mission`
- * undefined, is handed an end file only when the `noMissionEnd` listener settles that the project is
- * connected to Discord as it starts, asked before anything starts, and that listener is told the
- * run's end, with `recipe` and `variant`, the moment the file stands.
+ * close: never for a one-line variant sent to Claude Desktop.
  */
 export async function startAction(
   context: vscode.ExtensionContext,
@@ -1189,10 +1155,9 @@ export async function startAction(
   closed?: () => void,
   variant?: string,
 ): Promise<boolean> {
-  const ended = mission === undefined ? await noMissionEnded(recipe, variant) : undefined;
   const line = desktopLine(lines);
   if (line === undefined) {
-    return startChain(context, root, mission, recipe, lines, values, closed, variant, ended);
+    return startChain(context, root, mission, recipe, lines, values, closed, variant);
   }
   if (mission !== undefined && refuseWhileRunning(mission)) {
     return false;
@@ -1202,7 +1167,7 @@ export async function startAction(
   const fallback = desktopFallbackLine(line);
   if (tooLongForDesktop(prompt) && fallback !== undefined) {
     void vscode.window.showInformationMessage(desktopPromptTooLong(recipe, prompt.length));
-    return startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant, ended);
+    return startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant);
   }
   const send = async (): Promise<void> => {
     const cause = await openDesktopLink(desktopLink(prompt, root));
@@ -1221,7 +1186,7 @@ export async function startAction(
     void vscode.window.showErrorMessage(desktopSendFailed(recipe, error instanceof Error ? error.message : String(error)));
     return false;
   }
-  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant, ended, true);
+  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant, true);
   if (terminal === undefined) {
     finished.remove();
     return false;
@@ -1242,29 +1207,6 @@ export async function startAction(
     },
   );
   return true;
-}
-
-/**
- * What a run of no mission started as the action `recipe`, on the variant named `variant`, tells its
- * end to: the `noMissionEnd` listener's `ended`, when that listener settles that the project is
- * connected to Discord now, and undefined otherwise, a check that fails counting as not connected,
- * so the run is handed no end file.
- */
-async function noMissionEnded(recipe: string, variant: string | undefined): Promise<((end: RunEnd) => void) | undefined> {
-  const told = listeners?.noMissionEnd;
-  if (told === undefined) {
-    return undefined;
-  }
-  let connected: boolean;
-  try {
-    connected = await told.connected();
-  } catch {
-    connected = false;
-  }
-  if (!connected) {
-    return undefined;
-  }
-  return (end) => told.ended({ recipe, ...(variant === undefined ? {} : { variant }), end });
 }
 
 /**
@@ -1508,10 +1450,7 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * cannot be made starts the run without the option, its end then being its terminal's close.
  * A run of a mission `about.headless` says holds a headless line is noted to notify its end
  * (`notifying`) when the `notice` listener reads a live mission at its path. A run of no mission is
- * handed an end file only when `about.ended` is given: the moment it stands, `about.ended` is called
- * with how the run ended and the signal's directory is taken away, nothing else of the run changing,
- * its end for the extension still its terminal's close; a directory that cannot be made starts it
- * without the option.
+ * handed no end file, its end being its terminal's close.
  */
 function launch(
   root: string | undefined,
@@ -1524,7 +1463,6 @@ function launch(
     variant?: string;
     follows?: vscode.Terminal;
     headless?: boolean;
-    ended?: (end: RunEnd) => void;
     report?: { question?: string; tasks?: (title: string) => ReportedAssignment | undefined; assign?: true; chained?: true; lines?: readonly string[] };
   } = {},
 ): vscode.Terminal {
@@ -1546,14 +1484,8 @@ function launch(
     } catch {
       end = undefined;
     }
-  } else if (about.ended !== undefined) {
-    try {
-      end = endSignal();
-    } catch {
-      end = undefined;
-    }
   }
-  const reporting = mission === undefined || end === undefined ? undefined : connectedReporting();
+  const reporting = end === undefined ? undefined : connectedReporting();
   const followedNote = about.follows === undefined ? undefined : notes.get(about.follows);
   const remote: RemoteSession | undefined =
     reporting !== undefined && end !== undefined && mission !== undefined && REMOTE_COMMANDS.includes(args[1])
@@ -1616,21 +1548,7 @@ function launch(
             },
     );
   }
-  if (end !== undefined && mission === undefined) {
-    const signal = end;
-    const told = about.ended;
-    watchFile(
-      terminal,
-      () => signal.ended(),
-      (ended) => {
-        const ending = ended ? readRunEnd(signal.file) : undefined;
-        signal.remove();
-        if (ending !== undefined) {
-          told?.(ending);
-        }
-      },
-    );
-  } else if (end !== undefined) {
+  if (end !== undefined) {
     const signal = end;
     watchFile(
       terminal,

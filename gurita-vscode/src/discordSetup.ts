@@ -16,13 +16,13 @@
 //    place, `PATCH`, where the configured name changed since, created afresh where Discord answers
 //    that it is gone (404), and looked for by its name, as with none held, where the id names no
 //    category of the server set.
-// 4. Create `new-mission` and `finished-missions` in the category where missing: a channel whose id
+// 4. Create the standing channel `finished-missions` in the category where missing: one whose id
 //    is held is read by it and stands wherever it was moved and whatever it was renamed to, missing
-//    only where Discord answers that it is gone; one whose id is not held, or every one when the
+//    only where Discord answers that it is gone; one whose id is not held, or any when the
 //    category was created afresh, is looked for among the category's text channels by its name
 //    and created when none stands. Each creating request passes the category's permission
 //    overwrites verbatim, as they stand at that moment, read afresh from the category by its id.
-// 5. Remember the category's and the two channels' ids for the project, which makes it connected.
+// 5. Remember the category's and the standing channel's ids for the project, which makes it connected.
 // 6. Open the Gateway connection, handed in as `connect`, and wait for it to come up; a connection
 //    refused, or not up within the wait, fails the step.
 //
@@ -41,10 +41,10 @@ import { DiscordRest } from './discordRest';
 import { BOT_PERMISSIONS } from './discordSettings';
 import { rememberIds, storedBridgeState } from './discordStore';
 
-/** The standing channels' names, as the bridge gives them. */
-export const NEW_MISSION_CHANNEL = 'new-mission';
+/** The standing channels' names, as the bridge gives them, in the order the setup makes them. */
 export const FINISHED_MISSIONS_CHANNEL = 'finished-missions';
-export type StandingChannel = typeof NEW_MISSION_CHANNEL | typeof FINISHED_MISSIONS_CHANNEL;
+export const STANDING_CHANNELS = [FINISHED_MISSIONS_CHANNEL] as const;
+export type StandingChannel = (typeof STANDING_CHANNELS)[number];
 
 /** Discord's channel types the setup reads and creates. */
 export const TEXT_CHANNEL = 0;
@@ -66,7 +66,7 @@ export const SETUP_STEP_NAMES: Record<SetupStep, string> = {
   application: 'Read the application the token belongs to',
   server: 'Check the bot is in the server, holding its permissions',
   category: 'Take or create the category',
-  channels: 'Create new-mission and finished-missions where missing',
+  channels: 'Create finished-missions where missing',
   remember: 'Remember the ids',
   connection: 'Open the Gateway connection',
 };
@@ -264,13 +264,12 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     const categoryId = category.id;
     passed.push('category');
 
-    // 4. The two standing channels, where missing.
-    const standing: Record<typeof NEW_MISSION_CHANNEL | typeof FINISHED_MISSIONS_CHANNEL, string | undefined> = {
-      [NEW_MISSION_CHANNEL]: idsApply ? stored.newMissionChannelId : undefined,
+    // 4. The standing channels, where missing.
+    const standing: Record<StandingChannel, string | undefined> = {
       [FINISHED_MISSIONS_CHANNEL]: idsApply ? stored.finishedMissionsChannelId : undefined,
     };
     const ids: Record<string, string> = {};
-    for (const channelName of [NEW_MISSION_CHANNEL, FINISHED_MISSIONS_CHANNEL] as const) {
+    for (const channelName of STANDING_CHANNELS) {
       const heldId = standing[channelName];
       if (heldId !== undefined) {
         const reply = await rest.read(`/channels/${heldId}`, `read the ${channelName} channel`);
@@ -315,7 +314,6 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     try {
       await rememberIds(input.workspaceState, {
         categoryId,
-        newMissionChannelId: ids[NEW_MISSION_CHANNEL],
         finishedMissionsChannelId: ids[FINISHED_MISSIONS_CHANNEL],
       });
     } catch (error) {
@@ -375,6 +373,6 @@ export async function remakeStandingChannel(
   if (made === undefined) {
     return { ok: false, text: `Discord gave no channel for the ${channelName} channel it created.` };
   }
-  await rememberIds(workspaceState, channelName === NEW_MISSION_CHANNEL ? { newMissionChannelId: made.id } : { finishedMissionsChannelId: made.id });
+  await rememberIds(workspaceState, { finishedMissionsChannelId: made.id });
   return { ok: true, id: made.id };
 }

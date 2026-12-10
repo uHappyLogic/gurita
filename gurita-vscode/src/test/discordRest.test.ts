@@ -139,9 +139,9 @@ test('a message posted into a channel or a thread mentioning no user is posted s
 });
 
 test('a success comes back with its status and parsed data, a 204 with none', async () => {
-  const { rest } = scripted([{ status: 201, body: { id: '99', name: 'new-mission' } }, { status: 204 }]);
-  const created = await rest.post('/guilds/1/channels', { name: 'new-mission' }, 'create new-mission');
-  assert.deepStrictEqual(created, { ok: true, status: 201, data: { id: '99', name: 'new-mission' } });
+  const { rest } = scripted([{ status: 201, body: { id: '99', name: 'finished-missions' } }, { status: 204 }]);
+  const created = await rest.post('/guilds/1/channels', { name: 'finished-missions' }, 'create finished-missions');
+  assert.deepStrictEqual(created, { ok: true, status: 201, data: { id: '99', name: 'finished-missions' } });
   const pinned = await rest.pin('10', '20', 'pin the goal');
   assert.deepStrictEqual(pinned, { ok: true, status: 204, data: undefined });
 });
