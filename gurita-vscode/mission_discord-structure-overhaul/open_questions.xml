@@ -42,6 +42,26 @@
   </open-question>
   <open-question id="Silent bridge writes">
     <question>The bridge posts every message that mentions no one with Discord&apos;s silent flag. In the new layout, do all of its own writes in the `active-missions` forum stay silent, the making of a mission&apos;s post, every edit of its first message, and every change of its state tag, so that only a message in the `needs-you` inbox notifies anyone, or is any of them meant to notify?</question>
+    <alternative id="Everything silent">
+      Every write of the bridge&apos;s in `active-missions` is silent: a post is made with Discord&apos;s silent flag and no mention, and its first message is then edited and its tag changed without notifying anyone. This holds for every making of a post, whether for a new mission, a setup, a rebuild, or a repair.
+      <advantage>A notification from the bridge keeps one meaning, that a mission waits on someone, and today&apos;s rule that a message mentioning no one is silent carries over with no exception to explain, document, or test.</advantage>
+      <drawback>Nobody is told that a new mission exists; a teammate learns of it only by looking at the forum&apos;s list. It also takes a change to keep the rule: `silentBody` in `discordRest.ts` sets the flag only on requests to a channel&apos;s `/messages` route, while a forum post is made through `/threads` with its message nested, so without that change posts would go out unflagged.</drawback>
+    </alternative>
+    <alternative id="New missions notify by each person&apos;s settings">
+      The post made for a mission that newly appears among the live missions is made without the silent flag and without a mention, so Discord notifies whoever&apos;s own settings for the forum ask for it. A post made by a setup, a rebuild, or a repair carries the flag, and every edit of a first message and every tag change stays silent.
+      <advantage>Whoever wants to hear of a new mission can, by their own Discord settings, while nobody is mentioned, the one making that is news is the only one that notifies, and remaking a whole forum sends nothing.</advantage>
+      <drawback>The bridge must know why it makes each post and pass that on to the request layer, which today sets the flag itself so that no caller can leave it out. Who is notified then differs from person to person, and the bridge cannot tell or show it.</drawback>
+    </alternative>
+    <alternative id="Every new post notifies by each person&apos;s settings">
+      Every post the bridge makes in `active-missions` is made without the silent flag and without a mention, whatever made it: a new mission, a setup, a rebuild, or a repair. Discord notifies whoever&apos;s own settings for the forum ask for it, and every edit of a first message and every tag change stays silent.
+      <advantage>The choice of being told is left wholly to each person&apos;s Discord settings under one plain rule, with no reason for a post&apos;s making to track: a person who wants quiet mutes the forum, and one who wants new missions hears of them.</advantage>
+      <drawback>A setup or a rebuild makes one post per live mission at once, so people whose settings admit new posts get a burst of notifications about missions they already know, and a post made anew as a repair notifies as if its mission were new.</drawback>
+    </alternative>
+    <alternative id="New missions mention who may act">
+      The post made for a mission that newly appears among the live missions mentions every user under Who may act in its first message, and so notifies them. A post made by a setup, a rebuild, or a repair mentions no one and carries the silent flag, and every edit of a first message and every tag change stays silent.
+      <advantage>Everyone who may act is told of each new mission without relying on how they set up the forum&apos;s notifications, the only one of these ways that reaches all of them.</advantage>
+      <drawback>A mention no longer means that something waits on the person, which weakens the `needs-you` inbox as the one place that calls someone, and whoever defined the mission at the machine is called about their own act. A mention in a post also makes the mentioned users its followers, so its fitness depends on what is settled about the bridge arranging who is notified of people&apos;s messages in a post.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Deleted first message repair">
     <question>Today the bridge posts anew a message it finds deleted in Discord. In the new layout a mission&apos;s status is the first message of its forum post, and deleting that message in Discord can leave the post standing without it, with what people wrote beneath. What does the bridge do with what is left of such a post, and where does the mission&apos;s status stand afterwards?</question>
