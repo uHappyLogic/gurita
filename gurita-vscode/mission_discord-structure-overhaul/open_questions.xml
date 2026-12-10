@@ -1,43 +1,4 @@
 <open-questions>
-  <open-question id="State when several hold">
-    <question>In the new Discord layout a mission&apos;s post in the `active-missions` forum is tagged with one of four states, waiting on you, running, stopped, or idle at its next step, and its status message opens with the same state. Which state does a mission show when more than one holds at once, such as a task run still going while one of its tasks is handed to a person, or recommendations standing to be approved beside a stopped run whose terminal is still open?</question>
-    <recommendation option="Waiting in a run, running, stopped, waiting on picks, idle">Each tag names the most pressing fact, so the forum&apos;s list never shows a run held by a person as running or a failed run as an approval that is due, and it keeps the draft&apos;s four states in the order `missionWaits` already checks a stopped run and standing picks in.</recommendation>
-    <alternative id="Waiting in a run, running, stopped, waiting on picks, idle">
-      One state is shown, the first that holds in this order. A going run that has handed a task to a person shows waiting on you; any other going run shows running, picks standing meanwhile not counting as a wait, as `missionWaits` reads them today. With no run going, a stopped run whose terminal is still open shows stopped, even when picks stand, and picks show waiting on you once that terminal is closed or when no run stopped.
-      <advantage>Each tag names the most pressing fact: a run held by a person is never shown as merely running, and a failure is never hidden behind an approval. It is the order `missionWaits` already checks a stopped run and standing picks in.</advantage>
-      <drawback>Two of the four tags, waiting on you and stopped, both mean that a person is needed, so reading or filtering the list by waiting on you alone misses the stopped missions. The handed-over task also has to be read from the progress file into the state, which the side bar does not do, so Discord says waiting on you while the side bar&apos;s icon still spins.</drawback>
-    </alternative>
-    <alternative id="Waiting, running, stopped, idle">
-      One state is shown, the first that holds in this order. A going run that has handed a task to a person shows waiting on you; any other going run shows running, picks standing meanwhile not counting as a wait, as `missionWaits` in `src/missionRows.ts` reads them today. With no run going, picks standing to be approved show waiting on you, even beside a stopped run whose terminal is open, and stopped is shown only for a stopped run with no picks standing.
-      <advantage>The tag answers first whether a decision is asked of a person, and it does not change when a stopped run&apos;s terminal is closed over standing picks, since the mission still waits on the same approval.</advantage>
-      <drawback>A run that stopped while picks stand, such as an `Approve picks and review again` chain stopped at a line, looks in the forum&apos;s list like an ordinary approval, so the failure is seen only in the post&apos;s last-run line or in the inbox. A stopped run, itself a wait, is also sometimes shown as stopped and sometimes as waiting on you.</drawback>
-    </alternative>
-    <alternative id="Three states, waiting first">
-      The fourth state is given up: the tags are waiting on you, running, and idle at its next step. Waiting on you is shown for everything that needs a person, a task handed over inside a going run, a stopped run whose terminal is open, and picks standing with no run going; running is shown for any other going run. That a run stopped is said in the status message&apos;s last-run line, not in its state.
-      <advantage>No two waits compete for the tag, and one tag holds exactly the missions that need someone, so the forum&apos;s list and the `needs-you` inbox always say the same.</advantage>
-      <drawback>It departs from the four states the draft&apos;s proposed shape names, and the forum&apos;s list no longer tells a failed run from an approval that is due; that takes opening the post or the inbox.</drawback>
-    </alternative>
-    <alternative id="Running, stopped, waiting, idle">
-      One state is shown, the first that holds in this order. A going run always shows running, also while one of its tasks is handed to a person; a stopped run whose terminal is still open shows stopped, also when picks stand; picks standing with neither show waiting on you. A handed-over task is told by its `needs-you` message and by the lines beneath the state in the status message.
-      <advantage>The state follows from what the side bar&apos;s row already reads, with nothing taken from the progress file, so Discord and the machine agree on when a mission is running, and a failed run is always visible in the list.</advantage>
-      <drawback>A task run that can go no further until a person acts is listed as running, so the forum&apos;s list, meant to show how every mission stands without opening a post, misses the one wait that can be settled from Discord.</drawback>
-    </alternative>
-    <alternative id="Running, waiting, stopped, idle">
-      One state is shown, the first that holds in this order. A going run always shows running, also while one of its tasks is handed to a person; with no run going, picks standing show waiting on you, also beside a stopped run whose terminal is open; stopped is shown only for a stopped run with no picks standing. A handed-over task is told by its `needs-you` message and by the lines beneath the state in the status message.
-      <advantage>The tag changes least: a task run keeps one tag however many tasks it hands over, and closing a stopped run&apos;s terminal over standing picks changes nothing, so the fewest edits are sent to Discord.</advantage>
-      <drawback>It hides the most: a task run held by a person is listed as running, and a run that failed over standing picks is listed as an ordinary approval.</drawback>
-    </alternative>
-    <alternative id="Three states, running first">
-      Today&apos;s side-bar rule is taken over unchanged, its three states as the tags: running while any run goes, also while one of its tasks is handed to a person; waiting on you when no run goes and a run stopped with its terminal open or picks stand; idle at its next step otherwise. A handed-over task and a stopped run are told by the `needs-you` inbox and the status message&apos;s other lines.
-      <advantage>One rule serves both places, the `state` that `missionRow` already computes and tests, so the tag always matches the mission&apos;s side-bar icon and no new precedence is written.</advantage>
-      <drawback>It departs from the draft&apos;s four states, and the list shows neither that a going run is held by a person nor that a run failed.</drawback>
-    </alternative>
-    <alternative id="Every state that holds">
-      No state wins. The post carries a tag for each state that holds, as Discord allows up to five on a post, and the status message opens naming them together: running and waiting on you for a going run with a task handed over, stopped and waiting on you for a stopped run whose terminal is open, with or without picks standing, and waiting on you alone for picks standing with no run going or stopped. Idle at its next step stands only by itself.
-      <advantage>Nothing that holds is hidden, and filtering the forum by waiting on you gives every mission that needs a person while running and stopped stay visible beside it.</advantage>
-      <drawback>The list no longer reads as one state per mission, two tags having to be read together, and the embed, coloured by state, still needs one state chosen for its colour. The draft&apos;s forum trial does not report trying more than one tag on a post, so how the client&apos;s list shows two is unknown.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Mission gone without finish">
     <question>Today a mission that leaves the live missions without a finish, its directory gone from the checked-out tree as after a branch switch, keeps its Discord channel, its status saying it is not in the checked-out tree. In the new layout, is such a mission&apos;s post in the `active-missions` forum kept or removed, and if it is kept, which state does its tag show?</question>
     <recommendation option="Kept with a fifth tag">A branch switch then costs no conversation, the bridge keeps the post it needs to notice a finish listed later, and the forum&apos;s list says by itself why the mission shows no live state, for the price of one more tag.</recommendation>

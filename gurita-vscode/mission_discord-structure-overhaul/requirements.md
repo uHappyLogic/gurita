@@ -76,5 +76,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The requirements link names the checked-out branch on `origin`.** The repository's GitHub address is read from the remote named `origin`, always, and the link names the branch checked out, by its local name: `https://github.com/<owner>/<repo>/blob/<local branch>/<mission path>/requirements.md`. The link's address changes only when another branch is checked out, so no commit edits the status message.
 
+- **A mission shows one state, the first that holds in a fixed order.** The order is waiting on you in a run, running, stopped, waiting on you for picks, idle, and the post's tag and the status message's opening show the same one. A going run that has handed a task to a person shows waiting on you; any other going run shows running, picks standing meanwhile not counting as a wait, as `missionWaits` reads them today. With no run going, a stopped run whose terminal is still open shows stopped, even when picks stand, and picks show waiting on you once that terminal is closed or when no run stopped.
+
 ## Out of Scope
 
