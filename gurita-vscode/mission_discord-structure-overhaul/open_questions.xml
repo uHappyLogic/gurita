@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Rebuild reach">
-    <question>The rebuild started from the Settings window&apos;s Discord section removes what the bridge has standing in Discord for the project before it makes the new layout. Does it remove only the channels whose ids the bridge remembers, or everything standing in the project&apos;s category, the channels an earlier Disconnect left unremembered and any channel a person made there among it?</question>
-    <recommendation option="Everything in the category, category kept">It is the one reach that needs no record and no recognition of any layout, so the same procedure serves this overhaul and every later one; it also clears the channels earlier Disconnects left unremembered, and the access granted on the category carries over.</recommendation>
-    <alternative id="Everything in the category, category kept">
-      The rebuild lists the server&apos;s channels and removes every one standing in the project&apos;s category, whoever made it, together with any remembered channel moved out of it. The category itself stays, with its name, place, and permission overwrites, and the new layout is made in it.
-      <advantage>The category afterwards holds the new layout and nothing else, whatever was forgotten before. One rule, with no record and no recognition of any layout, serves this overhaul and every later one, and the access the owner granted on the category carries over.</advantage>
-      <drawback>It permanently deletes, with all its messages, any channel a person made or moved there, and the channels of another checkout or another person&apos;s setup that shares the category. The bridge never claimed the category as its own alone, and setup takes one already standing under the name, with whatever it holds.</drawback>
-    </alternative>
-    <alternative id="Remembered channels only">
-      The rebuild removes exactly the channels whose ids the bridge holds for the project at that moment, each known by its id wherever it was moved or whatever it was renamed to. Every other channel in the category stays untouched, and so does the category.
-      <advantage>It can remove only what this project&apos;s bridge made or took as its own. A channel a person made in the category is safe, and so are the channels of a second checkout sharing the category, which setup takes by a name that defaults to the folder&apos;s. Discord cannot undo a removal, so this is the reach with the least to lose.</advantage>
-      <drawback>The mission channels of the earlier layout that a Disconnect left unremembered stay beside the new layout and are deleted by hand. How much a later rebuild would leave behind depends on what a setup after a Disconnect does with the channels standing, since whatever it does not take again stays unremembered.</drawback>
-    </alternative>
-    <alternative id="Remembered channels and those recognized as the bridge&apos;s">
-      The rebuild removes the remembered channels, and also each unremembered channel in the category that bears the bridge&apos;s own marks: the name and type of one of its standing channels, or the topic it gives a mission&apos;s channel, the mission&apos;s title followed by its path. A channel bearing neither stays, and so does the category.
-      <advantage>It clears what an earlier Disconnect left, with no action from the person, and still spares a channel a person made for something else.</advantage>
-      <drawback>The marks are a guess. Discord&apos;s channel object names no creator, a topic or name can be edited, and a second checkout sharing the category bears the same marks, so its channels would go too. Recognizing the earlier mission channels also keeps knowledge of the old layout in the code, which the draft means no code to hold.</drawback>
-    </alternative>
-    <alternative id="Lasting record of every channel made">
-      The bridge keeps, in its own `workspaceState` entry, a list of the id of every channel it makes or takes for the project. A Disconnect leaves that list standing while it clears the working ids, and an id leaves it only once its channel is gone. The rebuild removes every channel on the list, whether or not the bridge still works with it, and leaves every other channel and the category.
-      <advantage>From the upgrade on, a Disconnect strands nothing the rebuild cannot reach, and the rebuild still never removes a channel by guess or one a person made.</advantage>
-      <drawback>It cannot reach channels a Disconnect forgot before the upgrade, which is the leftover that exists today. It also adds a second set of ids to keep true, and changes what Disconnect promises, since it forgets every id now.</drawback>
-    </alternative>
-    <alternative id="Remembered channels, the rest chosen by the person">
-      The rebuild removes the remembered channels and reads what else stands in the category, listing each such channel by name in the Discord section with nothing chosen. The person picks which of them go as well, and those not picked stay, as does the category.
-      <advantage>It reaches every leftover, those forgotten before the upgrade among them, while the one who knows whose a channel is decides about it.</advantage>
-      <drawback>It is the most to build and test: a read of the category before the rebuild, a list with choices in the Settings window, and the case of the category changing in between. All of it serves leftovers that appear rarely. It is viable only if the rebuild stops for the person before it removes anything, which the question of its confirmation owns.</drawback>
-    </alternative>
-    <alternative id="Everything, the category included">
-      The rebuild removes every channel standing in the project&apos;s category, whoever made it, any remembered channel moved out of it, and then the category itself. It makes the category afresh under the configured name, private as a first setup makes it, and the new layout in that.
-      <advantage>It is a full clean start, equal to a first setup on an empty server. It lets a later layout change the category&apos;s own permission overwrites too, which the bot, never holding Manage Roles, sets only as it creates a channel.</advantage>
-      <drawback>Beyond losing every person&apos;s and every other checkout&apos;s channels there, it loses what the owner set on the category. Each role or member let in has to be granted access again before they see the project, and the category&apos;s place in the server&apos;s list is lost.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Rebuild control availability">
     <question>The rebuild is started from the Connection row of the Settings window&apos;s Discord section, beside Set up Discord and Disconnect. Is the rebuild available only while the project is set up and connected, or also before a setup or after a Disconnect, where it would itself run the setup&apos;s checks and open the Gateway connection?</question>
     <recommendation option="Set up, checks run first">Nothing is removed before the bot is shown able to make the new layout, which matters most at the first rebuild after the upgrade, and the rebuild needs no Gateway connection to start yet ends with one open, so it also works from a project whose bridge is not running.</recommendation>
@@ -217,7 +183,6 @@
   </open-question>
   <open-question id="Rebuild confirmation">
     <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
-    <depends-on question="Rebuild reach" option="Everything in the category, category kept"/>
     <recommendation option="Modal dialog, itemised">A removal Discord cannot undo is confirmed against what it would actually take, named channel by channel, so a wrong window or a channel the person did not expect is caught before anything is gone, and a list that cannot be read removes nothing.</recommendation>
     <alternative id="Modal dialog, itemised">
       Every click first works out what this rebuild would remove, then opens VS Code&apos;s modal warning naming it: the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it. Only the confirming button starts the removal, and a list that cannot be worked out is reported and removes nothing.

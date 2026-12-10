@@ -112,5 +112,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **Both Execute tasks lines of the hand-use document turn headless.** The Normal difficulty and Critical tasks lines of `snippets/GURITA_USAGE.md` both become `claude -p "/gurita:complete-all-tasks --mission <path>" …` with their closing `# interactive` mark removed, model and effort unchanged. The document carries no interactive form of the task run.
 
+### The rebuild, setup, and Disconnect
+
+- **The rebuild removes everything standing in the project's category and keeps the category.** It lists the server's channels and removes every one standing in the project's category, whoever made it, together with any remembered channel moved out of it. The category itself stays, with its name, place, and permission overwrites, and the new layout is made in it. The reach rests on no record and no recognition of any layout, so it also clears the channels earlier Disconnects left unremembered.
+
 ## Out of Scope
 
