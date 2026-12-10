@@ -82,6 +82,8 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **A post left without its first message is removed and made anew.** The bridge removes what is left of the post, with whatever people wrote in it, and makes the mission a new post in `active-missions`, named by its title and tagged by its state. The status is the new post's first message, and the new post's id replaces the old one in what the bridge remembers. The one repair serves a post gone whole and a post left without its first message.
 
+- **Where the requirements link would lead nowhere, the file's path stands in its place.** The bridge checks locally whether the file was pushed. In a project with no GitHub remote and for a mission whose `requirements.md` is not yet pushed, one same line stands in the link's place: the file's repo-relative path as plain text, saying the whole goal is read there at the machine, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`. The line becomes the link once a later re-read finds the file pushed.
+
 ### Notifications and the needs-you inbox
 
 - **Who a person's message in a mission's post notifies is left to Discord.** The bridge does nothing about it: it adds nobody to a post and names nobody in it. Someone hears of a message in a post once they follow the post, write in it, are mentioned there by another person, or set their own notifications for it in Discord. `USAGE.md` says so and tells how to follow a post.

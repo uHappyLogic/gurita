@@ -1,48 +1,4 @@
 <open-questions>
-  <open-question id="Requirements link fallback">
-    <question>A mission&apos;s status message in Discord ends its cut goal with a link to the mission&apos;s `requirements.md` on GitHub. What stands in that link&apos;s place when the link would lead nowhere: in a project with no GitHub remote, and for a mission whose `requirements.md` is not yet pushed?</question>
-    <recommendation option="File path in both cases">One line tells the reader where the whole goal is, is true in both cases, and stays true between a push and the next re-read, where an unchecked link would end on GitHub&apos;s 404 page for as long as work stays unpushed and a reason named per case would go stale.</recommendation>
-    <alternative id="File path in both cases">
-      The bridge checks locally whether the file was pushed. In both cases one same line stands in the link&apos;s place: the file&apos;s repo-relative path as plain text, saying the whole goal is read there at the machine, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`. The line becomes the link once a later re-read finds the file pushed.
-      <advantage>The reader always learns where the whole goal is, in one wording true in both cases, in the same manner as the inbox messages that say a wait is settled at the machine.</advantage>
-      <drawback>It does not say why there is no link, so someone who could push is not told that a push would bring it, and someone away from the machine can do nothing with the path. It may repeat the mission&apos;s path if the status lines carry it, as today&apos;s do. The line turns into the link only at a re-read, a push alone asking for none today, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Cut mark alone">
-      The bridge checks locally, with git and no request to GitHub, whether the file stands on what was last pushed or fetched. In both cases, no GitHub remote and not yet pushed, nothing stands in the link&apos;s place: the cut goal ends with `(...)`. The link appears once a later re-read finds the file pushed.
-      <advantage>No dead link is ever shown and the status message spends no line on a link it does not have, with one rule for both cases and no wording to write, keep true, or document per case.</advantage>
-      <drawback>The reader sees a goal that stops and nothing saying where the rest is or whether a link will come. That can be a mission&apos;s usual state: this repository&apos;s `main` stands 95 commits ahead of its remote, this mission&apos;s `requirements.md` among what is unpushed. A push moves only remote refs, which the extension&apos;s git watcher ignores, so the link appears at the next re-read for another reason unless the watcher is widened. What exactly is checked depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Reason named per case">
-      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file the line says `requirements.md` is not yet pushed to GitHub; for a project with no GitHub remote it says the project has none and the whole goal is read at the machine. The first line becomes the link once a later re-read finds the file pushed.
-      <advantage>The reader knows exactly why the goal ends there and whether a link can come, and for an unpushed mission the line names the one act, a push, that brings it.</advantage>
-      <drawback>Two texts to write, test, and document for a secondary line, and in a project with no GitHub remote every cut goal repeats, for good, a fact about the project that nobody reading the mission acts on. &quot;Not yet pushed&quot; also stays shown after a push until something else causes a re-read, unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Note only while unpushed">
-      The bridge checks locally whether the file was pushed and tells the two cases apart. For an unpushed file a line says `requirements.md` is not yet pushed to GitHub, becoming the link once a later re-read finds it pushed. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
-      <advantage>Words are spent only where the lack of a link is temporary and someone can end it; a project that never has GitHub links carries no standing line about GitHub in any mission.</advantage>
-      <drawback>In a project with no GitHub remote the cut goal says nowhere where the rest is read, and the two cases behave differently, so both must be tested and documented. The note can outlive the push until the next re-read unless the git watcher is widened to remote refs, and the check depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Link unchecked, else cut mark">
-      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link is made from the path and stands from the mission&apos;s first status message, dead until the push. In a project with no GitHub remote nothing stands there and the cut goal ends with `(...)`.
-      <advantage>The least to build and keep: no git read of what is pushed, no message edit when a push lands, and a link that starts working at the push itself, with no re-read needed.</advantage>
-      <drawback>Until the push every click ends on GitHub&apos;s 404 page, which looks the same as a private repository the reader has no access to, so nobody can tell why it failed. Where work is pushed only at releases, as this repository&apos;s `main` now stands 95 commits ahead, that can last a mission&apos;s whole life. How often it happens depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Link unchecked, else file path">
-      The bridge never checks whether the file was pushed: wherever the project has a GitHub remote the link stands from the first status message, dead until the push. In a project with no GitHub remote the file&apos;s repo-relative path stands there as plain text, saying the whole goal is read at the machine.
-      <advantage>Every cut goal ends with a pointer to the whole of it, decided by the one fact read once, whether a GitHub remote exists, with nothing to detect or edit as work is pushed.</advantage>
-      <drawback>An unpushed mission&apos;s link still ends on GitHub&apos;s 404 page with no word of why, for as long as the work stays unpushed, which makes the more common of the two cases the worse served one. How often it happens depends on which ref the link names.</drawback>
-    </alternative>
-    <alternative id="Goal left uncut">
-      The bridge checks locally whether the file was pushed. In both cases the goal&apos;s cap is lifted instead of something replacing the link: the status message&apos;s embed holds the whole goal, cut only at the 4,096 characters an embed description takes and then ended with `(...)` alone. Once a later re-read finds the file pushed, the goal is cut at the cap with its link.
-      <advantage>The whole goal can be read from a phone exactly where no link can give it. This mission&apos;s goal is about 1,430 characters and the last twelve finished missions&apos; were each under 1,400, so in practice nothing would be cut.</advantage>
-      <drawback>It goes against the draft&apos;s choice that Discord holds no way to see the goal whole and can push a post&apos;s first message past one screen, for a whole mission where work is rarely pushed. The same message shrinks when a push lands, and the goal has two lengths to test and explain. What it changes at all depends on where the goal&apos;s cap is set.</drawback>
-    </alternative>
-    <alternative id="File attached">
-      The bridge checks locally whether the file was pushed. In both cases the mission&apos;s `requirements.md` itself is attached to the status message in the link&apos;s place, replaced when the file changes, and removed for the link once a later re-read finds the file pushed.
-      <advantage>Whoever reads the post gets what the link would give, the whole goal at any length with the rest of the requirements, with no remote, no push, and no access to the repository needed, and the goal in the message stays cut at its cap.</advantage>
-      <drawback>The most to build: the bridge sends no file today, so the request layer and its in-process fakes would need file uploads, repeated at every change of `requirements.md`, such as each recorded decision. It puts the whole document into Discord, unpushed work included, against the draft&apos;s choice that Discord holds no way to see the goal whole. It needs the Attach Files permission, so it depends on which permissions the bot still asks for.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Rebuild confirmation">
     <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
     <recommendation option="Modal dialog, itemised">A removal Discord cannot undo is confirmed against what it would actually take, named channel by channel, so a wrong window or a channel the person did not expect is caught before anything is gone, and a list that cannot be read removes nothing.</recommendation>
