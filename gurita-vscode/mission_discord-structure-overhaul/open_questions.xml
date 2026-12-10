@@ -250,6 +250,26 @@
   </open-question>
   <open-question id="Hand-use Execute tasks lines">
     <question>`snippets/GURITA_USAGE.md` runs `complete-all-tasks` as an interactive `claude` line in both variants of its Execute tasks recipe, Normal difficulty and Critical tasks. As the mission makes the document&apos;s sessions headless unless a person&apos;s input is needed, do those two lines turn into `claude -p` lines or stay interactive?</question>
+    <alternative id="Both lines headless">
+      The Normal difficulty and Critical tasks lines of `snippets/GURITA_USAGE.md` both become `claude -p &quot;/gurita:complete-all-tasks --mission &lt;path&gt;&quot; …` with their closing `# interactive` mark removed, model and effort unchanged. The document carries no interactive form of the task run.
+      <advantage>It follows the goal&apos;s rule as written: `complete-all-tasks` asks the person nothing, dispatches one subagent per task, commits each, and ends on a fixed line. It also matches `docs/ways-of-using.md`, where every chain already runs the same skill as `claude -p`, so the two hand-use texts stop disagreeing, and the process exits by itself so a further line can follow.</advantage>
+      <drawback>The longest run the document holds prints nothing until its final message, so progress is read only from the git log&apos;s `Task-completion:` commits. When a task fails or the usage limit is reached, the process has exited, and looking into it or steering it means resuming the session by hand or running the line again.</drawback>
+    </alternative>
+    <alternative id="Both headless with a manual command">
+      Both Execute tasks lines become `claude -p` lines without the `# interactive` mark, and the bare slash command `/gurita:complete-all-tasks --mission &lt;path&gt;` joins the list under Manual use, In Claude Code commands, which today holds `complete-task` and the discussion skills but not this one.
+      <advantage>The recipes follow the headless rule without exception, while a person who wants to watch a run still finds the interactive form in the section the document keeps for interactive use.</advantage>
+      <drawback>It adds a line the goal does not ask for to a document nothing checks, one more invocation kept in step by hand, and the slash command carries no model or effort, so a watched run takes whatever its session is set to instead of the `opus` at `high` or `xhigh` the recipes name.</drawback>
+    </alternative>
+    <alternative id="Normal headless, Critical interactive">
+      The Normal difficulty line becomes a `claude -p` line without the `# interactive` mark, and the Critical tasks line stays the interactive `claude` line at `xhigh` that it is today. The two variants then differ in session form as well as in effort.
+      <advantage>Routine task lists run unattended, while the variant chosen because the tasks matter most keeps a session in which a person can watch each dispatch, interrupt, and act in place when a task fails.</advantage>
+      <drawback>It needs an exception to the headless rule that rests on a wish to oversee, not on input the skill needs, since the skill behaves identically at both efforts. The document must then say why one variant is interactive, and whoever wants `xhigh` unattended, or `high` watched, has to edit a line.</drawback>
+    </alternative>
+    <alternative id="Both lines stay interactive">
+      Both Execute tasks lines stay as they are, interactive `claude` lines marked `# interactive`, as a stated exception to the headless rule: in this document a person starts the task run at the terminal and may follow it there.
+      <advantage>A run that can last hours stays visible and steerable: its dispatches show as they happen, and after a failed task or a usage limit the session is still open, so the person can ask what went wrong or have it go on without finding and resuming it. The extension&apos;s pause and its handing of a stopped task to a person have no counterpart in a hand-run line.</advantage>
+      <drawback>It leaves interactive two lines whose skill asks for no input, against the goal&apos;s headless rule for this very document and against the `claude -p` form of the same skill in `docs/ways-of-using.md`. The session also stays open after `All tasks completed.`, so nothing chained behind the line starts until a person ends it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Rebuild reach">
     <question>The rebuild started from the Settings window&apos;s Discord section removes what the bridge has standing in Discord for the project before it makes the new layout. Does it remove only the channels whose ids the bridge remembers, or everything standing in the project&apos;s category, the channels an earlier Disconnect left unremembered and any channel a person made there among it?</question>
