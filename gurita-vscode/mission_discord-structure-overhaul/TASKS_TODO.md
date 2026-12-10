@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Compose A Mission's State And Status Text
-
-A module importing nothing from `vscode` gives a mission its one state, the first that holds of waiting on you in a run, running, stopped, waiting on you for picks, and idle, and composes the status message's text with no button: the state in words first, then the step, the open questions, and the tasks done of all, the run line, and the link of any session open. A going run that has handed a task to a person is waiting on you and any other going run is running, picks standing meanwhile not counting; with no run going, a stopped run whose terminal is still open is stopped even when picks stand, and picks wait once that terminal is closed or no run stopped; a mission gone from the live missions without a finish shows not checked out and says it is not in the checked-out tree. It is verified by unit tests walking the order and each state's text.
-
----
-
 ## Compose The Goal Embed And Requirements Link
 
 The status message's embed holds the mission's goal, cut at the last whole word within 1,100 characters and ended with `(...)` when longer, coloured by the mission's state, with the link `https://github.com/<owner>/<repo>/blob/<local branch>/<mission path>/requirements.md` beneath it, the repository always read from the remote named `origin` and the branch the one checked out, by its local name. Where a local check finds no GitHub `origin` or the mission's `requirements.md` not yet pushed, one line holding the file's repo-relative path as plain text stands in the link's place, such as `Whole goal at the machine: gurita-vscode/mission_x/requirements.md`, until a later re-read finds the file pushed. It is verified by unit tests of the cut, the link's parts, and both fallbacks against temporary git repositories.
