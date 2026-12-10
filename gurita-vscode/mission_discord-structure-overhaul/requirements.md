@@ -96,5 +96,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The `needs-you` messages for a stopped run and for a task handed over carry the ended-on line.** Each carries, beneath what waits and where it is settled, one further line with the runner's `ended_on` text, as `Run ended on:` and `Its session ended on:` do today. The line is given whole, cut only where the message would pass Discord's 2,000 characters, since a wait is one message, and left out where the runner reports none, as for an Auto-assign run, a refused run, or a task with no assignment.
 
+- **`needs-you` is made closed to people's messages.** The request creating it carries the category's permission overwrites as they stand, with Send Messages added as denied to everyone and allowed to the bot, the treatment the `active-missions` forum gets. Starting a thread on a message is left as the category has it. Where Discord refuses the added overwrite, the channel is made under the category's overwrites alone and stays open; a channel already standing keeps what it has, as the bridge edits no overwrites after creation. Talk about a wait goes to the mission's post.
+
 ## Out of Scope
 
