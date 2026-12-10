@@ -36,7 +36,9 @@
 // up each post and message by its id instead of making a second one beside it. The mark is cleared as
 // a setup remembers the category's id (`rememberIds`), and by nothing else, a repair's remembering of
 // one channel included. Every id is forgotten at once only where a setup finds those held belong to
-// another server (`forgetIds`).
+// another server (`forgetIds`). A rebuild forgets each channel it removes with what the bridge had
+// standing in it, and then all that is left but the category (`forgetStanding`), so the project stays
+// set up throughout.
 //
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
@@ -477,6 +479,36 @@ export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState
       delete next[field];
     }
     delete next.stateTags;
+    return next;
+  });
+}
+
+/**
+ * Forgets what the bridge has standing in the category, the category's own id and every other value
+ * kept: the standing channel `channel` with the posts and the messages kept as standing in it, or,
+ * where none is given, every standing channel, tag, post, and message.
+ */
+export function forgetStanding(workspaceState: WorkspaceStorage, channel?: string): Promise<BridgeState> {
+  const goes = (id: string | undefined): boolean => channel === undefined || id === channel;
+  return updateState(workspaceState, (state) => {
+    const next: BridgeState = { ...state };
+    if (goes(state.activeMissionsChannelId)) {
+      delete next.stateTags;
+    }
+    for (const field of CHANNEL_FIELDS) {
+      if (field !== 'categoryId' && goes(state[field])) {
+        delete next[field];
+      }
+    }
+    const posts: Record<string, MissionPost> = {};
+    for (const [mission, post] of Object.entries(state.missionPosts ?? {})) {
+      if (!goes(post.forum)) {
+        put(posts, mission, post);
+      }
+    }
+    next.missionPosts = posts;
+    next.inboxMessages = (state.inboxMessages ?? []).filter((each) => !goes(each.channel));
+    next.finishedMissionPosts = (state.finishedMissionPosts ?? []).filter((each) => !goes(each.forum));
     return next;
   });
 }

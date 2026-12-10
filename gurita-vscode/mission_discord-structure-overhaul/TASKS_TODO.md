@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Build The Rebuild Procedure
-
-A rebuild procedure importing nothing from `vscode` first runs the setup's checks, reading the application and the bot's membership and permissions, and stops there with the failed step named and nothing removed; it then lists the server's channels and removes every one standing in the project's category, whoever made it, with any remembered channel moved out of it, keeps the category with its name, place, and permission overwrites, makes the new layout in it from the live missions alone, `finished-missions` holding no mission finished before, and ends by opening the Gateway connection or keeping the one standing. Apart from running, it works out what a rebuild would remove, the category, the channels by name, and how many mission posts and finished posts go with them, reporting a list that cannot be worked out and removing nothing then. It is verified with scripted replies: the checks' stop, the list, the removals whatever the bridge remembers, and the layout made.
-
----
-
 ## Start The Rebuild From The Settings Window
 
 The Discord section's Connection row gains a Rebuild control beside Set up Discord and Disconnect, enabled while the project is set up, its token held, its server set, and its category's id remembered, whatever the Gateway connection's state, and disabled before a setup and after a Disconnect. Every click first works out what the rebuild would remove and opens VS Code's modal warning naming the category, the channels by name, and how many mission posts and finished posts go with them, with the line that Discord cannot undo it; only the confirming button starts the removal, the row then showing the rebuild's steps as the setup's are shown. It is verified in the Settings window's and its page's tests: the control's enabling, a dismissed dialog and an unworkable list removing nothing, and a confirmed click running the procedure.

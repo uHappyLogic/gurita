@@ -118,7 +118,8 @@ export class FakeServer {
     return this.script(sent) ?? this.answer(sent);
   }
 
-  private make(body: any): any {
+  /** Makes a channel as `body` says, in no category unless it names one, answering with it. */
+  make(body: any): any {
     const made = { guild_id: SERVER_ID, parent_id: null, ...body, id: this.id() };
     made.available_tags = (body.available_tags ?? []).map((tag: any) => ({ ...tag, id: this.id() }));
     this.channels.set(made.id, made);
@@ -156,6 +157,16 @@ export class FakeServer {
     const [, id, what, message] = named;
     if (method === 'GET' && what === undefined) {
       return this.channels.has(id) ? { status: 200, body: this.channels.get(id) } : UNKNOWN_CHANNEL;
+    }
+    if (method === 'DELETE' && what === undefined && this.channels.has(id)) {
+      // A channel goes with every post and message standing in it.
+      const gone = this.channels.get(id);
+      this.channels.delete(id);
+      this.messages.delete(id);
+      for (const post of [...this.posts.values()].filter((each) => each.forum === id)) {
+        this.posts.delete(post.id);
+      }
+      return { status: 200, body: gone };
     }
     if (method === 'POST' && what === 'threads') {
       if (this.channels.get(id)?.type !== FORUM) {

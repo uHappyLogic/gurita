@@ -33,7 +33,8 @@
 // a fake request function with scripted replies; nothing in Discord is deleted, and a refusal is
 // never masked or retried beyond the 429s the request layer waits out.
 //
-// A setup that passed keeps every live mission's post after it (`settingsWindow.ts`).
+// A setup that passed keeps every live mission's post after it (`settingsWindow.ts`). Its first two
+// steps (`checkBot`) are also what a rebuild checks before it removes anything (`discordRebuild.ts`).
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { DiscordRest } from './discordRest';
@@ -97,57 +98,85 @@ function listed(names: string[]): string {
   return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
 }
 
+/** What the setup's first two steps came to: the bot's user id and the server it is in, or the first of them that failed, with its cause. */
+export type BotCheck =
+  | { ok: true; botId: string; serverId: string }
+  | { ok: false; passed: ('application' | 'server')[]; failed: 'application' | 'server'; cause: string };
+
+/**
+ * The setup's checks, its first two steps, sending GET requests alone: reads the application the
+ * token belongs to and checks its bot is in the target server holding its permissions. The rebuild
+ * (`discordRebuild.ts`) runs them before it removes anything.
+ */
+export async function checkBot(input: Pick<SetupInput, 'token' | 'serverId' | 'rest'>): Promise<BotCheck> {
+  const { rest, serverId } = input;
+
+  // The application the token belongs to, and its bot's user id.
+  if (input.token === undefined) {
+    return { ok: false, passed: [], failed: 'application', cause: "No bot's token is held for this project." };
+  }
+  const bot = await readBotId(rest);
+  if (!bot.ok) {
+    return { ok: false, passed: [], failed: 'application', cause: bot.text };
+  }
+  const botId = bot.value;
+
+  // The bot in the target server, holding its permissions.
+  const refused = (cause: string): BotCheck => ({ ok: false, passed: ['application'], failed: 'server', cause });
+  if (serverId === undefined) {
+    return refused('No server is set for this project.');
+  }
+  const member = await rest.read(`/guilds/${serverId}/members/${botId}`, 'read the bot as a member of the server');
+  if (!member.ok) {
+    return refused(
+      member.refusal.forbidden || member.refusal.missing
+        ? `The bot is not in the server ${serverId}: add it through Add the bot to a server. (${member.refusal.text})`
+        : member.refusal.text,
+    );
+  }
+  const roles = await rest.read(`/guilds/${serverId}/roles`, "read the server's roles");
+  if (!roles.ok) {
+    return refused(roles.refusal.text);
+  }
+  const memberRoles = isRecord(member.data) && Array.isArray(member.data.roles) ? member.data.roles : [];
+  let held = 0n;
+  for (const role of Array.isArray(roles.data) ? roles.data : []) {
+    if (isRecord(role) && (role.id === serverId || memberRoles.includes(role.id))) {
+      held |= bits(role.permissions);
+    }
+  }
+  if ((held & ADMINISTRATOR) === 0n) {
+    const lacking = BOT_PERMISSIONS.filter(([, bit]) => (held & bit) === 0n).map(([name]) => name);
+    if (lacking.length > 0) {
+      return refused(
+        `The bot does not hold ${listed(lacking)} in the server ${serverId}: grant ${lacking.length === 1 ? 'it' : 'them'} to its role, or add it again through Add the bot to a server.`,
+      );
+    }
+  }
+  return { ok: true, botId, serverId };
+}
+
+/** Why the connection step failed where the Gateway connection settled as `settled`, undefined where it came up. */
+export function connectionFailure(settled: 'up' | 'refused' | 'timeout'): string | undefined {
+  if (settled === 'refused') {
+    return "Discord refused the Gateway connection: the bot's token or its access was rejected.";
+  }
+  return settled === 'timeout' ? 'The Gateway connection did not come up in time; it keeps retrying by itself.' : undefined;
+}
+
 /** Runs the setup's steps in order, stopping at the first that fails. */
 export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
   const passed: SetupStep[] = [];
   const { rest } = input;
   try {
-    // 1. The application the token belongs to, and its bot's user id.
-    if (input.token === undefined) {
-      throw new StepFailed('application', "No bot's token is held for this project.");
-    }
-    const bot = await readBotId(rest);
+    // 1 and 2. The application, and the bot in the target server holding its permissions.
+    const bot = await checkBot(input);
     if (!bot.ok) {
-      throw new StepFailed('application', bot.text);
+      passed.push(...bot.passed);
+      throw new StepFailed(bot.failed, bot.cause);
     }
-    const botId = bot.value;
-    passed.push('application');
-
-    // 2. The bot in the target server, holding its permissions.
-    const serverId = input.serverId;
-    if (serverId === undefined) {
-      throw new StepFailed('server', 'No server is set for this project.');
-    }
-    const member = await rest.read(`/guilds/${serverId}/members/${botId}`, 'read the bot as a member of the server');
-    if (!member.ok) {
-      throw new StepFailed(
-        'server',
-        member.refusal.forbidden || member.refusal.missing
-          ? `The bot is not in the server ${serverId}: add it through Add the bot to a server. (${member.refusal.text})`
-          : member.refusal.text,
-      );
-    }
-    const roles = await rest.read(`/guilds/${serverId}/roles`, "read the server's roles");
-    if (!roles.ok) {
-      throw new StepFailed('server', roles.refusal.text);
-    }
-    const memberRoles = isRecord(member.data) && Array.isArray(member.data.roles) ? member.data.roles : [];
-    let held = 0n;
-    for (const role of Array.isArray(roles.data) ? roles.data : []) {
-      if (isRecord(role) && (role.id === serverId || memberRoles.includes(role.id))) {
-        held |= bits(role.permissions);
-      }
-    }
-    if ((held & ADMINISTRATOR) === 0n) {
-      const lacking = BOT_PERMISSIONS.filter(([, bit]) => (held & bit) === 0n).map(([name]) => name);
-      if (lacking.length > 0) {
-        throw new StepFailed(
-          'server',
-          `The bot does not hold ${listed(lacking)} in the server ${serverId}: grant ${lacking.length === 1 ? 'it' : 'them'} to its role, or add it again through Add the bot to a server.`,
-        );
-      }
-    }
-    passed.push('server');
+    const { botId, serverId } = bot;
+    passed.push('application', 'server');
 
     // 3. The category.
     const name = input.categoryName;
@@ -244,12 +273,9 @@ export async function setUpDiscord(input: SetupInput): Promise<SetupOutcome> {
     passed.push('remember');
 
     // 6. The Gateway connection.
-    const settled = await input.connect();
-    if (settled === 'refused') {
-      throw new StepFailed('connection', "Discord refused the Gateway connection: the bot's token or its access was rejected.");
-    }
-    if (settled === 'timeout') {
-      throw new StepFailed('connection', 'The Gateway connection did not come up in time; it keeps retrying by itself.');
+    const failure = connectionFailure(await input.connect());
+    if (failure !== undefined) {
+      throw new StepFailed('connection', failure);
     }
     passed.push('connection');
     return { ok: true, passed, categoryName: name };

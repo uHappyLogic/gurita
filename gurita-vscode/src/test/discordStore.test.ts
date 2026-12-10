@@ -13,6 +13,7 @@ import {
   isSetUp,
   forgetIds,
   forgetInboxMessage,
+  forgetStanding,
   missionPost,
   readBridgeState,
   rememberIds,
@@ -320,6 +321,35 @@ test('the posts of the finished missions are kept in the order they were made, t
 
   await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
+  context.assertPresentKeysUntouched();
+});
+
+test('what stands in one channel is forgotten with it, and all that stands in the category at once, the category and every setting kept', async () => {
+  const context = new StubContext();
+  await setServerId(context.workspaceState, SERVER);
+  await setActingUsers(context.workspaceState, [USER]);
+  const set = { serverId: SERVER, actingUsers: [USER], categoryId: CATEGORY };
+  const tags = { idle: '14' };
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, stateTags: tags });
+  const post = { id: '71', forum: ALPHA_CHANNEL, name: 'Alpha' };
+  const message = { id: '72', channel: BETA_CHANNEL, mission: 'mission_alpha/', wait: 'picks' };
+  const finished = { id: '73', forum: FINISHED, mission: 'mission_beta/', for: '74' };
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', post);
+  await rememberInboxMessage(context.workspaceState, message);
+  await rememberFinishedMissionPost(context.workspaceState, finished);
+  const all = storedBridgeState(context.workspaceState);
+
+  await forgetStanding(context.workspaceState, OTHER_SERVER);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), all, 'a channel the bridge does not remember takes nothing with it');
+  await forgetStanding(context.workspaceState, ALPHA_CHANNEL);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { ...set, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, inboxMessages: [message], finishedMissionPosts: [finished] });
+  await forgetStanding(context.workspaceState, BETA_CHANNEL);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { ...set, finishedMissionsChannelId: FINISHED, finishedMissionPosts: [finished] });
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', post);
+  await rememberIds(context.workspaceState, { stateTags: tags });
+  await forgetStanding(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, set);
+  assert.ok(isSetUp(storedBridgeState(context.workspaceState)), 'the project stays set up');
   context.assertPresentKeysUntouched();
 });
 
