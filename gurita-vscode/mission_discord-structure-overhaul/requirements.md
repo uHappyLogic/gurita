@@ -78,5 +78,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **A mission shows one state, the first that holds in a fixed order.** The order is waiting on you in a run, running, stopped, waiting on you for picks, idle, and the post's tag and the status message's opening show the same one. A going run that has handed a task to a person shows waiting on you; any other going run shows running, picks standing meanwhile not counting as a wait, as `missionWaits` reads them today. With no run going, a stopped run whose terminal is still open shows stopped, even when picks stand, and picks show waiting on you once that terminal is closed or when no run stopped.
 
+- **A mission gone from the live missions without a finish keeps its post, under a fifth tag.** The post is kept and stays open in `active-missions`. Its status message says the mission is not in the checked-out tree, as today's does, and its tag shows a fifth state made for this case, such as `not checked out`, in place of the four. When the mission returns to the live missions, the same post is drawn again with its real state.
+
 ## Out of Scope
 
