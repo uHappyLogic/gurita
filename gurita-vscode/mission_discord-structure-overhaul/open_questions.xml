@@ -1,1 +1,80 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Run line progress data">
+    <question>In the new Discord layout a mission&apos;s status message, the first message of its post in the `active-missions` forum, carries one run line such as `Complete tasks · 3 of 11 done · on Write the parser`. Does that line need the runner to write anything into its progress file beyond what it writes today (a chain&apos;s line, total, and skill as each line starts, and a reopened task&apos;s title, harness, and `ended_on`), or is it composed from the session file and the progress file as they are?</question>
+  </open-question>
+  <open-question id="Goal cap length">
+    <question>In the new Discord layout a mission&apos;s status message holds the Goal section of its `requirements.md` in an embed, a goal past a cap cut there and ended with `(...)`. At how many characters is the goal cut, weighed against keeping the post&apos;s first message on one screen and within an embed description&apos;s 4,096 characters?</question>
+  </open-question>
+  <open-question id="Requirements link target">
+    <question>Beneath the cut goal, a mission&apos;s status message in Discord links the mission&apos;s `requirements.md` on GitHub, where the whole goal is read. Which git remote does the bridge read the repository&apos;s GitHub address from, and which ref does the link name on it: a branch, and then which one, or the commit checked out?</question>
+  </open-question>
+  <open-question id="Requirements link fallback">
+    <question>A mission&apos;s status message in Discord ends its cut goal with a link to the mission&apos;s `requirements.md` on GitHub. What stands in that link&apos;s place when the link would lead nowhere: in a project with no GitHub remote, and for a mission whose `requirements.md` is not yet pushed?</question>
+  </open-question>
+  <open-question id="State when several hold">
+    <question>In the new Discord layout a mission&apos;s post in the `active-missions` forum is tagged with one of four states, waiting on you, running, stopped, or idle at its next step, and its status message opens with the same state. Which state does a mission show when more than one holds at once, such as a task run still going while one of its tasks is handed to a person, or recommendations standing to be approved beside a stopped run whose terminal is still open?</question>
+  </open-question>
+  <open-question id="Mission gone without finish">
+    <question>Today a mission that leaves the live missions without a finish, its directory gone from the checked-out tree as after a branch switch, keeps its Discord channel, its status saying it is not in the checked-out tree. In the new layout, is such a mission&apos;s post in the `active-missions` forum kept or removed, and if it is kept, which state does its tag show?</question>
+  </open-question>
+  <open-question id="Post reply notifications">
+    <question>In the new Discord layout the bridge writes only the first message of a mission&apos;s post in the `active-missions` forum, and everything beneath it is written by people. Does the bridge do anything so that a person&apos;s message there notifies the users listed under Who may act, such as adding them to each post it makes, or is who gets notified left to each person&apos;s own following and notification settings in Discord?</question>
+  </open-question>
+  <open-question id="Silent bridge writes">
+    <question>The bridge posts every message that mentions no one with Discord&apos;s silent flag. In the new layout, do all of its own writes in the `active-missions` forum stay silent, the making of a mission&apos;s post, every edit of its first message, and every change of its state tag, so that only a message in the `needs-you` inbox notifies anyone, or is any of them meant to notify?</question>
+  </open-question>
+  <open-question id="Deleted first message repair">
+    <question>Today the bridge posts anew a message it finds deleted in Discord. In the new layout a mission&apos;s status is the first message of its forum post, and deleting that message in Discord can leave the post standing without it, with what people wrote beneath. What does the bridge do with what is left of such a post, and where does the mission&apos;s status stand afterwards?</question>
+  </open-question>
+  <open-question id="Picks listing in inbox">
+    <question>In the new Discord layout the `needs-you` message for recommendations standing to be approved says how many open questions carry a pick and that they are settled at the machine, and nothing is answered from Discord. Does that message still let whoever clicks it read the questions and their recommended alternatives, shown to them alone and with nothing to act on, or does it carry no such listing?</question>
+  </open-question>
+  <open-question id="Inbox wait for session link">
+    <question>The `needs-you` message for a task handed to a person carries the link to the task&apos;s Remote Control session, but the session&apos;s id is written only some time after the session opens, so a message posted at once holds the session list link alone when its notification arrives. Does the bridge hold the message back until the id is written, and if so, for how long before it posts without the direct link?</question>
+  </open-question>
+  <open-question id="Interactive chain session wait">
+    <question>Once the shipped review chains close on a headless recommendation pass, a chain can still open an interactive `claude` session: a shipped discussion line, or a line of the project&apos;s or the user&apos;s own recipe file. Today the message of a chain&apos;s closing interactive session mentions every user listed under Who may act. In the new layout, is such a session a wait with a mentioning message of its own in the `needs-you` inbox, or is its link shown on the mission&apos;s status message alone?</question>
+  </open-question>
+  <open-question id="Ended-on line in inbox">
+    <question>Today a stopped run&apos;s report and the reply handing a task to a person both carry the line the run or the task&apos;s session ended on, which the runner writes as `ended_on` only for a project connected to Discord. In the new layout, do the `needs-you` messages for a stopped run and for a task handed over carry that line, or do they only name what waits and where it is settled?</question>
+  </open-question>
+  <open-question id="People writing in needs-you">
+    <question>The `needs-you` inbox is meant to be empty exactly when nothing waits, so that its unread mark means a mission needs someone. Is the channel made closed to people&apos;s own messages, Send Messages denied to everyone and allowed to the bot as for the `active-missions` forum, or is it made under the category&apos;s permission overwrites unchanged, so that people can write there?</question>
+  </open-question>
+  <open-question id="End session on other harnesses">
+    <question>In the new Discord layout the `needs-you` message of a task handed to a person carries End session, the one button left. A task reopened on Antigravity or Codex has no Remote Control session, and its message says the session waits at the machine. Does that message carry End session too, so the session can be ended from away, or does the button stand only on a task reopened on Claude Code?</question>
+  </open-question>
+  <open-question id="Long finished description">
+    <question>In the new Discord layout a finished mission&apos;s description, its title, path, finish day, and the summary of its `Mission-finish:` commit, is the first message of a post made for it in the `finished-missions` forum. How is a description longer than one message&apos;s 2,000 characters held: cut at a cap as the goal is in a mission&apos;s status message, or continued in further messages of the bridge&apos;s beneath the first?</question>
+  </open-question>
+  <open-question id="Headless discussion lines">
+    <question>The mission makes the shipped recipes&apos; sessions headless unless a person&apos;s input is needed, beginning with the `recommend-all-open-questions` line that closes the review chains. Do any of the shipped `discuss-open-question`, `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` lines turn headless as well, or do all four stay interactive as lines that exist to talk with a person?</question>
+  </open-question>
+  <open-question id="Headless capture principles line">
+    <question>The shipped `capture-mission-principle-updates` recipe line is interactive because its skill asks the person for one confirmation in the session. As the mission makes the shipped sessions headless unless a person&apos;s input is needed, does this line turn headless or stay interactive?</question>
+  </open-question>
+  <open-question id="Hand-use Execute tasks lines">
+    <question>`snippets/GURITA_USAGE.md` runs `complete-all-tasks` as an interactive `claude` line in both variants of its Execute tasks recipe, Normal difficulty and Critical tasks. As the mission makes the document&apos;s sessions headless unless a person&apos;s input is needed, do those two lines turn into `claude -p` lines or stay interactive?</question>
+  </open-question>
+  <open-question id="Rebuild reach">
+    <question>The rebuild started from the Settings window&apos;s Discord section removes what the bridge has standing in Discord for the project before it makes the new layout. Does it remove only the channels whose ids the bridge remembers, or everything standing in the project&apos;s category, the channels an earlier Disconnect left unremembered and any channel a person made there among it?</question>
+  </open-question>
+  <open-question id="Rebuild confirmation">
+    <question>A rebuild of the Discord layout removes every mission&apos;s post with what people wrote in it and everything the `finished-missions` forum held, and Discord cannot undo a removal. Does a click on the rebuild control ask the person to confirm, saying what will be removed, before anything is removed, or does it start at once?</question>
+  </open-question>
+  <open-question id="Rebuild control availability">
+    <question>The rebuild is started from the Connection row of the Settings window&apos;s Discord section, beside Set up Discord and Disconnect. Is the rebuild available only while the project is set up and connected, or also before a setup or after a Disconnect, where it would itself run the setup&apos;s checks and open the Gateway connection?</question>
+  </open-question>
+  <open-question id="Old layout before rebuild">
+    <question>A project connected before the overhaul remembers the ids of the earlier layout, the `new-mission` and `finished-missions` text channels and one channel per mission, and no code is to handle two layouts. What does the bridge do in such a project from the upgrade until its first rebuild, and how does it tell that what it remembers was made under the earlier layout?</question>
+  </open-question>
+  <open-question id="Setup after Disconnect">
+    <question>Disconnect forgets every id and deletes nothing in Discord, and a later Set up Discord takes the standing channels again by their names. In the new layout that leaves the earlier posts in `active-missions` and `finished-missions` and the earlier messages in `needs-you` standing with their ids forgotten. Does that setup leave them beside the ones it makes anew, remove them, or take them as its own?</question>
+  </open-question>
+  <open-question id="Permissions no longer asked">
+    <question>The bridge&apos;s bot is asked for eight permissions today: View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels. The new layout pins nothing and starts no thread from a message. Which of the eight do the authorization link, the setup&apos;s permission step, and the Check stop asking for?</question>
+  </open-question>
+  <open-question id="Moderated state tags">
+    <question>A forum tag can be marked moderated, so that only a member holding Manage Threads may set it. Does the bridge mark the state tags of the `active-missions` forum that way, so that nobody retags a mission by hand, which adds Manage Threads to the permissions its bot is asked for, or does it leave them ordinary tags?</question>
+  </open-question>
+</open-questions>
