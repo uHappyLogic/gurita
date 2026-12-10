@@ -108,5 +108,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The four shipped lines that exist to talk with a person stay interactive.** The shipped `discuss-open-question`, `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` lines keep their bare `claude` form and their `# interactive` mark in `shipped_recipes.md`, each shipped as its one interactive variant. The three discuss lines `snippets/GURITA_USAGE.md` carries, which holds no ask line, stay as they are.
 
+- **The shipped `capture-mission-principle-updates` line stays interactive.** The recipe keeps its one `claude` line marked `# interactive`, and the skill keeps every question it asks: the two start-of-run guards, the reason behind each override that records none, and the one confirmation before the commit. Nothing under `core/` changes for it.
+
 ## Out of Scope
 
