@@ -28,23 +28,21 @@ function scripted(status: number, body: unknown): { request: (url: string, init:
   };
 }
 
-test('the bot is asked for exactly the bridge permissions, each by its Discord bit, Manage Roles never among them', () => {
+test('the bot is asked for exactly the five bridge permissions, each by its Discord bit, neither Manage Roles nor Manage Threads among them', () => {
   assert.deepStrictEqual(
     BOT_PERMISSIONS.map(([name, bit]) => [name, bit.toString(2).length - 1]),
     [
       ['View Channels', 10],
       ['Send Messages', 11],
       ['Send Messages in Threads', 38],
-      ['Create Public Threads', 35],
       ['Embed Links', 14],
-      ['Attach Files', 15],
-      ['Pin Messages', 51],
       ['Manage Channels', 4],
     ],
   );
-  assert.strictEqual(botPermissions(), '2252109051382800', 'their sum, written in decimal digits');
+  assert.strictEqual(botPermissions(), '274877926416', 'their sum, written in decimal digits');
   assert.strictEqual(BigInt(botPermissions()) & MANAGE_ROLES, 0n);
   assert.strictEqual(MANAGE_ROLES, 1n << 28n);
+  assert.strictEqual(BigInt(botPermissions()) & (1n << 34n), 0n, 'Manage Threads is not asked for');
 });
 
 test("the authorization link is composed from the application's id, asking for the bot scope and the bridge permissions alone", () => {
@@ -53,7 +51,7 @@ test("the authorization link is composed from the application's id, asking for t
   assert.deepStrictEqual([...link.searchParams.entries()], [
     ['client_id', '1100000000000000001'],
     ['scope', 'bot'],
-    ['permissions', '2252109051382800'],
+    ['permissions', '274877926416'],
   ]);
 });
 

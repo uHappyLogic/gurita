@@ -143,7 +143,7 @@ export class FakeServer {
       return this.botInServer ? { status: 200, body: { roles: [BOT_ROLE_ID] } } : { status: 404, body: { message: 'Unknown Guild', code: 10004 } };
     }
     if (method === 'GET' && route === `/guilds/${SERVER_ID}/roles`) {
-      return { status: 200, body: [{ id: SERVER_ID, permissions: '0' }, { id: BOT_ROLE_ID, permissions: '2252109051382800' }] };
+      return { status: 200, body: [{ id: SERVER_ID, permissions: '0' }, { id: BOT_ROLE_ID, permissions: '274877926416' }] };
     }
     if (method === 'GET' && route === `/guilds/${SERVER_ID}`) {
       return { status: 200, body: { id: SERVER_ID, name: 'Server' } };

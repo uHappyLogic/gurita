@@ -516,7 +516,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const REMOVE_TOKEN_LABEL = 'Remove';
   const ADD_BOT_LABEL = 'Add the bot to a server';
   /** The permissions the authorization link asks for, as the Add the bot to a server control's hover text names them. */
-  const BOT_PERMISSION_NAMES = 'View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels';
+  const BOT_PERMISSION_NAMES = 'View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels';
   const NO_SERVER_LINE = 'No server is set.';
   const PICK_SERVER_LABEL = 'Pick a server';
   const NO_CATEGORY_LINE = 'No folder is open, so no name stands until you set one.';

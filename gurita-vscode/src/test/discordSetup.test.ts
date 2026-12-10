@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../discordRest';
-import { BOT_PERMISSIONS } from '../discordSettings';
 import { SEND_MESSAGES } from '../discordStanding';
 import { SETUP_STEPS, type SetupInput, type SetupOutcome, VIEW_CHANNEL, setUpDiscord } from '../discordSetup';
 import { BRIDGE_KEY, disconnect, rememberIds, storedBridgeState } from '../discordStore';
@@ -19,7 +18,8 @@ const BOT_ID = '1100000000000000001';
 const SERVER = '2200000000000000002';
 const BOT_ROLE = '3300000000000000003';
 const API = 'https://discord.com/api/v10';
-const ALL_PERMISSIONS = BOT_PERMISSIONS.reduce((sum, [, bit]) => sum | bit, 0n).toString();
+/** The five permissions the bot is asked for and no other: View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels. */
+const ALL_PERMISSIONS = '274877926416';
 
 interface ChannelModel {
   id: string;
@@ -240,9 +240,9 @@ test('each step that fails stops the setup, named with its cause, every step bef
     },
     {
       name: 'a permission lacking',
-      arrange: (discord) => (discord.botRolePermissions = (BigInt(ALL_PERMISSIONS) & ~(1n << 51n) & ~(1n << 4n)).toString()),
+      arrange: (discord) => (discord.botRolePermissions = (BigInt(ALL_PERMISSIONS) & ~(1n << 14n) & ~(1n << 4n)).toString()),
       failed: 'server',
-      cause: new RegExp(`^The bot does not hold Pin Messages and Manage Channels in the server ${SERVER}: grant them to its role`),
+      cause: new RegExp(`^The bot does not hold Embed Links and Manage Channels in the server ${SERVER}: grant them to its role`),
     },
     { name: 'no category name', arrange: () => {}, values: { categoryName: undefined }, failed: 'category', cause: /^No category name stands/ },
     {

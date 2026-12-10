@@ -17,7 +17,8 @@ const SERVER = '2200000000000000002';
 const BOT_ROLE = '3300000000000000003';
 const CATEGORY = 'Gurita missions';
 const API = 'https://discord.com/api/v10';
-const ALL_PERMISSIONS = BOT_PERMISSIONS.reduce((sum, [, bit]) => sum | bit, 0n);
+/** The five permissions the bot is asked for and no other: View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels. */
+const ALL_PERMISSIONS = 274877926416n;
 
 interface ChannelModel {
   id: string;
@@ -112,7 +113,7 @@ function marks(rows: DiscordCheckRow[]): [string, boolean][] {
   return rows.map((row) => [row.permission ?? row.fact, row.passed]);
 }
 
-const FACTS = ['credential', 'server', ...BOT_PERMISSIONS.map(([name]) => name), 'category', 'connection'];
+const FACTS = ['credential', 'server', 'View Channels', 'Send Messages', 'Send Messages in Threads', 'Embed Links', 'Manage Channels', 'category', 'connection'];
 
 /** The rows of a check every fact of which passes but those named in `failing`. */
 function expected(...failing: string[]): [string, boolean][] {
@@ -142,6 +143,7 @@ test('every row passes on a server set up as Set up Discord leaves it, one row p
     `The category ${CATEGORY} stands, holding ${LISTED}, open to the bot.`,
     'The Gateway connection is up.',
   ]);
+  assert.strictEqual(rows.filter((each) => each.fact === 'permission').length, 5, 'five permission rows');
   assert.ok(!rows.some((each) => /remote control/i.test(each.text)), 'no row for Remote Control');
   onlyRead(discord);
 });
@@ -204,7 +206,7 @@ test('the server fails with no server set or the bot not in it, saying to add th
   const outside = await checkDiscord(input(discord));
   assert.deepStrictEqual(marks(outside), expected(...FACTS.slice(1, -1)));
   assert.strictEqual(row(outside, 'server').text, `The bot is not in the server ${SERVER}: add it through Add the bot to a server.`);
-  assert.strictEqual(row(outside, 'Pin Messages').text, 'Pin Messages is not checked until the bot is in the server.');
+  assert.strictEqual(row(outside, 'Embed Links').text, 'Embed Links is not checked until the bot is in the server.');
   assert.strictEqual(row(outside, 'category').text, 'The category is not checked until the bot is in the server.');
   onlyRead(discord);
 });

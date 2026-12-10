@@ -2600,7 +2600,7 @@ function discordMessage(discord: unknown): { type: 'discord'; discord: unknown }
   return { type: 'discord', discord };
 }
 
-const DISCORD_LINK = 'https://discord.com/oauth2/authorize?client_id=1100000000000000001&scope=bot&permissions=2252109051382800';
+const DISCORD_LINK = 'https://discord.com/oauth2/authorize?client_id=1100000000000000001&scope=bot&permissions=274877926416';
 
 /** Every value of the Discord section posted: a token held for its application, a server, a category set, and two users who may act. */
 const DISCORD_HELD = {
@@ -2686,7 +2686,7 @@ test("with every value set the Discord section shows the application the token b
   const add = named(page, 'Add the bot to a server');
   assert.strictEqual(
     add.title,
-    'Open in the browser the link that adds the bot to a server, asking for View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels',
+    'Open in the browser the link that adds the bot to a server, asking for View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels',
   );
   assert.ok(!section.all().some((each) => ['input', 'textarea'].includes(each.tagName)), 'nothing is typed on the section');
 });
@@ -2824,7 +2824,7 @@ test('the Discord check is drawn beside Set up Discord as the harness check is: 
     { fact: 'credential', passed: true, text: "The bot's token reads: it belongs to the application Gurita bridge." },
     { fact: 'server', passed: true, text: 'The bot is in the server 1300000000000000004.' },
     { fact: 'permission', permission: 'View Channels', passed: true, text: 'The bot holds View Channels.' },
-    { fact: 'permission', permission: 'Pin Messages', passed: false, text: "The bot lacks Pin Messages in the server: grant it to the bot's role, or add the bot again through Add the bot to a server." },
+    { fact: 'permission', permission: 'Embed Links', passed: false, text: "The bot lacks Embed Links in the server: grant it to the bot's role, or add the bot again through Add the bot to a server." },
     { fact: 'category', passed: false, text: 'No category stands under Gurita missions: Set up Discord creates it with finished-missions.' },
     { fact: 'connection', passed: true, text: 'The Gateway connection is up.' },
   ];

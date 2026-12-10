@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Ask The Bot For Five Permissions
-
-`BOT_PERMISSIONS` drops Pin Messages, Create Public Threads, and Attach Files, so the authorization link, the setup's permission step, and the Check ask for View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels alone, the one list serving all three places and neither Manage Roles nor Manage Threads ever asked for. It is needed because the new layout pins nothing and starts no thread from a message, while reopening an archived post requires Send Messages in Threads. It is verified by the settings, setup, and check tests expecting five permissions and five permission rows.
-
----
-
 ## Keep The Ids Across A Disconnect
 
 Disconnect closes the connection and marks the project disconnected in `workspaceState`, a mark read inside the store's `connected` test, forgetting no id and deleting nothing in Discord; a later setup in the same server clears the mark and takes up every post and message by its remembered id, editing, removing, and posting as any keeping does, while a setup holding no ids leaves what stands beside the new. It is needed so a Disconnect no longer leaves a second set of channels behind it. It is verified by the store's, the setup's, and the Settings window's tests: a disconnected project sends nothing and hands its runs no option, and after a setup its remembered posts are edited and none is made twice.

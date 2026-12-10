@@ -1657,7 +1657,7 @@ const BOT_TOKEN = 'MTA1.secret-bot-token.xyz';
 const OTHER_TOKEN = 'MTA2.another-token.abc';
 const APPLICATION = { id: '1100000000000000001', name: 'Gurita bridge', bot_public: false };
 /** The authorization link composed from APPLICATION's id, with exactly the bridge's permissions. */
-const LINK = `https://discord.com/oauth2/authorize?client_id=${APPLICATION.id}&scope=bot&permissions=2252109051382800`;
+const LINK = `https://discord.com/oauth2/authorize?client_id=${APPLICATION.id}&scope=bot&permissions=274877926416`;
 
 /** The Settings window, opened through its command when none is open. */
 function discordWindow(): StubPanel {
@@ -1822,6 +1822,7 @@ test('Add the bot to a server opens in the browser the authorization link compos
     assert.deepStrictEqual(discordRequests.map((each) => each.route), ['/applications/@me'], 'the application is read afresh at the click');
     const permissions = BigInt(new URL(LINK).searchParams.get('permissions') ?? '0');
     assert.strictEqual(permissions & (1n << 28n), 0n, 'Manage Roles is not asked for');
+    assert.strictEqual(permissions & (1n << 34n), 0n, 'Manage Threads is not asked for');
   } finally {
     clearDiscord();
   }

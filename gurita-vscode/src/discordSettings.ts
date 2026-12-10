@@ -4,11 +4,12 @@
 // category name a project stands on until its owner changes it.
 //
 // The link is composed from the application's id with exactly the permissions the bridge uses:
-// View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links,
-// Attach Files, Pin Messages, and Manage Channels. Manage Roles is never among them, since the
-// bridge sets a channel's overwrites only in the request that creates it and edits none
-// afterwards. The permissions are Discord's bit flags, summed as a `bigint`, Send Messages in
-// Threads and Pin Messages standing past the 32 bits a `number` holds exactly as a flag.
+// View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels. Send
+// Messages starts a post in a forum, and Send Messages in Threads is what reopening an archived post
+// requires. Manage Roles is never among them, since the bridge sets a channel's overwrites only in
+// the request that creates it and edits none afterwards, nor is Manage Threads, since the state tags
+// are ordinary ones. The permissions are Discord's bit flags, summed as a `bigint`, Send Messages in
+// Threads standing past the 32 bits a `number` holds exactly as a flag.
 //
 // Every read goes out through the bridge's request layer (`DiscordRest`), so a test hands it a
 // fake request function returning scripted replies and opens no network connection.
@@ -22,10 +23,7 @@ export const BOT_PERMISSIONS: readonly (readonly [string, bigint])[] = [
   ['View Channels', 1n << 10n],
   ['Send Messages', 1n << 11n],
   ['Send Messages in Threads', 1n << 38n],
-  ['Create Public Threads', 1n << 35n],
   ['Embed Links', 1n << 14n],
-  ['Attach Files', 1n << 15n],
-  ['Pin Messages', 1n << 51n],
   ['Manage Channels', 1n << 4n],
 ];
 
