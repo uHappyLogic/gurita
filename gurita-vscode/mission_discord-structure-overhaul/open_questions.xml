@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Permissions no longer asked">
-    <question>The bridge&apos;s bot is asked for eight permissions today: View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels. The new layout pins nothing and starts no thread from a message. Which of the eight do the authorization link, the setup&apos;s permission step, and the Check stop asking for?</question>
-    <applied-principle>Check tier claims against the live environment</applied-principle>
-    <recommendation option="Drop three, ask for five">The bot then asks for exactly what the layout uses: nothing is pinned, a post is started under Send Messages, and nothing uploads a file, while Send Messages in Threads stays because Discord&apos;s threads page requires it to reopen an archived post and no trial showed a bot reopening one without it.</recommendation>
-    <alternative id="Drop three, ask for five">
-      The link, the setup&apos;s permission step, and the Check all stop asking for Pin Messages, Create Public Threads, and Attach Files. View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels stay, one list (`BOT_PERMISSIONS`) serving all three places as today.
-      <advantage>What is asked for is then what the layout uses. Nothing is pinned; Discord&apos;s documentation says a forum post is started under Send Messages with Create Public Threads ignored; and no bridge module uploads a file even today. Each of the five kept has a use: Manage Channels makes and removes the channels, Embed Links carries the goal&apos;s embed, and Send Messages in Threads is what Discord&apos;s threads page requires to reopen an archived post, which the bridge must do before it edits the status or the tag.</advantage>
-      <drawback>It removes Attach Files, which the overhaul did not make useless but which never had a use. A later feature that uploads a file, pins, or starts a thread from a message must add its permission back, and a bot added through the shorter link then fails the setup and the Check until its owner grants it.</drawback>
-    </alternative>
-    <alternative id="Drop two, ask for six">
-      The link, the setup&apos;s permission step, and the Check all stop asking for Pin Messages and Create Public Threads, the two the new layout leaves without use. Attach Files stays asked for with View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels, one list serving all three places.
-      <advantage>The change holds exactly what the overhaul itself causes, and a bot added from then on can already upload a file, such as a long text too big for a message, without its owner granting anything later.</advantage>
-      <drawback>The bot keeps asking for, and the setup keeps refusing to pass without, a permission no bridge code uses or is planned to use, so the authorization page and one Check row state a need that does not exist.</drawback>
-    </alternative>
-    <alternative id="Drop four, ask for four">
-      The link, the setup&apos;s permission step, and the Check all stop asking for Pin Messages, Create Public Threads, Attach Files, and Send Messages in Threads. View Channels, Send Messages, Embed Links, and Manage Channels stay, one list serving all three places.
-      <advantage>It is the shortest request a server&apos;s owner can be shown, and it matches the draft&apos;s rule that everything beneath a post&apos;s first message is people&apos;s: the bot asks for no right to write there.</advantage>
-      <drawback>Reopening an archived post may fail. Discord&apos;s threads page requires Send Messages in Threads for setting a thread unarchived, while its channel page names Send Messages alone, and the trial did not test a bot without the former. Where `@everyone` does not grant it, a mission idle past a week could keep a stale status and tag, with the Check naming nothing missing. It also holds only if the bridge never writes beneath a first message, which depends on how a long finished description is held and how a deleted first message is repaired.</drawback>
-    </alternative>
-    <alternative id="Ask for five, require four">
-      All three places stop asking for Pin Messages, Create Public Threads, and Attach Files. Send Messages in Threads stays in the authorization link and keeps its Check row, but the setup&apos;s permission step no longer stops on its absence; it requires View Channels, Send Messages, Embed Links, and Manage Channels alone.
-      <advantage>A bot added through the link holds all the layout can use, while a server that withholds Send Messages in Threads can still be set up, since making posts, editing open ones, and filling the inbox do not need it, and the Check still names what is missing.</advantage>
-      <drawback>The one shared list splits into what is asked for and what is required, two sets to keep in step in code, tests, and `USAGE.md`. A setup can then pass while the reopening of an archived post later fails. If the bridge comes to write beneath a first message, as for a long finished description or a repair, the permission is needed in ordinary use and the leniency is wrong.</drawback>
-    </alternative>
-    <alternative id="Keep asking for all eight">
-      None is dropped: the link, the setup&apos;s permission step, and the Check go on asking for today&apos;s eight, the list unchanged.
-      <advantage>Nothing changes in the link, its pinned sum, the Check&apos;s rows, the hover text, or their tests, and a later return of a pin, a message-started thread, or a file upload needs no new grant from anyone already connected.</advantage>
-      <drawback>The bot asks for three permissions nothing uses, Pin Messages, Create Public Threads, and Attach Files, and a server that withholds one fails the setup over it. `USAGE.md` and the link&apos;s own contract, exactly the permissions the bridge uses, become untrue.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Moderated state tags">
     <question>A forum tag can be marked moderated, so that only a member holding Manage Threads may set it. Does the bridge mark the state tags of the `active-missions` forum that way, so that nobody retags a mission by hand, which adds Manage Threads to the permissions its bot is asked for, or does it leave them ordinary tags?</question>
     <applied-principle>Check tier claims against the live environment</applied-principle>

@@ -120,5 +120,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **Disconnect keeps the ids.** It no longer forgets them: it closes the connection and marks the project disconnected in `workspaceState`, a mark read inside the store's `connected` test, and deletes nothing in Discord. A later setup in the same server takes up every post and message by its remembered id, editing, removing, and posting as any keeping does. Where a setup truly holds no ids, as in another checkout, what stands is left beside the new.
 
+### Permissions
+
+- **The bot is asked for five permissions, three fewer than today.** The authorization link, the setup's permission step, and the Check all stop asking for Pin Messages, Create Public Threads, and Attach Files. View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels stay, one list (`BOT_PERMISSIONS`) serving all three places as today. Send Messages in Threads stays because reopening an archived post requires it.
+
 ## Out of Scope
 
