@@ -88,5 +88,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **Every write of the bridge's in `active-missions` is silent.** A post is made with Discord's silent flag and no mention, `silentBody` flagging the request that makes a forum post too, and its first message is then edited and its tag changed without notifying anyone. This holds for every making of a post, whether for a new mission, a setup, a rebuild, or a repair, so only a message in the `needs-you` inbox notifies anyone.
 
+- **The `needs-you` message for standing recommendations carries no listing.** It holds only how many open questions carry a pick and that they are settled at the machine: no list, no button, nothing to click. The questions and their recommended alternatives are read on the mission page alone, and the code that shows a card to whoever clicked (`fullCardParts`, the `shows` kind of button in `discordInteractions.ts`) goes with the question cards. A listing is not in this mission; a later one can add it.
+
 ## Out of Scope
 

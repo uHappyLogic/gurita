@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Picks listing in inbox">
-    <question>In the new Discord layout the `needs-you` message for recommendations standing to be approved says how many open questions carry a pick and that they are settled at the machine, and nothing is answered from Discord. Does that message still let whoever clicks it read the questions and their recommended alternatives, shown to them alone and with nothing to act on, or does it carry no such listing?</question>
-    <recommendation option="No listing">The picks are settled at the machine, where the mission page shows each beside its rivals, so a listing in Discord could only be read, at the cost of a second kind of button or a message that grows with the review; End session stays the one click the bridge takes.</recommendation>
-    <alternative id="No listing">
-      The message holds only how many open questions carry a pick and that they are settled at the machine: no list, no button, nothing to click. The questions and their recommended alternatives are read on the mission page alone, and the code that shows a card to whoever clicked (`fullCardParts`, the `shows` kind of button in `discordInteractions.ts`) goes with the question cards. It means not in this mission; a later one can add a listing.
-      <advantage>It is the smallest form of the inbox: the message says what waits and where it is settled, **End session** stays the one button and the one click the bridge takes, as the draft&apos;s layout has it, and no text of `open_questions.xml` is rendered, cut, or split for Discord.</advantage>
-      <drawback>Away from the machine nobody can tell what the picks are about, or whether they need thought or a quick approval. The message gives a number, and reading anything means going back to the machine or opening the repository some other way.</drawback>
-    </alternative>
-    <alternative id="Short list in the message">
-      The message itself lists the picks under its count, one line per question holding the Short Title and the id of the recommended alternative, in the document&apos;s order. Everyone who sees the channel sees the list, it needs no click and has no button, and neither question texts nor alternative texts are shown.
-      <advantage>What waits is readable at a glance with no button and no interaction code. At about 60 characters a question, as this repository&apos;s last missions measure, twenty picks take some 1,200 characters, which fit one message or one embed.</advantage>
-      <drawback>The message grows with the number of picks, so a large review again puts a long block in a channel meant to hold short waits. Titles and ids also name the picks without explaining them: whoever does not already know the question cannot judge the recommendation from its line.</drawback>
-    </alternative>
-    <alternative id="Short list on a click">
-      The message holds the count and one button that shows the picks. A click starts nothing and is answered, seen only by whoever clicked, with one line per question holding the Short Title and the id of the recommended alternative. Neither question texts nor alternative texts are shown.
-      <advantage>The inbox message stays a line or two however many picks stand, and what they are about is one click away, in a single reply for a usual number of picks, on the `shows` button the intake already has.</advantage>
-      <drawback>It keeps a second kind of button, with its key, stale check, and tests, for the thinnest content: a person who clicks to learn about the picks gets names and ids and still has to go to the machine to understand any of them.</drawback>
-    </alternative>
-    <alternative id="Recommended alternatives on a click">
-      The message holds the count and one button that shows the picks. A click starts nothing and is answered, seen only by whoever clicked, with every question in the document&apos;s order: its Short Title, its text, the recommended alternative with its text, and the pick&apos;s rationale, continued in follow-up replies seen by that person alone. The other alternatives, advantages, drawbacks, dependencies, and applied principles stay on the mission page.
-      <advantage>One click gives what is needed to think the whole set over away from the machine, every question with what is recommended and why, while the channel keeps a short message and nothing long is posted where others see it.</advantage>
-      <drawback>The reply is long when many picks stand: at about 1,350 characters a question, twenty picks come to some 27,000 characters, around fourteen replies at 2,000 each, read by scrolling and lost once Discord drops them. Judging a pick against its rivals still needs the machine.</drawback>
-    </alternative>
-    <alternative id="Short list and recommended alternatives">
-      The message lists the picks under its count, one line per question holding the Short Title and the id of the recommended alternative, seen by everyone in the channel, and carries one button. A click starts nothing and is answered, seen only by whoever clicked, with every question&apos;s text, its recommended alternative with its text, and the pick&apos;s rationale, in as many follow-up replies as that takes.
-      <advantage>Both readings are served in place: a glance at the message tells which questions wait, with no click, and the click adds the substance only for the person who wants to think them over.</advantage>
-      <drawback>It carries the costs of both forms: a message that grows with the number of picks in an inbox meant to be short, and a button whose reply runs to a dozen messages on a large review, with two renderings of the same picks to keep and test.</drawback>
-    </alternative>
-    <alternative id="One question at a time">
-      The message holds the count and a select menu whose entries are the Short Titles, each with its recommended alternative&apos;s id beneath it. Choosing one starts nothing and is answered, seen only by whoever chose, with that question&apos;s whole card as the mission page draws it: the question, every alternative with its advantages and drawbacks, the pick and its rationale, the dependencies, and the applied principles.
-      <advantage>It gives the full material to judge a pick, its rivals included, in a few replies at a time. The opened menu doubles as the list of what waits, the message stays short, and the card text is already rendered by `fullCardParts`.</advantage>
-      <drawback>It is the most to build and keep: the bridge draws and reads only buttons today, so the menu and its chosen value are new to the intake and its tests, and a menu holds 25 entries, so a larger review needs a second one. Reading the whole set takes one choice per question, at about 6,500 characters each.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Inbox wait for session link">
     <question>The `needs-you` message for a task handed to a person carries the link to the task&apos;s Remote Control session, but the session&apos;s id is written only some time after the session opens, so a message posted at once holds the session list link alone when its notification arrives. Does the bridge hold the message back until the id is written, and if so, for how long before it posts without the direct link?</question>
     <applied-principle>Check tier claims against the live environment</applied-principle>
