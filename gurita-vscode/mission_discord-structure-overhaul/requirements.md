@@ -118,5 +118,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The rebuild is a control of its own, enabled once the project is set up, and runs the setup's checks first.** It is enabled whenever the token is held, the server is set, and the category's id is remembered, whatever the Gateway connection's state, and disabled before a setup and after a Disconnect. Its click first runs the setup's checks, reading the application and the bot's membership and permissions, and stops there with the failed step named and nothing removed. Once they pass it removes, makes the new layout, and ends by opening the Gateway connection or keeping the one standing, its steps shown in the row as the setup's are.
 
+- **Disconnect keeps the ids.** It no longer forgets them: it closes the connection and marks the project disconnected in `workspaceState`, a mark read inside the store's `connected` test, and deletes nothing in Discord. A later setup in the same server takes up every post and message by its remembered id, editing, removing, and posting as any keeping does. Where a setup truly holds no ids, as in another checkout, what stands is left beside the new.
+
 ## Out of Scope
 
