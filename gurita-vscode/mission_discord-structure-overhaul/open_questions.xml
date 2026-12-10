@@ -1,43 +1,4 @@
 <open-questions>
-  <open-question id="Deleted first message repair">
-    <question>Today the bridge posts anew a message it finds deleted in Discord. In the new layout a mission&apos;s status is the first message of its forum post, and deleting that message in Discord can leave the post standing without it, with what people wrote beneath. What does the bridge do with what is left of such a post, and where does the mission&apos;s status stand afterwards?</question>
-    <recommendation option="New post, old one removed">One repair serves a post gone whole and a post left without its first message, and the forum keeps one post per mission with its status first; what people wrote is lost only as it already is at a finish and at a rebuild, after a deletion only a holder of Manage Messages can make.</recommendation>
-    <alternative id="New post, old one removed">
-      The bridge removes what is left of the post, with whatever people wrote in it, and makes the mission a new post in `active-missions`, named by its title and tagged by its state. The status is the new post&apos;s first message, and the new post&apos;s id replaces the old one in what the bridge remembers.
-      <advantage>The mission has one post again, whose first message is its status, and nothing is left over to track. The repair is the same as for a post deleted whole, so one path covers both. The trial&apos;s bot deleted a post of its own without Manage Threads.</advantage>
-      <drawback>Deleting one message of the bridge&apos;s costs people everything they wrote beneath it, at a moment nobody chose and beyond undoing. Today&apos;s repair of a deleted message removes nothing of anyone&apos;s.</drawback>
-    </alternative>
-    <alternative id="New post, old one left open until the finish">
-      The bridge makes the mission a new post whose first message is the status. The old post is removed at once only where nobody wrote in it. Otherwise it stays open with people&apos;s messages, its state tag taken off, and its id is remembered beside the new one so that both are removed at the mission&apos;s finish.
-      <advantage>Nothing people wrote is lost, and they can go on in the old post. The status still stands as a first message, in a post the forum&apos;s list shows with its state.</advantage>
-      <drawback>The forum&apos;s list shows two posts of the same title for one mission until it finishes, the conversation can go on in both, and the bridge has to remember, and at the finish remove, any number of old posts per mission.</drawback>
-    </alternative>
-    <alternative id="New post, old one closed and linked">
-      The bridge makes the mission a new post whose first message is the status, with a line linking the old post. The old post is removed at once only where nobody wrote in it. Otherwise its state tag is taken off, it is archived and locked so that it can be read but not written in, and its id is remembered so that it is removed with the new post at the mission&apos;s finish.
-      <advantage>What people wrote stays readable and one click from the status, while only one post of the mission is open to write in, so the talk does not split. The trial&apos;s bot archived and locked a post of its own without Manage Threads.</advantage>
-      <drawback>It is the repair with the most parts: the emptiness check, the tag, the archive and lock, the link line, and a remembered id removed at the finish, all for a rare event. People are cut off mid-conversation and have to follow the new post afresh, and what the client&apos;s list shows of an archived post was not settled by the trial.</drawback>
-    </alternative>
-    <alternative id="New post, old one forgotten">
-      The bridge makes the mission a new post whose first message is the status, takes the state tag off the old post, and forgets the old post&apos;s id. From then on the old post is people&apos;s own: the bridge neither writes in it nor removes it, at the finish or at any other time.
-      <advantage>Nothing people wrote is ever removed by the bridge, and the repair needs little more than making a post: no second id is remembered, and the finish stays the removal of one post.</advantage>
-      <drawback>The old post outlives its mission in `active-missions`, a forum meant to hold live missions alone, until a person removes it by hand. Whether a rebuild would clear it turns on how far the rebuild&apos;s removal reaches.</drawback>
-    </alternative>
-    <alternative id="New post with people&apos;s messages copied">
-      The bridge makes the mission a new post whose first message is the status, posts what people wrote in the old post beneath it, quoted under each author&apos;s name and time, and then removes the old post.
-      <advantage>The mission has one post again, with its status first and the words of its conversation still beneath it.</advantage>
-      <drawback>The bridge would have to read people&apos;s messages, which needs Read Message History and Discord&apos;s privileged Message Content intent, neither of which it asks for today. It would also write beneath a first message, against the draft&apos;s shape, which also depends on Send Messages in Threads being kept. The copies stand as the bot&apos;s own messages, their authors no longer able to edit them.</drawback>
-    </alternative>
-    <alternative id="Status posted anew beneath, in the same post">
-      The bridge keeps the post as it is, with its tag and what people wrote, and posts the status into it as a new message, beneath whatever stands there. It remembers that message&apos;s id and edits it in place from then on. The post is removed at the finish as any other.
-      <advantage>Nothing is removed and no second post appears: people&apos;s messages, the post&apos;s followers, and its link all hold. It is closest to today&apos;s repair, which posts a deleted message anew in its place.</advantage>
-      <drawback>The status is no longer the first message: it stands mid-conversation and scrolls away as people write, with pins removed by the goal. The bridge writes beneath a first message, so the post&apos;s unread mark stops meaning that a person wrote, and the status&apos;s id is no longer always the post&apos;s own. It depends on Send Messages in Threads being kept.</drawback>
-    </alternative>
-    <alternative id="No repair, tag alone kept">
-      The bridge posts nothing anew. It remembers that the first message is gone, stops editing it, and keeps the post with what people wrote, its state tag still changed as the mission moves. The mission has no status message until a rebuild of the layout makes its post again.
-      <advantage>Nothing is removed, doubled, or written beneath people&apos;s messages, and the repair code for this case falls away. The forum&apos;s list, where missions are read first, still shows the mission&apos;s state.</advantage>
-      <drawback>The mission&apos;s step, counts, run line, session link, and goal stand nowhere in Discord for the rest of its life. The only way back is a rebuild, which removes every mission&apos;s post and everything in `finished-missions` to restore one message, and which the goal starts from the Settings window alone.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Picks listing in inbox">
     <question>In the new Discord layout the `needs-you` message for recommendations standing to be approved says how many open questions carry a pick and that they are settled at the machine, and nothing is answered from Discord. Does that message still let whoever clicks it read the questions and their recommended alternatives, shown to them alone and with nothing to act on, or does it carry no such listing?</question>
     <recommendation option="No listing">The picks are settled at the machine, where the mission page shows each beside its rivals, so a listing in Discord could only be read, at the cost of a second kind of button or a message that grows with the review; End session stays the one click the bridge takes.</recommendation>
