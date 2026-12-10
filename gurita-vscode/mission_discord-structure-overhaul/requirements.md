@@ -116,5 +116,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The rebuild removes everything standing in the project's category and keeps the category.** It lists the server's channels and removes every one standing in the project's category, whoever made it, together with any remembered channel moved out of it. The category itself stays, with its name, place, and permission overwrites, and the new layout is made in it. The reach rests on no record and no recognition of any layout, so it also clears the channels earlier Disconnects left unremembered.
 
+- **The rebuild is a control of its own, enabled once the project is set up, and runs the setup's checks first.** It is enabled whenever the token is held, the server is set, and the category's id is remembered, whatever the Gateway connection's state, and disabled before a setup and after a Disconnect. Its click first runs the setup's checks, reading the application and the bot's membership and permissions, and stops there with the failed step named and nothing removed. Once they pass it removes, makes the new layout, and ends by opening the Gateway connection or keeping the one standing, its steps shown in the row as the setup's are.
+
 ## Out of Scope
 
