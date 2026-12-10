@@ -2908,3 +2908,106 @@ test("a connected task run reopening a task on Claude Code posts its session as 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the remote session's id of a task reopened on Claude Code is told once, from that session's own transcript or from the id file, whichever gives it first, a record the transcript held before the reopening and the transcript of a task reopened on Codex naming none", async () => {
+  const mission = 'lib/mission_linked/';
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-linked-task-run-'));
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-linked-home-'));
+  const projects = path.join(fakeHome, '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+  fs.mkdirSync(projects, { recursive: true });
+  /** Appends `records` to the transcript of the session `id`, one per line, as Claude Code does. */
+  const transcribe = (id: string, ...records: unknown[]): void =>
+    fs.appendFileSync(path.join(projects, `${id}.jsonl`), records.map((each) => `${JSON.stringify(each)}\n`).join(''));
+  const bridgeSession = (id: string) => ({ type: 'bridge-session', sessionId: 'any', bridgeSessionId: `cse_${id}`, lastSequenceNum: 0 });
+  const bridgeStatus = (id: string) => ({
+    type: 'system',
+    subtype: 'bridge_status',
+    content: `/remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_${id}`,
+    url: `https://claude.ai/code/session_${id}`,
+  });
+  const taskContext = { ...context, workspaceState: { get: () => undefined, update: () => Promise.resolve() } } as unknown as import('vscode').ExtensionContext;
+  const linked = (): string[] => reporting.told.filter((each) => each.startsWith('session linked'));
+  const opened = (): string[] => reporting.told.filter((each) => each.startsWith('session opened'));
+  const NAME = 'Linked · Complete tasks';
+  const TITLES = ['Status First', 'Session First', 'File First', 'On Codex'];
+  try {
+    process.env.HOME = fakeHome;
+    reporting.connected = true;
+    reporting.told.length = 0;
+    useEditor({ [mission]: 'Linked' });
+    runs.startTaskRun(taskContext, root, mission, 'Complete tasks', ['loop', '--mission', mission]);
+    const run = created[created.length - 1];
+    /** Reaches the task at `index`, whose session is `session-<index>`, and reopens it for the person. */
+    const reopen = async (index: number): Promise<void> => {
+      const harness = (at: number): string => (at === 3 ? 'codex' : 'claude');
+      writeSessions(run, TITLES.slice(0, index + 1).map((title, at) => ({ title, harness: harness(at), started: 1764251405 + at })));
+      writeReopened(run, { title: TITLES[index], harness: harness(index), ended_on: null });
+      const told = `reopened Complete tasks ${JSON.stringify({ title: TITLES[index], harness: harness(index) })}`;
+      await until(() => reporting.told.includes(told), `${TITLES[index]} reopened`);
+    };
+    /** Ends the reopened task, the runner taking its progress file and its id file away. */
+    const end = async (): Promise<void> => {
+      fs.rmSync(run.remoteControl?.file as string, { force: true });
+      writeReopened(run, undefined);
+      const before = reporting.told.length;
+      await until(() => reporting.told.slice(before).some((each) => each.startsWith('session left')), 'the session left');
+    };
+
+    // The transcript gives the id first, by its `bridge_status` record; the hook's file then tells nothing more.
+    transcribe('session-0', { type: 'user', message: { content: 'Go' } }, bridgeSession('01Earlier'), bridgeStatus('01Earlier'));
+    await reopen(0);
+    await pollsPass();
+    assert.strictEqual(opened().length, 1);
+    assert.deepStrictEqual(linked(), [], 'what the transcript held before the reopening names no open session');
+    transcribe('session-0', { type: 'user', message: { content: 'https://claude.ai/code/session_01Quoted' } }, bridgeStatus('01Status'));
+    await until(() => linked().length === 1, 'the link told from the transcript');
+    assert.deepStrictEqual(linked(), [`session linked Complete tasks ${NAME} session_01Status`]);
+    transcribe('session-0', bridgeSession('01Status'));
+    writeRemoteId(run, 'session_01Status');
+    await pollsPass();
+    assert.strictEqual(linked().length, 1, 'the id file holding it later tells nothing more');
+    await end();
+
+    // The transcript gives it first by its `bridge-session` record, in the form the link takes.
+    transcribe('session-1', { type: 'user', message: { content: 'Go' } });
+    await reopen(1);
+    await pollsPass();
+    transcribe('session-1', bridgeSession('02Session'));
+    await until(() => linked().length === 2, 'the link told from the transcript');
+    assert.strictEqual(linked()[1], `session linked Complete tasks ${NAME} session_02Session`);
+    transcribe('session-1', bridgeStatus('02Session'));
+    writeRemoteId(run, 'session_02Session');
+    await pollsPass();
+    assert.strictEqual(linked().length, 2);
+    await end();
+
+    // The id file gives it first; the transcript's records then tell nothing more.
+    transcribe('session-2', { type: 'user', message: { content: 'Go' } });
+    await reopen(2);
+    await pollsPass();
+    assert.strictEqual(linked().length, 2);
+    writeRemoteId(run, 'session_03File');
+    await until(() => linked().length === 3, 'the link told from the id file');
+    assert.strictEqual(linked()[2], `session linked Complete tasks ${NAME} session_03File`);
+    transcribe('session-2', bridgeSession('03File'), bridgeStatus('03File'));
+    await pollsPass();
+    assert.strictEqual(linked().length, 3, 'the transcript holding it later tells nothing more');
+    await end();
+
+    // A task reopened on Codex opens no session, so nothing is read for it.
+    await reopen(3);
+    transcribe('session-3', bridgeSession('04Codex'), bridgeStatus('04Codex'));
+    await pollsPass();
+    assert.strictEqual(opened().length, 3);
+    assert.strictEqual(linked().length, 3);
+    close(run);
+  } finally {
+    process.env.HOME = home;
+    reporting.connected = false;
+    reporting.told.length = 0;
+    useEditor({});
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});

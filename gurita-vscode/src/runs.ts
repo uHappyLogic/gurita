@@ -112,11 +112,14 @@
 // (`SessionWatch`): a chain's as its progress file names an interactive `claude` line, the closing
 // one where it is the last, a task run's as its progress file names a task reopened on Claude Code;
 // the id file, read with the progress file and the session file every `FINISHED_POLL_MS`, tells the
-// remote session's id the first time it holds one; and the session is told left, with the subjects
-// of the commits made since it opened (`RunHistory.commits`), once the chain names another line,
-// the reopened task ends, or the run ends, before the run's end is told. The page reads
-// neither the progress file nor `ended_on`: the mission's last run is noted exactly as for a run
-// handed no progress file.
+// remote session's id the first time it holds one, and while a task reopened on Claude Code is open
+// that session's own transcript, its id the session file's, is read beside it, the records Claude
+// Code writes there as Remote Control connects naming the id before the runner's hook may have run
+// (`RemoteSessionIdReader` in `sessionTranscript.ts`), so the id is told once, from whichever of
+// the two gives it first; and the session is told left, with the subjects of the commits made since
+// it opened (`RunHistory.commits`), once the chain names another line, the reopened task ends, or
+// the run ends, before the run's end is told. The page reads neither the progress file nor
+// `ended_on`: the mission's last run is noted exactly as for a run handed no progress file.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -192,8 +195,8 @@ import { isHeadless, isRemoteControlLine } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
-import { antigravityPrintsDirectory } from './sessionTranscript';
-import { SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
+import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile } from './sessionTranscript';
+import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The notification a click shows while a chain started for its mission is running. */
@@ -659,7 +662,11 @@ export interface RunReporting {
    * progress file naming such a line, or a task run's naming a task reopened on Claude Code.
    */
   sessionOpened?: (run: ReportedRun, session: ReportedSession) => void;
-  /** Called once, the first time the run's id file holds the remote session's id while `session` is open. */
+  /**
+   * Called once, the first time the remote session's id is known while `session` is open: from the
+   * run's id file or, for a task reopened on Claude Code, from that session's transcript, whichever
+   * gives it first.
+   */
   sessionLinked?: (run: ReportedRun, session: ReportedSession, id: string) => void;
   /**
    * Called once `session` was left: the chain passed on to another line, the reopened task ended, or
@@ -1412,12 +1419,18 @@ export function handedAssignments(args: readonly string[]): (title: string) => R
  * task in flight, each time it is another than the one last told, with the assignment it takes,
  * and, from the run's progress file, read after the session file, the task whose session was
  * reopened for the person, each time it is another than the one last told, a file no longer
- * standing letting the last go.
+ * standing letting the last go. The session of a task reopened on Claude Code is opened with its
+ * transcript, the one of the session id the session file reports for the task.
  */
 function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport, entry?: ReportedEntry): () => void {
   let last: string | undefined;
   let toldTask: string | undefined;
   let toldReopened: string | undefined;
+  let reported: TaskReportedSession[] = [];
+  const transcript = (title: string): string | undefined => {
+    const session = reported.find((each) => each.title === title && each.harness === CLAUDE_HARNESS);
+    return session === undefined || entry?.root === undefined ? undefined : claudeTranscriptFile(entry.root, session.sessionId);
+  };
   const tell = (): void => {
     const reporting = listeners?.report;
     if (entry === undefined || reporting === undefined) {
@@ -1437,7 +1450,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
       toldReopened = reopened.title;
       reporting.taskReopened?.(entry.run, reopened);
       if (reopened.harness === CLAUDE_HARNESS) {
-        entry.sessions?.open(`task ${reopened.title}`, { closing: false, task: reopened.title });
+        entry.sessions?.open(`task ${reopened.title}`, { closing: false, task: reopened.title }, () => transcript(reopened.title));
       } else {
         entry.sessions?.leave();
       }
@@ -1451,7 +1464,7 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
       return;
     }
     last = text;
-    const reported = readReportedSessions(text);
+    reported = readReportedSessions(text);
     const flying = taskInFlight(reported);
     if (flying === undefined) {
       inFlight.delete(mission);
@@ -1751,13 +1764,14 @@ const REMOTE_COMMANDS: readonly string[] = ['chain', 'loop'];
 /**
  * What tells the interactive sessions of one run handed `--remote-control` to the `report` listener:
  * `open` opens the session `key` names, leaving the one open before it where that is another, notes
- * the project's HEAD as it opens, and tells it; `look` reads the id file while a session is open and
- * tells its id the first time the file holds one; `leave` leaves the open session, where one is,
+ * the project's HEAD as it opens, and tells it; `look` reads the id file while a session is open, and
+ * the session's transcript where `open` was handed what finds it, `transcript`, and tells its id the
+ * first time either holds one; `leave` leaves the open session, where one is,
  * after a last look, taking the id file away so the run's next session writes its own, and tells it
  * with the commits made since it opened; `current` gives the session open now, where one is.
  */
 interface SessionWatch {
-  open(key: string, session: Omit<ReportedSession, 'name'>): void;
+  open(key: string, session: Omit<ReportedSession, 'name'>, transcript?: () => string | undefined): void;
   look(): void;
   leave(): void;
   current(): ReportedSession | undefined;
@@ -1765,12 +1779,12 @@ interface SessionWatch {
 
 /** The session watch of the reported run `run`, handed `remote`, at the project root `root` (`SessionWatch`). */
 function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | undefined): SessionWatch {
-  let current: { key: string; session: ReportedSession; id?: string; head?: Promise<string | undefined> } | undefined;
+  let current: { key: string; session: ReportedSession; transcript?: RemoteSessionIdReader; id?: string; head?: Promise<string | undefined> } | undefined;
   const look = (): void => {
     if (current === undefined || current.id !== undefined) {
       return;
     }
-    const id = readRemoteSessionId(remote.file);
+    const id = readRemoteSessionId(remote.file) ?? current.transcript?.read();
     if (id !== undefined) {
       current.id = id;
       listeners?.report?.sessionLinked?.(run, current.session, id);
@@ -1791,14 +1805,14 @@ function sessionWatch(run: ReportedRun, remote: RemoteSession, root: string | un
     listeners?.report?.sessionLeft?.(run, left.session, changedSince(root, left.head));
   };
   return {
-    open: (key, about) => {
+    open: (key, about, transcript) => {
       if (current?.key === key) {
         return;
       }
       leave();
       const history = listeners?.history;
       const session: ReportedSession = { name: remote.name, ...about };
-      current = { key, session, ...(root !== undefined && history !== undefined ? { head: history.head(root).catch(() => undefined) } : {}) };
+      current = { key, session, ...(transcript === undefined ? {} : { transcript: new RemoteSessionIdReader(transcript) }), ...(root !== undefined && history !== undefined ? { head: history.head(root).catch(() => undefined) } : {}) };
       listeners?.report?.sessionOpened?.(run, session);
       look();
     },

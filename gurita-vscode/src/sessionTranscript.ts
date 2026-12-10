@@ -51,8 +51,16 @@
 // The file is read
 // incrementally (`JsonLinesReader`): each read takes only the bytes written since the last one, a
 // last line not yet ended by its newline read without being kept, and a file that shrank read
-// afresh from its start, so a window following a live session reads each record once. This module
-// imports nothing from `vscode`.
+// afresh from its start, so a window following a live session reads each record once.
+//
+// Beside the window, `runs.ts` reads one thing more of a Claude Code transcript, the remote session's
+// id of a session started for Remote Control (`RemoteSessionIdReader`), which the session writes as it
+// connects, in two records the window draws neither of (`claudeRemoteSessionId`): a `bridge-session`
+// record, whose `bridgeSessionId` is the id opening `cse_`, and a `system` record of subtype
+// `bridge_status`, whose `url` is the session's own link, `https://claude.ai/code/session_<rest>`. The
+// two name one session, the part after the opening the same, and the link takes the `session_` form
+// alone, the one the session's hooks see in `CLAUDE_CODE_BRIDGE_SESSION_ID`, so a `cse_` id is given
+// in that form. This module imports nothing from `vscode`.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -681,6 +689,25 @@ function lineEntries(line: string, map: (record: unknown) => SessionEntry[]): Se
   }
 }
 
+/** The bytes of `file` from `from` up to `to`, fewer where the file ends before it. */
+function readBytes(file: string, from: number, to: number): Buffer {
+  const chunk = Buffer.alloc(to - from);
+  const handle = fs.openSync(file, 'r');
+  let read = 0;
+  try {
+    while (read < chunk.length) {
+      const got = fs.readSync(handle, chunk, read, chunk.length - read, from + read);
+      if (got === 0) {
+        break;
+      }
+      read += got;
+    }
+  } finally {
+    fs.closeSync(handle);
+  }
+  return chunk.subarray(0, read);
+}
+
 /**
  * An incremental reader of a transcript of one JSON record per line, `file`, each record mapped to
  * its entries by `map` and the whole file's entries joined by `join`: every `read` gives the entries
@@ -708,22 +735,9 @@ export class JsonLinesReader {
         this.kept = [];
       }
       if (size > this.offset) {
-        const chunk = Buffer.alloc(size - this.offset);
-        const handle = fs.openSync(this.file, 'r');
-        let read = 0;
-        try {
-          while (read < chunk.length) {
-            const got = fs.readSync(handle, chunk, read, chunk.length - read, this.offset + read);
-            if (got === 0) {
-              break;
-            }
-            read += got;
-          }
-        } finally {
-          fs.closeSync(handle);
-        }
-        this.offset += read;
-        const joined = Buffer.concat([this.rest, chunk.subarray(0, read)]);
+        const chunk = readBytes(this.file, this.offset, size);
+        this.offset += chunk.length;
+        const joined = Buffer.concat([this.rest, chunk]);
         let start = 0;
         for (let end = joined.indexOf(10, start); end !== -1; end = joined.indexOf(10, start)) {
           this.kept.push(...lineEntries(joined.subarray(start, end).toString('utf8'), this.map));
@@ -735,5 +749,88 @@ export class JsonLinesReader {
     } catch (error) {
       return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
     }
+  }
+}
+
+/**
+ * The remote session's id one record of a Claude Code transcript names, in the form its link takes,
+ * `session_<rest>`: a `bridge-session` record's `bridgeSessionId`, its `cse_` opening written as
+ * `session_`, or the last part of a `bridge_status` record's `url`; undefined for any other record and
+ * for an id in neither form.
+ */
+export function claudeRemoteSessionId(record: unknown): string | undefined {
+  if (!isRecord(record)) {
+    return undefined;
+  }
+  const named =
+    record.type === 'bridge-session'
+      ? record.bridgeSessionId
+      : record.type === 'system' && record.subtype === 'bridge_status' && typeof record.url === 'string'
+        ? /\/code\/([^/?#]+)/.exec(record.url)?.[1]
+        : undefined;
+  const match = typeof named === 'string' ? /^(?:cse|session)_([A-Za-z0-9_-]+)$/.exec(named) : null;
+  return match === null ? undefined : `session_${match[1]}`;
+}
+
+/**
+ * The reader of the remote session's id from the transcript of a Claude Code session reopened for
+ * Remote Control, made as the session is reopened: `read` gives the id the first record written since
+ * then names (`claudeRemoteSessionId`), reading only the bytes written since the last read and a line
+ * only once its newline ends it, and undefined while none does or the transcript cannot be read. What
+ * the transcript already held as the reader was made is never read, an id an earlier connection left
+ * there naming a session no longer open. `find` gives the transcript's path, asked again at each read
+ * while it gives none, a transcript first standing after the reopening read from its start.
+ */
+export class RemoteSessionIdReader {
+  private file: string | undefined;
+  private offset = 0;
+  private rest: Buffer = Buffer.alloc(0);
+
+  constructor(private readonly find: () => string | undefined) {
+    this.file = find();
+    if (this.file !== undefined) {
+      try {
+        this.offset = fs.statSync(this.file).size;
+      } catch {
+        this.file = undefined;
+      }
+    }
+  }
+
+  read(): string | undefined {
+    this.file ??= this.find();
+    if (this.file === undefined) {
+      return undefined;
+    }
+    try {
+      const size = fs.statSync(this.file).size;
+      if (size < this.offset) {
+        this.offset = 0;
+        this.rest = Buffer.alloc(0);
+      }
+      const chunk = readBytes(this.file, this.offset, size);
+      this.offset += chunk.length;
+      const joined = Buffer.concat([this.rest, chunk]);
+      const end = joined.lastIndexOf(10) + 1;
+      this.rest = joined.subarray(end);
+      for (const line of joined.subarray(0, end).toString('utf8').split('\n')) {
+        const id = lineRemoteSessionId(line);
+        if (id !== undefined) {
+          return id;
+        }
+      }
+    } catch {
+      // A transcript that cannot be read names no id; the next read tries again.
+    }
+    return undefined;
+  }
+}
+
+/** The remote session's id the transcript line `line` names (`claudeRemoteSessionId`), undefined for a line that is not JSON. */
+function lineRemoteSessionId(line: string): string | undefined {
+  try {
+    return claudeRemoteSessionId(JSON.parse(line));
+  } catch {
+    return undefined;
   }
 }

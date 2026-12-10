@@ -5,6 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   JsonLinesReader,
+  RemoteSessionIdReader,
   SHORTENED_CHARACTERS,
   SHORTENED_LINES,
   SessionEntry,
@@ -14,6 +15,7 @@ import {
   antigravityPrintsDirectory,
   claudeEntries,
   claudeProjectName,
+  claudeRemoteSessionId,
   claudeTranscriptFile,
   codexEntries,
   codexRolloutFile,
@@ -26,7 +28,8 @@ import {
 // The read of a task's session for its See thinking window: where a Claude Code session's transcript,
 // a Codex session's rollout file, and the print the task run kept of an Antigravity session stand, and
 // the entries a transcript in Claude Code's real form, a rollout file in Codex's real form, and a kept
-// print in Antigravity's real `stream-json` form give, read whole and as they grow.
+// print in Antigravity's real `stream-json` form give, read whole and as they grow; and the remote
+// session's id a Claude Code transcript names as its session connects to Remote Control.
 
 /** A sample transcript in Claude Code's real form: a headless `complete-task` session, its bookkeeping records among its messages. */
 const SAMPLE = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
@@ -135,6 +138,45 @@ test('a transcript is read as it grows, each read taking only what was written s
   });
   fs.writeFileSync(file, `${record('afresh')}\n`);
   assert.deepStrictEqual(reader.read(), { state: 'read', entries: [{ kind: 'message', text: 'afresh' }] }, 'a shorter file is read from its start');
+});
+
+test("a Claude Code record names the remote session's id in the form its link takes, from a bridge-session record or a bridge_status one, and any other record names none", () => {
+  assert.strictEqual(claudeRemoteSessionId({ type: 'bridge-session', bridgeSessionId: 'cse_01AbC' }), 'session_01AbC');
+  assert.strictEqual(claudeRemoteSessionId({ type: 'bridge-session', bridgeSessionId: 'session_01AbC' }), 'session_01AbC');
+  assert.strictEqual(claudeRemoteSessionId({ type: 'system', subtype: 'bridge_status', url: 'https://claude.ai/code/session_01AbC' }), 'session_01AbC');
+  assert.strictEqual(claudeRemoteSessionId({ type: 'system', subtype: 'bridge_status', url: 'https://claude.ai/code/session_01AbC?from=cli' }), 'session_01AbC');
+  for (const record of [
+    { type: 'bridge-session' },
+    { type: 'bridge-session', bridgeSessionId: 'other_01AbC' },
+    { type: 'system', subtype: 'bridge_status', url: 'https://claude.ai/code' },
+    { type: 'system', subtype: 'other', url: 'https://claude.ai/code/session_01AbC' },
+    { type: 'user', message: { content: 'https://claude.ai/code/session_01AbC' } },
+    'session_01AbC',
+    null,
+  ]) {
+    assert.strictEqual(claudeRemoteSessionId(record), undefined, JSON.stringify(record));
+  }
+});
+
+test("the remote session's id is read from what a transcript gains after the reader was made, a half-written record naming none until it is whole, and a transcript first standing later read from its start", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-remote-id-'));
+  const file = path.join(directory, 'session.jsonl');
+  const record = (id: string): string => JSON.stringify({ type: 'bridge-session', bridgeSessionId: `cse_${id}` });
+  fs.writeFileSync(file, `${record('01Earlier')}\n`);
+  const reader = new RemoteSessionIdReader(() => file);
+  assert.strictEqual(reader.read(), undefined, 'a record standing before is not read');
+  fs.appendFileSync(file, `not json\n{"type":"mode"}\n${record('01Now').slice(0, 20)}`);
+  assert.strictEqual(reader.read(), undefined);
+  fs.appendFileSync(file, `${record('01Now').slice(20)}\n`);
+  assert.strictEqual(reader.read(), 'session_01Now');
+
+  const later = path.join(directory, 'later.jsonl');
+  const waiting = new RemoteSessionIdReader(() => (fs.existsSync(later) ? later : undefined));
+  assert.strictEqual(waiting.read(), undefined);
+  fs.writeFileSync(later, `${record('02Later')}\n`);
+  assert.strictEqual(waiting.read(), 'session_02Later');
+  fs.rmSync(directory, { recursive: true, force: true });
+  assert.strictEqual(waiting.read(), undefined, 'a transcript gone names none');
 });
 
 /** The thread id of the sample rollout, taken from a real `codex exec` session of `complete-task` on `codex-cli` 0.172.0. */

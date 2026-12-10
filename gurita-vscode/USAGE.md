@@ -2324,12 +2324,15 @@ it from claude.ai/code or the Claude app, and its way in is posted where the run
   you there; a task's mentions no one, the reply handing it to you having done so. No shipped chain
   of several lines holds an interactive line, so such a message comes from a shipped recipe of one
   interactive line, such as **New task**'s, or from a variant you made.
-- **Once its id is written.** The session's hook writes the remote session's id into the run's id
-  file, which the extension reads five times a second while the run goes, and the message is edited
-  once to carry the link composed from it beside the name and the list link, such as `open it at
+- **Once its id is known.** The session's hook writes the remote session's id into the run's id
+  file, which the extension reads five times a second while the run goes. For a task reopened on
+  Claude Code it reads that session's own transcript as often (see Where the transcript is found
+  under Seeing a task's thinking), where Claude Code writes the same id as Remote Control connects,
+  and takes whichever gives it first. The message is then edited once to carry the link composed
+  from it beside the name and the list link, such as `open it at
   <https://claude.ai/code/session_01AbC>, or find it under its name in the session list`, so it
-  holds both ways in for as long as the session lasts. Where the id is never written, as on a
-  Claude Code too old to set it, or with Remote Control turned off in your Claude Code settings
+  holds both ways in for as long as the session lasts. Where neither ever gives the id, as on a
+  Claude Code too old to write it, or with Remote Control turned off in your Claude Code settings
   (`"disableRemoteControl": true`, which keeps every session off Remote Control, so the session is
   not in the list either), the name and the list link stand alone.
 - **End session.** The message of a task's reopened session carries one button, **End session**, for
@@ -3493,12 +3496,15 @@ its value, one line, into FILE, whole at once, a file named after FILE written b
 over it; no later event rewrites it. Which event first sees the variable is left to the session: on
 Claude Code 2.1.340 the session connects just after its first prompt is submitted, so `SessionStart`
 and that first `UserPromptSubmit` find the variable unset and a later event, at the latest the
-turn's `Stop`, writes it. The id is the one Claude Code itself shows the session at, such as
-`session_01AbC` in `https://claude.ai/code/session_01AbC`. With Remote Control turned off in your
-Claude Code settings (`"disableRemoteControl": true`) the session never connects, the variable is
-never set, and FILE is never written. The command prints nothing, a FILE that cannot be written is
-passed over, and it always exits 0, so it never holds up or changes the session. A chain neither
-makes nor removes FILE, and a blank NAME or FILE is refused before anything runs.
+turn's `Stop`, writes it. For a reopened task session the extension therefore also reads the id from
+the session's transcript, from the `bridge-session` and `bridge_status` records Claude Code writes
+there as the session connects, and takes whichever of the two gives it first. The id is the one
+Claude Code itself shows the session at, such as `session_01AbC` in
+`https://claude.ai/code/session_01AbC`. With Remote Control turned off in your Claude Code settings
+(`"disableRemoteControl": true`) the session never connects, the variable is never set, and FILE is
+never written. The command prints nothing, a FILE that cannot be written is passed over, and it
+always exits 0, so it never holds up or changes the session. A chain neither makes nor removes FILE,
+and a blank NAME or FILE is refused before anything runs.
 
 A headless line, a shell step, and an interactive line on another harness, such as `agy -i` or
 `codex`, stand as written either way, and each step marker still shows the line as the recipe wrote

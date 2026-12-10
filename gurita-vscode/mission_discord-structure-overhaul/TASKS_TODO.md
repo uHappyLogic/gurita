@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Read A Reopened Session's Id From Its Transcript
-
-While a task reopened on Claude Code is open, the extension reads the remote session's id also from that session's own Claude Code transcript, from the `bridge-session` and `bridge_status` records written as Remote Control connects, and tells the session linked from whichever of the transcript and the runner's id file gives the id first. It is needed so that a handed-over task's `needs-you` message can carry the direct link within its hold. It is verified in `runs.test.ts` with a scripted transcript and id file, each giving the id first in turn and the link told once.
-
----
-
 ## Drop The New-Mission Channel
 
 The bridge stops making and keeping `new-mission`: its standing message, its three buttons, and the posted end of a run of no mission go with `discordNewMission.ts` and its tests, the setup and the Check stop making and reporting the channel, the store stops remembering it, and a run of no mission is handed no end file. It is needed because the new layout starts a mission at the machine alone and posts nothing for a run of no mission. It is verified by `npm test` passing with no source file naming the channel, and by the root `CLAUDE.md` rule on what a connected project's runs get no longer naming an end file for no mission.
