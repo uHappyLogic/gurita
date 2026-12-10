@@ -100,5 +100,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **End session stands only on a task reopened on Claude Code.** It stands on that task's `needs-you` message whether or not its direct link was ever written. The message of a task reopened on Antigravity or Codex carries no button and says that its session waits at the machine, where it is both entered and left.
 
+### Finished missions
+
+- **A finished mission's description is held in one embed, cut past its limit.** The first message of its post in `finished-missions` holds the description in an embed, whose description field takes 4,096 characters, as the mission's status message holds its goal. It is the only message the bridge writes there. A description past the embed's limit is cut there and ends with `(...)`.
+
 ## Out of Scope
 

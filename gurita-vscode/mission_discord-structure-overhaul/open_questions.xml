@@ -1,43 +1,4 @@
 <open-questions>
-  <open-question id="Long finished description">
-    <question>In the new Discord layout a finished mission&apos;s description, its title, path, finish day, and the summary of its `Mission-finish:` commit, is the first message of a post made for it in the `finished-missions` forum. How is a description longer than one message&apos;s 2,000 characters held: cut at a cap as the goal is in a mission&apos;s status message, or continued in further messages of the bridge&apos;s beneath the first?</question>
-    <recommendation option="Embed, cut past its limit">The bridge keeps one message and one id per finished mission and writes nothing beneath a first message, while every description on record fits whole with room to spare, held in an embed as the status message holds its goal.</recommendation>
-    <alternative id="Embed, cut past its limit">
-      The post&apos;s first message holds the description in an embed, whose description field takes 4,096 characters, as the mission&apos;s status message holds its goal. It is the only message the bridge writes there. A description past the embed&apos;s limit is cut there and ends with `(...)`.
-      <advantage>Every description seen so far fits whole in one message, the longest here filling about half the embed, so the cut is only a guard. The post keeps one id, with no message beneath the first.</advantage>
-      <drawback>The text shows only to readers who have embeds turned on in their Discord settings, and only while the bot holds Embed Links. A summary past 4,096 characters, which nothing in the finish skill prevents, still loses its end with nothing in Discord leading to it.</drawback>
-    </alternative>
-    <alternative id="Cut at message limit">
-      The description is the post&apos;s first message as plain message text, and it is the only message the bridge writes there. A description past 2,000 characters is cut within that limit, at a line break or space where one is near, and ends with `(...)`. Nothing in Discord leads to the rest, which is read at the machine, in the finished mission&apos;s window or the git log.
-      <advantage>The simplest form: one message and one id per finished mission, with no part posted halfway to resume. It costs little text, since of this repository&apos;s 17 finished missions only one description, at about 2,150 characters, would be cut.</advantage>
-      <drawback>The summary&apos;s last bullets are lost to whoever reads only in Discord, which is the reader the post is for. A project that writes longer summaries loses more, because the finish skill bounds a summary at 3 to 8 one-sentence bullets and not by length.</drawback>
-    </alternative>
-    <alternative id="Cut with commit link">
-      The description is the post&apos;s first message as plain message text, the only one the bridge writes there. Past 2,000 characters it is cut within that limit, ends with `(...)`, and carries a link to the mission&apos;s `Mission-finish:` commit on GitHub, whose body holds the whole summary.
-      <advantage>The post stays one message while the whole summary is one click away from any device. It reads as the mission&apos;s status message does, whose cut goal also ends in a GitHub link.</advantage>
-      <drawback>The description is posted once, as soon as the finish is read, when the commit is usually not pushed yet, so the link leads nowhere until a push and for good in a project with no GitHub remote. It depends on which remote the GitHub address is read from and on what stands in for a link that leads nowhere, and it has the bridge carry a commit hash the description does not hold today.</drawback>
-    </alternative>
-    <alternative id="Short cap with commit link">
-      The description is the post&apos;s first message, the only one the bridge writes there, and its summary is cut at a cap well below the 2,000 characters, around its first few bullets, ending with `(...)` and a link to the mission&apos;s `Mission-finish:` commit on GitHub.
-      <advantage>Every finished mission reads as a brief entry that fits one screen, on a phone too, whatever the length of its summary.</advantage>
-      <drawback>Most descriptions would be cut, not the rare long one, since finished missions&apos; summaries here mostly run from 1,400 to 1,800 characters. The GitHub link then becomes the usual way to read a finish, though it is dead until the commit is pushed and absent where the project has no GitHub remote.</drawback>
-    </alternative>
-    <alternative id="Continue in further messages">
-      The description is plain message text, whole however long it is: the first 2,000 characters are the post&apos;s first message, and the rest follows in further messages of the bridge&apos;s in the same post, split at line breaks as `messageParts` splits it today.
-      <advantage>Nothing is ever lost and the whole summary is read in Discord, using the splitting and the resuming of a half-posted description that `discordFinished.ts` already has and tests.</advantage>
-      <drawback>The bridge writes beneath a first message, which the new layout otherwise never does, so it keeps several ids per finished mission, and a person&apos;s message can land between two parts. Its bot also needs Send Messages in Threads for this, so it depends on which permissions the bridge keeps asking for.</drawback>
-    </alternative>
-    <alternative id="Embed, continued past its limit">
-      The post&apos;s first message holds the description in an embed of up to 4,096 characters, and only what passes that is continued in further messages of the bridge&apos;s beneath it, each holding its part in an embed too.
-      <advantage>The whole summary is in Discord at any length, and in practice it is a single message, since no description seen so far comes near the embed&apos;s limit.</advantage>
-      <drawback>The splitting, the list of ids, the resuming of a half-posted description, and the need for Send Messages in Threads are all kept and tested for a case that may never occur, so it depends on which permissions the bridge keeps asking for. The text also shows only to readers who have embeds turned on.</drawback>
-    </alternative>
-    <alternative id="Cut with attached file">
-      The description is the post&apos;s first message as plain message text, the only one the bridge writes there. Past 2,000 characters it is cut within that limit, ends with `(...)`, and the same message carries the whole description as an attached Markdown file.
-      <advantage>The whole summary is in Discord within one message at any length, with no dependence on a GitHub remote or a push.</advantage>
-      <drawback>The request layer sends JSON bodies alone, so an upload form must be built and faked in the tests for a rare case, and the rest is read as raw Markdown in a file preview. It also gives Attach Files a use, so it depends on which permissions the bridge keeps asking for.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Headless discussion lines">
     <question>The mission makes the shipped recipes&apos; sessions headless unless a person&apos;s input is needed, beginning with the `recommend-all-open-questions` line that closes the review chains. Do any of the shipped `discuss-open-question`, `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` lines turn headless as well, or do all four stay interactive as lines that exist to talk with a person?</question>
     <recommendation option="All four stay interactive">Each of the four exists to talk with a person, so each falls under the goal&apos;s own exception, and a headless answer would take the mission into the skill under `core/`, the runner, and the terminal&apos;s closing for a line anyone can already make headless as a variant of their own.</recommendation>
