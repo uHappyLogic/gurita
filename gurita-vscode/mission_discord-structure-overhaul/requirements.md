@@ -90,5 +90,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The `needs-you` message for standing recommendations carries no listing.** It holds only how many open questions carry a pick and that they are settled at the machine: no list, no button, nothing to click. The questions and their recommended alternatives are read on the mission page alone, and the code that shows a card to whoever clicked (`fullCardParts`, the `shows` kind of button in `discordInteractions.ts`) goes with the question cards. A listing is not in this mission; a later one can add it.
 
+- **The message of a task handed to a person is held back briefly for the session's id.** The bridge holds it until the id is known, for at most about 15 seconds from the task's reopening, any limit from 10 to 30 seconds trading the same. The id is no longer awaited from the runner's id hook alone: the extension also reads it from the reopened session's own Claude Code transcript, where a `bridge-session` and a `bridge_status` record are written as Remote Control connects, and takes whichever source gives it first. At the limit the message is posted with the session's name and the session list link, and edited once if the id comes later. A wait settled during the hold is never posted, and a task reopened on Antigravity or Codex is posted at once.
+
 ## Out of Scope
 
