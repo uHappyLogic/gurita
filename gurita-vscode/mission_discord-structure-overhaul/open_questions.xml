@@ -710,6 +710,56 @@
   </open-question>
   <open-question id="Setup after Disconnect">
     <question>Disconnect forgets every id and deletes nothing in Discord, and a later Set up Discord takes the standing channels again by their names. In the new layout that leaves the earlier posts in `active-missions` and `finished-missions` and the earlier messages in `needs-you` standing with their ids forgotten. Does that setup leave them beside the ones it makes anew, remove them, or take them as its own?</question>
+    <alternative id="Leave everything beside the new">
+      Setup takes the three standing channels by their names, as it takes the category and channels today, and touches nothing already in them. Each live mission gets a new post in `active-missions`, each open wait a new message in `needs-you`, and the earlier posts and messages stand until a person removes them in Discord. Disconnect stays as it is.
+      <advantage>It needs no new code, no reading of what stands in Discord, and no removal. What people wrote in the earlier posts is kept, and nothing that another checkout or person posted into a category of the same name can be lost.</advantage>
+      <drawback>The layout stops being true after the first reconnect. A live mission shows twice in the forum under one title, the earlier post with a state tag that no longer changes, and a mission finished while disconnected keeps a post that says it is live. An earlier wait&apos;s message never leaves `needs-you`, so the inbox is never again empty when nothing waits, and its End session button is dead.</drawback>
+    </alternative>
+    <alternative id="New channels beside the old">
+      Setup takes the category by its name but no longer takes the channels in it. With no ids held it makes `active-missions`, `needs-you`, and `finished-missions` anew beside the earlier three, which stand untouched with all they hold until a person removes them.
+      <advantage>The channels the bridge keeps are true from the first moment, with no stale post or wait among the live ones, and nothing in Discord is removed or has to be read and matched.</advantage>
+      <drawback>Every Disconnect followed by a setup adds three more channels, so the category holds pairs under the same names and a person has to work out which `needs-you` is live and delete the others by hand. The finished missions are split over several forums.</drawback>
+    </alternative>
+    <alternative id="Clear the inbox only">
+      Setup takes the three channels by their names and empties `needs-you` of the earlier messages, then posts the waits open now. The earlier posts in both forums are left beside the new ones.
+      <advantage>It restores the one promise an earlier message breaks outright, that `needs-you` is empty exactly when nothing waits, while removing only messages whose content is worthless once stale. What people wrote in the missions&apos; posts is kept.</advantage>
+      <drawback>Each live mission still shows twice in `active-missions`, the earlier post with a state tag that no longer changes, so the forum&apos;s list cannot be trusted until a person deletes the stale posts. Waits still open are mentioned a second time.</drawback>
+    </alternative>
+    <alternative id="Remove live posts and waits, keep finished">
+      Setup removes the earlier posts in `active-missions` and the earlier messages in `needs-you`, then makes both afresh from the live missions and the waits open now. `finished-missions` is taken by its name with its earlier posts left as they are.
+      <advantage>Everything that claims to be current is current again, while the finished posts, which are final records nothing edits after they are made, stay. No duplicates arise there, since the bridge posts only missions finished while it is connected. Removing the two channels whole and making them again needs only Manage Channels, which the bot already holds, and no matching of posts to missions.</advantage>
+      <drawback>What people wrote in the live missions&apos; posts is lost for good, though the person asked only to reconnect. With no ids held, setup cannot tell its own leftovers from what another checkout or person keeps in a category of the same name, so it could remove a layout still in use. Waits still open are mentioned a second time.</drawback>
+    </alternative>
+    <alternative id="Remove everything">
+      Setup, when it holds no ids and finds the standing channels, removes all three with everything in them and makes the layout anew, so `finished-missions` starts empty as well.
+      <advantage>It is one simple rule, that a setup with no ids held ends in exactly the layout it would make in an empty category. It can share its removal with the rebuild, so the bridge has one way of starting over and never handles a partly known layout.</advantage>
+      <drawback>It loses the most: the conversations in the live posts and every finished post, which the bridge never posts again because it posts only missions finished while connected. A Disconnect and Set up click pair becomes as destructive as a rebuild without saying so, and it would equally wipe a layout another checkout keeps under the same category name.</drawback>
+    </alternative>
+    <alternative id="Take live posts, clear the inbox">
+      Setup lists the bot&apos;s own posts in `active-missions`, matches each to its mission by the mission&apos;s path in the post&apos;s first message, and remembers its id again, so the next keeping edits that message and its tag in place and handles a mission finished or gone meanwhile like any other. The earlier `needs-you` messages are removed and the waits open now posted afresh. The finished posts stand as they are.
+      <advantage>Reconnecting continues where the project left off, with one post per mission, its conversation kept, its state correct again, and an inbox that is true. It extends what setup already does for the category and the channels to the things inside them, and matches only where matching preserves something people wrote.</advantage>
+      <drawback>It needs code and tests for listing active and archived posts and matching them, and the status message must carry the mission&apos;s path, since titles can repeat or change. Reading messages and archived posts needs Read Message History, which is not among the eight permissions asked for today. Two checkouts sharing a category would both edit one post. Waits still open are mentioned a second time.</drawback>
+    </alternative>
+    <alternative id="Take live posts and waits">
+      Setup takes back everything that is still current: the posts in `active-missions`, matched by the mission&apos;s path in the first message, and the messages in `needs-you`, each matched to the wait it was posted for. Ids are remembered again, a message whose wait is settled is removed, and only a wait with no message gets a new one. The finished posts stand as they are.
+      <advantage>It is the only way of recovering from forgotten ids that loses nothing and repeats no mention, so a reconnect is silent unless something new waits.</advantage>
+      <drawback>It is the most code for the least used path. Each inbox message must carry something that identifies its mission and wait, and a message&apos;s text alone does not say whether a stopped run is the same stop. It also carries the path in the status message, the Read Message History permission, and two checkouts sharing a category contending for the same messages.</drawback>
+    </alternative>
+    <alternative id="Disconnect keeps the ids">
+      Disconnect no longer forgets the ids. It closes the connection and marks the project disconnected in `workspaceState`, deleting nothing in Discord, and a later setup in the same server takes up every post and message by its remembered id, editing, removing, and posting as any keeping does. Where setup truly holds no ids, as in another checkout, what stands is left beside the new.
+      <advantage>The problem does not arise in the case asked about: no listing, matching, marker, or added permission, and each post with its conversation, each open wait, and each mission finished meanwhile is handled by the ordinary keeping.</advantage>
+      <drawback>It changes what Disconnect means. Whether a project is connected is read today from the category&apos;s id being held, so every reader of that needs the new mark, and a person who wants the project to let go of its category has no control for it. Ids lost any other way still leave duplicates and a stale inbox.</drawback>
+    </alternative>
+    <alternative id="Disconnect removes what goes stale">
+      Disconnect itself, while the ids are still held, removes the live missions&apos; posts and the open waits&apos; messages from Discord, and then forgets the ids. The channels and the finished posts stay, so a later setup finds no leftover of either kind and makes the live posts and waits anew.
+      <advantage>It acts when the bridge still knows exactly which posts and messages are its own, so nothing is matched and nothing of anyone else&apos;s is touched. It also keeps Discord true while the project is disconnected, when a frozen status and an unsettleable wait would otherwise stand for as long as the bridge is away.</advantage>
+      <drawback>Disconnect stops being harmless: a pause costs what people wrote in the live posts, which Discord cannot undo. It also fails exactly where a person may disconnect because the token or the bot&apos;s access is broken, leaving the leftovers setup would then still meet.</drawback>
+    </alternative>
+    <alternative id="Ask at setup">
+      Where setup holds no ids and finds earlier posts or messages in the channels it takes by name, it stops before making anything and asks the person whether to leave them standing beside the new ones or remove the live posts and waits first. The finished posts stand either way.
+      <advantage>The person knows what setup cannot read from Discord: whether the leftovers are their own, whether another checkout still uses them, and whether the conversations in them matter. Nothing is lost without a yes, and nobody is forced to clean up by hand.</advantage>
+      <drawback>A one-click setup gains a question, both paths have to be built and tested, and neither answer keeps the conversations and a single post per mission together.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Permissions no longer asked">
     <question>The bridge&apos;s bot is asked for eight permissions today: View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Embed Links, Attach Files, Pin Messages, and Manage Channels. The new layout pins nothing and starts no thread from a message. Which of the eight do the authorization link, the setup&apos;s permission step, and the Check stop asking for?</question>
