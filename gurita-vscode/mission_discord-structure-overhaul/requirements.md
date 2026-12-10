@@ -124,5 +124,7 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **The bot is asked for five permissions, three fewer than today.** The authorization link, the setup's permission step, and the Check all stop asking for Pin Messages, Create Public Threads, and Attach Files. View Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels stay, one list (`BOT_PERMISSIONS`) serving all three places as today. Send Messages in Threads stays because reopening an archived post requires it.
 
+- **The state tags are ordinary tags, and Manage Threads is not asked for.** The state tags of the `active-missions` forum are made as ordinary tags, never marked moderated. The bridge sets a mission's tag when its state changes and does nothing about a tag changed by hand, which stands until the next state change writes over it.
+
 ## Out of Scope
 
