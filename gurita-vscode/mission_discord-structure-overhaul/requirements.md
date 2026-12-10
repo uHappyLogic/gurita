@@ -104,5 +104,9 @@ No other live mission's scope overlaps `gurita-vscode/`. Everything above was bu
 
 - **A finished mission's description is held in one embed, cut past its limit.** The first message of its post in `finished-missions` holds the description in an embed, whose description field takes 4,096 characters, as the mission's status message holds its goal. It is the only message the bridge writes there. A description past the embed's limit is cut there and ends with `(...)`.
 
+### Headless shipped sessions
+
+- **The four shipped lines that exist to talk with a person stay interactive.** The shipped `discuss-open-question`, `discuss-mission-goal`, `discuss-new-task`, and `ask-in-mission-context` lines keep their bare `claude` form and their `# interactive` mark in `shipped_recipes.md`, each shipped as its one interactive variant. The three discuss lines `snippets/GURITA_USAGE.md` carries, which holds no ask line, stay as they are.
+
 ## Out of Scope
 
