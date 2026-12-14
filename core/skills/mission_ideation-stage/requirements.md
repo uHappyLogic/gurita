@@ -76,5 +76,9 @@ An idea skill given a path that names no idea stops before any change on one fix
 
 Before any write, `/promote-mission-idea-to-delivery` reads its idea's `idea.md` for the handover mark, the line the promotion itself writes at the head of the open questions section naming the mission it created. Where the mark stands, the promotion stops on a fixed stop line of its own, listed as a row of `tests/fixed_console_lines.tsv`, and creates and edits nothing, so one idea yields one mission and the mark stays the idea's last edit. It searches no mission, live or finished, to tell a handed-over idea.
 
+### Idea catch-all write reach
+
+`/discuss-in-mission-idea-context` writes `idea.md` of the idea it was given and no other file: a confirmed plan changes only that document, in any of its parts (the goal section, the open questions, the list of decisions left to delivery, or any other part), and touches no mission, deliverable, other idea, or other file in the idea's directory. Where the user wants something changed elsewhere, the plan says so and leaves that change to whatever skill or hand it belongs to, rather than listing it as a change the catch-all will make.
+
 ## Out of Scope
 
