@@ -1,1 +1,161 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Standing of draft proposals">
+    <question>The draft `ideas/ideation/idea.md` says in each section&apos;s first line which parts are the owner&apos;s answers and which are the draft&apos;s own proposal, written to be argued with: the six steps of a `/review-mission-idea` pass, how `/discuss-mission-idea-open-question` shows samples and records an input, and most of how the handover works are proposal. Where no recorded decision says otherwise, do the skills this mission writes follow those proposals as the draft states them, or do only the owner&apos;s answers bind, each proposal left for the task writing the skill to depart from?</question>
+  </open-question>
+  <open-question id="Idea skill names">
+    <question>The goal adds four idea skills as `/discuss-new-mission-idea`, `/review-mission-idea`, `/discuss-in-mission-idea-context`, and `/discuss-mission-idea-open-question`, under names that may still change, and in one trial run the owner invoked the idea side&apos;s catch-all by the mission side&apos;s name, `/discuss-in-mission-context`, the two differing by one word. Under which names do the four ship: exactly these, or others that set the two catch-alls further apart?</question>
+  </open-question>
+  <open-question id="Idea vocabulary in skills">
+    <question>The draft calls what an idea still lacks an open input, to tell it from a mission&apos;s open question, while the owner&apos;s skill names and the section of `idea.md` call it an open question, and in a trial run a question put in the draft&apos;s working words came back as not understood. Which word do the idea skills use for it, in their own text and in what they show the author: open question throughout, open input throughout, or one in the skill text and the other toward the author?</question>
+  </open-question>
+  <open-question id="Idea directory placement">
+    <question>An idea is a directory holding `idea.md` that stands outside every mission directory, and this repository&apos;s own draft stands at `ideas/ideation/`, by the owner&apos;s word one case and not the rule. Where does `/discuss-new-mission-idea` create a new idea&apos;s directory: under one fixed folder at the project root, in the directory holding the core of the work as a mission is placed, or wherever the author names?</question>
+  </open-question>
+  <open-question id="Idea directory name">
+    <question>A mission&apos;s directory is named `mission_&lt;slug&gt;` by the definition tool, the slug derived from a title the defining skill chooses and the fixed prefix being what missions are found by. How is a new idea&apos;s directory named: a fixed prefix with a slug derived from a title the opening skill chooses, a bare slug with no prefix, or a name the author gives?</question>
+  </open-question>
+  <open-question id="Idea argument form">
+    <question>Every skill working in a mission is given it through one required leading flag, `--mission &lt;path&gt;`, while the draft writes the promotion with a bare path, `/promote-mission-idea-to-delivery &lt;path to mission idea&gt;`. By which argument form are the idea skills and the promotion given their idea: a required leading flag of their own, or a bare leading path?</question>
+  </open-question>
+  <open-question id="Idea path target">
+    <question>An idea is a directory holding `idea.md`, and in four trial runs the owner named the idea to a skill by the file&apos;s path, once by a name the file no longer had, where its directory&apos;s path would have stayed valid. Does an idea skill take the idea&apos;s directory path only, the path of its `idea.md` only, or either, resolved to the directory?</question>
+  </open-question>
+  <open-question id="Unresolved idea path">
+    <question>A mission skill given a path that resolves to no mission stops on one fixed line and lists the live missions, which the missions tool finds by one pattern, `**/mission_*/requirements.md`; nothing yet finds an idea. What does an idea skill do when the path it was given names no idea: stop on a fixed line alone, or also list the ideas standing in the project, and found by which pattern?</question>
+  </open-question>
+  <open-question id="Open question handle">
+    <question>The author names the open question an answer is given to when invoking `/discuss-mission-idea-open-question`. The draft numbers its own (I11, I12) and never reuses a number, which once sent a run to git for the last number used, while a mission&apos;s open question is named by a unique Short Title. What is an open question of an idea identified by: a number never reused, a short title, or both?</question>
+  </open-question>
+  <open-question id="Idea document layout">
+    <question>`idea.md` is plain Markdown holding a goal section the promotion uses directly, an open questions section of inputs only, and a list of the decisions left to delivery beside a brief line on where the idea ends. Is the document&apos;s layout fixed beyond those three parts: one set of headings in a fixed order that every idea skill writes to, or only the three parts under fixed headings, the rest of the document free prose in any order?</question>
+  </open-question>
+  <open-question id="Idea document writer">
+    <question>A mission directory is created by the definition tool, and each of its three files is then written through a tool under `core/tools/` that owns the file&apos;s layout. Is an idea written the same way, through a tool of its own that creates the directory and writes the structured parts of `idea.md` (an open question added or removed, an entry of the decision list, the handover mark, the goal section read out for the promotion), or do the idea skills create and edit the files directly with the file tools?</question>
+  </open-question>
+  <open-question id="Open question authors">
+    <question>In a mission only `/review-mission-requirements` authors an open question. In an idea the draft has `/review-mission-idea` find the open inputs, while `/discuss-new-mission-idea` may be followed at once by the promotion, which marks each open question still standing, and a general conversation can also turn up something the author has not said. Which idea skills may write a new open question into `idea.md`: the review pass alone, or also the opening skill and `/discuss-in-mission-idea-context`?</question>
+  </open-question>
+  <open-question id="Samples in the document">
+    <question>Each open question of an idea comes with samples that make plain what is asked. The draft&apos;s own open questions carry theirs in `idea.md`, and the draft has both a review pass finding samples before it asks and `/discuss-mission-idea-open-question` showing them. Are an open question&apos;s samples found by the review pass that raises it and written into `idea.md` with the question, or found by `/discuss-mission-idea-open-question` when it runs and shown only in the conversation?</question>
+  </open-question>
+  <open-question id="Files beside the document">
+    <question>An idea&apos;s directory may hold other files beside `idea.md`, an attachment when an input comes as one, while the first release shows typed text only. Does any idea skill of the first release place a file beside `idea.md`, such as a copy of material the author names, or do the skills write `idea.md` alone and leave any other file to the author?</question>
+  </open-question>
+  <open-question id="Review pass reading depth">
+    <question>`/discuss-mission-goal` reads the context file with the documents it directs to and the record of the project&apos;s missions. A `/review-mission-idea` pass made by hand found those two reads too little to forecast decisions from and also read the skills the idea replaces, their folder&apos;s rules, the principle store, and every file naming those skills, close to what a mission&apos;s starting state records. How far does a review pass read into the project by its own text: the context file and the missions record only, or as far as the idea reaches, on every pass?</question>
+  </open-question>
+  <open-question id="Keeping the review reading">
+    <question>A `/review-mission-idea` pass reads the project to forecast the decisions an idea&apos;s work would meet, and repeating that reading on every pass is its main cost. Does a pass keep anything of the reading in the idea, such as a section later passes and skills reuse as a mission reuses its starting state, or does every pass read afresh and the idea hold nothing of it?</question>
+  </open-question>
+  <open-question id="Idea commit subjects">
+    <question>Every skill that changes a file commits exactly its own paths under a `&lt;Marker&gt;: &lt;descriptor&gt;` subject of its own, and what an idea said before is read from git. Under which subjects do the idea skills commit their changes to an idea&apos;s directory: a marker per skill, as the mission skills have (the opening, a review pass, an input given, a change from the general conversation), or one shared marker for every edit of an idea?</question>
+  </open-question>
+  <open-question id="Promotion commit shape">
+    <question>`/define-mission-goal` commits the new mission directory under the subject the definition tool prints, `Mission-definition: &lt;path&gt;`. The promotion also writes the idea, after the mission exists: it marks each open question still standing in `idea.md` as left unanswered and points the section at the new mission. Is a promotion one commit holding the new mission directory and the marked `idea.md` under that subject, or two commits, the idea&apos;s mark under a subject of its own?</question>
+  </open-question>
+  <open-question id="Idea already promoted">
+    <question>One idea produces exactly one mission, and the mark made at the handover is the idea&apos;s last edit. What does `/promote-mission-idea-to-delivery` do when given an idea that was already handed over: stop without creating anything, telling a handed-over idea by the mark in its `idea.md` or by a mission that names it, or create a further mission?</question>
+  </open-question>
+  <open-question id="Idea skills after handover">
+    <question>After the handover an idea is not edited to steer its mission, and corrections go through the mission&apos;s own skills. What do `/review-mission-idea`, `/discuss-mission-idea-open-question`, and `/discuss-in-mission-idea-context` do when given an idea already handed over: stop on a fixed line before any change, or run as on any other idea?</question>
+  </open-question>
+  <open-question id="Removing a carried-out idea">
+    <question>An idea stands while its mission runs and is removed once carried out, together with whatever the mission did not deliver. In this repository a task of the mission has removed each carried-out draft from `ideas/`. Which step removes an idea&apos;s directory: `/finish-mission`, with its `Mission-finish:` commit, a task that `/derive-tasks` adds to the mission&apos;s list, or the author by hand, no skill removing it?</question>
+  </open-question>
+  <open-question id="Prerequisite check placement">
+    <question>`/define-mission-goal` checks, before any write, that the workspace root lies in a git work tree and that `python3` is 3.9 or later, each check with a fixed stop line of its own, because the definition is a project&apos;s first write. `/discuss-new-mission-idea` now writes an idea&apos;s directory before any mission exists. Where do the two checks run: in the opening skill, in `/promote-mission-idea-to-delivery`, or in both?</question>
+  </open-question>
+  <open-question id="Mission placement at promotion">
+    <question>A mission is created in the one directory holding the core of its work, which `/discuss-mission-goal` proposes and has approved together with the goal and `/define-mission-goal` requires as `--at &lt;scope&gt;`. An idea holds no placement, and the promotion is given only the idea&apos;s path. Which step proposes the placement and has it approved, and how does it reach the promotion: the opening skill, which records it in the idea; the promotion itself, which proposes it when run; or the author, who passes it as an argument of the promotion?</question>
+  </open-question>
+  <open-question id="Promotion approval step">
+    <question>`/define-mission-goal` creates its mission at once and asks nothing, while a promotion may run long after its author last read the idea&apos;s goal section, or on a roughly drafted idea the author never read. Before it creates the mission, does `/promote-mission-idea-to-delivery` show anything and wait for one approval (the goal section alone, the goal with the placement, or those with the list of decisions and the open questions still standing), or does it act at once and only name what stood open in its report?</question>
+  </open-question>
+  <open-question id="Opening skill wrap-up">
+    <question>`/discuss-mission-goal` closes by asking one approval and on approval invokes `/define-mission-goal` in the same session, and the short flow has `/discuss-new-mission-idea` followed directly by the promotion. Does the opening skill close by asking whether to promote the idea now, invoking `/promote-mission-idea-to-delivery` in the same session on approval, or close on its own report, the promotion always a separate invocation?</question>
+  </open-question>
+  <open-question id="Standing questions in mission">
+    <question>The promotion marks each open question still standing in `idea.md` as left unanswered and points the section at the mission&apos;s `requirements.md`. In the owner&apos;s other project one open point carried into a mission as an ordinary open question drew a recommendation, two further picks resting on it, and then an answer that none of the alternatives held. Does the promotion carry a standing open question into the new mission in any form, such as a block in `open_questions.xml`, or is the mark in the idea its whole record, the mission&apos;s own review left to find what rests on it?</question>
+  </open-question>
+  <open-question id="Mission order and stop">
+    <question>In the owner&apos;s other project nearly every mission goal written by hand said which mission must land first and where the mission stops, and none of that stood in the idea the goal named. Where does a mission created by the promotion get such an order and stopping point: from the idea&apos;s goal section as the idea skills wrote it, from something the promotion asks, or nowhere in the first release?</question>
+  </open-question>
+  <open-question id="Mission without an idea">
+    <question>`/define-mission-goal --at &lt;scope&gt; &lt;goal&gt;` creates a mission from a goal&apos;s text alone, in a headless chain of `docs/ways-of-using.md` and behind the VS Code extension&apos;s **Define mission** row, and it is refactored into `/promote-mission-idea-to-delivery`, which is given an idea&apos;s path. After this mission, can a mission still be created from a goal&apos;s text with no idea, through the promotion or any other skill, or does every mission start from an idea?</question>
+  </open-question>
+  <open-question id="Mission link to idea">
+    <question>The draft has a mission&apos;s goal name its idea&apos;s path, so that the starting state and the tasks can read what a prose goal cannot hold, and today a delivery skill reads a draft only because the goal&apos;s wording names it. Two choices constrain each other here. How does a mission hold its idea&apos;s path: by the goal section&apos;s own wording as the idea skills wrote it, by a fixed line the promotion writes, or not at all? And is reading the idea a fixed step of any delivery skill (the starting state, the review, task derivation), which needs the path in a form it can find, or left to each skill&apos;s reading of the goal?</question>
+  </open-question>
+  <open-question id="Decision list in delivery">
+    <question>An idea lists the decisions left to delivery that came up while it was shaped, merged and generalized, a list never taken as complete, and this mission&apos;s goal has its own draft&apos;s list raised as open questions, each general entry as the questions it gathers. Do the plugin&apos;s delivery skills do the same for every promoted idea, `/review-mission-requirements` or the promotion raising the entries as open questions, or does no delivery skill read the list, the review finding its questions as it does today?</question>
+  </open-question>
+  <open-question id="Deliverable quality questions">
+    <question>An idea holds no bar for its deliverable, so a promoted goal says what its mission adds and not what the mission is done by, where the hand-written goals reread for the draft each said it. The gap checks of `/review-mission-requirements` name nothing on how a deliverable is judged. Does this mission add such a check to the review, so that it raises how the deliverable is judged where the goal states no bar, or leave the review as it is?</question>
+  </open-question>
+  <open-question id="Sample gathering guidance">
+    <question>Samples come from the project, from research outside it, or are made on the spot, the nearest thing that already exists first, and the plugin&apos;s skills name no domain, leaving a workspace&apos;s search and other tools to its context file. How far does the idea skills&apos; own text go on gathering samples: stating only that they are found or made and in which order of sources, or also naming means such as a web search?</question>
+  </open-question>
+  <open-question id="Unattended idea writes">
+    <question>The conversation skills end a headless run once their proposal is printed, nothing invoked, and they write no file, while `/discuss-new-mission-idea` and `/discuss-mission-idea-open-question` both converse and write `idea.md`. When one of them runs headless, with nobody to answer, does it write what its invocation text alone gives (a new idea from the text, an input stated outright) and ask nothing, or write nothing and end on what it would have asked?</question>
+  </open-question>
+  <open-question id="Catch-all unattended">
+    <question>Each side&apos;s catch-all, `/discuss-in-mission-context` and `/discuss-in-mission-idea-context`, says in a plan how it will handle a query that wants something modified and carries the plan out on confirmation. When a catch-all runs headless, with nobody to confirm, does it end once the plan is printed, changing nothing, or carry the plan out?</question>
+  </open-question>
+  <open-question id="Promotion unattended">
+    <question>`/define-mission-goal` runs headless in the documented chains and creates its mission with no question asked. When `/promote-mission-idea-to-delivery` runs headless, with nobody to approve a goal or a placement, does it create the mission from the idea as it stands, or end before creating anything?</question>
+  </open-question>
+  <open-question id="Review pass close">
+    <question>Whether the questions of a `/review-mission-idea` pass are answered in the pass&apos;s own session is an input the owner left unanswered at the handover, and both passes made by hand went on in the same session. After its report, does a review pass end, as `/review-mission-requirements` does on its status line and still-open list; show every open question in one list to be answered in the same session; or ask one approval to take the first open question now, invoking `/discuss-mission-idea-open-question` on approval?</question>
+  </open-question>
+  <open-question id="Decision entries in report">
+    <question>A `/review-mission-idea` pass writes what it sorted as a decision into the idea&apos;s list of decisions left to delivery, where a wrong sort is caught only by an author who reads the list, and `/review-mission-requirements` reports nothing of what it reshaped beyond its still-open list. Does the idea review&apos;s report name the list entries the pass added or changed, or leave them to the committed diff?</question>
+  </open-question>
+  <open-question id="Idea skill closing report">
+    <question>Every mission skill that changes a file opens its report on one fixed line listed in `tests/fixed_console_lines.tsv`, carrying no identifier and with no line per item, and the conversation skills, which write nothing, have no fixed line. By the owner&apos;s answer `/discuss-mission-idea-open-question` closes by naming each open question it answered, modified, or removed, with a plain line of why. Do the idea skills that converse and write close on a fixed status line with those mentions beneath it, or in free prose with no fixed line?</question>
+  </open-question>
+  <open-question id="Mission catch-all write reach">
+    <question>Under a confirmed plan `/discuss-in-mission-context` carries out a modification that no Gurita skill matches, where `/ask-in-mission-context` edits nothing, and what the owner wants changed that way was left unanswered at the handover. The cases on record are decisions rewritten once something outside the mission had changed, a task dropped from the list, and a deliverable fixed with no task. Which files may the mission side&apos;s catch-all change: the mission&apos;s three files only, those and the project&apos;s deliverables, or any file the confirmed plan lists?</question>
+  </open-question>
+  <open-question id="Catch-all and file writers">
+    <question>`open_questions.xml` and `TASKS_TODO.md` are each written only through their own tool, with no hand-edit exception, and each section of `requirements.md` is edited only by the skills that own it. When `/discuss-in-mission-context` carries out a confirmed plan that changes one of a mission&apos;s three files, is it held to those writers, the two tools&apos; calls and the sections an existing skill edits, or may it edit any of the three directly?</question>
+  </open-question>
+  <open-question id="Idea catch-all write reach">
+    <question>`/discuss-in-mission-idea-context` writes on confirmation of a plan that lists what will change outside the idea document, and how far the owner wants a catch-all to reach was left unanswered at the handover. How far may the idea side&apos;s catch-all write: `idea.md` alone, any file in the idea&apos;s directory, or files elsewhere in the project that the confirmed plan lists?</question>
+  </open-question>
+  <open-question id="Catch-all commit subject">
+    <question>Every file-changing skill commits exactly its own paths under one subject marker of its own, and the three commits on record that changed a mission&apos;s files outside every skill each made up a subject (`Publish-route:`, `Publisher-rename:`). How does `/discuss-in-mission-context` commit what a confirmed plan changed: as one commit under one fixed marker of the catch-all&apos;s own, or under a subject worded for each plan?</question>
+  </open-question>
+  <open-question id="Claim 19 under catch-alls">
+    <question>Claim 19 of `docs/design-claims.md` says each skill has one function, with the metric that a skill changes no file outside its declared paths. The two catch-alls carry out a confirmed plan for whatever no other skill matches, so they declare no one function and no fixed paths. Does the claim stand as written, a confirmed plan&apos;s listed paths counting as the catch-all&apos;s declared paths, or is it reworded to except the two catch-alls?</question>
+  </open-question>
+  <open-question id="Catch-all handover targets">
+    <question>`/ask-in-mission-context` proposes a next step from four listed routes: `/discuss-open-question`, `/submit-task` or `/discuss-new-task`, `/discuss-mission-goal`, and `/complete-task`. As catch-alls, do `/discuss-in-mission-context` and `/discuss-in-mission-idea-context` hand over to any skill of their side whose function matches the user&apos;s intent (every skill that takes a mission; the idea skills and the promotion), or only to routes their text lists, as the four today?</question>
+  </open-question>
+  <open-question id="Handover approval">
+    <question>`/ask-in-mission-context` shows the skill and the arguments it proposes, asks one approval through the host&apos;s question form, and on approval invokes the skill in the same session. When a catch-all finds that the user&apos;s intent matches a Gurita skill, does it still show the invocation and ask that approval first, or invoke the skill at once?</question>
+  </open-question>
+  <open-question id="Goal reshaping route">
+    <question>One of the four routes of `/ask-in-mission-context` sends a user who wants to reshape what the mission is aiming at to `/discuss-mission-goal`, which this mission dissolves into the idea skills. Where does `/discuss-in-mission-context` send that intent: to `/modify-mission-goal`, which revises the live mission&apos;s goal; to `/discuss-new-mission-idea`, which opens a new idea; or nowhere, the route dropped?</question>
+  </open-question>
+  <open-question id="Workflow section in old projects">
+    <question>The `## Mission Workflow` section the bootstrap writes into a project&apos;s context file says each mission&apos;s path is given exactly as `/define-mission-goal` printed it, and `/init-mission-base-workflow` leaves a file that already holds the section as it is. Once that skill is `/promote-mission-idea-to-delivery`, what happens in a project whose context file already holds the section, this repository&apos;s `CLAUDE.md` included: does the bootstrap replace it with the new text, or is it left naming the old skill until edited by hand?</question>
+  </open-question>
+  <open-question id="Ideas in workflow guidance">
+    <question>The `## Mission Workflow` section the bootstrap writes into a project&apos;s context file tells anyone working there where missions live, how each is named, and how one is finished, and says nothing of ideas. Does the section gain a statement of where ideas live and how an idea becomes a mission, or stay about missions only?</question>
+  </open-question>
+  <open-question id="Extension part in ideation">
+    <question>The VS Code extension in `gurita-vscode/` runs `discuss-mission-goal` behind its **New mission** row, `define-mission-goal` behind its **Define mission** row, which asks for a goal&apos;s text and a scope, and `ask-in-mission-context` behind a mission page&apos;s button; it ships one recipe named for each and shows no idea. How far does this mission change the extension: only as far as the three names force (the rows and the button pointed at the opening skill, the promotion, and `/discuss-in-mission-context`, with recipes, reference, and test fixtures following), or also so that it lists ideas and runs the other idea skills on one?</question>
+  </open-question>
+  <open-question id="Old names in records">
+    <question>`discuss-mission-goal`, `define-mission-goal`, and `ask-in-mission-context` are named in published `CHANGELOG.md` entries, in the dated hands-on block of each host&apos;s `settings.toml`, and in the drafts `ideas/benchmark.md` and `ideas/kepala.md`, beside the live documentation this mission brings to the new names. Which of those dated or draft texts keep the old names, as a record of what held when they were written, and which are brought to the new names?</question>
+  </open-question>
+  <open-question id="Checks for idea skills">
+    <question>No test reads what a conversation skill does, and the on-demand host suite runs none of the three skills this mission changes; a new skill&apos;s fixed lines get rows in `tests/fixed_console_lines.tsv`, and a new tool gets tests of its own. Beyond those, does this mission add an automated check of the idea skills, such as a host-suite test that drives the short flow headless, or are they verified by the existing checks and by hand?</question>
+  </open-question>
+  <open-question id="Ideation in user pages">
+    <question>`docs/` holds four user pages, and `docs/workflow.md` tells a mission&apos;s six phases, its Initializing a mission section covering `/discuss-mission-goal` and `/define-mission-goal`. Where is the ideation stage described for users: in a page of its own beside the four, or inside the existing pages, as a stage before the six phases in `docs/workflow.md` with its skills&apos; entries in `docs/skill-reference.md`?</question>
+  </open-question>
+  <open-question id="Ideation design claims">
+    <question>`docs/design-claims.md` lists 19 design claims, each with its design and one metric, all on a mission&apos;s decisions, work, and records, and the draft gives eight statements written so that a design of ideation can be checked against them. Does the page gain claims for ideation drawn from those statements, or stay at its 19 claims, changed only where one no longer holds?</question>
+  </open-question>
+</open-questions>
