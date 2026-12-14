@@ -1339,39 +1339,6 @@
       <drawback>It is the largest change by far: new views, a parse of `idea.md`&apos;s open-questions section, a discovery query, several recipes, and the tests for each. All of that is built against an idea layout, discovery pattern, and open-question handle that sibling questions still have open (Idea document layout, Idea document writer, Open question handle, Unresolved idea path, Idea argument form), so the extension&apos;s code depends on every one of those answers. Its scope also goes beyond the first release&apos;s simplest form.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Idea skills after handover">
-    <question>After the handover an idea is not edited to steer its mission, and corrections go through the mission&apos;s own skills. What do `/review-mission-idea`, `/discuss-mission-idea-open-question`, and `/discuss-in-mission-idea-context` do when given an idea already handed over: stop on a fixed line before any change, or run as on any other idea?</question>
-    <alternative id="Stop all three">
-      `/review-mission-idea`, `/discuss-mission-idea-open-question`, and `/discuss-in-mission-idea-context` each check, before any conversation or write, whether the idea they are given was handed over, and stop on one fixed line of their own, listed in `tests/fixed_console_lines.tsv`, with nothing beneath it.
-      <advantage>Statement 6 of the draft, that after the handover the idea is not edited to steer its mission, is enforced by the skills rather than left to the author&apos;s memory, in the same form a mission skill already uses for a path it will not act on, and each stop is one more row the existing console-line check pins.</advantage>
-      <drawback>The author who reaches for an idea skill after the handover, as the fifth trial run&apos;s slip of catch-all names shows can happen, is turned away with no word on where a correction goes now; and every one of the three skills needs a reliable way to tell a handed-over idea, the axis the sibling question on an idea already promoted owns.</drawback>
-    </alternative>
-    <alternative id="Stop naming the mission">
-      The three skills stop before any conversation or write on a fixed line, as in the option above, and beneath it name the mission the idea was handed to, read from the mark the promotion wrote at the head of the idea&apos;s open questions section, so that a correction goes through that mission&apos;s own skills.
-      <advantage>It enforces statement 6 and at once routes the author to the paths the draft names for a correction after the handover, an answer in the mission or `/modify-mission-goal`, turning the slip into a pointer instead of a dead end.</advantage>
-      <drawback>Each skill must read the mission&apos;s path out of the handover mark, so the mark&apos;s wording becomes a contract the three skills parse, tying them to how the idea document is laid out and written, which sibling questions own; the pointer also goes stale once that mission is finished and its directory removed.</drawback>
-    </alternative>
-    <alternative id="Run as on any idea">
-      The three skills carry no handover check: given a handed-over idea they converse and write `idea.md` exactly as on an idea still being shaped, statement 6 standing as a convention the author keeps.
-      <advantage>The simplest form, the first release&apos;s stated priority: no detection, no stop line, no new rows or tests, and nothing to get wrong about which ideas count as handed over.</advantage>
-      <drawback>Nothing keeps a later edit from steering the mission, and where a delivery skill reads the idea through the path the goal names, an axis the sibling question on the mission&apos;s link to its idea owns, an edit after the handover changes what the mission reads; it also blurs the count of corrections as marks against ideation, since a correction can land in the idea instead of the mission&apos;s log.</drawback>
-    </alternative>
-    <alternative id="Ask before writing">
-      The three skills run on a handed-over idea, but before any write to it each says the idea was handed over and asks one approval through the host&apos;s question form, writing nothing without it; a headless run, with nobody to approve, writes nothing.
-      <advantage>It keeps the author free to annotate a handed-over idea on purpose while catching the accidental edit, at the cost of one question rather than a hard stop.</advantage>
-      <drawback>Statement 6 becomes a warning rather than a rule, so an approved edit can still steer a mission that reads the idea; it adds an approval step and a headless branch to three skills, against the simplest-form priority, and still needs the detection the sibling question on an idea already promoted settles.</drawback>
-    </alternative>
-    <alternative id="Catch-all read-only">
-      `/review-mission-idea` and `/discuss-mission-idea-open-question` stop on a fixed line before any change; `/discuss-in-mission-idea-context` still runs on a handed-over idea, answering about it but writing nothing to it, and where the user wants something changed it hands over to the mission side&apos;s skills for the mission the idea went to.
-      <advantage>The two skills whose whole function is changing the idea are held to statement 6, while the general conversation stays usable as a way to read back what the idea said and to reach the mission&apos;s own correction paths, the role a catch-all is given.</advantage>
-      <drawback>The catch-all gains a second mode with its own rules, read-only and routing across to the mission side, which its text and any check must describe apart from its ordinary mode; its routes into the mission side overlap the sibling question on which skills a catch-all hands over to.</drawback>
-    </alternative>
-    <alternative id="Catch-all unrestricted">
-      `/review-mission-idea` and `/discuss-mission-idea-open-question` stop on a fixed line before any change; `/discuss-in-mission-idea-context` runs on a handed-over idea as on any other, its confirmed plan the only gate on what it writes.
-      <advantage>The skills that would routinely rewrite open questions and decisions are stopped, while the one skill that already shows a plan and waits for confirmation keeps every path open, so a deliberate change the author confirms is never refused.</advantage>
-      <drawback>The confirmed plan does not say the idea was handed over, so the catch-all can still steer a mission that reads the idea, leaving statement 6 enforced for two skills and not the third, and the line between them rests on the author reading a plan closely.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Promotion approval step">
     <question>`/define-mission-goal` creates its mission at once and asks nothing, while a promotion may run long after its author last read the idea&apos;s goal section, or on a roughly drafted idea the author never read. Before it creates the mission, does `/promote-mission-idea-to-delivery` show anything and wait for one approval (the goal section alone, the goal with the placement, or those with the list of decisions and the open questions still standing), or does it act at once and only name what stood open in its report?</question>
     <depends-on question="Mission placement at promotion" option="Opening passes scope"/>

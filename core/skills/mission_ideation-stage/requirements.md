@@ -80,5 +80,9 @@ Before any write, `/promote-mission-idea-to-delivery` reads its idea's `idea.md`
 
 `/discuss-in-mission-idea-context` writes `idea.md` of the idea it was given and no other file: a confirmed plan changes only that document, in any of its parts (the goal section, the open questions, the list of decisions left to delivery, or any other part), and touches no mission, deliverable, other idea, or other file in the idea's directory. Where the user wants something changed elsewhere, the plan says so and leaves that change to whatever skill or hand it belongs to, rather than listing it as a change the catch-all will make.
 
+### Idea skills after handover
+
+`/review-mission-idea`, `/discuss-mission-idea-open-question`, and `/discuss-in-mission-idea-context` each check, before any conversation or write, whether the idea they are given was handed over, by the handover mark the promotion writes at the head of the idea's open questions section, and where it was, each stops on one fixed line of its own, listed as a row of `tests/fixed_console_lines.tsv`, and prints nothing beneath it: the stop names no mission and no route for a correction. After the handover an idea is not edited by any idea skill, so a correction goes through the mission's own skills.
+
 ## Out of Scope
 
