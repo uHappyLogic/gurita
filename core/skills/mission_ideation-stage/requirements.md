@@ -204,5 +204,9 @@ A confirmed plan of `/discuss-in-mission-context` may change only the named miss
 
 `/discuss-in-mission-context` makes one commit per confirmed plan, under one fixed marker of its own followed by the mission's resolved path, in the house `<Marker>: <descriptor>` shape (for example `Context-change: <MISSION_DIR>`), with a body of a few lines worded for the plan: what changed and why. No subject is worded per plan.
 
+### Handover approval
+
+Both catch-alls keep the step 4 shape of today's `/ask-in-mission-context` for every handover: they show the proposed skill and its arguments, ask one approval through the `WRAP_UP_QUESTION` slot with the two fixed choices (approve and invoke, or stop), a change taken as free text, and invoke through `WRAP_UP_INVOCATION` only on approval. A headless run ends once the proposal is printed, as now.
+
 ## Out of Scope
 
