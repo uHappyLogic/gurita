@@ -581,44 +581,6 @@
       <drawback>The promotion becomes an idea writer as well, creating an idea that no one shaped and that only repeats the goal. It also has two input forms. Its run depends on how ideas are placed and named and on who writes `idea.md`, all of which are decided by the sibling questions on idea directory placement, idea directory name, and idea document writer. It also adds one more idea directory to remove when the mission is carried out.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Mission link to idea">
-    <question>The draft has a mission&apos;s goal name its idea&apos;s path, so that the starting state and the tasks can read what a prose goal cannot hold, and today a delivery skill reads a draft only because the goal&apos;s wording names it. Two choices constrain each other here. How does a mission hold its idea&apos;s path: by the goal section&apos;s own wording as the idea skills wrote it, by a fixed line the promotion writes, or not at all? And is reading the idea a fixed step of any delivery skill (the starting state, the review, task derivation), which needs the path in a form it can find, or left to each skill&apos;s reading of the goal?</question>
-    <alternative id="Goal prose, read at discretion">
-      The mission holds its idea&apos;s path only where the goal&apos;s own wording names it, as the idea skills wrote the goal section and the promotion copied it verbatim, as this mission&apos;s goal names `ideas/ideation/idea.md`. No delivery skill gains a step: the starting state, the review, and task derivation each read the idea when their own reading of the goal leads them to, as `/specify-mission-starting-state` read this mission&apos;s draft.
-      <advantage>Nothing is added to any tool, skill, or procedure, the goal section stays exactly what the idea held and is used directly, and it is the practice that already worked on this mission, which fits the first release&apos;s simplest-form priority.</advantage>
-      <drawback>Nothing guarantees the path is in the goal at all, since the idea skills need not write it there, a `/modify-mission-goal` revision may drop it, and whether a delivery skill reads the idea varies from run to run, so what a prose goal cannot hold reaches delivery only by chance.</drawback>
-    </alternative>
-    <alternative id="Goal prose, starting state reads it">
-      The path stays in the goal&apos;s own wording, the idea skills keeping it in the goal section as they write it, and the shared starting-state procedure gains a fixed step: when the goal names a directory holding an `idea.md`, it reads that document and records what bears on the mission in `## Relevant starting state`, from where the review and task derivation take it as they take every other fact. No fixed line or new format is introduced.
-      <advantage>The idea is always read once the goal names it, through the one section every later decider already reads, with no new line in `requirements.md` and no new tool query.</advantage>
-      <drawback>The read rests on the idea skills keeping the path in the goal and on no goal revision dropping it, a goal naming several documents leaves the step to judge which one is the idea, and what reaches the review and the tasks is the starting state&apos;s summary of the idea, not its own wording.</drawback>
-    </alternative>
-    <alternative id="Fixed line, read at discretion">
-      The promotion writes one fixed line naming the idea&apos;s path into the new mission&apos;s `requirements.md`, closing the Goal section through the definition tool, apart from the goal&apos;s wording; no delivery skill gains a step, each reading the idea when its own reading leads it to.
-      <advantage>The link is always present and found the same way by every reader, human or skill, while every delivery skill stays exactly as it is.</advantage>
-      <drawback>A fixed line in `requirements.md`, which the root rule holds to prose only, and in the Goal section `/modify-mission-goal` edits, must be kept by every writer of that section, and the guaranteed path still buys no guaranteed read.</drawback>
-    </alternative>
-    <alternative id="Fixed line, starting state reads it">
-      The promotion writes one fixed line naming the idea&apos;s path into `requirements.md`, closing the Goal section through the definition tool, and the shared starting-state procedure gains a fixed step that reads the idea the line names and records what bears on the mission in `## Relevant starting state`, a refresh reading it again; the review and task derivation take what it holds from that section only.
-      <advantage>The link is guaranteed and machine-findable and the idea is read at one point, the section every later decider already reads, so delivery skills beyond the starting-state procedure stay as they are.</advantage>
-      <drawback>It adds a fixed line to a prose-only file that every Goal-section writer must keep, an idea-specific step to a shared procedure three skills follow, and a case for an idea the line names that no longer stands, which depends on when a carried-out idea is removed, the axis the sibling Removing a carried-out idea owns.</drawback>
-    </alternative>
-    <alternative id="Fixed line, every delivery skill reads it">
-      The promotion writes one fixed line naming the idea&apos;s path into `requirements.md`, closing the Goal section, and each of the starting-state procedure, `/review-mission-requirements`, and `/derive-tasks` reads the idea that line names as a fixed step of its own, alongside the mission&apos;s files.
-      <advantage>Each delivery skill sees the idea in its own wording, not as a summary filtered through the starting state, so nothing the starting state left out is lost to the review or the tasks.</advantage>
-      <drawback>Three skills gain a step and each re-reads a document that can run to tens of kilobytes (this draft is 71 KB) on every run, and what the review does with what it reads touches the axis the sibling Decision list in delivery owns.</drawback>
-    </alternative>
-    <alternative id="Definition commit, starting state reads it">
-      The promotion records the idea&apos;s path in the mission&apos;s `Mission-definition:` commit, as a fixed line of its body, leaving `requirements.md` exactly as the goal section went over; the missions tool gains a query reading it back, and the starting-state procedure reads the idea through that query as a fixed step and records what bears in `## Relevant starting state`.
-      <advantage>The mission&apos;s files stay untouched by the link, the goal section is used exactly as the idea held it, and no goal revision can drop the path, since the commit stands for good.</advantage>
-      <drawback>It adds a commit-body form and a missions-tool query to carry one path, and the link is invisible to anyone reading `requirements.md`, found only by the skill that queries for it.</drawback>
-    </alternative>
-    <alternative id="No link">
-      The mission holds no path to its idea, neither in the goal&apos;s wording nor in any line or commit, and no delivery skill reads the idea: the goal section is the whole of what passes at the handover, and the only link is the one-way mark the promotion writes in the idea pointing at the mission.
-      <advantage>It is the cleanest form of the one-way handover, where what delivery takes is the goal section used directly, and it leaves every delivery skill and file as it is, with no stale path once the idea is removed.</advantage>
-      <drawback>What a prose goal cannot hold, the idea&apos;s reasoning, its line to delivery, and the open questions marked as left unanswered, never reaches the mission unless the review finds it again, so delivery may re-ask what the idea already settled.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Decision list in delivery">
     <question>An idea lists the decisions left to delivery that came up while it was shaped, merged and generalized, a list never taken as complete, and this mission&apos;s goal has its own draft&apos;s list raised as open questions, each general entry as the questions it gathers. Do the plugin&apos;s delivery skills do the same for every promoted idea, `/review-mission-requirements` or the promotion raising the entries as open questions, or does no delivery skill read the list, the review finding its questions as it does today?</question>
     <recommendation option="No delivery skill reads it">It is the simplest form and the draft&apos;s own reading of the handover: the list is never complete, so the mission&apos;s review finds its questions as it does today, no delivery skill gains a read of a file outside its mission, and the review stays the sole author of open-question blocks.</recommendation>

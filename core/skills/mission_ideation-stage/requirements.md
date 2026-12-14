@@ -64,5 +64,9 @@ Three finished missions bear on the goal. `core/skills/mission_question-form-wra
 
 No idea skill of the first release writes any file but `idea.md`, so each writes and commits that one file and none copies material into the idea's directory. Material the author names, the Material kind of input (what already exists and must be used), is recorded in `idea.md` as the path the author gave, wherever it points. A file standing in the idea's directory beside `idea.md` is the author's to add, change, and remove, and the skills read it only where `idea.md` names it or the author names it in the invocation, so `idea.md` stays the one statement of what the idea holds.
 
+### Mission link to idea
+
+A mission holds its idea's path only where the goal's own wording names it, as the idea skills wrote the goal section and the promotion copied it verbatim, the way this mission's goal names `ideas/ideation/idea.md`; the promotion writes no fixed line and no commit-body form for it, and no tool gains a query. No delivery skill gains a step: the starting state, the review, and task derivation each read the idea only when their own reading of the goal leads them to it.
+
 ## Out of Scope
 
