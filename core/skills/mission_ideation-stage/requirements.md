@@ -260,5 +260,9 @@ The new `## Mission Workflow` section text says where a mission's path comes fro
 
 The VS Code extension changes only as far as the three names force. **New mission** runs the opening idea skill; **Define mission** runs `/promote-mission-idea-to-delivery`, its input changing from a goal's text and a scope to the path of an idea the user types or pastes; and the mission page's button runs `/discuss-in-mission-context`. The three `BUTTON_RECIPES` entries, their `shipped_recipes.md` blocks and placeholders, `USAGE.md`, and the fixtures under `src/test/` and `runner_tests/` follow. The extension lists no idea and has no row or recipe for `/review-mission-idea`, `/discuss-mission-idea-open-question`, or `/discuss-in-mission-idea-context`.
 
+### Promotion approval step
+
+`/promote-mission-idea-to-delivery` asks nothing, as `/define-mission-goal` does today: given the idea's path, it creates the mission from the goal section, marks the standing open questions as left unanswered, and only its closing report names the open questions that stood.
+
 ## Out of Scope
 
