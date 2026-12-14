@@ -144,5 +144,9 @@ Every `/review-mission-idea` pass reads the project from scratch, as far as the 
 
 Each idea skill that changes an idea's directory commits under a marker of its own, derived from its function as every mission skill's is: one for the opening skill's creation of the idea, one for a review pass, one for an input recorded by `/discuss-mission-idea-open-question`, and one for a change made from `/discuss-in-mission-idea-context`. Each marker is followed by the idea named by its path, the way a mission skill's descriptor is the mission's resolved path. The four new markers join the sixteen listed in `docs/skill-reference.md` and the commit-subject table of `docs/workflow.md`.
 
+### Promotion commit shape
+
+A promotion is one commit. It holds the new mission directory and the marked `idea.md` together, under the subject the definition tool prints, `Mission-definition: <path>`, and is made once both writes are done: the tool's directory first, then the mark, which names the mission's path. The idea's mark gets no subject of its own.
+
 ## Out of Scope
 
