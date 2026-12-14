@@ -60,5 +60,9 @@ Three finished missions bear on the goal. `core/skills/mission_question-form-wra
 
 `/finish-mission` removes a carried-out idea: the idea's directory leaves in the same `Mission-finish: <MISSION_DIR>` commit that removes the mission directory, passed to the commit tool as a second `--remove` path beside `<MISSION_DIR>`. No task and no other skill removes an idea, and the idea stands untouched for the whole run of its mission, so reverting the finish commit revives the mission and its idea together.
 
+### Files beside the document
+
+No idea skill of the first release writes any file but `idea.md`, so each writes and commits that one file and none copies material into the idea's directory. Material the author names, the Material kind of input (what already exists and must be used), is recorded in `idea.md` as the path the author gave, wherever it points. A file standing in the idea's directory beside `idea.md` is the author's to add, change, and remove, and the skills read it only where `idea.md` names it or the author names it in the invocation, so `idea.md` stays the one statement of what the idea holds.
+
 ## Out of Scope
 
