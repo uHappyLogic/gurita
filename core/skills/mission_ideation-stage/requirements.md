@@ -124,5 +124,9 @@ Exactly three parts of `idea.md` stand under fixed headings: the goal, the open 
 
 No tool touches an idea. The opening skill creates the idea's directory and `idea.md` with the file tools, every idea skill edits the document directly, and the promotion reads the goal section itself and passes it to the definition tool on standard input, as `/define-mission-goal` passes a goal's text today. No tool is added under `core/tools/` for ideas.
 
+### Open question authors
+
+`/review-mission-idea` is the only skill that adds an open question to `idea.md`, as `/review-mission-requirements` is the only author of a mission's open-question blocks. `/discuss-new-mission-idea` writes the idea's directory, its goal section, and whatever its conversation settled, but no open question, and `/discuss-in-mission-idea-context` writes no new open question, as a plan step or otherwise. `/discuss-mission-idea-open-question` answers, modifies, or removes existing questions, and a question an answer opens is left to the next review pass. The promotion only marks what stands.
+
 ## Out of Scope
 
