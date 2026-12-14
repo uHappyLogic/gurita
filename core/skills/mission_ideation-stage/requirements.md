@@ -88,5 +88,9 @@ Before any write, `/promote-mission-idea-to-delivery` reads its idea's `idea.md`
 
 Claim 19 of `docs/design-claims.md` keeps its text word for word, design and metric alike, and the mission changes nothing on the page for it. Each catch-all, `/discuss-in-mission-context` and `/discuss-in-mission-idea-context`, has the one function of handing over to the matching skill or carrying out a plan the user confirmed, and the paths a confirmed plan lists are that run's declared paths for the claim's metric: the catch-all commits exactly those paths as its pathspec, as `/complete-task` commits exactly the paths its run recorded, so a plan lists every path it changes.
 
+### Standing of draft proposals
+
+Only the owner's answers and the recorded decisions bind outright. Each proposal of the draft `ideas/ideation/idea.md` is the default a task follows unless it finds a concrete reason to depart: a repository rule, something a recorded decision implies, or the priority that the first release takes the simplest form. A task that departs names the departure and its reason in its brief or in its commit's verified bar, so the departure is found in the record, and it neither stalls nor raises a further round of questions.
+
 ## Out of Scope
 
