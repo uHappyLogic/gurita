@@ -152,5 +152,9 @@ A promotion is one commit. It holds the new mission directory and the marked `id
 
 `/discuss-new-mission-idea` writes and commits the idea's directory and `idea.md` first, then closes the way `/discuss-mission-goal` does today: one question through the `WRAP_UP_QUESTION` slot with two choices, approval first (labelled like `Promote the idea to a mission`) and decline second (`Stop here, invoke nothing`), any change coming as free text. On approval it invokes `/promote-mission-idea-to-delivery` on the idea's path in the same session through `WRAP_UP_INVOCATION`; a headless run ends on its report and invokes nothing. The opening skill joins the skills that ask at wrap-up in the rules of `core/skills/README.md`, taking the place `/discuss-mission-goal` leaves.
 
+### Standing questions in mission
+
+The promotion carries no standing open question into the new mission. The mark it writes at the head of the open questions section of `idea.md`, naming the mission, saying that the questions under it are left unanswered, and pointing at its `requirements.md`, is the questions' whole record. The mission's `open_questions.xml` is created empty as today, and `/review-mission-requirements` finds whatever rests on a standing input as it finds any other gap, with no step of its own for it.
+
 ## Out of Scope
 
