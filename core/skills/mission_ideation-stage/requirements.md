@@ -248,5 +248,9 @@ The opening skill proposes the mission's placement and has it approved with the 
 
 Run headless, neither `/discuss-new-mission-idea` nor `/discuss-mission-idea-open-question` asks anything. `/discuss-new-mission-idea` creates the idea's directory and `idea.md` from its invocation text, however thin, writes the goal section from that text, commits, and ends on its report. `/discuss-mission-idea-open-question` records an input stated outright in its invocation text: it applies the input to the named open question and to the others it checks against that answer, and commits. Given only the question's handle, it has nothing to record, so it writes nothing and ends once the question and its samples are printed.
 
+### Catch-all handover targets
+
+Neither catch-all's text holds a list of routes. It states the rule that, where the user's intent matches the function of any skill of its own side, it proposes that skill, its arguments written as that skill's own usage reads. The mission side reaches every skill that takes a mission (the answer, review, starting-state, derivation, task, sweep, goal-revision, principle-capture, and finish skills), and the idea side its three other idea skills and `/promote-mission-idea-to-delivery`. Only an intent no skill of its side matches goes to the plan branch.
+
 ## Out of Scope
 
