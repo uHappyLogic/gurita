@@ -156,5 +156,9 @@ A promotion is one commit. It holds the new mission directory and the marked `id
 
 The promotion carries no standing open question into the new mission. The mark it writes at the head of the open questions section of `idea.md`, naming the mission, saying that the questions under it are left unanswered, and pointing at its `requirements.md`, is the questions' whole record. The mission's `open_questions.xml` is created empty as today, and `/review-mission-requirements` finds whatever rests on a standing input as it finds any other gap, with no step of its own for it.
 
+### Mission order and stop
+
+No skill asks for or carries a mission's order or stopping point in the first release. Whatever an author volunteers lands in the idea's goal section like any other statement and goes over with it; otherwise the mission learns them through the paths it already has, `/modify-mission-goal` or an answer in the author's own words. The question is left for the revisit after use.
+
 ## Out of Scope
 
