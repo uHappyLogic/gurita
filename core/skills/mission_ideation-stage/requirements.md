@@ -84,5 +84,9 @@ Before any write, `/promote-mission-idea-to-delivery` reads its idea's `idea.md`
 
 `/review-mission-idea`, `/discuss-mission-idea-open-question`, and `/discuss-in-mission-idea-context` each check, before any conversation or write, whether the idea they are given was handed over, by the handover mark the promotion writes at the head of the idea's open questions section, and where it was, each stops on one fixed line of its own, listed as a row of `tests/fixed_console_lines.tsv`, and prints nothing beneath it: the stop names no mission and no route for a correction. After the handover an idea is not edited by any idea skill, so a correction goes through the mission's own skills.
 
+### Claim 19 under catch-alls
+
+Claim 19 of `docs/design-claims.md` keeps its text word for word, design and metric alike, and the mission changes nothing on the page for it. Each catch-all, `/discuss-in-mission-context` and `/discuss-in-mission-idea-context`, has the one function of handing over to the matching skill or carrying out a plan the user confirmed, and the paths a confirmed plan lists are that run's declared paths for the claim's metric: the catch-all commits exactly those paths as its pathspec, as `/complete-task` commits exactly the paths its run recorded, so a plan lists every path it changes.
+
 ## Out of Scope
 
