@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Catch-all commit subject">
-    <question>Every file-changing skill commits exactly its own paths under one subject marker of its own, and the three commits on record that changed a mission&apos;s files outside every skill each made up a subject (`Publish-route:`, `Publisher-rename:`). How does `/discuss-in-mission-context` commit what a confirmed plan changed: as one commit under one fixed marker of the catch-all&apos;s own, or under a subject worded for each plan?</question>
-    <recommendation option="Fixed marker with plan body">One commit per confirmed plan in the house shape is found by its marker and names its mission by path, and the body keeps what the diff cannot show, why the plan was carried out, which is what a later reader of a change made outside every other skill most needs.</recommendation>
-    <alternative id="Fixed marker with plan body">
-      One commit per confirmed plan, under one fixed marker of the catch-all&apos;s own followed by the mission&apos;s resolved path (in the house `&lt;Marker&gt;: &lt;descriptor&gt;` shape, for example `Context-change: &lt;MISSION_DIR&gt;`), with a body of a few lines worded for the plan: what changed and why. This is how `Publish-route:` and `Publisher-rename:` recorded the reason by hand.
-      <advantage>The commits can be found by their marker the way `missions.py` already reads `Task-completion:`, `Goal-revision:`, and `Starting-state:`. The marker gets one row in the commit-subject table in `docs/workflow.md`, the subject names its mission by path as that page requires, and the body keeps the reason. Without the body, the reason (for example that publication moved to a tag-triggered workflow) would stand only in a conversation nobody tracks.</advantage>
-      <drawback>The subject alone never says what a plan did, so telling two such commits apart means reading their bodies or diffs. The catch-all also has to write a body for every plan, which adds a step that a subject-only commit does not have.</drawback>
-    </alternative>
-    <alternative id="Fixed marker, subject only">
-      One commit per confirmed plan, under one fixed marker of the catch-all&apos;s own followed by the mission&apos;s resolved path, with no body, the way `Alternatives-annotation:` and `Question-ordering:` commit. The diff is the whole record.
-      <advantage>This is the simplest commit the commit procedure supports. It can still be found by its marker and listed in the subject table, and the catch-all writes no text for the log.</advantage>
-      <drawback>The reason a plan was carried out is lost: the diff shows that nine lines of decisions changed, not that something outside the mission had changed first. These are exactly the out-of-skill edits whose reason a later reader of the mission&apos;s history most needs, because no skill&apos;s function explains them.</drawback>
-    </alternative>
-    <alternative id="Fixed marker, plan-worded descriptor">
-      One commit per confirmed plan, under one fixed marker of the catch-all&apos;s own, followed by a descriptor worded for the plan in place of the mission path (for example `Context-change: drop the last two tasks`). Any further explanation goes in the body.
-      <advantage>A reader can see in `git log --oneline` what each catch-all change did while the marker stays fixed, so a tool or a count can still find every such commit by its marker.</advantage>
-      <drawback>It breaks the house rule, stated in `core/skills/README.md` and `docs/workflow.md`, that a subject naming a mission names it by its resolved path, trailing slash included, so two missions sharing a slug in different scopes never share a subject. The descriptor is also free text inside a quoted `--subject` argument, so the skill has to keep it clear of characters that break that argument.</drawback>
-    </alternative>
-    <alternative id="Plan-worded marker">
-      One commit per confirmed plan, under a marker the catch-all words for each plan, followed by the mission&apos;s resolved path and a body, in the form of the three commits on record (`Publish-route: &lt;path&gt;`, `Publisher-rename: &lt;path&gt;`). It is never one of the markers an existing skill uses.
-      <advantage>It matches what the owner wrote by hand each time a mission&apos;s files were changed outside every skill, so each subject already says what kind of change the commit made.</advantage>
-      <drawback>No tool, table, or count can find these commits. The subject table in `docs/workflow.md` cannot list them, and anything later counting out-of-skill corrections in a mission&apos;s log (as the draft&apos;s measure of ideation would) cannot tell them from any other made-up subject. The skill text also has to keep the worded marker clear of every existing marker, because a plan that happened to be worded `Goal-revision:` would be read by `missions.py` as a goal revision.</drawback>
-    </alternative>
-    <alternative id="Fixed marker, one commit per item">
-      The plan&apos;s listed changes are committed one item at a time, each under the catch-all&apos;s one fixed marker followed by the mission&apos;s resolved path, with a body naming that item. For example, a decision rewrite, a task dropped, and a deliverable fixed would land as three commits.
-      <advantage>Reverting one commit undoes exactly one listed change, the property `docs/workflow.md` gives as the reason one unit of work is one commit. A deliverable changed with no task also lands apart from the mission files it was planned beside.</advantage>
-      <drawback>It splits one confirmed plan, which the user approved as a whole, across several commits. A failure partway leaves only part of the plan committed, and the skill needs a commit call per item, where every other skill makes one commit per pass. Its value depends on how many kinds of files the catch-all may write, which the sibling questions on write reach settle.</drawback>
-    </alternative>
-    <alternative id="No commit">
-      The catch-all carries out the confirmed plan and leaves the changes uncommitted, for the user to review and commit under a subject of their own choosing.
-      <advantage>The user sees an unbounded, plan-shaped change in the working tree before it enters history, and words its subject exactly as they did by hand for the three commits on record.</advantage>
-      <drawback>It brings back the non-committing exemption that `core/skills/README.md` lists as a retired form under &quot;Committing is a property of the skill layer&quot;. The uncommitted edits also stay in the mission&apos;s own files, so the next skill run on that mission meets the commit tool&apos;s dirty-own-path guard on `requirements.md` or `TASKS_TODO.md` and stops until the user commits them by hand.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Handover approval">
     <question>`/ask-in-mission-context` shows the skill and the arguments it proposes, asks one approval through the host&apos;s question form, and on approval invokes the skill in the same session. When a catch-all finds that the user&apos;s intent matches a Gurita skill, does it still show the invocation and ask that approval first, or invoke the skill at once?</question>
     <recommendation option="Always ask approval">It keeps one handover behaviour on both sides, the approve-then-invoke wrap-up the two slots already serve unchanged: a misread intent never starts a skill that writes and commits, and no judgment of the target or of how the intent arrived is left for the runner to make.</recommendation>

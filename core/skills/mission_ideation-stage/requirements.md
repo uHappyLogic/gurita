@@ -200,5 +200,9 @@ A confirmed plan of `/discuss-in-mission-context` may change only the named miss
 
 `/discuss-in-mission-context` is held to every existing writer. It changes `open_questions.xml` and `TASKS_TODO.md` only through calls the two tools already offer (`add`, `strip`, `remove` with its `--undermined` reconciliation, `insert`, `remove`, `replace`). It edits `requirements.md` only in the sections an existing skill edits, and on that skill's terms: a Goal change also strips the picks it undermines, as `/modify-mission-goal` does; a decision is edited as the single-question answer skills edit one; and a `## Noted contradictions` note is inserted under their rule. A plan lists only changes these can express, and anything else, such as an `## Out of Scope` edit that no skill makes, is either handed over or declined in the plan.
 
+### Catch-all commit subject
+
+`/discuss-in-mission-context` makes one commit per confirmed plan, under one fixed marker of its own followed by the mission's resolved path, in the house `<Marker>: <descriptor>` shape (for example `Context-change: <MISSION_DIR>`), with a body of a few lines worded for the plan: what changed and why. No subject is worded per plan.
+
 ## Out of Scope
 
