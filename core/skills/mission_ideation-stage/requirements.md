@@ -244,5 +244,9 @@ The git work tree check and the `python3` 3.9 check move out of the definition s
 
 The opening skill proposes the mission's placement and has it approved with the goal, records it nowhere, and passes it as the promotion's `--at <scope>` argument when it invokes the promotion in its own wrap-up, as `/discuss-mission-goal` passes it to `/define-mission-goal` today. A promotion invoked on its own is given the scope by the author as that same required argument, so the promotion proposes no placement and an idea holds none.
 
+### Unattended idea writes
+
+Run headless, neither `/discuss-new-mission-idea` nor `/discuss-mission-idea-open-question` asks anything. `/discuss-new-mission-idea` creates the idea's directory and `idea.md` from its invocation text, however thin, writes the goal section from that text, commits, and ends on its report. `/discuss-mission-idea-open-question` records an input stated outright in its invocation text: it applies the input to the named open question and to the others it checks against that answer, and commits. Given only the question's handle, it has nothing to record, so it writes nothing and ends once the question and its samples are printed.
+
 ## Out of Scope
 
