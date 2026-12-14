@@ -92,5 +92,9 @@ Claim 19 of `docs/design-claims.md` keeps its text word for word, design and met
 
 Only the owner's answers and the recorded decisions bind outright. Each proposal of the draft `ideas/ideation/idea.md` is the default a task follows unless it finds a concrete reason to depart: a repository rule, something a recorded decision implies, or the priority that the first release takes the simplest form. A task that departs names the departure and its reason in its brief or in its commit's verified bar, so the departure is found in the record, and it neither stalls nor raises a further round of questions.
 
+### Idea skill names
+
+The four idea skills ship exactly as the goal lists them: `/discuss-new-mission-idea`, `/review-mission-idea`, `/discuss-in-mission-idea-context`, and `/discuss-mission-idea-open-question`. The mission side's catch-all is `/discuss-in-mission-context`, as the goal renames it, and nothing beyond the existing mission resolution guards against invoking one catch-all for the other: no rename and no redirect is added.
+
 ## Out of Scope
 
