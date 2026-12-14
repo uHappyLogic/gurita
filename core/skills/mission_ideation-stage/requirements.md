@@ -132,5 +132,9 @@ No tool touches an idea. The opening skill creates the idea's directory and `ide
 
 The `/review-mission-idea` pass that raises an open question finds its samples and writes them into `idea.md` with the question. `/discuss-mission-idea-open-question` shows those first; where they no longer fit the idea as it stands, or the author's reply shows the question was not understood, it finds or makes further samples and shows them in the conversation only. That skill writes `idea.md` only to record an input, never to store a sample.
 
+### Review pass reading depth
+
+The text of `/review-mission-idea` states the reach of its reading itself and requires it on every pass: the reads `/discuss-mission-goal` makes today (the context file with the documents it directs to, and the record of the project's missions), the principle store, every part of the project the idea names, changes, or replaces, the rules of the node holding each such part, and every tracked file naming those parts. The pass reads all of it afresh each time.
+
 ## Out of Scope
 
