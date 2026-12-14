@@ -240,5 +240,9 @@ A new idea's directory is named `<slug>` alone, with no prefix, the slug derived
 
 The git work tree check and the `python3` 3.9 check move out of the definition step into `/discuss-new-mission-idea`, run at its start, before the conversation opens, git first, then Python, each stopping before any write on a fixed line of its own, a row of `tests/fixed_console_lines.tsv`. `/promote-mission-idea-to-delivery` checks nothing, as `/init-mission-base-workflow` checks nothing today, and the reason recorded in `core/skills/README.md`, that the check stands where the project's first write is, moves with the checks to the opening skill.
 
+### Mission placement at promotion
+
+The opening skill proposes the mission's placement and has it approved with the goal, records it nowhere, and passes it as the promotion's `--at <scope>` argument when it invokes the promotion in its own wrap-up, as `/discuss-mission-goal` passes it to `/define-mission-goal` today. A promotion invoked on its own is given the scope by the author as that same required argument, so the promotion proposes no placement and an idea holds none.
+
 ## Out of Scope
 
