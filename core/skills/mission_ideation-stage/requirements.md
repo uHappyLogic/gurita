@@ -212,5 +212,9 @@ Both catch-alls keep the step 4 shape of today's `/ask-in-mission-context` for e
 
 `/discuss-in-mission-context` sends a user who wants to reshape what the mission aims at to `/modify-mission-goal --mission <path> <revised goal>`, the revised goal or the change to fold in taken from the aim as the user put it, so the reshaping edits the `## Goal` of the mission the catch-all was given. No route of `/discuss-in-mission-context` opens a new idea.
 
+### Ideas in workflow guidance
+
+The `## Mission Workflow` section stays about missions: `core/shared/workflow-guidance.md` changes only as far as the skill renames force (the mission path given exactly as the promotion printed it, in place of `/define-mission-goal`), and it gains no sentence on ideas, where they live, or how one becomes a mission. What an idea is and where it stands is said only in the idea skills' own text.
+
 ## Out of Scope
 
