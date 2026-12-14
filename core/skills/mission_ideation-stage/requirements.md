@@ -140,5 +140,9 @@ The text of `/review-mission-idea` states the reach of its reading itself and re
 
 Every `/review-mission-idea` pass reads the project from scratch, as far as the idea reaches. `idea.md` and the idea's directory hold nothing of the reading: no facts, no list of what was read, and no as-of commit. The other idea skills and the promotion read the project themselves when they need it.
 
+### Idea commit subjects
+
+Each idea skill that changes an idea's directory commits under a marker of its own, derived from its function as every mission skill's is: one for the opening skill's creation of the idea, one for a review pass, one for an input recorded by `/discuss-mission-idea-open-question`, and one for a change made from `/discuss-in-mission-idea-context`. Each marker is followed by the idea named by its path, the way a mission skill's descriptor is the mission's resolved path. The four new markers join the sixteen listed in `docs/skill-reference.md` and the commit-subject table of `docs/workflow.md`.
+
 ## Out of Scope
 
