@@ -208,5 +208,9 @@ A confirmed plan of `/discuss-in-mission-context` may change only the named miss
 
 Both catch-alls keep the step 4 shape of today's `/ask-in-mission-context` for every handover: they show the proposed skill and its arguments, ask one approval through the `WRAP_UP_QUESTION` slot with the two fixed choices (approve and invoke, or stop), a change taken as free text, and invoke through `WRAP_UP_INVOCATION` only on approval. A headless run ends once the proposal is printed, as now.
 
+### Goal reshaping route
+
+`/discuss-in-mission-context` sends a user who wants to reshape what the mission aims at to `/modify-mission-goal --mission <path> <revised goal>`, the revised goal or the change to fold in taken from the aim as the user put it, so the reshaping edits the `## Goal` of the mission the catch-all was given. No route of `/discuss-in-mission-context` opens a new idea.
+
 ## Out of Scope
 
