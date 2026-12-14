@@ -925,6 +925,36 @@
   </open-question>
   <open-question id="Catch-all unattended">
     <question>Each side&apos;s catch-all, `/discuss-in-mission-context` and `/discuss-in-mission-idea-context`, says in a plan how it will handle a query that wants something modified and carries the plan out on confirmation. When a catch-all runs headless, with nobody to confirm, does it end once the plan is printed, changing nothing, or carry the plan out?</question>
+    <alternative id="End on the plan">
+      On both sides a headless run of the catch-all ends once its plan is printed: nothing is modified, nothing committed, and no line is added after the plan, the same closing sentence the four conversation skills (`/ask-in-mission-context`, `/discuss-mission-goal`, `/discuss-open-question`, `/discuss-new-task`) carry today for their proposals. Interactive runs are unchanged, carrying the plan out on confirmation.
+      <advantage>Keeps one unattended rule across every conversation skill, so a headless run of a catch-all can never change a file nobody approved, a real risk because every documented headless line runs with `--dangerously-skip-permissions`, and the confirmation the owner gave as the reason for the plan step is never skipped.</advantage>
+      <drawback>A headless catch-all can do nothing but print a plan, so it cannot be a line in a chain that changes anything, and a user who ran it headless to get a change made must rerun it interactively or turn the plan into a task by hand.</drawback>
+    </alternative>
+    <alternative id="Carry the plan out">
+      On both sides a headless run prints the plan and then carries it out as if confirmed, committing what it changed; the printed plan stands as the record of what was done. Interactive runs still ask before acting.
+      <advantage>The catch-all becomes usable in a headless chain like the recording skills, so a modification no other skill makes can be scripted, and the plan still says what was intended beside the commit.</advantage>
+      <drawback>Drops the one check the owner gave the plan step for, on exactly the skill whose behaviour is least defined, with every permission pre-approved and a plan that may have wanted further questions answered first; how much damage an unconfirmed plan can do depends on the write reach the two sibling questions on each catch-all&apos;s write reach settle.</drawback>
+    </alternative>
+    <alternative id="Carry out when stated outright">
+      On both sides a headless run carries the plan out only when the invocation text itself states the modification outright, so the plan holds no choice or question the user would have had to answer; where the plan would have asked anything or chosen between readings, the run ends once the plan is printed, changing nothing.
+      <advantage>A precise query, the kind someone puts in a chain, gets done unattended, while an ambiguous one is held back exactly where interactive confirmation would have caught a misreading.</advantage>
+      <drawback>Whether a query was stated outright is the model&apos;s own judgement at run time, so the same line can act on one run and stop on another, and no test can pin which; a misjudged clear case writes unapproved changes with every permission granted.</drawback>
+    </alternative>
+    <alternative id="Opt-in flag">
+      Each catch-all takes a fixed optional flag of its own (for example `--yes`) that stands for the confirmation: a headless run invoked with it carries the plan out, and one invoked without it ends once the plan is printed, changing nothing. Interactive runs ignore the flag or ask as before.
+      <advantage>Acting unattended is an explicit, visible choice written into the invocation line, so the default stays safe and a chain that wants the change made can still have it, with a behaviour a test can pin.</advantage>
+      <drawback>Adds an argument form to two skills that no other Gurita skill has, with its own usage text, documentation, and recipe lines to keep, for a use, scripting a catch-all, that no recorded run or documented chain has yet asked for.</drawback>
+    </alternative>
+    <alternative id="Idea side only acts">
+      The two sides differ: a headless run of `/discuss-in-mission-idea-context` carries its plan out, while a headless run of `/discuss-in-mission-context` ends once its plan is printed, changing nothing.
+      <advantage>Lets an idea, still a draft whose every edit stands in git and which no work rests on yet, be changed unattended, while a live mission, whose files feed delivery and whose deliverables other tasks build on, is never changed without a person confirming.</advantage>
+      <drawback>Two catch-alls described as one concept behave differently headless, one more difference between two skills whose names already differ by one word; and the idea side&apos;s risk still depends on how far the sibling question on the idea catch-all&apos;s write reach lets it write past the idea&apos;s directory.</drawback>
+    </alternative>
+    <alternative id="Leave it unstated">
+      Neither catch-all&apos;s text says anything about a headless run: each describes only the plan and the confirmation, and what happens with nobody to confirm is left to how the model reads that text on the run.
+      <advantage>The simplest text, adding no rule and no line for a case no recorded run or documented chain uses, the extension running the catch-all interactively behind its mission-page button.</advantage>
+      <drawback>A headless run may as easily write unapproved changes as stop, varying by host and model, with every permission pre-approved, where every conversation skill today states its unattended ending in one fixed sentence.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Promotion unattended">
     <question>`/define-mission-goal` runs headless in the documented chains and creates its mission with no question asked. When `/promote-mission-idea-to-delivery` runs headless, with nobody to approve a goal or a placement, does it create the mission from the idea as it stands, or end before creating anything?</question>
