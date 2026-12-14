@@ -236,5 +236,9 @@ The ideation stage is told inside the existing pages, and `docs/` stays four pag
 
 A new idea's directory is named `<slug>` alone, with no prefix, the slug derived by the definition tool's rules from a title the opening skill chooses. The author is not asked for a name.
 
+### Prerequisite check placement
+
+The git work tree check and the `python3` 3.9 check move out of the definition step into `/discuss-new-mission-idea`, run at its start, before the conversation opens, git first, then Python, each stopping before any write on a fixed line of its own, a row of `tests/fixed_console_lines.tsv`. `/promote-mission-idea-to-delivery` checks nothing, as `/init-mission-base-workflow` checks nothing today, and the reason recorded in `core/skills/README.md`, that the check stands where the project's first write is, moves with the checks to the opening skill.
+
 ## Out of Scope
 
