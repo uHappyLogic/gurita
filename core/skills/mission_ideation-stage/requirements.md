@@ -120,5 +120,9 @@ Each open question of an idea is identified by a Short Title of a few words, uni
 
 Exactly three parts of `idea.md` stand under fixed headings: the goal, the open questions, and the list of decisions left to delivery with its line on where the idea ends. Each fixed heading appears at most once, and the three sections stand in any position in the document. Every other section is free prose under headings the skills or the author choose, so no order is stated, kept, or checked.
 
+### Idea document writer
+
+No tool touches an idea. The opening skill creates the idea's directory and `idea.md` with the file tools, every idea skill edits the document directly, and the promotion reads the goal section itself and passes it to the definition tool on standard input, as `/define-mission-goal` passes a goal's text today. No tool is added under `core/tools/` for ideas.
+
 ## Out of Scope
 
