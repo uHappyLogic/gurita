@@ -136,5 +136,9 @@ The `/review-mission-idea` pass that raises an open question finds its samples a
 
 The text of `/review-mission-idea` states the reach of its reading itself and requires it on every pass: the reads `/discuss-mission-goal` makes today (the context file with the documents it directs to, and the record of the project's missions), the principle store, every part of the project the idea names, changes, or replaces, the rules of the node holding each such part, and every tracked file naming those parts. The pass reads all of it afresh each time.
 
+### Keeping the review reading
+
+Every `/review-mission-idea` pass reads the project from scratch, as far as the idea reaches. `idea.md` and the idea's directory hold nothing of the reading: no facts, no list of what was read, and no as-of commit. The other idea skills and the promotion read the project themselves when they need it.
+
 ## Out of Scope
 
