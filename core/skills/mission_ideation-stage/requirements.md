@@ -176,5 +176,9 @@ This mission adds no check to `/review-mission-requirements` and leaves its gap 
 
 The idea skills' text states that samples are found in the project, found by research outside it, or made on the spot, that the nearest thing that already exists comes first, and that the runner finds them itself before it asks rather than asking the author for one. It names no means, no tool, and no search, and says nothing of where the means come from.
 
+### Catch-all unattended
+
+On both sides a headless run of the catch-all ends once its plan is printed: nothing is modified, nothing is committed, and no line is added after the plan, the same closing the four conversation skills (`/ask-in-mission-context`, `/discuss-mission-goal`, `/discuss-open-question`, `/discuss-new-task`) carry today for their proposals. An interactive run carries the plan out on confirmation.
+
 ## Out of Scope
 
