@@ -180,5 +180,9 @@ The idea skills' text states that samples are found in the project, found by res
 
 On both sides a headless run of the catch-all ends once its plan is printed: nothing is modified, nothing is committed, and no line is added after the plan, the same closing the four conversation skills (`/ask-in-mission-context`, `/discuss-mission-goal`, `/discuss-open-question`, `/discuss-new-task`) carry today for their proposals. An interactive run carries the plan out on confirmation.
 
+### Review pass close
+
+A `/review-mission-idea` pass ends on its report the way `/review-mission-requirements` does: a status line, then the handles still open, and no follow-up named. It asks nothing and waits for nobody, so it behaves the same with or without someone attending. Every open question is then taken in a separate `/discuss-mission-idea-open-question` run, which the author may invoke in the same session.
+
 ## Out of Scope
 
