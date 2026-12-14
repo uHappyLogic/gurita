@@ -184,5 +184,9 @@ On both sides a headless run of the catch-all ends once its plan is printed: not
 
 A `/review-mission-idea` pass ends on its report the way `/review-mission-requirements` does: a status line, then the handles still open, and no follow-up named. It asks nothing and waits for nobody, so it behaves the same with or without someone attending. Every open question is then taken in a separate `/discuss-mission-idea-open-question` run, which the author may invoke in the same session.
 
+### Decision entries in report
+
+The report of a `/review-mission-idea` pass names no entry of the list of decisions left to delivery: what the pass added to or changed in that list is recorded only in `idea.md` and in the pass's committed diff, as `/review-mission-requirements` names nothing it reshaped beyond its still-open list.
+
 ## Out of Scope
 
