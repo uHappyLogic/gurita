@@ -148,5 +148,9 @@ Each idea skill that changes an idea's directory commits under a marker of its o
 
 A promotion is one commit. It holds the new mission directory and the marked `idea.md` together, under the subject the definition tool prints, `Mission-definition: <path>`, and is made once both writes are done: the tool's directory first, then the mark, which names the mission's path. The idea's mark gets no subject of its own.
 
+### Opening skill wrap-up
+
+`/discuss-new-mission-idea` writes and commits the idea's directory and `idea.md` first, then closes the way `/discuss-mission-goal` does today: one question through the `WRAP_UP_QUESTION` slot with two choices, approval first (labelled like `Promote the idea to a mission`) and decline second (`Stop here, invoke nothing`), any change coming as free text. On approval it invokes `/promote-mission-idea-to-delivery` on the idea's path in the same session through `WRAP_UP_INVOCATION`; a headless run ends on its report and invokes nothing. The opening skill joins the skills that ask at wrap-up in the rules of `core/skills/README.md`, taking the place `/discuss-mission-goal` leaves.
+
 ## Out of Scope
 
