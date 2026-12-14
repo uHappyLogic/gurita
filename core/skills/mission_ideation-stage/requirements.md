@@ -56,5 +56,9 @@ Three finished missions bear on the goal. `core/skills/mission_question-form-wra
 
 ## Decisions
 
+### Removing a carried-out idea
+
+`/finish-mission` removes a carried-out idea: the idea's directory leaves in the same `Mission-finish: <MISSION_DIR>` commit that removes the mission directory, passed to the commit tool as a second `--remove` path beside `<MISSION_DIR>`. No task and no other skill removes an idea, and the idea stands untouched for the whole run of its mission, so reverting the finish commit revives the mission and its idea together.
+
 ## Out of Scope
 
