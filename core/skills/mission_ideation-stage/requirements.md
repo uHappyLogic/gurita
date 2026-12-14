@@ -196,5 +196,9 @@ Both idea skills that converse and write, `/discuss-new-mission-idea` and `/disc
 
 A confirmed plan of `/discuss-in-mission-context` may change only the named mission's `requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`. It never changes a deliverable: a request to fix one becomes a task added to the list, or a handover to `/submit-task` or `/complete-task`, so every deliverable change still lands under a `Task-completion:` commit with its verified bar.
 
+### Catch-all and file writers
+
+`/discuss-in-mission-context` is held to every existing writer. It changes `open_questions.xml` and `TASKS_TODO.md` only through calls the two tools already offer (`add`, `strip`, `remove` with its `--undermined` reconciliation, `insert`, `remove`, `replace`). It edits `requirements.md` only in the sections an existing skill edits, and on that skill's terms: a Goal change also strips the picks it undermines, as `/modify-mission-goal` does; a decision is edited as the single-question answer skills edit one; and a `## Noted contradictions` note is inserted under their rule. A plan lists only changes these can express, and anything else, such as an `## Out of Scope` edit that no skill makes, is either handed over or declined in the plan.
+
 ## Out of Scope
 
