@@ -128,5 +128,9 @@ No tool touches an idea. The opening skill creates the idea's directory and `ide
 
 `/review-mission-idea` is the only skill that adds an open question to `idea.md`, as `/review-mission-requirements` is the only author of a mission's open-question blocks. `/discuss-new-mission-idea` writes the idea's directory, its goal section, and whatever its conversation settled, but no open question, and `/discuss-in-mission-idea-context` writes no new open question, as a plan step or otherwise. `/discuss-mission-idea-open-question` answers, modifies, or removes existing questions, and a question an answer opens is left to the next review pass. The promotion only marks what stands.
 
+### Samples in the document
+
+The `/review-mission-idea` pass that raises an open question finds its samples and writes them into `idea.md` with the question. `/discuss-mission-idea-open-question` shows those first; where they no longer fit the idea as it stands, or the author's reply shows the question was not understood, it finds or makes further samples and shows them in the conversation only. That skill writes `idea.md` only to record an input, never to store a sample.
+
 ## Out of Scope
 
