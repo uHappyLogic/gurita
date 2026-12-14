@@ -164,5 +164,9 @@ No skill asks for or carries a mission's order or stopping point in the first re
 
 Every mission starts from an idea. `/promote-mission-idea-to-delivery` takes an idea's path and nothing else, no skill creates a mission from a goal's text, and the definition tool stays only as what the promotion calls. The goal-text lines in `docs/ways-of-using.md` (Setting up a project, and the chain that opens with the definition line), `snippets/GURITA_USAGE.md`, and the extension's **Define mission** row change so that an idea exists first: the author writes `idea.md`, or the opening skill writes it, and then the promotion runs on it.
 
+### Decision list in delivery
+
+In the first release no delivery skill reads an idea's list of decisions left to delivery as a fixed step. The promotion carries nothing of the list into the mission, and `/review-mission-requirements` finds its questions as it does today, from the goal, the starting state, and the project. The list stays in the idea as what the author reads before the handover, and the revisit after use can bring it back.
+
 ## Out of Scope
 
