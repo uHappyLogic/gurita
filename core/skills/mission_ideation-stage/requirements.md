@@ -168,5 +168,9 @@ Every mission starts from an idea. `/promote-mission-idea-to-delivery` takes an 
 
 In the first release no delivery skill reads an idea's list of decisions left to delivery as a fixed step. The promotion carries nothing of the list into the mission, and `/review-mission-requirements` finds its questions as it does today, from the goal, the starting state, and the project. The list stays in the idea as what the author reads before the handover, and the revisit after use can bring it back.
 
+### Deliverable quality questions
+
+This mission adds no check to `/review-mission-requirements` and leaves its gap list unchanged. How a deliverable is judged is raised only where the existing checks catch it (constraints implied but not stated, edge cases), and otherwise through the bar each task's completion derives. The gap is revisited after the first release has been used, if promoted missions show it.
+
 ## Out of Scope
 
