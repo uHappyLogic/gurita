@@ -1007,5 +1007,35 @@
   </open-question>
   <open-question id="Ideation design claims">
     <question>`docs/design-claims.md` lists 19 design claims, each with its design and one metric, all on a mission&apos;s decisions, work, and records, and the draft gives eight statements written so that a design of ideation can be checked against them. Does the page gain claims for ideation drawn from those statements, or stay at its 19 claims, changed only where one no longer holds?</question>
+    <alternative id="Stay at nineteen">
+      The page gains no claim for ideation. It keeps its 19 claims, its six groups, and its numbering, and an existing claim is reworded only where this mission&apos;s changes make it false (for example where a claim names the review skill, a commit-subject marker, or a renamed skill), with its metric kept. The draft&apos;s eight statements are not carried to any page.
+      <advantage>The smallest change under the first release&apos;s simplest-form priority: no claim is added that no test runs, no anchor linked from the root `README.md` or `docs/README.md` moves, and the counts &quot;19&quot; and &quot;nineteen&quot; in the page, the root `README.md`, and the docs node stay true.</advantage>
+      <drawback>The eight statements written for checking a design of ideation leave the tree with the carried-out draft and stand only in git history, so nothing a user or maintainer reads says what ideation promises, and the docs node&apos;s prompt to read the page &quot;when a change could make a claim false&quot; never fires for a later change to the idea skills.</drawback>
+    </alternative>
+    <alternative id="Fold into existing claims">
+      No claim is added and the count stays at 19, but the designs of the existing claims a statement matches are widened to cover ideation: for example claim 3 (the person decides) also says ideation asks for inputs only, claim 2 or 12 covers the idea skills&apos; commits and the idea read back from git, claim 19 covers the new skills. Statements that match no existing claim (one-way handover, a solution challenged briefly, decisions listed as they come up) are not carried. Metrics are reworded only where the widened design needs it.
+      <advantage>Ideation&apos;s chief promise, inputs and not decisions, reaches the user page while every anchor, every claim number, and every count elsewhere stays as it is.</advantage>
+      <drawback>Each widened claim keeps one metric, which then either misses its ideation half or must be reworded to measure two things; the page&apos;s opening line that the claims are about a mission&apos;s decisions, work, and records no longer describes them; and the statements that fit no existing claim are lost with the draft as in staying at nineteen.</drawback>
+    </alternative>
+    <alternative id="Append selected ideation claims">
+      A new group, Ideation, is appended after Engineering, holding claims numbered from 20 drawn from some of the eight statements (one claim up to several, fewer than eight), chosen as those a test could measure on a run of the idea skills, such as inputs only, stated as it stands, one way, and decisions listed; each is rewritten in Simplified Technical English with its design and one metric. The other statements are not carried. Existing claims change only where one no longer holds, and the counts in the page, the root `README.md`, and the docs node are updated.
+      <advantage>Ideation gets stated, testable claims on the user page while every existing claim keeps its number and anchor, and only claims that can carry an honest metric are added.</advantage>
+      <drawback>Choosing which statements become claims is a judgement the draft does not make, and the ones left out (such as handed over when the author says, or a solution challenged briefly) leave with the draft; the new claims run no test yet, and the group sits after Engineering although ideation comes first in the workflow.</drawback>
+    </alternative>
+    <alternative id="Append all eight">
+      A new group, Ideation, is appended after Engineering holding all eight statements as claims 20 to 27, each rewritten in Simplified Technical English with its design and one metric, judge-scored where no count exists, as claim 4&apos;s metric already is. Existing claims change only where one no longer holds, and the counts in the page, the root `README.md`, and the docs node become 27.
+      <advantage>The whole of the design the draft wrote to be checked against survives the draft&apos;s removal from `ideas/`, in the one page meant for claims and metrics, with no existing anchor moved.</advantage>
+      <drawback>Several statements (as little as the work needs, handed over when the author says, a solution challenged briefly) take only judge-scored or hard-to-run metrics, so the page gains eight claims no suite runs, and it grows by about a third; the group again sits after Engineering, out of workflow order.</drawback>
+    </alternative>
+    <alternative id="Lead with selected claims">
+      A new group, Ideation, is inserted before Decisions as claims 1 onward, holding some of the eight statements (one up to several, fewer than eight) chosen as those a test could measure, each in Simplified Technical English with design and metric; every existing claim is renumbered after them, and every link and reference to a numbered claim is updated (the three anchors in the root `README.md`, the page&apos;s own references to claims 2, 11, 12, and 17 to 19, the docs node&apos;s count).
+      <advantage>The page reads in the order of the workflow, ideation before decisions, with only the claims that can carry an honest metric.</advantage>
+      <drawback>Every claim number and heading anchor changes, so each link and each prose reference to a claim by number (the root `README.md`&apos;s anchors, this mission&apos;s own requirements naming claim 19, the benchmark draft&apos;s reading of the claims) must be found and rewritten in the same change or break silently; and the statements left out leave with the draft.</drawback>
+    </alternative>
+    <alternative id="Lead with all eight">
+      A new group, Ideation, is inserted before Decisions holding all eight statements as claims 1 to 8, each in Simplified Technical English with design and one metric, judge-scored where no count exists; the existing 19 claims become 9 to 27, and every link and reference to a numbered claim is updated.
+      <advantage>The full set of statements is preserved and the page reads in workflow order from the first idea to the plugin&apos;s engineering.</advantage>
+      <drawback>It combines the costs of the other two: all claim numbers and anchors move, with every reference to be rewritten, and the page gains eight claims, several with only judge-scored metrics no suite runs.</drawback>
+    </alternative>
   </open-question>
 </open-questions>
