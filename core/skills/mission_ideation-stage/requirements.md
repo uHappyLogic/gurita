@@ -224,5 +224,9 @@ The mission edits none of the dated or draft texts naming the old skills. The `C
 
 The mission adds no automated check of the idea skills beyond what the rules already require: the new skills' fixed lines as rows of `tests/fixed_console_lines.tsv`, tests for any new tool, the drift gate, and `tests/test_knowledge_tree.py`. What each idea skill does in a conversation is verified by hand runs, a task's verified bar recording the run it made. The host suite's four modules and its trigger set stay as they are.
 
+### Ideation in user pages
+
+The ideation stage is told inside the existing pages, and `docs/` stays four pages. `docs/workflow.md` gains it as a stage before the six phases, with its own section and diagram ending on the promotion and leading into the `D1` state node, in the place of what Initializing a mission says of `/discuss-mission-goal` and `/define-mission-goal`. Each idea skill and the promotion get an entry in `docs/skill-reference.md` in pipeline order, ahead of the delivery skills.
+
 ## Out of Scope
 
