@@ -160,5 +160,9 @@ The promotion carries no standing open question into the new mission. The mark i
 
 No skill asks for or carries a mission's order or stopping point in the first release. Whatever an author volunteers lands in the idea's goal section like any other statement and goes over with it; otherwise the mission learns them through the paths it already has, `/modify-mission-goal` or an answer in the author's own words. The question is left for the revisit after use.
 
+### Mission without an idea
+
+Every mission starts from an idea. `/promote-mission-idea-to-delivery` takes an idea's path and nothing else, no skill creates a mission from a goal's text, and the definition tool stays only as what the promotion calls. The goal-text lines in `docs/ways-of-using.md` (Setting up a project, and the chain that opens with the definition line), `snippets/GURITA_USAGE.md`, and the extension's **Define mission** row change so that an idea exists first: the author writes `idea.md`, or the opening skill writes it, and then the promotion runs on it.
+
 ## Out of Scope
 
