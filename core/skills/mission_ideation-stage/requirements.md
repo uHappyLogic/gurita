@@ -252,5 +252,9 @@ Run headless, neither `/discuss-new-mission-idea` nor `/discuss-mission-idea-ope
 
 Neither catch-all's text holds a list of routes. It states the rule that, where the user's intent matches the function of any skill of its own side, it proposes that skill, its arguments written as that skill's own usage reads. The mission side reaches every skill that takes a mission (the answer, review, starting-state, derivation, task, sweep, goal-revision, principle-capture, and finish skills), and the idea side its three other idea skills and `/promote-mission-idea-to-delivery`. Only an intent no skill of its side matches goes to the plan branch.
 
+### Workflow section in old projects
+
+The new `## Mission Workflow` section text says where a mission's path comes from without naming any skill, for example exactly as printed when the mission was created, trailing slash included. The bootstrap stays as it is and leaves a context file already holding the section untouched, and a task edits the section in this repository's `CLAUDE.md` to the new text by hand.
+
 ## Out of Scope
 
