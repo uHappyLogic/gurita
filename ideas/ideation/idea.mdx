@@ -1,0 +1,229 @@
+# Ideation
+
+A draft, started 2026-12-11, of a phase that stands before a mission: shaping an idea until it can be handed over as a mission's goal. It was started from a conversation between the owner and a collaborator who works as a designer, read from its transcript, which is not tracked. Three things in it are the owner's direction as said there: that a person gives a machine two different things, inputs and decisions; that the two are gathered in two steps, by two frameworks; and that the step between them goes one way. A fourth is the owner's direction on the draft itself, given 2026-12-14: the phase is skills in the Gurita plugin, run as a short flow or a full one, and `/discuss-mission-goal` is dissolved into them. It keeps the two steps and sets the two frameworks aside. A fifth is what the owner answered in a trial run of the phase on this draft, begun the same day and kept word for word under Inputs as given: the author says when an idea is handed over, and an open input still standing holds nothing back; an idea is always a directory holding at least `idea.mdx`, whose open questions are inputs only; what stands open at the handover is marked there as left unanswered; and one skill both discusses an open input and records it, one question its focus and the others checked against the answer; an idea may say, briefly and generally, where it ends and its mission begins; and a further skill, `/discuss-mission-idea`, holds a general conversation about an idea, in which the owner may state a decision already held. By the same run the draft is itself kept in that form. What each skill does beyond that, which covers how the open inputs are found and how one is given, and the rest of what an idea is kept in are this draft's proposal, written to be argued with, and each section that proposes says so in its first line. Nothing here binds work until a mission records it.
+
+The draft uses Gurita's words as they stand: mission, open question, alternative, recommendation, decision. It adds four working words, none of them settled. An **idea** is the unit the phase works on, as a mission is the unit of what follows it. An **input** is something the idea's author gives that nobody else holds. An **open input** is one the idea still lacks; the owner's skill names call it the idea's open question, after a mission's, and the prose keeps the working word so the two are told apart. A **sample** is a concrete thing shown to the author to draw an input out.
+
+## Why
+
+**Gurita's goal shaping is one conversation.** Before a mission is defined, `/discuss-mission-goal` optionally sharpens a vague idea, as `docs/workflow.md` says under Initializing a mission. It asks the two or three questions whose answers would most change the scope, writes no file of its own, and ends in a goal of one to three sentences. What follows it is built for decisions and for work, the decision half being the first six claims of `docs/design-claims.md`.
+
+**The real goal shaping happens in this folder, by hand.** Fourteen documents have stood in `ideas/` and left it, beside the two that stood before this one, and the three most recently defined missions each open their goal by naming a draft here. The owner's reading is that the folder is what the missing phase looks like: an idea needs more than a few questions, so it gets a document, and the document is handed to a mission by its path. The drafts also repeat Gurita's processes by hand. They table what was checked and rejected, they close on open questions, and they say part by part what is left to the mission, which is the sorting of inputs from decisions done without a name for it.
+
+**Giving an idea is heavy where deciding is light.** Answering a mission's questions is a few small acts of thinking, each on a question already laid out. Explaining an idea is still one long act: the author holds it whole and has to work to get it onto a page. The aim of the phase is to make giving an idea as light as deciding already is.
+
+**One process for both fails at one of them.** The owner surveyed the end-to-end spec frameworks and reads them this way: each runs from a document to an implementation as one process, mixes what the person must supply with what the person must choose, and so does the choosing poorly and puts the whole process in front of the person at once. That is the owner's reading, not something this draft checked, and the transcript garbles the tools' names: Spec Kit and BMAD are likely two of them, and a third, valued for its MDX documents and its friendly interface, is rendered "Chopin". The owner sets the names right before the draft is relied on. The benchmark draft draws the same line from the other side: its raw prompt is written so that "the gaps are decisions, not missing instructions" (`ideas/benchmark.md`, The raw prompt). A prompt of that kind is what this phase is for producing.
+
+## Inputs and decisions
+
+| | Decision | Input |
+|---|---|---|
+| Its surface | Limited: the honest answers can be listed | Unlimited: any list is only examples |
+| What the person does | Picks one | Gives something: words, a reference, a picture, an order, a bar |
+| What the machine can do | Lay out a covering set and recommend from it | Research and show samples; it has nothing to recommend from |
+| Where it is settled | In a mission, as an open question | Before the mission, in the idea |
+| An example | Which render pipeline the grass shader uses | What the grass should look like |
+
+**An input is what decisions are judged by.** A recommendation needs a reason. Where the reason can be drawn from the project and from what the goal says, the question is a decision and the mission handles it. Where the reason would have to be made up, because it is the author's want and the goal does not state it, the goal lacks an input. Read this way, an input is anything the goal must say for the decisions to follow from it, and the decisions are what the owner called an extension of the goal.
+
+That gives a test for any gap, in three outcomes. Try to write its alternative set, then try to pick.
+
+- **The set covers and a pick can be reasoned.** A decision. It is left for the mission and never asked in this phase.
+- **The set covers, but no pick can be reasoned.** The decision is real and still waits for the mission; what it rests on is an open input, and that is what is asked.
+- **No covering set can be written.** The gap is itself an open input.
+
+Two cases sit on the line. A decision the author volunteers ("use the database we already run") is kept in the idea as said and goes over in the goal; the phase asks for none, and it does not refuse one. The owner names `/discuss-mission-idea`, the general conversation about an idea, as where such a decision is stated. An input the author does not hold ("I do not care which, so long as it loads on a slow connection") is released: the choices under it go to the mission as ordinary decisions, judged by whatever criterion came with the release.
+
+## The phase in one picture
+
+```mermaid
+sequenceDiagram
+autonumber
+
+actor Author
+participant Ideation
+participant Idea as Idea document
+participant Mission
+
+Author->>Ideation: Whatever is at hand<br/>(a dictated thought, a transcript, pictures)
+loop Until the author hands the idea over
+    Ideation->>Ideation: Forecast the decisions,<br/>find what their picks rest on
+    Ideation->>Author: An open input, with samples
+    Author->>Ideation: The input, given or released
+    Ideation->>Idea: Keep it as given
+end
+Ideation->>Mission: The goal and its scope, one way
+loop Until the requirements converge
+    Mission->>Author: Open questions, with alternatives and a pick
+    Author->>Mission: Decisions
+end
+Mission->>Mission: Tasks, work, finish
+```
+
+Six statements, written so a design can be checked against them. Statements 1, 2, 5, and 6 restate the owner's direction; 3 and 4 are the draft's.
+
+1. **Inputs only.** The phase asks for no decision. A question for which a covering set and a reasoned pick could be written is a defect of the phase.
+2. **As little as the work needs.** Every input asked for is one the work rests on: a forecast decision cannot be picked without it, or the result cannot be judged or bounded without it. The author fills no form and no brief template.
+3. **Shown, then reacted to.** An open input the author cannot state outright comes with samples, and the author's reaction is the input. One the author states is kept without them.
+4. **Kept as given.** The idea holds the author's own words and material, a picture as a picture, beside any tidy restatement of them.
+5. **Handed over when the author says.** The phase recommends that every open input be given first, and it holds no handover back for one still standing.
+6. **One way.** After the handover the idea is not edited to steer the mission, and the goal is not rewritten by hand.
+
+## The flows
+
+The skills, the two flows, and where they ship are the owner's direction of 2026-12-14. What each skill does is the draft's proposal wherever the owner's answers in the trial run do not say it, given in the three sections after this one, and each reading of the direction below says that it is one.
+
+**The phase is skills in the Gurita plugin, beside the mission skills, and `/discuss-mission-goal` is dissolved.** The flow that directly replaces it is the short one, which should work for an easy target:
+
+```
+[/discuss-new-mission-idea] -> [/define-mission-goal]
+```
+
+It is the short version of the full flow, in which the idea is opened once and the loop repeats:
+
+```
+[/discuss-new-mission-idea] -> loop-until-good([/review-mission-idea] + [/discuss-mission-idea-open-question]) -> [/define-mission-goal]
+```
+
+| Skill | What it does | Its counterpart in a mission | Steps of the picture |
+|---|---|---|---|
+| `/discuss-new-mission-idea` | Opens the idea from whatever is at hand, once, writing its directory and `idea.mdx` | `/discuss-new-task` by its name, `/discuss-mission-goal` by its place | 1 |
+| `/review-mission-idea` | One pass that finds the open inputs, as Finding the open inputs proposes | `/review-mission-requirements` | 2 |
+| `/discuss-mission-idea-open-question` | Takes one open input: records what the author gives, or shows samples and asks until the author can give it, as Giving an input proposes | `/discuss-open-question` and the answer skills, in one | 3 to 5 |
+| `/define-mission-goal` | Takes the goal and the scope, unchanged | Itself | 6 |
+| `/discuss-mission-idea` | Holds a general conversation about the idea and keeps what the owner states in it, a decision already held included | None that writes: `/ask-in-mission-context` answers and edits nothing | Any before 6 |
+
+**A fifth skill stands outside both flows.** `/discuss-mission-idea` is the owner's answer in the trial run: a general conversation about an idea, bound to no one open question, through which the owner states whatever is already held, a decision on the mission's side included. Neither flow lists it, and the draft reads it as free to run at any point between the opening and the handover. The trial run was mostly this skill before it had a name: after one answer given to a named question, the owner answered in rounds, several questions to a message, some of them asked only in conversation.
+
+**The short flow is the full flow left at its first exit, not a second process.** Nothing tells an easy target from one that needs the loop, and nothing has to: the author says when the idea is handed over, and the short flow is the author saying so as the opening conversation closes. The owner names two grounds for it, and they differ. On an easy target little is unsaid, so the opening conversation gives what there is. On a target whose details the owner does not care much about, much is unsaid and is let go at once. The statements hold in it as in the full flow: the conversation asks for inputs only, where `/discuss-mission-goal` today asks the questions whose answers would most change the scope, decisions among them. It leaves an idea behind all the same: the opening skill writes the idea's directory and `idea.mdx` in either flow, where `/discuss-mission-goal` writes no file, and roughly drafted is the owner's word for a document just started, which the author may not even have read before promoting it to a mission.
+
+**Good is the author's word; converged is what the phase recommends.** The loop runs until the author hands the idea over. The phase recommends giving every open input first, which is the convergence stated under Finding the open inputs, the idea's counterpart of a mission's empty `open_questions.xml`, and it holds no handover back for one still standing. Where the recommendation is said is the draft's proposal: a review pass reports whether the idea has converged, as `/review-mission-requirements` reports it for a mission, and the approval asked before the definition lists the open inputs still standing. A round follows a mission's order: a review pass, then each open input it found discussed and given, then a review pass again, since an input given can open another.
+
+**What the dissolved skill does beyond asking is carried, not dropped.** `/discuss-mission-goal` also reads the context file and the record of the project's missions, proposes the mission's placement, asks one approval of goal and placement together, and on approval invokes the definition. In the short flow all of that passes to `/discuss-new-mission-idea`. No alias stands for the dissolved name, by the root rule in `CLAUDE.md` that the plugin answers to its current names only, and what names it today, in the documentation, the snippets, and the extension's recipes, is the mission's to change.
+
+**One plugin, still two steps.** The owner's first direction was two frameworks, and the later one ships both in one plugin. What the first was for stands: the idea's skills and the mission's are separate sets, the first asking for no decision, and one call is the seam between them.
+
+## Finding the open inputs
+
+This section is the draft's proposal for what `/review-mission-idea` does. It is the counterpart of the gap finding that `/review-mission-requirements` does for decisions, and like a review pass it is one pass repeated, once after every input given.
+
+1. **Read what is there.** The idea as the author gave it, with whatever came attached, and the project as `/discuss-mission-goal` reads it today: the context file and the record of its missions.
+2. **Forecast the decisions.** List the choices the work would meet if a mission were defined from the idea as it stands, which is what a first review pass would raise. The list is working material and is never written down: by the owner's answer an idea's open questions are inputs only.
+3. **Apply the test to each.** A forecast decision whose pick can be reasoned is dropped from the pass. One whose pick cannot be reasoned names what it rests on.
+4. **Merge by what is missing.** Several forecast decisions resting on the same unsaid thing make one open input. The author is asked for the thing, once, and never for the decisions.
+5. **Look once more by kind.** A forecast finds only what the idea already reaches toward, so the pass ends with one look per kind of input, below, for a kind the idea is silent on and the work cannot go without. The kinds are a lens for the pass, never a form shown to the author.
+6. **Shape each open input.** It states what is missing in one sentence that stands on its own, what rests on it, so the author sees why it is asked, and the form its answer takes. The sentence is in the author's words, not the phase's: in the trial run a question put in this draft's working words came back as not understood.
+
+The pass has converged when it forecasts no decision that rests on something unsaid and no kind stands empty that the work needs.
+
+| Kind | What only the author holds | The form it usually comes in |
+|---|---|---|
+| Purpose | What the thing is for, and for whom | A sentence or two, spoken or typed |
+| Reference | What it should be like, and unlike | A pick among samples, parts of several, or the author's own |
+| Material | What already exists and must be used | An attachment or a path |
+| Priority | Which want gives way when two pull apart | An order |
+| Bar | How the result will be judged | Named measures, each with what counts as enough |
+| Boundary | What must not happen or change | A sentence |
+
+The draft reads two moments of the conversation as cases for the priority and bar rows. A scene was to be rebuilt in an engine from a reference, and the run went down the route of copying the camera frame by frame when the author wanted the setup and the textures: a priority nobody asked for. A loop of thirteen rounds ran past its best result, round nine: a bar nobody asked for.
+
+## Giving an input
+
+This section is the draft's proposal for what `/discuss-mission-idea-open-question` does. Where `/discuss-open-question` lays out alternatives and a pick, it shows samples and picks nothing. Describing is the expensive way to give an input and reacting is the cheap one, which is the designer's point that the end of a creative piece of work is hard to describe and easy to recognise. So each open input comes with samples.
+
+**One skill talks and writes.** By the owner's answer the idea has no separate answer skill: this one reads what the author typed and decides from it whether to modify the document or to ask, show samples, and wait. A mission splits the two, its discussion writing nothing and an answer skill recording on approval. One reading of the answer is the draft's: no approval stands between an input given and its recording, since an idea binds no work and a wrong recording is righted by running the skill again.
+
+**One question is the focus, and the others are checked against the answer.** The author names the open question an answer is given to. By the owner's answer the skill then always considers what that answer does to every other open question, and answers, modifies, or removes each one it bears on, in the same run. The draft adds that the sections restating the inputs are brought in line in that run too, and that a question the answer opens is the next review pass's to find.
+
+- **Samples are found or made.** They come from the project, from research outside it, or are made on the spot: a picture, a page, a paragraph. Research is the phase's own work here, the designer's main point about goal shaping.
+- **A sample set samples; it does not cover.** An alternative set is distinct and covering (claim 4 of `docs/design-claims.md`), and one of its members is recorded as the decision. A sample set claims neither. The author's answer may be one sample, parts of several, none of them, or something of their own, and what is kept is the reaction, with the samples it was made against.
+- **Shown where the input is seen or heard.** A sample of a look is a picture, of a motion a clip, of a tone a paragraph. A description of a picture is not a sample of it.
+- **No pick is made for the author.** Where the machine could reason a pick from what the idea says, the gap was a decision and should not have been asked. This is statement 1 checked from the other end.
+- **Released is an answer.** The author says the thing is not theirs to hold, with a criterion or without one.
+- **An input stated outright is kept without samples.** Samples draw out what the author cannot say. An author who arrives with the input, in the invocation or in the sentence after it, has it kept as given and is shown nothing.
+- **A decision the owner states is taken as it is.** Its way in is `/discuss-mission-idea`, and this skill does not turn one away either. In the trial run the draft still carried a list of decisions left to the mission, and the owner answered two of them. Neither answer was among the three alternatives listed for it, so by the test under Inputs and decisions the draft had twice sorted an input as a decision, and only the author reading the list told. An idea's open questions are since inputs only and no such list stands in one; what the author reads in its place is the line the idea draws, stated under What an idea is kept in. Whether that line is enough to catch an input sorted as a decision is not yet answered.
+
+The phase says that samples are gathered, not how. Which search, which image model, and which skills a workspace has are the workspace's, stated in its context file and tools, as Gurita's skills name no domain and read the project's own context file for it. The designer holds that looking for the right skills is the key to research in creative work; the owner is hesitant to write anything domain-bound into the framework. The draft follows the owner and leaves the line itself to the mission.
+
+## What an idea is kept in
+
+The directory, its one required file, and the open questions standing as a section of that file are the owner's answers in the trial run; the rest of this section is the draft's proposal. An idea needs a container that holds what inputs come as: prose, pictures, clips, sound, links. The MDX documents of the tool discussed were valued for exactly that.
+
+A mission cannot be that container. Its directory holds exactly three files and its `requirements.md` is prose only, by the root rule in `CLAUDE.md`. So an idea lives outside every mission directory, stands while its mission runs, and is removed once carried out, as a draft in this folder is today.
+
+The full flow needs the container by its shape: `/review-mission-idea` and `/discuss-mission-idea-open-question` are separate runs, so the open inputs a pass finds must stand somewhere between them. The short flow has it all the same.
+
+**An idea is always a directory holding at least `idea.mdx`.** That is the owner's answer, and it holds in the short flow as in the full one. Other files are added beside the document as the idea is developed, an attachment when an input comes as one. The owner's answers speak of the idea document's open questions section, so the draft takes the open inputs still standing to be a section of `idea.mdx` and not a file of their own, as a mission's are. By a later answer the section holds inputs only: a forecast decision is never written into an idea. This draft stands at `ideas/ideation/idea.mdx` by the owner's word in the trial run, one case and not the rule.
+
+**An idea may say where it ends and its mission begins.** By the owner's answer, drawing that line in the document is fine so long as it is brief and general: a few sentences on what kind of thing is the mission's, never a list of forecast decisions. The line does two things. It gives the container its shape, a part that says what the idea does not hold. And it leaves the document open to the owner already having thoughts on the mission's side of it, stated through `/discuss-mission-idea` and kept as said. This draft's own line is the section Where the idea ends.
+
+**The author may not have read it.** A roughly drafted idea is promoted on the goal the author approves, not on a reading of the document. That gives statement 4 its weight: the words as given are the only part of the document the author has vouched for, and the restatement beside them is the phase's.
+
+## The handover
+
+The one-way rule is the owner's; the rest of this section is the draft's proposal.
+
+**One seam.** The phase ends by producing what `/define-mission-goal --at <scope> <goal>` takes: a goal distilled from the inputs and the one directory holding the core of the work. From there everything is the mission's. The goal names the idea's path, as the missions carrying out this folder's drafts do, so the starting state and the tasks can read what a prose goal cannot hold.
+
+**One way.** The owner's rule is that needing to go back and rewrite the goal means the phase failed the author, not that the author failed. The designer's habit of rewording a goal to see what comes out differently is real and stays, moved to before the handover, where it is what samples are for. After it, small corrections go through the paths a mission already has, an answer in the author's own words or `/modify-mission-goal`.
+
+**What stood open is marked in the idea.** By the owner's answer the step that creates the mission also updates the open questions section of `idea.mdx`: each one still standing is marked as left unanswered, and the section points at the mission's `requirements.md` as a potential source of truth for them, where an answer may since have been recorded and none is promised. Three things follow, and they are the draft's. This is the idea's last edit, made at the handover and not after it, so statement 6 holds. The mark needs the mission's path, which exists only once the definition has printed it, so the step that hands over writes the idea after the definition and not before. And nothing more is carried: the goal names the idea's path, so the mission reads the marked section there, and the pointer back holds for as long as the mission's directory stands.
+
+**Each correction is a mark against the phase, unless the author chose it.** A goal revised after the handover, an answer that no alternative held, and a question no pick could be reasoned for are each an input the phase did not draw out. An idea handed over with open inputs standing is the exception the owner's answer makes: what follows from those is a price the author accepted, not a failure of the phase. The marks made in the idea at the handover are what lets the count tell the two apart. A goal revision and an answer in the author's own words each already have a commit subject of their own, listed in `docs/skill-reference.md`, so a mission's log gives a first, rough count, rough because an answer in the author's own words is not always one no alternative held. The benchmark draft holds something sharper: its hidden requirement, an expectation the stakeholder holds and the prompt does not state, comes close to an input not given, and its operator already holds such statements to disclose on a question that asks for them.
+
+**The same document serves Kepala.** The flow in `ideas/kepala.md` opens with a stakeholder defining an idea document and a team defining its Definition of Done. This phase is that first step, and the bar is that Definition of Done, asked for as an input. One idea becoming several missions is Kepala's work, or the halfway approach that draft describes; this draft assumes one idea and one mission until then.
+
+## What the draft leaves out
+
+- **Judging a built result.** A score per task, a mission whose last task rates the result and issues new tasks, and comments placed on the running thing were all discussed. They are loops after the handover, Kepala's and the completion bar's. The phase only makes sure the bar was asked for.
+- **The surface.** Where samples are shown and inputs given, an editor page, Discord, an application of its own, a voice, is a second matter. The designer sees most of the discussed tool's value in its interface; the owner wants the framework first. The draft follows the owner and holds one requirement on any surface: it shows a picture and takes a reaction to it.
+
+## Where the idea ends
+
+The draft's own line, kept brief and general as the owner asked. The idea holds what the phase is for, what an author gives and when the author is done, which skills there are and what each is for, what an idea is kept in, and what passes at the handover. How each of those is built is the mission's: where an idea's directory stands and what names it, how a skill is told which idea it works on, which step or tool writes, marks, or removes what, what a run does with nobody attending, and the wording of every skill. A decision on the mission's side that the owner already holds is stated through `/discuss-mission-idea` and kept here as said, as the directory and its `idea.mdx` were.
+
+## Inputs as given
+
+This section is the draft's own trial of statement 4. Each entry is the owner's words as typed, with the day and what they were given to, and the sections above hold the restatement. It starts with the first input given through a trial run of the phase; what the owner gave before it stands above only as restated.
+
+- **2026-12-14, to what tells an easy target from one that needs the loop, then listed as a decision left to the mission,** given in the invocation of a trial `/discuss-mission-idea-open-question`:
+
+  > Whether the idea document is finalized is up to the human owner. The recommendation is to have all the open questions answered. But, having open questions opened should not block the idea from being executed. So, if the target is easy enough (or if owner does not care much about details on the given target), the idea can be "just roughly drafted" and executed on straight away - which is a drop-in replacement for the "/discuss-mission-goal" skill.
+
+- **2026-12-14, to what becomes of an open input still standing at the handover, then listed as a decision left to the mission,** the first of three answers given together in one message, numbered against the questions the trial run had asked in conversation:
+
+  > The idea document "open questions" section should be updated at the mission creation step to pointing out that those questions were left unanswered, and point out to mission requirements document as a potential source of truth for them.
+
+- **2026-12-14, to whether the short flow keeps an idea document and to the document's format, both then listed as decisions left to the mission,** the second of the three:
+
+  > Each idea should always be a directory. This directory should contains at least the `idea.mdx` file. Other files are added (if needed) as the idea is developed. The "roughly drafted" means that the owner just started the mission and potentially haven't even read the idea document before promoting to the mission execution.
+
+- **2026-12-14, to a question the trial run asked and the draft never held, whether text typed after an open input's handle is an answer to record or a remark to discuss,** the third:
+
+  > It should be a one skill. It should decide based on the owner input whether to modify document or focus on asking questions/providing examples/etc.
+
+- **2026-12-14, to whether the open questions of an idea hold its deferred decisions beside its open inputs,** the first of three more answers given together, picking the third of three samples:
+
+  > Inputs only
+
+- **2026-12-14, to what the unit of answering is, a part of I2,** the second of the three:
+
+  > The owner indicated which question is the "focus" of the answer, but the SKILL should always consider how this impacts other questions (and answer/modify/removed them if the answer impacts them)
+
+- **2026-12-14, to whether this draft becomes an idea of the new form at `ideas/ideation/idea.mdx`,** the third:
+
+  > Sounds good, let's do that.
+
+- **2026-12-14, to whether an idea's prose may still say that a thing is left to the mission,** given beside a request to rephrase a question the owner had not understood:
+
+  > It is okay to draw the line where the idea ends and mission begins. Try to keep it brief and general though, it should give a shape to the idea container as well as open the document to the possibility that the owner has some thoughts on "decisions" already and will just state them through `/discuss-mission-idea` (which is a SKILl that allows general conversation about the idea).
+
+## Open questions
+
+The draft applied to itself: the idea's open questions, in the owner's word, and inputs only. These are the things only the owner holds, each with what rests on it and a few samples that do not cover the answer. No decision is listed here: what the draft leaves to the mission is said once, under Where the idea ends.
+
+- **I1. The first idea it is tried on.** Which kinds and which sample forms are built first rest on it. Samples: an art direction like the one in the conversation, where most inputs are references; a feature of this repository, of the kind this folder has held, where most are purpose and boundary; something outside software, where the owner already runs Gurita. The trial run of 2026-12-14 was by hand and on this draft, the second sample, and every input in it came as typed sentences, none needing a picture; which idea the built phase is first tried on still stands open.
+- **I2. What small means.** How far an open input is broken down, and how many samples it carries, rest on it. Samples: one tap on a sample; one dictated sentence; a minute of talk that the phase sorts afterwards. One part is given: an answer has one open question as its focus.
+- **I3. Who the author is.** The surface, the vocabulary, and whether an input can be addressed to a named person rest on it. Samples: the owner alone; the owner with a collaborator who works in no terminal; a client in a meeting.
+- **I4. A handover that went well by hand.** What a good idea document reads like rests on it. Samples: one of the drafts this folder has held, picked by the owner as the one whose mission asked the fewest questions that should not have been needed.
+- **I5. Its name.** How the phase is read inside Gurita, beside its mission phases, and beside Kepala rests on it. Samples: a part of the animal that takes things in, the eye or the suckers that taste what an arm touches, in the manner of `ideas/kepala.md`; or the plain word, Ideation. Any name is checked for collisions as that draft checks its own.
