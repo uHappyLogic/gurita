@@ -172,5 +172,9 @@ In the first release no delivery skill reads an idea's list of decisions left to
 
 This mission adds no check to `/review-mission-requirements` and leaves its gap list unchanged. How a deliverable is judged is raised only where the existing checks catch it (constraints implied but not stated, edge cases), and otherwise through the bar each task's completion derives. The gap is revisited after the first release has been used, if promoted missions show it.
 
+### Sample gathering guidance
+
+The idea skills' text states that samples are found in the project, found by research outside it, or made on the spot, that the nearest thing that already exists comes first, and that the runner finds them itself before it asks rather than asking the author for one. It names no means, no tool, and no search, and says nothing of where the means come from.
+
 ## Out of Scope
 
