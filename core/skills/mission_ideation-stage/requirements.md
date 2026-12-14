@@ -192,5 +192,9 @@ The report of a `/review-mission-idea` pass names no entry of the list of decisi
 
 Both idea skills that converse and write, `/discuss-new-mission-idea` and `/discuss-mission-idea-open-question`, open their closing report on one fixed status line of their own with no identifier, such as `Idea opened.` and `Input recorded.`, each a success row in `tests/fixed_console_lines.tsv`. Beneath it the run lists every open question it answered, modified, removed, or moved to the list of decisions, one line each in a fixed form: the question's handle, what became of it, and a plain line of why. The rule of `core/skills/README.md` allowing no line per item gains this list as one of its git-absent advisories, beside the review's still-open list.
 
+### Mission catch-all write reach
+
+A confirmed plan of `/discuss-in-mission-context` may change only the named mission's `requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`. It never changes a deliverable: a request to fix one becomes a task added to the list, or a handover to `/submit-task` or `/complete-task`, so every deliverable change still lands under a `Task-completion:` commit with its verified bar.
+
 ## Out of Scope
 
