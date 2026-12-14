@@ -112,5 +112,9 @@ Every skill given an existing idea (the review pass, `/discuss-mission-idea-open
 
 An idea skill and the promotion take only the idea's directory path, read verbatim with no normalization, exactly as `core/shared/resolve-mission.md` reads a mission's: the path matches when it ends in `/` and `<path>/idea.md` exists in the working tree. A path to the file, or a directory path missing its trailing slash, matches no idea.
 
+### Open question handle
+
+Each open question of an idea is identified by a Short Title of a few words, unique among the questions standing in `idea.md` and kept to the character rules the open-question tool applies to a mission's Short Titles. The author names a question by that title when invoking `/discuss-mission-idea-open-question`, matched case-insensitively as a mission's is. No number is given, and a title becomes free again once its question leaves the section, as in a mission.
+
 ## Out of Scope
 
