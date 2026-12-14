@@ -108,5 +108,9 @@ The idea skills and the promotion call what an idea still lacks an open question
 
 Every skill given an existing idea (the review pass, `/discuss-mission-idea-open-question`, the idea catch-all, and the promotion) takes it through one required leading flag of the idea side's own, such as `--idea <path>`. The flag is recognized by the rule `core/shared/resolve-mission.md` states for `--mission`: the first whitespace-separated token is exactly the flag, the next token is its value, and the rest is the skill's own text. The rule is stated once for ideas, and no bare-path spelling is accepted beside it.
 
+### Idea path target
+
+An idea skill and the promotion take only the idea's directory path, read verbatim with no normalization, exactly as `core/shared/resolve-mission.md` reads a mission's: the path matches when it ends in `/` and `<path>/idea.md` exists in the working tree. A path to the file, or a directory path missing its trailing slash, matches no idea.
+
 ## Out of Scope
 

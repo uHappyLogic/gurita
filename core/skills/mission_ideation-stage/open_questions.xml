@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Idea path target">
-    <question>An idea is a directory holding `idea.md`, and in four trial runs the owner named the idea to a skill by the file&apos;s path, once by a name the file no longer had, where its directory&apos;s path would have stayed valid. Does an idea skill take the idea&apos;s directory path only, the path of its `idea.md` only, or either, resolved to the directory?</question>
-    <recommendation option="Directory only, verbatim">An idea is a directory, so naming it by its directory under the one verbatim rule mission resolution already has keeps a single accepted form on both sides and a path that never goes stale with the document&apos;s name; the file-path habit of the trial runs gives way under the simplest-form priority.</recommendation>
-    <alternative id="Directory only, verbatim">
-      An idea skill and the promotion take only the idea&apos;s directory path, read verbatim with no normalization, exactly as `core/shared/resolve-mission.md` reads a mission: the path matches when it ends in `/` and `&lt;path&gt;/idea.md` exists in the working tree. A path to the file, or a directory path missing its trailing slash, matches no idea.
-      <advantage>It names the idea by what an idea is, a directory, and copies the one resolution rule the mission side already has, so a path never goes stale when the document is renamed and the two sides read their argument the same way.</advantage>
-      <drawback>It refuses the form the owner actually used: in the fourth, fifth, sixth, and eighth trial runs the idea was named by its file&apos;s path, so every such invocation stops, and what it then shows is the sibling question on an unresolved idea path to settle.</drawback>
-    </alternative>
-    <alternative id="Directory only, slash optional">
-      An idea skill and the promotion take only the idea&apos;s directory path, but accept it with or without the trailing slash, supplying the slash before checking that `&lt;path&gt;/idea.md` exists. A path to the file matches no idea.
-      <advantage>It keeps the directory as the only target, so no path goes stale with the document&apos;s name, while forgiving the slip most easily made when a directory path is typed or tab-completed.</advantage>
-      <drawback>It still refuses the file path the owner gave in four runs, and it departs from the mission side&apos;s verbatim rule, where a missing trailing slash is deliberately not supplied, so the two sides would read a path by two rules.</drawback>
-    </alternative>
-    <alternative id="File path only">
-      An idea skill and the promotion take only the path of the idea&apos;s `idea.md`, matching when that path names an existing file called `idea.md`; the idea is that file&apos;s directory. A directory path matches no idea.
-      <advantage>It accepts exactly the form the owner reached for in every recorded trial run, the path an editor or a file listing hands over most readily.</advantage>
-      <drawback>It names the idea by its document rather than by the directory an idea is, so the path goes stale if the file is ever renamed, as the sixth run&apos;s `idea.mdx` did, and it diverges from the mission side, which is named by its directory.</drawback>
-    </alternative>
-    <alternative id="Either, resolved strictly">
-      An idea skill and the promotion take either form and resolve it to the directory: a path ending in `/` whose `idea.md` exists, or a path naming an existing file called `idea.md`, whose directory is taken. Any other path, a file of another name or one that does not exist included, matches no idea.
-      <advantage>Both forms the owner and a reader would naturally give succeed, while the rule stays fixed and checkable: every accepted path names an existing `idea.md`, so a stale or mistyped path is still caught rather than guessed at.</advantage>
-      <drawback>It is a second accepted form beside the one the mission side takes, one more case every idea skill&apos;s resolution and its tests carry, and the stale file path of the sixth run still fails where its directory would have held.</drawback>
-    </alternative>
-    <alternative id="Either, file&apos;s directory taken">
-      An idea skill and the promotion take either form and resolve it to the directory: a directory path whose `idea.md` exists, or any path to a file, existing or not and whatever its name, whose own directory holds an `idea.md`, that directory being the idea.
-      <advantage>It is the most forgiving rule that stays fixed: it does by rule what the sixth and eighth runs did by judgment, taking the one `idea.md` in the named file&apos;s directory, so a path left stale by a rename still finds its idea.</advantage>
-      <drawback>A path to any file inside the directory, a mistyped one included, silently names the idea, so the skill acts on an idea the author may not have meant, and the looser rule moves further still from the mission side&apos;s verbatim match.</drawback>
-    </alternative>
-    <alternative id="No fixed resolution rule">
-      No resolution rule is written for an idea: each idea skill and the promotion read whatever path they are given with the host&apos;s own judgment, as the trial runs did, taking the idea they find there and saying which they took.
-      <advantage>It is the simplest first release, which the owner&apos;s priority favors, and it reproduces what already worked in every trial run without a shared procedure or a test of its own.</advantage>
-      <drawback>Nothing fixes which paths name an idea, so two skills or two hosts may resolve one path differently, no check can pin the behaviour, and it breaks the project&apos;s pattern of one fixed, literal resolution for every addressed document.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Open question handle">
     <question>The author names the open question an answer is given to when invoking `/discuss-mission-idea-open-question`. The draft numbers its own (I11, I12) and never reuses a number, which once sent a run to git for the last number used, while a mission&apos;s open question is named by a unique Short Title. What is an open question of an idea identified by: a number never reused, a short title, or both?</question>
     <recommendation option="Short title">It is the handle a mission&apos;s open question already has, so the author names a question one way on both sides, a title read in a report or in the promotion&apos;s mark says what the question is about, and nothing is counted, kept in step, or read from history.</recommendation>
