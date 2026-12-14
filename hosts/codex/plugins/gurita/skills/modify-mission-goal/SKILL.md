@@ -5,7 +5,7 @@ description: Revise the Goal section of the named mission's requirements.md when
 
 # modify-mission-goal
 
-Replaces the `## Goal` of the named mission's `requirements.md` with a revised goal statement and, in the same run, clears the standing picks on open questions that the revision undermines, keeping their alternatives. Everything else the change may have invalidated downstream is left as it stands, for the user and the next review pass. It is the only skill that edits the Goal of an *already-defined* mission.
+Replaces the `## Goal` of the named mission's `requirements.md` with a revised goal statement and, in the same run, clears the standing picks on open questions that the revision undermines, keeping their alternatives. Everything else the change may have invalidated downstream is left as it stands, for the user and the next review pass. It is the only skill whose function is to edit the Goal of an *already-defined* mission; beside it, only a plan the user confirmed in `/discuss-in-mission-context` revises one, on these same terms.
 
 ## Usage
 

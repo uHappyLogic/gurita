@@ -15,6 +15,10 @@ review-mission-requirements	success	Requirements reviewed.
 review-mission-requirements	no-op	Requirements unchanged — the review found nothing to reshape.
 review-mission-requirements	stop	Review stopped — the missions record could not be read.
 discuss-open-question	stop	Cannot discuss: no open question matches the title.
+discuss-in-mission-context	success	Plan carried out.
+discuss-in-mission-context	no-op	Plan carried out — no file changed.
+discuss-in-mission-context	stop	Plan stopped — a change could not be made.
+discuss-in-mission-context	stop	Plan stopped — the changes could not be committed.
 answer-open-question,answer-open-question-with-recommendation,answer-open-question-with-alternative	success	Answer recorded.
 answer-open-question	stop	Answer not recorded — the input has no ". " separator.
 answer-open-question	stop	Answer not recorded — "record the recommendation" is retired here.
