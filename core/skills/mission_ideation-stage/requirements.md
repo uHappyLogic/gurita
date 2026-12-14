@@ -104,5 +104,9 @@ The idea skills and the promotion call what an idea still lacks an open question
 
 `/discuss-new-mission-idea` always creates a new idea's directory under one fixed folder named `ideas/` at the project root, as `ideas/<name>/idea.md`, creating the folder when it is missing. The author names no location and the skill proposes none, so no placement is judged or approved at the opening, and an idea holds nothing of its mission's placement.
 
+### Idea argument form
+
+Every skill given an existing idea (the review pass, `/discuss-mission-idea-open-question`, the idea catch-all, and the promotion) takes it through one required leading flag of the idea side's own, such as `--idea <path>`. The flag is recognized by the rule `core/shared/resolve-mission.md` states for `--mission`: the first whitespace-separated token is exactly the flag, the next token is its value, and the rest is the skill's own text. The rule is stated once for ideas, and no bare-path spelling is accepted beside it.
+
 ## Out of Scope
 
