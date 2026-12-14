@@ -68,5 +68,9 @@ No idea skill of the first release writes any file but `idea.md`, so each writes
 
 A mission holds its idea's path only where the goal's own wording names it, as the idea skills wrote the goal section and the promotion copied it verbatim, the way this mission's goal names `ideas/ideation/idea.md`; the promotion writes no fixed line and no commit-body form for it, and no tool gains a query. No delivery skill gains a step: the starting state, the review, and task derivation each read the idea only when their own reading of the goal leads them to it.
 
+### Unresolved idea path
+
+An idea skill given a path that names no idea stops before any change on one fixed line of its own, such as `No idea resolved — pass an idea's path.`, listed as a row of `tests/fixed_console_lines.tsv`, and prints nothing beneath it: unlike a mission skill's stop, it lists nothing. No discovery pattern for ideas is defined anywhere, no tool gains a query, and nothing in the plugin finds an idea except by the path it is given.
+
 ## Out of Scope
 

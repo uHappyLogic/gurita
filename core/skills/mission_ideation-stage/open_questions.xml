@@ -1126,39 +1126,6 @@
       <drawback>The name marks nothing as an idea, so finding one rests on `idea.md` and on the sibling questions on placement and an unresolved idea path, and the opening skill gains a shown name and a replacement path that concern the container rather than the idea.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Unresolved idea path">
-    <question>A mission skill given a path that resolves to no mission stops on one fixed line and lists the live missions, which the missions tool finds by one pattern, `**/mission_*/requirements.md`; nothing yet finds an idea. What does an idea skill do when the path it was given names no idea: stop on a fixed line alone, or also list the ideas standing in the project, and found by which pattern?</question>
-    <alternative id="Fixed line alone">
-      An idea skill given a path that names no idea stops before any change on one fixed line of its own, listed in `tests/fixed_console_lines.tsv`, such as `No idea resolved — pass an idea&apos;s path.`, and prints nothing beneath it. No discovery pattern for ideas is defined anywhere, no tool gains a query, and nothing in the plugin finds an idea except by the path it is given.
-      <advantage>The simplest form the first release can take: no second discovery pattern beside `**/mission_*/requirements.md`, no change to `core/tools/missions.py` or its docstring&apos;s &quot;no other pattern is read&quot;, and nothing added to `CLAUDE.md` (19,998 of 20,000 bytes) or the tool nodes standing at their budgets, while ideas are few and the owner, the one author, typed the path a moment before.</advantage>
-      <drawback>Breaks the symmetry with `core/shared/resolve-mission.md`, whose stop prints the live missions so the caller can retry with one of the printed paths: a mistyped or stale path (the trial runs show a renamed `idea.mdx` already) leaves the author, a headless chain, or the VS Code extension to search the tree by hand.</drawback>
-    </alternative>
-    <alternative id="Prefix pattern listed">
-      The skill stops on its fixed line and prints beneath it every idea standing in the project, one tab-separated line each (its path with its trailing slash and its title), or its one `Error:` line, as the mission side prints `missions.py live`. Ideas are found by one pattern built like the missions&apos; own, `**/&lt;prefix&gt;*/idea.md` over the tracked paths `git ls-files` lists, defined once as a constant beside `DISCOVERY_PATTERN` in the missions tool and read by a new query of it.
-      <advantage>Mirrors mission resolution exactly, prefix and all, so a stray `idea.md` that is no idea is never listed and the discovery code the tool already has (one-star components matched over tracked paths) is reused unchanged.</advantage>
-      <drawback>Viable only if the sibling question on the idea directory&apos;s name settles on a fixed prefix; and it puts a second pattern into a tool whose docstring says no other pattern is read, under a root rule that names one discovery pattern, so the tool&apos;s contract, its node, and possibly `CLAUDE.md` must be reworded within their budgets.</drawback>
-    </alternative>
-    <alternative id="Any idea.md listed">
-      The skill stops on its fixed line and lists every idea standing, path and title, found by the pattern `**/idea.md` over tracked paths, every match inside a mission directory left out, defined once in the missions tool as a new query.
-      <advantage>Holds whatever the sibling questions settle for an idea&apos;s directory name and placement, since the one required file&apos;s name is the only thing every idea shares, and this repository&apos;s own `ideas/ideation/idea.md` is found as it stands.</advantage>
-      <drawback>Any tracked file named `idea.md` in an adopting project, written for some other purpose, is listed as an idea, and the listed paths can be acted on by the next call; the pattern is also looser than the missions&apos; prefix test, so the two discoveries no longer read alike.</drawback>
-    </alternative>
-    <alternative id="Fixed folder listed">
-      The skill stops on its fixed line and lists every idea standing, path and title, found by a pattern confined to one folder at the project root, `&lt;folder&gt;/*/idea.md` over tracked paths, defined once in the missions tool as a new query.
-      <advantage>The narrowest and cheapest search: one known folder, no false match elsewhere in the project, and the listing reads as plainly as a directory listing of that folder.</advantage>
-      <drawback>Viable only if the sibling question on where the opening skill creates an idea&apos;s directory settles on one fixed folder at the root; an idea placed anywhere else, or moved, is never listed though its path still resolves.</drawback>
-    </alternative>
-    <alternative id="Shared procedure git call">
-      The skill stops on its fixed line and lists the ideas standing, but the listing is not a tool query: a shared procedure for resolving an idea, the counterpart of `core/shared/resolve-mission.md`, holds the stop line and one literal shell call, a `git ls-files` over the chosen pattern (any of the prefix, any-`idea.md`, or fixed-folder forms above), whose output it prints verbatim as the paths found.
-      <advantage>Leaves `core/tools/missions.py`, its one-pattern contract, and the tool node untouched, while every idea skill still resolves and recovers through one shared text rather than each restating the search.</advantage>
-      <drawback>The pattern is then defined in procedure prose rather than in a tool&apos;s code, where no test pins it and no other reader (a handover check, the extension) can reuse it; a bare `git ls-files` also prints no title and cannot drop matches inside mission directories, so the list is rougher than the missions&apos; `live` lines.</drawback>
-    </alternative>
-    <alternative id="Unhanded ideas only">
-      The skill stops on its fixed line and lists, by whichever pattern is defined in a tool query, only the ideas not yet handed over, each idea&apos;s `idea.md` read for the handover mark the promotion writes and an idea carrying it left out, as resolution lists only live missions and never finished ones.
-      <advantage>The listed paths are exactly the ones an idea skill can still usefully act on, so a retry from the list never lands on an idea whose last edit was its handover.</advantage>
-      <drawback>The listing must recognise the handover mark in `idea.md`, tying discovery to the document&apos;s layout, which the sibling questions on that layout and on the skills&apos; behaviour after handover have yet to settle, and making the tool read every idea&apos;s file rather than paths alone.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea already promoted">
     <question>One idea produces exactly one mission, and the mark made at the handover is the idea&apos;s last edit. What does `/promote-mission-idea-to-delivery` do when given an idea that was already handed over: stop without creating anything, telling a handed-over idea by the mark in its `idea.md` or by a mission that names it, or create a further mission?</question>
     <alternative id="Stop on the mark">
