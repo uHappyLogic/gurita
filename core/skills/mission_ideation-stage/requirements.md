@@ -264,5 +264,9 @@ The VS Code extension changes only as far as the three names force. **New missio
 
 `/promote-mission-idea-to-delivery` asks nothing, as `/define-mission-goal` does today: given the idea's path, it creates the mission from the goal section, marks the standing open questions as left unanswered, and only its closing report names the open questions that stood.
 
+### Promotion unattended
+
+A headless run of `/promote-mission-idea-to-delivery` skips whatever it would have asked and acts as `/define-mission-goal` does today: it creates the mission from the idea's goal section as written, at the placement the run would otherwise have shown for approval, whether it proposed that placement or was given it, marks each open question still standing in `idea.md`, commits, and names in its report what stood open and where the mission was placed.
+
 ## Out of Scope
 
