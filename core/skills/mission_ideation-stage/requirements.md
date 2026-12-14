@@ -232,5 +232,9 @@ The ideation stage is told inside the existing pages, and `docs/` stays four pag
 
 `docs/design-claims.md` gains no claim for ideation. It keeps its 19 claims, its six groups, and its numbering, and an existing claim is reworded only where this mission's changes make it false (for example where a claim names the review skill, a commit-subject marker, or a renamed skill), with its metric kept. The draft's eight statements are carried to no page.
 
+### Idea directory name
+
+A new idea's directory is named `<slug>` alone, with no prefix, the slug derived by the definition tool's rules from a title the opening skill chooses. The author is not asked for a name.
+
 ## Out of Scope
 

@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Idea directory name">
-    <question>A mission&apos;s directory is named `mission_&lt;slug&gt;` by the definition tool, the slug derived from a title the defining skill chooses and the fixed prefix being what missions are found by. How is a new idea&apos;s directory named: a fixed prefix with a slug derived from a title the opening skill chooses, a bare slug with no prefix, or a name the author gives?</question>
-    <recommendation option="Bare derived slug">A slug derived by the definition tool&apos;s rules is deterministic and shell-safe, asks the author for nothing that is no input of the idea, and gives the plain form the draft itself takes at `ideas/ideation/`, with no prefix for any reader to keep.</recommendation>
-    <alternative id="Bare derived slug">
-      The directory is named `&lt;slug&gt;` alone, no prefix, the slug derived by the definition tool&apos;s rules from a title the opening skill chooses. The author is not asked for a name.
-      <advantage>It matches the form the draft proposes and this repository&apos;s draft takes, `ideas/ideation/`, and reads naturally in a path, while the derivation still makes every name deterministic and shell-safe and asks the author nothing.</advantage>
-      <drawback>The name alone does not mark the directory as an idea, so an idea is known only by holding `idea.md`, and a derived slug can collide with or read as an ordinary project folder (a slug `tests` beside `tests/`). Its viability rests on the placement axis of the sibling question on idea directory placement, and on how the sibling question on an unresolved idea path finds ideas, since no name pattern is there to match.</drawback>
-    </alternative>
-    <alternative id="Prefixed derived slug">
-      The directory is named `idea_&lt;slug&gt;`: a fixed prefix that does not open with `mission_`, then a slug derived by the same rules the definition tool applies to a mission title (ASCII-folded, lowercased, at most five words joined by hyphens), from a title the opening skill chooses from what the author gave. The author is not asked for a name.
-      <advantage>It is the mission&apos;s own naming carried over whole: one derivation the plugin already has and tests, a name that is always shell-safe and reads as an idea from its last component alone, so an idea stays told apart from a mission or any other folder standing in the same directory (as `ideas/mission_vs-code-extension-draft-revision/` once stood beside the drafts), and it costs the author nothing in the conversation.</advantage>
-      <drawback>It departs from the form this repository&apos;s own draft and every hand-made draft took (`ideas/ideation/`, `ideas/kepala.md`), and the prefix only earns its place if something reads it, which rests on the placement and discovery-pattern axes owned by the sibling questions on idea directory placement and an unresolved idea path; under one dedicated ideas folder it is redundant. The author cannot pick the name, and the name is only as good as the title the skill chose.</drawback>
-    </alternative>
-    <alternative id="Prefixed author name">
-      The author gives the name; the skill prepends the fixed `idea_` prefix to it, refusing a name that holds characters breaking the shell arguments it is copied into, as new names are refused today, and a name already standing at the path. No title is derived.
-      <advantage>The author decides what the idea is called, as every draft in `ideas/` was named by hand, while the prefix still marks the directory as an idea wherever it is placed.</advantage>
-      <drawback>The opening skill must ask the author for something that is not an input to the idea, and a run with nobody attending has no name unless the invocation text carries one, which rests on the axis of the sibling question on unattended idea writes. It needs refusal rules and their fixed stop lines of its own, and author-chosen names vary in form from idea to idea.</drawback>
-    </alternative>
-    <alternative id="Bare author name">
-      The author gives the name and the directory takes it as given, no prefix and no derivation, refused only when it holds characters breaking the shell arguments it is copied into or when something already stands at the path.
-      <advantage>It is exactly how ideas are named by hand today, `ideation` placed by the owner&apos;s word, so the author keeps full control and the plugin adds no convention the owner has not used.</advantage>
-      <drawback>It combines both costs: an ask that is not an input and that a run with nobody attending cannot answer (resting on the sibling question on unattended idea writes), and a name that marks nothing, so an idea is found only by its `idea.md` (resting on the sibling questions on placement and an unresolved idea path). Names follow no form at all.</drawback>
-    </alternative>
-    <alternative id="Prefixed proposed slug">
-      The opening skill derives a slug from the title it chooses and shows the resulting `idea_&lt;slug&gt;` name with its other closing proposal; the author may accept it or give another slug, which takes the same prefix and the same shell-safety refusal. With no reply, or nobody attending, the derived name stands.
-      <advantage>The author can name the idea without being required to, a run never stalls on a name, and the prefix still marks the directory as an idea.</advantage>
-      <drawback>It adds a name to what the opening skill shows and must handle a replaced name with its own refusals, a step in the conversation that is about the container and not the idea; it carries the prefix&apos;s dependence on the placement and discovery axes of the sibling questions on idea directory placement and an unresolved idea path.</drawback>
-    </alternative>
-    <alternative id="Bare proposed slug">
-      The opening skill derives a slug from the title it chooses and shows it as the bare directory name, no prefix; the author may accept it or give another, refused only for shell-breaking characters or a name already standing. With no reply, or nobody attending, the derived name stands.
-      <advantage>It keeps the draft&apos;s natural `ideas/ideation/` form and the author&apos;s hand on the name, while a run with nobody attending still gets a deterministic, shell-safe name.</advantage>
-      <drawback>The name marks nothing as an idea, so finding one rests on `idea.md` and on the sibling questions on placement and an unresolved idea path, and the opening skill gains a shown name and a replacement path that concern the container rather than the idea.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Prerequisite check placement">
     <question>`/define-mission-goal` checks, before any write, that the workspace root lies in a git work tree and that `python3` is 3.9 or later, each check with a fixed stop line of its own, because the definition is a project&apos;s first write. `/discuss-new-mission-idea` now writes an idea&apos;s directory before any mission exists. Where do the two checks run: in the opening skill, in `/promote-mission-idea-to-delivery`, or in both?</question>
     <recommendation option="Opening skill only">The two checks keep standing exactly where a project&apos;s first write now is, once, so an author in a project with no git work tree or an old python3 learns it before spending a conversation, and the recorded reason for the checks moves with them unchanged.</recommendation>
