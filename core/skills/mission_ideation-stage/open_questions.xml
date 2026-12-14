@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Idea directory placement">
-    <question>An idea is a directory holding `idea.md` that stands outside every mission directory, and this repository&apos;s own draft stands at `ideas/ideation/`, by the owner&apos;s word one case and not the rule. Where does `/discuss-new-mission-idea` create a new idea&apos;s directory: under one fixed folder at the project root, in the directory holding the core of the work as a mission is placed, or wherever the author names?</question>
-    <recommendation option="Fixed ideas folder">One known place needs no placement judged at the opening, when the idea is least shaped, no approval in an unattended run, and no discovery pattern, and it is the form this repository&apos;s own drafts already take; the mission&apos;s placement stays the one thing an idea does not hold.</recommendation>
-    <alternative id="Fixed ideas folder">
-      `/discuss-new-mission-idea` always creates the idea&apos;s directory under one fixed folder named `ideas/` at the project root (`ideas/&lt;name&gt;/idea.md`), creating the folder when it is missing. The author names no location and the skill proposes none.
-      <advantage>Every idea in every project stands in one known place, so an idea is found, listed, and named with no search. This repository&apos;s practice already works this way: its draft stands at `ideas/ideation/`, and fourteen earlier drafts stood in that folder. An idea is shaped before the directory holding the core of its work is known, and this placement does not need that directory.</advantage>
-      <drawback>`ideas/` is a common name. In this repository it already holds hand-written flat drafts (`benchmark.md`, `kepala.md`) under a node whose rule says nothing in the plugin writes there, so that rule and its Purpose would have to change. In another project the folder may already hold something else. The folder also stands apart from the work, unlike a mission, which is placed beside it.</drawback>
-    </alternative>
-    <alternative id="Plugin-named fixed folder">
-      `/discuss-new-mission-idea` always creates the idea&apos;s directory under one fixed root folder whose name belongs to the plugin and that no project is likely to use already, for example a `gurita_ideas/` or a hidden `.gurita/ideas/`. This repository&apos;s hand-written drafts stay in `ideas/` apart from it.
-      <advantage>It keeps the single known place of a fixed folder without colliding with a folder a project already has. Hand-written drafts and the plugin&apos;s ideas are never mixed, so the `ideas/` node&apos;s rule that nothing in the plugin writes there stays true.</advantage>
-      <drawback>It is a new top-level name in every project, and here it is a new tracked top-level folder that needs a node of its own under the knowledge-tree coverage rule while `CLAUDE.md` stands at 19,998 of 20,000 bytes. A hidden folder is also easy to miss when browsing. The draft that is the model for an idea would stand somewhere other than where future ideas go.</drawback>
-    </alternative>
-    <alternative id="Directly at the project root">
-      `/discuss-new-mission-idea` always creates the idea&apos;s directory directly at the project root, with no containing folder, the same way a root-scoped mission stands at `mission_&lt;slug&gt;/`.
-      <advantage>No folder is created or reserved, so it collides with nothing a project already has. An idea that is not yet placed sits where a project-wide mission sits, and it is found the same way a mission is, by its directory&apos;s name.</advantage>
-      <drawback>Each idea adds a top-level entry to the project root, and here each one is a tracked top-level folder that the knowledge-tree coverage rule would have to exempt, as it exempts `mission_*/`. It works only if the idea directory carries a name that sets it apart from the project&apos;s own folders, which is a condition on the sibling question of how an idea&apos;s directory is named.</drawback>
-    </alternative>
-    <alternative id="Core-of-work directory">
-      `/discuss-new-mission-idea` proposes the existing directory that holds the core of the idea&apos;s work, the same way `/discuss-mission-goal` proposes a mission&apos;s placement today. The idea&apos;s directory is created there once the author approves, and the project root is used when the work is project-wide.
-      <advantage>The idea stands beside the work it shapes and beside the mission it becomes, with the same placement rule that missions already follow, so a reader working in a folder finds both its ideas and its missions there. The placement proposal that the dissolved skill made is kept, not dropped.</advantage>
-      <drawback>The placement has to be judged at the opening, when the idea is least shaped and its scope may still change, and an idea that later turns out to belong elsewhere stays where it was put. Ideas are scattered across the tree and can be found only by a discovery pattern, which depends on the sibling questions on idea directory naming and on unresolved idea paths. It also overlaps the sibling question of which step proposes the mission&apos;s placement at promotion.</drawback>
-    </alternative>
-    <alternative id="Author-named location">
-      `/discuss-new-mission-idea` creates the idea&apos;s directory wherever the author names it, either from the invocation or by asking. The skill neither imposes a convention nor proposes a location of its own.
-      <advantage>It imposes nothing on a project, so each author keeps the convention their project already has, which fits the owner&apos;s word that this repository&apos;s `ideas/ideation/` is one case and not the rule.</advantage>
-      <drawback>With no convention, ideas can be found only through a discovery pattern that relies entirely on the directory&apos;s name, which is a condition on the sibling questions on idea directory naming and on unresolved idea paths. Every opening needs a location the author must supply, and a headless run with only a goal&apos;s text has none unless the invocation carries it.</drawback>
-    </alternative>
-    <alternative id="Fixed folder with override">
-      `/discuss-new-mission-idea` creates the idea&apos;s directory under one fixed root folder by default, and the author may name another location in its place.
-      <advantage>A project that accepts the default gets one known place with no question asked, which also works for a headless run, while an author whose project keeps its drafts elsewhere is not forced into the convention.</advantage>
-      <drawback>There are two forms of placement, and every reader handles both: listing the ideas cannot just read the default folder and still needs a pattern that also finds the overridden ones. The root rule in `CLAUDE.md` cuts exactly this kind of second form. It also inherits the fixed folder&apos;s choice of name and the collision with this repository&apos;s `ideas/` drafts.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea argument form">
     <question>Every skill working in a mission is given it through one required leading flag, `--mission &lt;path&gt;`, while the draft writes the promotion with a bare path, `/promote-mission-idea-to-delivery &lt;path to mission idea&gt;`. By which argument form are the idea skills and the promotion given their idea: a required leading flag of their own, or a bare leading path?</question>
     <recommendation option="Own leading flag">Every Gurita invocation keeps the one leading-flag shape its usage fences, chains, and recipes already spell, the flag says what kind of thing the path names, so a path handed to the wrong side&apos;s skill stops on the first-token test, and a further flag such as a scope sits beside it with no positional ambiguity.</recommendation>
@@ -1005,7 +971,6 @@
   </open-question>
   <open-question id="Idea directory name">
     <question>A mission&apos;s directory is named `mission_&lt;slug&gt;` by the definition tool, the slug derived from a title the defining skill chooses and the fixed prefix being what missions are found by. How is a new idea&apos;s directory named: a fixed prefix with a slug derived from a title the opening skill chooses, a bare slug with no prefix, or a name the author gives?</question>
-    <depends-on question="Idea directory placement" option="Fixed ideas folder"/>
     <recommendation option="Bare derived slug">A slug derived by the definition tool&apos;s rules is deterministic and shell-safe, asks the author for nothing that is no input of the idea, and gives the plain form the draft itself takes at `ideas/ideation/`, with no prefix for any reader to keep.</recommendation>
     <alternative id="Bare derived slug">
       The directory is named `&lt;slug&gt;` alone, no prefix, the slug derived by the definition tool&apos;s rules from a title the opening skill chooses. The author is not asked for a name.
@@ -1122,7 +1087,6 @@
   <open-question id="Unattended idea writes">
     <question>The conversation skills end a headless run once their proposal is printed, nothing invoked, and they write no file, while `/discuss-new-mission-idea` and `/discuss-mission-idea-open-question` both converse and write `idea.md`. When one of them runs headless, with nobody to answer, does it write what its invocation text alone gives (a new idea from the text, an input stated outright) and ask nothing, or write nothing and end on what it would have asked?</question>
     <depends-on question="Mission without an idea" option="Every mission from an idea"/>
-    <depends-on question="Idea directory placement" option="Fixed ideas folder"/>
     <depends-on question="Open question authors" option="Review pass alone"/>
     <recommendation option="Both write from text">One rule serves both skills that converse and write: with nobody to answer, each writes what its invocation text alone gives and asks nothing, so a headless chain can still reach a mission through an idea, and an input stated outright is recorded in one command line, as an answer is on the mission side.</recommendation>
     <alternative id="Both write from text">

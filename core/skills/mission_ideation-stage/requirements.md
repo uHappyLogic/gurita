@@ -100,5 +100,9 @@ The four idea skills ship exactly as the goal lists them: `/discuss-new-mission-
 
 The idea skills and the promotion call what an idea still lacks an open question, in their own instruction text and in everything they show the author: their messages, their closing reports, and the section of `idea.md`. Where one text names both kinds, as the promotion and the catch-alls do, it says whose: an idea's open question or a mission's open question. The draft's term open input stays only in the draft and in the explanation of the distinction between inputs and decisions, never as the name of the thing, and that an idea's open question asks for an input only is stated in prose.
 
+### Idea directory placement
+
+`/discuss-new-mission-idea` always creates a new idea's directory under one fixed folder named `ideas/` at the project root, as `ideas/<name>/idea.md`, creating the folder when it is missing. The author names no location and the skill proposes none, so no placement is judged or approved at the opening, and an idea holds nothing of its mission's placement.
+
 ## Out of Scope
 
