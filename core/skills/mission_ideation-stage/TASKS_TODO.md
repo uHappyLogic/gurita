@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Rename The Mission Catch-All And Generalize Handover
-
-Rename `/ask-in-mission-context` to `/discuss-in-mission-context`, leaving no alias, and replace its list of four routes with one rule: where the user's intent matches the function of any skill that takes a mission, it shows that skill with its arguments as that skill's own usage reads, asks the one approval through `WRAP_UP_QUESTION` with the two fixed choices, and invokes through `WRAP_UP_INVOCATION` only on approval, no handover opening a new idea. The rules of `core/skills/README.md` and `core/shared/README.md` naming the skill follow in the same change, each node kept within its 12,000 bytes. Verified by a hand run whose question ends in an approved handover, a headless run ending once the proposal is printed, and the drift gate, the knowledge-tree test, and both pytest runs passing.
-
----
-
 ## Mission Catch-All Carries Out A Confirmed Plan
 
 Relax `/discuss-in-mission-context` with a plan branch: where no skill of its side matches and the user wants something modified, it says in a short plan how the query will be handled, asks whether that is fine, and on confirmation changes only the named mission's `requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`, the two tool-written files only through calls their tools already offer and `requirements.md` only in the sections an existing skill edits and on that skill's terms, so a deliverable fix becomes a task or a handover and anything else is handed over or declined in the plan. Each confirmed plan is one commit of exactly the paths the plan listed, under one fixed marker of the skill's own followed by the mission's resolved path, with a body of a few lines saying what changed and why, and a headless run ends once the plan is printed, nothing modified or committed. Verified by hand runs in a scratch mission (a confirmed plan landing as that one commit, a requested deliverable fix leaving every deliverable unchanged, a headless run changing nothing), the skill's fixed lines standing as rows of `tests/fixed_console_lines.tsv`, and the drift gate, the knowledge-tree test, and both pytest runs passing.

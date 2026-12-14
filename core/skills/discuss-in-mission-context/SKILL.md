@@ -1,20 +1,20 @@
 ---
-name: ask-in-mission-context
+name: discuss-in-mission-context
 description: Answer an informational question about the named mission from its goal, decisions, task lists, and live deliverables, without editing anything.
 ---
 
-# ask-in-mission-context
+# discuss-in-mission-context
 
 Answers an informational question about the named mission, grounded in the real project state: the mission's goal and recorded decisions, the tasks done and still pending, the actual deliverables those tasks produced, and, when a question reaches into past work, the project's record of its missions. The deliverable is **a clear answer** — not a decision, a new task, or an edited document. This skill reads; it never writes — it never creates or edits any file, not `requirements.md`, not `open_questions.xml`, not the task lists, nothing.
 
 Use it to look back ("how did the onboarding section end up covering setup?", "where did we put the troubleshooting steps?"), to take stock ("what's left in this mission, and why is it ordered that way?", "what has this mission changed so far?"), or to pull up relevant context on demand before deciding what to do next.
 
-When the answer surfaces a concrete next step, this skill shows the step it proposes, the Gurita skill and the arguments it would be given, asks for approval, and on approval invokes that skill itself in the same session (step 4) — the work is then that skill's, and this skill itself still edits no file.
+When what the user intends is the function of another Gurita skill that takes a mission, this skill shows the step it proposes, that skill and the arguments it would be given, asks for approval, and on approval invokes that skill itself in the same session (step 4) — the work is then that skill's, and this skill itself still edits no file.
 
 ## Usage
 
 ```
-/ask-in-mission-context --mission <path> <question>
+/discuss-in-mission-context --mission <path> <question>
 ```
 
 - `--mission <path>`: required and leading; names the mission by its repo-relative path, exactly as the definition tool printed it, trailing slash included, e.g. `mission_user-guide/`.
@@ -22,9 +22,9 @@ When the answer surfaces a concrete next step, this skill shows the step it prop
 
 **Examples:**
 ```
-/ask-in-mission-context --mission mission_user-guide/ how did we end up handling the case where two missions are active at once?
-/ask-in-mission-context --mission mission_user-guide/ what's left in this mission and what's blocking it?
-/ask-in-mission-context --mission mission_user-guide/ what changed in the rename task — which files did it touch?
+/discuss-in-mission-context --mission mission_user-guide/ how did we end up handling the case where two missions are active at once?
+/discuss-in-mission-context --mission mission_user-guide/ what's left in this mission and what's blocking it?
+/discuss-in-mission-context --mission mission_user-guide/ what changed in the rename task — which files did it touch?
 ```
 
 ## Workflow
@@ -77,21 +77,19 @@ Open with the answer, not a recap of the question or a tour of what you read. Be
 
 Keep it tight. A thorough first answer is fine when the question is broad; follow-ups should be short. Continue the conversation as the user probes, re-grounding in the files each time rather than repeating your first reply.
 
-### 4. Propose a next step when one surfaces, ask for approval, and invoke it
+### 4. Hand over where the user's intent matches a skill, ask for approval, and invoke it
 
-Answering often reveals a next step. When it does, show the step you propose: what it is, then the skill and the arguments it would be given, written as that skill's usage reads, `<path>` the mission path this run was given, exactly as step 0 resolved it. The proposal is an offer, not the goal, and **this skill does none of that skill's work itself**:
+A conversation here often comes to something another skill does: the user asks for it outright, in the question itself or a follow-up, or the answer brings it out. Where the user's intent matches the function of another Gurita skill that takes a mission, show the step you propose: what it is, then that skill and the arguments it would be given. The proposal is an offer, not the goal, and **this skill does none of that skill's work itself**:
 
 **Proposed next step:**
-> <one or two sentences naming the step and what in the answer points at it.>
+> <one or two sentences naming the step and what in the conversation points at it.>
 >
 > `/<skill> <arguments>`
 
-The step decides the skill and its arguments:
+That one rule decides the skill and its arguments, and this skill holds no list of routes beside it:
 
-- The question is really an undecided design trade-off to deliberate and record → `/discuss-open-question --mission <path> <Short Title>`, `<Short Title>` the `id` of the `<open-question>` block in `<MISSION_DIR>/open_questions.xml` that holds it.
-- The answer exposes a bug, gap, or "we should also…" worth tracking → `/submit-task --mission <path> <issue description>` if it's already clear, `/discuss-new-task --mission <path> <issue description>` if it needs shaping first, `<issue description>` the issue as the answer brought it out.
-- The user wants to reshape what the mission is even aiming at → `/discuss-mission-goal <overall_goal_description>`, `<overall_goal_description>` the aim as the user put it.
-- The user decides to actually do a pending task → `/complete-task --mission <path> <task name>`, `<task name>` that task's `##` heading in `<MISSION_DIR>/TASKS_TODO.md`.
+- **The skill** is the one whose function is what the user intends, among the plugin's skills that take a mission. The plugin's skills are the directories of `skills/` under the plugin's root, `{{PLUGIN_ROOT}}`, each holding a `SKILL.md` whose frontmatter `description` and opening lines state its function and whose usage fence, under its `## Usage` or `## Invocation` heading, states its arguments. A skill takes a mission when that fence is given an existing mission's path. Any such skill can be proposed, whatever part of the mission's work it does, except this one. A skill given no mission is never proposed, so no proposal opens a new idea or a new mission: an intent to reshape what this mission aims at is matched, like any other, among the skills that take this mission. Where the intent spans more than one skill, propose the one that comes first in what the user wants done.
+- **The arguments** are written as that skill's own usage reads. Read the proposed skill's `SKILL.md` before showing the proposal and write the invocation from its usage fence as it stands there, never from memory: `<path>` is the mission path this run was given, exactly as step 0 resolved it, and every other argument is filled as that usage states it, from what the user said, kept as the user put it, and from what the answer brought out.
 
 Right after the proposal, ask one question for its approval, offering two choices in this order: first the approval, labelled like `Approve and invoke it`, then the decline, `Stop here, invoke nothing`. A change to the step, the skill, or its arguments comes as free text, never as a third choice. {{WRAP_UP_QUESTION}}
 
@@ -99,6 +97,6 @@ Right after the proposal, ask one question for its approval, offering two choice
 - **Decline** — end the conversation there, invoking nothing and writing nothing.
 - **A change** — apply it to the step, the skill, or its arguments, then show the proposal again and ask the same question again.
 
-If no clear next step emerged, don't manufacture one: show no proposal, ask no question, and invoke nothing. Plenty of questions just want an answer.
+If the user's intent matches no such skill, don't manufacture a match: show no proposal, ask no question, and invoke nothing. Plenty of questions just want an answer.
 
 A headless run, with no one to answer, ends once the proposal is printed: nothing is invoked, and no line is added after it.
