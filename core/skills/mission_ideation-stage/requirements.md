@@ -220,5 +220,9 @@ The `## Mission Workflow` section stays about missions: `core/shared/workflow-gu
 
 The mission edits none of the dated or draft texts naming the old skills. The `CHANGELOG.md` entries for 2.1.0 and 2.2.0 stay verbatim, each host's dated hands-on block in `settings.toml` keeps the skills it was run on (the 2026-11-29 in-session invocation check started on `/gurita:ask-in-mission-context` and invoked `gurita:discuss-mission-goal`), `ideas/benchmark.md` keeps its `/gurita:define-mission-goal --at . <text of PROJECT.md>` harness lines, its prose, and its model table row, and `ideas/kepala.md` keeps its `define-mission-goal --at SCOPE GOAL` state transition. Each text changes only when its own later work touches it: a host re-check rewrites its block, a mission on a draft revises that draft, and the changelog is never rewritten.
 
+### Checks for idea skills
+
+The mission adds no automated check of the idea skills beyond what the rules already require: the new skills' fixed lines as rows of `tests/fixed_console_lines.tsv`, tests for any new tool, the drift gate, and `tests/test_knowledge_tree.py`. What each idea skill does in a conversation is verified by hand runs, a task's verified bar recording the run it made. The host suite's four modules and its trigger set stay as they are.
+
 ## Out of Scope
 
