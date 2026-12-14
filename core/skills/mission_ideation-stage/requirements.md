@@ -96,5 +96,9 @@ Only the owner's answers and the recorded decisions bind outright. Each proposal
 
 The four idea skills ship exactly as the goal lists them: `/discuss-new-mission-idea`, `/review-mission-idea`, `/discuss-in-mission-idea-context`, and `/discuss-mission-idea-open-question`. The mission side's catch-all is `/discuss-in-mission-context`, as the goal renames it, and nothing beyond the existing mission resolution guards against invoking one catch-all for the other: no rename and no redirect is added.
 
+### Idea vocabulary in skills
+
+The idea skills and the promotion call what an idea still lacks an open question, in their own instruction text and in everything they show the author: their messages, their closing reports, and the section of `idea.md`. Where one text names both kinds, as the promotion and the catch-alls do, it says whose: an idea's open question or a mission's open question. The draft's term open input stays only in the draft and in the explanation of the distinction between inputs and decisions, never as the name of the thing, and that an idea's open question asks for an input only is stated in prose.
+
 ## Out of Scope
 
