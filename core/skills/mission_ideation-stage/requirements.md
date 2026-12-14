@@ -228,5 +228,9 @@ The mission adds no automated check of the idea skills beyond what the rules alr
 
 The ideation stage is told inside the existing pages, and `docs/` stays four pages. `docs/workflow.md` gains it as a stage before the six phases, with its own section and diagram ending on the promotion and leading into the `D1` state node, in the place of what Initializing a mission says of `/discuss-mission-goal` and `/define-mission-goal`. Each idea skill and the promotion get an entry in `docs/skill-reference.md` in pipeline order, ahead of the delivery skills.
 
+### Ideation design claims
+
+`docs/design-claims.md` gains no claim for ideation. It keeps its 19 claims, its six groups, and its numbering, and an existing claim is reworded only where this mission's changes make it false (for example where a claim names the review skill, a commit-subject marker, or a renamed skill), with its metric kept. The draft's eight statements are carried to no page.
+
 ## Out of Scope
 
