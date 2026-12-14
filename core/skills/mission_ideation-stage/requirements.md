@@ -188,5 +188,9 @@ A `/review-mission-idea` pass ends on its report the way `/review-mission-requir
 
 The report of a `/review-mission-idea` pass names no entry of the list of decisions left to delivery: what the pass added to or changed in that list is recorded only in `idea.md` and in the pass's committed diff, as `/review-mission-requirements` names nothing it reshaped beyond its still-open list.
 
+### Idea skill closing report
+
+Both idea skills that converse and write, `/discuss-new-mission-idea` and `/discuss-mission-idea-open-question`, open their closing report on one fixed status line of their own with no identifier, such as `Idea opened.` and `Input recorded.`, each a success row in `tests/fixed_console_lines.tsv`. Beneath it the run lists every open question it answered, modified, removed, or moved to the list of decisions, one line each in a fixed form: the question's handle, what became of it, and a plain line of why. The rule of `core/skills/README.md` allowing no line per item gains this list as one of its git-absent advisories, beside the review's still-open list.
+
 ## Out of Scope
 
