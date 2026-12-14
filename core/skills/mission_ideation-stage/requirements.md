@@ -116,5 +116,9 @@ An idea skill and the promotion take only the idea's directory path, read verbat
 
 Each open question of an idea is identified by a Short Title of a few words, unique among the questions standing in `idea.md` and kept to the character rules the open-question tool applies to a mission's Short Titles. The author names a question by that title when invoking `/discuss-mission-idea-open-question`, matched case-insensitively as a mission's is. No number is given, and a title becomes free again once its question leaves the section, as in a mission.
 
+### Idea document layout
+
+Exactly three parts of `idea.md` stand under fixed headings: the goal, the open questions, and the list of decisions left to delivery with its line on where the idea ends. Each fixed heading appears at most once, and the three sections stand in any position in the document. Every other section is free prose under headings the skills or the author choose, so no order is stated, kept, or checked.
+
 ## Out of Scope
 
