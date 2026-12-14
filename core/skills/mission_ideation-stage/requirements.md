@@ -72,5 +72,9 @@ A mission holds its idea's path only where the goal's own wording names it, as t
 
 An idea skill given a path that names no idea stops before any change on one fixed line of its own, such as `No idea resolved — pass an idea's path.`, listed as a row of `tests/fixed_console_lines.tsv`, and prints nothing beneath it: unlike a mission skill's stop, it lists nothing. No discovery pattern for ideas is defined anywhere, no tool gains a query, and nothing in the plugin finds an idea except by the path it is given.
 
+### Idea already promoted
+
+Before any write, `/promote-mission-idea-to-delivery` reads its idea's `idea.md` for the handover mark, the line the promotion itself writes at the head of the open questions section naming the mission it created. Where the mark stands, the promotion stops on a fixed stop line of its own, listed as a row of `tests/fixed_console_lines.tsv`, and creates and edits nothing, so one idea yields one mission and the mark stays the idea's last edit. It searches no mission, live or finished, to tell a handed-over idea.
+
 ## Out of Scope
 
