@@ -100,5 +100,9 @@ For `/discuss-in-mission-idea-context` a new fact is any input about the idea th
 
 A direct update of `/discuss-in-mission-idea-context` carries out the whole check a plan does, in the same run and the same commit, with no approval: every open question standing is checked against the document as the new fact leaves it. One the fact gives the input for leaves the section, one whose ground shifts has its text brought in line with its Short Title and samples kept, one nothing rests on any longer leaves, and one that is now a decision moves to the list of decisions. A question is changed only with evidence, and in doubt it stays as it is.
 
+### A commit that did not land is still reported
+
+Not mentioning the commit covers only a commit that lands. Both lines of `/discuss-in-mission-idea-context` stay word for word: a failed commit stops the run on `Idea change not committed — the commit tool failed.` with the tool's `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea's document held no uncommitted change.`
+
 ## Out of Scope
 
