@@ -749,6 +749,31 @@
   </open-question>
   <open-question id="Idea window opening itself">
     <question>In the VS Code extension the window of a mission that a **New mission** or **Define mission** run defines opens by itself, on the first re-read that lists the new mission while the run&apos;s terminal is still open. When a run started from the side bar opens a new idea, does that idea&apos;s window open by itself the same way, or only on a click on the idea&apos;s row?</question>
+    <alternative id="Open at once, taking focus">
+      The idea&apos;s window opens by itself exactly as a mission&apos;s does: once, on the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open. It becomes the active editor and takes the keyboard focus, as a click on the row would make it. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
+      <advantage>One rule covers both kinds of run: what a side-bar run creates shows itself at once, with no row to look for, and the once-only mechanism that notes what stood at the run&apos;s start already exists for missions and can be followed as it is.</advantage>
+      <drawback>The moment differs from a mission&apos;s. `/discuss-new-mission-idea` commits `idea.md` before it asks anything, so the window arrives just as the first questions appear in the terminal and takes the focus from the reply the user is about to type or is typing.</drawback>
+    </alternative>
+    <alternative id="Open at once, focus kept">
+      The idea&apos;s window opens by itself once, on the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open, but it opens without taking the keyboard focus, so the cursor stays in the terminal where the conversation runs. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
+      <advantage>The user sees the idea as written from their description beside the conversation that shapes it, and later sees it redrawn with what the conversation settled, without the conversation being interrupted.</advantage>
+      <drawback>The window still covers whatever editor tab was in front, at a moment when it has little to act on: the opening skill writes no open question, so those appear only after a review pass. It also departs from the mission window&apos;s opening, which takes the focus, so the two behave differently. How much the early view is worth depends on whether the idea window shows the document&apos;s goal and prose.</drawback>
+    </alternative>
+    <alternative id="Open when the run ends">
+      The run notes the ideas standing when it starts, and the window of the idea it opened comes up by itself once, when the run&apos;s terminal closes and the conversation is over, not when the idea is first listed. Until then the idea has its row, and a click on the row opens the window early, after which the end of the run opens nothing more. An idea made any other way gets its row alone.
+      <advantage>The window arrives when the user is free to act on it and the document holds what the conversation settled, so it leads straight to the next step on the idea and never competes with the terminal for the focus.</advantage>
+      <drawback>It needs a trigger of its own, since the existing one opens on a re-read and drops a run once its terminal has closed, and the moment is imprecise: a terminal left open holds the window back indefinitely, and one closed much later brings up a window the user no longer expects.</drawback>
+    </alternative>
+    <alternative id="Notification with an open button">
+      No window opens by itself. On the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open, a VS Code notification names the new idea and carries one button that opens its window, as a run-end notification carries one for a mission. The idea&apos;s row opens the window too.
+      <advantage>The user learns at once that the idea exists and reaches its window in one click, while the editor area and the keyboard focus stay as they were.</advantage>
+      <drawback>It adds an interruption to a conversation whose own report already says `Idea opened.` with the path beneath, and the notification may be gone from view by the time the conversation ends and the window is wanted.</drawback>
+    </alternative>
+    <alternative id="Only on a click">
+      An idea&apos;s window never opens by itself, whatever run created it, and nothing announces it beyond the new row that the next re-read adds to the side bar. A click on that row opens the window.
+      <advantage>Nothing disturbs the opening conversation or the editor area, the user decides when the window is worth opening, and the extension needs no tracking of which run created which idea.</advantage>
+      <drawback>After the conversation the user has to find the new row, under a title the skill chose rather than one they typed, and the side bar then treats an idea&apos;s creation differently from a mission&apos;s, whose window comes up unasked.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Mission window after promotion">
     <question>In the VS Code extension the window of a mission that a **Define mission** run defines opens by itself on the first re-read listing it, a behaviour tied to the two side-bar rows that start a mission. When a promotion is started from an idea&apos;s row or window instead, does the new mission&apos;s window open by itself the same way, or only on a click on the mission&apos;s row?</question>
