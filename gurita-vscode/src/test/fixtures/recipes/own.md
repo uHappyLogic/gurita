@@ -23,7 +23,7 @@ codex exec '$gurita:complete-task --mission <path> <Task Title>';
 ### My second own recipe
 Stage: deploy
 ```
-echo <unknown one> <unknown one> <scope>
+echo <unknown one> <unknown one> <question>
 ```
 
 ### Chain

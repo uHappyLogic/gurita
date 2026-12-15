@@ -19,7 +19,6 @@ test('each session variable is GURITA_ and the placeholder upper-cased, spaces t
     'GURITA_ALTERNATIVE_ID',
     'GURITA_IDEA_DESCRIPTION',
     'GURITA_IDEA_PATH',
-    'GURITA_SCOPE',
     'GURITA_ANSWER_TEXT',
     'GURITA_ISSUE_DESCRIPTION',
     'GURITA_QUESTION',
@@ -150,6 +149,6 @@ test('writing values into a text replaces each known placeholder given a value b
     '/gurita:answer-open-question-with-alternative --mission pkg/mission_alpha/ Pane Layout. keep',
   );
   assert.strictEqual(writeValues('<question>', { question: '"$HOME" <path>', path: 'x/' }), '"$HOME" <path>', 'a value is not filled again');
-  assert.strictEqual(writeValues('<path> <scope> <unknown>', { path: 'x/' }), 'x/ <scope> <unknown>', 'a placeholder given no value, and an unknown one, stay as written');
+  assert.strictEqual(writeValues('<path> <question> <unknown>', { path: 'x/' }), 'x/ <question> <unknown>', 'a placeholder given no value, and an unknown one, stay as written');
   assert.strictEqual(writeValues('<path>', { path: '' }), '');
 });

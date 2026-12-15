@@ -1,6 +1,6 @@
 # Gurita CLI usage snippets
 
-`<path>` is the mission's repo-relative path exactly as `/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>` printed it, trailing slash included (e.g. `mission_user-guide/`, or `packages/api/mission_rate-limits/`).
+`<path>` is the mission's repo-relative path exactly as `/gurita:promote-mission-idea-to-delivery --idea <idea path>` printed it, trailing slash included (e.g. `mission_user-guide/`, or `packages/api/mission_rate-limits/`).
 
 `<idea path>` is the repo-relative path of an idea's directory, the one holding its `idea.md`, trailing slash included (e.g. `ideas/getting-started-guide/`): exactly as `/gurita:discuss-new-mission-idea <idea description>` printed it, or the directory of an idea written by hand, its `idea.md` holding the goal under `## Goal`. Every mission starts from an idea, so one of the two exists before the promotion line runs on it.
 
@@ -121,7 +121,7 @@ claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short
 
 ### promote-mission-idea-to-delivery
 ```
-claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --dangerously-skip-permissions --model "sonnet" --effort medium;
+claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --dangerously-skip-permissions --model "sonnet" --effort medium;
 ```
 
 ## Manual use

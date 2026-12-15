@@ -347,7 +347,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-settings-home-'));
 process.env.HOME = home;
 fs.mkdirSync(path.join(home, '.gurita'));
 /** The line of the own variant `quick` that `promote-mission-idea-to-delivery` gains from the own recipe file. */
-const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "gemini-4-argon" --effort low;';
+const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "gemini-4-argon" --effort low;';
 fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), '### promote-mission-idea-to-delivery\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n');
 
 /** A stand-in for the packaged check script, printing every harness found at the packaged version and logging each run. */

@@ -2857,8 +2857,8 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
 
 /**
  * Runs the side-bar view's mission-starting row `button` on the variant it last drew: for New mission
- * the idea, typed into the input panel, for Define mission the path of an idea and then the scope,
- * each typed into an input box, and for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
+ * the idea, typed into the input panel, for Define mission the path of an idea, typed into an
+ * input box, and for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed or a box dismissed with
  * Escape starts nothing. A New mission or Define mission run started in a terminal while a
  * successful live read stands notes the missions that read lists, and every full re-read the session

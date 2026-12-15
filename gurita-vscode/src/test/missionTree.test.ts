@@ -438,7 +438,7 @@ function checkRuns(): number {
 }
 
 /** The line of the own variant `quick` that `promote-mission-idea-to-delivery` gains from the own recipe file. */
-const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "gemini-4-argon" --effort low;';
+const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "gemini-4-argon" --effort low;';
 fs.mkdirSync(path.join(process.env.HOME, '.gurita'));
 fs.writeFileSync(
   path.join(process.env.HOME, '.gurita', 'recipes.md'),
@@ -712,24 +712,23 @@ test("the two mission-starting rows are described by the remembered variant's mo
   assert.notStrictEqual(item('Alpha mission').contextValue, missionTree.STARTING_ROW_CONTEXT, 'a mission row offers no variant action');
 });
 
-test("a click on Define mission asks for an idea's path and then the scope and runs the variant its row shows, for no mission", async () => {
+test("a click on Define mission asks for an idea's path alone, no scope, and runs the variant its row shows, for no mission", async () => {
   item('Define mission');
   const before = terminals.length;
   const panelsBefore = webviewPanels.length;
   inputPrompts.length = 0;
-  inputAnswers.push('ideas/alpha/', 'pkg');
+  inputAnswers.push('ideas/alpha/');
   await commands.get('gurita.defineMission')?.();
-  assert.strictEqual(inputPrompts.length, 2, 'the idea is asked for and then the scope');
+  assert.strictEqual(inputPrompts.length, 1, 'the idea is asked for and nothing else, no scope');
   assert.match(inputPrompts[0], /idea\.md/);
-  assert.match(inputPrompts[1], /scope/);
-  assert.strictEqual(webviewPanels.length, panelsBefore, 'both are asked for in input boxes, no input panel opened');
+  assert.strictEqual(webviewPanels.length, panelsBefore, 'it is asked for in an input box, no input panel opened');
   assert.strictEqual(terminals.length, before + 1, 'one run starts');
   const run = terminals[terminals.length - 1];
   assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery', 'the run belongs to no mission');
   assert.strictEqual(run.options.cwd, root, 'the run starts at the project root');
   assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('claude -p "/gurita:promote-mission-idea-to-delivery') && arg.includes('"sonnet"')), String(run.options.shellArgs));
   assert.strictEqual(run.options.env?.GURITA_IDEA_PATH, 'ideas/alpha/');
-  assert.strictEqual(run.options.env?.GURITA_SCOPE, 'pkg');
+  assert.strictEqual(run.options.env?.GURITA_SCOPE, undefined, 'no scope is passed');
   closeTerminal?.(run);
 
   const again = terminals.length;

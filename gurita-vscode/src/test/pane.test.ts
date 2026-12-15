@@ -2032,7 +2032,7 @@ const BUTTON_LINES: Record<string, string> = {
   answerQuestion: 'claude -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --model "fable" --effort high;',
   answerWithAlternative: 'claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --model "fable" --effort medium;',
   discussGoal: 'claude "/gurita:discuss-new-mission-idea <idea description>" --model "fable" --effort xhigh; # interactive',
-  defineMission: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "sonnet" --effort medium;',
+  defineMission: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "sonnet" --effort medium;',
   discussTask: 'claude "/gurita:discuss-new-task --mission <path> <issue description>" --model "opus" --effort xhigh; # interactive',
   askMission: 'claude "/gurita:discuss-in-mission-context --mission <path> <question>" --model "fable" --effort high; # interactive',
 };
@@ -2065,7 +2065,7 @@ claude -p "/gurita:recommend-all-open-questions --mission <path>" --model "opus"
 
 ### promote-mission-idea-to-delivery
 \`\`\`
-echo <idea path> <scope>
+echo <idea path>
 \`\`\`
 
 ### discuss-new-task
@@ -5221,7 +5221,7 @@ test("a variant of the person's own joining Derive and complete tasks by its hea
   }
 });
 
-test('the answer text, the goal, and the issue description are asked for in one input panel, an editor tab resolving on Run and starting nothing when cancelled or closed, while the scope and the note stay in input boxes', async () => {
+test('the answer text, the goal, and the issue description are asked for in one input panel, an editor tab resolving on Run and starting nothing when cancelled or closed, while the idea\'s path and the note stay in input boxes', async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
@@ -5301,7 +5301,7 @@ test('the answer text, the goal, and the issue description are asked for in one 
     assert.deepStrictEqual(run.boxes, []);
     assert.strictEqual(run.terminal?.env?.GURITA_ISSUE_DESCRIPTION, 'The pane jumps.\nIt should not.');
 
-    // The idea, on New mission, typed into the panel; on Define mission an idea's path ahead of the scope, each in an input box.
+    // The idea, on New mission, typed into the panel; on Define mission an idea's path alone, in an input box, no scope asked for.
     const newMission = () => void pane.runStartingRow(context, 'discussGoal');
     run = await ask(newMission, [CANCEL_PANEL]);
     assert.deepStrictEqual(run.answered, [{ title: 'Gurita: Idea', prompt: 'The idea, what you want done, however rough' }]);
@@ -5311,14 +5311,14 @@ test('the answer text, the goal, and the issue description are asked for in one 
     run = await ask(newMission, ['Ship it.\nSoon.']);
     assert.strictEqual(run.terminal?.env?.GURITA_IDEA_DESCRIPTION, 'Ship it.\nSoon.');
     const defineMission = () => void pane.runStartingRow(context, 'defineMission');
-    run = await ask(defineMission, ['ideas/alpha/', 'pkg']);
+    run = await ask(defineMission, ['ideas/alpha/']);
     assert.deepStrictEqual(run.panels, [], 'Define mission opens no panel');
     const ideaPrompt = "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included";
-    assert.deepStrictEqual(run.boxes, [ideaPrompt, 'The scope, the directory holding the core of the work, as a path from the project root'], "the idea's path and then the scope are asked for in input boxes");
+    assert.deepStrictEqual(run.boxes, [ideaPrompt], "the idea's path alone is asked for, in an input box");
     assert.strictEqual(run.terminal?.env?.GURITA_IDEA_PATH, 'ideas/alpha/', 'the path reaches the line as typed');
-    assert.strictEqual(run.terminal?.env?.GURITA_SCOPE, 'pkg');
+    assert.strictEqual(run.terminal?.env?.GURITA_SCOPE, undefined, 'no scope is passed');
     run = await ask(defineMission, []);
-    assert.deepStrictEqual(run.boxes, [ideaPrompt], 'an idea box dismissed asks for no scope');
+    assert.deepStrictEqual(run.boxes, [ideaPrompt], 'an idea box dismissed asks for nothing more');
     assert.strictEqual(run.terminal, undefined);
     closeStartingRuns();
 
@@ -5397,11 +5397,11 @@ test("the window of a mission a New mission or Define mission run made opens on 
 
     /** The mission windows the extension created beyond its first `from`. */
     const missionPanelsFrom = (from: number) => panels.slice(from).filter((each) => each.viewType === pane.MISSION_VIEW_TYPE);
-    /** Runs the starting row `button`, typing the idea or, for Define mission, an idea's path and the scope, and returns its terminal. */
+    /** Runs the starting row `button`, typing the idea or, for Define mission, an idea's path, and returns its terminal. */
     const start = async (button: 'discussGoal' | 'defineMission'): Promise<StubTerminal> => {
       const count = created.length;
       typedValues.length = 0;
-      typedValues.push(...(button === 'defineMission' ? ['ideas/alpha/', 'pkg'] : ['Talk one through.']));
+      typedValues.push(...(button === 'defineMission' ? ['ideas/alpha/'] : ['Talk one through.']));
       void pane.runStartingRow(context, button);
       for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 10));

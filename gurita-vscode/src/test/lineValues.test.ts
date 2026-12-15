@@ -563,8 +563,8 @@ test('a headless line rewritten onto Claude Desktop is made interactive, its -p,
   assert.strictEqual(rewriteHarness(CODEX_EFFORT_LINE, 'claude-desktop', CODEX_OFFER), review, 'a headless codex exec line');
   assert.strictEqual(rewriteHarness(CODEX_LINE, 'claude-desktop', CODEX_OFFER), review, 'a codex exec line written with a double-quoted /gurita: prompt');
   assert.strictEqual(
-    rewriteHarness('claude --print "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model=sonnet --add-dir ../x --effort=medium;', 'claude-desktop', CLAUDE_OFFER),
-    'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --add-dir ../x; # interactive',
+    rewriteHarness('claude --print "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model=sonnet --add-dir ../x --effort=medium;', 'claude-desktop', CLAUDE_OFFER),
+    'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --add-dir ../x; # interactive',
     'a --print line, its flags written with =, every other word kept',
   );
 });

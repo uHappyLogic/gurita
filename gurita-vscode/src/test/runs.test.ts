@@ -275,7 +275,7 @@ test("a mission's run is noted, from its start until its terminal closes, with t
   runs.startChain(context, '/project', 'mission_beta/', 'review', ['echo review'], { path: 'mission_beta/' });
   const beta = created[created.length - 1];
   assert.strictEqual(runs.runningStage('mission_beta/'), undefined, 'an action whose recipe declares no step is noted with none');
-  runs.startChain(context, '/project', undefined, 'Review requirements', ['echo define'], { 'idea path': 'ideas/alpha/', scope: '.' });
+  runs.startChain(context, '/project', undefined, 'Review requirements', ['echo define'], { 'idea path': 'ideas/alpha/' });
   const starting = created[created.length - 1];
   assert.deepStrictEqual(seen, ['first-review']);
   close(alpha);
@@ -365,7 +365,7 @@ test('a click that reaches the extension while its mission runs is refused, as t
 
 test('a mission-starting run holds no mission and is still posted', () => {
   events.length = 0;
-  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/', scope: '.' });
+  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
   const starting = created[created.length - 1];
   assert.deepStrictEqual(events, ['started ']);
   assert.deepStrictEqual(runs.runningMissions(), []);
@@ -721,7 +721,7 @@ test('the runner is told to close a finished run by itself while the auto-close 
 test('with the auto-close setting off the runner is started without the option, so every run waits for a keypress', () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   try {
-    runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/', scope: '.' });
+    runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
     const chain = created[created.length - 1];
     assert.deepStrictEqual(chain.args, ['/extension/runner.py', 'chain', '--', 'echo define']);
     close(chain);
@@ -770,7 +770,7 @@ test('every run of a mission is handed an end file directly after its command, a
   const assign = runs.startAssignRun(context, '/project', 'mission_eta/', 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
   assert.ok((assign as unknown as StubTerminal).endFile !== undefined, 'an assigning run is handed one');
   close(assign as unknown as StubTerminal);
-  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/', scope: '.' });
+  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
   const starting = created[created.length - 1];
   assert.strictEqual(starting.endFile, undefined, 'a run of no mission is handed none');
   close(starting);
@@ -1204,7 +1204,7 @@ test('a task run and an Auto-assign run notify their end, while a run of one int
     close(finished);
 
     // A run of no mission, as New mission and Define mission: handed no end file, it ends at its close.
-    runs.startChain(context, '/project', undefined, 'Define mission', [HEADLESS_LINE], { 'idea path': 'ideas/alpha/', scope: '.' });
+    runs.startChain(context, '/project', undefined, 'Define mission', [HEADLESS_LINE], { 'idea path': 'ideas/alpha/' });
     close(created[created.length - 1]);
     await pollsPass();
     assert.deepStrictEqual(notifications, [], 'none of them notifies anything');
@@ -1295,9 +1295,9 @@ test('Derive and complete tasks notifies once, at the task run that ends it, or 
 });
 
 test('a run of no mission started through startAction is handed no end file and no progress file, on a project connected to Discord as on any other, and ends at its terminal\'s close', async () => {
-  const lines = ['claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>"'];
+  const lines = ['claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>"'];
   const start = async (): Promise<StubTerminal> => {
-    assert.strictEqual(await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', lines, { 'idea path': 'ideas/alpha/', scope: '.' }, () => void (closedTold += 1), 'default'), true);
+    assert.strictEqual(await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', lines, { 'idea path': 'ideas/alpha/' }, () => void (closedTold += 1), 'default'), true);
     return created[created.length - 1];
   };
   let closedTold = 0;
@@ -1367,7 +1367,7 @@ test("on a project connected to Discord every run of a mission, a chain, the tas
     assert.deepStrictEqual(failing.map((terminal) => terminal.progressFile), [undefined, undefined, undefined, undefined, undefined], 'a check that throws counts as not connected');
     reporting.fails = false;
 
-    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', ['echo define'], { 'idea path': 'ideas/alpha/', scope: '.' });
+    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', ['echo define'], { 'idea path': 'ideas/alpha/' });
     const noMission = created[created.length - 1];
     assert.strictEqual(noMission.progressFile, undefined, 'a run of no mission is handed none');
     close(noMission);
@@ -1977,7 +1977,7 @@ test("on a connected project a chain and the task run are handed --remote-contro
     assert.strictEqual(capture.remoteControl?.name, 'lib/mission_done/ · Capture principles');
     close(capture);
 
-    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', [INTERACTIVE_LINE], { 'idea path': 'ideas/alpha/', scope: '.' });
+    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', [INTERACTIVE_LINE], { 'idea path': 'ideas/alpha/' });
     const noMission = created[created.length - 1];
     assert.strictEqual(noMission.remoteControl, undefined, 'a run of no mission is handed none');
     close(noMission);
@@ -2075,7 +2075,7 @@ test('on a connected project the task run, of Complete tasks and of Derive and c
     const assign = created[created.length - 1];
     assert.strictEqual(assign.endSessionFile, undefined, 'Auto-assign is handed none');
     close(assign);
-    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', [INTERACTIVE_LINE], { 'idea path': 'ideas/alpha/', scope: '.' });
+    await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', [INTERACTIVE_LINE], { 'idea path': 'ideas/alpha/' });
     const noMission = created[created.length - 1];
     assert.strictEqual(noMission.endSessionFile, undefined, 'a run of no mission is handed none');
     close(noMission);

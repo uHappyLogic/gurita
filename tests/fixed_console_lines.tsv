@@ -24,7 +24,6 @@ discuss-in-mission-idea-context	stop	Idea not discussed — the idea was handed 
 discuss-in-mission-idea-context	stop	Idea change not committed — the commit tool failed.
 promote-mission-idea-to-delivery	success	Mission defined.
 promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
-promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
 promote-mission-idea-to-delivery	stop	Mission not defined — the idea was already handed over.
 promote-mission-idea-to-delivery	stop	Mission not defined — the idea holds no goal.
 promote-mission-idea-to-delivery	stop	Mission not defined — the definition tool failed.

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A proposal is a work item in waiting. When the maintainer accepts it, they put your goal statement into an idea on `main`, `ideas/<slug>/idea.md`, and run `/promote-mission-idea-to-delivery --idea ideas/<slug>/ --at <scope>` on it, which reserves the mission's path, `<scope>/mission_<slug>/`, for you; you then fork, run the mission with `--mission <path>` through `/finish-mission`, and open a pull request that closes this issue. `CONTRIBUTING.md` spells out each step.
+        A proposal is a work item in waiting. When the maintainer accepts it, they put your goal statement into an idea on `main`, `ideas/<slug>/idea.md`, and run `/promote-mission-idea-to-delivery --idea ideas/<slug>/` on it, which reserves the mission's path, `<scope>/mission_<slug>/`, for you; you then fork, run the mission with `--mission <path>` through `/finish-mission`, and open a pull request that closes this issue. `CONTRIBUTING.md` spells out each step.
   - type: textarea
     id: goal
     attributes:

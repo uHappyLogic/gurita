@@ -91,14 +91,15 @@ The offer is gone once either file holds the heading: the bootstrap's commit, th
 `promote-mission-idea-to-delivery` recipe. Every mission starts from an idea, kept in a directory
 of its own holding an `idea.md`. A **New mission** run opens one from the description you type: it
 writes and commits `ideas/<slug>/idea.md`, holds a conversation about what you want done, then
-proposes the mission's goal and a placement, asks you to approve the pair, and on your approval
-invokes `promote-mission-idea-to-delivery` in that same session, which creates the mission, so no
-**Define mission** run has to follow it. Declining leaves the idea standing and defines nothing,
+shows the mission's goal, asks you to approve it, and on your approval invokes
+`promote-mission-idea-to-delivery` in that same session, which works out where the mission is
+placed and creates it, so no **Define mission** run has to follow it. Declining leaves the idea standing and defines nothing,
 and so does a headless variant of the recipe, whose run ends once the idea is committed and
 reported. **Define mission** creates a mission from an idea that already stands, one that a
 **New mission** run left or one you wrote by hand with its goal under `## Goal`, given the path of
-the idea's directory and the scope you type; the extension lists no idea, so you type or paste the
-path. Both rows stand at the top of the tree in every state of the view: before the first read
+the idea's directory, which is all you type: the promotion works out the mission's scope, the
+directory holding the core of its work, itself. The extension lists no idea, so you type or paste
+the path. Both rows stand at the top of the tree in every state of the view: before the first read
 settles, with no mission live, while the live missions cannot be read, and above the mission rows.
 
 - The row's label is its control's name.
@@ -115,8 +116,8 @@ settles, with no mission live, while the live missions cannot be read, and above
   has no such line.
 - A click on the row runs that variant: **New mission** asks for the idea, what you want done, in
   the input panel, and **Define mission** for the path of an idea's directory, its trailing slash
-  included, such as `ideas/getting-started-guide/`, and then the scope, each in VS Code's own input
-  box, as a mission page's buttons ask for theirs. The run then starts at the project root and
+  included, such as `ideas/getting-started-guide/`, in VS Code's own input box, as a mission
+  page's buttons ask for theirs, and for no scope. The run then starts at the project root and
   belongs to no mission. **Cancel** or closing the panel's tab, like Escape in a box, starts
   nothing.
 - Both rows open the window of the mission their run defines by itself, as a click on its new row
@@ -555,7 +556,7 @@ the panel stays open. **Cancel**, or closing the panel's tab, starts nothing, as
 input box does. Text typed in a panel whose tab you leave and come back to is still there, but
 a panel open when VS Code restarts or the window reloads is not restored, and its run is not
 started. The other values, a question, a discussion note, and for **Define mission** an
-idea's path and a scope, each typed as a path from the project root, are typed into VS Code's own
+idea's path, typed as a path from the project root, are typed into VS Code's own
 input box, one line per value, as are the Settings window's names and list entries. Only the discussion note may be left
 empty. A click
 on a recipe button starts its run at once in a terminal; every recipe button shows its lines,
@@ -2872,7 +2873,7 @@ Each line is one of three kinds, read from its text:
 - **A shell step** otherwise: it runs as written.
 
 The placeholders the extension knows are `<path>`, `<Task Title>`, `<Short Title>`,
-`<Alternative Id>`, `<idea description>`, `<idea path>`, `<scope>`, `<answer text>`,
+`<Alternative Id>`, `<idea description>`, `<idea path>`, `<answer text>`,
 `<issue description>`, `<question>`, and `<note>`.
 `<note>`, the discussion note, is the one optional placeholder: when it is empty the line is
 built with it dropped, together with the `. ` written directly before it, so the line reads as if
@@ -2886,7 +2887,7 @@ entry naming that placeholder and the file it came from.
 Values never enter a line's text: each placeholder is written as a reference to a session
 variable set in the run's environment, named `GURITA_` followed by the placeholder upper-cased
 with spaces turned into underscores: `GURITA_PATH`, `GURITA_TASK_TITLE`, `GURITA_SHORT_TITLE`,
-`GURITA_ALTERNATIVE_ID`, `GURITA_IDEA_DESCRIPTION`, `GURITA_IDEA_PATH`, `GURITA_SCOPE`,
+`GURITA_ALTERNATIVE_ID`, `GURITA_IDEA_DESCRIPTION`, `GURITA_IDEA_PATH`,
 `GURITA_ANSWER_TEXT`, `GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, and `GURITA_NOTE`. A shell step
 in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 

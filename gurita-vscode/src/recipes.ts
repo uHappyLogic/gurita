@@ -103,7 +103,6 @@ export const KNOWN_PLACEHOLDERS: readonly string[] = [
   'Alternative Id',
   'idea description',
   'idea path',
-  'scope',
   'answer text',
   'issue description',
   'question',

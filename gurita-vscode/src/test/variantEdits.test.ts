@@ -878,7 +878,7 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
     const expected: [string, string][] = [
       ['answer-open-question', 'claude-desktop "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>"; # interactive'],
       ['answer-open-question-with-alternative', 'claude-desktop "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>"; # interactive'],
-      ['promote-mission-idea-to-delivery', 'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>"; # interactive'],
+      ['promote-mission-idea-to-delivery', 'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path>"; # interactive'],
       ['init-mission-base-workflow', 'claude-desktop "/gurita:init-mission-base-workflow"; # interactive'],
     ];
     for (const [name] of expected) {

@@ -166,7 +166,7 @@ test('placeholders are split into known and unknown, each named once in order of
   assert.deepStrictEqual(fenced.knownPlaceholders, ['path']);
   assert.deepStrictEqual(fenced.unknownPlaceholders, ['mystery thing']);
   const second = runs(own(), 'My second own recipe');
-  assert.deepStrictEqual(second.knownPlaceholders, ['scope']);
+  assert.deepStrictEqual(second.knownPlaceholders, ['question']);
   assert.deepStrictEqual(second.unknownPlaceholders, ['unknown one']);
 });
 

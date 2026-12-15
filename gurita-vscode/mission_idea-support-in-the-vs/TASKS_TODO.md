@@ -1,14 +1,8 @@
 # TASKS TODO
 
-## Let The Promotion Work Out The Scope
-
-Rewrite `/promote-mission-idea-to-delivery` to the one form `/promote-mission-idea-to-delivery --idea <path>`: on every run it works the mission's scope out itself, reading the whole idea, the context file with what that file directs it to read, and the project's layout, and applying the placement rule that stands today in the closing step of `/discuss-new-mission-idea` (the one directory holding the core of the work, as deep as the core allows, the root only when the core is the project itself, whether or not that directory exists yet), then fills the definition tool's `--at` with it. Whatever follows the idea's path, an `--at <scope>` included, is not read and not remarked on, and the step that read the scope goes with its fixed line `Mission not defined — no --at scope was given.` and nothing in its place. Every statement of the old form follows in the same change (the fixed-lines file, the skill's rule in `core/skills/README.md`, the user pages, the snippets, the contributor texts, the `--at ideas` rule of `ideas/README.md`, and the extension's shipped recipe, usage reference, and scope prompt), verified by no promotion line carrying `--at` outside the tool call, the drift gate, both pytest runs, and `npm test`.
-
----
-
 ## End The Opening Skill On Its Report
 
-Remove from `/discuss-new-mission-idea` the closing step that proposes a placement, asks for approval, and invokes the promotion, so the skill never asks to promote and works out no placement: an attended run ends on `Idea opened.` with `Opened at <IDEA_DIR>` beneath, alone in the closing message, whether or not the conversation changed the document, and no new fixed line is made. Its frontmatter description, the wrap-up rule in `core/skills/README.md`, and the user pages drop the offer with it. Verified by the rendered skill holding no promotion invocation, wrap-up slot, or placement proposal, with the drift gate and both pytest runs passing.
+Remove from `/discuss-new-mission-idea` the closing step that shows the goal, asks for approval, and invokes the promotion, its placement proposal already gone since the promotion works out the scope itself, so the skill never asks to promote and works out no placement: an attended run ends on `Idea opened.` with `Opened at <IDEA_DIR>` beneath, alone in the closing message, whether or not the conversation changed the document, and no new fixed line is made. Its frontmatter description, the wrap-up rule in `core/skills/README.md`, and the user pages drop the offer with it. Verified by the rendered skill holding no promotion invocation, wrap-up slot, or placement proposal, with the drift gate and both pytest runs passing.
 
 ---
 

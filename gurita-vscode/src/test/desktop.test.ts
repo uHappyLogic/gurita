@@ -103,7 +103,6 @@ test("every shipped variant of one line, headless or interactive, set to go to C
       question: 'Why?',
       'answer text': 'Use tabs',
       'Alternative Id': 'B',
-      scope: 'pkg',
     };
     const prompt = desktop.desktopPrompt(line, values);
     assert.ok(prompt.startsWith('/gurita:'), prompt);
@@ -119,7 +118,7 @@ test("every shipped variant of one line, headless or interactive, set to go to C
     '/gurita:discuss-in-mission-context --mission pkg/mission_alpha/ Why?',
     '/gurita:answer-open-question --mission pkg/mission_alpha/ Pane Layout. Use tabs',
     '/gurita:answer-open-question-with-alternative --mission pkg/mission_alpha/ Pane Layout. B',
-    '/gurita:promote-mission-idea-to-delivery --idea ideas/alpha/ --at pkg',
+    '/gurita:promote-mission-idea-to-delivery --idea ideas/alpha/',
     '/gurita:init-mission-base-workflow',
     '/gurita:capture-mission-principle-updates pkg/mission_alpha/',
   ]);

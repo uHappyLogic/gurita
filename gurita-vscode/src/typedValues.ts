@@ -29,7 +29,7 @@ export const MISSION_ACTIONS: Readonly<Record<MissionAction, { typed: readonly s
 export const MISSION_BUTTONS: Readonly<Record<StartingButton, { typed: readonly string[] }>> = {
   bootstrap: { typed: [] },
   discussGoal: { typed: ['idea description'] },
-  defineMission: { typed: ['idea path', 'scope'] },
+  defineMission: { typed: ['idea path'] },
 };
 
 /** The prompt for each typed value, with the hint an input box shows while it is empty. */
@@ -39,10 +39,6 @@ export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: st
   'idea path': {
     prompt: "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included",
     placeHolder: 'ideas/getting-started-guide/',
-  },
-  scope: {
-    prompt: 'The scope, the directory holding the core of the work, as a path from the project root',
-    placeHolder: '.',
   },
   'issue description': { prompt: 'The issue, to be clarified into tasks for this mission' },
   question: { prompt: 'The question, answered in the context of this mission' },
@@ -54,8 +50,8 @@ export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: st
 
 /**
  * The typed values asked for in the input panel rather than an input box, the long ones a line may
- * need, each with its panel's editor-tab title; the idea's path, the scope, the discussion note, and
- * the question stay in VS Code's own input box.
+ * need, each with its panel's editor-tab title; the idea's path, the discussion note, and the
+ * question stay in VS Code's own input box.
  */
 export const PANEL_VALUES: Readonly<Record<string, string>> = {
   'answer text': 'Gurita: Answer',
