@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Parse An Idea Document In Process
-
-Add to the extension's own TypeScript under `gurita-vscode/src/` an in-process parser that reads one `idea.md` into its title, goal, open questions, decision entries, and handover mark by the form `core/shared/idea-document.md` states, the title being the first `# ` heading standing before the first `## ` heading and every other one ignored. The goal, the open questions, and the decisions to be made during delivery are read as three parts that fail alone, each failure naming the file and the departure: two questions under one Short Title fail the whole open questions part, an entry with no identifier the whole decisions part, a missing goal the goal alone, an absent open questions or decisions section is an empty part and no departure, and a fault tied to no one part, such as a merge-conflict marker, fails all three. Every idea surface draws from it, nothing under `core/tools/` reads an idea, and nothing new is bundled; verified by `node:test` unit tests over sample documents, every departure among them, under `npm test`.
-
----
-
 ## Find The Project Ideas On Every Re-Read
 
 Add a module that finds the project's ideas from the work tree, exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`), and have the session's read keep each with its parsed parts, its title (its path standing for a missing or blank one, with no departure told), and its state: no review recorded while git holds no `Idea-review:` commit naming the idea's path, open questions standing with their count, reviewed with no open question standing, or handed over. The file watcher covers those documents, so an idea made, changed, or removed is re-read and redrawn, and an uncommitted change to an `idea.md` is neither read nor shown. The tree, the idea windows, and the Discord bridge all draw from this read; verified by unit tests of the finder, the four states, and the refresh under `npm test`, with `USAGE.md` saying what is read and watched.
