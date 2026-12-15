@@ -260,5 +260,9 @@ The priming part's words stand literally in the prompt of a recipe line in `ship
 
 An idea opens a wait in the `needs-you` channel in one case: a run started for it stopped and its terminal is still open. The message is the one a mission's stopped run gets, with the mention, what stopped and where, and the line it ended on, and it is removed once the terminal is closed or another run of the idea starts. Open questions standing in the idea open no wait.
 
+### The promotion reads the scope out of the project when it runs
+
+`/promote-mission-idea-to-delivery` works the mission's scope out itself on every run, from its own reading made at the handover. It reads the whole idea, the context file with what that file directs it to read, and the project's layout, and applies the placement rule that stands today in the closing step of `/discuss-new-mission-idea`: the one directory holding the core of the work, as deep as the core allows, the root only when the core is the project itself. No earlier idea skill works out a placement, and none is written into `idea.md`.
+
 ## Out of Scope
 
