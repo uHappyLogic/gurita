@@ -67,9 +67,9 @@
 // otherwise its terminal's close, which ends the waiting too: a run that ended without the file
 // standing (one the person killed, or one whose file's directory could not be made, which starts
 // without the option), and a run belonging to no mission. At that close the extension re-reads the
-// live missions again; a New idea run's starter is told of that close first, so the re-read
-// can open the window of a mission defined in that run's conversation. A run belonging to nothing, one the
-// New idea row or the bootstrap offer starts through `startAction`, is handed no
+// live missions again; the starter of a New idea run or of a promotion is told of that close first,
+// so a re-read still under way at it can open the window of the idea or the mission that run made.
+// A run belonging to nothing, one the New idea row or the bootstrap offer starts through `startAction`, is handed no
 // `--end-file`, on a project connected to Discord as on any other.
 // A run of a mission is handed `--progress-file` beside its end file, naming `progress` in the end
 // signal's directory, only when the `report` listener tells, as the run starts, that the project is

@@ -114,18 +114,18 @@ settles, with no mission live, while the live missions cannot be read, and above
 - A click on the row runs that variant: it asks for the idea, what you want done, in
   the input panel, and the run then starts at the project root. It belongs to no mission and no idea.
   **Cancel** or closing the panel's tab starts nothing.
+- The new idea's window opens by itself, without taking the keyboard focus, so the cursor stays in
+  the terminal where the conversation runs. The run notes the ideas it finds when it starts, and the
+  window opens on the first re-read, made while the run's terminal is still open, that lists an idea
+  beyond them: the one the file watcher makes as the idea's `idea.md` appears. One run opens one
+  idea's window, once: closed, it is not opened again by a later re-read. A run that opened no idea
+  opens nothing, and so does a re-read that fails; a re-read still under way when the terminal closes
+  counts as made while it was open, so the re-read that replaces it opens the window.
+- An idea made any other way, by hand, in a terminal outside the extension, or arriving with a pull or
+  a branch switch, gets its row alone, and a click on that row opens its window.
 - A **New idea** run defines no mission of its own, but should you promote an idea yourself in its
-  conversation, the new mission's window opens by itself, as a click on its new row
-  would open it. The run notes the live missions when it starts, and the window opens on the first
-  full re-read, made while the run's terminal is still open, that lists a live mission the run did
-  not find at its start: the re-read the file and git watchers make as the definition's
-  `requirements.md` appears or its commit lands. The window opens once: closed, it is not
-  opened again by a later re-read. A run that defined no mission opens nothing, and so does a re-read that fails; a re-read
-  still under way when the terminal closes counts as made while it was open, so the re-read that
-  replaces it opens the window.
-- A mission made in a terminal outside the extension, or arriving with a pull or a branch switch,
-  never opens a window by itself: its row appears through the next re-read, and a click on that
-  row opens its window.
+  conversation, the new mission's window opens by itself as it does for a promotion (see An idea's
+  runs below).
 - An inline icon action on the row, **Choose Variant**, also offered in the row's context menu,
   opens a QuickPick of the recipe's variants, each by its name with its harness, model, and effort
   beside it in full, as the hover text names them, and the one selected marked. Picking one changes the remembered selection, kept once
@@ -337,10 +337,10 @@ lists the live missions in a QuickPick in the order `missions.py live` prints th
 with its title and described by its path, and opens the picked one's window, or brings it forward
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
-is no other entry point: there is no status bar item or keybinding, and the one window that opens
-by itself is the window of a mission defined in a **New idea** run's conversation, on
-the first re-read that lists it while that run's terminal is open (see The New idea
-row above); a mission made any other way gets its row through the next re-read and
+is no other entry point: there is no status bar item or keybinding, and the one mission window that
+opens by itself is that of a mission made by a promotion started from an idea's row or window, or in a
+**New idea** run's conversation, on the first full re-read that lists it while that run's terminal is
+open (see An idea's runs below); a mission made any other way gets its row through the next re-read and
 its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
 and tab position it held, its page redrawn from a fresh read of the live missions and its
@@ -776,7 +776,8 @@ A click on an idea's row under **Ideas** opens that idea's own window in the edi
 forward when it is already open, so an idea never has two windows while several ideas' windows can
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
 none, and the light bulb codicon. The command behind the click (`gurita.openIdea`) is hidden from the
-Command Palette.
+Command Palette. One idea window opens by itself: that of the idea a **New idea** run opens, without
+taking the keyboard focus (see The New idea row above).
 
 The windows survive a restart or a window reload: every idea window that was open comes back in the
 editor group and tab position it held, redrawn from a fresh read of the idea, on the sub tab, the open
@@ -882,6 +883,15 @@ no idea to belong to when it starts, so it belongs to nothing.
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
   window, or brings it forward when it is already open. A run of one interactive line alone notifies
   nothing.
+- **The new mission's window.** A promotion, started from the idea's row or from its window alike, opens
+  the window of the mission it makes by itself, as the active editor, as a click on the mission's new
+  row would. The run notes the live missions when it starts, and the window opens on the first full
+  re-read, made while the run's terminal is still open, that lists a mission beyond them: the one the
+  file and git watchers make as the mission's definition lands. It opens once: closed, it is not opened
+  again by a later re-read. A promotion that made no mission opens nothing, and a re-read still under
+  way when the terminal closes counts as made while it was open. A mission that arrives while no such
+  run's terminal is open, with a pull or a branch switch or from a terminal outside the extension,
+  gets its row alone.
 - **The last run's report.** The idea window's status area shows it. It says only how the run ended: finished, or stopped, with the recipe line
   it stopped on and that line's skill. What the run changed is not read. It is kept in memory until
   the idea's next run starts or the editor restarts.
@@ -3699,7 +3709,7 @@ Desktop's own settings.
 The send is fire-and-forget: no run is tracked for the session Claude Desktop opens. A variant of
 one line holds no run at all: the mission's page keeps its action buttons enabled, a second click
 sends the action again, the live missions are not re-read for it, and the
-**New idea** row's send opens no window by itself, since no terminal of its run is open. A click is still refused, as any is,
+**New idea** row's send, as an idea's promotion's, opens no window by itself, since no terminal of its run is open. A click is still refused, as any is,
 while a terminal run of that mission is going. After a send that went out VS Code shows nothing;
 Claude Desktop coming to the front is the sign. A failed send is told only from the outcome of the
 `open` call itself, with no check made beforehand, in one error notification,

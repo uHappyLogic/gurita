@@ -18,6 +18,8 @@ const disposable = { dispose(): void {} };
 interface StubPanel {
   viewType: string;
   title: string;
+  /** Where the panel was asked to be shown, and whether without taking the keyboard focus. */
+  show: unknown;
   iconPath?: { id: string };
   visible: boolean;
   active: boolean;
@@ -38,6 +40,10 @@ interface StubTerminal {
   dispose(): void;
 }
 const terminals: StubTerminal[] = [];
+/** What is called as a terminal closes. */
+const closeListeners: ((terminal: unknown) => void)[] = [];
+/** What is called as a file the watcher over each glob covers is created. */
+const createdListeners = new Map<string, (uri: { fsPath: string }) => void>();
 
 const commands = new Map<string, (...args: unknown[]) => unknown>();
 /** The serializers the extension registered, by view type. */
@@ -93,17 +99,25 @@ const stub = {
       return workspace.folders;
     },
     getConfiguration: () => ({ get: () => undefined }),
-    createFileSystemWatcher: () => ({ onDidCreate: () => disposable, onDidChange: () => disposable, onDidDelete: () => disposable, dispose(): void {} }),
+    createFileSystemWatcher: ({ pattern }: { pattern: string }) => ({
+      onDidCreate: (listener: (uri: { fsPath: string }) => void) => {
+        createdListeners.set(pattern, listener);
+        return disposable;
+      },
+      onDidChange: () => disposable, onDidDelete: () => disposable,
+      dispose(): void {},
+    }),
     registerTextDocumentContentProvider: () => disposable,
   },
   window: {
     state: windowState,
-    createWebviewPanel(viewType: string, title: string): unknown {
+    createWebviewPanel(viewType: string, title: string, show?: unknown): unknown {
       let receive: ((message: unknown) => void) | undefined;
       let disposed: (() => void) | undefined;
       const panel = {
         viewType,
         title,
+        show,
         visible: true,
         active: true,
         html: '',
@@ -176,7 +190,10 @@ const stub = {
       terminals.push(terminal);
       return terminal;
     },
-    onDidCloseTerminal: () => disposable,
+    onDidCloseTerminal: (listener: (terminal: unknown) => void) => {
+      closeListeners.push(listener);
+      return disposable;
+    },
     showInformationMessage: (message: string, ...items: string[]) => {
       notices.push({ message, items });
       return Promise.resolve(items.find((each) => each === nextButton));
@@ -201,6 +218,7 @@ Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(
 const extension = require('../extension') as typeof import('../extension');
 const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
+const { IDEAS_WATCHED_PATTERN } = require('../refresh') as typeof import('../refresh');
 const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
 Module._load = load;
@@ -682,4 +700,134 @@ test("a handed-over idea's window starts no run whatever its page posts", async 
   panel.receive({ type: 'runButton', idea: HANDED, button: 'discussIdeaQuestion', variant: 'default', on: 'Left standing' });
   await settle();
   assert.strictEqual(terminals.length, before);
+});
+
+/** Runs `act`, which starts one run, and answers the terminal it starts in. */
+async function started(act: () => unknown): Promise<StubTerminal> {
+  const before = terminals.length;
+  void act();
+  await until(() => terminals.length > before, 'the run starts');
+  await settle();
+  assert.strictEqual(terminals.length, before + 1);
+  return terminals[before];
+}
+
+/** Starts a New idea run from its row in the side-bar view. */
+function newIdea(): Promise<StubTerminal> {
+  pane.startingOffers(context);
+  typed.push('Something new.');
+  return started(() => commands.get(missionTree.STARTING_COMMANDS.discussGoal)?.());
+}
+
+/** Closes `terminal`, as the editor tells it, and waits for the re-read the close starts. */
+async function close(terminal: StubTerminal): Promise<void> {
+  let kept = false;
+  const listening = pane.onSessionRead(() => {
+    kept = true;
+  });
+  closeListeners.forEach((listener) => listener(terminal));
+  await until(() => kept, "the close's re-read is kept");
+  listening.dispose();
+}
+
+/** The path of the idea named `name`, its `idea.md` written with the name as its title. */
+function makeIdea(name: string): string {
+  write({ [`ideas/${name}/idea.md`]: `# ${name}\n\n## Goal\n\nA goal.\n` });
+  return `ideas/${name}/`;
+}
+
+/** The titles of the panels of the type `viewType` created from the one at `from` on. */
+const openedFrom = (from: number, viewType: string) => panels.slice(from).filter((each) => each.viewType === viewType).map((each) => each.title);
+
+test("a New idea run's idea opens its window once, without the focus, on the first re-read listing it, and an idea made any other way gets its row alone", async () => {
+  // The ideas' own re-read, the one their watcher asks for, opens it.
+  let terminal = await newIdea();
+  let from = panels.length;
+  const first = makeIdea('first');
+  createdListeners.get(IDEAS_WATCHED_PATTERN)?.({ fsPath: path.join(root, first, 'idea.md') });
+  await until(() => ideaWindow.openIdeaWindows().includes(first), 'the window opens');
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['first']);
+  assert.deepStrictEqual(ofIdea('first').show, { viewColumn: -1, preserveFocus: true });
+  ofIdea('first').dispose();
+  from = panels.length;
+  makeIdea('beside');
+  await refresh();
+  assert.ok(missionTree.ideaRows().some((each) => each.path === 'ideas/beside/'));
+  await close(terminal);
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), [], 'neither the closed window nor an idea made beside the run opens one');
+
+  // A full re-read opens it too; one started after the terminal closed, or with no run going, opens nothing.
+  terminal = await newIdea();
+  from = panels.length;
+  makeIdea('second');
+  await refresh();
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['second']);
+  await close(terminal);
+  terminal = await newIdea();
+  await close(terminal);
+  from = panels.length;
+  makeIdea('late');
+  await refresh();
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), []);
+
+  // A re-read under way at the close counts as made while the terminal was open.
+  terminal = await newIdea();
+  const raced = makeIdea('raced');
+  pane.refreshMissions(context);
+  await close(terminal);
+  await until(() => ideaWindow.openIdeaWindows().includes(raced), 'the re-read kept in its place opens the window');
+
+  // Two runs going at once open one window each.
+  const both = [await newIdea(), await newIdea()];
+  from = panels.length;
+  makeIdea('one');
+  await refresh();
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['one']);
+  makeIdea('two');
+  await refresh();
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['one', 'two']);
+  for (const each of both) {
+    await close(each);
+  }
+  for (const each of panels.filter((panel) => ['second', 'raced', 'one', 'two'].includes(panel.title))) {
+    each.dispose();
+  }
+});
+
+test("a promotion from the idea's row and one from its window alike open the new mission's window once, as the active editor, while the run's terminal is open", async () => {
+  /** Makes the mission named `name` and commits its definition, as a promotion does. */
+  const makeMission = (name: string): void => {
+    write({
+      [`docs/mission_${name}/requirements.md`]: `# ${name}\n\n## Goal\n\nA goal.\n`,
+      [`docs/mission_${name}/open_questions.xml`]: '<open-questions/>\n',
+      [`docs/mission_${name}/TASKS_TODO.md`]: '# TASKS TODO\n',
+    });
+    git('add', 'docs');
+    git('commit', '-q', '-m', `Mission-definition: docs/mission_${name}/`);
+  };
+  const guide = ofIdea('A guide');
+  guide.receive({ type: 'ready' });
+  const starts: [string, () => unknown][] = [
+    ['row', () => commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(missionTree.ideasChildren(context).find((each) => each.kind === 'idea' && each.row.path === GUIDE))],
+    ['window', () => guide.receive({ type: 'runButton', idea: GUIDE, button: 'promoteIdea', variant: 'default' })],
+  ];
+  for (const [place, start] of starts) {
+    const terminal = await started(start);
+    assert.strictEqual(terminal.name, `Gurita: promote-mission-idea-to-delivery (${GUIDE})`);
+    let from = panels.length;
+    await refresh();
+    assert.deepStrictEqual(openedFrom(from, pane.MISSION_VIEW_TYPE), [], 'a mission live at the start opens nothing');
+    makeMission(place);
+    await refresh();
+    assert.deepStrictEqual(openedFrom(from, pane.MISSION_VIEW_TYPE), [place]);
+    const opened = panels[panels.length - 1];
+    assert.strictEqual(opened.show, -1, 'in the active column, taking the focus');
+    opened.dispose();
+    from = panels.length;
+    await refresh();
+    await close(terminal);
+    makeMission(`${place}-late`);
+    await refresh();
+    assert.deepStrictEqual(openedFrom(from, pane.MISSION_VIEW_TYPE), [], 'neither the closed window nor a mission made after the close opens one');
+  }
 });

@@ -224,11 +224,13 @@
 // forward without taking the focus, and the `Show terminal` control of the page's status area
 // brings it forward on a click, the focus going to it. When a run's terminal
 // closes the live missions are re-read and the fresh parse posted to every shown window. While the
-// terminal of a New idea run is open, the first full re-read that lists a
-// mission the live read did not list when the run started, the one the file or git watcher prompts
-// as the definition lands, opens that mission's window by itself, as a click on its row would open
-// it; a re-read started once the terminal closed opens nothing for the run, unless it is the one
-// kept in place of a re-read still under way at the close.
+// terminal of a promotion started from an idea's row or window, or of a New idea run, is open, the
+// first full re-read that lists a mission the live read did not list when the run started, the one
+// the file or git watcher prompts as the definition lands, opens that mission's window by itself, as
+// a click on its row would open it. A New idea run opens its idea's window so too, once, on the first
+// re-read, a full one or the ideas' alone, that lists an idea beyond those found at its start, that
+// window taking no keyboard focus (`onIdeaMade`). A re-read started once the terminal closed opens
+// nothing for the run, unless it is the one kept in place of a re-read still under way at the close.
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
@@ -711,22 +713,32 @@ const readListeners: (() => void)[] = [];
 /** What is called after every change to the variants remembered once per project. */
 const startingListeners: (() => void)[] = [];
 
+/** The number of re-reads of the ideas alone under way. */
+let ideaReads = 0;
+
+/** What is called with the path of each idea a New idea run made, as the first re-read lists it. */
+const ideaMadeListeners: ((idea: string) => void)[] = [];
+
 /**
- * One run of the New idea row, whose conversation may define a mission: the paths of the live
- * missions it found when it started, each mission whose window it opened since added, and whether
- * its terminal closed while a full re-read started before the close was still under way.
+ * One run whose subject's window opens by itself, a promotion of an idea or a New idea run, whose
+ * conversation may define a mission too: the paths of the live missions it found when it started,
+ * each mission whose window opened since added; for a New idea run, the paths of the ideas it found,
+ * until the one idea it opens was listed; and whether its terminal closed while a re-read started
+ * before the close was still under way.
  */
-interface DefiningRun {
-  found: Set<string>;
+interface OpeningRun {
+  missions: Set<string>;
+  ideas?: Set<string>;
   closing: boolean;
 }
 
 /**
- * The defining runs whose terminal is open, or closed while a full re-read started before the close
+ * The opening runs whose terminal is open, or closed while a re-read started before the close
  * was under way, which the next full re-read kept stands in for: every full re-read the session
- * keeps opens the window of each live mission it lists that one of them did not find.
+ * keeps opens the window of each live mission it lists that one of them did not find, and every
+ * re-read of the ideas the window of the idea a New idea run among them made.
  */
-const definingRuns = new Set<DefiningRun>();
+const openingRuns = new Set<OpeningRun>();
 
 /** What the side-bar view's starting row and bootstrap offer row last drew, which a row's click runs. */
 let drawnOffers: Record<MissionButton, StartingOffer> | undefined;
@@ -831,6 +843,28 @@ export function onStartingSelection(listener: () => void): vscode.Disposable {
 function startingChanged(): void {
   for (const listener of [...startingListeners]) {
     listener();
+  }
+}
+
+/** Calls `listener` with the path of the idea a New idea run made, once for that run, after the re-read that first lists it, until the returned disposable is disposed. */
+export function onIdeaMade(listener: (idea: string) => void): vscode.Disposable {
+  ideaMadeListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = ideaMadeListeners.indexOf(listener);
+      if (index >= 0) {
+        ideaMadeListeners.splice(index, 1);
+      }
+    },
+  };
+}
+
+/** Tells every listener of each idea of `ideas`, made by a New idea run. */
+function tellIdeasMade(ideas: readonly string[]): void {
+  for (const idea of ideas) {
+    for (const listener of [...ideaMadeListeners]) {
+      listener(idea);
+    }
   }
 }
 
@@ -1289,7 +1323,7 @@ function readCompletions(root: string, mission: LiveMission): Promise<TaskComple
  * default pane afresh, reads what would stop a run of it, its completed tasks, and its task commits afresh, keeps it in the session's live
  * read, and posts the fresh parse to the window of each mission it touched while that window is shown.
  * The project's ideas are re-read beside them when the burst touched one, and alone when it touched
- * no mission.
+ * no mission, the window of an idea a New idea run made then opening.
  */
 async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch): Promise<void> {
   if (queue === undefined) {
@@ -1305,14 +1339,18 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
   if (touched.length === 0 && !batch.ideas) {
     return;
   }
+  const opening = [...openingRuns];
   const read = touched.map((mission) => ({ mission, documents: readMissionDocuments(shown.root, mission.path) }));
+  ideaReads += batch.ideas ? 1 : 0;
   const [workflows, stops, completed, completions, ideas] = await Promise.all([
     Promise.all(read.map(({ mission, documents }) => readWorkflow(shown.root, mission, documents))),
     Promise.all(read.map(({ mission }) => readStops(context, shown.root, mission))),
     Promise.all(read.map(({ mission }) => readCompleted(context, shown.root, mission))),
     Promise.all(read.map(({ mission }) => readCompletions(shown.root, mission))),
     batch.ideas ? readIdeas(shown.root) : undefined,
-  ]);
+  ]).finally(() => {
+    ideaReads -= batch.ideas ? 1 : 0;
+  });
   if (sequence !== reads || current !== shown) {
     return;
   }
@@ -1323,10 +1361,13 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
     shown.completed.set(mission.path, completed[index]);
     shown.completions.set(mission.path, completions[index]);
   });
+  let made: string[] = [];
   if (ideas !== undefined) {
+    made = madeIdeas(ideas, opening.filter((run) => openingRuns.has(run)));
     shown.ideas = ideas;
   }
   readKept();
+  tellIdeasMade(made);
   const paths = new Set(touched.map((mission) => mission.path));
   await Promise.all(shownWindows().filter((each) => paths.has(each.mission)).map((each) => post(each.panel, publish(context, shown, each))));
 }
@@ -1539,12 +1580,13 @@ function liveSelections(context: vscode.ExtensionContext, live: readonly LiveMis
  * and what the remaining tasks' assignments are read against, keeps the fresh parse, or the failure state the live read gives, and
  * posts it to every mission window while it is shown, each its own mission's page, the notice that
  * its mission is no longer live, or the failure state. Only the latest re-read started keeps and
- * posts its answer, opening first the window of each live mission a defining run waiting when it
- * started did not find.
+ * posts its answer, opening first the window of the idea a New idea run waiting when it started made
+ * and of each live mission an opening run waiting then did not find.
  */
 async function answer(context: vscode.ExtensionContext): Promise<void> {
   const sequence = ++reads;
-  const defining = [...definingRuns];
+  const opening = [...openingRuns];
+  let made: string[] = [];
   let defined: string[] = [];
   try {
     const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -1564,8 +1606,10 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       if (sequence !== reads || queue === undefined) {
         return;
       }
-      defined = definedMissions(read.missions, defining.filter((run) => definingRuns.has(run)));
-      dropClosedDefiningRuns();
+      const waiting = opening.filter((run) => openingRuns.has(run));
+      made = madeIdeas(ideas, waiting);
+      defined = definedMissions(read.missions, waiting);
+      dropClosedRuns();
       watch(read.root);
       current = {
         root: read.root,
@@ -1582,12 +1626,13 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       failure = undefined;
       retitleWindows(read.missions);
     } else {
-      dropClosedDefiningRuns();
+      dropClosedRuns();
       current = undefined;
       failure = read.cause;
     }
     settled = sequence;
     readKept();
+    tellIdeasMade(made);
     for (const mission of defined) {
       openMissionWindow(context, mission);
     }
@@ -1600,39 +1645,80 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
 }
 
 /**
- * The paths of the live missions `live` that one of the defining runs `runs` did not find, each
+ * The paths of the live missions `live` that one of the opening runs `runs` did not find, each
  * listed once in the order printed and added to what every such run found, so each mission's window
- * opens once: none when no defining run is waiting or none of them made a mission.
+ * opens once: none when no opening run is waiting or none of them made a mission.
  */
-function definedMissions(live: readonly LiveMission[], runs: readonly DefiningRun[]): string[] {
-  const defined = live.map((mission) => mission.path).filter((path) => runs.some((run) => !run.found.has(path)));
+function definedMissions(live: readonly LiveMission[], runs: readonly OpeningRun[]): string[] {
+  const defined = live.map((mission) => mission.path).filter((path) => runs.some((run) => !run.missions.has(path)));
   for (const run of runs) {
     for (const path of defined) {
-      run.found.add(path);
+      run.missions.add(path);
     }
   }
   return defined;
 }
 
-/** Drops every defining run whose terminal closed, once the full re-read that stood in for its last has settled. */
-function dropClosedDefiningRuns(): void {
-  for (const run of [...definingRuns]) {
+/**
+ * The paths of the ideas of `read` that the New idea runs among `runs` made: an idea one of them did
+ * not find is taken as the one idea of the run started first of those, which then waits for no
+ * other, and as found by the rest, so one run opens one window and one idea's window opens once.
+ */
+function madeIdeas(read: IdeasRead, runs: readonly OpeningRun[]): string[] {
+  if (read.state !== 'read') {
+    return [];
+  }
+  const made: string[] = [];
+  for (const { path } of read.ideas) {
+    const [maker, ...others] = runs.filter((run) => run.ideas !== undefined && !run.ideas.has(path));
+    if (maker !== undefined) {
+      maker.ideas = undefined;
+      others.forEach((run) => run.ideas?.add(path));
+      made.push(path);
+    }
+  }
+  return made;
+}
+
+/** Drops every opening run whose terminal closed, once the full re-read that stood in for its last has settled. */
+function dropClosedRuns(): void {
+  for (const run of [...openingRuns]) {
     if (run.closing) {
-      definingRuns.delete(run);
+      openingRuns.delete(run);
     }
   }
 }
 
 /**
- * Ends the defining run `run` at its terminal's close: dropped at once when no full re-read is under
- * way, and otherwise kept for the next full re-read the session keeps, which stands in for the one
- * started while the terminal was open.
+ * Ends the opening run `run` at its terminal's close: dropped at once when no re-read is under
+ * way, and otherwise kept for the next full re-read the session keeps, the one the close starts,
+ * which stands in for the one started while the terminal was open.
  */
-function closeDefiningRun(run: DefiningRun): void {
-  if (reads === settled) {
-    definingRuns.delete(run);
+function closeOpeningRun(run: OpeningRun): void {
+  if (reads === settled && ideaReads === 0) {
+    openingRuns.delete(run);
   } else {
     run.closing = true;
+  }
+}
+
+/**
+ * Starts a run through `start`, which is handed what to call once the run's terminal closes and tells
+ * whether a terminal was started, as an opening run: while a successful live read stands, the live
+ * missions that read lists are noted as found, and, `opensIdea` set, its ideas too, and the window of
+ * what the run makes beyond them opens by itself while its terminal is open.
+ */
+export async function startOpeningRun(start: (closed?: () => void) => Promise<boolean>, opensIdea = false): Promise<void> {
+  if (current === undefined) {
+    await start();
+    return;
+  }
+  const run: OpeningRun = { missions: new Set(current.live.map((mission) => mission.path)), closing: false };
+  if (opensIdea && current.ideas.state === 'read') {
+    run.ideas = new Set(current.ideas.ideas.map((idea) => idea.path));
+  }
+  if (await start(() => closeOpeningRun(run))) {
+    openingRuns.add(run);
   }
 }
 
@@ -2903,12 +2989,9 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
  * into the input panel, and for the bootstrap offer row nothing typed. Either run belongs to
  * nothing. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed
- * starts nothing. A New idea run started in a terminal while a
- * successful live read stands notes the missions that read lists, and every full re-read the session
- * keeps while its terminal is open opens the window of each live mission it lists beyond them, once,
- * the one defined in the run's conversation; a run that defined none, a re-read that fails, and a re-read started
- * once the terminal closed open nothing, unless it is the one kept in place of a re-read still under
- * way at the close.
+ * starts nothing. A New idea run is an opening run (`startOpeningRun`): while its terminal is open
+ * the window of the idea it opens opens by itself, without taking the keyboard focus, and so does
+ * that of a mission defined in its conversation, as the active editor.
  */
 export async function runStartingRow(context: vscode.ExtensionContext, button: MissionButton): Promise<void> {
   const spec = MISSION_BUTTONS[button];
@@ -2926,11 +3009,11 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
   }
   const variant = offer.variants[offer.selected];
   const root = await startingRoot();
-  const defining: DefiningRun | undefined =
-    button === 'discussGoal' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
-  const started = await startAction(context, root, undefined, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
-  if (defining !== undefined && started) {
-    definingRuns.add(defining);
+  const start = (closed?: () => void): Promise<boolean> => startAction(context, root, undefined, offer.recipe, variant.lines, typed, closed);
+  if (button === 'discussGoal') {
+    await startOpeningRun(start, true);
+  } else {
+    await start();
   }
 }
 

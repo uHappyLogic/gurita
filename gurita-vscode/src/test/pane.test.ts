@@ -482,7 +482,7 @@ const STARTING_TERMINAL = 'Gurita: discuss-new-mission-idea';
 
 /**
  * Closes, as the editor does, the terminal of every New idea run started so
- * far, so no defining run a test started outlives it and opens a later test's mission window by
+ * far, so no opening run a test started outlives it and opens a later test's mission window by
  * itself. With no run listener registered yet, one that calls nothing at a run's end is registered.
  */
 function closeStartingRuns(): void {

@@ -2,7 +2,9 @@
 // opened by a click on the idea's row beneath the side-bar view's Ideas row (`missionTree.ts`)
 // through a hidden command, or by the button of an idea run's end notification
 // (`ideaRunEndNotice`), either of which reveals the idea's window when one is already open, never two
-// for one idea. Each window's editor tab is titled with the idea's title, its path where it has
+// for one idea. The window of the idea a New idea run makes opens by itself, once, without taking the
+// keyboard focus, on the first re-read that lists it while that run's terminal is open (`onIdeaMade`
+// in `pane.ts`). Each window's editor tab is titled with the idea's title, its path where it has
 // none, re-titled on every re-read, and carries the codicon its row does through a `ThemeIcon`.
 //
 // Its `webview.html` is set once, to the page shell every window shares, loading the text renderer
@@ -40,7 +42,9 @@
 // variant is remembered once per project, shared with every other idea's window and with the
 // promotion's control on an idea's row. A click fills the idea's path and the Short Title or the
 // identifier it was made on, asks for the typed input alone, in the input panel, and starts the run
-// held under the idea's path, whether or not `idea.md` holds an uncommitted change. While a run of the
+// held under the idea's path, whether or not `idea.md` holds an uncommitted change. A promotion, from
+// the window or from the idea's row alike, has the window of the mission it makes open by itself as
+// the active editor while its terminal is open (`startOpeningRun` in `pane.ts`). While a run of the
 // idea goes a click asks nothing and starts nothing, and brings that run's terminal forward. A
 // handed-over idea is posted no button, so no click on its window starts a run. Every open window is
 // answered again at each run's start and end and whenever what a button runs may have changed.
@@ -58,6 +62,7 @@ import {
   PostedButtonRun,
   askValues,
   ideaButtons,
+  onIdeaMade,
   onSessionRead,
   onStartingSelection,
   openMissionWindow,
@@ -68,6 +73,7 @@ import {
   sessionRead,
   sessionRoot,
   startLiveRead,
+  startOpeningRun,
   webviewOptions,
 } from './pane';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, startAction } from './runs';
@@ -234,11 +240,24 @@ function openHandedOver(context: vscode.ExtensionContext, win: IdeaWindow): void
 }
 
 /**
- * Starts the action `run` on the idea at `idea`, held under its path, with `values` beside that path.
+ * Starts the action `run` on the idea at `idea`, held under its path, with `values` beside that path,
+ * `closed` called once its terminal closes, and tells whether a terminal was started.
  * A run of the idea going starts nothing and has its terminal brought forward.
  */
-async function startOnIdea(context: vscode.ExtensionContext, root: string | undefined, idea: string, run: PostedButtonRun, values: Readonly<Record<string, string>> = {}): Promise<void> {
-  await startAction(context, root, { idea }, run.name, run.lines, { 'idea path': idea, ...values }, undefined, run.variant);
+function startOnIdea(
+  context: vscode.ExtensionContext,
+  root: string | undefined,
+  idea: string,
+  run: PostedButtonRun,
+  values: Readonly<Record<string, string>>,
+  closed?: () => void,
+): Promise<boolean> {
+  return startAction(context, root, { idea }, run.name, run.lines, { 'idea path': idea, ...values }, closed, run.variant);
+}
+
+/** Starts the promotion `run` of the idea at `idea`, from its row or its window, the window of the mission it makes opening by itself. */
+function startPromotion(context: vscode.ExtensionContext, root: string | undefined, idea: string, run: PostedButtonRun): Promise<void> {
+  return startOpeningRun((closed) => startOnIdea(context, root, idea, run, {}, closed));
 }
 
 /**
@@ -252,7 +271,7 @@ export async function promoteIdea(context: vscode.ExtensionContext, idea: string
     return;
   }
   const { name, lines } = offer.variants[offer.selected];
-  await startOnIdea(context, sessionRoot(), idea, { name: offer.recipe, variant: name, lines });
+  await startPromotion(context, sessionRoot(), idea, { name: offer.recipe, variant: name, lines });
 }
 
 /** The names the part of the idea `posted` a button fills `placeholder` from holds: its Short Titles, or its decisions' identifiers. */
@@ -290,6 +309,10 @@ async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, butt
     return;
   }
   const root = sessionRoot();
+  if (button === 'promoteIdea') {
+    await startPromotion(context, root, idea, run);
+    return;
+  }
   const answers = await askValues(context, typed);
   if (answers !== undefined) {
     await startOnIdea(context, root, idea, run, { ...values, ...answers });
@@ -305,17 +328,17 @@ function selectVariant(context: vscode.ExtensionContext, win: IdeaWindow, button
 /**
  * Opens the window of the idea at `idea`, or reveals it when one is already open, starting the
  * session's live read when nothing has started it yet: a webview panel of its own in the active
- * editor column, beside every other window.
+ * editor column, beside every other window, taking the keyboard focus unless `preserveFocus` is set.
  */
-export function openIdeaWindow(context: vscode.ExtensionContext, idea: string): void {
+export function openIdeaWindow(context: vscode.ExtensionContext, idea: string, preserveFocus = false): void {
   startLiveRead(context);
   const open = windows.get(idea);
   if (open !== undefined) {
-    open.panel.reveal();
+    open.panel.reveal(undefined, preserveFocus);
     return;
   }
   const title = readIdea(idea)?.title ?? idea;
-  hookIdeaWindow(context, idea, vscode.window.createWebviewPanel(IDEA_VIEW_TYPE, title, vscode.ViewColumn.Active, webviewOptions(context)));
+  hookIdeaWindow(context, idea, vscode.window.createWebviewPanel(IDEA_VIEW_TYPE, title, { viewColumn: vscode.ViewColumn.Active, preserveFocus }, webviewOptions(context)));
 }
 
 /**
@@ -381,14 +404,15 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
 
 /**
  * Registers the redraw of every open idea's window after every re-read the session's live read keeps
- * and every change to what a button runs, and the serializer that restores the ideas' windows
- * (`restoreIdeaWindow`).
+ * and every change to what a button runs, the opening of the window of each idea a New idea run
+ * makes, and the serializer that restores the ideas' windows (`restoreIdeaWindow`).
  */
 export function registerIdeaWindows(context: vscode.ExtensionContext): void {
   const redraw = (): void => redrawIdeaWindows(context);
   context.subscriptions.push(
     onSessionRead(redraw),
     onStartingSelection(redraw),
+    onIdeaMade((idea) => openIdeaWindow(context, idea, true)),
     vscode.window.registerWebviewPanelSerializer(IDEA_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreIdeaWindow(context, panel, state),
     }),

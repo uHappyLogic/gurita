@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open New Idea And Promoted Mission Windows
-
-Open a window by itself after the run that made its subject: a run started from the side bar that opens a new idea notes the ideas found at its start, and the new idea's window opens once, without taking the keyboard focus, on the first re-read that lists an idea beyond them while the run's terminal is still open, a window closed never being opened again by a later re-read and an idea made any other way getting its row alone. A promotion started from an idea's row or window notes the live missions at its start, and the new mission's window opens as the active editor, once, on the first full re-read made while the run's terminal is open that lists the mission, both starting places behaving alike. Verified by tests of both paths against the `vscode` stub under `npm test`, with `USAGE.md` describing them.
-
----
-
 ## Add The Development-Ideas Forum To The Layout
 
 Add `development-ideas` to the Discord layout as a fourth standing channel, a forum in the project's one category beside `active-missions`, `needs-you`, and `finished-missions`, created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, Send Messages in Threads stays as the category has it, and where Discord refuses the added overwrites the channel is made under the category's overwrites alone and stays open. The forum is made with one ordinary tag per state of an idea's document (open questions standing, no open question standing, handed over), a missing one added at setup, and `LAYOUT_NUMBER` becomes 3, so every project connected under 2 rests, with the notification and the Connection row already shown for an earlier layout, until its **Rebuild** clears the category and makes every standing channel anew. Verified by the setup, standing-channel, rebuild, and resting tests against the in-process Discord fakes under `npm test`, with `USAGE.md` describing the layout.
