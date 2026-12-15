@@ -16,7 +16,7 @@ Two things can follow an answer, each only on the user's own approval:
 
 An idea already handed over as a mission is not discussed here.
 
-How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 1 to 5 follow the two.
+How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named and the closed form it is written in, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 1 to 5 follow the two.
 
 ## Usage
 
@@ -112,9 +112,10 @@ Only an intent step 4 matched to no skill comes here, and only when the user wan
 
 **What a plan may change.** Only one file, `<IDEA_DIR>/idea.md` of the idea step 0 resolved, edited directly with the file tools: no tool of the plugin touches an idea. The plan may change the document in any of its parts, each by the rules `${PLUGIN_ROOT}/shared/idea-document.md` states:
 
+- **The title.** The `# ` heading that opens the document, reworded where the author wants it and never removed.
 - **The goal.** The `## Goal` section brought in line with the change, still the goal alone and still naming the document's path as it does.
 - **The free prose.** A statement written, reworded, moved, or removed under a heading you or the author choose, any heading but the three fixed ones, an existing section before a new one. Material the author names is recorded as the path the author gave, wherever it points, and never copied.
-- **The open questions standing.** Check each against the document as the plan would leave it, and change one only with evidence, never by answering for the author: one the change gives the input for leaves the section, where you can point to the statement the plan writes from what the author said; one whose ground the change shifts has its own text brought in line, its Short Title and its samples kept; one nothing rests on any longer leaves the section; and one the test of `${PLUGIN_ROOT}/shared/idea-inputs.md` now classifies as a decision moves to the list below. In doubt, a question stays exactly as it is.
+- **The open questions standing.** Check each against the document as the plan would leave it, and change one only with evidence, never by answering for the author: one the change gives the input for leaves the section, where you can point to the statement the plan writes from what the author said; one whose ground the change shifts has its own text brought in line within the closed form `${PLUGIN_ROOT}/shared/idea-document.md` states, its Short Title and its samples kept; one nothing rests on any longer leaves the section; and one the test of `${PLUGIN_ROOT}/shared/idea-inputs.md` now classifies as a decision moves to the list below. In doubt, a question stays exactly as it is.
 - **The decisions to be made during delivery.** The section's line on what the idea holds and what is its mission's, where the author wants it changed, and the list of decisions to be made during delivery: a decision goes under the entry that already covers it, which changes nothing where that entry's words already hold it, and becomes a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry keeps its identifier however the plan rewords or widens its text, and where the plan merges two, the one that stands keeps its own and the other's goes.
 
 The document reads as the idea is now, so a plan writes into it no record of this run: no request as it was typed, no date, and no note of what changed.

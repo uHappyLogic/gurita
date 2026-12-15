@@ -11,7 +11,7 @@ What the author gives is recorded with no approval asked: an idea binds no work,
 
 The skill writes `idea.md` only to record an input. It never writes a sample into the document, and it never adds an open question: a question the answer opens is left to the idea's next review pass, the one author of an idea's open questions. An idea already handed over as a mission takes no further input.
 
-How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are gathered and shown is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 8 follow the two.
+How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are gathered and shown is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named and the closed form it is written in, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 8 follow the two.
 
 ## Usage
 
@@ -99,7 +99,7 @@ Show the question in one message, and nothing before it:
 
 - its **Short Title**, as the heading writes it;
 - its **text**, exactly as the document holds it;
-- the **samples written with it**, first and exactly as written, each as its own line.
+- the **samples written with it**, first and exactly as written, each opening a line of its own, one of several lines shown as those lines.
 
 Where every sample written still fits the idea as it now reads, that is the whole message: add no framing, no restatement, no recommendation, and no line after the samples. End the turn there.
 
@@ -124,7 +124,7 @@ The document reads as the idea is now, so it holds no record of this run: no ans
 An input given can settle, shift, or empty another question, so in the same run check every other open question still standing in the section, one by one, against the document as step 7 left it. Change one only with evidence, and never by answering for the author:
 
 - **Answered.** The author's answer also gives the input this question asks for: you can point to a statement now standing in `idea.md`, written from what the author said, that gives it. The question leaves the section, its heading, text, and samples.
-- **Modified.** The answer changes what the question asks or what rests on it, and something is still asked. Bring the question's own text in line, in the form it was written in: one sentence that stands on its own, what rests on it, and that one typed sentence answers it. Its Short Title and its samples stay as they are, and no sample is added.
+- **Modified.** The answer changes what the question asks or what rests on it, and something is still asked. Bring the question's own text in line, in the form it was written in: one sentence that stands on its own, what rests on it, and that one typed sentence answers it, no line of it opening at the first column with `## `, `### `, or `Samples:`. Its Short Title and its samples stay as they are, and no sample is added.
 - **Removed.** Nothing rests on the question any longer, since the answer took away what it was asked for, or it now asks for the same thing as another question standing. The question leaves the section.
 - **Moved to the decisions to be made during delivery.** The test of `${PLUGIN_ROOT}/shared/idea-inputs.md`, put again with the answer in hand, now classifies the question as a decision: a pick can be reasoned from the project and from what the idea now says. It leaves the section for the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule that file states: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry already standing keeps its identifier however its words are widened, and a new one's keeps to the rules `${PLUGIN_ROOT}/shared/idea-document.md` states for it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
 - **When in doubt, leave it.** A question the answer only seems to touch stays exactly as it is.

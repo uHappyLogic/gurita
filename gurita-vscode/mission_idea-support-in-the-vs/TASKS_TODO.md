@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## State The Idea Document Closed Grammar
-
-Have `core/shared/idea-document.md` state the `## Open questions` section as a closed grammar, in the same visible shape and in no file of its own: it holds only the handover mark, where one stands, and the questions, each a `###` heading line holding its Short Title alone, its text, and then optionally one `Samples:` line standing alone followed by `- ` bullets to the question's end, lines opening at the first column with `## ` or `### ` being reserved for headings and `Samples:` for its label, so a sample of several lines, or one holding such a line, is written indented under its bullet. The same document states that `idea.md` opens with one `# ` heading holding the idea's title, above every `## ` section, which no skill removes, and the skills that open an idea and write its questions follow both, because the extension's reader counts on title, text, and each sample as separate parts and takes whatever falls outside the grammar as a form error. Verified by the rendered document and skills stating the grammar and the title heading, with the drift gate and both pytest runs passing.
-
----
-
 ## Reread The Idea Form Before Committing
 
 Add one fixed step to the shared idea text that each idea skill follows after its edit of `idea.md` and before its commit: read the two parts, the open questions and the decision entries, again, hold them against a short list of the form's rules, and put right whatever departs, the author's hand edits included. No tool is added and the check is the agent's own reading; it is what keeps the form the extension extracts from. Verified by the step standing once in the shared text and being followed ahead of the commit in every idea skill of the rendered trees, with the drift gate and both pytest runs passing.

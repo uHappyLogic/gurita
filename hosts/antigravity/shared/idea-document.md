@@ -1,9 +1,10 @@
 # Idea document (shared)
 
 This is the single source of truth for what an idea is kept in: its directory, its one
-document `idea.md`, the three parts of that document that stand under fixed headings, what an
-open question of an idea is and how it is named, what an entry of its list of decisions is and
-how it is identified, and the mark a handed-over idea carries.
+document `idea.md`, the title that opens it, the three parts of it that stand under fixed
+headings, what an open question of an idea is, how it is named, and the exact form it is
+written in, what an entry of its list of decisions is and how it is identified, and the mark a
+handed-over idea carries.
 Every skill that reads or writes an idea follows it. Which skill writes which part, and when,
 is stated in each skill's own text.
 
@@ -32,6 +33,11 @@ of how it came to read as it does: no answers as they were typed, no dates, no l
 a run changed. An open question answered or removed simply leaves its section. What a run
 changed is said to the author in the conversation, and what the document said before is read
 from git.
+
+## The title
+
+`idea.md` opens with one `# ` heading holding the idea's title, above every `## ` section. No
+skill removes it.
 
 ## The three fixed parts
 
@@ -64,10 +70,41 @@ by saying whose: an idea's open question, a mission's open question. An idea's o
 asks for an input only, something the author gives that nobody else holds, and never for a
 decision. Only what stands open is in the section.
 
-Each open question stands under a `###` heading that is its Short Title alone, with the
-question's own text beneath it. The samples found for a question when it was raised stand
-beneath that text, under the same heading; they are part of the question and leave the
-section with it.
+**The form is closed.** The section holds only the handover mark stated below, where one
+stands, and the questions, with blank lines between them as wanted. Each question is, in this
+order:
+
+1. **Its title**: a `### ` heading line holding its Short Title alone.
+2. **Its text**: the question itself, everything up to the `Samples:` line or, where there is
+   none, to the question's end. A question always has one.
+3. **Its samples**, where any were found when it was raised: one line holding `Samples:` alone,
+   then one `- ` bullet per sample to the question's end, at least one. The samples are part of
+   the question and leave the section with it.
+
+```markdown
+### Who the guide is for
+
+Who should be able to follow the guide from start to end? How much it explains rests on this. One sentence naming the reader answers it.
+
+Samples:
+
+- Someone who has never run a command-line tool
+- The reader the release page already names:
+
+  ## Who this is for
+  Anyone moving over from the 1.x series.
+```
+
+Two kinds of line are reserved where they open at the first column, inside a code fence as
+anywhere else: one opening with `## ` or `### ` is always a heading, and one opening with
+`Samples:` is always the label. So a question's text holds neither, and a sample of several
+lines, or one holding such a line, is written indented under its bullet, every line after the
+bullet's own set in by two spaces.
+
+Title, text, and each sample are thereby separate parts that a reader may count on. Whatever
+falls outside this form (a line above the first question that is not the mark, a question with
+no text, a line at the first column beneath `Samples:` that opens no bullet) is an error in
+the form, and no reader guesses what it was meant to be.
 
 **The Short Title** is a phrase of a few words that identifies the question. It is unique
 among the questions standing in `idea.md`, and a question is named by it case-insensitively,

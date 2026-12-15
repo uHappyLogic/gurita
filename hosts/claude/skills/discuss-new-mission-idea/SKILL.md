@@ -11,7 +11,7 @@ The conversation asks for inputs only: what only you hold, what you want done. I
 
 The idea is written and committed before anything is asked, so a run with no one to answer, a headless run, still leaves the idea behind: written from the invocation text alone, committed, and reported, with nothing invoked. Once the conversation closes, the skill proposes where the idea's mission would be placed, asks one approval, and on approval invokes `/promote-mission-idea-to-delivery` on the idea in the same session, which creates the mission.
 
-How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, and the three sections standing under fixed headings, is stated in `${CLAUDE_PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 7 follow the two.
+How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the title heading that opens it, and the three sections standing under fixed headings, is stated in `${CLAUDE_PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 7 follow the two.
 
 ## Usage
 
@@ -124,7 +124,7 @@ The idea's directory is `ideas/<slug>/`, directly under the folder `ideas/` at t
 
 **The document.** Create `<IDEA_DIR>` and write exactly one file in it, `ideas/<slug>/idea.md`, with the file tools: no tool of the plugin touches an idea, and nothing else is created, copied, or moved into the directory. The document is plain Markdown:
 
-- **`# <title>`** — the title as its heading.
+- **`# <title>`** — the title as the one `# ` heading of the document, which opens it, above every `## ` section. It stays there through every later edit.
 - **`## Goal`** — the goal alone, as prose with no heading inside it. It says what the idea is for and what its mission adds, in the author's terms, and not when the mission is done. It names the idea's own document by its path, `ideas/<slug>/idea.md`, in its own wording (for the example, "Add the getting-started guide described in `ideas/getting-started-guide/idea.md`: …"), since the goal goes over to the mission word for word and is the one link the mission holds back to its idea. Write it so that it reads as a mission's goal as it stands: nothing about the section or the conversation stands in it.
 - **Whatever else the author said** — each in free prose under a heading you choose, any heading but the three fixed ones: what the thing is for and for whom, what it should be like and unlike, what must not happen or change, which want gives way. Material the author named is recorded as the path the author gave, wherever it points, and never copied. A decision the author brought and kept is written as made, wherever it bears, the goal included, with the author's reason beside it. Write a section only for what the author said: none stands empty, and none holds a guess.
 - **`## Decisions to be made during delivery`** — only where something belongs there: a question the test classified as a decision, written into the list of decisions to be made during delivery under a general entry, merged with its like, each entry one `- ` bullet opening with its identifier in bold type (`- **<Identifier>** <the kind of decision>`), or what the author said of what the idea holds and what is its mission's. Do not set out to make the list, and write no entry nothing brought up.

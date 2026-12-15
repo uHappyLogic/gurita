@@ -14,7 +14,7 @@ This skill is the only one that adds an open question to an idea. It answers non
 
 A pass asks nothing and waits for nobody, so it runs the same with someone attending and headless: it reads, writes `idea.md`, commits it, and ends on its report, a status line and the Short Titles of the open questions still standing. An idea already handed over as a mission is not reviewed.
 
-How the skills shaping an idea tell an input from a decision, where a decision ends up, and how samples are gathered is stated in `{{PLUGIN_ROOT}}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named, how an entry of the list of decisions is identified, and the handover mark, is stated in `{{PLUGIN_ROOT}}/shared/idea-document.md`. Steps 2 to 8 follow the two.
+How the skills shaping an idea tell an input from a decision, where a decision ends up, and how samples are gathered is stated in `{{PLUGIN_ROOT}}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the title heading that opens it, the three sections standing under fixed headings, how an open question is named and the closed form it is written in, how an entry of the list of decisions is identified, and the handover mark, is stated in `{{PLUGIN_ROOT}}/shared/idea-document.md`. Steps 2 to 8 follow the two.
 
 ## Usage
 
@@ -147,7 +147,7 @@ Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin to
 
 **The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule of `{{PLUGIN_ROOT}}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry already standing keeps its identifier however its words are widened, and a new one's keeps to the rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states for it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
 
-**The open questions, into their section.** Each unsaid thing steps 6 and 7 found is written as one open question under `## Open questions`, after the questions already standing there. Where the document holds no such section, write the heading as a new section at the end of the document. Each question takes this form:
+**The open questions, into their section.** Each unsaid thing steps 6 and 7 found is written as one open question under `## Open questions`, after the questions already standing there. Where the document holds no such section, write the heading as a new section at the end of the document. Each question takes this form, the closed one `{{PLUGIN_ROOT}}/shared/idea-document.md` states, and the section holds nothing beside its questions:
 
 ```markdown
 ### <Short Title>
@@ -157,7 +157,8 @@ Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin to
 Samples:
 
 - <one sample, as typed text>
-- <another sample, as typed text>
+- <a sample of several lines, its first line>
+  <each further line, indented under the bullet>
 ```
 
 - **The Short Title** is a phrase of a few words that identifies the question, the heading holding it alone, with no number. It is unique among the questions standing in the document, case ignored, and keeps to the character rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states for it.
@@ -165,8 +166,9 @@ Samples:
 - **What rests on it** says, briefly, which choices of the work wait for it, so the author sees why it is asked.
 - **The form the answer takes** is one typed sentence: shape the question so that one sentence answers it, and say so.
 - **The samples** are found before the question is written, by the rules of `{{PLUGIN_ROOT}}/shared/idea-inputs.md`: found in the project, found by research outside it, or made on the spot, the nearest thing that already exists first, and typed text only, a thing that is itself text shown as that text. Find them yourself, and never write a question that asks the author to supply one. They sample and do not cover: mark none as recommended, and pick none. Where you find none and can make none, write the question plain, with no `Samples:` line, and call nothing a sample.
+- **The lines of the form** are the form's alone. `Samples:` stands on a line of its own, and nothing but the samples' `- ` bullets follows it to the question's end. No line of the question's text opens at the first column with `## `, `### `, or `Samples:`, and a sample of several lines, or one holding such a line, has every line after its bullet's own indented by two spaces.
 
-Beyond the removals of step 4, change no question already standing, and reword, reorder, and remove nothing else in the document: the goal and every other section stay as they are. The document reads as the idea is now, so it holds no note of what this pass raised, listed, or removed.
+Beyond the removals of step 4, change no question already standing, and reword, reorder, and remove nothing else in the document: the `# ` heading holding the title, the goal, and every other section stay as they are. The document reads as the idea is now, so it holds no note of what this pass raised, listed, or removed.
 
 ### 9. Commit the idea
 
