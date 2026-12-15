@@ -220,5 +220,9 @@ The closing message of a direct update is `Idea changed.` alone where the update
 
 The priming part is a short piece of prose naming the entry by its identifier, such as `On the decision <identifier>:`, in no required wording; it carries neither the entry's text nor what the skill is to do with the input. `/discuss-in-mission-idea-context` defines no form and no argument for it, but its text does state a case for it: whenever what it is given names an entry of the list by its identifier and gives input on it, however worded, the input is handled as the skill says input on an entry is.
 
+### The renamed section keeps its opening sentences
+
+The sentences stay where they are: the section renamed `## Decisions to be made during delivery` opens with the same few general sentences, on what kind of thing the idea holds and what kind is its mission's, and the list of decisions follows beneath. `core/shared/idea-document.md` goes on stating that the section holds two things, the line and the list, and only the heading changes.
+
 ## Out of Scope
 

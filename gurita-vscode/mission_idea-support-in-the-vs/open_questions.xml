@@ -27,35 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Section line after rename">
-    <question>The section `## Where the idea ends` of an idea&apos;s document holds two things today: a few general sentences on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions left to delivery. Once the section is renamed `## Decisions to be made during delivery`, do those sentences stay in it above the list, move elsewhere in the document, or leave it, so that the section holds the list alone?</question>
-    <recommendation option="Stay above the list">The goal renames the section and gives its entries identifiers, and asks nothing else of it: the line goes on explaining, right above the entries, why they are left to the mission, every skill&apos;s rule about it holds as written, and the extraction tells the sentences from the entries by their bullets.</recommendation>
-    <alternative id="Stay above the list">
-      The sentences stay where they are: the renamed section opens with the same few general sentences, on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions follows beneath. `core/shared/idea-document.md` goes on stating that the section holds two things, the line and the list, and only the heading changes.
-      <advantage>It is the smallest change: the rule, what the opening skill and the catch-all may write there, and the ban in `/review-mission-idea` and `/discuss-mission-idea-open-question` on touching the line all hold as written, and the line goes on explaining, right above the entries, why they are left to the mission.</advantage>
-      <drawback>The new heading names only the list, so half of the line, on what the idea itself holds, stands under a heading that does not describe it, and whatever extracts the entries has to tell the sentences from the list. How easily it can depends on the layout an entry is given, which another question settles.</drawback>
-    </alternative>
-    <alternative id="Keep only the mission&apos;s half">
-      The section keeps an optional introduction above the list that says only what kind of decision is left to the mission. What kind of thing the idea itself holds is no longer part of it; where the author states that, it is written as ordinary free prose under a heading of the skill&apos;s or the author&apos;s choosing.
-      <advantage>Everything in the section then fits its new heading, and the general statement of what is left to delivery, which covers more than a list that is never complete, stays beside the entries.</advantage>
-      <drawback>It splits one statement of a boundary into two places that can drift apart, makes each writing skill judge which half a sentence belongs to, and still leaves prose in the section that an extraction has to pass over.</drawback>
-    </alternative>
-    <alternative id="Own fixed section">
-      The sentences move whole to a section of their own under a fourth fixed heading that `core/shared/idea-document.md` defines, optional as the other three are. `## Decisions to be made during delivery` holds the list alone.
-      <advantage>Each section holds one thing under a heading that names it: the list can be extracted with nothing to skip, and the boundary keeps a known place where every skill, and the author, finds it.</advantage>
-      <drawback>It adds a fixed part for a few sentences no skill&apos;s work keys on, so the &quot;exactly three fixed parts&quot; rule and every mention of the three fixed headings in the skills and `docs/workflow.md` change, and an idea carries one more heading for a line it may not even hold.</drawback>
-    </alternative>
-    <alternative id="Opening lines of the document">
-      The sentences move whole to a fixed place with no heading of its own: directly beneath the document&apos;s `#` title, ahead of the first `##` section, as an optional introduction. `## Decisions to be made during delivery` holds the list alone.
-      <advantage>A reader learns first what the idea covers and what it leaves to its mission, the list section is free of prose, and no fourth fixed heading is needed.</advantage>
-      <drawback>It makes a new kind of part, known by its position and not by a heading, in a document whose rules define sections by `##` headings and keep no order among them, and text an author puts under the title by hand cannot be told from the line.</drawback>
-    </alternative>
-    <alternative id="Drop the line">
-      The line leaves the document&apos;s definition: no part of `idea.md` is set aside for it, no skill writes general sentences on what the idea holds and what its mission does, and `## Decisions to be made during delivery` holds the list alone. Where the author says something of where the idea ends, it is recorded as any other statement is, in free prose under a heading the skill or the author chooses.
-      <advantage>It is the simplest form to state and to extract: one section, one list, and the special wording about the line goes from `core/shared/idea-document.md` and the skills, in an area whose rule files stand at their size budgets, while nothing the author actually said is lost.</advantage>
-      <drawback>The boundary has no known place any more: an idea may state it under any heading or nowhere, and the list, worded generally and never complete, is then often the only sign of what is left to the mission.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea reader placement">
     <question>The VS Code extension parses a mission&apos;s `open_questions.xml` in its own code and reads the live missions through its bundled copy of the plugin&apos;s missions tool, while no plugin tool reads an idea, and `core/shared/README.md` lists an idea discovery pattern and a tool query among the retired forms of how a skill is given an idea. Where does the code live that finds the project&apos;s ideas and extracts an idea&apos;s parts from `idea.md` for the extension: in the extension&apos;s own TypeScript, or in a plugin tool under `core/tools/` that the extension bundles and runs?</question>
     <recommendation option="All in the extension">It follows how the extension already reads every document of a live mission, one in-process parser per file with typed results for the tree, the page, and the bridge and no `python3` process per re-read, and the plugin&apos;s rules that no tool touches an idea and that none discovers one stay true as written.</recommendation>
