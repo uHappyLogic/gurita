@@ -14,7 +14,7 @@ This skill is the only one that adds an open question to an idea. It answers non
 
 A pass asks nothing and waits for nobody, so it runs the same with someone attending and headless: it reads, writes `idea.md`, commits it, and ends on its report, a status line and the Short Titles of the open questions still standing. An idea already handed over as a mission is not reviewed.
 
-How the skills shaping an idea tell an input from a decision, where a decision ends up, and how samples are gathered is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 8 follow the two.
+How the skills shaping an idea tell an input from a decision, where a decision ends up, and how samples are gathered is stated in `${PLUGIN_ROOT}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named, how an entry of the list of decisions is identified, and the handover mark, is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 2 to 8 follow the two.
 
 ## Usage
 
@@ -53,7 +53,7 @@ The mark in the document is the whole test. Name neither the mission the mark na
 
 - the **goal**, and every statement the other sections make: what the thing is for and for whom, what it should be like and unlike, what must not happen or change, which want gives way, a decision the author brought and kept;
 - the **open questions** standing under `## Open questions`, each by its Short Title;
-- the **entries** of the list of decisions to be made during delivery under `## Decisions to be made during delivery`;
+- the **entries** of the list of decisions to be made during delivery under `## Decisions to be made during delivery`, each by its identifier;
 - the **material** the document names: read each path it gives, a file standing beside `idea.md` only where the document names it.
 
 ### 3. Read the project, as far as the idea reaches
@@ -145,7 +145,7 @@ The kinds are a lens for the pass, never a form shown to the author and never a 
 
 Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin touches an idea, and no other file is created, copied, or changed, in the idea's directory or outside it. The pass writes two things and nothing else.
 
-**The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule of `${PLUGIN_ROOT}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new `- ` entry, worded as generally as the others, only where no entry covers it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
+**The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule of `${PLUGIN_ROOT}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry already standing keeps its identifier however its words are widened, and a new one's keeps to the rules `${PLUGIN_ROOT}/shared/idea-document.md` states for it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
 
 **The open questions, into their section.** Each unsaid thing steps 6 and 7 found is written as one open question under `## Open questions`, after the questions already standing there. Where the document holds no such section, write the heading as a new section at the end of the document. Each question takes this form:
 

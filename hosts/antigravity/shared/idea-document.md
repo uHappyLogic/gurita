@@ -2,7 +2,8 @@
 
 This is the single source of truth for what an idea is kept in: its directory, its one
 document `idea.md`, the three parts of that document that stand under fixed headings, what an
-open question of an idea is and how it is named, and the mark a handed-over idea carries.
+open question of an idea is and how it is named, what an entry of its list of decisions is and
+how it is identified, and the mark a handed-over idea carries.
 Every skill that reads or writes an idea follows it. Which skill writes which part, and when,
 is stated in each skill's own text.
 
@@ -81,9 +82,25 @@ command line or an invocation naming the question would read as something other 
 
 The section holds two things. The line, which opens it, is a few brief, general sentences on
 what kind of thing the idea holds and what kind is its mission's. The list of decisions to be
-made during delivery, beneath the line, is one `- ` bullet per entry, each naming a kind of
-decision in general words. The list is never complete, and an entry is not an open question:
-it holds back nothing.
+made during delivery stands beneath the line. It is never complete, and an entry is not an
+open question: it holds back nothing.
+
+Each entry is one `- ` bullet that opens with its identifier in bold type and then names the
+kind of decision in general words, in exactly this form:
+
+```markdown
+- **Git integration** How a run commits, and under what subject
+```
+
+No entry stands under a heading of its own.
+
+**The identifier** is a phrase of a few words that identifies the entry. It is unique among
+the entries standing in the list, and an entry is named by it case-insensitively, a run of
+whitespace read as one space. It keeps to the character rules stated above for an open
+question's Short Title, and no number is given. An entry is given its identifier once, when
+it is made, and keeps it for as long as it stands, however its text is reworded or widened.
+Where two entries are merged, the one that stands keeps its identifier and the other's goes
+with it. An identifier is free again once its entry leaves the list.
 
 ## The handover mark
 

@@ -20,7 +20,7 @@ Opens a new idea, once, from a description however rough. It first checks that t
 
 The repeatable engine of the ideation stage. Each pass reads the idea and, afresh and in full, as much of the project as the idea reaches: the context file with what it directs to, the record of the project's missions, the principle store, every part of the project the idea names, changes, or replaces, and every tracked file naming those parts. It forecasts the decisions a mission defined from the idea as it stands would meet, then sorts them:
 
-- **A decision whose pick can be reasoned** is never asked of you. It goes into the idea's list of decisions to be made during delivery, under `## Decisions to be made during delivery`, merged with its like under one general entry.
+- **A decision whose pick can be reasoned** is never asked of you. It goes into the idea's list of decisions to be made during delivery, under `## Decisions to be made during delivery`, merged with its like under one general entry that opens with a short name in bold, unique in the list, which the entry keeps however its text changes.
 - **Each unsaid thing a pick rests on**, something only you hold, becomes one open question under `## Open questions`: a Short Title of a few words, a question that one typed sentence answers, and the samples the pass found for it.
 - **The questions already standing** are checked against the idea as it now reads: one the document now answers, or that asks for the same thing as another, is removed, and one that has turned out to be a decision moves to the list. In doubt, a question stays as it is.
 

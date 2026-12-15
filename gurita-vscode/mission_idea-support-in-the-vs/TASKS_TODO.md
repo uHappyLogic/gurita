@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Give Each Decision Entry An Identifier
-
-Have `core/shared/idea-document.md` state, and every idea skill that writes the list of decisions to be made during delivery follow, that each entry is one `- ` bullet opening with its identifier in bold type and then naming the kind of decision in general words, as in `- **Git integration** How a run commits, and under what subject`, with no entry under a heading of its own. The identifier is a phrase of a few words under the Short Title character rules of an idea's open question, unique among the standing entries and matched case-insensitively, given once when the entry is made and kept while its text is reworded or widened, the standing entry keeping its title when two are merged and a title being free again once its entry leaves; the extension lists entries by it and input on a selected entry names it. Verified by the rendered shared documents and skills stating that one form and its lifetime rules, with the drift gate and both pytest runs passing.
-
----
-
 ## State The Idea Document Closed Grammar
 
 Have `core/shared/idea-document.md` state the `## Open questions` section as a closed grammar, in the same visible shape and in no file of its own: it holds only the handover mark, where one stands, and the questions, each a `###` heading line holding its Short Title alone, its text, and then optionally one `Samples:` line standing alone followed by `- ` bullets to the question's end, lines opening at the first column with `## ` or `### ` being reserved for headings and `Samples:` for its label, so a sample of several lines, or one holding such a line, is written indented under its bullet. The same document states that `idea.md` opens with one `# ` heading holding the idea's title, above every `## ` section, which no skill removes, and the skills that open an idea and write its questions follow both, because the extension's reader counts on title, text, and each sample as separate parts and takes whatever falls outside the grammar as a form error. Verified by the rendered document and skills stating the grammar and the title heading, with the drift gate and both pytest runs passing.

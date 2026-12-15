@@ -66,10 +66,12 @@ be a decision, which leaves the open questions section for the list.
 
 The list holds no line per question. An entry names a kind of decision in general words, and
 the questions under it are raised in the mission. So the decision goes under the entry that
-already covers it, which changes nothing where that entry's words already hold it, and
-becomes a new entry, worded as generally, only where no entry covers it. Three questions on
-whether a run commits its edit, under what subject, and which step removes a finished thing
-are one entry, "How git integration works".
+already covers it, which changes nothing where that entry's words already hold it and
+otherwise widens them, its identifier kept, and becomes a new entry, worded as generally and
+given an identifier of its own, only where no entry covers it. Either way the entry has the
+form `~/.gemini/config/plugins/gurita/shared/idea-document.md` states. Three questions on whether a run
+commits its edit, under what subject, and which step removes a finished thing are one entry,
+`- **Git integration** How git integration works`.
 
 No skill sets out to make the list: a skill looks ahead only as far as finding what the idea
 lacks takes, and no further for the list's sake. Nothing takes the list as complete.
