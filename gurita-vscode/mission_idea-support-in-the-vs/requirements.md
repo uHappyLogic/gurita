@@ -92,5 +92,9 @@ Once an idea is no longer in the checked-out tree, the Discord bridge removes it
 
 Once `/discuss-new-mission-idea` never asks to promote, an attended run ends on the report it opened on, `Idea opened.` with `Opened at <IDEA_DIR>` beneath, alone in the closing message, as a decline ends it today. It prints the same whether or not the conversation changed the document, and no new fixed line is made.
 
+### A stated input is a new fact, an edit of the text takes a plan
+
+For `/discuss-in-mission-idea-context` a new fact is any input about the idea the author states outright, as what they came to say, whether it adds to the document or goes against it; input on a selected entry of the decisions to be made during delivery counts too. The skill writes it with no plan and no approval wherever it bears, the `## Goal` section included, and a statement it contradicts gives way to it, as `/discuss-mission-idea-open-question` already records an input. A plan is still taken by a request about the document itself rather than about the idea: to reword, move, merge, or remove what it holds, with no new fact behind it. A fact only mentioned in passing inside a question is answered, not written.
+
 ## Out of Scope
 
