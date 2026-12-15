@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## End The Opening Skill On Its Report
-
-Remove from `/discuss-new-mission-idea` the closing step that shows the goal, asks for approval, and invokes the promotion, its placement proposal already gone since the promotion works out the scope itself, so the skill never asks to promote and works out no placement: an attended run ends on `Idea opened.` with `Opened at <IDEA_DIR>` beneath, alone in the closing message, whether or not the conversation changed the document, and no new fixed line is made. Its frontmatter description, the wrap-up rule in `core/skills/README.md`, and the user pages drop the offer with it. Verified by the rendered skill holding no promotion invocation, wrap-up slot, or placement proposal, with the drift gate and both pytest runs passing.
-
----
-
 ## Write New Facts Directly In The Idea Catch-All
 
 Give `/discuss-in-mission-idea-context` a direct update: any input about the idea the author states outright, as what they came to say, is written with no plan and no approval wherever it bears, the `## Goal` section included, a statement it contradicts giving way, while a request to reword, move, merge, or remove what the document holds still takes a plan and a fact only mentioned in passing inside a question is answered, not written. A direct update carries out the plan's whole open-question check in the same run and commit, every stated decision is first challenged with the turn ending there (a headless run ending once the challenge is printed, nothing written or committed) and then written as the author's reply leaves it, and every change, direct or planned, is committed with the commit neither asked about nor mentioned. Its closing message is `Idea changed.` alone, or with one `<Short Title> — <outcome>: <why>` line beneath for each open question it changed, and both `Idea change not committed —` lines stay word for word; verified by the rendered skill, its rule in `core/skills/README.md`, and the user pages stating this, with the drift gate and both pytest runs passing.

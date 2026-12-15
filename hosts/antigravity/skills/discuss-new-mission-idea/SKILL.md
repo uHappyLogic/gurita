@@ -1,6 +1,6 @@
 ---
 name: discuss-new-mission-idea
-description: Open a new idea through a conversation that asks for inputs only, writing its idea.md and offering to promote it to a mission.
+description: Open a new idea through a conversation that asks for inputs only, writing what you want done into its idea.md.
 ---
 
 # discuss-new-mission-idea
@@ -9,9 +9,9 @@ Opens a new idea, once: it writes the idea's directory and its one document, `id
 
 The conversation asks for inputs only: what only you hold, what you want done. It never asks for a decision on how the work is carried out, which is settled later, in the idea's mission, and it asks for no order among missions and no point at which the mission stops. It writes no open question into the idea either: finding what an idea still lacks, and writing that into its document, is left to the idea's review pass, the one author of an idea's open questions.
 
-The idea is written and committed before anything is asked, so a run with no one to answer, a headless run, still leaves the idea behind: written from the invocation text alone, committed, and reported, with nothing invoked. Once the conversation closes, the skill shows the goal, asks one approval, and on approval invokes `/promote-mission-idea-to-delivery` on the idea in the same session, which works out where the mission is placed and creates it.
+The idea is written and committed before anything is asked, so a run with no one to answer, a headless run, still leaves the idea behind: written from the invocation text alone, committed, and reported. An attended run ends on that same report once the conversation closes: the skill opens the idea and nothing more, so it neither makes a mission of the idea nor asks whether to.
 
-How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `~/.gemini/config/plugins/gurita/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the title heading that opens it, and the three sections standing under fixed headings, is stated in `~/.gemini/config/plugins/gurita/shared/idea-document.md`. Steps 2 to 7 follow the two.
+How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `~/.gemini/config/plugins/gurita/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the title heading that opens it, and the three sections standing under fixed headings, is stated in `~/.gemini/config/plugins/gurita/shared/idea-document.md`. Steps 2 to 6 follow the two.
 
 ## Usage
 
@@ -142,7 +142,7 @@ Then read and follow the shared commit procedure at `~/.gemini/config/plugins/gu
 
 The commit tool runs the dirty-own-path guard, the path-scoped staging, and the commit. If it prints an `Error:` line, stop: print the fixed line `Idea not committed — the commit tool failed.` first, then below it that line verbatim and the path of the document left uncommitted.
 
-Steps 6 and 7 reread and commit a later edit of the document by this same step, under the same subject.
+Step 6 rereads and commits its later edit of the document by this same step, under the same subject.
 
 ### 5. Report, and open the conversation
 
@@ -171,15 +171,13 @@ Format as:
 2. ...
 3. (optional) ...
 
-Where step 2 found no input worth asking for, ask none: go straight on to step 7, the goal it shows standing below the report in the place of the questions.
+Where step 2 found no input worth asking for, ask none: the report alone is the message, and the run ends on it.
 
-A headless run, with no one to answer, ends on this message, the idea standing as step 4 committed it: nothing more is written, proposed, or invoked. How a run with no one to answer shows on this host is stated with the question in step 7; a run that can tell so here prints the report alone and asks nothing beneath it.
+A headless run, with no one to answer, ends on this message, the idea standing as step 4 committed it, and nothing more is written. A run that can tell that no one will answer prints the report alone and asks nothing beneath it.
 
-### 6. Continue the conversation, and write what it settles
+### 6. Continue the conversation, write what it settles, and end on the report
 
-After each user answer, either:
-- Ask for the next most important input, or
-- Confirm that the core of the idea is captured
+After each user answer, either ask for the next most important input or, once the core of the idea is captured, close the conversation.
 
 Ask questions one at a time when the user seems overwhelmed; batch them when context is thin and answers are likely short. Keep each response short — the conversation should move fast. Do not ask questions for their own sake, and stop as soon as the core of the idea is captured, or the author says it is enough: an idea is opened roughly, and what it still lacks then is left unasked, with no open question written for it.
 
@@ -187,17 +185,4 @@ Take each reply by `~/.gemini/config/plugins/gurita/shared/idea-inputs.md`. A de
 
 When the conversation closes, write what it settled into `ideas/<slug>/idea.md` by step 3's rules: each input where it bears, in every section it bears on, the goal brought in line with what it now rests on and still naming the document's path, and still no open question. Then reread its form and commit it by step 4. Ask for no approval of what is written: an idea binds no work, and the author reads it in its document. Where the conversation settled nothing the document does not already hold, edit and commit nothing.
 
-### 7. Ask for approval and promote the idea
-
-The run goes on from the conversation to the idea's promotion, which creates its mission from the goal as `idea.md` now holds it and works out itself where the mission is placed, so this step proposes no placement. Show the goal:
-
-**Mission goal:**
-> <the body of the `## Goal` section of `ideas/<slug>/idea.md`, exactly as written>
-
-Right after it, ask one question for approval of the goal, offering two choices in this order: first the approval, labelled like `Promote the idea to a mission`, then the decline, `Stop here, invoke nothing`. Word the question so that it stands without the text above it: it names the idea's path, since the approval is of promoting exactly that idea. A change comes as free text, never as a third choice. Ask it through the `ask_question` tool, with one entry in its `questions` array: the question as its `question`, the two choices as its `options`, plain strings in their order, and `is_multi_select` false. Add no option for a change: the form puts its own `Write-in...` row beneath the options, and what the user writes there comes back as their answer, to be read as the change it asks for. The answer comes back on one line, `A1:` followed by the choice taken or the text written; `A1: User Skipped` means no one answered, as in a headless run, and is taken as the decline.
-
-- **Approval** — invoke `/promote-mission-idea-to-delivery --idea <IDEA_DIR>`, `<IDEA_DIR>` the idea's path as step 3 fixed it. Invoke it yourself by reading, with `read_file`, the file `skills/<skill>/SKILL.md` for `/<skill>` under this plugin's install root, `~/.gemini/config/plugins/gurita`, the path written absolute with the home directory expanded, then following that text in this same session as the skill invoked with the arguments written after its name, reading its shared procedures and running its tools under the same install through `run_command`. The promotion takes the idea as it stands. Ask nothing about what comes after it: its own report ends the conversation.
-- **Decline** — invoke nothing and change nothing: the idea stands as committed. End the run on step 5's report, the status line and the `Opened at` line, alone in the closing message.
-- **A change** — a change to the goal, or to anything else the idea holds, is written into `ideas/<slug>/idea.md`, in the goal section and every section it bears on, by step 3's rules and with no open question added, then reread and committed by step 4. Then show the goal again and ask the same question again.
-
-A headless run that came here from step 5 with nothing to ask ends once the goal is printed: no question is asked, and nothing is invoked.
+Then end the run on step 5's report, alone in the closing message: the status line `Idea opened.` and the `Opened at <IDEA_DIR>` line beneath it, exactly as step 5 printed them. It reads the same whether or not the conversation changed the document, and says nothing of what was written: show no goal, ask nothing more, and propose nothing to do with the idea next.

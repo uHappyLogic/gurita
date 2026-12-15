@@ -90,12 +90,10 @@ The offer is gone once either file holds the heading: the bootstrap's commit, th
 **New mission** runs the `discuss-new-mission-idea` recipe and **Define mission** the
 `promote-mission-idea-to-delivery` recipe. Every mission starts from an idea, kept in a directory
 of its own holding an `idea.md`. A **New mission** run opens one from the description you type: it
-writes and commits `ideas/<slug>/idea.md`, holds a conversation about what you want done, then
-shows the mission's goal, asks you to approve it, and on your approval invokes
-`promote-mission-idea-to-delivery` in that same session, which works out where the mission is
-placed and creates it, so no **Define mission** run has to follow it. Declining leaves the idea standing and defines nothing,
-and so does a headless variant of the recipe, whose run ends once the idea is committed and
-reported. **Define mission** creates a mission from an idea that already stands, one that a
+writes and commits `ideas/<slug>/idea.md`, holds a conversation about what you want done, writes
+what it settles into that document, and ends on the idea's path. It defines no mission and never
+asks to. A headless variant of the recipe ends once the idea is committed and reported.
+**Define mission** creates a mission from an idea that already stands, one that a
 **New mission** run left or one you wrote by hand with its goal under `## Goal`, given the path of
 the idea's directory, which is all you type: the promotion works out the mission's scope, the
 directory holding the core of its work, itself. The extension lists no idea, so you type or paste
@@ -124,10 +122,10 @@ settles, with no mission live, while the live missions cannot be read, and above
   would open it. Each run notes the live missions when it starts, and the window opens on the first
   full re-read, made while the run's terminal is still open, that lists a live mission the run did
   not find at its start: the re-read the file and git watchers make as the definition's
-  `requirements.md` appears or its commit lands. A **New mission** conversation's mission therefore
-  opens as soon as the conversation defines it on your approval, and a **Define mission** run's as
-  soon as its definition lands, before its terminal closes. The window opens once: closed, it is not opened again by a later
-  re-read. A run that defined no mission opens nothing, and so does a re-read that fails; a re-read
+  `requirements.md` appears or its commit lands. A **Define mission** run's mission therefore
+  opens as soon as its definition lands, before its terminal closes, while a **New mission** run
+  opens an idea and defines no mission of its own. The window opens once: closed, it is not
+  opened again by a later re-read. A run that defined no mission opens nothing, and so does a re-read that fails; a re-read
   still under way when the terminal closes counts as made while it was open, so the re-read that
   replaces it opens the window.
 - A mission made in a terminal outside the extension, or arriving with a pull or a branch switch,
@@ -301,8 +299,8 @@ with its title and described by its path, and opens the picked one's window, or 
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
 is no other entry point: there is no status bar item or keybinding, and the one window that opens
-by itself is the window of the mission a **New mission** conversation or a **Define mission** run
-defined, on the first re-read that lists it while that run's terminal is open (see The rows that
+by itself is the window of the mission a **New mission** or **Define mission** run defined, on
+the first re-read that lists it while that run's terminal is open (see The rows that
 start a mission above); a mission made any other way gets its row through the next re-read and
 its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
