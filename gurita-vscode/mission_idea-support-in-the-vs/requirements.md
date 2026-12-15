@@ -76,5 +76,9 @@ No other mission is live, so nothing holds `gurita-vscode/`, this mission's scop
 
 ## Decisions
 
+### No scope on the promotion
+
+`--at` leaves `/promote-mission-idea-to-delivery`: its one form is `/promote-mission-idea-to-delivery --idea <path>`, the scope of every mission it creates is the automatic one, and no scope can be given. Whatever follows the idea's path, an `--at <scope>` included, is not read, and the promotion goes on without a stop or a word about it, so the step that reads the scope and its fixed line `Mission not defined — no --at scope was given.` go with nothing put in their place. The mission-definition tool keeps its own required `--at`, which the skill fills with the scope it arrived at.
+
 ## Out of Scope
 
