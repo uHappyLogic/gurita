@@ -998,6 +998,46 @@
   </open-question>
   <open-question id="Hand-edited idea document">
     <question>The VS Code extension&apos;s idea window can open `idea.md` in a native editor, where the author may edit it by hand and leave the change uncommitted, and every idea skill commits `idea.md` whole under its own subject, so the next run that commits would record the hand edit under that subject. A mission&apos;s page shows a notice, display only, while `requirements.md` or `open_questions.xml` holds an uncommitted change. What does the extension do while an idea&apos;s `idea.md` holds an uncommitted change: nothing, show such a notice, refuse to start a run for the idea, or offer a control that commits the edit?</question>
+    <alternative id="Do nothing">
+      The extension neither reads nor shows that `idea.md` holds an uncommitted change. Every run of the idea starts as on a clean document, and the next skill run that commits takes the hand edit into its own commit.
+      <advantage>It costs nothing to build, and it matches how the idea skills work: none of them stops on an uncommitted `idea.md`, they read the edited file from the working tree, and the promotion takes the goal from it as it stands. The hand edit is therefore used and, in the end, committed without the author doing anything.</advantage>
+      <drawback>The author is never told that the edit is unsaved in history or that a later `Idea-review:`, `Idea-input:`, `Idea-change:`, or, at the promotion, `Mission-definition:` commit will carry it. A review pass that itself changed nothing would even report `Idea reviewed.` and commit the hand edit alone. An edit after which no run commits stays uncommitted unseen.</drawback>
+    </alternative>
+    <alternative id="Display-only notice">
+      The idea&apos;s window shows a notice while `git status --porcelain` prints a line for `idea.md`, saying that the next run that commits will record the change under its own subject. It is read with the idea&apos;s other facts on every re-read and is gone once the change is committed or discarded. It disables nothing and offers no control: the author commits with git or VS Code&apos;s Source Control, or lets the next run take the edit.
+      <advantage>The author learns the one consequence before starting a run and loses no freedom, in the form the mission page already has: the status read in `src/stops.ts` and the notice drawn in `src/webview/page.ts` can be followed almost as they stand.</advantage>
+      <drawback>The mission page&apos;s notice warns of a run that would stop, while here nothing stops, so it reports a condition that is often harmless and may be learned as noise. It also shows for a moment while a running skill has edited the document and not yet committed, and an author who wants a commit of its own must leave the window to make it.</drawback>
+    </alternative>
+    <alternative id="Notice with commit control">
+      The idea&apos;s window shows the notice while `idea.md` holds an uncommitted change, and beside it a button that commits that one file, path-scoped, under a subject of the hand edit&apos;s own. No run is refused or asked about: an author who ignores the button has the edit recorded by the next run that commits.
+      <advantage>One click gives the hand edit its own commit, so the log tells the author&apos;s edits from a skill&apos;s, without the author composing a git command, which fits the goal of working on an idea without the command line. Nothing is forced on an author who does not care.</advantage>
+      <drawback>It would be the first commit the extension makes itself: it holds no commit code and bundles only the missions tool, so it needs its own git write or a bundled copy of the commit tool, a subject for hand edits beside the skills&apos; four idea markers, and handling of a failed commit. VS Code&apos;s Source Control already offers the same act.</drawback>
+    </alternative>
+    <alternative id="Automatic commit before a run">
+      Nothing is shown and nothing is asked. When a run is started for an idea whose `idea.md` holds an uncommitted change, the extension first commits that one file, path-scoped, under a subject of the hand edit&apos;s own, and then starts the run; where that commit fails, the run does not start and the failure is told.
+      <advantage>No run started from the extension carries an earlier hand edit under a skill&apos;s subject, with no click and no decision asked of the author, in keeping with an ideation stage whose skills commit without asking.</advantage>
+      <drawback>The extension commits the author&apos;s own text unasked, a half-finished or mistaken edit included, at a click that names only the run. It needs the same new commit code, subject, and failure handling as a button, and it covers neither a run started from a terminal nor an edit made while a run is already going.</drawback>
+    </alternative>
+    <alternative id="Confirm at the click">
+      A click that starts a run for an idea whose `idea.md` holds an uncommitted change asks first, saying that the run&apos;s commit will take the change with it, with two outcomes: start anyway, or cancel. The extension commits nothing; an author who wants a separate commit cancels and makes it with git or Source Control.
+      <advantage>The warning comes exactly when the hand edit is about to be recorded under a skill&apos;s subject, so it cannot be overlooked as a standing notice can, and the author still goes on with one more click.</advantage>
+      <drawback>Every run after every hand edit costs an extra click, also where the author edited the document precisely so that the run reads it, and also for a run that may commit nothing, such as a question to the catch-all. If the promotion&apos;s click is to ask a confirmation of its own, the two have to be joined into one.</drawback>
+    </alternative>
+    <alternative id="Confirm with commit first">
+      A click that starts a run for an idea whose `idea.md` holds an uncommitted change asks first, with three outcomes: commit the change under a subject of its own and then start the run, start the run as it is, or cancel. The extension makes that commit itself, path-scoped to the one file.
+      <advantage>The author decides at the one moment the subject matters and gets the separate commit and the run from a single answer, leaving neither the window nor the flow.</advantage>
+      <drawback>It carries both costs: a prompt ahead of every run after a hand edit, and the extension&apos;s first commit code, with its own subject and failure handling. An edit that no run follows is never pointed out, and a confirmation the promotion&apos;s click might have of its own would have to be joined with this one.</drawback>
+    </alternative>
+    <alternative id="Refuse runs">
+      While `idea.md` holds an uncommitted change, the idea&apos;s window shows a notice saying so, and every run the extension would start for the idea is refused until the change is committed or discarded. The extension offers no commit control: the author clears the change with git or Source Control.
+      <advantage>It guarantees that no run started from the extension mixes a hand edit into a skill&apos;s commit, so each `Idea-*` commit started there opens on a clean document, and it needs a git read only, no git write.</advantage>
+      <drawback>It blocks runs the skills themselves accept, and sends an author who edits by hand to git before every next step, against the goal of working on an idea without composing commands. It also blocks the plain recovery from a skill whose own commit failed and left `idea.md` uncommitted, which is to run again, and it is stricter than the mission page, whose notice disables nothing.</drawback>
+    </alternative>
+    <alternative id="Refuse runs with commit control">
+      While `idea.md` holds an uncommitted change, every run the extension would start for the idea is refused, and the notice saying so carries a button that commits that one file, path-scoped, under a subject of the hand edit&apos;s own, after which runs start again.
+      <advantage>It gives the same guarantee of a clean document before every run started from the extension, while the way out is one click in the same window, and the author sees and makes the commit instead of having it made unasked.</advantage>
+      <drawback>It is the largest build, a block on every run control beside the extension&apos;s first commit code with its subject and failure handling, all to keep commit subjects exact for a document that binds no work. Where the commit fails, the idea cannot be worked on from the extension until the author repairs it with git.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea window after reload">
     <question>In the VS Code extension a live mission&apos;s window is restored after a reload of the editor, through a panel serializer, and a finished mission&apos;s window is not. Is an idea&apos;s window restored after a reload, or opened again from its row?</question>
