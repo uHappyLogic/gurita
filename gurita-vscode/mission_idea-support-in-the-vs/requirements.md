@@ -148,5 +148,9 @@ A handed-over idea keeps its row, marked as handed over, and a click on it opens
 
 The side-bar row **New mission** and its command's title become **New idea**, naming exactly what a run leaves: a new `ideas/<slug>/idea.md`. The `discuss-new-mission-idea` recipe behind it keeps its name.
 
+### A new idea's window opens by itself without taking focus
+
+When a run started from the side bar opens a new idea, the idea's window opens by itself once, on the first re-read that lists an idea the run did not find at its start, while the run's terminal is still open, but it opens without taking the keyboard focus, so the cursor stays in the terminal where the conversation runs. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
+
 ## Out of Scope
 
