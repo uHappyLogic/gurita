@@ -184,5 +184,9 @@ The extension neither reads nor shows that an idea's `idea.md` holds an uncommit
 
 Every idea window open before a restart or a window reload comes back in the editor group and tab position it held, through a panel serializer for its own view type. Its page saves the idea's path and the user's place in it, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed. One whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live.
 
+### Each part of an idea document fails alone
+
+The extension reads an idea's goal, its open questions, and its decisions to be made during delivery as three separate parts, as a mission's three files are read. A departure in one part replaces that part alone: its slot in the row, where the row shows it, reads `?` with the cause in the hover text, and in the window its pane holds a notice naming the file and the departure, while the other parts are drawn and can be acted on as usual. Two questions under one Short Title fail the whole open questions part, an entry with no identifier the whole decisions part, and a missing goal the goal alone. An absent open questions or decisions section is an empty part and no departure. A fault that cannot be tied to one part, such as a merge-conflict marker, fails all three.
+
 ## Out of Scope
 
