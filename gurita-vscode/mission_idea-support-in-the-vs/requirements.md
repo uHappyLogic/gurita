@@ -176,5 +176,9 @@ The review pass ships as a headless `claude -p` line. Both lines that invoke `/d
 
 Every run started on an existing idea, the promotion included, is held under the idea's path as a mission's run is. It is handed an end file, the idea's page draws it running and then ended, a second click while it goes starts nothing and brings its terminal forward, and the idea is released the moment the end file stands, its terminal still open or not. A run holding a headless line notifies its end when the idea's window is not in view, the button opening that window, and a run of one interactive line alone notifies nothing. The last-run report says only how the run ended: finished, or stopped, with the recipe line and its skill. A run that opens a new idea has no idea path when it starts, so it stays a run that belongs to nothing.
 
+### An uncommitted idea.md is not shown
+
+The extension neither reads nor shows that an idea's `idea.md` holds an uncommitted change: it shows no notice, refuses no run, and offers no control that commits the edit. Every run of the idea starts as on a clean document, and the next skill run that commits takes the hand edit into its own commit.
+
 ## Out of Scope
 
