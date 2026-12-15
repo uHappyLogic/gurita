@@ -177,6 +177,31 @@
   </open-question>
   <open-question id="Priming part source">
     <question>Every action the VS Code extension runs is a recipe line from `shipped_recipes.md` or from a recipe file of the project or the user, its placeholders filled from values the user types or the page supplies, and a variant&apos;s lines can be edited in the Settings window. Where does the wording of the priming part stand, the prompt segment the extension puts before a user&apos;s input on a decision to be made during delivery: in the recipe line itself, where a user can edit it, or in the extension&apos;s code, reaching the line through a placeholder?</question>
+    <alternative id="Wording in the recipe line">
+      The priming part&apos;s words stand literally in the prompt of a recipe line in `shipped_recipes.md`, before the placeholder for what the user typed. Placeholders carry only plain values: the idea&apos;s path, whatever the page supplies of the selected entry, and the typed input. The words are edited like the rest of the line, in the Settings window or in a project or own recipe file, and nothing checks them.
+      <advantage>It is how every shipped button recipe works today: the line shows the whole prompt before the click, the variant dropdown and line editor apply unchanged, and the code gains only placeholders for values.</advantage>
+      <drawback>An edit can break the words unnoticed. A stored copy also keeps its full lines, so a user who changed only the model keeps the old words after an update changes the shipped ones, and each project or own variant must repeat them, which is costly if `/discuss-in-mission-idea-context` matches a fixed form (the question `Priming part`).</drawback>
+    </alternative>
+    <alternative id="Wording in the extension behind a placeholder">
+      The extension owns the whole priming part, as text in its code or in a bundled file as `assign_prompt.md` is, fills it with the selected entry, and hands it to the run as the value of one new known placeholder. The recipe line holds that placeholder before the one for the typed input, so a user can edit the line&apos;s model, effort, flags, and surrounding words, and move or drop the placeholder, but cannot edit the priming part&apos;s words.
+      <advantage>The words have one source for every variant, whether shipped, project, own, or stored, so they always match the extension&apos;s version and can be unit tested, while the model and effort stay editable in the line.</advantage>
+      <drawback>The line shows only a placeholder&apos;s name where the words go, so the user neither sees nor can tune what is sent, and it is the first placeholder to carry extension-written prose instead of a typed or selected value.</drawback>
+    </alternative>
+    <alternative id="Lead in the extension, instruction in the line">
+      The priming part is split. The extension composes the lead that names the selected entry and passes it through a new placeholder, while the words telling the skill what to do with the input stand literally in the recipe line, where a user can edit them.
+      <advantage>The part that must identify the entry correctly cannot be broken by rewording, while the part a user may want to tune stays visible and editable.</advantage>
+      <drawback>One prompt segment has two homes that must read correctly together, and a stored copy can still hold outdated instruction words. It is viable only if the priming part holds an instruction beside the entry, which the question `Priming part` settles.</drawback>
+    </alternative>
+    <alternative id="Wording in the skill&apos;s own text">
+      The extension holds no wording, in a line or in code. The recipe line passes the idea&apos;s path, the selected entry&apos;s identifier, and the typed input in an argument form that `/discuss-in-mission-idea-context` documents in its usage, as the `discuss-open-question` line passes `&lt;Short Title&gt;. &lt;note&gt;`, and the skill&apos;s text says what that form means.
+      <advantage>What the input means is stated once, beside the behaviour it triggers, so it holds for every harness and for a call typed by hand, and the line stays as short as the other button recipes.</advantage>
+      <drawback>It is viable only if the priming part is a form the skill defines and needs no more than the entry&apos;s identifier, which the question `Priming part` settles. The plugin and the extension are also released separately, so an installed plugin copy older than the form would read it as ordinary text.</drawback>
+    </alternative>
+    <alternative id="Whole line composed by the extension">
+      The action is no recipe. The extension composes the whole command line itself, priming part included, from a harness, model, and effort, as it does for Auto-assign and the assignment guideline run, whose values the user sets in the Settings window. No line, variant, or placeholder exists for it.
+      <advantage>Nothing a user edits can separate the priming part from the input or drop it, and the user still chooses the harness, model, and effort.</advantage>
+      <drawback>It departs from the page&apos;s other typed-input actions, which are all recipes: no variant dropdown, no project or own variants, and no editable flags, and it needs a further run-values entry in the store and the Settings window for one short prompt.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Decision entry after input">
     <question>An idea&apos;s author may give input, at the level of the idea, on a selected entry of its list of decisions to be made during delivery, through `/discuss-in-mission-idea-context`. By `core/shared/idea-inputs.md` the list holds only what is left to delivery, and a decision the author makes and keeps is written into the document as made and is no entry of the list. What does input on an entry do to that entry: leave it as it stands, the input written elsewhere in the document, reword it, or remove it from the list where the input settles it?</question>
