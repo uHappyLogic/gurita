@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Shared Idea Document Layout
-
-Add to `core/shared/` the one statement of what an idea is kept in, for the five skills that read or write one: a directory holding `idea.md`, plain Markdown stating what holds as it stands, with exactly three parts under fixed headings, each appearing at most once and standing in any position (the goal, the open questions, and the list of decisions left to delivery with its line on where the idea ends), every other section free prose under headings the skills or the author choose. It states that what an idea still lacks is called an open question, asks for an input only, and is identified by a Short Title of a few words, unique among the questions standing and kept to the character rules the open-question tool applies to a mission's Short Titles; that no skill writes any file but `idea.md`, material the author names recorded as the path the author gave; and the one-line handover mark the promotion writes at the head of the open questions section. Verified by the text holding each of these points as the recorded decisions state them, and by the drift gate, the knowledge-tree test, and both pytest runs passing.
-
----
-
 ## Add The Shared Input And Decision Rules
 
 Add to `core/shared/` the rules every idea skill sorts and asks by, following the draft's proposals under Inputs and decisions and Giving an input: the three-outcome test telling an input from a decision, a question classified as a decision written into the idea's list under the entry that already covers it or as a new general one and never asked of the author, a decision the author brings briefly challenged and kept where the author doubles down, and what an answer leaves unsaid put to the test rather than guessed. It also states how samples are gathered, as typed text only: found in the project, found by research outside it, or made on the spot, the nearest thing that already exists first, the runner finding them itself before it asks, with no means, tool, or search named. Verified by the text holding each of these points, the draft's term open input standing only in the explanation of the distinction between inputs and decisions, and the drift gate, the knowledge-tree test, and both pytest runs passing.

@@ -1,0 +1,98 @@
+# Idea document (shared)
+
+This is the single source of truth for what an idea is kept in: its directory, its one
+document `idea.md`, the three parts of that document that stand under fixed headings, what an
+open question of an idea is and how it is named, and the mark a handed-over idea carries.
+Every skill that reads or writes an idea follows it. Which skill writes which part, and when,
+is stated in each skill's own text.
+
+## The directory and its document
+
+An idea is a directory holding `idea.md`. The document is plain Markdown, and it is the one
+statement of what the idea holds.
+
+No skill writes any file but `idea.md`: none creates, copies, moves, or removes anything else
+in the idea's directory, and no tool touches an idea, so the document is written and edited
+directly. Material the author names, something that already exists and must be used, is
+recorded in `idea.md` as the path the author gave, wherever that path points, and is never
+copied into the idea's directory. A file standing in the directory beside `idea.md` is the
+author's to add, change, and remove; a skill reads it only where `idea.md` names it or the
+author names it in the invocation.
+
+## What holds as it stands
+
+`idea.md` always reads as the idea is now. An input the author gives is written where it
+bears, in every section it bears on, so the document stays one statement. It holds no record
+of how it came to read as it does: no answers as they were typed, no dates, no list of what
+a run changed. An open question answered or removed simply leaves its section. What a run
+changed is said to the author in the conversation, and what the document said before is read
+from git.
+
+## The three fixed parts
+
+Exactly three parts of `idea.md` stand under fixed headings, each written exactly as shown:
+
+- `## Goal` holds the idea's goal.
+- `## Open questions` holds the open questions still standing.
+- `## Where the idea ends` holds the idea's line on where it ends and the list of decisions
+  left to delivery.
+
+Each fixed heading appears at most once, so a part the idea does not hold yet has no heading.
+The three sections stand in any position in the document: no order among them, or between
+them and the rest, is stated, kept, or checked. A section runs from its `##` heading to the
+next `##` heading or the end of the file.
+
+Every other section is free prose under a heading the skills or the author choose, any
+heading but the three above.
+
+### The goal
+
+The section holds the goal alone, as prose with no heading inside it: it is taken whole and
+verbatim as the goal of the idea's mission, so nothing about the section itself stands in it.
+It reads as the goal at every point, so a change to what the goal rests on brings it in line
+in the same edit.
+
+### The open questions
+
+What an idea still lacks is called an open question, and the idea's are told from a mission's
+by saying whose: an idea's open question, a mission's open question. An idea's open question
+asks for an input only, something the author gives that nobody else holds, and never for a
+decision. Only what stands open is in the section.
+
+Each open question stands under a `###` heading that is its Short Title alone, with the
+question's own text beneath it.
+
+**The Short Title** is a phrase of a few words that identifies the question. It is unique
+among the questions standing in `idea.md`, and a question is named by it case-insensitively,
+a run of whitespace read as one space, so two titles differing only in case are one title. No
+number is given, and a title is free again once its question leaves the section. It keeps to
+the character rules the open-question tool applies to a mission's new Short Titles: it is not
+empty, and it holds no `/`, `"`, `$`, backtick, `\`, or control character and no `.` followed
+by whitespace, and neither opens with a `-` nor ends in a `.`. These are the characters a
+command line or an invocation naming the question would read as something other than text.
+
+### Where the idea ends
+
+The section holds two things. The line is a few brief, general sentences on what kind of
+thing the idea holds and what kind is its mission's. The list of decisions left to delivery
+is one `- ` bullet per entry, each naming a kind of decision in general words. The list is
+never complete, and an entry is not an open question: it holds back nothing.
+
+## The handover mark
+
+An idea handed over as a mission carries the handover mark, written by the promotion, the
+skill that creates the idea's mission, and by nothing else. It is one line at the head of the
+open questions section, the first line under the `## Open questions` heading and above every
+question, in exactly this form, `<MISSION_DIR>` being the mission's path as it was printed
+when the mission was created, trailing slash included:
+
+```markdown
+Handed over as `<MISSION_DIR>`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `<MISSION_DIR>requirements.md`, and none is promised.
+```
+
+Where `idea.md` holds no open questions section, the mark is written with the heading above
+it, as a new section at the end of the document. No question under the mark is changed.
+
+An idea was handed over exactly when the first non-blank line under its `## Open questions`
+heading opens with `Handed over as`. A document with no such section, or with anything else
+at its head, was not.
