@@ -112,5 +112,9 @@ Input the author gives on an entry of the list of decisions to be made during de
 
 An idea's open questions stay under `## Open questions` in `idea.md` in the same visible shape, in no file of their own, but `core/shared/idea-document.md` states that shape as a closed grammar. The section holds only the handover mark, where one stands, and the questions. Each question is a `###` heading line holding its Short Title alone, its text, and then optionally one `Samples:` line standing alone, followed by `- ` bullets to the question's end. Lines opening at the first column with `## ` or `### ` are reserved for headings, and `Samples:` for its label, so a sample of several lines, or one that holds such a line, is written indented under its bullet. Title, text, and each sample are separate parts a reader may count on, and whatever falls outside the grammar is a form error and not a guess.
 
+### Each idea skill rereads the form before it commits
+
+The form the extraction needs is kept by the idea skills themselves, with no tool added. The skills keep editing `idea.md` with the file tools, and a fixed step in the shared text has each of them read the two parts, the open questions and the decision entries, again after its edit, hold them against a short list of the form's rules, and put right whatever departs, the author's hand edits included, before it commits. The check is the agent's own reading.
+
 ## Out of Scope
 
