@@ -1,6 +1,7 @@
 <open-questions>
   <open-question id="Opening skill close">
     <question>`/discuss-new-mission-idea` closes its conversation today by showing the mission&apos;s goal with a placement and asking one approval to promote the idea, and on a decline it ends on its opening report, `Idea opened.` with the `Opened at` line beneath. Once the skill never asks to promote, what does an attended run end on after the conversation closes and what it settled is committed: that report again, a closing line of its own, or nothing beyond the conversation&apos;s last message?</question>
+    <recommendation option="Opening report again">Once nothing is promoted every attended run ends as today&apos;s decline does, so the close already exists: the fixed report with the path every later idea skill is given stands last on the screen, no new fixed line is made, and a second commit that fails already stops on its own line.</recommendation>
     <alternative id="Opening report again">
       The attended run ends on the report it opened on, `Idea opened.` with `Opened at &lt;IDEA_DIR&gt;` beneath, alone in the closing message, as a decline ends it today. It prints the same whether or not the conversation changed the document, and no new fixed line is made.
       <advantage>The idea&apos;s path, which every later idea skill is given, stands last on the screen after a long conversation, and the skill keeps its one success line: the text is today&apos;s decline branch, with no new row in `tests/fixed_console_lines.tsv`.</advantage>
@@ -39,6 +40,12 @@
   </open-question>
   <open-question id="Direct update boundary">
     <question>`/discuss-in-mission-idea-context` is to update an idea&apos;s document directly where what it is given is a new fact about the idea, while today it changes `idea.md` only through a plan the user approves. What does the skill take as a new fact, written with no plan and no approval, and what still takes a plan: for instance an input the author states outright on one side, and a request to reword, move, or remove what the document already holds on the other?</question>
+    <recommendation option="Stated input, earlier gives way">The line follows what the author is doing, telling something about the idea or asking for an edit of its text, and it is the rule `/discuss-mission-idea-open-question` already records by, so one input is treated alike through either skill and recorded whole; an idea binds no work, and a recording that reads wrong is righted by a later run.</recommendation>
+    <alternative id="Stated input, earlier gives way">
+      A new fact is any input about the idea the author states outright, as what they came to say, whether it adds to the document or goes against it; input on a selected entry of the decisions to be made during delivery counts too. The skill writes it wherever it bears, the `## Goal` section included, and a statement it contradicts gives way to it, as `/discuss-mission-idea-open-question` already records an input. A plan is taken by a request about the document itself rather than about the idea: to reword, move, merge, or remove what it holds, with no new fact behind it. A fact only mentioned in passing inside a question is answered, not written.
+      <advantage>The line follows what the author is doing, telling something about the idea or asking for an edit of its text, and matches the rule the idea&apos;s question skill already records by, so the same input is treated alike through either skill and a headless run records it whole.</advantage>
+      <drawback>A statement the author made earlier, or the goal a promotion copies word for word into the mission, can be replaced on the skill&apos;s own reading of how far the new fact reaches, with no approval before the commit.</drawback>
+    </alternative>
     <alternative id="Pure additions only">
       A new fact is something the author states outright, as what they came to say, that the idea&apos;s document does not hold yet and that goes against nothing standing in it; input on a selected entry of the decisions to be made during delivery counts where it meets the same terms. The skill writes it as free prose, beside what is there. Everything that would alter standing text takes a plan: a statement that contradicts or replaces an earlier one, any change to the `## Goal` section, and every request to reword, move, or remove something. A fact only mentioned in passing inside a question is answered, not written.
       <advantage>Nothing the author wrote before is ever changed without their approval, so a misread statement costs at most one added sentence, undone by reverting one commit.</advantage>
@@ -48,11 +55,6 @@
       A new fact is anything about the idea the skill recognizes in what the author says, whether stated as the point of the message or mentioned in passing while asking something else, that the document does not hold and that goes against nothing in it. The skill answers the question, if there was one, and writes the fact as free prose. Everything that would alter standing text takes a plan: a statement that contradicts or replaces an earlier one, any change to the `## Goal` section, and every request to reword, move, or remove something.
       <advantage>What the author lets drop in a conversation is kept without their having to repeat it as a statement to record, while standing text stays protected by approval.</advantage>
       <drawback>A run that only asks a question no longer reliably leaves the document unchanged: a thought tried aloud or a supposition can be written and committed as what the author wants, and the author did not ask for anything to be recorded.</drawback>
-    </alternative>
-    <alternative id="Stated input, earlier gives way">
-      A new fact is any input about the idea the author states outright, as what they came to say, whether it adds to the document or goes against it; input on a selected entry of the decisions to be made during delivery counts too. The skill writes it wherever it bears, the `## Goal` section included, and a statement it contradicts gives way to it, as `/discuss-mission-idea-open-question` already records an input. A plan is taken by a request about the document itself rather than about the idea: to reword, move, merge, or remove what it holds, with no new fact behind it. A fact only mentioned in passing inside a question is answered, not written.
-      <advantage>The line follows what the author is doing, telling something about the idea or asking for an edit of its text, and matches the rule the idea&apos;s question skill already records by, so the same input is treated alike through either skill and a headless run records it whole.</advantage>
-      <drawback>A statement the author made earlier, or the goal a promotion copies word for word into the mission, can be replaced on the skill&apos;s own reading of how far the new fact reaches, with no approval before the commit.</drawback>
     </alternative>
     <alternative id="Stated input, goal guarded">
       A new fact is any input about the idea the author states outright, as what they came to say, whether it adds to the document or goes against it; input on a selected entry of the decisions to be made during delivery counts too. The skill writes it into the free prose, where a statement it contradicts gives way to it. A plan is taken wherever the `## Goal` section would have to change, and by every request to reword, move, or remove what the document holds. A fact only mentioned in passing inside a question is answered, not written.
@@ -67,6 +69,8 @@
   </open-question>
   <open-question id="Brought decision challenge">
     <question>By `core/shared/idea-inputs.md` a decision the author brings to an idea skill is challenged briefly, once, and kept where the author doubles down, and `/discuss-in-mission-idea-context` makes that challenge at the head of the plan it asks approval for. Once the skill updates the idea&apos;s document directly for a new fact, is a decision the author states still challenged before it is written, which a headless run has nobody to answer, or written at once as made?</question>
+    <depends-on question="Idea recipe line modes" option="Headless review, interactive catch-all"/>
+    <recommendation option="Always challenge first, headless writes nothing">The goal changes how a new fact is written, not how a decision is met, so the rule of `core/shared/idea-inputs.md` stays whole and the same as in `/discuss-mission-idea-open-question`; the second turn it costs is answered in the session the catch-all&apos;s lines open.</recommendation>
     <alternative id="Always challenge first, headless writes nothing">
       Every decision the author states is challenged before anything is written: the skill says what problem or want the decision appears to serve, or that it agrees with what the idea already says, and ends its turn there. The author&apos;s reply keeping the decision has it written as made, with the reason given; a reply taking the way back has what they then say written instead. A headless run ends once the challenge is printed, with nothing written and nothing committed.
       <advantage>It keeps the rule of `core/shared/idea-inputs.md` whole and the same in every idea skill: `/discuss-mission-idea-open-question` already records an input at once, yet ends its turn on the challenge of a decision and writes nothing for one in a headless run.</advantage>
@@ -100,6 +104,7 @@
   </open-question>
   <open-question id="Direct update question check">
     <question>A plan of `/discuss-in-mission-idea-context` checks every open question standing in the idea against the change it makes: one the change gives the input for leaves its section, one whose ground shifts has its text brought in line, and one that became a decision moves to the list of decisions. Does a direct update, made with no plan, carry out the same check, or write the new fact where it bears and leave every open question as it stands?</question>
+    <recommendation option="Same full check">The document must stay one consistent statement of the idea whichever way a change came in, and `/discuss-mission-idea-open-question` already makes this very check with no approval, so the catch-all keeps one rule for a plan and a direct update, a question changed only with evidence and left as it is in doubt.</recommendation>
     <alternative id="Same full check">
       A direct update carries out the whole check a plan does, in the same run and the same commit, with no approval: every open question standing is checked against the document as the new fact leaves it. One the fact gives the input for leaves the section, one whose ground shifts has its text brought in line with its Short Title and samples kept, one nothing rests on any longer leaves, and one that is now a decision moves to the list of decisions. A question is changed only with evidence, and in doubt it stays as it is.
       <advantage>The document stays one consistent statement of the idea after every run, whichever way the change came in, and the skill keeps one rule for both. `/discuss-mission-idea-open-question` already makes this check with no approval when it records an input, and the catch-all has read `idea.md` whole before it writes, so little further reading is needed.</advantage>
@@ -123,6 +128,13 @@
   </open-question>
   <open-question id="Direct update report">
     <question>`/discuss-in-mission-idea-context` ends a run that carried out an approved plan on the fixed line `Idea changed.` alone, the plan having shown the user what would change. A direct update of the idea&apos;s document is made with no plan shown. Does its report say what was written, and in which form, or is it that same fixed line alone?</question>
+    <depends-on question="Direct update question check" option="Same full check"/>
+    <recommendation option="Fixed line with changed questions only">The author stated the fact, so only what they did not state is worth a line: a question answered, modified, removed, or moved as a side effect, in the form `/discuss-mission-idea-open-question` already prints and the report rule already admits, while a plain update stays the one fixed line.</recommendation>
+    <alternative id="Fixed line with changed questions only">
+      The closing message is `Idea changed.` alone where the update only wrote the fact. Where it also changed open questions, one line for each stands beneath, in the form `/discuss-mission-idea-open-question` prints: `&lt;Short Title&gt; — &lt;outcome&gt;: &lt;why&gt;`. The written statement itself is never reported.
+      <advantage>It reports only what the author did not state and would not expect, a question answered, modified, or removed as a side effect, which the project&apos;s report rule already admits for that sibling skill, and stays a single line otherwise.</advantage>
+      <drawback>A misread fact or one written in the wrong place goes unreported. It has a purpose only if a direct update can change open questions at all, which the question on a direct update&apos;s check of them settles.</drawback>
+    </alternative>
     <alternative id="Same fixed line alone">
       A direct update ends on `Idea changed.` alone, exactly as a planned change does. Nothing in the run&apos;s messages says what was written: the author reads it in `idea.md` or in the body of the `Idea-change:` commit.
       <advantage>One report for every change the skill makes, with no new line or form to define: the body of the `Idea-change:` commit already states what changed and why, so nothing is lost that git does not hold.</advantage>
@@ -148,11 +160,6 @@
       <advantage>The author checks the actual wording, not a summary of it, without opening the document, which is the closest stand-in for the approval that was not asked.</advantage>
       <drawback>The report grows with the update, most of all where the `## Goal` section&apos;s one long paragraph is touched, and it duplicates a document that stands one click or command away. The idea skills&apos; existing reports quote nothing from the document.</drawback>
     </alternative>
-    <alternative id="Fixed line with changed questions only">
-      The closing message is `Idea changed.` alone where the update only wrote the fact. Where it also changed open questions, one line for each stands beneath, in the form `/discuss-mission-idea-open-question` prints: `&lt;Short Title&gt; — &lt;outcome&gt;: &lt;why&gt;`. The written statement itself is never reported.
-      <advantage>It reports only what the author did not state and would not expect, a question answered, modified, or removed as a side effect, which the project&apos;s report rule already admits for that sibling skill, and stays a single line otherwise.</advantage>
-      <drawback>A misread fact or one written in the wrong place goes unreported. It has a purpose only if a direct update can change open questions at all, which the question on a direct update&apos;s check of them settles.</drawback>
-    </alternative>
     <alternative id="Said in the conversation, line alone">
       What was written is said in the skill&apos;s reply to the author, in the conversation, as a sentence telling how the fact was understood and where it stands in the document. The closing report stays the fixed line `Idea changed.` alone, in a message of its own.
       <advantage>An attended author learns what was recorded while still talking and can correct it in the next reply, and the skill&apos;s one fixed report keeps its rule of standing alone with no exception.</advantage>
@@ -161,6 +168,8 @@
   </open-question>
   <open-question id="Commit failure report">
     <question>Every change `/discuss-in-mission-idea-context` makes is to be committed automatically, without asking about the commit or mentioning it. Today a failed commit stops the run on `Idea change not committed — the commit tool failed.`, with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.` Do those two lines stay as the report of a commit that did not land, or does not mentioning the commit reach them too?</question>
+    <applied-principle>Report only unrecoverable signals</applied-principle>
+    <recommendation option="Keep both lines">Not mentioning the commit covers a commit that lands; one that did not land leaves a document git does not hold, the one thing a report must carry, so both stops stay word for word, in the form the other idea skills use and the runner already judges a headless line by.</recommendation>
     <alternative id="Keep both lines">
       Not mentioning the commit covers only a commit that lands. Both lines stay word for word: a failed commit stops the run on `Idea change not committed — the commit tool failed.` with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.`
       <advantage>Every outcome in which the automatic commit did not happen is named exactly, in the same form the other idea skills use for theirs, and the rows of `tests/fixed_console_lines.tsv` by which the extension&apos;s runner judges a headless line need no change.</advantage>
@@ -194,6 +203,13 @@
   </open-question>
   <open-question id="Priming part">
     <question>Input on a selected decision to be made during delivery is given through `/discuss-in-mission-idea-context`, as a priming part, a prompt segment the VS Code extension provides, followed by what the user typed. Two choices constrain each other here. What does the priming part hold: the selected entry&apos;s identifier alone, the identifier with the entry&apos;s text, or also what the skill is to do with the input? And is it a fixed form that the skill&apos;s own text defines and recognizes, or free prose the skill reads as any other text?</question>
+    <depends-on question="Decision identifier form" option="Short Title kept for life"/>
+    <recommendation option="Named entry, identifier alone">The skill has to state how input on an entry is handled whoever calls it, so the handling stands there once and holds for the extension, a reworded line, and a call typed by hand, while the priming stays the short prompt segment the idea describes, with no new argument, parse, or fixed stop, and the entry&apos;s text is read from `idea.md`, never from a copy that can go stale.</recommendation>
+    <alternative id="Named entry, identifier alone">
+      The priming part is a short piece of prose naming the entry by its identifier, such as `On the decision &lt;identifier&gt;:`, in no required wording. The skill defines no form and no argument, but its text does state a case for it: whenever what it is given names an entry of the list by its identifier and gives input on it, however worded, the input is handled as the skill says input on an entry is.
+      <advantage>The handling stands once, in the skill, and applies equally to a call from the extension, a reworded recipe line, and a person who mentions the entry mid-conversation, with no new argument, parse, or fixed stop.</advantage>
+      <drawback>Recognition is the model&apos;s reading, not a match: an input can be taken for a general remark, or a question about the entry for input on it, and an identifier that no longer exists has no defined outcome in a headless run. It is only as sure as the identifier is distinctive in running prose, which rests on the form the identifier takes.</drawback>
+    </alternative>
     <alternative id="Fixed form, identifier alone">
       The priming part is a fixed form that `/discuss-in-mission-idea-context` defines in its own usage and looks for before it reads the rest as free text: an element after `--idea &lt;path&gt;` holding the entry&apos;s identifier and nothing else, such as a `--decision &lt;identifier&gt;` flag. The skill finds the entry in the `idea.md` it already reads whole, states itself how input on an entry is handled, and stops on a fixed line where no entry carries the identifier.
       <advantage>The skill knows for certain that the text is input on one particular entry, headless included, and a missing entry ends in a fixed line the extension&apos;s runner can judge. The call reads the same typed by hand as sent by the extension, and the entry&apos;s text and its handling each stay in one place.</advantage>
@@ -203,11 +219,6 @@
       The priming part is a fixed form that the skill&apos;s own text defines and recognizes, and it holds both the entry&apos;s identifier and the entry&apos;s text as the extension extracted it, marked off from what the user typed. The skill finds the entry by its identifier, compares the text sent with the text standing in `idea.md`, and states itself how input on an entry is handled and what happens where the two differ.
       <advantage>Beside certain recognition, a run can tell that the entry was reworded or merged between the page being drawn and the input being sent, so an input is not recorded against a decision the user was not looking at.</advantage>
       <drawback>It is the heaviest form: the entry&apos;s free text needs a boundary of its own before the user&apos;s free text, typing the call by hand means copying the entry, and a harmless rewording needs a rule so that it does not stop the run. The text otherwise only repeats what the skill reads in `idea.md` anyway.</drawback>
-    </alternative>
-    <alternative id="Named entry, identifier alone">
-      The priming part is a short piece of prose naming the entry by its identifier, such as `On the decision &lt;identifier&gt;:`, in no required wording. The skill defines no form and no argument, but its text does state a case for it: whenever what it is given names an entry of the list by its identifier and gives input on it, however worded, the input is handled as the skill says input on an entry is.
-      <advantage>The handling stands once, in the skill, and applies equally to a call from the extension, a reworded recipe line, and a person who mentions the entry mid-conversation, with no new argument, parse, or fixed stop.</advantage>
-      <drawback>Recognition is the model&apos;s reading, not a match: an input can be taken for a general remark, or a question about the entry for input on it, and an identifier that no longer exists has no defined outcome in a headless run. It is only as sure as the identifier is distinctive in running prose, which rests on the form the identifier takes.</drawback>
     </alternative>
     <alternative id="Named entry, identifier and text">
       The priming part is prose, in no required wording, that names the entry by its identifier and quotes its text. The skill defines no form and no argument, but its text states how input on a named entry is handled, however the naming is worded.
@@ -237,6 +248,8 @@
   </open-question>
   <open-question id="Priming part source">
     <question>Every action the VS Code extension runs is a recipe line from `shipped_recipes.md` or from a recipe file of the project or the user, its placeholders filled from values the user types or the page supplies, and a variant&apos;s lines can be edited in the Settings window. Where does the wording of the priming part stand, the prompt segment the extension puts before a user&apos;s input on a decision to be made during delivery: in the recipe line itself, where a user can edit it, or in the extension&apos;s code, reaching the line through a placeholder?</question>
+    <depends-on question="Priming part" option="Named entry, identifier alone"/>
+    <recommendation option="Wording in the recipe line">The skill matches no required wording, so the words can stand where every shipped button recipe&apos;s prompt stands, in the line, shown whole before the click and edited like the rest of it, the code gaining only placeholders for the entry&apos;s identifier and the typed input.</recommendation>
     <alternative id="Wording in the recipe line">
       The priming part&apos;s words stand literally in the prompt of a recipe line in `shipped_recipes.md`, before the placeholder for what the user typed. Placeholders carry only plain values: the idea&apos;s path, whatever the page supplies of the selected entry, and the typed input. The words are edited like the rest of the line, in the Settings window or in a project or own recipe file, and nothing checks them.
       <advantage>It is how every shipped button recipe works today: the line shows the whole prompt before the click, the variant dropdown and line editor apply unchanged, and the code gains only placeholders for values.</advantage>
@@ -265,15 +278,16 @@
   </open-question>
   <open-question id="Decision entry after input">
     <question>An idea&apos;s author may give input, at the level of the idea, on a selected entry of its list of decisions to be made during delivery, through `/discuss-in-mission-idea-context`. By `core/shared/idea-inputs.md` the list holds only what is left to delivery, and a decision the author makes and keeps is written into the document as made and is no entry of the list. What does input on an entry do to that entry: leave it as it stands, the input written elsewhere in the document, reword it, or remove it from the list where the input settles it?</question>
-    <alternative id="Entry never touched">
-      The input is written into the document wherever it bears, the goal and the free-prose sections included, and the list entry it was given on stays word for word as it stood, whether the input touches part of what the entry names or settles all of it. No run working on input given on an entry rewords or removes an entry.
-      <advantage>It is the simplest rule for the skill and the most predictable for the author: no judgement is made on whether a general kind of decision is settled, the entry and its identifier never change or vanish because of input, and an entry left standing costs little, since the list holds back nothing and none of it is carried into the mission.</advantage>
-      <drawback>An entry the author has wholly settled still reads as left to delivery, so the document contradicts itself and breaks the rule in `core/shared/idea-inputs.md` that the list holds only what is left; nothing in the list shows that the author has already given input on the entry.</drawback>
-    </alternative>
+    <recommendation option="Remove when settled, else untouched">It keeps the rule that the list holds only what is left to delivery with one judgement, whether anything is left under the entry, as an answered open question leaves its section, and an entry that stays keeps its words and its identifier, so input never pulls a general entry towards specific lines.</recommendation>
     <alternative id="Remove when settled, else untouched">
       The input is written into the document wherever it bears. The entry leaves the list only where the input settles everything the entry names, so that no choice under it is left to delivery; where it settles a part, or only gives a criterion the mission&apos;s decisions are to be judged by, the entry stays word for word as it stood.
       <advantage>It keeps the rule that the list holds only what is left at the level of whole entries, and asks one question of the skill, whether anything is left under the entry. Every entry that stays keeps its wording, and the rule matches how an idea&apos;s open question leaves its section once answered.</advantage>
       <drawback>An entry settled in part still names the settled part as left to delivery, which is the common case, because an entry is a kind of decision in general words covering several choices. A wrong judgement that everything is settled drops a kind of decision from the list, and the author sees it go only where the run&apos;s report or the commit shows it.</drawback>
+    </alternative>
+    <alternative id="Entry never touched">
+      The input is written into the document wherever it bears, the goal and the free-prose sections included, and the list entry it was given on stays word for word as it stood, whether the input touches part of what the entry names or settles all of it. No run working on input given on an entry rewords or removes an entry.
+      <advantage>It is the simplest rule for the skill and the most predictable for the author: no judgement is made on whether a general kind of decision is settled, the entry and its identifier never change or vanish because of input, and an entry left standing costs little, since the list holds back nothing and none of it is carried into the mission.</advantage>
+      <drawback>An entry the author has wholly settled still reads as left to delivery, so the document contradicts itself and breaks the rule in `core/shared/idea-inputs.md` that the list holds only what is left; nothing in the list shows that the author has already given input on the entry.</drawback>
     </alternative>
     <alternative id="Remove when settled, narrow when partly settled">
       The input is written into the document wherever it bears, and the entry is brought in line with it: it leaves the list where the input settles everything it names, is reworded, still in general words, to name only what is left where the input settles a part, and stays word for word where the input settles no choice under it and only gives what those choices are to be judged by.
@@ -298,6 +312,7 @@
   </open-question>
   <open-question id="Automatic scope derivation">
     <question>Promoting an idea is always to assign the mission&apos;s scope automatically. Today `/promote-mission-idea-to-delivery` takes the scope from a required `--at &lt;scope&gt;` and reads neither the context file nor the project&apos;s layout, and the placement rule, the one directory holding the core of the work, as deep as the core allows, is applied only by the closing proposal of `/discuss-new-mission-idea`, which goes. From what does the promotion arrive at the scope: its own reading of the project against the idea when it runs, or a placement an earlier idea skill worked out and recorded with the idea?</question>
+    <recommendation option="Live reading at promotion">The scope is judged once, from the idea&apos;s final text and the project as it stands at the handover, so it cannot go stale and works for an idea written by hand, and the rules that a placement is recorded nowhere and that `idea.md` has three fixed parts stand as written.</recommendation>
     <alternative id="Live reading at promotion">
       The promotion works the scope out itself on every run. It reads the whole idea, the context file with what that file directs it to read, and the project&apos;s layout, and applies the placement rule that stands today in the closing step of `/discuss-new-mission-idea`: the one existing directory holding the core of the work, as deep as the core allows, the root only when the core is the project itself. No earlier idea skill works out a placement, and none is written into `idea.md`.
       <advantage>The scope is judged once, from the idea&apos;s final text and the project as it stands at the handover, so it cannot go stale and works for every idea, including one written by hand or opened before this change. It also keeps the present rule that a placement is recorded nowhere, and leaves `idea.md` with its three fixed parts.</advantage>
@@ -326,6 +341,8 @@
   </open-question>
   <open-question id="Promotion at flag">
     <question>`/promote-mission-idea-to-delivery --idea &lt;path&gt; --at &lt;scope&gt;` requires `--at` today and stops without it, and promoting an idea is always to assign the mission&apos;s scope automatically. What becomes of `--at`: is it removed, so that no scope can be given, or kept as an optional override of the automatic placement?</question>
+    <applied-principle>Required input over optional branch</applied-principle>
+    <recommendation option="Remove and refuse">The goal says always, so one form remains and no scope can be given; refusing a call that still carries `--at` keeps a one-way step from placing a mission somewhere other than its caller typed without a word, at the cost of one fixed line in the place of the one that goes.</recommendation>
     <alternative id="Remove and refuse">
       `--at` leaves the skill: the one form is `/promote-mission-idea-to-delivery --idea &lt;path&gt;`, every mission&apos;s scope is the automatic one, and no scope can be given. A call that still carries `--at` after the idea&apos;s path stops on a fixed line before anything is created or edited. The mission-definition tool keeps its own required `--at`, which the skill fills with the scope it arrived at.
       <advantage>It carries out &quot;always assigns the mission&apos;s scope automatically&quot; to the letter, with one form to document, test, and run, and nobody who typed a scope gets a mission placed somewhere else without being told: the promotion is one way, so a stop before it costs less than a wrong placement after it.</advantage>
@@ -349,6 +366,7 @@
   </open-question>
   <open-question id="Scope for missing core">
     <question>The mission-definition tool refuses a scope that is not an existing directory, and the placement `/discuss-new-mission-idea` proposes today names the nearest existing ancestor when the directory holding the core of the work does not exist yet, or says the user can create it first. When the promotion assigns the scope itself and that directory does not exist yet, does it place the mission at the nearest existing ancestor, create the directory, or stop without defining a mission?</question>
+    <recommendation option="Nearest existing ancestor">It is the placement rule&apos;s own answer today, made unconditional: every promotion ends in a mission at a directory known to exist, headless runs included, the new directory&apos;s name and place stay delivery&apos;s to choose, and the definition tool keeps its contract of never creating a scope.</recommendation>
     <alternative id="Nearest existing ancestor">
       When the directory that would hold the core does not exist, the promotion always places the mission at the deepest existing directory above it, up to the root where nothing lower exists. It creates no directory but the mission&apos;s own and never stops for this reason. The `Placed at` line of its report names where the mission landed.
       <advantage>Every promotion ends in a mission, headless runs included, at a directory known to exist. The name and place of the new directory stay a choice of the mission&apos;s own delivery, and `define_mission.py` keeps its contract of refusing a missing scope and never creating one.</advantage>
@@ -377,15 +395,16 @@
   </open-question>
   <open-question id="Idea open question form">
     <question>An idea&apos;s open questions must be kept in a form reliable enough for tooling to extract them for display, and keeping them in `idea.md` is acceptable where that can be achieved there. Today each is a `###` heading under `## Open questions` that is its Short Title alone, with its text and, where samples were found, a `Samples:` line over `- ` bullets beneath, written by the skills with the file tools. In which form are they kept: that Markdown form as it stands, a stricter form within `idea.md`, or a file of their own beside it?</question>
-    <alternative id="Markdown as it stands">
-      The questions stay under `## Open questions` in `idea.md` exactly as `core/shared/idea-document.md` states them today: a `###` heading that is the Short Title alone, with free Markdown beneath it. Extraction takes each `###` heading as a title and everything up to the next heading or the end of the section as one body, shown as written. The `Samples:` line and its bullets remain what `/review-mission-idea` happens to write, part of that body and not a part a reader may count on, and nothing is said about which lines a question&apos;s text may hold.
-      <advantage>No form changes: the idea skills already find, report, and remove questions by the `###` heading, so a reader gets title and body from a rule that exists, and an author can edit the document by hand with nothing new to learn.</advantage>
-      <drawback>The form is not closed, so extraction can go wrong silently. A sample that is itself text is shown as that text, and one holding a line that opens with `## ` or `### ` ends the section or starts a question that does not exist; prose above the first heading belongs to nothing; and samples cannot be dependably shown apart from the question&apos;s text.</drawback>
-    </alternative>
+    <recommendation option="Strict Markdown in idea.md">A closed grammar gives a display every part it needs, the samples one by one included, while `idea.md` stays the idea&apos;s one document, readable and hand-editable as plain Markdown; the questions the review skill writes today mostly conform already, and the extension reads `TASKS_TODO.md` by the same kind of reserved-line rule.</recommendation>
     <alternative id="Strict Markdown in idea.md">
       The questions stay under `## Open questions` in `idea.md` in the same visible shape, but `core/shared/idea-document.md` states it as a closed grammar. The section holds only the handover mark, where one stands, and the questions. Each question is a `###` heading line holding its Short Title alone, its text, and then optionally one `Samples:` line standing alone, followed by `- ` bullets to the question&apos;s end. Lines opening at the first column with `## ` or `### ` are reserved for headings, and `Samples:` for its label, so a sample of several lines, or one that holds such a line, is written indented under its bullet. Title, text, and each sample are separate parts a reader may count on, and whatever falls outside the grammar is a form error and not a guess.
       <advantage>It gives every part a display needs, the samples one by one included, while `idea.md` stays the idea&apos;s one document, readable and editable as ordinary Markdown. The extension already reads a mission&apos;s `TASKS_TODO.md` by this kind of reserved-line rule, and questions in the shape the review skill writes today mostly conform already.</advantage>
       <drawback>The grammar is a convention Markdown itself does not enforce: a missed indent or a stray line still renders normally while it breaks the extraction. How reliable it is therefore depends on what keeps the document in form, which the question &quot;Idea form guarantee&quot; owns.</drawback>
+    </alternative>
+    <alternative id="Markdown as it stands">
+      The questions stay under `## Open questions` in `idea.md` exactly as `core/shared/idea-document.md` states them today: a `###` heading that is the Short Title alone, with free Markdown beneath it. Extraction takes each `###` heading as a title and everything up to the next heading or the end of the section as one body, shown as written. The `Samples:` line and its bullets remain what `/review-mission-idea` happens to write, part of that body and not a part a reader may count on, and nothing is said about which lines a question&apos;s text may hold.
+      <advantage>No form changes: the idea skills already find, report, and remove questions by the `###` heading, so a reader gets title and body from a rule that exists, and an author can edit the document by hand with nothing new to learn.</advantage>
+      <drawback>The form is not closed, so extraction can go wrong silently. A sample that is itself text is shown as that text, and one holding a line that opens with `## ` or `### ` ends the section or starts a question that does not exist; prose above the first heading belongs to nothing; and samples cannot be dependably shown apart from the question&apos;s text.</drawback>
     </alternative>
     <alternative id="XML block in idea.md">
       The questions stay under `## Open questions` in `idea.md`, but as one fenced XML block in place of the `###` headings: a root element holding one element per question, with its Short Title as the `id`, its text in a child element, and each sample in a child element of its own, modelled on a mission&apos;s `open_questions.xml`. The handover mark keeps its place as the first line under the heading, above the block, and the rest of the document stays free Markdown.
@@ -400,15 +419,16 @@
   </open-question>
   <open-question id="Idea form guarantee">
     <question>No tool of the plugin reads or writes an idea: the idea skills edit `idea.md` with the file tools, the author may edit it by hand, and nothing checks the result, while the VS Code extension is to extract the open questions and the decision entries from it. What keeps those parts in the form the extraction needs: the skills&apos; own text alone, a plugin tool that becomes their one writer, as the open-question tool is of a mission&apos;s `open_questions.xml`, or a check a skill runs on the document before committing it?</question>
-    <alternative id="Skill text alone">
-      The form of an open question and of a decision entry is stated in `core/shared/idea-document.md`, strictly enough for a parser, and the five idea skills that write `idea.md` follow it while editing with the file tools, as they do today. Nothing checks the result, neither before the commit nor after a hand edit.
-      <advantage>It costs the least: one shared document is tightened, no tool, call, or failure line is added, the rule that no plugin tool touches an idea stands, and the author stays free to edit the document by hand.</advantage>
-      <drawback>Nothing mechanical stands behind it: a slip by an agent or by the author, such as a repeated Short Title or an entry without its identifier, is committed unnoticed and first shows when the extension reads the document, so how well this works rests on what the extension shows for a document it cannot read.</drawback>
-    </alternative>
+    <recommendation option="Skill rereads before commit">An idea binds no work and its author may edit the document by hand past any tool, so the form is kept where the writing happens: each idea skill rereads the two parts and puts right what departs, hand edits included, before it commits, with no tool, call, or failure line added and the rule that no tool touches an idea left standing.</recommendation>
     <alternative id="Skill rereads before commit">
       The skills keep editing `idea.md` with the file tools, and a fixed step in the shared text has each of them read the two parts again after its edit, hold them against a short list of the form&apos;s rules, and put right whatever departs, the author&apos;s hand edits included, before it commits. The check is the agent&apos;s own reading; no tool is added.
       <advantage>It catches most slips while an agent able to repair them is still at work, hand edits included, and it needs no code, no tests, and no new failure line.</advantage>
       <drawback>The same agent that made the slip judges it, so the guarantee stays a matter of probability, and nothing shows whether the step was done. A hand edit stays unchecked until the next skill run that commits.</drawback>
+    </alternative>
+    <alternative id="Skill text alone">
+      The form of an open question and of a decision entry is stated in `core/shared/idea-document.md`, strictly enough for a parser, and the five idea skills that write `idea.md` follow it while editing with the file tools, as they do today. Nothing checks the result, neither before the commit nor after a hand edit.
+      <advantage>It costs the least: one shared document is tightened, no tool, call, or failure line is added, the rule that no plugin tool touches an idea stands, and the author stays free to edit the document by hand.</advantage>
+      <drawback>Nothing mechanical stands behind it: a slip by an agent or by the author, such as a repeated Short Title or an entry without its identifier, is committed unnoticed and first shows when the extension reads the document, so how well this works rests on what the extension shows for a document it cannot read.</drawback>
     </alternative>
     <alternative id="Tool check that blocks the commit">
       The skills keep editing `idea.md` with the file tools, and a read-only check by a plugin tool runs on the document ahead of the commit in every idea skill that writes it. It parses the two parts and names each departure from the form; a document that fails is not committed, the agent puts right what was named and runs the check again, and a run that cannot put it right stops on a fixed line.
@@ -433,6 +453,7 @@
   </open-question>
   <open-question id="Decision identifier form">
     <question>Each entry of an idea&apos;s list of decisions to be made during delivery is to carry a unique identifier, by which the VS Code extension names the entry a user gives input on. An entry today is a `- ` bullet naming a kind of decision in general words, reworded and merged with its like as the idea is shaped, and it carries no identifier. What is the identifier: a short title of a few words unique among the entries, as an open question&apos;s Short Title is, or a short code, such as a number, that is never used again?</question>
+    <recommendation option="Short Title kept for life">It is the form the document already uses for an open question, so one naming rule and one set of character rules serve both lists, the name says by itself what is meant on a card, in a prompt, and in a commit body, and it holds still while the entry&apos;s text is reworded; a number would need a record of its past that the document does not keep.</recommendation>
     <alternative id="Short Title kept for life">
       A phrase of a few words, unique among the entries standing in the list and matched case-insensitively, under the character rules an idea&apos;s open question&apos;s Short Title keeps to. It is given once, when the entry is made, and stays as it is while the entry&apos;s text is reworded or widened. When entries are merged, the one that stands keeps its title and the other&apos;s goes. A title is free again once its entry leaves the list.
       <advantage>It is the form the document already uses for an open question, whose Short Title is likewise kept when its text is brought in line, so one naming rule and one set of character rules serve both lists. The name says by itself what is meant on a card, in a typed call, or in a commit body, and uniqueness is checked against the document alone.</advantage>
@@ -471,6 +492,7 @@
   </open-question>
   <open-question id="Decision entry layout">
     <question>Each entry of an idea&apos;s list of decisions to be made during delivery is to carry a unique identifier, and the VS Code extension is to extract the entries for display. How is an entry written in `idea.md`: as a `- ` bullet that opens with its identifier, or under a `###` heading that is its identifier, with the entry&apos;s text beneath, as an open question is written?</question>
+    <recommendation option="Bullet opening with identifier">An entry stays the one-line bullet the idea skills already write and merge, so the list stays short and general, and one fixed mark gives the extraction the identifier and the text as two parts; a heading per entry would make decisions look like open questions and invite the detail the list keeps out.</recommendation>
     <alternative id="Bullet opening with identifier">
       Each entry is one `- ` bullet that opens with its identifier, set off by one fixed mark such as bold type, and then names the kind of decision in general words, for example `- **Git integration** How a run commits, and under what subject`.
       <advantage>It changes today&apos;s list the least: an entry stays the one-line bullet the idea skills already write and merge, ten entries still read as ten lines, and the fixed mark gives the extension the identifier and the text as two separate parts.</advantage>
@@ -494,6 +516,8 @@
   </open-question>
   <open-question id="Section line after rename">
     <question>The section `## Where the idea ends` of an idea&apos;s document holds two things today: a few general sentences on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions left to delivery. Once the section is renamed `## Decisions to be made during delivery`, do those sentences stay in it above the list, move elsewhere in the document, or leave it, so that the section holds the list alone?</question>
+    <depends-on question="Decision entry layout" option="Bullet opening with identifier"/>
+    <recommendation option="Stay above the list">The goal renames the section and gives its entries identifiers, and asks nothing else of it: the line goes on explaining, right above the entries, why they are left to the mission, every skill&apos;s rule about it holds as written, and the extraction tells the sentences from the entries by their bullets.</recommendation>
     <alternative id="Stay above the list">
       The sentences stay where they are: the renamed section opens with the same few general sentences, on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions follows beneath. `core/shared/idea-document.md` goes on stating that the section holds two things, the line and the list, and only the heading changes.
       <advantage>It is the smallest change: the rule, what the opening skill and the catch-all may write there, and the ban in `/review-mission-idea` and `/discuss-mission-idea-open-question` on touching the line all hold as written, and the line goes on explaining, right above the entries, why they are left to the mission.</advantage>
@@ -522,15 +546,17 @@
   </open-question>
   <open-question id="Decision list wording">
     <question>The idea skills and the two shared idea documents call the list under `## Where the idea ends` the list of decisions left to delivery throughout, and `/discuss-mission-idea-open-question` reports a question that moved there with the fixed outcome `moved to the decisions left to delivery`. Once the section is renamed `Decisions to be made during delivery`, do the skills&apos; text and that fixed outcome take the new words too, or is the heading alone renamed?</question>
-    <alternative id="Heading alone">
-      Only the section&apos;s heading is renamed, wherever the skills, the two shared idea documents, and the two user pages quote it. The running text goes on calling the list &quot;the list of decisions left to delivery&quot;, and the fixed outcome stays `moved to the decisions left to delivery`.
-      <advantage>It is the smallest edit that carries out the rename the goal states: the old phrase still describes the list truly, and it says plainly that the author need not act on an entry.</advantage>
-      <drawback>One list then has two names, often in the same sentence (&quot;the list of decisions left to delivery under `## Decisions to be made during delivery`&quot;), and the outcome line tells the author a question moved to a list whose name no heading in `idea.md` shows.</drawback>
-    </alternative>
+    <applied-principle>Drop-vs-replace by ambiguity</applied-principle>
+    <recommendation option="New words everywhere">One list takes one name, in the document, the reports, the user pages, and the skills&apos; instructions, so the outcome line sends the author to a heading that exists; the bare short name would not tell these decisions from one the author made and kept, which the document holds as made and outside the list.</recommendation>
     <alternative id="New words everywhere">
       The heading, the running text of the skills and the two shared idea documents, the two user pages, and the fixed outcome all take the new words: the list is &quot;the list of decisions to be made during delivery&quot;, and the outcome reads `moved to the decisions to be made during delivery`.
       <advantage>The list has one name in the document, in the reports, in the user pages, and in the skills&apos; instructions, so an author reading the outcome finds the list under that very heading, and no later edit has to know that two phrases mean one thing.</advantage>
       <drawback>It is the widest wording edit, reaching every mention in five skills and two shared documents and their rendering in three host trees, and it puts a phrase of seven words into sentences that repeat it several times per skill.</drawback>
+    </alternative>
+    <alternative id="Heading alone">
+      Only the section&apos;s heading is renamed, wherever the skills, the two shared idea documents, and the two user pages quote it. The running text goes on calling the list &quot;the list of decisions left to delivery&quot;, and the fixed outcome stays `moved to the decisions left to delivery`.
+      <advantage>It is the smallest edit that carries out the rename the goal states: the old phrase still describes the list truly, and it says plainly that the author need not act on an entry.</advantage>
+      <drawback>One list then has two names, often in the same sentence (&quot;the list of decisions left to delivery under `## Decisions to be made during delivery`&quot;), and the outcome line tells the author a question moved to a list whose name no heading in `idea.md` shows.</drawback>
     </alternative>
     <alternative id="User-facing words only">
       The heading, the fixed outcome, and the two user pages take the new words, the outcome reading `moved to the decisions to be made during delivery`. The running text of the skills and the two shared idea documents keeps &quot;the list of decisions left to delivery&quot; beside the renamed heading.
@@ -555,6 +581,7 @@
   </open-question>
   <open-question id="Idea discovery reach">
     <question>The VS Code extension&apos;s side bar is to list the project&apos;s ideas, and nothing finds an idea today: `/discuss-new-mission-idea` creates every idea at `ideas/&lt;slug&gt;/` under the workspace root, while `/promote-mission-idea-to-delivery` accepts any directory holding an `idea.md`. Which directories does the extension list as ideas: only those directly under `ideas/` at the root, or every directory holding an `idea.md` anywhere in the work tree?</question>
+    <recommendation option="Root ideas folder only">It is the one place `/discuss-new-mission-idea` creates an idea and the folder the project keeps for them, so every idea the plugin makes from the project root is listed and no stray `idea.md` elsewhere ever appears as one; an idea kept elsewhere is still taken by every skill through its path.</recommendation>
     <alternative id="Root ideas folder only">
       The extension lists exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`). An idea standing anywhere else is not listed, while the idea skills go on accepting any directory holding an `idea.md` through `--idea &lt;path&gt;`.
       <advantage>It matches the one place `/discuss-new-mission-idea` ever creates an idea, so every idea the plugin makes in a session at the top of the work tree is listed, and a stray `idea.md` elsewhere in a project never appears as an idea.</advantage>
@@ -588,6 +615,8 @@
   </open-question>
   <open-question id="Idea reader placement">
     <question>The VS Code extension parses a mission&apos;s `open_questions.xml` in its own code and reads the live missions through its bundled copy of the plugin&apos;s missions tool, while no plugin tool reads an idea, and `core/shared/README.md` lists an idea discovery pattern and a tool query among the retired forms of how a skill is given an idea. Where does the code live that finds the project&apos;s ideas and extracts an idea&apos;s parts from `idea.md` for the extension: in the extension&apos;s own TypeScript, or in a plugin tool under `core/tools/` that the extension bundles and runs?</question>
+    <depends-on question="Idea form guarantee" option="Skill rereads before commit"/>
+    <recommendation option="All in the extension">It follows how the extension already reads every document of a live mission, one in-process parser per file with typed results for the tree, the page, and the bridge and no `python3` process per re-read, and the plugin&apos;s rules that no tool touches an idea and that none discovers one stay true as written.</recommendation>
     <alternative id="All in the extension">
       Both halves live in the extension&apos;s own TypeScript under `gurita-vscode/src/`: one module finds the project&apos;s ideas from the work tree, and an in-process parser reads each `idea.md` into its title, goal, open questions, decision entries, and handover mark. Nothing under `core/tools/` reads an idea, and nothing new is bundled.
       <advantage>It is the smallest change and follows how the extension already reads every document of a live mission: `questions.ts`, `requirements.ts`, and `tasks.ts` each parse one file in process, with no `python3` process per re-read and typed results for the page, the tree, and the Discord bridge. The plugin&apos;s statements that no tool touches an idea and that no discovery pattern or tool query exists for one stay true as written, and the extension can change its reader without a change to the plugin&apos;s tools.</advantage>
@@ -616,15 +645,16 @@
   </open-question>
   <open-question id="Idea rows placement">
     <question>The VS Code extension&apos;s side bar holds one view, **Missions**, a tree of the two rows that start a mission, one row per live mission, and the **Finished missions** row, and the panel that lists the missions is to list the ideas too. Where do the idea rows stand: in that same tree, as a group of their own beside the mission rows, or in a second view of their own in the same side-bar container?</question>
-    <alternative id="Flat idea rows">
-      The idea rows stand in the Missions tree as top-level leaf rows with no group row over them, directly beneath the live mission rows and above Finished missions, told from mission rows by their icon and description. The view is renamed or not as its content then calls for, and the rows that start work stay at the top.
-      <advantage>Every idea is in sight at once with no heading to expand and no second view to open, in the form the live missions already have, and it is the smallest change: one more row kind in `src/missionTree.ts`, drawn by the same provider, live read, and Refresh.</advantage>
-      <drawback>Nothing but an icon separates ideas from missions, two things with different windows and actions, and the ideas cannot be folded away, so a project with many ideas pushes Finished missions far down and blurs where the missions end.</drawback>
-    </alternative>
+    <recommendation option="Ideas group below missions">The live missions, the work in progress and its bells, keep the place and look they have, while ideas, which may rest for weeks, stand under a name of their own and can be folded away; it extends the tree&apos;s one grouping pattern and keeps one view, one title bar, and one badge.</recommendation>
     <alternative id="Ideas group below missions">
       The Missions tree gains one collapsible Ideas row, built like the Finished missions row but expanded by default, its children the idea rows. It stands beneath the live mission rows and above Finished missions; the live mission rows stay ungrouped at the top level.
       <advantage>Ideas are set apart under a name of their own and can be folded away, while the live missions, the work in progress, keep the place and look they have today; it extends the tree&apos;s one existing grouping pattern and keeps one view, one title bar, and one badge.</advantage>
       <drawback>With many live missions the ideas start low in the list, away from the row at the top whose run opens an idea, and the tree becomes uneven, ideas and finished missions under group rows and live missions under none, in a view still named Missions unless it is renamed.</drawback>
+    </alternative>
+    <alternative id="Flat idea rows">
+      The idea rows stand in the Missions tree as top-level leaf rows with no group row over them, directly beneath the live mission rows and above Finished missions, told from mission rows by their icon and description. The view is renamed or not as its content then calls for, and the rows that start work stay at the top.
+      <advantage>Every idea is in sight at once with no heading to expand and no second view to open, in the form the live missions already have, and it is the smallest change: one more row kind in `src/missionTree.ts`, drawn by the same provider, live read, and Refresh.</advantage>
+      <drawback>Nothing but an icon separates ideas from missions, two things with different windows and actions, and the ideas cannot be folded away, so a project with many ideas pushes Finished missions far down and blurs where the missions end.</drawback>
     </alternative>
     <alternative id="Ideas group above missions">
       The Missions tree gains one collapsible Ideas row, expanded by default, its children the idea rows. It stands directly beneath the rows that start work and above the live mission rows, which stay ungrouped at the top level.
@@ -644,15 +674,16 @@
   </open-question>
   <open-question id="Idea row states">
     <question>The VS Code extension&apos;s side bar is to show each idea&apos;s status, and an idea&apos;s document states only two things of it: which open questions stand, and, by the handover mark, whether it was handed over as a mission. Whether a review pass has run since the idea last changed can be read only from its `Idea-review:` commits. Which states does an idea&apos;s row tell apart?</question>
-    <alternative id="Document states only">
-      The row tells apart three states, all read from `idea.md`: open questions standing, with their count; no open question standing; and handed over, by the handover mark. Nothing is said of reviews, and git is not read for the status.
-      <advantage>Every state is a fact the document itself states, so the status is never wrong about the idea, follows a hand edit at once, and needs no git read and no change to any skill.</advantage>
-      <drawback>An idea just opened, which by design holds no open question until its first review, reads the same as one reviewed until nothing is left to ask, so the row hides the step most often due. Telling handed over apart matters only where such an idea has a row at all, which the display of handed-over ideas settles.</drawback>
-    </alternative>
+    <recommendation option="Never reviewed told apart">A freshly opened idea holds no open question by design, so without this state it reads as one with nothing left to ask just when its first review is due; one git read of the kind a mission&apos;s row already makes tells the two apart, and no skill changes.</recommendation>
     <alternative id="Never reviewed told apart">
       The row tells apart four states: not reviewed yet, while git holds no `Idea-review:` commit naming the idea&apos;s path; open questions standing, with their count; reviewed at least once with no open question standing; and handed over. Whether the idea changed after its last review is not told.
       <advantage>It separates a freshly opened idea from a worked one by the same kind of read a mission&apos;s row already makes, which takes the first review round as done once one `Requirements-review:` commit stands, and no skill changes.</advantage>
       <drawback>Once one review is recorded the row never again says that a review is due, though the stage asks for one after every input, so an idea with no open question can look settled while its latest input was never reviewed. A first pass that finds nothing to write makes no commit, so that idea still reads as not reviewed.</drawback>
+    </alternative>
+    <alternative id="Document states only">
+      The row tells apart three states, all read from `idea.md`: open questions standing, with their count; no open question standing; and handed over, by the handover mark. Nothing is said of reviews, and git is not read for the status.
+      <advantage>Every state is a fact the document itself states, so the status is never wrong about the idea, follows a hand edit at once, and needs no git read and no change to any skill.</advantage>
+      <drawback>An idea just opened, which by design holds no open question until its first review, reads the same as one reviewed until nothing is left to ask, so the row hides the step most often due. Telling handed over apart matters only where such an idea has a row at all, which the display of handed-over ideas settles.</drawback>
     </alternative>
     <alternative id="Review due once none open, from today&apos;s commits">
       The row tells apart four states: open questions standing, with their count; no open question standing and a review due, where the last commit of `idea.md` is not an `Idea-review:` commit; no open question standing and reviewed as it reads; and handed over. The review state is read from the commits as the skills make them today and is shown only while no open question stands.
@@ -677,6 +708,12 @@
   </open-question>
   <open-question id="Handed-over idea display">
     <question>A handed-over idea stands untouched in the tree until its mission&apos;s finish removes it, every idea skill stops on it with one fixed line, and its mission has a row and a window of its own in the VS Code extension. How does the extension show such an idea: not at all, as a row that opens its mission&apos;s window, or as a row with an idea window of its own in which nothing can be run?</question>
+    <recommendation option="Read-only idea window">The panel is to list the project&apos;s ideas with their status, and handed over is a status: every idea then answers a click the same way, what the promotion did not carry over stays readable beside the mission it bears on, and a window open at the handover turns into this same state with no special notice page.</recommendation>
+    <alternative id="Read-only idea window">
+      The idea keeps its row, marked as handed over, and a click on it opens its own idea window as for any other idea. The window says that the idea was handed over and names the mission, with a control that opens the mission&apos;s window while that mission is live. It still lists the open questions left standing and the decisions left to delivery, and opens `idea.md`, but holds no control that starts a run.
+      <advantage>Every idea in the tree behaves the same on a click, and what the promotion did not carry over, the unanswered questions and the decisions left to delivery, stays readable in its extracted form beside the mission, whether or not the mission is live.</advantage>
+      <drawback>One piece of work holds two rows and two windows until the finish, and open questions listed as standing beside the mission&apos;s own can be taken for questions still to be answered. The page needs a second, action-free state to build and test, and how much the extra rows crowd the side bar depends on where the idea rows are placed.</drawback>
+    </alternative>
     <alternative id="Not shown at all">
       The side bar lists no idea that carries the handover mark, and no page of the extension mentions it. An idea window already open when the promotion marks its idea stays open and shows one fixed notice that the idea was handed over, with nothing to run, as a mission&apos;s window does when its mission stops being live. The idea&apos;s `idea.md` is reached through the file explorer.
       <advantage>Every idea row stands for something that can still be worked on and every piece of work has exactly one row, its mission&apos;s, with the least to build: the mark is read only to leave the idea out.</advantage>
@@ -702,11 +739,6 @@
       <advantage>The list stays complete and the whole idea is one click away, its first lines of open questions naming the mission, with no read-only form of the idea window to build and no dependence on whether the mission is live.</advantage>
       <drawback>It puts an editable file in front of the user at the one stage when the document must not be changed any more, and from there the way to the mission is only a path to read, not something to click. The same click does one thing on an idea still open and another on one handed over.</drawback>
     </alternative>
-    <alternative id="Read-only idea window">
-      The idea keeps its row, marked as handed over, and a click on it opens its own idea window as for any other idea. The window says that the idea was handed over and names the mission, with a control that opens the mission&apos;s window while that mission is live. It still lists the open questions left standing and the decisions left to delivery, and opens `idea.md`, but holds no control that starts a run.
-      <advantage>Every idea in the tree behaves the same on a click, and what the promotion did not carry over, the unanswered questions and the decisions left to delivery, stays readable in its extracted form beside the mission, whether or not the mission is live.</advantage>
-      <drawback>One piece of work holds two rows and two windows until the finish, and open questions listed as standing beside the mission&apos;s own can be taken for questions still to be answered. The page needs a second, action-free state to build and test, and how much the extra rows crowd the side bar depends on where the idea rows are placed.</drawback>
-    </alternative>
     <alternative id="No special handling">
       The extension does not treat a handed-over idea differently: it keeps its row and its idea window with every control standing, the window showing the handover mark only as far as it shows the document&apos;s text. A run started on it is stopped by the skill&apos;s own fixed line, such as `Idea not reviewed — the idea was handed over.`.
       <advantage>There is no extra state to read, draw, or test, and the rule that a handed-over idea is not worked on stays in one place, the skills, which already enforce it with no change made.</advantage>
@@ -715,15 +747,17 @@
   </open-question>
   <open-question id="Idea waiting on author">
     <question>In the VS Code extension a mission&apos;s row shows a bell, and counts in the view&apos;s badge, while the mission waits on the user, in exactly two states: recommendations standing to be approved, and a stopped run whose terminal is still open. Every open question of an idea asks for an input only its author holds. Does an idea with open questions standing count as waiting on the user, with the bell on its row and a place in the badge&apos;s count, or does no idea ever wait?</question>
-    <alternative id="No idea ever waits">
-      No state of an idea counts as waiting on the user: its row never takes the bell, and the badge goes on counting missions alone. Open questions standing, and a run of the idea that stopped, are told only by whatever else the row and the window show of the idea.
-      <advantage>The bell and the badge keep the one meaning they have now, work already under way that is held up until the user acts. An idea holds nothing up, and can stand for weeks with its questions open by its author&apos;s own choice without keeping the badge lit.</advantage>
-      <drawback>Nothing draws the author to an idea that cannot move without them: every open question of an idea asks for what only they hold, and no skill can supply it. A stopped run of an idea would go unmarked too, where the same stop of a mission raises the bell.</drawback>
-    </alternative>
+    <depends-on question="Idea run handling" option="Full handling, outcome report"/>
+    <recommendation option="Stopped run only">The bell and the badge keep their one meaning, something just stopped that the user can clear at once, the same on an idea&apos;s row as on a mission&apos;s; open questions are a resting state an author may leave for weeks, told by the row&apos;s count, and would keep the badge lit for good.</recommendation>
     <alternative id="Stopped run only">
       An idea waits in one state: a run of it stopped, none is going, and the stopped run&apos;s terminal is still open. Its row then shows the bell and it counts in the badge, as a mission does in the same state. Open questions standing are no wait, however many there are.
       <advantage>The mark stays tied to something that just happened and that the user can clear at once by closing the terminal or running again, so it is raised rarely, and a stopped run means the same on an idea&apos;s row as on a mission&apos;s.</advantage>
       <drawback>The main thing an idea needs from its author, the inputs its open questions ask for, raises no mark. It also works only where the extension holds a run under its idea&apos;s path and so knows that it stopped, which the question on how an idea&apos;s run is handled settles.</drawback>
+    </alternative>
+    <alternative id="No idea ever waits">
+      No state of an idea counts as waiting on the user: its row never takes the bell, and the badge goes on counting missions alone. Open questions standing, and a run of the idea that stopped, are told only by whatever else the row and the window show of the idea.
+      <advantage>The bell and the badge keep the one meaning they have now, work already under way that is held up until the user acts. An idea holds nothing up, and can stand for weeks with its questions open by its author&apos;s own choice without keeping the badge lit.</advantage>
+      <drawback>Nothing draws the author to an idea that cannot move without them: every open question of an idea asks for what only they hold, and no skill can supply it. A stopped run of an idea would go unmarked too, where the same stop of a mission raises the bell.</drawback>
     </alternative>
     <alternative id="Open questions only">
       An idea waits while at least one open question stands in it, no run of it is going, and it is not handed over. Its row then shows the bell and it counts in the badge, whose hover text speaks of ideas as well as missions. A stopped run of an idea is no wait of its own.
@@ -748,15 +782,17 @@
   </open-question>
   <open-question id="New mission row name">
     <question>The VS Code extension&apos;s side-bar row **New mission** runs the `discuss-new-mission-idea` recipe, whose conversation today ends by offering to promote the idea, so one run can leave a mission behind. Once `/discuss-new-mission-idea` never asks to promote, a run of that row leaves an idea and no mission. Does the row keep the name **New mission**, or is it renamed for what its run now leaves, and to what?</question>
-    <alternative id="Keep New mission">
-      The row, its command&apos;s title, and every mention in the extension&apos;s documents stay **New mission**. The name states the purpose the user starts with, a new piece of work, and not what the run leaves.
-      <advantage>Every mission starts from an idea, so this row stays the visible first step for somebody who opens the extension wanting a mission, under the name existing users and the documents already know.</advantage>
-      <drawback>The label promises what the run no longer does: the conversation ends with an idea and no mission, no mission row appears, and only the hover text or `USAGE.md` can tell the user that a promotion must follow.</drawback>
-    </alternative>
+    <applied-principle>Name by distinctive function</applied-principle>
+    <recommendation option="Rename to New idea">It is the shortest label true of every run, attended or headless: the run leaves an idea, the thing the side bar now lists under that very word, and the label keeps the form of the name it replaces.</recommendation>
     <alternative id="Rename to New idea">
       The row and its command&apos;s title become **New idea**, naming exactly what a run leaves: a new `ideas/&lt;slug&gt;/idea.md`. The `discuss-new-mission-idea` recipe behind it keeps its name.
       <advantage>It is the shortest label that is true of every run, and it uses the one word the goal gives the things the side bar is to list, so the user knows what to look for once the run has started.</advantage>
       <drawback>Nothing in the label links an idea to a mission, so a newcomer looking for how to start a mission is not told that this is the first step. How much that costs depends on whether a row that defines a mission still stands in the view. The label also has to change in the documents, the screenshots, and the tests that name it.</drawback>
+    </alternative>
+    <alternative id="Keep New mission">
+      The row, its command&apos;s title, and every mention in the extension&apos;s documents stay **New mission**. The name states the purpose the user starts with, a new piece of work, and not what the run leaves.
+      <advantage>Every mission starts from an idea, so this row stays the visible first step for somebody who opens the extension wanting a mission, under the name existing users and the documents already know.</advantage>
+      <drawback>The label promises what the run no longer does: the conversation ends with an idea and no mission, no mission row appears, and only the hover text or `USAGE.md` can tell the user that a promotion must follow.</drawback>
     </alternative>
     <alternative id="Rename to New mission idea">
       The row and its command&apos;s title become **New mission idea**, naming what a run leaves together with what it is for, in the words of the `discuss-new-mission-idea` skill it runs.
@@ -771,6 +807,8 @@
   </open-question>
   <open-question id="Define mission row fate">
     <question>The VS Code extension&apos;s side-bar row **Define mission** runs the `promote-mission-idea-to-delivery` recipe on an idea&apos;s path and a scope, both typed into input boxes, because the extension lists no idea today. Once the ideas are listed and the promotion assigns the scope itself, does that row stay, asking for an idea&apos;s path alone, or go, the promotion started only from an idea&apos;s row or window?</question>
+    <depends-on question="Idea window actions" option="Review, ask, and promote"/>
+    <recommendation option="Row goes, promote from idea only">A promotion has one home, on the idea it acts on, where its status is in view before a one-way step and its path is filled with nothing typed; a side-bar row would only repeat a control every listed idea carries.</recommendation>
     <alternative id="Row goes, promote from idea only">
       The **Define mission** row and its `gurita.defineMission` command are removed. A promotion is started only from a listed idea, by a control on its row or in its window, which fills `&lt;idea path&gt;` itself, so nothing is typed. **New mission** is the one starting row left, and the variant of the `promote-mission-idea-to-delivery` recipe is chosen where the promotion&apos;s control stands.
       <advantage>A promotion has one home, on the idea it acts on, where the user sees the idea&apos;s status before starting a one-way step. No path is typed or pasted, and the side bar loses a row that would repeat a control every listed idea carries.</advantage>
@@ -799,15 +837,16 @@
   </open-question>
   <open-question id="Idea window opening itself">
     <question>In the VS Code extension the window of a mission that a **New mission** or **Define mission** run defines opens by itself, on the first re-read that lists the new mission while the run&apos;s terminal is still open. When a run started from the side bar opens a new idea, does that idea&apos;s window open by itself the same way, or only on a click on the idea&apos;s row?</question>
-    <alternative id="Open at once, taking focus">
-      The idea&apos;s window opens by itself exactly as a mission&apos;s does: once, on the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open. It becomes the active editor and takes the keyboard focus, as a click on the row would make it. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
-      <advantage>One rule covers both kinds of run: what a side-bar run creates shows itself at once, with no row to look for, and the once-only mechanism that notes what stood at the run&apos;s start already exists for missions and can be followed as it is.</advantage>
-      <drawback>The moment differs from a mission&apos;s. `/discuss-new-mission-idea` commits `idea.md` before it asks anything, so the window arrives just as the first questions appear in the terminal and takes the focus from the reply the user is about to type or is typing.</drawback>
-    </alternative>
+    <recommendation option="Open at once, focus kept">What a side-bar run creates shows itself, as a mission does, so the new idea and its next step are in sight with no row to look for, while the cursor stays in the terminal where the opening conversation has just begun to ask.</recommendation>
     <alternative id="Open at once, focus kept">
       The idea&apos;s window opens by itself once, on the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open, but it opens without taking the keyboard focus, so the cursor stays in the terminal where the conversation runs. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
       <advantage>The user sees the idea as written from their description beside the conversation that shapes it, and later sees it redrawn with what the conversation settled, without the conversation being interrupted.</advantage>
       <drawback>The window still covers whatever editor tab was in front, at a moment when it has little to act on: the opening skill writes no open question, so those appear only after a review pass. It also departs from the mission window&apos;s opening, which takes the focus, so the two behave differently. How much the early view is worth depends on whether the idea window shows the document&apos;s goal and prose.</drawback>
+    </alternative>
+    <alternative id="Open at once, taking focus">
+      The idea&apos;s window opens by itself exactly as a mission&apos;s does: once, on the first re-read that lists an idea the run did not find at its start, while the run&apos;s terminal is still open. It becomes the active editor and takes the keyboard focus, as a click on the row would make it. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
+      <advantage>One rule covers both kinds of run: what a side-bar run creates shows itself at once, with no row to look for, and the once-only mechanism that notes what stood at the run&apos;s start already exists for missions and can be followed as it is.</advantage>
+      <drawback>The moment differs from a mission&apos;s. `/discuss-new-mission-idea` commits `idea.md` before it asks anything, so the window arrives just as the first questions appear in the terminal and takes the focus from the reply the user is about to type or is typing.</drawback>
     </alternative>
     <alternative id="Open when the run ends">
       The run notes the ideas standing when it starts, and the window of the idea it opened comes up by itself once, when the run&apos;s terminal closes and the conversation is over, not when the idea is first listed. Until then the idea has its row, and a click on the row opens the window early, after which the end of the run opens nothing more. An idea made any other way gets its row alone.
@@ -827,6 +866,7 @@
   </open-question>
   <open-question id="Mission window after promotion">
     <question>In the VS Code extension the window of a mission that a **Define mission** run defines opens by itself on the first re-read listing it, a behaviour tied to the two side-bar rows that start a mission. When a promotion is started from an idea&apos;s row or window instead, does the new mission&apos;s window open by itself the same way, or only on a click on the mission&apos;s row?</question>
+    <recommendation option="Opens by itself">The user clicked to get a mission and lands on its page, where the next step is run; one rule then covers every promotion the extension starts, and the code that opens the window of a mission a noted run did not find at its start already exists.</recommendation>
     <alternative id="Opens by itself">
       A promotion started from an idea&apos;s row or window notes the live missions at its start, as a **Define mission** run does, and the new mission&apos;s window opens as the active editor, once, on the first full re-read made while the run&apos;s terminal is open that lists the mission. Both starting places behave alike.
       <advantage>The user clicked to get a mission and lands on its page, where the next step is run, with nothing to look for. One rule then covers every promotion started in the extension, and the code for it exists: `answer` in `src/pane.ts` already opens the window of each mission a noted run did not find at its start.</advantage>
@@ -850,15 +890,16 @@
   </open-question>
   <open-question id="Idea window content">
     <question>In the VS Code extension an idea&apos;s window lists the idea&apos;s open questions and, in a sub tab beside them, its decisions to be made during delivery, and it can open `idea.md` in a native editor. Beyond those, does the window show the rest of the document on its page, the goal and the free-prose sections, or only the idea&apos;s title, path, and status, the document itself read in the editor?</question>
-    <alternative id="Title, path, and status only">
-      Above the two sub tabs the window shows the idea&apos;s title, its path, and its status, and nothing else of the document. The goal and the free-prose sections are read in `idea.md`, opened in the native editor from the window.
-      <advantage>The page holds only what is acted on there, so the questions and the decision entries stand at the top, and the whole document is read in one place, always complete and never a partial drawing of it. The extension extracts nothing from `idea.md` beyond the title, the status, and the two lists.</advantage>
-      <drawback>The window alone never says what the idea is about beyond its title. Judging a question or a decision entry against the goal means opening a second editor tab, where a mission&apos;s window has the goal one click away.</drawback>
-    </alternative>
+    <recommendation option="Goal behind a control">The goal is the one section a mission takes word for word and the one a question or a decision is judged against, so it is a click away without pushing the lists down, through the control, reading, and renderer the mission page already has, while the rest of the document is read where the idea asks, in the editor&apos;s own window and not in a rendering.</recommendation>
     <alternative id="Goal behind a control">
       Beside the title, path, and status the window carries one **Show goal** control, as a mission&apos;s window does. It shows the whole `## Goal` section beneath them and turns into **Hide goal**, and the goal is hidden whenever the page loads. The free-prose sections are not on the page and are read in the native editor.
       <advantage>The one section that says what the idea is for is a click away without leaving the window or pushing the questions down. The mission page&apos;s control, goal reading, and text renderer already do exactly this, and `## Goal` is a fixed heading, so it is found reliably.</advantage>
       <drawback>The page shows part of the document as if it were the summary of it, while most of what an idea holds stands in its free prose, so a question that turns on that prose still sends the user to the editor.</drawback>
+    </alternative>
+    <alternative id="Title, path, and status only">
+      Above the two sub tabs the window shows the idea&apos;s title, its path, and its status, and nothing else of the document. The goal and the free-prose sections are read in `idea.md`, opened in the native editor from the window.
+      <advantage>The page holds only what is acted on there, so the questions and the decision entries stand at the top, and the whole document is read in one place, always complete and never a partial drawing of it. The extension extracts nothing from `idea.md` beyond the title, the status, and the two lists.</advantage>
+      <drawback>The window alone never says what the idea is about beyond its title. Judging a question or a decision entry against the goal means opening a second editor tab, where a mission&apos;s window has the goal one click away.</drawback>
     </alternative>
     <alternative id="Goal always shown">
       Beneath the title, path, and status the window draws the whole `## Goal` section at once, with no control to hide it. The free-prose sections are not on the page and are read in the native editor.
@@ -888,6 +929,7 @@
   </open-question>
   <open-question id="Idea window actions">
     <question>Three idea skills work on an existing idea beside the promotion: `/review-mission-idea`, which alone raises its open questions, `/discuss-mission-idea-open-question`, and the catch-all `/discuss-in-mission-idea-context`, and no shipped recipe of the VS Code extension invokes any of them today. Which idea-wide actions does an idea&apos;s window offer, apart from those on a single open question or decision: a review pass, a free question or statement to the catch-all, and the promotion to a mission, or only some of these?</question>
+    <recommendation option="Review, ask, and promote">Every skill that works on an existing idea is then reachable from the idea&apos;s own window, so working on an idea takes no composed prompt from the first review through a new fact to the handover, in a list small enough to hold only what an idea needs.</recommendation>
     <alternative id="Review, ask, and promote">
       The window carries an Actions list of exactly three idea-wide actions, the same at every moment of the idea&apos;s shaping: a review pass running `/review-mission-idea`, an ask action that takes a typed question or statement to `/discuss-in-mission-idea-context`, the counterpart of the mission page&apos;s **Ask in mission context**, and the promotion running `/promote-mission-idea-to-delivery`. Each runs a shipped recipe by its fixed name with a variant dropdown beside it. Recipes of the project&apos;s `gurita_recipes.md` and of the user&apos;s own file are not listed as actions of their own; they only add variants to these three.
       <advantage>Every skill that works on an existing idea is reachable from the idea&apos;s own window, so the goal&apos;s promise that an idea is worked on without composing a single CLI prompt holds there in full, from the first review through a new fact to the handover.</advantage>
@@ -926,6 +968,12 @@
   </open-question>
   <open-question id="Open question card controls">
     <question>An idea&apos;s open question has no alternatives, no recommendation, and no answer skill: given the Short Title alone, `/discuss-mission-idea-open-question` shows the question with its samples and waits for a reply, and given `&lt;Short Title&gt;. &lt;input&gt;` it records that input at once, the one form a headless run records. Which controls does an open question&apos;s card in the VS Code extension&apos;s idea window carry: one that opens an interactive session on the question, one that asks for the input as typed text and records it in a headless run, or both?</question>
+    <recommendation option="Discuss and Give input">Each of the skill&apos;s two forms gets its own control, so an answer the author already holds is recorded without a session and an unclear question can be talked through, in the pairing the mission card already taught; no control stands on a sample, which is no alternative to pick from.</recommendation>
+    <alternative id="Discuss and Give input">
+      The card carries two controls side by side, as a mission&apos;s question card carries **Discuss** and **Answer**: one opens an interactive session on the Short Title alone, the other asks for the input as typed text and records it in a headless run. Nothing stands on a sample.
+      <advantage>Each of the skill&apos;s two forms has its own control, so a ready answer is recorded without a session and an unclear question can be talked through, in the pairing users already know from the mission window.</advantage>
+      <drawback>The author has to judge before clicking whether the text is a plain input. A decision or a remark typed into the headless control records nothing and has to be given again through the other one. Two controls running one skill also need two recipes or recipe names, each with its own variants, where the mission card&apos;s two buttons each have a skill of their own.</drawback>
+    </alternative>
     <alternative id="Discuss only">
       The card carries one control. It opens an interactive session of `/discuss-mission-idea-open-question` on the Short Title alone, asking for nothing typed first; the session shows the question with its samples, and the author gives the input as a reply there. The card has no control that records typed text in a headless run and none on a sample.
       <advantage>Every input is given where the skill can respond to it: it can show further samples, ask what an answer leaves unsaid, and challenge a decision once and hear the reply. One control and one recipe cover every kind of answer.</advantage>
@@ -935,11 +983,6 @@
       The card carries one control. It asks for the input as typed text, as a mission card&apos;s **Answer** does, and records it in a headless run of `/discuss-mission-idea-open-question` given `&lt;Short Title&gt;. &lt;input&gt;`. The card has no control that opens an interactive session on the question and none on a sample.
       <advantage>It is the shortest path from reading a question to having it answered: the card shows the question and its samples, the author types one answer, and the run records it, commits it, and ends by itself.</advantage>
       <drawback>An author who does not understand the question or wants more samples has nothing on the card to turn to. Text that is no input stated outright, such as a decision the skill challenges, records nothing and ends the headless run on no fixed line, so it counts as stopped, and the author can only type again. What an answer leaves unsaid is recorded nowhere and never asked.</drawback>
-    </alternative>
-    <alternative id="Discuss and Give input">
-      The card carries two controls side by side, as a mission&apos;s question card carries **Discuss** and **Answer**: one opens an interactive session on the Short Title alone, the other asks for the input as typed text and records it in a headless run. Nothing stands on a sample.
-      <advantage>Each of the skill&apos;s two forms has its own control, so a ready answer is recorded without a session and an unclear question can be talked through, in the pairing users already know from the mission window.</advantage>
-      <drawback>The author has to judge before clicking whether the text is a plain input. A decision or a remark typed into the headless control records nothing and has to be given again through the other one. Two controls running one skill also need two recipes or recipe names, each with its own variants, where the mission card&apos;s two buttons each have a skill of their own.</drawback>
     </alternative>
     <alternative id="One session with optional input">
       The card carries one control, which asks for optional text and then always opens an interactive session. Left empty, the session gets the Short Title alone, shows the question, and waits; with text, it gets `&lt;Short Title&gt;. &lt;input&gt;` and records the input at once. The card has no headless control and none on a sample.
@@ -959,6 +1002,7 @@
   </open-question>
   <open-question id="Idea recipe line modes">
     <question>Every action the VS Code extension runs is a recipe line, and the shipped lines that exist to talk with a person are interactive `claude` lines while the others run headless with `-p`. Of the lines the idea actions add, a review pass with `/review-mission-idea`, a free question to `/discuss-in-mission-idea-context`, and input on a decision to be made during delivery through that same skill, which run headless and which interactive?</question>
+    <recommendation option="Headless review, interactive catch-all">The mode follows the skill: the review asks nothing and runs unattended, and the catch-all converses, so whatever it does with a typed input, a challenge, a clarifying question, or a plan to approve, someone is there to reply and no input ends as a stopped run; the shipped mission side is split the same way.</recommendation>
     <alternative id="Headless review, interactive catch-all">
       The review pass ships as a headless `claude -p` line. Both lines that invoke `/discuss-in-mission-idea-context`, the free question and the input on a decision to be made during delivery, ship as interactive `claude` lines marked `# interactive`. The mode follows the skill: the one that asks nothing runs headless, and the one that converses opens a session.
       <advantage>Input on a decision can always be carried through. Whatever the skill does with it, a challenge, a clarifying question, or a plan to approve, someone is there to reply. It also matches the shipped mission side, where `review-mission-requirements` is headless and `discuss-in-mission-context` interactive.</advantage>
@@ -982,6 +1026,9 @@
   </open-question>
   <open-question id="Review pass chaining">
     <question>By its own text a `/review-mission-idea` pass is repeated: once after the idea is opened, and again after every input its author gives, since an input given can open another question. Does any shipped recipe of the VS Code extension chain a review pass behind another idea step, such as the opening conversation or the recording of an input, or is the review only ever an action of its own?</question>
+    <depends-on question="Idea window actions" option="Review, ask, and promote"/>
+    <depends-on question="Idea row states" option="Never reviewed told apart"/>
+    <recommendation option="Review on its own only">A pass rereads the idea and everything it reaches in full, so the author pays for one when they want one and several inputs share it, as a mission&apos;s answers already work, with no run started on a condition no recipe line shows.</recommendation>
     <alternative id="Review on its own only">
       No shipped recipe chains a review pass behind another idea step. `/review-mission-idea` is a recipe of one line, started by the user: once the idea is opened, and again whenever they have given the inputs they want to give. The opening and every recording of an input stay recipes of one line each.
       <advantage>The user pays for a pass only when they want one. A pass rereads, afresh and in full, the idea, the missions record, every part of the project the idea reaches, and each tracked file naming those parts, so several inputs given in a row share one pass. A mission&apos;s question cards already work this way: `answer-open-question` is one line, with no review behind it.</advantage>
@@ -1025,6 +1072,7 @@
   </open-question>
   <open-question id="Idea run handling">
     <question>The VS Code extension holds a run under a live mission&apos;s path: only such a run gets an end file, a run-end notification, a last-run report, the running and ended states on its page, and the refusal of a second click while it goes, and a run that belongs to no mission simply ends when its terminal closes. Is a run started for an idea held under that idea&apos;s path with the same handling, or does it run as the runs of the side bar&apos;s mission-starting rows do, belonging to nothing?</question>
+    <recommendation option="Full handling, outcome report">An idea&apos;s runs then behave exactly as a mission&apos;s: two runs never edit and commit the one `idea.md` at once, and a headless review or recorded input tells its end although its terminal closes by itself, through a hold and an end signal already keyed by a path string.</recommendation>
     <alternative id="Full handling, outcome report">
       Every run started on an existing idea, the promotion included, is held under the idea&apos;s path as a mission&apos;s run is. It is handed an end file, the idea&apos;s page draws it running and then ended, a second click while it goes starts nothing and brings its terminal forward, and the idea is released the moment the end file stands, its terminal still open or not. A run holding a headless line notifies its end when the idea&apos;s window is not in view, the button opening that window, and a run of one interactive line alone notifies nothing. The last-run report says only how the run ended: finished, or stopped, with the recipe line and its skill. A run that opens a new idea has no idea path when it starts, so it stays a run that belongs to nothing.
       <advantage>An idea&apos;s runs behave exactly as the user already knows from a mission&apos;s, and the machinery exists: the hold in `running.ts` and the end signal are keyed by a path string. A headless review pass or recorded input tells its end even though a finished run&apos;s terminal closes by itself by default, and two runs never edit and commit the same `idea.md` at once.</advantage>
@@ -1058,6 +1106,8 @@
   </open-question>
   <open-question id="Hand-edited idea document">
     <question>The VS Code extension&apos;s idea window can open `idea.md` in a native editor, where the author may edit it by hand and leave the change uncommitted, and every idea skill commits `idea.md` whole under its own subject, so the next run that commits would record the hand edit under that subject. A mission&apos;s page shows a notice, display only, while `requirements.md` or `open_questions.xml` holds an uncommitted change. What does the extension do while an idea&apos;s `idea.md` holds an uncommitted change: nothing, show such a notice, refuse to start a run for the idea, or offer a control that commits the edit?</question>
+    <applied-principle>Report only unrecoverable signals</applied-principle>
+    <recommendation option="Do nothing">No idea skill stops on an uncommitted `idea.md`: each reads the edited file and the next one that commits records the edit, so there is no stop to warn of, and the editor&apos;s own Source Control already shows the change and commits it apart for an author who wants that.</recommendation>
     <alternative id="Do nothing">
       The extension neither reads nor shows that `idea.md` holds an uncommitted change. Every run of the idea starts as on a clean document, and the next skill run that commits takes the hand edit into its own commit.
       <advantage>It costs nothing to build, and it matches how the idea skills work: none of them stops on an uncommitted `idea.md`, they read the edited file from the working tree, and the promotion takes the goal from it as it stands. The hand edit is therefore used and, in the end, committed without the author doing anything.</advantage>
@@ -1101,6 +1151,7 @@
   </open-question>
   <open-question id="Idea window after reload">
     <question>In the VS Code extension a live mission&apos;s window is restored after a reload of the editor, through a panel serializer, and a finished mission&apos;s window is not. Is an idea&apos;s window restored after a reload, or opened again from its row?</question>
+    <recommendation option="Restore with its place">An idea&apos;s window is a place of work as a live mission&apos;s is, so a reload should cost the user nothing: the ideas being worked on stay open at the question being considered, through the serializer and saved-state pattern the mission windows already have.</recommendation>
     <alternative id="Restore with its place">
       Every idea window open before a restart or a window reload comes back in the editor group and tab position it held, through a panel serializer for its own view type. Its page saves the idea&apos;s path and the user&apos;s place in it, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed. One whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live.
       <advantage>An idea window behaves exactly as a live mission&apos;s window does, so a reload costs the user nothing: the ideas being worked on stay open side by side, each at the question being considered. The pattern to follow already stands in `src/pane.ts` (`registerMissionWindows`, `restoreMissionWindow`) and in `src/webview/page.ts`.</advantage>
@@ -1124,15 +1175,16 @@
   </open-question>
   <open-question id="Unreadable idea document">
     <question>The VS Code extension is to extract an idea&apos;s open questions and its decisions to be made during delivery from `idea.md`, which the skills and the author write as Markdown, and a mission&apos;s row shows `?` in the place of each fact that could not be read, the cause in its hover text. What do an idea&apos;s row and window show when its `idea.md` does not hold the form the extraction needs, such as no goal section, two open questions under one Short Title, or a decision entry with no identifier?</question>
-    <alternative id="Whole document fails">
-      The document reads whole or not at all. Any departure from the form, anywhere in `idea.md`, makes the idea unreadable: its row shows `?` for every fact taken from the document, with the cause in the hover text, and its window shows one notice naming the file and every departure found, with the control that opens `idea.md`, in place of the goal, the open questions, and the decisions. No control acting on a question or a decision is drawn until the document is put right. A fixed section that is merely absent is a departure only for the goal; with no open questions section or no decisions section the idea simply has none.
-      <advantage>It is the simplest and strictest rule: whatever the window draws is known to be sound, nothing is shown from a half-understood document, and the author is pushed to put the form right at once.</advantage>
-      <drawback>One slip in a file the author may edit by hand, such as a single decision entry with no identifier, takes away every open question and every action on them, though they read perfectly well. It is also harsher than a mission, where only the failing document&apos;s part of the page is replaced. How often it strikes depends on what keeps the document in its form.</drawback>
-    </alternative>
+    <recommendation option="Each part fails alone">It carries over what a mission&apos;s row and page already do, `?` per fact and a notice per part, so the user meets one behaviour, a fault in the decisions never blocks the questions, and whatever is drawn is known to be sound, with no per-entry fault states to build.</recommendation>
     <alternative id="Each part fails alone">
       The goal, the open questions, and the decisions to be made during delivery are read as three separate parts, as a mission&apos;s three files are. A departure in one part replaces that part alone: its slot in the row, where the row shows it, reads `?` with the cause in the hover text, and in the window its pane holds a notice naming the file and the departure, while the other parts are drawn and can be acted on as usual. Two questions under one Short Title fail the whole open questions part, an entry with no identifier the whole decisions part, and a missing goal the goal alone. An absent open questions or decisions section is an empty part and no departure. A fault that cannot be tied to one part, such as a merge-conflict marker, fails all three.
       <advantage>It carries over what a mission&apos;s row and page already do, `?` per fact and a notice per part, so the user meets one behaviour, a fault in the decisions never blocks the questions, and a count is either right or openly unknown.</advantage>
       <drawback>One bad entry still hides every sound one in its part: a duplicated title among eight open questions leaves none of the eight to read or act on in the window until `idea.md` is edited.</drawback>
+    </alternative>
+    <alternative id="Whole document fails">
+      The document reads whole or not at all. Any departure from the form, anywhere in `idea.md`, makes the idea unreadable: its row shows `?` for every fact taken from the document, with the cause in the hover text, and its window shows one notice naming the file and every departure found, with the control that opens `idea.md`, in place of the goal, the open questions, and the decisions. No control acting on a question or a decision is drawn until the document is put right. A fixed section that is merely absent is a departure only for the goal; with no open questions section or no decisions section the idea simply has none.
+      <advantage>It is the simplest and strictest rule: whatever the window draws is known to be sound, nothing is shown from a half-understood document, and the author is pushed to put the form right at once.</advantage>
+      <drawback>One slip in a file the author may edit by hand, such as a single decision entry with no identifier, takes away every open question and every action on them, though they read perfectly well. It is also harsher than a mission, where only the failing document&apos;s part of the page is replaced. How often it strikes depends on what keeps the document in its form.</drawback>
     </alternative>
     <alternative id="Each entry fails alone, row unknown">
       Inside each part every open question and every decision is read on its own. The window draws the sound ones with their controls, and draws a faulty one with the text it has and its fault stated on it, such as a Short Title shared with another question or a missing identifier, without the controls that would have to name it. A missing goal is stated where the goal or the promotion would use it. The idea&apos;s row shows `?` for the count of a part holding any faulty entry, the cause in the hover text. Only a file that cannot be read, or one holding a merge-conflict marker, fails whole, with one notice in the window.
@@ -1152,15 +1204,17 @@
   </open-question>
   <open-question id="Promotion click confirmation">
     <question>A promotion is one way: it creates the mission and marks the idea as handed over, after which no skill edits the idea, every open question still standing in it is left unanswered, and `/promote-mission-idea-to-delivery` itself asks nothing. Does a click on the VS Code extension&apos;s control that promotes an idea ask the user to confirm first, always or only while open questions stand, or start the run at once?</question>
-    <alternative id="Start at once">
-      A click on the promoting control starts the run straight away, whatever stands in the idea. The extension asks nothing and adds no warning of its own beside the control; the idea&apos;s open questions are shown where its window lists them anyway.
-      <advantage>It is how every other recipe button of the extension behaves, Finish mission included, which removes a whole mission directory on one click. The promotion is one local commit, so a mistaken one can still be undone with git, and there is nothing new to build, test, or document.</advantage>
-      <drawback>A slip of the mouse, or a click made with open questions forgotten, hands the idea over for good as far as the skills go. The user learns which questions were left unanswered only from the run&apos;s closing report, and undoing it means reverting the commit by hand, outside the extension.</drawback>
-    </alternative>
+    <depends-on question="Idea window actions" option="Review, ask, and promote"/>
+    <recommendation option="Start at once beside a standing notice">The promotion is one local commit that git can undo, and no recipe button asks first, Finish mission included; a display-only line by the control tells beforehand how many questions a handover would leave unanswered, the form a mission&apos;s page already uses for what bears on its next run.</recommendation>
     <alternative id="Start at once beside a standing notice">
       A click starts the run straight away, with no question asked. While open questions stand, a display-only line beside the control says beforehand how many there are and that a promotion leaves them unanswered; with none standing, no such line is shown.
       <advantage>The user is told of the cost before the click and still promotes in one click. It follows the display-only notices a mission&apos;s page already shows about what bears on its next run.</advantage>
       <drawback>A line can be overlooked, and it stops no accidental click. It also needs a page to stand on: a control on a side-bar row has only its hover text for it, so it depends on where the promotion is offered.</drawback>
+    </alternative>
+    <alternative id="Start at once">
+      A click on the promoting control starts the run straight away, whatever stands in the idea. The extension asks nothing and adds no warning of its own beside the control; the idea&apos;s open questions are shown where its window lists them anyway.
+      <advantage>It is how every other recipe button of the extension behaves, Finish mission included, which removes a whole mission directory on one click. The promotion is one local commit, so a mistaken one can still be undone with git, and there is nothing new to build, test, or document.</advantage>
+      <drawback>A slip of the mouse, or a click made with open questions forgotten, hands the idea over for good as far as the skills go. The user learns which questions were left unanswered only from the run&apos;s closing report, and undoing it means reverting the commit by hand, outside the extension.</drawback>
     </alternative>
     <alternative id="Confirm only while open questions stand">
       With at least one open question standing, a click opens VS Code&apos;s modal warning, which names the questions that would be left unanswered, and only its confirming button starts the run. With none standing, the click starts the run at once.
@@ -1175,6 +1229,7 @@
   </open-question>
   <open-question id="Development-ideas channel kind">
     <question>The VS Code extension&apos;s Discord bridge keeps three standing channels in the project&apos;s one category: the `active-missions` forum, the `needs-you` text channel, and the `finished-missions` forum. Each idea is to get a post of its own in a new place called `development-ideas`, which the idea&apos;s own document calls a category, in quotation marks. Is `development-ideas` a fourth standing channel, a forum in the project&apos;s existing category, or a Discord category of its own?</question>
+    <recommendation option="Forum in the existing category">A forum post is a post in Discord&apos;s own sense, a title in a list with room for talk beneath, and a Discord category can hold no post at all; a fourth row in the standing channels&apos; table gets setup, repair, and rebuild as they stand, with everything of a project under one category and one set of overwrites.</recommendation>
     <alternative id="Forum in the existing category">
       `development-ideas` is a fourth standing channel: a Discord forum in the project&apos;s one category, beside `active-missions`, `needs-you`, and `finished-missions`, holding one forum post per idea. &quot;Category&quot; in the idea&apos;s document is read as an everyday word for a place.
       <advantage>It gives each idea a post in Discord&apos;s own sense, with a title in a list and room for talk beneath, and it fits what the bridge already has: the standing channels are one table in `discordStanding.ts`, from which the setup takes or creates each one and a repair makes a missing one again. Everything of a project stays in one place, under one name and one set of permission overwrites.</advantage>
@@ -1193,6 +1248,12 @@
   </open-question>
   <open-question id="Idea post content">
     <question>In Discord a live mission&apos;s post holds one message of the bridge&apos;s, edited in place: a status text giving the state, the step, and the counts of open questions and tasks, with the mission&apos;s goal in an embed and a link to its `requirements.md` beneath. What does the bridge&apos;s message in an idea&apos;s post in `development-ideas` hold: the idea&apos;s goal alone, or also its status, the count or the Short Titles of its open questions, and a link to its `idea.md`?</question>
+    <recommendation option="Status and question count">The post reads as a mission&apos;s does, state and count in two short lines over the goal and the way to `idea.md`, so where each idea stands is told at a glance and the message is edited only when a count or the state changes, never for a title or a wording.</recommendation>
+    <alternative id="Status and question count">
+      The message mirrors a mission&apos;s: a status text giving the idea&apos;s state in words and the count of its open questions, with the goal in an embed and the link to `idea.md`, or its path, beneath. It has no step and no task count, which an idea does not have, and it names no question.
+      <advantage>Where each idea stands is read at a glance and in the form the mission posts already taught, the status text staying two short lines however many questions stand.</advantage>
+      <drawback>The count says that the author is needed but not for what, so every reader who wants to act goes to `idea.md` or the machine. The state&apos;s wording depends on which states an idea is given to tell apart.</drawback>
+    </alternative>
     <alternative id="Goal alone">
       The message holds the idea&apos;s goal and nothing else: no status, nothing of its open questions, and no link or path to its `idea.md`.
       <advantage>It is the smallest message to compose and keep: it says what the idea is for, and it is edited only when the goal itself changes, not each time a question is raised or answered.</advantage>
@@ -1202,11 +1263,6 @@
       The message holds the idea&apos;s goal in an embed, cut as a mission&apos;s is, with one line beneath it saying where the whole is read: a link to `idea.md` on GitHub where the file is pushed, its repo-relative path as plain text otherwise. It holds no status and nothing of the open questions.
       <advantage>The post says what the idea is and where its document is, with almost no upkeep, and one click gives the current open questions and the rest of the document once the file is pushed.</advantage>
       <drawback>Whether anything stands open is not told in the message, so a reader opens every idea&apos;s document to find out. While `idea.md` is unpushed, which a newly opened idea is, only a path at the machine is given. How much this leaves out depends on whether the post carries a tag for the idea&apos;s state.</drawback>
-    </alternative>
-    <alternative id="Status and question count">
-      The message mirrors a mission&apos;s: a status text giving the idea&apos;s state in words and the count of its open questions, with the goal in an embed and the link to `idea.md`, or its path, beneath. It has no step and no task count, which an idea does not have, and it names no question.
-      <advantage>Where each idea stands is read at a glance and in the form the mission posts already taught, the status text staying two short lines however many questions stand.</advantage>
-      <drawback>The count says that the author is needed but not for what, so every reader who wants to act goes to `idea.md` or the machine. The state&apos;s wording depends on which states an idea is given to tell apart.</drawback>
     </alternative>
     <alternative id="Status and question titles">
       The message holds the idea&apos;s state in words, the Short Titles of its open questions as a list, the goal in an embed, and the link to `idea.md`, or its path, beneath. The questions&apos; texts and samples are not in it.
@@ -1226,6 +1282,14 @@
   </open-question>
   <open-question id="Idea post tags">
     <question>The `active-missions` forum of the VS Code extension&apos;s Discord bridge carries one tag per state a mission can show, and the bridge sets a post&apos;s tag as its mission&apos;s state changes. Do the posts in `development-ideas` carry a tag for the idea&apos;s state, such as open questions standing or handed over, set by the bridge the same way, or are they untagged?</question>
+    <depends-on question="Development-ideas channel kind" option="Forum in the existing category"/>
+    <depends-on question="Idea post at handover" option="Keep the post, marked with its mission"/>
+    <recommendation option="Document state tag">The forum&apos;s list then shows and filters what matters about an idea, above all which wait for an input only their author holds and which were handed over, read from `idea.md` alone, so the tag changes seldom and no short idea run flips it twice.</recommendation>
+    <alternative id="Document state tag">
+      Each post carries exactly one tag for the state its idea&apos;s document is in: open questions standing, no open question standing, or handed over. The bridge reads the state from `idea.md` and sets the tag only when the state changes, in the same way as in `active-missions`: ordinary tags made with the forum, a missing one added at setup, and a tag changed by hand left until the next change of state. Whether a run is going is not shown by the tag.
+      <advantage>The forum can be filtered by what matters about an idea, above all which ones wait for an input only their author holds, and the tag is read from `idea.md` alone, so it needs nothing known about runs and changes seldom.</advantage>
+      <drawback>The bridge&apos;s tag code is written for the mission states and the one tagged forum, so it has to be widened to a second set of states, names, and remembered ids. A run going or stopped on an idea does not show in the list, unlike on a mission&apos;s post. The tags match the side bar only if its row tells the same states apart, `handed over` is of use only if the post outlives the handover, and the channel must be a forum, all three settled by sibling questions.</drawback>
+    </alternative>
     <alternative id="Untagged posts">
       The posts in `development-ideas` carry no tag, as the posts in `finished-missions` carry none today. The bridge creates no tag there and sets none, and no later addition is planned. Whatever an idea&apos;s post tells of its state stands in the bridge&apos;s message alone.
       <advantage>It is the least to build and keep: no tag names, no tag ids remembered in `workspaceState`, and no request that changes a tag or reopens an archived post for one. It also works whatever kind of channel `development-ideas` is, since only a forum&apos;s posts can carry tags.</advantage>
@@ -1235,11 +1299,6 @@
       The forum has one tag, `handed over`. The bridge sets it once on an idea&apos;s post, when the idea&apos;s document first carries the handover mark. A post of an idea not handed over carries no tag, whether open questions stand in it or not.
       <advantage>It marks the one change of an idea&apos;s state that is final, separating ideas still being shaped from those that became missions, at the cost of one tag and one tag change in a post&apos;s life.</advantage>
       <drawback>It says nothing about the ideas still being worked on, where the state that calls for the author, open questions standing, stays invisible in the list. It has a subject only if an idea&apos;s post is still kept after the handover, and needs `development-ideas` to be a forum, both settled by sibling questions.</drawback>
-    </alternative>
-    <alternative id="Document state tag">
-      Each post carries exactly one tag for the state its idea&apos;s document is in: open questions standing, no open question standing, or handed over. The bridge reads the state from `idea.md` and sets the tag only when the state changes, in the same way as in `active-missions`: ordinary tags made with the forum, a missing one added at setup, and a tag changed by hand left until the next change of state. Whether a run is going is not shown by the tag.
-      <advantage>The forum can be filtered by what matters about an idea, above all which ones wait for an input only their author holds, and the tag is read from `idea.md` alone, so it needs nothing known about runs and changes seldom.</advantage>
-      <drawback>The bridge&apos;s tag code is written for the mission states and the one tagged forum, so it has to be widened to a second set of states, names, and remembered ids. A run going or stopped on an idea does not show in the list, unlike on a mission&apos;s post. The tags match the side bar only if its row tells the same states apart, `handed over` is of use only if the post outlives the handover, and the channel must be a forum, all three settled by sibling questions.</drawback>
     </alternative>
     <alternative id="Single tag for run and document state">
       Each post carries exactly one tag, the first state that holds in one fixed order covering both the idea&apos;s runs and its document: running, stopped, open questions standing, no open question standing, handed over. The bridge sets it when that state changes, in the same way as in `active-missions`.
@@ -1254,6 +1313,12 @@
   </open-question>
   <open-question id="Idea post at handover">
     <question>When an idea is handed over as a mission, the mission gets a post of its own in the `active-missions` forum of the VS Code extension&apos;s Discord bridge, and the idea&apos;s directory stands untouched until the mission&apos;s finish removes it. What becomes of the idea&apos;s post in `development-ideas` at the handover: removed, kept as it is for as long as the idea&apos;s directory stands, or kept and marked as handed over, naming the mission?</question>
+    <recommendation option="Keep the post, marked with its mission">What people wrote while the idea was shaped stays readable during the delivery it bears on, and whoever opens the post learns that the idea is closed and which mission carries it, by one in-place edit of the bridge&apos;s own message from a fact `idea.md` states.</recommendation>
+    <alternative id="Keep the post, marked with its mission">
+      The idea&apos;s post stands for as long as the idea&apos;s directory does, and at the handover the bridge edits its own first message in place, once, to say that the idea was handed over and to name the mission by the path the handover mark in `idea.md` holds. Nothing people wrote is touched, and an idea already handed over when the project is connected or its layout rebuilt gets its post in this marked form.
+      <advantage>The discussion that shaped the idea stays readable during delivery, and whoever opens the post learns that the idea is closed and which mission carries it. The bridge needs only what it already has: an in-place edit of its first message and a fact read from `idea.md`.</advantage>
+      <drawback>The same work has two posts for the whole of the mission, and handed-over ideas stand among the live ones in `development-ideas` until a week of quiet archives them. How far the mark can be seen in the forum&apos;s list without opening the post depends on whether idea posts carry tags, since the bridge never renames a post.</drawback>
+    </alternative>
     <alternative id="Remove the post at handover">
       The bridge removes the idea&apos;s post from `development-ideas` once it reads the handover mark in `idea.md` and the mission&apos;s own post stands in `active-missions`, never before. An idea already handed over when the project is connected or its layout rebuilt gets no post.
       <advantage>`development-ideas` holds only ideas still being shaped, and one piece of work has one post at a time. It follows the pattern the bridge already uses at a finish, where a mission&apos;s post is removed once its finished post stands.</advantage>
@@ -1264,14 +1329,16 @@
       <advantage>It needs no handover handling in the bridge, what people wrote stays, and every idea in the tree has a post, with no exception.</advantage>
       <drawback>The post reads as an idea still being shaped although no skill edits it any more, so people may go on discussing it there, with nothing pointing them to the mission&apos;s post where that talk now belongs. Discord also archives the post only after a week in which nobody writes in it.</drawback>
     </alternative>
-    <alternative id="Keep the post, marked with its mission">
-      The idea&apos;s post stands for as long as the idea&apos;s directory does, and at the handover the bridge edits its own first message in place, once, to say that the idea was handed over and to name the mission by the path the handover mark in `idea.md` holds. Nothing people wrote is touched, and an idea already handed over when the project is connected or its layout rebuilt gets its post in this marked form.
-      <advantage>The discussion that shaped the idea stays readable during delivery, and whoever opens the post learns that the idea is closed and which mission carries it. The bridge needs only what it already has: an in-place edit of its first message and a fact read from `idea.md`.</advantage>
-      <drawback>The same work has two posts for the whole of the mission, and handed-over ideas stand among the live ones in `development-ideas` until a week of quiet archives them. How far the mark can be seen in the forum&apos;s list without opening the post depends on whether idea posts carry tags, since the bridge never renames a post.</drawback>
-    </alternative>
   </open-question>
   <open-question id="Idea post when gone">
     <question>In the VS Code extension&apos;s Discord bridge a mission gone from the checked-out tree without a finish keeps its post, tagged `not checked out`, and only a finish removes it. An idea&apos;s directory can leave the tree in three ways: removed by its mission&apos;s finish commit, deleted by hand, or absent after a branch switch. What does the bridge do with an idea&apos;s post in `development-ideas` once its idea is no longer in the tree, and does it tell those cases apart?</question>
+    <depends-on question="Idea post at handover" option="Keep the post, marked with its mission"/>
+    <recommendation option="Finish removes, rest kept">It is the rule users and the code already know from `active-missions`: only a recorded finish removes a post, so no branch switch costs a discussion, and a delivered idea leaves the forum by itself, its outcome standing in `finished-missions`.</recommendation>
+    <alternative id="Finish removes, rest kept">
+      Two cases are told apart, as for a mission. An idea removed by its mission&apos;s `Mission-finish:` commit has its post removed. An idea gone for any other reason, deleted by hand or absent on this branch, keeps its post, its message saying it is not in the checked-out tree, and the same post is drawn again if the idea returns.
+      <advantage>It is the rule users and code already know from `active-missions`: only a recorded finish removes a post, so no branch switch costs a discussion, and a delivered idea leaves the forum by itself.</advantage>
+      <drawback>Deleting the directory by hand is the only way to drop an idea that is never promoted, since no skill removes one, so every dropped idea leaves a post marked as merely absent that never goes. The finish must also be tied to the idea, through the mission its handover mark names or the subject of the commit that removed it, since the missions tool lists finished missions and not ideas. The finish case arises only where the post still stands after the handover.</drawback>
+    </alternative>
     <alternative id="Remove on any absence">
       Once an idea is no longer in the checked-out tree, its post is removed, whatever made it leave: the cases are not told apart. An idea that returns, on a switch back to its branch or a revert, gets a new post.
       <advantage>One rule drawn from the tree alone, with no git log read and no absent state: `development-ideas` always shows exactly the ideas standing in the checkout.</advantage>
@@ -1281,11 +1348,6 @@
       The bridge never removes an idea&apos;s post. Whatever made the idea leave, the post stays with the goal last drawn and its message saying the idea is not in the checked-out tree; the cases are not told apart. An idea that returns at the same path gets the same post drawn again.
       <advantage>Nothing people wrote is ever lost, and no git log read is needed: the one mark says only what the bridge knows from the tree.</advantage>
       <drawback>Posts of delivered and dropped ideas pile up for good and read the same as an idea merely on another branch, so the forum stops showing which ideas are alive. Clearing one by hand in Discord does not last if the bridge repairs a kept post found gone, as it does for an absent mission&apos;s.</drawback>
-    </alternative>
-    <alternative id="Finish removes, rest kept">
-      Two cases are told apart, as for a mission. An idea removed by its mission&apos;s `Mission-finish:` commit has its post removed. An idea gone for any other reason, deleted by hand or absent on this branch, keeps its post, its message saying it is not in the checked-out tree, and the same post is drawn again if the idea returns.
-      <advantage>It is the rule users and code already know from `active-missions`: only a recorded finish removes a post, so no branch switch costs a discussion, and a delivered idea leaves the forum by itself.</advantage>
-      <drawback>Deleting the directory by hand is the only way to drop an idea that is never promoted, since no skill removes one, so every dropped idea leaves a post marked as merely absent that never goes. The finish must also be tied to the idea, through the mission its handover mark names or the subject of the commit that removed it, since the missions tool lists finished missions and not ideas. The finish case arises only where the post still stands after the handover.</drawback>
     </alternative>
     <alternative id="Committed removal removes">
       The bridge asks whether the checked-out history holds a commit that removed the idea&apos;s `idea.md`. Where it does, the finish commit and a committed deletion by hand alike, the post is removed. Where it does not, the idea being absent on this branch or its deletion not committed yet, the post is kept, its message saying the idea is not in the checked-out tree, and drawn again if the idea returns.
@@ -1320,15 +1382,18 @@
   </open-question>
   <open-question id="Idea waits in inbox">
     <question>The `needs-you` channel of the VS Code extension&apos;s Discord bridge holds one mentioning message per open wait of a mission, recommendations standing to be approved, a stopped run, or a task handed to a person, and it is the one place the bridge notifies anybody. Does an idea ever open a wait there, such as open questions standing for its author, or does the bridge notify nobody about an idea?</question>
-    <alternative id="No idea waits">
-      An idea never opens a wait in `needs-you`. The bridge mentions nobody about an idea, whether open questions stand in it or a run started for it stopped, and the channel stays the missions&apos; alone.
-      <advantage>The inbox keeps its present meaning, something stopped or ready that one act settles, and stays empty when nothing is urgent. An idea has no deadline and blocks no work, and a mission&apos;s own open questions open no wait either until they carry picks to be approved.</advantage>
-      <drawback>Someone away from the machine is never told that a review pass raised questions only they can answer, or that an idea&apos;s run stopped. They learn of it only by looking, and what an idea&apos;s Discord post shows of either rests on what that post&apos;s content and tags are to hold.</drawback>
-    </alternative>
+    <depends-on question="Idea run handling" option="Full handling, outcome report"/>
+    <depends-on question="Idea waiting on author" option="Stopped run only"/>
+    <recommendation option="Stopped run only">The inbox keeps its meaning, something stopped that one act settles, by the same rule for an idea as for a mission, so it agrees with the bell on the idea&apos;s row and clears itself; open questions have no deadline and block no work, and would leave the channel seldom empty.</recommendation>
     <alternative id="Stopped run only">
       An idea opens a wait in one case: a run started for it stopped and its terminal is still open. The message is the one a mission&apos;s stopped run gets, with the mention, what stopped and where, and the line it ended on, and it is removed once the terminal is closed or another run of the idea starts. Open questions standing in the idea open no wait.
       <advantage>It notifies only of an unexpected event that a person away from the machine cannot foresee, by the same rule for ideas as for missions, and it clears itself by the same act, so the inbox does not fill with long-standing entries.</advantage>
       <drawback>It depends on an idea&apos;s run being held under the idea&apos;s path with an end and progress report, since today a run belonging to no live mission gets neither. Idea runs are also short, few, and often interactive, so the wait would rarely open, while the thing an idea really needs from its author, an input, goes unannounced.</drawback>
+    </alternative>
+    <alternative id="No idea waits">
+      An idea never opens a wait in `needs-you`. The bridge mentions nobody about an idea, whether open questions stand in it or a run started for it stopped, and the channel stays the missions&apos; alone.
+      <advantage>The inbox keeps its present meaning, something stopped or ready that one act settles, and stays empty when nothing is urgent. An idea has no deadline and blocks no work, and a mission&apos;s own open questions open no wait either until they carry picks to be approved.</advantage>
+      <drawback>Someone away from the machine is never told that a review pass raised questions only they can answer, or that an idea&apos;s run stopped. They learn of it only by looking, and what an idea&apos;s Discord post shows of either rests on what that post&apos;s content and tags are to hold.</drawback>
     </alternative>
     <alternative id="Questions, one mention">
       An idea that is not handed over opens one wait for as long as any open question stands in it. The message names the idea and how many questions stand, mentions the listed users when the first question appears, is edited silently as the count changes, and is removed once none stands or the idea is handed over. A stopped run of an idea opens no wait.
@@ -1353,6 +1418,7 @@
   </open-question>
   <open-question id="Layout number for ideas">
     <question>By the rule in `CLAUDE.md` a changed Discord layout raises the VS Code extension&apos;s `LAYOUT_NUMBER`, now 2, which rests every connected project until its **Rebuild** removes every channel in the category, with all posts and what people wrote in them, and makes the new layout, while a setup creates any standing channel it finds missing. Does adding `development-ideas` count as a changed layout that raises the number, or is it made beside the three standing channels at the next setup or keeping, the number unchanged?</question>
+    <recommendation option="Raise the number">It follows the rule as written through the rest and the rebuild that exist and are tested, with no third state between connected and at rest, and every connected project ends on one layout; the bridge has shipped in no release, so only projects connected from a build of this repository have anything to rebuild.</recommendation>
     <alternative id="Raise the number">
       Adding `development-ideas` counts as a changed layout: `LAYOUT_NUMBER` becomes 3. Every project connected under 2 rests, with the notification and the Connection row the extension already shows for an earlier layout, until its user clicks **Rebuild**, which clears the category and makes every standing channel anew, `development-ideas` among them.
       <advantage>It follows the rule in `CLAUDE.md` as written and needs no new path: the rest, its notification, and the rebuild exist and are tested, and every connected project ends on one and the same layout. The bridge has shipped in no release (the tag `gurita-vscode-0.5.1` holds no Discord module), so only projects connected from a build of this repository have anything to rebuild.</advantage>
@@ -1376,6 +1442,7 @@
   </open-question>
   <open-question id="People posting idea posts">
     <question>The VS Code extension&apos;s Discord bridge creates the `active-missions` forum closed to what people would write there, Send Messages denied to everyone and allowed to the bot, so only the bridge starts a post, while people may still write beneath one. Is `development-ideas` created closed the same way, or left open, so that a person can start a post there that stands for no idea in the project?</question>
+    <recommendation option="Closed to posts, open beneath">Every post in the list then stands for an idea in the project, so the list reads as the project&apos;s ideas, while talk about an idea keeps its place beneath its post; it is the `closed` setting `active-missions` already has, with its fallback.</recommendation>
     <alternative id="Closed to posts, open beneath">
       `development-ideas` is created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, so only the bridge starts a post. Send Messages in Threads stays as the category has it, so people can write beneath an idea&apos;s post. Where Discord refuses the added overwrites, the channel is made under the category&apos;s overwrites alone and stays open, as for the two closed channels today.
       <advantage>Every post in the list stands for an idea in the project, so the list can be read as the project&apos;s ideas, while talk about an idea still has a place beneath its post. It is the existing `closed` setting of a standing channel in `src/discordStanding.ts`, with its fallback.</advantage>
@@ -1399,6 +1466,8 @@
   </open-question>
   <open-question id="Remote Control idea sessions">
     <question>On a project connected to Discord, the VS Code extension starts an interactive session of a mission&apos;s run for Claude Code&apos;s Remote Control, and its way in stands on the mission&apos;s Discord post for as long as the session is open, while a run that belongs to no mission gets neither. Are the interactive sessions of an idea&apos;s runs, such as a discussion of one of its open questions, started for Remote Control too, their way in shown on the idea&apos;s post, or do idea runs start as on a project not connected?</question>
+    <depends-on question="Idea run handling" option="Full handling, outcome report"/>
+    <recommendation option="Existing ideas, shown on the post">Ideation is the stage made up most of conversation with its author, so an idea&apos;s sessions are reached from a phone exactly as a mission&apos;s are, in the one place the author already looks, with the session name, id file, hook, and line that exist; the opening conversation, which starts with no idea to belong to, stays at the machine.</recommendation>
     <alternative id="Existing ideas, shown on the post">
       On a connected project, every interactive `claude` session of a run started on an idea that already exists, such as a discussion of one of its open questions, is started for Remote Control, named by the idea&apos;s title and the action as a mission&apos;s is. Its way in is drawn in the bridge&apos;s message on the idea&apos;s post while the session is open, and taken out when it is left. The conversation that opens a new idea, which starts with no idea to belong to, runs as on a project not connected.
       <advantage>An idea&apos;s sessions are reached from a phone exactly as a mission&apos;s are, in the one place the author already looks, and an idea needs this most, since its open questions ask for inputs only its author can give. The session name, the id file, the hook, and the line&apos;s wording all exist, and the runner needs no change.</advantage>
