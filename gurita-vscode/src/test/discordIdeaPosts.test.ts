@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { IDEA_STATE_COLOURS } from '../discordGoal';
 import { type IdeaPostsInput, type IdeaRefusal, ideaStatusText, keepIdeaPosts } from '../discordIdeaPosts';
 import { DiscordRest, SUPPRESS_NOTIFICATIONS } from '../discordRest';
+import { type RunFacts, sessionText } from '../discordRunFacts';
 import { IDEA_TAG_NAMES, STATE_TAG_NAMES } from '../discordStanding';
 import { type IdeaDocumentState, ideaPost, rememberIds, setServerId, storedBridgeState } from '../discordStore';
 import { parseIdeaDocument } from '../ideaDocument';
@@ -102,6 +103,27 @@ test("the status text gives the document's state in words, its review, and the n
   }
   const unnamed = idea(text('Handed over as a mission.'));
   assert.match(ideaStatusText(unnamed), /^\*\*Handed over\*\* to a mission\.\n/);
+});
+
+test('the way into each session open on an idea stands beneath its questions, edited in and, once the session is left, out, the tag and a going run told by nothing', async () => {
+  const { server, workspaceState, keep, id } = await project();
+  const spark = idea(text(asked('Where It Lives')));
+  const plain = ideaStatusText(spark);
+  await keep([spark]);
+  const rest = new DiscordRest({ token: 'bot-token', request: server.request });
+  const keepRun = async (facts: RunFacts): Promise<Sent[]> => {
+    server.take();
+    const runs = new Map([[SPARK, { stopped: false, facts }]]);
+    assert.deepStrictEqual(await keepIdeaPosts({ rest, workspaceState, ideas: [spark], runs, whole: (each) => Promise.resolve({ path: `${each}idea.md` }) }), []);
+    return server.take();
+  };
+  const running = 'discuss-in-mission-idea-context · line 1 of 1';
+  const session = { name: 'Spark · discuss-in-mission-idea-context' };
+  assert.deepStrictEqual(await keepRun({ running, sessions: [] }), [], 'a run with no session open draws nothing');
+  const open = { running, sessions: [{ session, text: sessionText(session) }] };
+  assert.deepStrictEqual(await keepRun(open), [edit(id(), `${plain}\n${sessionText(session)}`, 'open-questions')]);
+  assert.deepStrictEqual(await keepRun(open), []);
+  assert.deepStrictEqual(await keepRun({ last: 'Last run: discuss-in-mission-idea-context finished', sessions: [] }), [edit(id(), plain, 'open-questions')], 'and how the run ended is not said');
 });
 
 test('each idea gets one post, named by its title or its path, under its one tag, its first message the status and the goal, silent and mentioning no one, and none twice', async () => {

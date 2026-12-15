@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FaultWatch } from '../discordFaults';
-import { END_SESSION_MADE, type InboxInput, type InboxWait, endSessionButtons, inboxText, inboxWait, keepInbox } from '../discordInbox';
+import { END_SESSION_MADE, type InboxInput, type InboxWait, endSessionButtons, ideaWait, inboxText, inboxWait, keepInbox } from '../discordInbox';
 import { SerialKeeper } from '../discordKeeping';
 import { DiscordRest, type DiscordRequestInit, type DiscordResponse, SUPPRESS_NOTIFICATIONS } from '../discordRest';
 import { NOT_LISTED, STALE, answerInteraction } from '../discordInteractions';
@@ -213,6 +213,39 @@ test("a stopped run's message says what stopped, that it is settled at the machi
     '**Beta**: its last run stopped. It is settled at the machine.',
     'a run the bridge was never told of',
   );
+});
+
+const SPARK = { path: 'ideas/spark/', title: 'Spark *idea*' };
+
+test("an idea waits only on a run of it that stopped with its terminal open, its message the one a mission's stopped run gets", () => {
+  const { facts } = stopped(STARTED, 'No *idea* resolved');
+  const open = ideaWait(SPARK, { stopped: true, facts });
+  assert.ok(open !== undefined);
+  assert.deepStrictEqual([open.idea, open.mission, open.key, open.endSession], [SPARK.path, undefined, `stopped ${STARTED}`, undefined]);
+  assert.strictEqual(
+    inboxText(USERS, open),
+    `${MENTIONS} **Spark \\*idea\\***: Review requirements stopped at line 2 of 3 (derive-tasks). It is settled at the machine.\nRun ended on: No \\*idea\\* resolved`,
+  );
+  assert.strictEqual(inboxText([], ideaWait({ path: SPARK.path, title: '' }, { stopped: true, facts: NO_RUN })!), '**ideas/spark/**: its last run stopped. It is settled at the machine.');
+  assert.strictEqual(ideaWait(SPARK, { stopped: false, facts }), undefined, 'its terminal closed');
+  assert.strictEqual(ideaWait(SPARK, { stopped: false, facts: { running: 'review', sessions: [{ session: { name: 'Spark · review' }, text: 'The way in.' }] } }), undefined, 'a session open is no wait');
+});
+
+test("an idea's message is told apart from a mission's of the same path and key, is removed alone, and a refusal of it names the idea", async () => {
+  const discord = new FakeDiscord();
+  const state = await connectedProject();
+  const { run, facts } = stopped();
+  const mission = wait({ path: SPARK.path, title: 'Beta' }, picks(0, { run, facts }));
+  const ofIdea = ideaWait(SPARK, { stopped: true, facts })!;
+  assert.strictEqual(mission.key, ofIdea.key);
+  assert.strictEqual((await keep(discord, state, [mission, ofIdea])).length, 2);
+  assert.deepStrictEqual(await keep(discord, state, [mission, ofIdea]), []);
+  const [, second] = keptIds(state);
+  assert.deepStrictEqual(await keep(discord, state, [mission]), [{ method: 'DELETE', route: `/channels/${INBOX}/messages/${second}` }]);
+  discord.script = ({ method }) => (method === 'POST' ? [400, { message: 'Invalid Form Body', code: 50035 }] : undefined);
+  const refused = await keepInbox({ rest: discord.rest, workspaceState: state, waits: [mission, ofIdea] });
+  assert.deepStrictEqual(refused.map((each) => ('idea' in each ? each.idea : undefined)), [SPARK.path]);
+  assert.match(refused[0].text, /the needs-you message of the idea ideas\/spark\//);
 });
 
 test('the line a run ended on is given whole up to 2,000 characters and cut only past them, no mark parted from its backslash', () => {

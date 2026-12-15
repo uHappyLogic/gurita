@@ -106,6 +106,32 @@ test('the same keeping keeps a post per idea, and ideas that did not read leave 
   server.assertNoOldLayout();
 });
 
+test("a listed idea's stopped run waits in the same inbox, its open questions opening no wait, and the wait stands while the ideas do not read and goes once the run no longer waits or the idea is gone", async () => {
+  const { server, input } = await project();
+  const document = parseIdeaDocument('# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Where It Lives\n\nWhere?\n');
+  const ideas: LayoutInput['ideas'] = {
+    ideas: [{ path: 'ideas/spark/', title: 'Spark', document, state: { state: 'open-questions', count: 1 } }],
+    whole: (idea) => Promise.resolve({ path: `${idea}idea.md` }),
+  };
+  const what = 'review-mission-idea stopped at line 1 of 1 (review-mission-idea)';
+  const ideaRuns: LayoutInput['ideaRuns'] = new Map([['ideas/spark/', { stopped: true, facts: { last: `Last run: ${what}`, stopped: { started: 7, what }, sessions: [] } }]]);
+  const missions = [live(BETA)];
+  await keepLayout({ ...input, missions, ideas });
+  assert.deepStrictEqual(server.inbox(), [], 'an open question is no wait');
+  assert.deepStrictEqual(await keepLayout({ ...input, missions, ideas, ideaRuns }), []);
+  assert.deepStrictEqual(server.inbox().map((each) => each.content), [`**Spark**: ${what}. It is settled at the machine.`]);
+  server.take();
+  await keepLayout({ ...input, missions, ideaRuns });
+  assert.deepStrictEqual(server.take(), [], 'ideas that do not read leave it as it stands');
+  await keepLayout({ ...input, missions, ideas, ideaRuns: new Map() });
+  assert.deepStrictEqual(server.inbox(), []);
+  await keepLayout({ ...input, missions, ideas, ideaRuns });
+  assert.strictEqual(server.inbox().length, 1);
+  await keepLayout({ ...input, missions, ideas: { ...ideas, ideas: [] }, ideaRuns });
+  assert.deepStrictEqual(server.inbox(), [], 'the idea gone');
+  server.assertNoOldLayout();
+});
+
 test('a refusal met in the inbox leaves the posts kept, both answered', async () => {
   const { server, input } = await project();
   server.script = ({ method, route }) =>

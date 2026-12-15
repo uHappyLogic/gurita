@@ -1,7 +1,9 @@
 // What the bridge holds of each mission's run for the mission's status message, importing nothing
 // from `vscode`: told through the callbacks of `RunReporting` in `runs.ts`, which `MissionRuns`
 // answers, it sends nothing to Discord itself. Everything here is held in memory, by the mission's
-// path, for the extension's session.
+// path, for the extension's session. The runs started on ideas are held the same way, by the idea's
+// path, in a `MissionRuns` of their own (`discordMissions.ts`), so an idea and a mission never share
+// what is held; of theirs the open sessions and what stopped alone are drawn.
 //
 // - **The run line,** while a run goes: the action it was started as, then where it is, joined by
 //   ` · `. A chain names the line its progress file names, with that line's skill, `Derive tasks ·

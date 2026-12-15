@@ -27,10 +27,11 @@
 // the promotion included, is held under the idea's path exactly as a mission's is under the
 // mission's, in a note of its own (`ideaHolding`), so no reader of the missions' runs is told of it:
 // everything said below of a mission's end file, release, waiting terminal, last run, and end
-// notification holds for an idea's, its button `Open idea` opening the idea's window, with three
-// differences. An idea has no workflow step, so none is noted; its last run says only how the run
-// ended, no commit being read for it; and it is handed no progress file and reported to no one, on a
-// project connected to Discord as on any other. Every run started for a mission is handed
+// notification holds for an idea's, its button `Open idea` opening the idea's window, with two
+// differences. An idea has no workflow step, so none is noted, and its last run says only how the run
+// ended, no commit being read for it. On a project connected to Discord it is handed and reported as a
+// mission's chain is, its report marked as an idea's (`ReportedRun.idea`) and its sessions named by the
+// idea's title, or its path where it has none. Every run started for a mission is handed
 // the runner's `--end-file`, naming a file of the extension's own (`endSignal`), made afresh under
 // the system's temporary directory, which the runner writes on every end, finished or stopped,
 // before its report and before any wait for a keypress; the extension looks for it with the
@@ -71,7 +72,7 @@
 // so a re-read still under way at it can open the window of the idea or the mission that run made.
 // A run belonging to nothing, one the New idea row or the bootstrap offer starts through `startAction`, is handed no
 // `--end-file`, on a project connected to Discord as on any other.
-// A run of a mission is handed `--progress-file` beside its end file, naming `progress` in the end
+// A run of a mission or of an idea is handed `--progress-file` beside its end file, naming `progress` in the end
 // signal's directory, only when the `report` listener tells, as the run starts, that the project is
 // connected to Discord, a chain, a task run, and an Auto-assign run alike; a project not connected,
 // or no such listener, starts every run exactly as before, with no progress file. Of those runs,
@@ -91,9 +92,9 @@
 // listener told that its Auto-assign step or its task run started, the task run's tasks and
 // reopened tasks told as **Complete tasks**' are; its end is told once, at the run it ended in,
 // with the part that is and, ended in its task run, how that stood. A chain and a task run of a
-// mission so connected, never Auto-assign's run, are handed `--remote-control` after the progress
-// file too: the session name, the mission's title and the action the run was started
-// as (`remoteSessionName`), a run following another named after the action it follows, and the id
+// mission so connected, never Auto-assign's run, and a chain of an idea are handed `--remote-control`
+// after the progress file too: the session name, the mission's or the idea's title and the action the
+// run was started as (`remoteSessionName`), a run following another named after the action it follows, and the id
 // file `remote-id` in the end signal's directory, so the runner starts each interactive Claude Code
 // session of the run for Remote Control; a project not connected is handed nothing, and the runner
 // builds every line as before. A task run so handed is handed `--end-session-file` after it too,
@@ -228,7 +229,8 @@ export const PROGRESS_FILE = '--progress-file';
 /**
  * The runner's option starting a run's interactive Claude Code sessions for Remote Control under a
  * session name, with a hook reporting the remote session's id into a file, handed after the progress
- * file only to a chain and a task run of a mission on a project connected to Discord.
+ * file only to a chain and a task run of a mission, and a chain of an idea, on a project connected to
+ * Discord.
  */
 export const REMOTE_CONTROL = '--remote-control';
 
@@ -247,8 +249,8 @@ export interface RemoteSession {
 
 /**
  * The name a connected run's interactive sessions are started under for Remote Control: the title of
- * the mission `title` and the action `recipe` the run was started as, so the session is found under
- * it in the session list.
+ * the mission or the idea, `title`, and the action `recipe` the run was started as, so the session is
+ * found under it in the session list.
  */
 export function remoteSessionName(title: string, recipe: string): string {
   return `${title} · ${recipe}`;
@@ -551,19 +553,23 @@ export interface RunListeners {
   /** The same for a run started on an existing idea, each path the idea's and each window its own. Left out, no such run's end is notified. */
   ideaNotice?: RunEndNotice;
   /**
-   * Whether a mission's run is handed a progress file, and whom a chain's start, the lines it
-   * passes, and its end are told to (`launch`). Left out, no run is handed one and none is reported.
+   * Whether a mission's or an idea's run is handed a progress file, and whom a chain's start, the
+   * lines it passes, and its end are told to (`launch`). Left out, no run is handed one and none is
+   * reported.
    */
   report?: RunReporting;
 }
 
 /**
- * A run of a mission as its report is told: the mission's path, the action it was started as, and
- * the moment it started in whole seconds since the Unix epoch. The same object is handed with each
- * of a run's reports.
+ * A run of a mission or of an idea as its report is told: the path it is held under, the action it
+ * was started as, and the moment it started in whole seconds since the Unix epoch. The same object is
+ * handed with each of a run's reports.
  */
 export interface ReportedRun {
+  /** The mission's path or, where `idea` is set, the idea's. */
   mission: string;
+  /** Set for a run started on an existing idea, always a chain. */
+  idea?: true;
   recipe: string;
   started: number;
   /** Set for a task run, whose tasks are told one by one (`RunReporting.taskStarted`). */
@@ -617,7 +623,7 @@ export interface ReportedEnd {
   part?: ChainedPart;
 }
 
-/** What decides whether a mission's run is handed a progress file, and what is told a chain's start, progress, and end. */
+/** What decides whether a mission's or an idea's run is handed a progress file, and what is told a chain's start, progress, and end. */
 export interface RunReporting {
   /** Whether the project is connected to Discord as the run starts; a run is handed a progress file only while it holds. */
   connected: () => boolean;
@@ -1040,10 +1046,10 @@ export function startChain(
 
 /**
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
- * `finishedFile` when given, noted with the variant named `variant` when given, a mission's chain
- * told to the `report` listener when `reported` holds, as the one run of `Derive and complete
- * tasks` when it is `chained`, and returns its terminal, or undefined when a run for `subject` is
- * running and nothing started.
+ * `finishedFile` when given, noted with the variant named `variant` when given, a mission's or an
+ * idea's chain told to the `report` listener when `reported` holds, as the one run of `Derive and
+ * complete tasks` when it is `chained`, and returns its terminal, or undefined when a run for
+ * `subject` is running and nothing started.
  */
 function launchChain(
   context: vscode.ExtensionContext,
@@ -1432,8 +1438,8 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * A run of a mission `about.headless` says holds a headless line is noted to notify its end
  * (`notifying`) when the `notice` listener reads a live mission at its path. A run started on an
  * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
- * no step and no HEAD, handed no progress file, and reported to no one. A run of neither is handed no
- * end file, its end being its terminal's close.
+ * no step and no HEAD. A run of neither is handed no end file and no progress file and is reported to
+ * no one, its end being its terminal's close.
  */
 function launch(
   root: string | undefined,
@@ -1471,11 +1477,11 @@ function launch(
       end = undefined;
     }
   }
-  const reporting = end === undefined || mission === undefined ? undefined : connectedReporting();
+  const reporting = end === undefined ? undefined : connectedReporting();
   const followedNote = about.follows === undefined ? undefined : notes.get(about.follows);
   const remote: RemoteSession | undefined =
-    reporting !== undefined && end !== undefined && mission !== undefined && REMOTE_COMMANDS.includes(args[1])
-      ? { name: remoteSessionName(listeners?.notice?.title(mission) ?? mission, followedNote?.recipe ?? recipe), file: end.remoteId }
+    reporting !== undefined && end !== undefined && under !== undefined && REMOTE_COMMANDS.includes(args[1])
+      ? { name: remoteSessionName(holding.notice()?.title(under.path) ?? under.path, followedNote?.recipe ?? recipe), file: end.remoteId }
       : undefined;
   const endSession = remote !== undefined && end !== undefined && args[1] === 'loop' ? end.endSession : undefined;
   const terminal = vscode.window.createTerminal({
@@ -1506,10 +1512,11 @@ function launch(
   if (carried !== undefined && carried.run.chained === true && about.follows !== undefined && mission !== undefined) {
     part = about.report?.tasks === undefined ? 'assign' : 'tasks';
     carryReport(about.follows, terminal, carried, part, root, end === undefined || reporting === undefined ? undefined : end.progress, remote, endSession);
-  } else if (about.follows === undefined && reporting !== undefined && end !== undefined && mission !== undefined && about.report !== undefined) {
+  } else if (about.follows === undefined && reporting !== undefined && end !== undefined && under !== undefined && about.report !== undefined) {
     const note = notes.get(terminal) as RunNote;
     reported = {
-      mission,
+      mission: under.path,
+      ...(mission === undefined ? { idea: true as const } : {}),
       recipe: note.recipe,
       started: note.started,
       ...(about.report.tasks === undefined ? {} : { tasks: true as const }),

@@ -425,6 +425,7 @@ const pane = require('../pane') as typeof import('../pane');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const runs = require('../runs') as typeof import('../runs');
 const discordMissions = require('../discordMissions') as typeof import('../discordMissions');
+const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 Module._load = load;
 
 /** The project's `workspaceState` as the stub's editor keeps it, by key. */
@@ -6140,6 +6141,7 @@ test("a connected project's missions stand in the new layout through the extensi
         pane.refreshMissions(context);
       },
       stage: pane.recipeStage,
+      ideaNotice: ideaWindow.ideaRunEndNotice(context),
       report: discordMissions.missionRunReports(bridged),
     });
     const tag = (mission: string): string | undefined => {
@@ -6219,6 +6221,20 @@ test("a connected project's missions stand in the new layout through the extensi
     assert.strictEqual(idea()?.name, 'Spark');
     assert.strictEqual(idea()?.message.content, '**Open questions** standing, no review recorded.\nOpen questions: 1');
     assert.match(idea()?.message.embeds[0].description, /^A goal\.\n\nWhole goal at the machine: ideas\/spark\/idea\.md$/);
+
+    // A run of it: its session's way in on the idea's post, then its stop waiting in needs-you until its terminal closes.
+    const plain = idea()?.message.content;
+    await runs.startAction(context, root, { idea: 'ideas/spark/' }, 'discuss-in-mission-idea-context', ['claude "/gurita:discuss-in-mission-idea-context --idea <idea path>"; # interactive'], { 'idea path': 'ideas/spark/' });
+    const talk = created[created.length - 1];
+    fs.writeFileSync(path.join(path.dirname(talk.endFile as string), 'progress'), '{"line": 1, "total": 1, "skill": "discuss-in-mission-idea-context"}');
+    await until(() => idea()?.message.content.includes('\nThe session **Spark · discuss-in-mission-idea-context** is open for Remote Control: ') === true, 'the way in is drawn');
+    assert.deepStrictEqual(server.inbox(), []);
+    fs.writeFileSync(talk.endFile as string, '{"outcome": "stopped", "line": 1, "total": 1, "skill": null, "ended_on": "(no headless line read)"}');
+    await until(() => server.inbox().length === 1 && idea()?.message.content === plain, 'the session left, the stop waits');
+    assert.strictEqual(server.inbox()[0].content, `<@${CLICKER}> **Spark**: discuss-in-mission-idea-context stopped at line 1 of 1. It is settled at the machine.\nRun ended on: (no headless line read)`);
+    closeTerminal(talk);
+    await until(() => server.inbox().length === 0, 'its terminal closed, nothing waits');
+
     fs.writeFileSync(sparkFile, `# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as \`${STATUS_TASKS}\`.\n`);
     pane.refreshMissions(context);
     await until(() => idea()?.tags[0] === ids.ideaTags['handed-over'] && idea()?.message.content.startsWith('**Handed over** as the mission '), 'the handover is marked');

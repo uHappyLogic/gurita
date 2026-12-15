@@ -11,12 +11,15 @@
 // - **The status text** (`ideaStatusText`) opens with that state in words, those of the tag
 //   (`IDEA_TAG_NAMES` in `discordStanding.ts`) set in bold, saying beside it whether git holds a
 //   review of the idea, as its side-bar row does, or, once handed over, naming the mission by the
-//   path the handover mark holds. Beneath it stands the number of open questions. It names no
-//   question, and an idea has no step, no task, and no run line to show.
+//   path the handover mark holds. Beneath it stands the number of open questions, then one line per
+//   interactive session open on the idea, holding its way in (`sessionText` in `discordRunFacts.ts`),
+//   gone once the session is left. It names no question, and an idea has no step and no task to show,
+//   nor does its post say that a run goes or how one ended.
 // - **The goal** stands beneath in an embed, as a mission's does, the line under it leading to the
 //   idea's `idea.md`. While the goal does not read it is left as last drawn.
 // - **The handover** changes the state for good, so it is one tag and one edit of the bridge's own
-//   first message, after which nothing the post shows changes any more but the way to `idea.md`.
+//   first message, after which nothing the post shows changes any more but the way to `idea.md`, and
+//   the way into the session of the promotion itself where that run is an interactive one.
 //   Nothing people wrote beneath is touched, and an idea handed over before its post is made gets it
 //   in that form from the start.
 // - **An idea gone** from the ideas read has its post removed with whatever people wrote in it. Why it
@@ -30,6 +33,7 @@ import type { IdeaDocument } from './ideaDocument';
 import { IDEA_STATE_COLOURS, type WholeGoal, cutWords, goalDescription } from './discordGoal';
 import { escapeMarkdown } from './discordMarkdown';
 import { type PostKind, type PostsKeeping, keepForumPosts, postName } from './discordPosts';
+import type { OpenSession, RunFacts } from './discordRunFacts';
 import { DEVELOPMENT_IDEAS_CHANNEL, IDEA_TAG_NAMES } from './discordStanding';
 import { type IdeaDocumentState, ideaPost, rememberIdeaPost, storedBridgeState } from './discordStore';
 
@@ -38,12 +42,20 @@ const UNREAD_COLOUR = 0x99aab5;
 /** The most characters of the cause the open questions did not read for that a status text holds. */
 const CAUSE_CAP = 300;
 
+/** What one idea's run leaves to be drawn: whether its last run stopped with its terminal still open, and what is held of its run (`MissionRuns.facts`). */
+export interface IdeaRun {
+  stopped: boolean;
+  facts: RunFacts;
+}
+
 /** The project's ideas, as one keeping draws them. */
 export interface IdeaPostsInput extends PostsKeeping {
   /** Every idea of the project: one kept and not among them is gone. */
   ideas: readonly Idea[];
   /** Where the whole goal of the idea at `idea`, its `idea.md`, is read (`readWholeFile`). */
   whole: (idea: string) => Promise<WholeGoal>;
+  /** The run of each idea that has one to draw, by the idea's path. */
+  runs?: ReadonlyMap<string, IdeaRun>;
 }
 
 /** A request refused in keeping an idea's post, by the idea's path and the refusal's line. */
@@ -79,11 +91,11 @@ function openingLine(idea: Idea): string {
   return `${words} standing${review}.`;
 }
 
-/** The status text of the idea `idea`: its state in words, then the number of its open questions, or why they did not read. */
-export function ideaStatusText(idea: Idea): string {
+/** The status text of the idea `idea`: its state in words, then the number of its open questions, or why they did not read, then the way into each of `sessions`, those open on it. */
+export function ideaStatusText(idea: Idea, sessions: readonly OpenSession[] = []): string {
   const { questions } = idea.document;
   const count = questions.state === 'read' ? `${questions.content.length}` : `not read (${escapeMarkdown(cutWords(questions.message, CAUSE_CAP))})`;
-  return `${openingLine(idea)}\nOpen questions: ${count}`;
+  return [openingLine(idea), `Open questions: ${count}`, ...sessions.map((open) => open.text)].join('\n');
 }
 
 /** The ideas' posts, in `development-ideas`. */
@@ -116,7 +128,7 @@ export async function keepIdeaPosts(input: IdeaPostsInput): Promise<IdeaRefusal[
       const goal = idea.document.goal.state === 'read' ? goalDescription(idea.document.goal.content, wholes[index]) : held?.goal;
       await pass.keep(idea.path, {
         name: postName(idea.title, idea.path),
-        content: ideaStatusText(idea),
+        content: ideaStatusText(idea, input.runs?.get(idea.path)?.facts.sessions),
         colour: state === undefined ? UNREAD_COLOUR : IDEA_STATE_COLOURS[state],
         ...(state === undefined ? {} : { state }),
         ...(goal === undefined ? {} : { goal }),

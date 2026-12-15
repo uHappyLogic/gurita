@@ -641,7 +641,7 @@ could not be made, which is started without the option; its report then calls it
 started on an existing idea ends the same way (see An idea's runs). A run that belongs to neither,
 **New idea**'s and **Bootstrap the workflow**'s, is handed no end file and ends when its terminal
 closes. On a project connected to Discord as the run starts (see Discord
-under The Settings window) a run of a mission is also handed a progress file beside its end file,
+under The Settings window) a run of a mission or an idea is also handed a progress file beside its end file,
 which Discord alone reads (see The progress file under The runner); the page draws the run's end exactly as above.
 
 **The run-end notification.** So you need not watch the page while a run goes, the moment a run's
@@ -899,8 +899,12 @@ no idea to belong to when it starts, so it belongs to nothing.
   stopped run's terminal is still open. Closing that terminal, or starting another run of the idea,
   ends the wait. Open questions standing in the idea are no wait, however many there are.
 
-On a project connected to Discord an idea's run is handed neither a progress file nor Remote Control,
-and nothing of it is sent there.
+On a project connected to Discord an idea's run is handed a progress file and Remote Control too, as a
+mission's is (see The progress file and Remote Control on interactive lines under The runner). The way
+into its open interactive session then stands on the idea's post, and a run that stopped waits in
+`needs-you` while its terminal is open (see An idea's post and The needs-you inbox under Discord in
+The Settings window). A **New idea** run belongs to no idea, so it runs there as on a project not
+connected.
 
 ### The remaining tasks' assignments
 
@@ -2334,8 +2338,10 @@ message the post is people's.
   recorded, as the idea's row tells it: `**Open questions** standing.`, `**No open question**
   standing, reviewed.`, either of them with `no review recorded` while git holds none, or, once the
   idea was promoted, `**Handed over** as the mission`, with the mission's path as the handover mark in
-  `idea.md` holds it. Beneath stands `Open questions:` and their number. No question is named, and an
-  idea has no step, no task count, and no run line.
+  `idea.md` holds it. Beneath stands `Open questions:` and their number, then one line per interactive
+  session open on the idea, holding its way in (see Interactive sessions below). No question is named,
+  and an idea has no step, no task count, and no run line: the post does not say that a run goes or
+  how one ended.
 - **The goal** stands in an embed beneath, cut as a mission's is, its last line the link to the
   idea's `idea.md` on GitHub, or the file's path where the link would lead nowhere.
 - **Its one tag** shows the state its document is in, read from `idea.md` alone: `open questions`,
@@ -2356,7 +2362,7 @@ message the post is people's.
 **The needs-you inbox** holds one message per open wait and nothing else. A mission has one wait
 at most, the one its state shows, so the inbox and the mission's post never disagree. Each message
 opens by mentioning every user under **Who may act**, then names the mission in bold and says what
-waits and where it is settled. There are three waits:
+waits and where it is settled. A mission has three waits:
 
 - **Recommendations standing to be approved**, the state waiting on you for picks: `<@…> **Data
   import**: 3 open questions carry a pick to be approved. They are settled at the machine.` It
@@ -2372,6 +2378,13 @@ waits and where it is settled. There are three waits:
   `<@…> **Data import**: the task **Write the parser** was handed to you.`, followed by the way
   into its session (see Interactive sessions below), and beneath it `Its session ended on:` with
   the line the task's last headless session ended on.
+
+An idea has one wait alone: **a run started on it that stopped**, while that run's terminal is still
+open, the state in which its side-bar row shows the bell (see An idea's runs). Its message is the one a
+mission's stopped run gets, naming the idea by its title, such as `<@…> **Offline export**:
+review-mission-idea stopped at line 1 of 1 (review-mission-idea). It is settled at the machine.`, with
+`Run ended on:` beneath. It is removed once the terminal is closed or another run of the idea starts.
+Open questions standing in the idea open no wait, however many there are.
 
 The ended-on line is given whole, cut, and then ended with `(...)`, only where the message would
 pass Discord's 2,000 characters, since a wait is one message; it is left out where the runner
@@ -2390,17 +2403,20 @@ reports none, as for an Auto-assign run, a refused run, or a task with no assign
   other mention, so nothing else in it, an `@everyone` in a run's last line included, notifies
   anyone. While **Who may act** names no one the wait is posted all the same, silently.
 - **No interactive session of a chain is a wait**, wherever its line stands in the chain: nothing
-  is posted here for it and no one is mentioned. Its way in stands on the mission's post.
+  is posted here for it and no one is mentioned. Its way in stands on the mission's or the idea's post.
 
 **Interactive sessions.** An interactive session of a run started while the project is connected,
 a chain's interactive `claude` line or a stopped task's session reopened for you on Claude Code,
 is started for Claude Code's Remote Control (see Remote Control on interactive lines under The
-runner), so you can carry it from claude.ai/code or the Claude app:
+runner), so you can carry it from claude.ai/code or the Claude app. So is every interactive `claude`
+session of a run started on an idea that already exists, such as **Discuss** on one of its open
+questions. The conversation of a **New idea** run is not, since no idea stands yet as it starts.
 
-- **Its way in.** While the session is open the mission's status message holds one line for it,
-  with the session's name and the link to the session list, where you find the session under that
-  name: `The session **Data import · discuss-new-task** is open for Remote Control: find it under
-  its name in the session list, <https://claude.ai/code>.`, a task's naming the task too. The line is
+- **Its way in.** While the session is open the mission's status message, or the first message of the
+  idea's post for a session on an idea, holds one line for it, with the session's name and the link
+  to the session list, where you find the session under that name: `The session **Data import · discuss-new-task** is open for Remote Control: find it under
+  its name in the session list, <https://claude.ai/code>.`, a task's naming the task too and an
+  idea's opening on the idea's title, as `Offline export · discuss-mission-idea-open-question`. The line is
   edited in silently and edited out when the session is left: when the chain goes on to its next
   line, the reopened task ends, or the run ends.
 - **Once its id is known.** The session's hook writes the remote session's id into the run's id
@@ -3554,10 +3570,12 @@ beside the end file, through which a reader that cannot see the run's terminal l
 the terminal alone shows otherwise: the line a stopped run ended on, the step a chain has reached,
 and the task whose session the task run has reopened for you. The option is meant only for the runs of a project connected to Discord: the extension
 hands it, as `progress` in the end file's own directory and directly after `--end-file`, to every
-run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
-project is connected as the run starts, so a chain's lines and its end, those of **Derive and
-complete tasks** included, and the task run's tasks handed to you, reach the mission's post and the `needs-you` inbox (see Discord under The Settings window), and to no run
-of a project not connected and no run of no mission, an idea's included. Neither the mission page nor the status area reads what it adds. With or without it the
+run it starts for a mission, a chain, a task run, and an Auto-assign run alike, and to every run it
+starts on an existing idea, only while the project is connected as the run starts. A chain's lines
+and its end, those of **Derive and complete tasks** included, and the task run's tasks handed to you
+so reach the mission's post and the `needs-you` inbox, and an idea's open session the idea's post and
+its stopped run the same inbox (see Discord under The Settings window). No run of a project not
+connected is handed it, and no run that belongs to neither, **New idea**'s included. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 
 With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as
@@ -3623,10 +3641,11 @@ interactive Claude Code session of the run, a chain's interactive line or a task
 for you, is started for Claude Code's Remote Control, so it can be reached over the network, under
 the session name NAME, and reports the remote session's id into FILE. Like the progress file, the
 option is meant only for the runs of a project connected to Discord: the extension hands it, directly
-after the progress file, to every chain and task run it starts for a mission while the project is
-connected, never to Auto-assign's run, and to none on a project not connected, whose runs build every
-line exactly as without it. NAME is the mission's title and the action the run was started as,
-joined by ` · `, such as `Data import · Review requirements`, the run following the chain of
+after the progress file, to every chain and task run it starts for a mission and every run it starts
+on an existing idea while the project is connected, never to Auto-assign's run or **New idea**'s, and
+to none on a project not connected, whose runs build every line exactly as without it. NAME is the
+mission's title, or the idea's, its path standing for a title it lacks, and the action the run was
+started as, joined by ` · `, such as `Data import · Review requirements`, the run following the chain of
 **Derive and complete tasks** named after that action, and a run held under a finished mission's
 path, such as **Capture principles**, after that path, since it has no live title; FILE is
 `remote-id` beside the end file, which the extension reads as it reads the session file (see

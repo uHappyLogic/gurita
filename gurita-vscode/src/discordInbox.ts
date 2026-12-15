@@ -26,11 +26,15 @@
 // No interactive session of a chain is a wait: a mission whose run goes with such a session open has
 // nothing here, the way in standing on its post.
 //
+// **An idea waits in one case alone** (`ideaWait`): a run started on it stopped, none is going, and
+// that run's terminal is still open, the state its side-bar row shows a bell in. Its message is the one
+// a mission's stopped run gets, naming the idea. Open questions standing in it open no wait.
+//
 // **A keeping** (`keepInbox`) is handed every wait open now and leaves exactly their messages:
 //
 // - A wait is posted once and its message remembered by id in the store (`InboxMessage` in
-//   `discordStore.ts`), so a window opened again posts none twice. A wait is known by its mission and
-//   its key: the recommendations of a mission, each stopped run by the moment it started, so a
+//   `discordStore.ts`), so a window opened again posts none twice. A wait is known by its mission or
+//   its idea and its key: the recommendations of a mission, each stopped run by the moment it started, so a
 //   second run stopping the same way is a wait of its own and mentions anew, and each task handed
 //   over by its run's start and its title.
 // - A message whose wait is no longer open is removed, never edited down. One Discord answers is gone
@@ -45,20 +49,21 @@
 //
 // The message mentions its users in its text and in `allowed_mentions`, so nothing else in it, an
 // `@everyone` in a run's last line included, notifies anyone. While the list names no one the wait is
-// posted all the same, silently. Every other refusal is answered for its mission and nothing is
-// remembered as done, so the next keeping sends it again. Its caller runs one keeping at a time
+// posted all the same, silently. Every other refusal is answered for its mission or its idea and
+// nothing is remembered as done, so the next keeping sends it again. Its caller runs one keeping at a time
 // (`discordLayout.ts`), so no two post one wait twice.
 
 import type { WorkspaceStorage } from './assignmentStores';
 import { CUT_MARK } from './discordGoal';
+import type { IdeaRefusal, IdeaRun } from './discordIdeaPosts';
 import { type DrawnButton, buttonKey } from './discordInteractions';
 import { escapeMarkdown } from './discordMarkdown';
 import { type PostRefusal, postName } from './discordPosts';
 import type { DiscordReply, DiscordRest } from './discordRest';
-import type { RunFacts } from './discordRunFacts';
+import type { RunFacts, StoppedRun } from './discordRunFacts';
 import { NEEDS_YOU_CHANNEL, remakeStanding } from './discordStanding';
 import { type StatusInput, missionWait, pickedWords, stateFacts } from './discordStatus';
-import { type InboxMessage, forgetInboxMessage, rememberInboxMessage, storedBridgeState } from './discordStore';
+import { type InboxMessage, type WaitOwner, forgetInboxMessage, rememberInboxMessage, storedBridgeState } from './discordStore';
 import type { ReportedRun, ReportedSession } from './runs';
 
 /** The most characters Discord takes in one message's content. */
@@ -113,11 +118,9 @@ export function endSessionButtons(
   });
 }
 
-/** One wait open now, as its message says it. */
-export interface InboxWait {
-  /** The path of the mission that waits. */
-  mission: string;
-  /** What tells this wait from every other of its mission, the one before it of its kind included. */
+/** One wait open now, as its message says it, with the path of the mission or the idea that waits. */
+export type InboxWait = WaitOwner & {
+  /** What tells this wait from every other of its mission or its idea, the one before it of its kind included. */
   key: string;
   /** What waits and where it is settled, Discord's Markdown in it. */
   text: string;
@@ -125,7 +128,7 @@ export interface InboxWait {
   endedOn?: { words: string; line: string };
   /** The key of **End session**, the one button its message carries, on a task reopened on Claude Code alone. */
   endSession?: string;
-}
+};
 
 /** The wait of the task the going run of `mission`, named `named`, handed to a person, undefined while its message is held back for its session's id. */
 function handedWait(mission: string, named: string, { handed, sessions }: RunFacts): InboxWait | undefined {
@@ -144,6 +147,21 @@ function handedWait(mission: string, named: string, { handed, sessions }: RunFac
   };
 }
 
+/** The wait of the last run of `owner`, named `named`, that stopped as `stopped` says, undefined where the bridge was never told of that run. */
+function stoppedWait(owner: WaitOwner, named: string, stopped: StoppedRun | undefined): InboxWait {
+  return {
+    ...owner,
+    key: stopped === undefined ? 'stopped' : `stopped ${stopped.started}`,
+    text: `${named}: ${stopped?.what ?? 'its last run stopped'}. It is settled at the machine.`,
+    ...(stopped?.endedOn === undefined ? {} : { endedOn: { words: ENDED_ON_WORDS, line: stopped.endedOn } }),
+  };
+}
+
+/** The wait open for the idea titled `title` at `path`, whose run stands as `run` says: its stopped run while that run's terminal is open, undefined in every other state. */
+export function ideaWait(idea: { path: string; title: string }, run: IdeaRun): InboxWait | undefined {
+  return run.stopped ? stoppedWait({ idea: idea.path }, `**${escapeMarkdown(postName(idea.title, idea.path))}**`, run.facts.stopped) : undefined;
+}
+
 /** The wait open for the live mission titled `title` at `path`, read from what its status is composed from, undefined while the inbox holds none for it. */
 export function inboxWait(mission: { path: string; title: string }, input: Pick<StatusInput, 'documents' | 'workflow' | 'run' | 'facts'>): InboxWait | undefined {
   const named = `**${escapeMarkdown(postName(mission.title, mission.path))}**`;
@@ -160,13 +178,7 @@ export function inboxWait(mission: { path: string; title: string }, input: Pick<
     };
   }
   if (wait === 'stopped') {
-    const { stopped } = input.facts;
-    return {
-      mission: mission.path,
-      key: stopped === undefined ? 'stopped' : `stopped ${stopped.started}`,
-      text: `${named}: ${stopped?.what ?? 'its last run stopped'}. It is settled at the machine.`,
-      ...(stopped?.endedOn === undefined ? {} : { endedOn: { words: ENDED_ON_WORDS, line: stopped.endedOn } }),
-    };
+    return stoppedWait({ mission: mission.path }, named, input.facts.stopped);
   }
   return undefined;
 }
@@ -215,12 +227,22 @@ export interface InboxInput {
 
 /** Whether `message` is the one of the wait `wait`. */
 function isOf(message: InboxMessage, wait: InboxWait): boolean {
-  return message.mission === wait.mission && message.wait === wait.key;
+  return message.mission === wait.mission && message.idea === wait.idea && message.wait === wait.key;
+}
+
+/** The mission or the idea `owner` is, and nothing else of what carries it. */
+function ownerOf(owner: WaitOwner): WaitOwner {
+  return owner.idea === undefined ? { mission: owner.mission } : { idea: owner.idea };
+}
+
+/** The mission or the idea `owner` is, as a request's line names it. */
+function ownerWords(owner: WaitOwner): string {
+  return owner.idea === undefined ? `the mission ${owner.mission}` : `the idea ${owner.idea}`;
 }
 
 /** One keeping over every wait, with the channel their messages stand in. */
 class Pass {
-  readonly refusals: PostRefusal[] = [];
+  readonly refusals: (PostRefusal | IdeaRefusal)[] = [];
   /** Whether the channel was found gone and made again. */
   remade = false;
 
@@ -246,16 +268,16 @@ class Pass {
     return storedBridgeState(this.input.workspaceState).inboxMessages ?? [];
   }
 
-  private refuse(mission: string, text: string): void {
-    this.refusals.push({ mission, text });
+  private refuse(owner: WaitOwner, text: string): void {
+    this.refusals.push(owner.idea === undefined ? { mission: owner.mission, text } : { idea: owner.idea, text });
   }
 
   private async remove(message: InboxMessage): Promise<void> {
-    const removed = await this.input.rest.remove(`/channels/${message.channel}/messages/${message.id}`, `remove the settled ${NEEDS_YOU_CHANNEL} message of the mission ${message.mission}`);
+    const removed = await this.input.rest.remove(`/channels/${message.channel}/messages/${message.id}`, `remove the settled ${NEEDS_YOU_CHANNEL} message of ${ownerWords(message)}`);
     if (removed.ok || removed.refusal.missing) {
       await forgetInboxMessage(this.input.workspaceState, message.id);
     } else {
-      this.refuse(message.mission, removed.refusal.text);
+      this.refuse(message, removed.refusal.text);
     }
   }
 
@@ -281,14 +303,14 @@ class Pass {
     if (!this.atSetup && message.content === content) {
       return;
     }
-    const edited = await rest.edit(`/channels/${message.channel}/messages/${message.id}`, this.body(wait, content, users), `edit the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+    const edited = await rest.edit(`/channels/${message.channel}/messages/${message.id}`, this.body(wait, content, users), `edit the ${NEEDS_YOU_CHANNEL} message of ${ownerWords(wait)}`);
     if (edited.ok) {
       await rememberInboxMessage(workspaceState, { ...message, content });
     } else if (edited.refusal.missing) {
       await forgetInboxMessage(workspaceState, message.id);
       await this.post(rest.forRepair(), wait, content, users);
     } else {
-      this.refuse(wait.mission, edited.refusal.text);
+      this.refuse(wait, edited.refusal.text);
       const { content: _, ...undrawn } = message;
       await rememberInboxMessage(workspaceState, undrawn);
     }
@@ -298,12 +320,12 @@ class Pass {
   private async post(rest: DiscordRest, wait: InboxWait, content: string, users: readonly string[]): Promise<void> {
     const { workspaceState } = this.input;
     const send = (layer: DiscordRest): Promise<DiscordReply> =>
-      layer.post(`/channels/${this.channel}/messages`, this.body(wait, content, users), `post the ${NEEDS_YOU_CHANNEL} message of the mission ${wait.mission}`);
+      layer.post(`/channels/${this.channel}/messages`, this.body(wait, content, users), `post the ${NEEDS_YOU_CHANNEL} message of ${ownerWords(wait)}`);
     let posted = await send(rest);
     if (!posted.ok && posted.refusal.missing && !this.remade) {
       const channel = await remakeStanding(rest, workspaceState, NEEDS_YOU_CHANNEL);
       if (!channel.ok) {
-        this.refuse(wait.mission, channel.text ?? posted.refusal.text);
+        this.refuse(wait, channel.text ?? posted.refusal.text);
         return;
       }
       this.channel = channel.id;
@@ -311,15 +333,15 @@ class Pass {
       posted = await send(rest.forRepair());
     }
     if (!posted.ok) {
-      this.refuse(wait.mission, posted.refusal.text);
+      this.refuse(wait, posted.refusal.text);
       return;
     }
     const id = (posted.data as { id?: unknown } | null | undefined)?.id;
     if (typeof id !== 'string') {
-      this.refuse(wait.mission, `Discord gave no ${NEEDS_YOU_CHANNEL} message for the mission ${wait.mission}.`);
+      this.refuse(wait, `Discord gave no ${NEEDS_YOU_CHANNEL} message for ${ownerWords(wait)}.`);
       return;
     }
-    await rememberInboxMessage(workspaceState, { id, channel: this.channel, mission: wait.mission, wait: wait.key, content });
+    await rememberInboxMessage(workspaceState, { ...ownerOf(wait), id, channel: this.channel, wait: wait.key, content });
   }
 }
 
@@ -328,7 +350,7 @@ class Pass {
  * with every refusal met that left something undone. A project whose channel is not remembered gets
  * nothing sent.
  */
-export async function keepInbox(input: InboxInput): Promise<PostRefusal[]> {
+export async function keepInbox(input: InboxInput): Promise<(PostRefusal | IdeaRefusal)[]> {
   const channel = (): string | undefined => storedBridgeState(input.workspaceState).needsYouChannelId;
   const first = channel();
   if (first === undefined) {

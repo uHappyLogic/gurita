@@ -1506,9 +1506,10 @@ const LISTED_MENTIONS = LISTED_USERS.map((user) => `<@${user}>`).join(' ');
 /**
  * A project connected to Discord whose one live mission, `mission` titled `title`, stands in a
  * scripted server with its one post, each report of a run handed on as `discordMissions.ts` hands it:
- * held by `MissionRuns`, a keeping of the whole layout made each time what is held changed.
+ * held by `MissionRuns`, an idea's run in one of its own, a keeping of the whole layout made each time
+ * what is held changed. `idea`, when given, stands beside the mission, with its one post.
  */
-async function connectLayout(mission: string, title: string) {
+async function connectLayout(mission: string, title: string, idea?: import('../ideas').Idea) {
   const { MissionRuns } = require('../discordRunFacts') as typeof import('../discordRunFacts');
   const { keepLayout } = require('../discordLayout') as typeof import('../discordLayout');
   const { SerialKeeper } = require('../discordKeeping') as typeof import('../discordKeeping');
@@ -1528,6 +1529,8 @@ async function connectLayout(mission: string, title: string) {
   await store.rememberIds(workspaceState, ids);
   const counts = { done: '0 of 0 done' };
   const held = new MissionRuns({ done: () => Promise.resolve(counts.done), changed: () => void keep() });
+  const heldIdeas = new MissionRuns({ done: () => Promise.resolve(undefined), changed: () => void keep() });
+  const of = (run: import('../runs').ReportedRun): typeof held => (run.idea === true ? heldIdeas : held);
   const keeper = new SerialKeeper(async (_: { atSetup?: boolean }) => {
     const refused = await keepLayout({
       rest,
@@ -1549,21 +1552,27 @@ async function connectLayout(mission: string, title: string) {
       done: () => Promise.resolve(counts.done),
       whole: (each) => Promise.resolve({ path: `${each}requirements.md` }),
       finishes: { read: () => Promise.resolve([]), busy: new Set() },
+      ...(idea === undefined
+        ? {}
+        : {
+            ideas: { ideas: [idea], whole: (each) => Promise.resolve({ path: `${each}idea.md` }) },
+            ideaRuns: new Map([[idea.path, { stopped: runs.stoppedIdeas().includes(idea.path), facts: heldIdeas.facts(idea.path) }]]),
+          }),
     });
     assert.deepStrictEqual(refused, []);
   });
   const keep = (): Promise<void> => keeper.keep({});
   reporting.connected = true;
   reporting.to = {
-    started: (run) => void held.started(run),
-    progressed: (run, progress) => held.progressed(run, progress),
-    ended: (run, ending) => held.ended(run, ending),
+    started: (run) => void of(run).started(run),
+    progressed: (run, progress) => of(run).progressed(run, progress),
+    ended: (run, ending) => of(run).ended(run, ending),
     taskStarted: (run, task) => void held.taskStarted(run, task),
     taskReopened: (run, reopened) => held.taskReopened(run, reopened),
     partStarted: (run, part) => void held.partStarted(run, part),
-    sessionOpened: (run, session) => held.sessionOpened(run, session),
-    sessionLinked: (run, session, id) => held.sessionLinked(run, session, id),
-    sessionLeft: (run, session) => held.sessionLeft(run, session),
+    sessionOpened: (run, session) => of(run).sessionOpened(run, session),
+    sessionLinked: (run, session, id) => of(run).sessionLinked(run, session, id),
+    sessionLeft: (run, session) => of(run).sessionLeft(run, session),
   };
   useEditor({ [mission]: title });
   await keep();
@@ -2408,7 +2417,7 @@ test("an idea is released the moment its run's end file stands, its terminal sti
   assert.deepStrictEqual(runs.stoppedIdeas(), [], 'and waits on no one');
 });
 
-test("an idea's last run is reported by how it ended alone, with a stopped chain's recipe line and skill, no commit read, until its next run starts, and it is handed no progress file on a connected project", async () => {
+test("an idea's last run is reported by how it ended alone, with a stopped chain's recipe line and skill, no commit read, until its next run starts, and on a connected project it is reported as the idea's run", async () => {
   useIdeaEditor({});
   useHistory('1111111111111111111111111111111111111111', [{ title: 'Naming', answer: 'csv' }]);
   reporting.connected = true;
@@ -2418,7 +2427,9 @@ test("an idea's last run is reported by how it ended alone, with a stopped chain
     runs.startChain(context, '/project', idea, 'review-mission-idea', shippedLines('review-mission-idea'), { 'idea path': 'ideas/alpha/' });
     const stopped = created[created.length - 1];
     assert.strictEqual(runs.ideaLastRun('ideas/alpha/'), undefined, "a run's start clears the report before it");
-    assert.deepStrictEqual([stopped.progressFile, stopped.remoteControl], [undefined, undefined]);
+    assert.ok(stopped.progressFile !== undefined);
+    const [started] = reporting.told.map((each) => JSON.parse(each.slice('started '.length)));
+    assert.deepStrictEqual([started.mission, started.idea, started.recipe], ['ideas/alpha/', true, 'review-mission-idea']);
     signalEnd(stopped, { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
     await until(() => runs.runningIdeas().length === 0, 'the run ends');
     assert.deepStrictEqual(runs.ideaLastRun('ideas/alpha/'), { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
@@ -2431,7 +2442,10 @@ test("an idea's last run is reported by how it ended alone, with a stopped chain
     assert.deepStrictEqual(runs.ideaLastRun('ideas/alpha/'), { outcome: 'finished' });
     close(finished);
     assert.deepStrictEqual([history.heads, history.reads], [[], []], 'git is read for neither');
-    assert.deepStrictEqual(reporting.told, [], 'and neither is reported');
+    assert.deepStrictEqual(reporting.told.filter((each) => each.startsWith('ended ')), [
+      'ended review-mission-idea {"end":{"outcome":"stopped","line":1,"total":1,"skill":"review-mission-idea"}}',
+      'ended review-mission-idea {"end":{"outcome":"finished"}}',
+    ]);
     assert.deepStrictEqual(runs.lastRunReports().filter((report) => report.mission.startsWith('ideas/alpha/')), [], "nor noted among the missions' last runs");
   } finally {
     reporting.connected = false;
@@ -2473,5 +2487,110 @@ test("an idea's run holding a headless line notifies its end while the idea's wi
     assert.deepStrictEqual(notifications, [], 'a run of one interactive line alone tells nothing');
   } finally {
     useIdeaEditor({});
+  }
+});
+
+test("on a connected project every run on an existing idea is handed a progress file and --remote-control, named for the idea's title, or its path, and the action, its other arguments an unconnected run's, while an unconnected project's, and the run that opens a new idea, are handed neither", async () => {
+  const names = ['review-mission-idea', 'discuss-mission-idea-open-question', 'discuss-mission-idea-open-question-with-input', 'discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision', 'promote-mission-idea-to-delivery'];
+  const startAll = async (): Promise<StubTerminal[]> => {
+    const count = created.length;
+    for (const name of names) {
+      await runs.startAction(context, '/project', { idea: 'ideas/alpha/' }, name, shippedLines(name), { 'idea path': 'ideas/alpha/', 'Short Title': 'Where It Lives' });
+      close(created[created.length - 1]);
+    }
+    return created.slice(count);
+  };
+  const opening = async (): Promise<StubTerminal> => {
+    await runs.startAction(context, '/project', undefined, 'discuss-new-mission-idea', shippedLines('discuss-new-mission-idea'), { 'idea description': 'Talk one through.' });
+    const terminal = created[created.length - 1];
+    close(terminal);
+    return terminal;
+  };
+  try {
+    useIdeaEditor({ 'ideas/alpha/': 'Alpha idea' });
+    reporting.connected = true;
+    const connected = await startAll();
+    assert.deepStrictEqual(connected.map((terminal) => terminal.remoteControl?.name), names.map((name) => `Alpha idea · ${name}`));
+    assert.ok(connected.every((terminal) => terminal.progressFile !== undefined && terminal.endSessionFile === undefined));
+    reporting.told.length = 0;
+    const opened = await opening();
+    assert.deepStrictEqual([opened.endFile, opened.progressFile, opened.remoteControl], [undefined, undefined, undefined], 'it has no idea to belong to');
+    assert.deepStrictEqual(reporting.told, [], 'and is reported to no one');
+    useIdeaEditor({});
+    assert.strictEqual((await startAll())[0].remoteControl?.name, 'ideas/alpha/ · review-mission-idea');
+
+    reporting.connected = false;
+    reporting.told.length = 0;
+    const unconnected = await startAll();
+    assert.ok(unconnected.every((terminal) => terminal.endFile !== undefined && terminal.progressFile === undefined && terminal.remoteControl === undefined));
+    assert.deepStrictEqual(reporting.told, []);
+    assert.deepStrictEqual(connected.map((terminal) => terminal.args), unconnected.map((terminal) => terminal.args));
+    assert.deepStrictEqual(connected.map((terminal) => terminal.env), unconnected.map((terminal) => terminal.env));
+    assert.deepStrictEqual((await opening()).args, opened.args);
+  } finally {
+    reporting.connected = false;
+    reporting.told.length = 0;
+    useIdeaEditor({});
+  }
+});
+
+test("a connected idea's interactive session stands with its way in on the idea's post while it is open and nowhere once it is left, and a stopped run of the idea waits in needs-you until another run starts or its terminal is closed", async () => {
+  const { parseIdeaDocument } = require('../ideaDocument') as typeof import('../ideaDocument');
+  settings[runs.AUTO_CLOSE_SETTING] = false;
+  const path = 'ideas/spark/';
+  const document = parseIdeaDocument('# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Where It Lives\n\nWhere?\n');
+  const LIST = 'find it under its name in the session list, <https://claude.ai/code>.';
+  const OPEN = 'The session **Spark · discuss-mission-idea-open-question** is open for Remote Control: ';
+  const PLAIN = '**Open questions** standing.\nOpen questions: 1';
+  try {
+    const layout = await connectLayout('lib/mission_beside/', 'Beside', { path, title: 'Spark', document, state: { state: 'open-questions', count: 1 } });
+    useIdeaEditor({ [path]: 'Spark' });
+    const { server } = layout;
+    const content = (): string => server.postsIn('development-ideas')[0].message.content;
+    const start = async (name: string): Promise<StubTerminal> => {
+      await runs.startAction(context, '/project', { idea: path }, name, shippedLines(name), { 'idea path': path, 'Short Title': 'Where It Lives' });
+      return created[created.length - 1];
+    };
+    assert.strictEqual(content(), PLAIN);
+
+    const talk = await start('discuss-mission-idea-open-question');
+    writeProgress(talk, 1, 1, 'discuss-mission-idea-open-question');
+    await until(() => content() === `${PLAIN}\n${OPEN}${LIST}`, 'the way in is drawn');
+    writeRemoteId(talk, 'session_01Spark');
+    await until(() => content() === `${PLAIN}\n${OPEN}open it at <https://claude.ai/code/session_01Spark>, or ${LIST}`, 'with the direct link once its id is known');
+    signalEnd(talk, { outcome: 'finished', ended_on: null } as never);
+    await until(() => content() === PLAIN, 'the session left, its way in is taken out');
+    await layout.keep();
+    assert.deepStrictEqual(layout.posted(), [], 'neither the session, the finished run, nor the open question is a wait');
+    close(talk);
+
+    const stop = async (): Promise<StubTerminal> => {
+      const run = await start('review-mission-idea');
+      writeProgress(run, 1, 1, 'review-mission-idea');
+      signalEnd(run, { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea', ended_on: 'No idea resolved' } as never);
+      await until(() => server.inbox().length === 1, 'the stop waits');
+      return run;
+    };
+    const first = await stop();
+    assert.strictEqual(
+      server.inbox()[0].content,
+      `${LISTED_MENTIONS} **Spark**: review-mission-idea stopped at line 1 of 1 (review-mission-idea). It is settled at the machine.\nRun ended on: No idea resolved`,
+    );
+    assert.strictEqual(content(), PLAIN, 'the post says nothing of it');
+    const next = await start('review-mission-idea');
+    assert.strictEqual(first.disposed, 1);
+    await until(() => server.inbox().length === 0, 'another run of the idea ends the wait');
+    signalEnd(next, { outcome: 'finished', ended_on: null } as never);
+    await until(() => runs.runningIdeas().length === 0, 'it finishes');
+    close(next);
+    const last = await stop();
+    close(last);
+    await layout.keep();
+    assert.deepStrictEqual(server.inbox(), [], 'so does closing its terminal');
+    assert.deepStrictEqual(layout.lines()[0], '**Idle** at its next step.', "the mission beside it is told of none of the idea's runs");
+    await layout.end();
+  } finally {
+    useIdeaEditor({});
+    disconnectLayout();
   }
 });

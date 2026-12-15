@@ -344,6 +344,15 @@ test('the needs-you messages are kept by id in the order they were posted, repla
 
   await forgetInboxMessage(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped]);
+  const { mission: _, ...unowned } = picks;
+  const ofIdea = { ...unowned, idea: 'ideas/spark/', wait: 'stopped 7' };
+  await rememberInboxMessage(context.workspaceState, ofIdea);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).inboxMessages, [stopped, ofIdea], "an idea's message is kept as the idea's");
+  assert.deepStrictEqual(
+    readBridgeState({ inboxMessages: [unowned, { ...ofIdea, idea: '' }, { ...ofIdea, mission: 'mission_alpha/' }] }).inboxMessages,
+    undefined,
+    'one of neither, or of both, is passed over',
+  );
   await forgetIds(context.workspaceState);
   assert.deepStrictEqual(context.bridge, { actingUsers: [] });
   context.assertPresentKeysUntouched();

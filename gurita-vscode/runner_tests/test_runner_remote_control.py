@@ -58,6 +58,10 @@ CLAUDE_LINE = (
 AGY_LINE = 'agy -i "/gurita:discuss-new-mission-idea $GURITA_IDEA_DESCRIPTION" --model "gemini"; # interactive'
 CODEX_LINE = "codex '$gurita:discuss-in-mission-context --mission $GURITA_PATH' -m gpt-5; # interactive"
 HEADLESS_LINE = 'claude -p "/gurita:derive-tasks --mission $GURITA_PATH" --dangerously-skip-permissions'
+IDEA_LINE = (
+    'claude "/gurita:discuss-mission-idea-open-question --idea $GURITA_IDEA_PATH $GURITA_SHORT_TITLE"'
+    ' --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive'
+)
 SHELL_LINE = "claude --version"
 EVENTS = [
     "SessionStart",
@@ -349,6 +353,35 @@ def test_a_chain_run_hands_the_interactive_claude_session_the_flag_and_a_working
     assert id_file.read_text(encoding="utf-8") == "cse_from_the_session\n"
     assert f"Step 1 of 1: {CLAUDE_LINE.replace('$GURITA_PATH', 'mission_sample/')}" in out.splitlines()
     assert "--remote-control" not in out
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_a_session_on_an_idea_gains_the_flag_under_the_idea_s_name_only_with_the_input(
+    runner, monkeypatch, capfd, stand_in_claude, id_file, connected
+):
+    monkeypatch.setattr(runner, "wait_for_key", lambda: None)
+    monkeypatch.setenv("GURITA_IDEA_PATH", "ideas/spark/")
+    monkeypatch.setenv("GURITA_SHORT_TITLE", "Where It Lives")
+    name = "Spark's idea · discuss-mission-idea-open-question"
+    options = ["--remote-control", name, str(id_file)] if connected else []
+    status = runner.main(["chain", *options, "--", IDEA_LINE])
+    out = capfd.readouterr().out
+    assert status == 0, out
+    argv = json.loads(stand_in_claude.read_text(encoding="utf-8"))
+    line = [
+        "/gurita:discuss-mission-idea-open-question --idea ideas/spark/ Where It Lives",
+        "--dangerously-skip-permissions",
+        "--model",
+        "fable",
+        "--effort",
+        "xhigh",
+    ]
+    if connected:
+        assert argv[:3] == ["--remote-control", name, "--settings"]
+        assert list(json.loads(argv[3])["hooks"]) == EVENTS
+        assert argv[4:] == line
+    else:
+        assert argv == line
 
 
 def test_the_same_chain_without_the_input_hands_the_session_its_line_as_written(

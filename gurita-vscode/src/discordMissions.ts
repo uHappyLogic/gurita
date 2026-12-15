@@ -14,8 +14,8 @@
 // **When.** A keeping is made after every re-read the session's live read keeps (`onSessionRead` in
 // `pane.ts`), every time the running missions are posted afresh (`onRunningPosted`), a run's start,
 // which no re-read follows, its end, and a pause requested or withdrawn, each time what is held of a
-// mission's run changes, at the end of every **Set up Discord** that passed, and in every rebuild once
-// the new channels stand, as a setup's (`settingsWindow.ts`). They run one at a time, those asked for
+// mission's or an idea's run changes, at the end of every **Set up Discord** that passed, and in every
+// rebuild once the new channels stand, as a setup's (`settingsWindow.ts`). They run one at a time, those asked for
 // meanwhile made as one (`SerialKeeper` in `discordKeeping.ts`), none beside a rebuild's removal
 // (`aloneFromKeepings`), and each takes what it draws at the moment it starts, all at once: the live
 // read, the runs going and stopped, and what is held of each run. A post's counts and the link to its
@@ -26,7 +26,9 @@
 // **What a run tells** is held by `MissionRuns` in `discordRunFacts.ts` and sent nowhere by itself:
 // `missionRunReports`, handed to `registerRuns` by `extension.ts`, hands it every report, and each
 // change it tells makes a keeping, which draws the run on its mission's post and what it waits on in
-// `needs-you`. A run of a mission is handed a progress file, and `--remote-control` with it, only while
+// `needs-you`. A run started on an idea is held apart, in a `MissionRuns` of the ideas' own: its open
+// sessions are drawn on the idea's post, and its stop, while its terminal is open (`stoppedIdeas`), in
+// `needs-you`. A run of either is handed a progress file, and `--remote-control` with it, only while
 // this project is connected as it starts (`connectedNow`), read without waiting from the bridge
 // standing open, which only a connected project's activation or setup opens and Disconnect closes, and
 // the store holding the server's and the category's ids with no Disconnect's mark and no earlier
@@ -58,7 +60,7 @@ import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, RefusalTeller, faultMessage, faultsOf } from './discordFaults';
 import type { FinishedRecord } from './discordFinishedPosts';
 import { readWholeFile, readWholeGoal, requirementsPath } from './discordGoal';
-import type { IdeaRefusal } from './discordIdeaPosts';
+import type { IdeaRefusal, IdeaRun } from './discordIdeaPosts';
 import { endSessionButtons } from './discordInbox';
 import { type DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { SerialKeeper } from './discordKeeping';
@@ -71,7 +73,7 @@ import { connected, maySend, storedBridgeState, storedToken } from './discordSto
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
 import { IDEA_NAME } from './ideaDocument';
 import { onRunningPosted, onSessionRead, sessionRead, sessionRoot } from './pane';
-import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
+import { type ReportedRun, type RunReporting, endableSessions, requestEndSession, runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { DISCORD_SECTION, openSettings } from './settingsWindow';
 
 /** Where the missions tool the extension bundles stands in it. */
@@ -79,6 +81,9 @@ const MISSIONS_TOOL = 'bundled/missions.py';
 
 /** What is held of each mission's run, once the runs are registered with what reports them (`missionRunReports`). */
 let missionRuns: MissionRuns | undefined;
+
+/** What is held of each idea's run, by the idea's path, from the same moment. */
+let ideaRuns: MissionRuns | undefined;
 
 /** The watch the request layer of every keeping is handed. */
 const keepingWatch = new FaultWatch();
@@ -160,6 +165,12 @@ function sendWhileConnected(context: vscode.ExtensionContext): RequestFunction {
     maySend(storedBridgeState(context.workspaceState)) ? defaultRequest(url, init) : Promise.reject(new Error('the project was disconnected'));
 }
 
+/** What the run of each idea with one going or stopped leaves to be drawn now, by the idea's path. */
+function ideaRunsNow(): Map<string, IdeaRun> {
+  const stopped = new Set(stoppedIdeas());
+  return new Map([...runningIdeas(), ...stopped].map((idea) => [idea, { stopped: stopped.has(idea), facts: ideaRuns?.facts(idea) ?? { sessions: [] } }]));
+}
+
 /** One keeping, drawn from what stands as it starts; nothing is sent while the project is not connected or no read stands. */
 async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext; atSetup?: boolean }): Promise<void> {
   const token = await connectedToken(context);
@@ -187,6 +198,7 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
     ...(read.ideas.state === 'read'
       ? { ideas: { ideas: read.ideas.ideas, whole: (idea) => readWholeFile(root, `${idea}${IDEA_NAME}`).catch(() => ({ path: `${idea}${IDEA_NAME}` })) } }
       : {}),
+    ideaRuns: ideaRunsNow(),
     ...(atSetup === true ? { atSetup } : {}),
   });
   if (!maySend(storedBridgeState(context.workspaceState))) {
@@ -270,10 +282,10 @@ export function connectedNow(context: vscode.ExtensionContext): boolean {
 }
 
 /**
- * What decides, for `registerRuns`, whether a mission's run is handed a progress file, this project
- * being connected to Discord as it starts (`connectedNow`), and what holds each report of a run so
- * handed for its mission's post and its message in `needs-you` (`MissionRuns`), a keeping made each
- * time what is held changed.
+ * What decides, for `registerRuns`, whether a mission's or an idea's run is handed a progress file,
+ * this project being connected to Discord as it starts (`connectedNow`), and what holds each report of
+ * a run so handed for its post and its message in `needs-you` (`MissionRuns`), the missions' runs and
+ * the ideas' each in one of their own, a keeping made each time what is held changed.
  */
 export function missionRunReports(context: vscode.ExtensionContext): RunReporting {
   const runs = new MissionRuns({
@@ -283,18 +295,22 @@ export function missionRunReports(context: vscode.ExtensionContext): RunReportin
     },
     changed: () => void keepMissionsNow(context),
   });
+  // An idea has no tasks, so nothing is counted for its run.
+  const ofIdeas = new MissionRuns({ done: () => Promise.resolve(undefined), changed: () => void keepMissionsNow(context) });
   missionRuns = runs;
+  ideaRuns = ofIdeas;
+  const holder = (run: ReportedRun): MissionRuns => (run.idea === true ? ofIdeas : runs);
   return {
     connected: () => connectedNow(context),
-    started: (run) => void runs.started(run),
-    progressed: (run, progress) => runs.progressed(run, progress),
-    ended: (run, ending) => runs.ended(run, ending),
+    started: (run) => void holder(run).started(run),
+    progressed: (run, progress) => holder(run).progressed(run, progress),
+    ended: (run, ending) => holder(run).ended(run, ending),
     taskStarted: (run, task) => void runs.taskStarted(run, task),
     taskReopened: (run, reopened) => runs.taskReopened(run, reopened),
     partStarted: (run, part) => void runs.partStarted(run, part),
-    sessionOpened: (run, session) => runs.sessionOpened(run, session),
-    sessionLinked: (run, session, id) => runs.sessionLinked(run, session, id),
-    sessionLeft: (run, session) => runs.sessionLeft(run, session),
+    sessionOpened: (run, session) => holder(run).sessionOpened(run, session),
+    sessionLinked: (run, session, id) => holder(run).sessionLinked(run, session, id),
+    sessionLeft: (run, session) => holder(run).sessionLeft(run, session),
   };
 }
 

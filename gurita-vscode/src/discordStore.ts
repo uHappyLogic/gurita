@@ -24,7 +24,7 @@
 // message and sets no tag that stands as it is, the post each idea keeps in `development-ideas`
 // (`IdeaPost`), by its path, alike, and the messages standing in `needs-you`
 // (`InboxMessage`), one per open wait: each one's id, the id of the channel it stands in, the
-// mission and the wait it is for, and what it last said, so a window opened again posts no wait
+// mission or the idea and the wait it is for, and what it last said, so a window opened again posts no wait
 // twice and removes the message of one settled since, and the posts made in the `finished-missions`
 // forum (`FinishedMissionPost`), one per finished mission, in the order they were made: each one's
 // id, the id of the forum it stands in, the mission's path, and the id of the post in
@@ -145,17 +145,22 @@ export type MissionPost = KeptPost<MissionState>;
 export type IdeaPost = KeptPost<IdeaDocumentState>;
 
 /**
- * A message standing in `needs-you`: its id, the id of the channel it was posted into, the path of
- * the mission that waits, the key telling the wait from every other of that mission, and its content
- * as last drawn, left out where an edit of it was refused.
+ * What waits on a person, the mission or the idea at a path: one of the two, never both, so an idea
+ * and a mission are told apart whatever their paths.
  */
-export interface InboxMessage {
+export type WaitOwner = { mission: string; idea?: undefined } | { idea: string; mission?: undefined };
+
+/**
+ * A message standing in `needs-you`: its id, the id of the channel it was posted into, the path of
+ * the mission or the idea that waits, the key telling the wait from every other of it, and its
+ * content as last drawn, left out where an edit of it was refused.
+ */
+export type InboxMessage = WaitOwner & {
   id: string;
   channel: string;
-  mission: string;
   wait: string;
   content?: string;
-}
+};
 
 /**
  * The post made in the `finished-missions` forum for a finished mission: its id, the id of the forum
@@ -347,10 +352,19 @@ function readInboxMessage(value: unknown): InboxMessage | undefined {
   if (!isRecord(value) || !isDiscordId(value.id) || !isDiscordId(value.channel)) {
     return undefined;
   }
-  if (typeof value.mission !== 'string' || value.mission === '' || typeof value.wait !== 'string' || value.wait === '') {
+  const owner = readWaitOwner(value);
+  if (owner === undefined || typeof value.wait !== 'string' || value.wait === '') {
     return undefined;
   }
-  return { id: value.id, channel: value.channel, mission: value.mission, wait: value.wait, ...(typeof value.content === 'string' ? { content: value.content } : {}) };
+  return { id: value.id, channel: value.channel, ...owner, wait: value.wait, ...(typeof value.content === 'string' ? { content: value.content } : {}) };
+}
+
+/** The mission or the idea a stored message's wait is of, undefined where it names neither or both. */
+function readWaitOwner({ mission, idea }: Record<string, unknown>): WaitOwner | undefined {
+  if (typeof mission === 'string' && mission !== '' && idea === undefined) {
+    return { mission };
+  }
+  return typeof idea === 'string' && idea !== '' && mission === undefined ? { idea } : undefined;
 }
 
 /** One post of the `finished-missions` forum a stored value holds, undefined when it is not in form. */
