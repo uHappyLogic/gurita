@@ -868,6 +868,41 @@
   </open-question>
   <open-question id="Idea window actions">
     <question>Three idea skills work on an existing idea beside the promotion: `/review-mission-idea`, which alone raises its open questions, `/discuss-mission-idea-open-question`, and the catch-all `/discuss-in-mission-idea-context`, and no shipped recipe of the VS Code extension invokes any of them today. Which idea-wide actions does an idea&apos;s window offer, apart from those on a single open question or decision: a review pass, a free question or statement to the catch-all, and the promotion to a mission, or only some of these?</question>
+    <alternative id="Review, ask, and promote">
+      The window carries an Actions list of exactly three idea-wide actions, the same at every moment of the idea&apos;s shaping: a review pass running `/review-mission-idea`, an ask action that takes a typed question or statement to `/discuss-in-mission-idea-context`, the counterpart of the mission page&apos;s **Ask in mission context**, and the promotion running `/promote-mission-idea-to-delivery`. Each runs a shipped recipe by its fixed name with a variant dropdown beside it. Recipes of the project&apos;s `gurita_recipes.md` and of the user&apos;s own file are not listed as actions of their own; they only add variants to these three.
+      <advantage>Every skill that works on an existing idea is reachable from the idea&apos;s own window, so the goal&apos;s promise that an idea is worked on without composing a single CLI prompt holds there in full, from the first review through a new fact to the handover.</advantage>
+      <drawback>A project&apos;s or a user&apos;s own chain over an idea has no button anywhere, and the one-way promotion stands permanently beside two harmless, repeatable actions, so how safe its place is depends on whether a click on it asks for confirmation.</drawback>
+    </alternative>
+    <alternative id="All three plus own recipes">
+      The window carries the review pass, the ask action, and the promotion as three fixed shipped actions, and beneath them, under **Project actions** and **Your actions** as on a mission page, every recipe of the project&apos;s `gurita_recipes.md` and of the user&apos;s own file that an idea&apos;s window can fill, those whose lines hold `&lt;idea path&gt;` rather than a mission&apos;s `&lt;path&gt;`.
+      <advantage>An idea can be worked with chains the shipped file does not foresee, such as a review on another harness followed by a second one, in the same way a mission already can, and `&lt;idea path&gt;` is already a known placeholder that tells such a recipe from a mission&apos;s.</advantage>
+      <drawback>It carries the mission page&apos;s recipe-listing rules, its headings, placeholder filter, and step declarations that mean nothing for an idea, into a window meant to hold only what an idea needs, for recipes nobody is known to have written, and a line holding no path at all would need a rule on which kind of window lists it.</drawback>
+    </alternative>
+    <alternative id="Review and ask, no promotion">
+      The window carries the review pass and the ask action, the two idea-wide actions that shape an idea. It offers no promotion: the handover is started from the side bar, where the **Define mission** row runs it today.
+      <advantage>The window holds only repeatable work on the idea, and the single step that cannot be undone, which ends every further edit of the idea, is kept apart from it and started in the place where missions are started today.</advantage>
+      <drawback>The natural last step is missing exactly where the user sees that no open question stands, so they leave the window and find the idea again in the side bar; it also works only if the side bar keeps or gains a control that promotes an idea, which is a separate question.</drawback>
+    </alternative>
+    <alternative id="Review and promote, no ask">
+      The window carries the review pass and the promotion, and no free question or statement to the catch-all. `/discuss-in-mission-idea-context` is reached from the window only for input on a selected decision to be made during delivery; a new fact about the idea as a whole is written by the author into `idea.md`, opened in the native editor.
+      <advantage>The window is reduced to the idea&apos;s plain cycle, review, give the inputs asked for, hand over, with two idea-wide actions that need no typed text.</advantage>
+      <drawback>A fact no open question asks for, a change to the goal, or a plain question about the idea has no action, although the goal reworks the catch-all precisely to take such facts directly; the author either composes the CLI prompt or edits by hand, where nothing classifies the statement, brings the standing questions in line, or commits the edit.</drawback>
+    </alternative>
+    <alternative id="Ask and promote, no review">
+      The window carries the ask action and the promotion, and no review action of its own. A review pass is asked for in words through the ask action, the catch-all then proposing `/review-mission-idea` and invoking it in the same session on the user&apos;s approval, as its handover step already does.
+      <advantage>The user need not know when a review is due or that it is a separate skill: they say what they want, and the list stays at one conversational action and one handover.</advantage>
+      <drawback>The pass that alone raises open questions, and that its own text repeats after every input, costs a typed request, a model session, and an approval each time instead of one click; it depends on the ask action running as an interactive session, since a headless run only prints the proposal, unless review passes are chained behind other steps.</drawback>
+    </alternative>
+    <alternative id="Ask alone">
+      The window carries one idea-wide action, a free question, statement, or request to `/discuss-in-mission-idea-context`. The review pass and the promotion are both reached through it, since the catch-all proposes any skill that works on an idea and invokes it on approval.
+      <advantage>One entry point covers everything with no choice to make, needs one new recipe, and reuses a handover the skill already has, so a later idea skill is reachable with no change to the window.</advantage>
+      <drawback>The two most predictable steps, which take nothing but the idea&apos;s path, each become a conversation with a model&apos;s reading and an approval in between; nothing on the window tells a user that a review or a promotion exists, and it depends on the ask action running as an interactive session.</drawback>
+    </alternative>
+    <alternative id="Review alone">
+      The window carries one idea-wide action, the review pass. The promotion is started from the side bar, and a new fact about the idea as a whole is written into `idea.md` in the native editor, the catch-all reached from the window only for input on a selected decision to be made during delivery.
+      <advantage>It is the smallest window that still keeps the open questions it lists alive: the one skill that raises them is a click away, and everything else in the window is the author answering them.</advantage>
+      <drawback>Asking about the idea, stating a fact no question asks for, and handing the idea over all happen outside its window, the first of them only by a hand-composed prompt, which the goal sets out to remove; it also works only if the side bar keeps or gains a control that promotes an idea.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Open question card controls">
     <question>An idea&apos;s open question has no alternatives, no recommendation, and no answer skill: given the Short Title alone, `/discuss-mission-idea-open-question` shows the question with its samples and waits for a reply, and given `&lt;Short Title&gt;. &lt;input&gt;` it records that input at once, the one form a headless run records. Which controls does an open question&apos;s card in the VS Code extension&apos;s idea window carry: one that opens an interactive session on the question, one that asks for the input as typed text and records it in a headless run, or both?</question>
