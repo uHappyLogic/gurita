@@ -65,5 +65,40 @@
   </open-question>
   <open-question id="Names of idea recipes">
     <question>Each shipped button recipe of the extension is named by the one skill it invokes, and a project&apos;s or a user&apos;s recipe file adds variants to it under that name. The idea window needs two recipes on each of two skills: for `/discuss-mission-idea-open-question`, an interactive line behind **Discuss** and a headless line carrying typed input behind **Give input**; for `/discuss-in-mission-idea-context`, the line taking a free question and the line holding the priming part for input on a decision to be made during delivery. Under what fixed names do these four recipes ship?</question>
+    <alternative id="Bare skill name and hyphenated second">
+      On each skill the line that takes no prepared input keeps the bare skill name, and the second recipe adds a hyphenated suffix saying what it carries. The four names are `discuss-mission-idea-open-question` behind **Discuss**, `discuss-mission-idea-open-question-with-input` behind **Give input**, `discuss-in-mission-idea-context` for the free question, and `discuss-in-mission-idea-context-on-decision` for input on a decision to be made during delivery.
+      <advantage>It stays closest to what the nine shipped button recipes do: two of the four follow the rule as it stands, the other two look like the existing pair `answer-open-question` and `answer-open-question-with-alternative`, and each pair stands together in the Settings window&apos;s alphabetical list.</advantage>
+      <drawback>The two suffixed names read exactly like skill names but no such skill exists, so a reader who has learnt that a button recipe is named by its skill may look for or type `/discuss-mission-idea-open-question-with-input`. The bare name also does not say that it covers only one of the skill&apos;s two buttons, so a headless input variant written under it joins the wrong button.</drawback>
+    </alternative>
+    <alternative id="Bare skill name and parenthesised second">
+      On each skill the line that takes no prepared input keeps the bare skill name, and the second recipe is the skill name followed by a plain-word qualifier in parentheses. The four names are `discuss-mission-idea-open-question`, `discuss-mission-idea-open-question (give input)`, `discuss-in-mission-idea-context`, and `discuss-in-mission-idea-context (input on a decision)`.
+      <advantage>Every name still says which skill runs, and no name can be taken for a skill that does not exist, since the part that is not the skill is visibly set apart. Each pair stands together in the Settings window&apos;s list.</advantage>
+      <drawback>It brings in a name form no shipped recipe has, part skill name and part prose, which a project&apos;s or a user&apos;s recipe file must repeat exactly, space and parentheses included, for its variants to join. The bare name still does not say that it covers only one of the skill&apos;s two buttons.</drawback>
+    </alternative>
+    <alternative id="Hyphenated suffix on all four">
+      No idea recipe on these two skills takes the bare skill name; each of the four adds a hyphenated suffix saying what it is for. The names are `discuss-mission-idea-open-question-in-conversation`, `discuss-mission-idea-open-question-with-input`, `discuss-in-mission-idea-context-with-question`, and `discuss-in-mission-idea-context-on-decision`.
+      <advantage>The two recipes of a skill stand as equals and each name alone tells its button apart from the other, so whoever adds a variant has to choose which of the two it belongs to.</advantage>
+      <drawback>All four names look like skills that do not exist, and none follows the rule the nine shipped button recipes keep. A recipe file heading written as the bare skill name, which that rule leads a user to expect, joins neither button and gives no sign of it.</drawback>
+    </alternative>
+    <alternative id="Parenthesised qualifier on all four">
+      Each of the four names is the skill name followed by a plain-word qualifier in parentheses: `discuss-mission-idea-open-question (discuss)`, `discuss-mission-idea-open-question (give input)`, `discuss-in-mission-idea-context (ask)`, and `discuss-in-mission-idea-context (input on a decision)`.
+      <advantage>Each name states both the skill it invokes and the button it stands behind, so no name is ambiguous between the two buttons and none can be taken for a missing skill.</advantage>
+      <drawback>These are the longest names of the set, in a form no shipped recipe has, and must be repeated exactly in a recipe file. A heading written as the bare skill name, as for the nine shipped button recipes, joins neither button and gives no sign of it.</drawback>
+    </alternative>
+    <alternative id="Names of the actions">
+      The four recipes are named in plain words by what their button does, in the capitalised form the shipped chains use, and not by their skill: `Discuss idea question`, `Give input on idea question`, `Ask in idea context`, and `Give input on idea decision`.
+      <advantage>The names match what the user sees on the idea window, are short, tell all four apart at a glance in the Settings window and in a recipe file, and stay true if a button&apos;s line later invokes another skill.</advantage>
+      <drawback>It ends the rule that a fixed-name button recipe is named by its skill, which the code, its tests, and `USAGE.md` state, and leaves two conventions side by side: the other idea actions and every mission button keep skill names. The names also tie the recipe to wording on the page, and a shipped recipe renamed later leaves behind whatever users stored under the old name.</drawback>
+    </alternative>
+    <alternative id="One recipe per skill with two variants">
+      Two recipes ship in place of four, `discuss-mission-idea-open-question` and `discuss-in-mission-idea-context`, each under its bare skill name and holding two `####` variants, one per button. Which variants a button offers is told from the placeholders a line holds: **Give input** and the input on a decision offer only lines holding the typed input or the selected entry, and **Discuss** and the free question only lines without them.
+      <advantage>The rule that a button recipe is named by its one skill holds without exception and no new name is made. A variant a project or a user writes under the skill&apos;s name reaches the right button by its content alone.</advantage>
+      <drawback>The extension ties one button to one recipe: a recipe has one default picked in Settings and one remembered selection, which two buttons would now share or need kept apart. Today a button leaves out only the lines holding a value it cannot fill, so a new rule must keep a line that drops the typed input from being offered behind **Give input**, and a variant with an edited placeholder can move to the other button unnoticed.</drawback>
+    </alternative>
+    <alternative id="Names left to delivery">
+      The requirements fix only that each of the four buttons runs a recipe of its own under one fixed name. The names themselves are chosen later, by the task that writes the four recipes into `shipped_recipes.md`.
+      <advantage>Nothing is bound until a release carries the names, so they can be chosen beside the finished lines and button labels and changed freely until then.</advantage>
+      <drawback>The names are something users write into their own recipe files, and they are hard to change once shipped, yet they would be picked without the author&apos;s word. The recipe file, the idea window, its tests, and `USAGE.md` all use them, so separate tasks would depend on a choice no requirement records.</drawback>
+    </alternative>
   </open-question>
 </open-questions>
