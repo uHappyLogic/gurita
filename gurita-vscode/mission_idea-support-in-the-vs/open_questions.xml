@@ -627,6 +627,41 @@
   </open-question>
   <open-question id="Handed-over idea display">
     <question>A handed-over idea stands untouched in the tree until its mission&apos;s finish removes it, every idea skill stops on it with one fixed line, and its mission has a row and a window of its own in the VS Code extension. How does the extension show such an idea: not at all, as a row that opens its mission&apos;s window, or as a row with an idea window of its own in which nothing can be run?</question>
+    <alternative id="Not shown at all">
+      The side bar lists no idea that carries the handover mark, and no page of the extension mentions it. An idea window already open when the promotion marks its idea stays open and shows one fixed notice that the idea was handed over, with nothing to run, as a mission&apos;s window does when its mission stops being live. The idea&apos;s `idea.md` is reached through the file explorer.
+      <advantage>Every idea row stands for something that can still be worked on and every piece of work has exactly one row, its mission&apos;s, with the least to build: the mark is read only to leave the idea out.</advantage>
+      <drawback>The open questions the promotion left unanswered and the list of decisions left to delivery, neither of which goes over to the mission, cannot be reached from the extension during the very stage they bear on. An idea whose mission was deleted by hand, or whose mission&apos;s goal no longer names it so that the finish leaves it standing, stays in the tree with nothing showing it.</drawback>
+    </alternative>
+    <alternative id="Linked from the mission&apos;s window">
+      The side bar lists no handed-over idea, and the window of the live mission the mark names carries a control that opens the idea&apos;s `idea.md` in a native editor. There is no idea window for it: one already open at the handover shows a fixed notice naming the mission, with nothing to run.
+      <advantage>One row per piece of work, while the idea&apos;s prose, its unanswered questions, and its decisions left to delivery stay one click away at the place where the mission&apos;s own questions are answered.</advantage>
+      <drawback>It adds an element to the mission&apos;s window and a lookup from a live mission to the idea marked with its path. Once the mission is not live, by a deletion or a finish that did not remove the idea, the link goes with it and the idea still in the tree shows nowhere.</drawback>
+    </alternative>
+    <alternative id="Row only without a live mission">
+      While the mission the mark names is live, the idea has no row, and the mission&apos;s window carries a control that opens the idea&apos;s `idea.md` in a native editor. While that mission is not among the live ones, the idea has a row marked as handed over, naming the mission&apos;s path, whose click opens `idea.md` in a native editor. Nothing can be run for it in either case.
+      <advantage>No work is listed twice, and yet no idea standing in the tree is ever invisible: a leftover whose mission was deleted, or finished without removing it, surfaces exactly when nothing else shows it.</advantage>
+      <drawback>The row&apos;s presence depends on two facts read together, the idea&apos;s mark and the list of live missions, so a handed-over idea&apos;s row appears and goes for reasons the idea itself does not show, and both cases have to be built, tested, and explained, the second for a rare one.</drawback>
+    </alternative>
+    <alternative id="Row opening the mission&apos;s window">
+      The idea keeps its row, marked as handed over, and a click on it opens or reveals the window of the mission the mark names. It has no idea window: one already open at the handover shows a fixed notice with a control that opens the mission&apos;s window. `idea.md` opens from the row&apos;s context menu, and by the click itself while the mission is not live and so has no page to show.
+      <advantage>Whoever looks for the idea where they last worked on it lands where the work now goes on, the mark&apos;s path being all the click needs, and the list stays complete for as long as the directory stands.</advantage>
+      <drawback>Two rows lead to one window for the mission&apos;s whole life, and an idea&apos;s row does something different once the idea is handed over. The questions left unanswered and the decisions left to delivery are seen only in the raw document.</drawback>
+    </alternative>
+    <alternative id="Row opening the document">
+      The idea keeps its row, marked as handed over and naming its mission in the hover text, and a click on it opens `idea.md` in a native editor. It has no idea window: one already open at the handover shows a fixed notice naming the mission, with nothing to run.
+      <advantage>The list stays complete and the whole idea is one click away, its first lines of open questions naming the mission, with no read-only form of the idea window to build and no dependence on whether the mission is live.</advantage>
+      <drawback>It puts an editable file in front of the user at the one stage when the document must not be changed any more, and from there the way to the mission is only a path to read, not something to click. The same click does one thing on an idea still open and another on one handed over.</drawback>
+    </alternative>
+    <alternative id="Read-only idea window">
+      The idea keeps its row, marked as handed over, and a click on it opens its own idea window as for any other idea. The window says that the idea was handed over and names the mission, with a control that opens the mission&apos;s window while that mission is live. It still lists the open questions left standing and the decisions left to delivery, and opens `idea.md`, but holds no control that starts a run.
+      <advantage>Every idea in the tree behaves the same on a click, and what the promotion did not carry over, the unanswered questions and the decisions left to delivery, stays readable in its extracted form beside the mission, whether or not the mission is live.</advantage>
+      <drawback>One piece of work holds two rows and two windows until the finish, and open questions listed as standing beside the mission&apos;s own can be taken for questions still to be answered. The page needs a second, action-free state to build and test, and how much the extra rows crowd the side bar depends on where the idea rows are placed.</drawback>
+    </alternative>
+    <alternative id="No special handling">
+      The extension does not treat a handed-over idea differently: it keeps its row and its idea window with every control standing, the window showing the handover mark only as far as it shows the document&apos;s text. A run started on it is stopped by the skill&apos;s own fixed line, such as `Idea not reviewed — the idea was handed over.`.
+      <advantage>There is no extra state to read, draw, or test, and the rule that a handed-over idea is not worked on stays in one place, the skills, which already enforce it with no change made.</advantage>
+      <drawback>The user is offered actions that can only fail, each costing a harness session to learn what the document&apos;s mark already says, and nothing points from the idea to the mission where a correction belongs.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea waiting on author">
     <question>In the VS Code extension a mission&apos;s row shows a bell, and counts in the view&apos;s badge, while the mission waits on the user, in exactly two states: recommendations standing to be approved, and a stopped run whose terminal is still open. Every open question of an idea asks for an input only its author holds. Does an idea with open questions standing count as waiting on the user, with the bell on its row and a place in the badge&apos;s count, or does no idea ever wait?</question>
