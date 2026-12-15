@@ -84,5 +84,9 @@ No other mission is live, so nothing holds `gurita-vscode/`, this mission's scop
 
 The promotion always takes the directory the work is to live in as the mission's scope, whether or not that directory exists yet. Where it does not, it is created, with any missing parents, as part of defining the mission, and the mission's three files are its first content, landing with it in the one `Mission-definition:` commit. The promotion neither falls back to an existing ancestor nor stops because the directory is missing, so the mission-definition tool's rule that it refuses a scope that does not exist and never creates one gives way for a promotion.
 
+### An idea's post goes with the idea
+
+Once an idea is no longer in the checked-out tree, the Discord bridge removes its post from `development-ideas`, with whatever people wrote in it. The cases are not told apart: a removal by the mission's finish commit, a deletion by hand, and an absence after a branch switch all remove the post alike, so the bridge decides it from the tree alone, reads no git log for it, and an idea's post has no `not checked out` state as a mission's has. An idea that returns, on a switch back to its branch or a revert, gets a new post.
+
 ## Out of Scope
 
