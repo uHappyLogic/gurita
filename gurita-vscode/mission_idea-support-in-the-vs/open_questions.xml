@@ -781,6 +781,36 @@
   </open-question>
   <open-question id="Open question card controls">
     <question>An idea&apos;s open question has no alternatives, no recommendation, and no answer skill: given the Short Title alone, `/discuss-mission-idea-open-question` shows the question with its samples and waits for a reply, and given `&lt;Short Title&gt;. &lt;input&gt;` it records that input at once, the one form a headless run records. Which controls does an open question&apos;s card in the VS Code extension&apos;s idea window carry: one that opens an interactive session on the question, one that asks for the input as typed text and records it in a headless run, or both?</question>
+    <alternative id="Discuss only">
+      The card carries one control. It opens an interactive session of `/discuss-mission-idea-open-question` on the Short Title alone, asking for nothing typed first; the session shows the question with its samples, and the author gives the input as a reply there. The card has no control that records typed text in a headless run and none on a sample.
+      <advantage>Every input is given where the skill can respond to it: it can show further samples, ask what an answer leaves unsaid, and challenge a decision once and hear the reply. One control and one recipe cover every kind of answer.</advantage>
+      <drawback>An author who already knows the answer, with the question and its samples readable on the card, still has to start a session, wait for it to show the same text again, reply, and close the terminal, once per question.</drawback>
+    </alternative>
+    <alternative id="Give input only">
+      The card carries one control. It asks for the input as typed text, as a mission card&apos;s **Answer** does, and records it in a headless run of `/discuss-mission-idea-open-question` given `&lt;Short Title&gt;. &lt;input&gt;`. The card has no control that opens an interactive session on the question and none on a sample.
+      <advantage>It is the shortest path from reading a question to having it answered: the card shows the question and its samples, the author types one answer, and the run records it, commits it, and ends by itself.</advantage>
+      <drawback>An author who does not understand the question or wants more samples has nothing on the card to turn to. Text that is no input stated outright, such as a decision the skill challenges, records nothing and ends the headless run on no fixed line, so it counts as stopped, and the author can only type again. What an answer leaves unsaid is recorded nowhere and never asked.</drawback>
+    </alternative>
+    <alternative id="Discuss and Give input">
+      The card carries two controls side by side, as a mission&apos;s question card carries **Discuss** and **Answer**: one opens an interactive session on the Short Title alone, the other asks for the input as typed text and records it in a headless run. Nothing stands on a sample.
+      <advantage>Each of the skill&apos;s two forms has its own control, so a ready answer is recorded without a session and an unclear question can be talked through, in the pairing users already know from the mission window.</advantage>
+      <drawback>The author has to judge before clicking whether the text is a plain input. A decision or a remark typed into the headless control records nothing and has to be given again through the other one. Two controls running one skill also need two recipes or recipe names, each with its own variants, where the mission card&apos;s two buttons each have a skill of their own.</drawback>
+    </alternative>
+    <alternative id="One session with optional input">
+      The card carries one control, which asks for optional text and then always opens an interactive session. Left empty, the session gets the Short Title alone, shows the question, and waits; with text, it gets `&lt;Short Title&gt;. &lt;input&gt;` and records the input at once. The card has no headless control and none on a sample.
+      <advantage>One control and one recipe line serve both cases, since the skill reads an empty text after the separator as no text. A typed answer the skill challenges or finds unclear is settled in the same open session instead of being lost.</advantage>
+      <drawback>A plain input still opens a session that the author has to close after it has recorded, and the click always meets a prompt first, even when the author only wants to discuss. The text is read as the input, not as a note, unlike the optional note of the mission card&apos;s **Discuss**, so a remark typed out of that habit is taken as an answer.</drawback>
+    </alternative>
+    <alternative id="Give input and use a sample">
+      The card carries a control that asks for the input as typed text and records it in a headless run, and beside each sample written with the question a control that records that sample, as it stands, as the input through the same headless form. The card has no control that opens an interactive session on the question.
+      <advantage>Reacting to a sample is the cheap way to give an input, and here it takes one click with nothing retyped, while any other answer is typed. Every control runs headless through one recipe line and ends by itself.</advantage>
+      <drawback>There is no way from the card to talk a question through, so an unclear question or a challenged decision stays stuck there. Sample buttons make samples look like a set of alternatives to pick from, which `core/shared/idea-inputs.md` says they are not, and may draw the author to the nearest sample instead of the real answer. They work only if the form in which open questions are kept lets single samples be extracted.</drawback>
+    </alternative>
+    <alternative id="Discuss, Give input, and use a sample">
+      The card carries all three kinds of control: one opens an interactive session on the Short Title alone, one asks for the input as typed text and records it in a headless run, and one beside each sample written with the question records that sample, as it stands, as the input in a headless run.
+      <advantage>It covers every way an author answers, by taking a sample, stating something of their own, or talking it through, each at its lowest cost, and matches the mission card&apos;s set of **Discuss**, **Answer**, and **Answer with this alternative**.</advantage>
+      <drawback>It is the fullest card, with the most to build and explain, in a window meant to hold only what an idea needs. Sample buttons make samples look like a set of alternatives to pick from, which `core/shared/idea-inputs.md` says they are not, and may draw the author to the nearest sample instead of the real answer. They work only if the form in which open questions are kept lets single samples be extracted.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea recipe line modes">
     <question>Every action the VS Code extension runs is a recipe line, and the shipped lines that exist to talk with a person are interactive `claude` lines while the others run headless with `-p`. Of the lines the idea actions add, a review pass with `/review-mission-idea`, a free question to `/discuss-in-mission-idea-context`, and input on a decision to be made during delivery through that same skill, which run headless and which interactive?</question>
