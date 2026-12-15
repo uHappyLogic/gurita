@@ -268,5 +268,9 @@ An idea opens a wait in the `needs-you` channel in one case: a run started for i
 
 A review pass that changed nothing is not told as a review, and nothing new is recorded for it: `/review-mission-idea` goes on committing only when its pass changed `idea.md`. Instead the words of the first state of an idea's row change to what git can vouch for: while git holds no `Idea-review:` commit naming the idea's path, the row reads along the lines of no review recorded, and its hover text says that a pass that found nothing to raise or list leaves no record. The state is still told from the missing `Idea-review:` commit alone.
 
+### An idea's title is its opening heading, else its path
+
+`core/shared/idea-document.md` states that `idea.md` opens with one `# ` heading holding the idea's title, above every `## ` section, and that no skill removes it. The extension reads the first `# ` heading standing before the first `## ` heading as the title, and ignores any other. Where none stands there, or it is blank, the idea's path stands for the title on its row, in its window, and in its Remote Control sessions, with no departure told.
+
 ## Out of Scope
 
