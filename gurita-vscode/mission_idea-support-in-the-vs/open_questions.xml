@@ -27,4 +27,13 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
+  <open-question id="Review pass that changed nothing">
+    <question>An idea&apos;s row in the extension is to read as not reviewed yet while git holds no `Idea-review:` commit naming the idea&apos;s path. `/review-mission-idea` makes that commit only when its pass changed `idea.md`: a pass that raises, lists, and removes nothing commits nothing and ends on `Idea unchanged — the review found nothing to raise or list.` After such a pass on an idea never reviewed before, does the row go on reading not reviewed yet, or is the pass told as a review, and from what does the extension then tell it?</question>
+  </open-question>
+  <open-question id="Idea title source">
+    <question>The extension&apos;s reader is to take an idea&apos;s title from `idea.md`, to name the idea on its row, in its window, and in its Remote Control sessions. `/discuss-new-mission-idea` writes the title as the `# ` heading opening the document, but `core/shared/idea-document.md` states only three fixed parts, the goal, the open questions, and the list of decisions, so nothing promises that heading, and an idea written by hand may hold none or more than one. What is an idea&apos;s title read from, and what stands for it where `idea.md` gives none?</question>
+  </open-question>
+  <open-question id="Names of idea recipes">
+    <question>Each shipped button recipe of the extension is named by the one skill it invokes, and a project&apos;s or a user&apos;s recipe file adds variants to it under that name. The idea window needs two recipes on each of two skills: for `/discuss-mission-idea-open-question`, an interactive line behind **Discuss** and a headless line carrying typed input behind **Give input**; for `/discuss-in-mission-idea-context`, the line taking a free question and the line holding the priming part for input on a decision to be made during delivery. Under what fixed names do these four recipes ship?</question>
+  </open-question>
 </open-questions>
