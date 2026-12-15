@@ -13,6 +13,11 @@ review-mission-idea	no-op	Idea unchanged — the review found nothing to raise o
 review-mission-idea	stop	Idea not reviewed — the idea was handed over.
 review-mission-idea	stop	Idea review stopped — the missions record could not be read.
 review-mission-idea	stop	Idea review not committed — the commit tool failed.
+discuss-mission-idea-open-question	success	Input recorded.
+discuss-mission-idea-open-question	no-op	Input not committed — the idea's document held no uncommitted change.
+discuss-mission-idea-open-question	stop	Input not recorded — the idea was handed over.
+discuss-mission-idea-open-question	stop	Input not recorded — no open question of the idea matches the title.
+discuss-mission-idea-open-question	stop	Input not committed — the commit tool failed.
 promote-mission-idea-to-delivery	success	Mission defined.
 promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
 promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
