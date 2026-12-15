@@ -132,5 +132,9 @@ The rename reaches beyond the heading: the running text of the skills and the tw
 
 The extension lists exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`). An idea standing anywhere else is not listed, while the idea skills go on accepting any directory holding an `idea.md` through `--idea <path>`.
 
+### Ideas are a group in the Missions tree
+
+The Missions tree gains one collapsible **Ideas** row, built like the **Finished missions** row but expanded by default, its children the idea rows. It stands beneath the live mission rows and above **Finished missions**; the live mission rows stay ungrouped at the top level, and no second view is added.
+
 ## Out of Scope
 
