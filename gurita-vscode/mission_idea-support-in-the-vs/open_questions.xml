@@ -761,6 +761,26 @@
   </open-question>
   <open-question id="Idea window after reload">
     <question>In the VS Code extension a live mission&apos;s window is restored after a reload of the editor, through a panel serializer, and a finished mission&apos;s window is not. Is an idea&apos;s window restored after a reload, or opened again from its row?</question>
+    <alternative id="Restore with its place">
+      Every idea window open before a restart or a window reload comes back in the editor group and tab position it held, through a panel serializer for its own view type. Its page saves the idea&apos;s path and the user&apos;s place in it, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed. One whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live.
+      <advantage>An idea window behaves exactly as a live mission&apos;s window does, so a reload costs the user nothing: the ideas being worked on stay open side by side, each at the question being considered. The pattern to follow already stands in `src/pane.ts` (`registerMissionWindows`, `restoreMissionWindow`) and in `src/webview/page.ts`.</advantage>
+      <drawback>The most to build and keep: a serializer, an activation event, the saved-state check, a place that must fall back sensibly when the question or decision it names is gone, and tests for each. A restored window must also start the session&apos;s read itself, since it can be shown before the side-bar view is.</drawback>
+    </alternative>
+    <alternative id="Restore at the page start">
+      Every idea window open before a restart or a window reload comes back in the editor group and tab position it held, through a panel serializer for its own view type, but its page saves the idea&apos;s path alone. The page is redrawn from a fresh read of the idea as if opened from its row, on its first sub tab and first open question. A window whose saved state cannot be read, or whose idea already has a window open, is closed, and one whose idea is no longer found stays open on a notice saying so.
+      <advantage>The user keeps the set and arrangement of open ideas across a reload, while the saved state is one fixed value that can never name a question or decision that has since gone.</advantage>
+      <drawback>The user&apos;s place in the page is lost at each reload, unlike in a mission window, although most of the cost, the serializer and the restore path, is paid anyway.</drawback>
+    </alternative>
+    <alternative id="Restore open ideas only">
+      An idea window comes back after a restart or a window reload, in the position it held and at the sub tab and open question or decision it showed, only where the first read finds its idea in the tree and not handed over. A restored window whose idea was handed over or is gone is closed, as is one whose saved state cannot be read or whose idea already has a window open.
+      <advantage>It carries over the line the extension draws between a live mission&apos;s window and a finished one&apos;s: what can still be worked on returns as it was left, and a reload clears away windows in which nothing is left to do.</advantage>
+      <drawback>A window that was open can vanish with no word, including for an idea only absent because another branch was checked out at the reload, and closing it must wait for the read to settle, a case the mission windows&apos; restore does not have. Whether closing a handed-over idea&apos;s window is right depends on how the extension shows such an idea at all.</drawback>
+    </alternative>
+    <alternative id="Open again from its row">
+      No serializer is registered for the idea window&apos;s view type, so an idea window open before a restart or a window reload does not come back. The user opens it again with a click on the idea&apos;s row, at the page&apos;s start, as a finished mission&apos;s window is opened again today.
+      <advantage>The least to build, test, and document: no saved path, no activation event, and no restored window to reconcile with an idea that was handed over or removed meanwhile. The page is rebuilt whole from `idea.md`, so what is lost is one click and the place in the page.</advantage>
+      <drawback>The user loses every open idea window and its arrangement at each reload, while mission windows beside them return, so two windows meant to be similar in spirit behave differently, and an idea with a run still of interest has to be found again in the side bar.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Unreadable idea document">
     <question>The VS Code extension is to extract an idea&apos;s open questions and its decisions to be made during delivery from `idea.md`, which the skills and the author write as Markdown, and a mission&apos;s row shows `?` in the place of each fact that could not be read, the cause in its hover text. What do an idea&apos;s row and window show when its `idea.md` does not hold the form the extraction needs, such as no goal section, two open questions under one Short Title, or a decision entry with no identifier?</question>
