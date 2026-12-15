@@ -9,7 +9,7 @@ Hands an idea over as a mission, one way. It creates a new mission directory at 
 
 It asks nothing and checks no prerequisite of the workflow: no probe of git or of `python3` opens the run. Attended or headless, a run acts on the idea as it stands and on the scope as given: it shows no goal and no placement for approval, proposes no placement of its own, and puts none of the idea's open questions to anyone. One idea yields one mission, so an idea already handed over is never promoted a second time. Nothing of the idea but its goal section goes over: no open question of the idea is carried into the mission, whose `open_questions.xml` is created empty, and nothing of the idea's list of decisions to be made during delivery is carried either. The idea's open questions still standing are marked, where they stand, as left unanswered, and named in the closing report.
 
-What an idea is kept in — its directory, its one document `idea.md`, the three sections standing under fixed headings, how an open question of an idea is named, and the handover mark — is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 3 and 6 follow it.
+What an idea is kept in — its directory, its one document `idea.md`, the three sections standing under fixed headings, how an open question of an idea is named, and the handover mark — is stated in `${PLUGIN_ROOT}/shared/idea-document.md`. Steps 3, 6, and 7 follow it.
 
 ## Usage
 
@@ -51,7 +51,7 @@ The mark in the document is the whole test. Search no mission, live or finished,
 
 **The goal.** It is the whole body of the `## Goal` section, from the line after the heading to the next `##` heading or the end of the file, with the blank lines around it left out: take it exactly as written, rewording and shortening nothing and adding nothing, neither the idea's path nor a note on the handover. Where the document holds no `## Goal` section, or the section holds no text, **stop without changing anything** and report the fixed line `Mission not defined — the idea holds no goal.` first, then below it what must be present: a `## Goal` section in the idea's document holding the goal.
 
-**The open questions that stood.** Hold the Short Title of every open question standing in the `## Open questions` section, each `###` heading there, in document order, for step 8's report: none when the document holds no such section or the section holds no question. They are read and nothing more: no question is answered, reworded, weighed, or asked of anyone, and none is written into the mission.
+**The open questions that stood.** Hold the Short Title of every open question standing in the `## Open questions` section, each `###` heading there, in document order, for step 8's report, each as step 7 leaves it: none when the document holds no such section or the section holds no question. They are read and nothing more: no question is answered, reworded, weighed, or asked of anyone, and none is written into the mission.
 
 ### 4. Choose the title
 
@@ -73,11 +73,13 @@ If the call fails — the shell cannot find `python3`, or the tool exits non-zer
 
 ### 6. Mark the idea as handed over
 
-Only now that the mission exists, write the handover mark into `<IDEA_DIR>/idea.md`, in exactly the form and at exactly the place `${PLUGIN_ROOT}/shared/idea-document.md` states for it, with `<MISSION_DIR>` as step 5 holds it. The mark is this run's only edit of the document and the idea's last: change, reword, reorder, and remove no open question under it, and touch no other section and no other file of the idea's directory.
+Only now that the mission exists, write the handover mark into `<IDEA_DIR>/idea.md`, in exactly the form and at exactly the place `${PLUGIN_ROOT}/shared/idea-document.md` states for it, with `<MISSION_DIR>` as step 5 holds it. Beside what step 7 puts right in the form, the mark is this run's only edit of the document, and no skill edits the idea after this run: answer, reword, reorder, and remove no open question under it, and touch no other section and no other file of the idea's directory.
 
-### 7. Commit the mission and the marked idea
+### 7. Reread the form, and commit the mission and the marked idea
 
-Read and follow the shared commit procedure at `${PLUGIN_ROOT}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
+First take, on `<IDEA_DIR>/idea.md`, the step `${PLUGIN_ROOT}/shared/idea-document.md` states under "Rereading the form before the commit": read its open questions and decision entries again and put right whatever departs from the form. The goal is no part of it and stays as step 3 took it.
+
+Then read and follow the shared commit procedure at `${PLUGIN_ROOT}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
 
 - **PATHS** — the mission path, the tool's second line, exactly as printed (the directory holds exactly the three files the tool just created), and `<IDEA_DIR>/idea.md`, the document step 6 marked.
 - **SUBJECT** — the tool's first line, exactly as printed.

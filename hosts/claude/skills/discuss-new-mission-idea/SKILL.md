@@ -131,16 +131,18 @@ The idea's directory is `ideas/<slug>/`, directly under the folder `ideas/` at t
 
 Write no `## Open questions` section and no open question anywhere in the document, however much is left unsaid. The document reads as the idea is now: it holds no record of the conversation, no answers as they were typed, no dates, and no list of what was asked or is still to ask.
 
-### 4. Commit the idea
+### 4. Reread the form, and commit the idea
 
-Read and follow the shared commit procedure at `${CLAUDE_PLUGIN_ROOT}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
+First take, on `ideas/<slug>/idea.md`, the step `${CLAUDE_PLUGIN_ROOT}/shared/idea-document.md` states under "Rereading the form before the commit": read its open questions and decision entries again and put right whatever departs from the form.
+
+Then read and follow the shared commit procedure at `${CLAUDE_PLUGIN_ROOT}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
 
 - **PATHS** — `ideas/<slug>/idea.md`, the one file this skill writes, and no other.
 - **SUBJECT** — `Idea-opening: <IDEA_DIR>`, the idea's path as step 3 fixed it, trailing slash included.
 
 The commit tool runs the dirty-own-path guard, the path-scoped staging, and the commit. If it prints an `Error:` line, stop: print the fixed line `Idea not committed — the commit tool failed.` first, then below it that line verbatim and the path of the document left uncommitted.
 
-Steps 6 and 7 commit a later edit of the document by this same step, under the same subject.
+Steps 6 and 7 reread and commit a later edit of the document by this same step, under the same subject.
 
 ### 5. Report, and open the conversation
 
@@ -183,7 +185,7 @@ Ask questions one at a time when the user seems overwhelmed; batch them when con
 
 Take each reply by `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md`. A decision the author brings is challenged briefly, once, and kept where the author doubles down, with the reason given. What an answer leaves unsaid is put to the test and never read in: an input is asked, a decision goes into the list, and no guess is written. An input the author releases, with a criterion or without one, is an answer.
 
-When the conversation closes, write what it settled into `ideas/<slug>/idea.md` by step 3's rules: each input where it bears, in every section it bears on, the goal brought in line with what it now rests on and still naming the document's path, and still no open question. Then commit the document by step 4. Ask for no approval of what is written: an idea binds no work, and the author reads it in its document. Where the conversation settled nothing the document does not already hold, edit and commit nothing.
+When the conversation closes, write what it settled into `ideas/<slug>/idea.md` by step 3's rules: each input where it bears, in every section it bears on, the goal brought in line with what it now rests on and still naming the document's path, and still no open question. Then reread its form and commit it by step 4. Ask for no approval of what is written: an idea binds no work, and the author reads it in its document. Where the conversation settled nothing the document does not already hold, edit and commit nothing.
 
 ### 7. Propose the placement, ask for approval, and promote the idea
 
@@ -200,6 +202,6 @@ Right after the two, ask one question for approval of the pair, the goal and the
 
 - **Approval** — invoke `/promote-mission-idea-to-delivery --idea <IDEA_DIR> --at <scope>`, `<IDEA_DIR>` the idea's path as step 3 fixed it and `<scope>` the approved placement. Invoke it yourself through the `Skill` tool, with `skill` set to its name under this plugin's namespace, `gurita:<skill>` for `/<skill>`, and `args` holding the arguments exactly as written after the skill's name, then follow the skill's text the result brings, in this same session. The promotion takes the idea and the placement as given. Ask nothing about what comes after it: its own report ends the conversation.
 - **Decline** — invoke nothing and change nothing: the idea stands as committed. End the run on step 5's report, the status line and the `Opened at` line, alone in the closing message.
-- **A change** — a change to the placement is applied to the proposal alone. A change to the goal, or to anything else the idea holds, is written into `ideas/<slug>/idea.md`, in the goal section and every section it bears on, by step 3's rules and with no open question added, and committed by step 4. Then show both again, re-deriving the placement whenever the goal moved, and ask the same question again.
+- **A change** — a change to the placement is applied to the proposal alone. A change to the goal, or to anything else the idea holds, is written into `ideas/<slug>/idea.md`, in the goal section and every section it bears on, by step 3's rules and with no open question added, then reread and committed by step 4. Then show both again, re-deriving the placement whenever the goal moved, and ask the same question again.
 
 A headless run that came here from step 5 with nothing to ask ends once the two proposals are printed: no question is asked, and nothing is invoked.

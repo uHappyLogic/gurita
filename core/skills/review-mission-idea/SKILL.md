@@ -107,7 +107,7 @@ The document may have changed since its open questions were raised, by an input 
 - **Two questions asking for the same thing are one.** Keep the clearer one and remove the other.
 - **When in doubt, leave it.** A question that only looks answered stays as it is.
 
-You never give an input for the author here, and you change the Short Title, the text, and the samples of no question that stays.
+You never give an input for the author here, and you change the Short Title, the text, and the samples of no question that stays, beyond what step 9 puts right in its form.
 
 ### 5. Forecast the decisions
 
@@ -143,7 +143,7 @@ The kinds are a lens for the pass, never a form shown to the author and never a 
 
 ### 8. Write the pass into the idea
 
-Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin touches an idea, and no other file is created, copied, or changed, in the idea's directory or outside it. The pass writes two things and nothing else.
+Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin touches an idea, and no other file is created, copied, or changed, in the idea's directory or outside it. This step writes two things and nothing else.
 
 **The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule of `{{PLUGIN_ROOT}}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry already standing keeps its identifier however its words are widened, and a new one's keeps to the rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states for it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
 
@@ -168,16 +168,18 @@ Samples:
 - **The samples** are found before the question is written, by the rules of `{{PLUGIN_ROOT}}/shared/idea-inputs.md`: found in the project, found by research outside it, or made on the spot, the nearest thing that already exists first, and typed text only, a thing that is itself text shown as that text. Find them yourself, and never write a question that asks the author to supply one. They sample and do not cover: mark none as recommended, and pick none. Where you find none and can make none, write the question plain, with no `Samples:` line, and call nothing a sample.
 - **The lines of the form** are the form's alone. `Samples:` stands on a line of its own, and nothing but the samples' `- ` bullets follows it to the question's end. No line of the question's text opens at the first column with `## `, `### `, or `Samples:`, and a sample of several lines, or one holding such a line, has every line after its bullet's own indented by two spaces.
 
-Beyond the removals of step 4, change no question already standing, and reword, reorder, and remove nothing else in the document: the `# ` heading holding the title, the goal, and every other section stay as they are. The document reads as the idea is now, so it holds no note of what this pass raised, listed, or removed.
+Beyond the removals of step 4 and what step 9 puts right in the form, change no question already standing, and reword, reorder, and remove nothing else in the document: the `# ` heading holding the title, the goal, and every other section stay as they are. The document reads as the idea is now, so it holds no note of what this pass raised, listed, or removed.
 
-### 9. Commit the idea
+### 9. Reread the form, and commit the idea
 
-Read and follow the shared commit procedure at `{{PLUGIN_ROOT}}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
+First take, on `<IDEA_DIR>/idea.md`, the step `{{PLUGIN_ROOT}}/shared/idea-document.md` states under "Rereading the form before the commit", on every pass, one that wrote nothing included: read the open questions and the decision entries again and put right whatever departs from the form.
+
+Then read and follow the shared commit procedure at `{{PLUGIN_ROOT}}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
 
 - **PATHS** — `<IDEA_DIR>/idea.md`, the one file this skill writes, and no other.
 - **SUBJECT** — `Idea-review: <IDEA_DIR>`, the idea's path exactly as resolved, trailing slash included.
 
-The commit tool runs the dirty-own-path guard, the path-scoped staging, and the commit. Its guard covers this skill's no-op case: a pass that raised, listed, and removed nothing leaves the document unchanged, so the tool prints `Nothing committed — none of the paths changed.` and nothing is staged or committed. If it prints an `Error:` line, stop: print the fixed line `Idea review not committed — the commit tool failed.` first, then below it that line verbatim and the path of the document left uncommitted.
+The commit tool runs the dirty-own-path guard, the path-scoped staging, and the commit. Its guard covers this skill's no-op case: a pass that raised, listed, removed, and put right nothing leaves the document unchanged, so the tool prints `Nothing committed — none of the paths changed.` and nothing is staged or committed. If it prints an `Error:` line, stop: print the fixed line `Idea review not committed — the commit tool failed.` first, then below it that line verbatim and the path of the document left uncommitted.
 
 ### 10. Report what is still open
 

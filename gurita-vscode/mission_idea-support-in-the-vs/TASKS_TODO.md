@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Reread The Idea Form Before Committing
-
-Add one fixed step to the shared idea text that each idea skill follows after its edit of `idea.md` and before its commit: read the two parts, the open questions and the decision entries, again, hold them against a short list of the form's rules, and put right whatever departs, the author's hand edits included. No tool is added and the check is the agent's own reading; it is what keeps the form the extension extracts from. Verified by the step standing once in the shared text and being followed ahead of the commit in every idea skill of the rendered trees, with the drift gate and both pytest runs passing.
-
----
-
 ## Create A Missing Scope In The Definition Tool
 
 Change `core/tools/define_mission.py` so that a scope directory that does not exist yet is created, with any missing parents, as part of defining the mission, the mission's three files being its first content, instead of being refused; `--at` stays required and the empty, absolute, and climbing refusals stay. The promotion is to take the directory the work will live in as the scope whether or not it exists, falling back to no ancestor. Verified by the tool's tests defining a mission in a missing nested scope under both pytest runs, with its `--help`, its docstring, and its rule in `core/tools/README.md` saying the same and the host trees rebuilt.

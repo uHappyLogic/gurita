@@ -127,15 +127,17 @@ An input given can settle, shift, or empty another question, so in the same run 
 - **Modified.** The answer changes what the question asks or what rests on it, and something is still asked. Bring the question's own text in line, in the form it was written in: one sentence that stands on its own, what rests on it, and that one typed sentence answers it, no line of it opening at the first column with `## `, `### `, or `Samples:`. Its Short Title and its samples stay as they are, and no sample is added.
 - **Removed.** Nothing rests on the question any longer, since the answer took away what it was asked for, or it now asks for the same thing as another question standing. The question leaves the section.
 - **Moved to the decisions to be made during delivery.** The test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md`, put again with the answer in hand, now classifies the question as a decision: a pick can be reasoned from the project and from what the idea now says. It leaves the section for the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule that file states: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry already standing keeps its identifier however its words are widened, and a new one's keeps to the rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states for it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
-- **When in doubt, leave it.** A question the answer only seems to touch stays exactly as it is.
+- **When in doubt, leave it.** A question the answer only seems to touch stays as it is, beyond what step 9 puts right in its form.
 
 **Write no new open question**, here or in step 7, whatever the answer opens: what the idea now lacks is found by its next review pass, and nothing in the document or the report says so.
 
 Hold, for each question this run changed, the named one included, its Short Title, which of the four outcomes it met, and why, for step 10's report.
 
-### 9. Commit the idea
+### 9. Reread the form, and commit the idea
 
-Read and follow the shared commit procedure at `{{PLUGIN_ROOT}}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
+First take, on `<IDEA_DIR>/idea.md`, the step `{{PLUGIN_ROOT}}/shared/idea-document.md` states under "Rereading the form before the commit": read its open questions and decision entries again and put right whatever departs from the form. A question put right there in its form alone is none of the questions step 10 reports.
+
+Then read and follow the shared commit procedure at `{{PLUGIN_ROOT}}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these two inputs and no body:
 
 - **PATHS** — `<IDEA_DIR>/idea.md`, the one file this skill writes, and no other.
 - **SUBJECT** — `Idea-input: <IDEA_DIR>`, the idea's path exactly as resolved, trailing slash included.

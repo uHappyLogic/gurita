@@ -3,8 +3,8 @@
 This is the single source of truth for what an idea is kept in: its directory, its one
 document `idea.md`, the title that opens it, the three parts of it that stand under fixed
 headings, what an open question of an idea is, how it is named, and the exact form it is
-written in, what an entry of its list of decisions is and how it is identified, and the mark a
-handed-over idea carries.
+written in, what an entry of its list of decisions is and how it is identified, the mark a
+handed-over idea carries, and the step that rereads the form before `idea.md` is committed.
 Every skill that reads or writes an idea follows it. Which skill writes which part, and when,
 is stated in each skill's own text.
 
@@ -152,8 +152,55 @@ Handed over as `<MISSION_DIR>`. Every open question under this line stood open t
 ```
 
 Where `idea.md` holds no open questions section, the mark is written with the heading above
-it, as a new section at the end of the document. No question under the mark is changed.
+it, as a new section at the end of the document. The mark answers and changes no question under
+it.
 
 An idea was handed over exactly when the first non-blank line under its `## Open questions`
 heading opens with `Handed over as`. A document with no such section, or with anything else
 at its head, was not.
+
+## Rereading the form before the commit
+
+Every skill that edits `idea.md` takes this step each time it is about to commit the document,
+after its last edit and before the commit. No tool checks the form: the check is your own
+reading.
+
+Read the two parts a reader takes apart, the `## Open questions` section and the
+`## Decisions to be made during delivery` section, again from the file as it now stands, not
+from memory of the edit. Hold each against this list:
+
+- **The sections.** Each of the two headings stands at most once, written exactly as shown
+  above.
+- **The open questions section** holds the handover mark, where one stands, as its first line,
+  then questions, and nothing else.
+- **Each question** has a `### ` heading holding its Short Title alone, then a text, then,
+  where it has samples, one line holding `Samples:` alone with at least one `- ` bullet beneath
+  it and nothing but bullets to the question's end.
+- **The reserved lines.** No line of a text or a sample opens at the first column with `## `,
+  `### `, or `Samples:`, and every further line of a sample is indented by two spaces.
+- **The decisions section** holds its line, then the list, with no heading inside it.
+- **Each entry** is one `- ` bullet opening with its identifier in bold type, then naming the
+  kind of decision.
+- **The names.** Every Short Title is unique among the questions and every identifier among the
+  entries, case ignored, and each keeps to the character rules.
+
+Put right whatever departs, in the same file and before the commit, whoever wrote it: what an
+author's hand edit left out of form is put right as this run's own writing is, also where the
+skill otherwise leaves that part as it stands. A part the document does not hold is no
+departure and is not added.
+
+**Only the form changes.** Keep the words, and lose nothing the document says:
+
+- A text or a line standing out of place moves to where the form has a place for it. A line of a
+  sample goes under its bullet, a line of a question's text above `Samples:`, and a statement
+  that is part of no question or entry into the free prose.
+- A question or an entry written in another shape is given its own shape. One without a name is
+  given one drawn from its own words, and a question with no text is given one sentence asking
+  for what its title names. This adds no open question: it was standing already.
+- A name that breaks the character rules is changed as little as they need. Where two share a
+  name, the one standing first keeps it and the other is given one that tells it apart. Every
+  other name stays as it is.
+
+Nothing is answered, decided, merged, or removed here, and the handover mark is neither written
+nor reworded. What was put right goes into the run's own commit, and neither the document nor the
+report says anything of it.
