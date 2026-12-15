@@ -73,6 +73,8 @@ test('any other refusal is told once until a keeping meets it no more, and every
   assert.deepStrictEqual(teller.take([alpha, beta], true), [alpha, beta], 'a setup tells every one again');
   assert.deepStrictEqual(teller.take([beta]), []);
   assert.deepStrictEqual(teller.take([alpha, beta]), [alpha], 'one the keeping before did not meet is told when met again');
+  const spark = { idea: 'ideas/spark/', text: alpha.text };
+  assert.deepStrictEqual(teller.take([alpha, beta, spark, spark]), [spark], "an idea's is told once alike");
 });
 
 test('the watch collects what the request layer meets, its repair view included, until drained', async () => {

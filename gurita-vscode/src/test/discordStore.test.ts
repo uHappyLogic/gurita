@@ -17,12 +17,14 @@ import {
   forgetInboxMessage,
   forgetStanding,
   holdsEarlierLayout,
+  ideaPost,
   isResting,
   maySend,
   missionPost,
   readBridgeState,
   rememberIds,
   rememberFinishedMissionPost,
+  rememberIdeaPost,
   rememberInboxMessage,
   rememberMissionPost,
   removeToken,
@@ -288,6 +290,37 @@ test("each mission's post is kept by its path, replaced whole, and forgotten one
   context.assertPresentKeysUntouched();
 });
 
+test("each idea's post is kept by its path beside the missions', its state one of an idea's document, and forgotten one by one or with every other id", async () => {
+  const context = new StubContext();
+  const spark = { id: ALPHA_CHANNEL, forum: IDEAS, name: 'Spark', state: 'open-questions' as const, content: '**Open questions** standing.', goal: 'A goal.' };
+  const other = { id: BETA_CHANNEL, forum: IDEAS, name: 'Other' };
+  const mission = { id: OTHER_SERVER, forum: FINISHED, name: 'Alpha' };
+  await rememberMissionPost(context.workspaceState, 'mission_alpha/', mission);
+  await rememberIdeaPost(context.workspaceState, 'ideas/spark/', spark);
+  await rememberIdeaPost(context.workspaceState, '__proto__', other);
+  assert.deepStrictEqual(ideaPost(storedBridgeState(context.workspaceState), 'ideas/spark/'), spark);
+  assert.deepStrictEqual(ideaPost(storedBridgeState(context.workspaceState), '__proto__'), other, 'any path is kept as an own property');
+  assert.strictEqual(ideaPost(storedBridgeState(context.workspaceState), 'toString'), undefined);
+  assert.strictEqual(ideaPost(storedBridgeState(context.workspaceState), 'mission_alpha/'), undefined);
+
+  const before = context.bridge;
+  assert.throws(() => rememberIdeaPost(context.workspaceState, '', spark), DiscordStoreError);
+  assert.throws(() => rememberIdeaPost(context.workspaceState, 'ideas/spark/', { ...spark, forum: 'ideas' }), DiscordStoreError);
+  assert.deepStrictEqual(context.bridge, before);
+  assert.deepStrictEqual(
+    readBridgeState({ ideaPosts: { 'ideas/spark/': { ...spark, state: 'idle', content: 7 }, 'ideas/other/': { ...other, id: 'x' }, '': other } }).ideaPosts,
+    { 'ideas/spark/': { id: ALPHA_CHANNEL, forum: IDEAS, name: 'Spark', goal: 'A goal.' } },
+    "a stored field not in form, a mission's state among them, is passed over, and a post without its ids whole",
+  );
+
+  await rememberIdeaPost(context.workspaceState, '__proto__', undefined);
+  assert.deepStrictEqual(Object.keys(storedBridgeState(context.workspaceState).ideaPosts ?? {}), ['ideas/spark/']);
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).missionPosts, { 'mission_alpha/': mission });
+  await forgetIds(context.workspaceState);
+  assert.deepStrictEqual(context.bridge, { actingUsers: [] });
+  context.assertPresentKeysUntouched();
+});
+
 test('the needs-you messages are kept by id in the order they were posted, replaced in place, and forgotten one by one or with every other id', async () => {
   const context = new StubContext();
   const picks = { id: ALPHA_CHANNEL, channel: FINISHED, mission: 'mission_alpha/', wait: 'picks', content: 'Three picks.' };
@@ -347,6 +380,7 @@ test('what stands in one channel is forgotten with it, and all that stands in th
   const message = { id: '72', channel: BETA_CHANNEL, mission: 'mission_alpha/', wait: 'picks' };
   const finished = { id: '73', forum: FINISHED, mission: 'mission_beta/', for: '74' };
   await rememberMissionPost(context.workspaceState, 'mission_alpha/', post);
+  await rememberIdeaPost(context.workspaceState, 'ideas/spark/', { id: '75', forum: IDEAS, name: 'Spark' });
   await rememberInboxMessage(context.workspaceState, message);
   await rememberFinishedMissionPost(context.workspaceState, finished);
   const all = storedBridgeState(context.workspaceState);
@@ -354,8 +388,8 @@ test('what stands in one channel is forgotten with it, and all that stands in th
   await forgetStanding(context.workspaceState, OTHER_SERVER);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState), all, 'a channel the bridge does not remember takes nothing with it');
   await forgetStanding(context.workspaceState, IDEAS);
-  const { developmentIdeasChannelId: _, ideaTags: __, ...without } = all;
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), without, "the ideas' forum goes with its tags alone");
+  const { developmentIdeasChannelId: _, ideaTags: __, ideaPosts: ___, ...without } = all;
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), without, "the ideas' forum goes with its tags and posts alone");
   await forgetStanding(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState), { ...set, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, inboxMessages: [message], finishedMissionPosts: [finished] });
   await forgetStanding(context.workspaceState, BETA_CHANNEL);

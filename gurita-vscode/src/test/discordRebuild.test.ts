@@ -3,6 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SerialKeeper } from '../discordKeeping';
+import type { IdeaRefusal } from '../discordIdeaPosts';
 import { type LayoutMission, keepLayout } from '../discordLayout';
 import type { PostRefusal } from '../discordPosts';
 import { REBUILD_STEPS, REBUILD_STEP_NAMES, type RebuildInput, type RebuildOutcome, planRebuild, rebuildDiscord, rebuildQuestion } from '../discordRebuild';
@@ -10,6 +11,8 @@ import { DiscordRest } from '../discordRest';
 import { SEND_MESSAGES } from '../discordStanding';
 import { BRIDGE_KEY, LAYOUT_NUMBER, disconnect, isResting, isSetUp, maySend, rememberFinishedMissionPost, rememberIds, setServerId, storedBridgeState } from '../discordStore';
 import { type MissionDocuments, documentFacts } from '../documents';
+import { parseIdeaDocument } from '../ideaDocument';
+import type { Idea } from '../ideas';
 import { BOT_ID, FakeServer, SERVER_ID, type Sent } from './fakeServer';
 
 // The rebuild against one scripted server: what it lists, what it removes whatever the bridge
@@ -19,6 +22,13 @@ import { BOT_ID, FakeServer, SERVER_ID, type Sent } from './fakeServer';
 const TOKEN = 'bot-token';
 const ALPHA = { path: 'pkg/mission_alpha/', title: 'Alpha' };
 const BETA = { path: 'mission_beta/', title: 'Beta' };
+/** An idea handed over before the rebuild. */
+const SPARK: Idea = {
+  path: 'ideas/spark/',
+  title: 'Spark',
+  document: parseIdeaDocument('# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as `mission_beta/`.\n'),
+  state: { state: 'handed-over' },
+};
 const OVERWRITES = [{ id: SERVER_ID, type: 0, allow: '0', deny: '1024' }, { id: BOT_ID, type: 1, allow: '1024', deny: '0' }];
 const FORBIDDEN = { status: 403, body: { message: 'Missing Permissions', code: 50013 } };
 
@@ -44,7 +54,7 @@ interface Project {
   /** What every keeping waits for once its inbox is kept, resolved unless a test holds it. */
   gate: Promise<void>;
   /** One keeping of `missions` through the project's one keeper. */
-  keep: (atSetup?: boolean) => Promise<PostRefusal[]>;
+  keep: (atSetup?: boolean) => Promise<(PostRefusal | IdeaRefusal)[]>;
   rebuild: (values?: { token?: undefined; connection?: 'up' | 'refused' | 'timeout' }) => Promise<{ outcome: RebuildOutcome; connects: number }>;
 }
 
@@ -92,6 +102,7 @@ async function project(): Promise<Project> {
       missions: made.missions,
       done: () => made.gate.then(() => '3 of 5'),
       whole: (mission) => Promise.resolve({ path: `${mission}requirements.md` }),
+      ideas: { ideas: [SPARK], whole: (idea) => Promise.resolve({ path: `${idea}idea.md` }) },
       finishes: {
         read: (gone) => {
           made.asked.push([...gone]);
@@ -134,18 +145,18 @@ test("the plan names the category and every channel a rebuild removes, with the 
   server.take();
   assert.deepStrictEqual(await planRebuild({ rest: each.rest, workspaceState }), {
     ok: true,
-    value: { categoryName: 'Gurita', channels: ['active-missions', 'needs-you', 'finished-missions', 'development-ideas', 'pkg-mission-alpha'], missionPosts: 2, finishedPosts: 1 },
+    value: { categoryName: 'Gurita', channels: ['active-missions', 'needs-you', 'finished-missions', 'development-ideas', 'pkg-mission-alpha'], missionPosts: 2, ideaPosts: 1, finishedPosts: 1 },
   });
   assert.deepStrictEqual(writes(server.sent), []);
   assert.deepStrictEqual(storedBridgeState(workspaceState), before);
 });
 
 test('the question names the category, every channel, and the posts going with them, and says where none stands', () => {
-  const question = rebuildQuestion({ categoryName: 'Gurita', channels: ['active-missions', 'general'], missionPosts: 2, finishedPosts: 1 });
+  const question = rebuildQuestion({ categoryName: 'Gurita', channels: ['active-missions', 'general'], missionPosts: 2, ideaPosts: 3, finishedPosts: 1 });
   assert.match(question.message, /Gurita/);
-  assert.match(question.detail, /: active-missions, general\.\n\n2 mission posts and 1 finished post go with them/);
+  assert.match(question.detail, /: active-missions, general\.\n\n2 mission posts, 3 idea posts, and 1 finished post go with them/);
   assert.match(question.detail, /Discord cannot undo the removal\./);
-  const empty = rebuildQuestion({ categoryName: 'Gurita', channels: [], missionPosts: 0, finishedPosts: 0 });
+  const empty = rebuildQuestion({ categoryName: 'Gurita', channels: [], missionPosts: 0, ideaPosts: 0, finishedPosts: 0 });
   assert.match(empty.detail, /^No channel stands in the category to remove\.\n\nDiscord cannot undo the removal\./);
 });
 
@@ -236,7 +247,7 @@ test("a rebuild stops at a setup's check that fails, the step named with its cau
   }
 });
 
-test('a rebuild removes every channel of the category whoever made it and a remembered one moved out, keeps the category untouched, and makes the new layout from the live missions alone, each channel anew', async () => {
+test('a rebuild removes every channel of the category whoever made it and a remembered one moved out, keeps the category untouched, and makes the new layout from the live missions and the ideas alone, each channel anew', async () => {
   const each = await project();
   const { server, workspaceState } = each;
   await each.keep();
@@ -278,7 +289,7 @@ test('a rebuild removes every channel of the category whoever made it and a reme
     ['development-ideas', 15, [{ ...OVERWRITES[0], deny: closed }, { ...OVERWRITES[1], allow: closed }]],
   ]);
   const order = writes(server.sent).map(({ method, route }) => (method === 'DELETE' ? 'remove' : route.endsWith('/threads') ? 'post' : 'create'));
-  assert.deepStrictEqual(order, [...Array(8).fill('remove'), ...Array(4).fill('create'), 'post'], 'removed, made, and then the missions kept');
+  assert.deepStrictEqual(order, [...Array(8).fill('remove'), ...Array(4).fill('create'), 'post', 'post'], 'removed, made, and then the missions and the ideas kept');
 
   const now = storedBridgeState(workspaceState);
   const standing = [...server.channels.values()].filter((channel) => channel.parent_id === category.id).map((channel) => channel.id);
@@ -286,8 +297,11 @@ test('a rebuild removes every channel of the category whoever made it and a reme
   assert.strictEqual(now.categoryId, category.id);
   assert.deepStrictEqual(Object.values(now.stateTags ?? {}), server.channels.get(standing[0]).available_tags.map((tag: { id: string }) => tag.id));
   assert.deepStrictEqual(Object.values(now.ideaTags ?? {}), server.channels.get(standing[3]).available_tags.map((tag: { id: string }) => tag.id));
-  assert.deepStrictEqual([...server.posts.values()].map((post) => [post.forum, post.name]), [[standing[0], 'Alpha']], 'no mission finished before is posted');
+  assert.deepStrictEqual([...server.posts.values()].map((post) => [post.forum, post.name]), [[standing[0], 'Alpha'], [standing[3], 'Spark']], 'no mission finished before is posted');
   assert.deepStrictEqual(Object.keys(now.missionPosts ?? {}), [ALPHA.path]);
+  assert.deepStrictEqual(Object.keys(now.ideaPosts ?? {}), [SPARK.path]);
+  const [spark] = server.postsIn('development-ideas');
+  assert.deepStrictEqual([spark.tags, spark.message.content], [[now.ideaTags?.['handed-over']], '**Handed over** as the mission mission\\_beta/\nOpen questions: 0'], 'an idea handed over before is posted as marked');
   assert.deepStrictEqual([now.finishedMissionPosts, now.inboxMessages], [undefined, undefined]);
   assert.deepStrictEqual(each.asked, [], 'the finished missions are not even read');
   server.assertNoOldLayout();
@@ -300,7 +314,7 @@ test('what the bridge held for a channel already deleted by hand is forgotten to
   each.missions = [live(ALPHA)];
   each.server.take();
   assert.strictEqual((await each.rebuild()).outcome.ok, true);
-  assert.deepStrictEqual([...each.server.posts.values()].map((post) => post.name), ['Alpha'], 'Beta, gone since, gets no post');
+  assert.deepStrictEqual([...each.server.posts.values()].map((post) => post.name), ['Alpha', 'Spark'], 'Beta, gone since, gets no post');
   assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
 });
 

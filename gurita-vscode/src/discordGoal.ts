@@ -1,6 +1,9 @@
 // The embed of a mission's status message, the first message of its post in `active-missions`, and
 // where the mission's whole goal is read, importing nothing from `vscode`. Nothing here is sent to
-// Discord: the embed is composed for the post's keeper, and the one thing read is git, locally.
+// Discord: the embed is composed for the post's keeper, and the one thing read is git, locally. An
+// idea's goal stands in its post in `development-ideas` the same way, its `idea.md` in the place of
+// `requirements.md` (`readWholeFile`) and its colour the one of its document's state
+// (`IDEA_STATE_COLOURS`).
 //
 // - **The goal** (`cutGoal`) is the `## Goal` body of the mission's `requirements.md`, its own
 //   Markdown kept. A goal of up to `GOAL_CAP` characters stands whole; a longer one is cut at the
@@ -25,7 +28,7 @@
 
 import { execFile } from 'node:child_process';
 import { escapeMarkdown } from './discordMarkdown';
-import type { MissionState } from './discordStore';
+import type { IdeaDocumentState, MissionState } from './discordStore';
 
 /** The most characters of a mission's goal its status message holds. */
 export const GOAL_CAP = 1100;
@@ -43,13 +46,20 @@ export const STATE_COLOURS: Record<MissionState, number> = {
   absent: 0x99aab5,
 };
 
+/** The colour of the embed's bar for each state an idea's document shows. */
+export const IDEA_STATE_COLOURS: Record<IdeaDocumentState, number> = {
+  'open-questions': 0x5865f2,
+  'no-open-question': 0x57f287,
+  'handed-over': 0x99aab5,
+};
+
 /** A repository on GitHub, by its owner and its name. */
 export interface GitHubRepository {
   owner: string;
   repo: string;
 }
 
-/** Where a mission's whole goal is read: its `requirements.md` by its repo-relative path and, where the file is pushed to GitHub, the link to it there. */
+/** Where the whole goal of a mission or an idea is read: its `requirements.md` or `idea.md` by its repo-relative path and, where the file is pushed to GitHub, the link to it there. */
 export interface WholeGoal {
   path: string;
   url?: string;
@@ -137,9 +147,9 @@ export function goalDescription(goal: string, whole: WholeGoal): string {
   return `${body === '' ? EMPTY_GOAL : body}\n\n${wholeGoalLine(whole)}`;
 }
 
-/** The embed holding `description`, as `goalDescription` gives it, coloured by the state `state`. */
-export function describedEmbed(description: string, state: MissionState): Record<string, unknown> {
-  return { description, color: STATE_COLOURS[state] };
+/** The embed holding `description`, as `goalDescription` gives it, its bar in the colour `colour`. */
+export function describedEmbed(description: string, colour: number): Record<string, unknown> {
+  return { description, color: colour };
 }
 
 /**
@@ -147,7 +157,7 @@ export function describedEmbed(description: string, state: MissionState): Record
  * cap, with the line saying where the whole of it is read beneath it, coloured by the state.
  */
 export function goalEmbed(goal: string, state: MissionState, whole: WholeGoal): Record<string, unknown> {
-  return describedEmbed(goalDescription(goal, whole), state);
+  return describedEmbed(goalDescription(goal, whole), STATE_COLOURS[state]);
 }
 
 /** Runs `git` with `args` from `root`, giving its standard output, or undefined when it failed or could not be started. */
@@ -165,8 +175,12 @@ function runGit(git: string, root: string, args: string[]): Promise<string | und
  * of the remote named `origin` and the branch checked out, where the file stands in that branch's
  * remote-tracking branch, and the file's path alone otherwise. Read locally, with nothing fetched.
  */
-export async function readWholeGoal(root: string, mission: string, git = 'git'): Promise<WholeGoal> {
-  const path = requirementsPath(mission);
+export function readWholeGoal(root: string, mission: string, git = 'git'): Promise<WholeGoal> {
+  return readWholeFile(root, requirementsPath(mission), git);
+}
+
+/** Where the file at the repo-relative path `path`, the one holding a whole goal, is read, as `readWholeGoal` states it for a mission's. */
+export async function readWholeFile(root: string, path: string, git = 'git'): Promise<WholeGoal> {
   const remote = await runGit(git, root, ['remote', 'get-url', 'origin']);
   const repository = remote === undefined ? undefined : parseGitHubRemote(remote);
   if (repository === undefined) {

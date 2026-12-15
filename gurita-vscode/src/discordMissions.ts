@@ -1,7 +1,8 @@
 // Where the Discord bridge meets the extension. While this project is connected to Discord, what
-// stands there for its missions is kept (`keepLayout` in `discordLayout.ts`): a message in
-// `needs-you` per open wait, a post in `active-missions` per live mission, and a post in
-// `finished-missions` per mission finished since its post was made. A project not connected, its
+// stands there for its missions and ideas is kept (`keepLayout` in `discordLayout.ts`): a message in
+// `needs-you` per open wait, a post in `active-missions` per live mission, a post in
+// `finished-missions` per mission finished since its post was made, and a post in
+// `development-ideas` per idea. A project not connected, its
 // token, its server, or its category's id missing, a Disconnect marking it, or an earlier layout
 // standing in its category, sends nothing, and neither does a read still pending or failed. The last,
 // a project at rest until its rebuild, is told in one notification as the window activates
@@ -39,7 +40,7 @@
 // Discord section, where the check and **Set up Discord** stand (`openSettings` in
 // `settingsWindow.ts`): once, until a keeping that lands a request meets none of it, and again at every
 // setup. A refusal sorted into a fault is told by it alone. Each other refusal is shown in an error
-// notification naming the mission and Discord's refusal, a setup telling every one and any other
+// notification naming the mission or the idea and Discord's refusal, a setup telling every one and any other
 // keeping only those the keeping before it did not meet (`RefusalTeller`). The mission page's notices
 // stay those of what would stop a run: no fault is drawn on it.
 //
@@ -56,7 +57,8 @@ import * as vscode from 'vscode';
 import { bridgeClient, onBridgeDispatch } from './discordBridge';
 import { type Fault, FaultTeller, FaultWatch, OPEN_DISCORD_SETTINGS, RefusalTeller, faultMessage, faultsOf } from './discordFaults';
 import type { FinishedRecord } from './discordFinishedPosts';
-import { readWholeGoal, requirementsPath } from './discordGoal';
+import { readWholeFile, readWholeGoal, requirementsPath } from './discordGoal';
+import type { IdeaRefusal } from './discordIdeaPosts';
 import { endSessionButtons } from './discordInbox';
 import { type DrawnButton, INTERACTION_CREATE, answerInteraction } from './discordInteractions';
 import { SerialKeeper } from './discordKeeping';
@@ -67,6 +69,7 @@ import { MissionRuns, readDoneText } from './discordRunFacts';
 import { restFor } from './discordSettings';
 import { connected, maySend, storedBridgeState, storedToken } from './discordStore';
 import { readFinishedMissions, readFinishedSummary } from './finishedMissions';
+import { IDEA_NAME } from './ideaDocument';
 import { onRunningPosted, onSessionRead, sessionRead, sessionRoot } from './pane';
 import { type RunReporting, endableSessions, requestEndSession, runningMissions, stoppedMissions } from './runs';
 import { DISCORD_SECTION, openSettings } from './settingsWindow';
@@ -130,19 +133,24 @@ export function missionRefusedMessage(mission: string, text: string): string {
   return `Gurita could not keep what stands in Discord for the mission ${mission}. ${text}`;
 }
 
+/** The notification telling that the post of the idea at `idea` could not be kept, with Discord's refusal. */
+export function ideaRefusedMessage(idea: string, text: string): string {
+  return `Gurita could not keep what stands in Discord for the idea ${idea}. ${text}`;
+}
+
 /**
  * Tells what one keeping under `token` was refused, `atSetup` for the one **Set up Discord** makes:
  * each fault the refusals its request layer met show (`faultsOf`), where the teller says to, and
  * each refusal of `refused` sorted into none.
  */
-async function tellRefusals(context: vscode.ExtensionContext, token: string, refused: readonly PostRefusal[], atSetup: boolean): Promise<void> {
+async function tellRefusals(context: vscode.ExtensionContext, token: string, refused: readonly (PostRefusal | IdeaRefusal)[], atSetup: boolean): Promise<void> {
   const met = keepingWatch.drain();
   const sorted = await faultsOf(met.refused, storedBridgeState(context.workspaceState), restFor(token));
   for (const fault of faultTeller.take(sorted.faults, met.landed, atSetup)) {
     tellFault(context, fault);
   }
   for (const refusal of refusalTeller.take(refused.filter((each) => !sorted.texts.has(each.text)), atSetup)) {
-    void vscode.window.showErrorMessage(missionRefusedMessage(refusal.mission, refusal.text));
+    void vscode.window.showErrorMessage('idea' in refusal ? ideaRefusedMessage(refusal.idea, refusal.text) : missionRefusedMessage(refusal.mission, refusal.text));
   }
 }
 
@@ -176,6 +184,9 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
     done: (mission) => readDoneText(root, tool, mission),
     whole: (mission) => readWholeGoal(root, mission).catch(() => ({ path: requirementsPath(mission) })),
     finishes: { read: (gone) => readFinishedRecords(root, tool, gone), busy: running },
+    ...(read.ideas.state === 'read'
+      ? { ideas: { ideas: read.ideas.ideas, whole: (idea) => readWholeFile(root, `${idea}${IDEA_NAME}`).catch(() => ({ path: `${idea}${IDEA_NAME}` })) } }
+      : {}),
     ...(atSetup === true ? { atSetup } : {}),
   });
   if (!maySend(storedBridgeState(context.workspaceState))) {
@@ -190,7 +201,7 @@ async function keepOnce({ context, atSetup }: { context: vscode.ExtensionContext
 const keeper = new SerialKeeper(keepOnce);
 
 /**
- * Keeps what stands in Discord for this project's missions, once any keeping running has ended,
+ * Keeps what stands in Discord for this project's missions and ideas, once any keeping running has ended,
  * `atSetup` for the keeping **Set up Discord** or a rebuild makes, and tells what was refused; resolves once the
  * keeping ended.
  */

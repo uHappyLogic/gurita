@@ -153,7 +153,7 @@
 // setup or a Disconnect, which marks the project disconnected, forgetting no id, closes the
 // connection, and deletes nothing in Discord, so the next setup takes up every post and message by
 // its remembered id. A second click while a setup or a rebuild runs starts nothing. A setup whose
-// steps all passed then keeps, before its outcome is posted, every live mission's post and every open
+// steps all passed then keeps, before its outcome is posted, every live mission's and idea's post and every open
 // wait's message (`discordMissions.ts`), each refusal told in an error notification.
 //
 // Every reading of the section posts too whether the category remembered holds an earlier layout

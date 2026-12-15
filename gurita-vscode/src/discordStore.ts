@@ -21,7 +21,8 @@
 // forum alike (`IdeaTags`), the post each mission keeps in `active-missions` (`MissionPost`), by
 // its path: its id, the id of the forum it stands in, the name it was given, the state its tag was
 // last set to, and what its first message was last drawn with, so a window opened again edits no
-// message and sets no tag that stands as it is, and the messages standing in `needs-you`
+// message and sets no tag that stands as it is, the post each idea keeps in `development-ideas`
+// (`IdeaPost`), by its path, alike, and the messages standing in `needs-you`
 // (`InboxMessage`), one per open wait: each one's id, the id of the channel it stands in, the
 // mission and the wait it is for, and what it last said, so a window opened again posts no wait
 // twice and removes the message of one settled since, and the posts made in the `finished-missions`
@@ -55,8 +56,8 @@
 // A Discord id is a snowflake, written as decimal digits; a category's name is text of 1 to 100
 // characters, as Discord takes a channel's name. A stored value is read field by field, a field not
 // in form passed over and never refused, and a write refuses a value not in form with a
-// `DiscordStoreError`, so what is written reads back whole. A mission's path is kept as an own
-// property whatever text it holds, `__proto__` included. This module imports nothing from `vscode`:
+// `DiscordStoreError`, so what is written reads back whole. A mission's or an idea's path is kept as
+// an own property whatever text it holds, `__proto__` included. This module imports nothing from `vscode`:
 // the extension hands it its `ExtensionContext` as a `BridgeStorage`.
 
 import { randomUUID } from 'node:crypto';
@@ -123,19 +124,25 @@ export interface BridgeIds {
 }
 
 /**
- * The post a mission keeps in `active-missions`: its id, which names its first message too, the id
+ * The post a mission or an idea keeps in its forum: its id, which names its first message too, the id
  * of the forum it was made in, the name it was given, the state its tag was last set to, left out
  * where none is known to be set, and its first message's content and its embed's description as last
  * drawn, the content left out where an edit of it was refused, the description where none was drawn.
  */
-export interface MissionPost {
+export interface KeptPost<State extends string> {
   id: string;
   forum: string;
   name: string;
-  state?: MissionState;
+  state?: State;
   content?: string;
   goal?: string;
 }
+
+/** The post a mission keeps in `active-missions`. */
+export type MissionPost = KeptPost<MissionState>;
+
+/** The post an idea keeps in `development-ideas`. */
+export type IdeaPost = KeptPost<IdeaDocumentState>;
 
 /**
  * A message standing in `needs-you`: its id, the id of the channel it was posted into, the path of
@@ -176,6 +183,8 @@ export interface BridgeState extends BridgeIds {
   layout?: number;
   /** The post each mission keeps in `active-missions`, by its path, left out while none is kept. */
   missionPosts?: Record<string, MissionPost>;
+  /** The post each idea keeps in `development-ideas`, by its path, left out while none is kept. */
+  ideaPosts?: Record<string, IdeaPost>;
   /** The messages standing in `needs-you`, in the order they were posted, left out while none does. */
   inboxMessages?: InboxMessage[];
   /** The posts made in the `finished-missions` forum, in the order they were made, left out while none is kept. */
@@ -249,17 +258,13 @@ export function readBridgeState(value: unknown): BridgeState {
   if (ideaTags !== undefined) {
     state.ideaTags = ideaTags;
   }
-  if (isRecord(value.missionPosts)) {
-    const posts: Record<string, MissionPost> = {};
-    for (const [mission, kept] of Object.entries(value.missionPosts)) {
-      const read = readMissionPost(kept);
-      if (mission !== '' && read !== undefined) {
-        put(posts, mission, read);
-      }
-    }
-    if (Object.keys(posts).length > 0) {
-      state.missionPosts = posts;
-    }
+  const missionPosts = readPosts(value.missionPosts, MISSION_STATES);
+  if (missionPosts !== undefined) {
+    state.missionPosts = missionPosts;
+  }
+  const ideaPosts = readPosts(value.ideaPosts, IDEA_DOCUMENT_STATES);
+  if (ideaPosts !== undefined) {
+    state.ideaPosts = ideaPosts;
   }
   if (Array.isArray(value.inboxMessages)) {
     const messages = value.inboxMessages.map(readInboxMessage).filter((each): each is InboxMessage => each !== undefined);
@@ -291,12 +296,27 @@ function readTags<State extends string>(value: unknown, states: readonly State[]
   return Object.keys(tags).length > 0 ? tags : undefined;
 }
 
-/** One mission's post a stored value holds, its further fields not in form passed over, undefined when its ids or its name are not in form. */
-function readMissionPost(value: unknown): MissionPost | undefined {
+/** The posts a stored value holds by the path of what each is for, each not in form passed over, undefined when it holds none. */
+function readPosts<State extends string>(value: unknown, states: readonly State[]): Record<string, KeptPost<State>> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const posts: Record<string, KeptPost<State>> = {};
+  for (const [path, kept] of Object.entries(value)) {
+    const read = readPost(kept, states);
+    if (path !== '' && read !== undefined) {
+      put(posts, path, read);
+    }
+  }
+  return Object.keys(posts).length > 0 ? posts : undefined;
+}
+
+/** One post a stored value holds, its state one of `states`, its further fields not in form passed over, undefined when its ids or its name are not in form. */
+function readPost<State extends string>(value: unknown, states: readonly State[]): KeptPost<State> | undefined {
   if (!isRecord(value) || !isDiscordId(value.id) || !isDiscordId(value.forum) || typeof value.name !== 'string' || value.name === '') {
     return undefined;
   }
-  const state = MISSION_STATES.find((each) => each === value.state);
+  const state = states.find((each) => each === value.state);
   return {
     id: value.id,
     forum: value.forum,
@@ -307,9 +327,19 @@ function readMissionPost(value: unknown): MissionPost | undefined {
   };
 }
 
+/** The post `posts` holds under the path `path`, undefined while it holds none. */
+function postAt<State extends string>(posts: Record<string, KeptPost<State>> | undefined, path: string): KeptPost<State> | undefined {
+  return posts !== undefined && Object.prototype.hasOwnProperty.call(posts, path) ? { ...posts[path] } : undefined;
+}
+
 /** The post kept for the mission at `mission`, undefined while none is. */
 export function missionPost(state: BridgeState, mission: string): MissionPost | undefined {
-  return state.missionPosts !== undefined && Object.prototype.hasOwnProperty.call(state.missionPosts, mission) ? { ...state.missionPosts[mission] } : undefined;
+  return postAt(state.missionPosts, mission);
+}
+
+/** The post kept for the idea at `idea`, undefined while none is. */
+export function ideaPost(state: BridgeState, idea: string): IdeaPost | undefined {
+  return postAt(state.ideaPosts, idea);
 }
 
 /** One message of `needs-you` a stored value holds, its content passed over where not in form, undefined when anything else is not in form. */
@@ -364,12 +394,10 @@ function written(state: BridgeState): Record<string, unknown> {
   if (ideaTags !== undefined) {
     value.ideaTags = ideaTags;
   }
-  const kept: Record<string, MissionPost> = {};
-  for (const [mission, post] of Object.entries(state.missionPosts ?? {})) {
-    put(kept, mission, post);
-  }
-  if (Object.keys(kept).length > 0) {
-    value.missionPosts = kept;
+  for (const field of ['missionPosts', 'ideaPosts'] as const) {
+    if (Object.keys(state[field] ?? {}).length > 0) {
+      value[field] = postsWhere<string>(state[field], () => true);
+    }
   }
   if (state.inboxMessages !== undefined && state.inboxMessages.length > 0) {
     value.inboxMessages = state.inboxMessages.map((each) => ({ ...each }));
@@ -378,6 +406,26 @@ function written(state: BridgeState): Record<string, unknown> {
     value.finishedMissionPosts = state.finishedMissionPosts.map((each) => ({ ...each }));
   }
   return value;
+}
+
+/** The posts of `posts` that `stays` holds for, each kept by its path. */
+function postsWhere<State extends string>(posts: Record<string, KeptPost<State>> | undefined, stays: (path: string, post: KeptPost<State>) => boolean): Record<string, KeptPost<State>> {
+  const kept: Record<string, KeptPost<State>> = {};
+  for (const [path, post] of Object.entries(posts ?? {})) {
+    if (stays(path, post)) {
+      put(kept, path, post);
+    }
+  }
+  return kept;
+}
+
+/** `posts` with `post` kept under `path` after every other, or with none kept there when given undefined. */
+function postsWith<State extends string>(posts: Record<string, KeptPost<State>> | undefined, path: string, post: KeptPost<State> | undefined): Record<string, KeptPost<State>> {
+  const kept = postsWhere(posts, (each) => each !== path);
+  if (post !== undefined) {
+    put(kept, path, post);
+  }
+  return kept;
 }
 
 /** Reads the bridge's state, hands it to `change`, and writes back what it returns. */
@@ -474,22 +522,23 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
  * it before, or forgets it when given undefined, every other kept.
  */
 export function rememberMissionPost(workspaceState: WorkspaceStorage, mission: string, post: MissionPost | undefined): Promise<BridgeState> {
-  const read = readMissionPost(post);
+  const read = readPost(post, MISSION_STATES);
   if (mission === '' || (post !== undefined && read === undefined)) {
     throw new DiscordStoreError(`Not a mission path and its post: ${JSON.stringify(mission)}, ${JSON.stringify(post)}.`);
   }
-  return updateState(workspaceState, (state) => {
-    const kept: Record<string, MissionPost> = {};
-    for (const [each, held] of Object.entries(state.missionPosts ?? {})) {
-      if (each !== mission) {
-        put(kept, each, held);
-      }
-    }
-    if (read !== undefined) {
-      put(kept, mission, read);
-    }
-    return { ...state, missionPosts: kept };
-  });
+  return updateState(workspaceState, (state) => ({ ...state, missionPosts: postsWith(state.missionPosts, mission, read) }));
+}
+
+/**
+ * Remembers the post the idea at `idea` keeps in `development-ideas`, replacing the one kept for it
+ * before, or forgets it when given undefined, every other kept.
+ */
+export function rememberIdeaPost(workspaceState: WorkspaceStorage, idea: string, post: IdeaPost | undefined): Promise<BridgeState> {
+  const read = readPost(post, IDEA_DOCUMENT_STATES);
+  if (idea === '' || (post !== undefined && read === undefined)) {
+    throw new DiscordStoreError(`Not an idea's path and its post: ${JSON.stringify(idea)}, ${JSON.stringify(post)}.`);
+  }
+  return updateState(workspaceState, (state) => ({ ...state, ideaPosts: postsWith(state.ideaPosts, idea, read) }));
 }
 
 /** Remembers the message `message` standing in `needs-you`, replacing the one kept under its id in its place, or after every other. */
@@ -538,6 +587,7 @@ export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState
   return updateState(workspaceState, (state) => {
     const next: BridgeState = { ...state };
     delete next.missionPosts;
+    delete next.ideaPosts;
     delete next.inboxMessages;
     delete next.finishedMissionPosts;
     for (const field of CHANNEL_FIELDS) {
@@ -570,13 +620,8 @@ export function forgetStanding(workspaceState: WorkspaceStorage, channel?: strin
         delete next[field];
       }
     }
-    const posts: Record<string, MissionPost> = {};
-    for (const [mission, post] of Object.entries(state.missionPosts ?? {})) {
-      if (!goes(post.forum)) {
-        put(posts, mission, post);
-      }
-    }
-    next.missionPosts = posts;
+    next.missionPosts = postsWhere(state.missionPosts, (_, post) => !goes(post.forum));
+    next.ideaPosts = postsWhere(state.ideaPosts, (_, post) => !goes(post.forum));
     next.inboxMessages = (state.inboxMessages ?? []).filter((each) => !goes(each.channel));
     next.finishedMissionPosts = (state.finishedMissionPosts ?? []).filter((each) => !goes(each.forum));
     return next;

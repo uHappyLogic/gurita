@@ -2157,9 +2157,9 @@ once every step passed the row says `Every check passes: the category NAME is se
 connected.` The outcome stays shown until the next setup, a rebuild, or a **Disconnect**. The click
 can be repeated: it creates no second category or channel, makes what is missing, and keeps the
 connection standing rather than opening a second one. A setup whose steps all passed then keeps,
-before its outcome is shown, every live mission's post and every open wait's message, editing each
-afresh, which is what finds a post or a message somebody deleted while nothing about its mission
-changed.
+before its outcome is shown, every live mission's post, every idea's, and every open wait's message,
+editing each afresh, which is what finds a post or a message somebody deleted while nothing about its
+mission or idea changed.
 
 **Disconnect keeps the ids.** It closes the connection, the bot going offline, and marks the
 project disconnected, which is all it writes: every id the bridge remembers, the category's, the
@@ -2197,8 +2197,8 @@ whatever its missions and its ideas, and nothing else of the bridge's:
   inbox below). It is the one place the bridge notifies anybody.
 - **`finished-missions`** is a forum holding one post per mission finished since the layout was
   made (see The finished posts below).
-- **`development-ideas`** is the forum set aside for the project's ideas, made as `active-missions`
-  is: it shows its posts as a list, archives a post nobody has written in for a week, and carries
+- **`development-ideas`** is a forum holding one post per idea of the project (see An idea's post
+  below), made as `active-missions` is: it shows its posts as a list, archives a post nobody has written in for a week, and carries
   one tag per state an idea's document can be in: `open questions` while any stands in it,
   `no open question` while none does, and `handed over` once the idea was promoted to a mission.
 
@@ -2207,7 +2207,8 @@ from the category just before. `finished-missions` is given them unchanged. `act
 `needs-you`, and `development-ideas` are made closed to what people would write there, a post of
 their own and a message: their creating request adds Send Messages as denied to everyone and
 allowed to the bot. Writing beneath a post is Send Messages in Threads, which stays as the category
-has it, so talk about a mission, and about a wait, goes into the mission's post. Where Discord
+has it, so talk about a mission, and about a wait, goes into the mission's post, and talk about an
+idea into the idea's. Where Discord
 refuses the added overwrites, the channel is created under the category's overwrites alone and
 stays open. The bot never holds Manage Roles, so a channel's overwrites are set only as it is
 created and none is edited afterwards: a channel already standing keeps what it has, as it keeps
@@ -2216,10 +2217,10 @@ tag it lacks, added beside the tags it has.
 
 **A mission's post.** Each live mission has one post in `active-missions`. A **Set up Discord**
 whose steps all passed, a rebuild, and after them every keeping make one for each live mission that
-has none. A keeping is made after every re-read of the live missions, at every run's start and end,
-whenever a pause is requested or withdrawn, and each time what a going run reports changes; they
-run one at a time, each drawing the inbox and the posts from one reading of the missions, so the
-two never disagree.
+has none. A keeping is made after every re-read of the live missions or of the ideas, at every run's
+start and end, whenever a pause is requested or withdrawn, and each time what a going run reports
+changes; they run one at a time, each drawing the inbox and the posts from one reading of the
+missions and the ideas, so the inbox and a mission's post never disagree.
 
 - **Its name** is the mission's title, cut to Discord's 100 characters, or the mission's path
   where the title is blank. The bridge names a post only as it makes it and never renames it.
@@ -2321,6 +2322,36 @@ bridge's in `active-missions` is silent: a post is made with Discord's `@silent`
 mention, whatever made it, a new mission, a setup, a rebuild, or a repair, and its first message
 is then edited and its tag changed without notifying anyone. So a post's unread mark means a
 person wrote, and only a message in `needs-you` notifies you of the mission's own doings.
+
+**An idea's post.** Each idea the side-bar view lists has one post in `development-ideas`, made by the
+same setups, rebuilds, and keepings as a mission's. It is kept as a mission's is: named by the idea's
+title, or by its path where it has none, and never renamed, known by its id, its first message the
+only one the bridge writes there, silent, carrying no button, and edited in place only where what it
+shows changed, and an archived post reopened when there is something to write. Beneath the first
+message the post is people's.
+
+- **The status text** opens with the state in bold, in its tag's words, and whether a review is
+  recorded, as the idea's row tells it: `**Open questions** standing.`, `**No open question**
+  standing, reviewed.`, either of them with `no review recorded` while git holds none, or, once the
+  idea was promoted, `**Handed over** as the mission`, with the mission's path as the handover mark in
+  `idea.md` holds it. Beneath stands `Open questions:` and their number. No question is named, and an
+  idea has no step, no task count, and no run line.
+- **The goal** stands in an embed beneath, cut as a mission's is, its last line the link to the
+  idea's `idea.md` on GitHub, or the file's path where the link would lead nowhere.
+- **Its one tag** shows the state its document is in, read from `idea.md` alone: `open questions`,
+  `no open question`, or `handed over`. It is set when that state changes and at no other time, so a
+  tag changed by hand stands until the next change.
+- **What does not read** is left standing: while the open questions do not read the text says so with
+  the cause and the tag stays as it was, and while the goal does not read it stays as last drawn.
+- **At the handover** the bridge tags the post `handed over` and edits its own first message in place,
+  once, to say so and to name the mission. Nothing people wrote is touched, and the post stands for as
+  long as the idea's directory does. An idea already handed over when the project is connected or its
+  layout rebuilt gets its post in this form.
+- **Once the idea is gone from the checked-out tree its post is removed, with whatever people wrote in
+  it**, which Discord cannot undo. Why it is gone makes no difference: the finish of its mission, a
+  deletion by hand, and a switch to a branch without it all remove the post, so an idea has no
+  `not checked out` state as a mission has. An idea that returns gets a new post. While `ideas/`
+  cannot be read no post is removed.
 
 **The needs-you inbox** holds one message per open wait and nothing else. A mission has one wait
 at most, the one its state shows, so the inbox and the mission's post never disagree. Each message
@@ -2450,7 +2481,7 @@ the finished post never made twice, and a post already deleted in Discord counts
 A project not connected starts every run exactly as it would without Discord.
 
 **Rebuild** removes everything standing in the project's category and makes the layout anew from
-the live missions alone. It is a control of its own, enabled whenever the project is set up, its
+the live missions and the ideas alone. It is a control of its own, enabled whenever the project is set up, its
 token held, its server set, the category's id remembered, and no **Disconnect** since, whatever
 the Gateway connection's state, and so also while the project rests on an earlier layout.
 
@@ -2464,8 +2495,8 @@ the Gateway connection's state, and so also while the project rests on an earlie
 - **It asks first.** Every click first works out what this rebuild would remove, sending Discord
   read requests alone, while the row says `Rebuild asks first: nothing is removed until you
   confirm what it would remove.` It then opens VS Code's modal warning, `Rebuild what stands in the
-  Discord category NAME?`, naming every channel that goes by its name, how many mission posts and
-  finished posts go with them, as the bridge remembers them, and that Discord cannot undo the
+  Discord category NAME?`, naming every channel that goes by its name, how many mission posts, idea
+  posts, and finished posts go with them, as the bridge remembers them, and that Discord cannot undo the
   removal. Only its **Rebuild** button starts the removal; closing the dialog any other way leaves
   everything as it stood, the outcome shown before included. A list that cannot be worked out, as
   for a category deleted in Discord, is told in an error notification, `Nothing was removed from
@@ -2488,8 +2519,8 @@ in order, stopping at the first that fails, naming it, each shown in the section
    project that held an earlier layout.
 7. **Open the Gateway connection**, or keep the one standing.
 
-Between the last two, every live mission is given its post and every open wait its message in the
-new channels, as after a setup. `finished-missions` starts empty: no mission finished before the
+Between the last two, every live mission and every idea is given its post and every open wait its
+message in the new channels, as after a setup. `finished-missions` starts empty: no mission finished before the
 rebuild is posted. When every step passed the row says `Rebuilt: the category NAME holds the new
 layout and is connected.` A rebuild that stopped leaves the project set up, the bridge sending
 nothing for a channel it no longer remembers, and the next click on **Rebuild** lists the category
@@ -2545,14 +2576,16 @@ and no click, the category alone excepted:
   message, made silently. The new post's id replaces the old one in what the bridge remembers. A
   post that cannot be removed is kept, so no mission ever has two, and the next keeping tries
   again. A status message is edited only where it changed, so a post deleted while its mission
-  stands still is found at the mission's next change, or at the next **Set up Discord**.
+  stands still is found at the mission's next change, or at the next **Set up Discord**. An idea's
+  post in `development-ideas` is repaired the same way.
 - **A message of the inbox.** An open wait's message deleted in Discord is posted anew, found at
   its next edit or at the next **Set up Discord**, and mentions you again; one whose wait is
   settled is forgotten.
-- **A standing channel.** `active-missions`, `needs-you`, or `finished-missions` deleted in
-  Discord, found when something is posted into it, is created again in the category as a setup
-  creates it, and the same keeping goes over the missions once more and makes each live mission's
-  post, or each open wait's message, in the new one. The finished posts that stood in a deleted
+- **A standing channel.** `active-missions`, `needs-you`, `finished-missions`, or
+  `development-ideas` deleted in Discord, found when something is posted into it, is created again in
+  the category as a setup creates it, and the same keeping goes over the missions or the ideas once
+  more and makes each live mission's post, each idea's post, or each open wait's message, in the new
+  one. The finished posts that stood in a deleted
   `finished-missions` are not made again.
 
 The category is never made again by itself. What the extension cannot repair is a fault, of four
@@ -2571,8 +2604,8 @@ whose **Open Discord settings** opens this window at its Discord section, where 
 
 Each fault is told once, however many requests it refuses, and again only after a keeping that
 reaches Discord meets none of it, or at the next **Set up Discord**; its refusals are not told again
-as a mission's. Every other refusal of a post, an edit, a tag, or a removal is shown in an error
-notification naming the mission and Discord's refusal, told once until a keeping meets it no more,
+as a mission's or an idea's. Every other refusal of a post, an edit, a tag, or a removal is shown in
+an error notification naming the mission or the idea and Discord's refusal, told once until a keeping meets it no more,
 while a **Set up Discord** tells every one afresh; what was refused is not remembered as done, so
 the next keeping sends it again. The mission page's notices stay those of what would stop a run:
 no fault is drawn there.

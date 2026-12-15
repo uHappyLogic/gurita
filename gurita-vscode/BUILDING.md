@@ -68,8 +68,9 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   fakes: the setup; the four standing channels, the three forums and the `needs-you` inbox, with
   the overwrites they are created under and the state tags; each live mission's post in
   `active-missions`, its status message edited in place, its tag set as its state changes, and
-  the one repair of a post gone whole or left without its first message; the inbox's one message
-  per open wait, posted once and removed once settled; the finished posts, each description in
+  the one repair of a post gone whole or left without its first message; each idea's post in
+  `development-ideas`, marked at the handover and removed once its idea is gone; the inbox's one
+  message per open wait, posted once and removed once settled; the finished posts, each description in
   one embed; the one keeping that draws these; the rebuild, with what it would remove worked
   out before anything is removed; the project at rest on an earlier layout; and **End session**,
   the one click taken from Discord, a listed user's against an unlisted and a stale one. The mock

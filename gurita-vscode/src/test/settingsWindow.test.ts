@@ -2312,9 +2312,9 @@ test('Rebuild asks in a modal warning naming the category, its channels, and the
           modal: true,
           detail: [
             'Every channel standing in the category is removed, whoever made it: active-missions, needs-you, finished-missions, development-ideas, pkg-mission-old.',
-            '1 mission post and 2 finished posts go with them, and everything people wrote there.',
+            '1 mission post, 0 idea posts, and 2 finished posts go with them, and everything people wrote there.',
             'Discord cannot undo the removal.',
-            'The category itself stays, and the new layout is made in it from the live missions alone: no mission finished before is posted again.',
+            'The category itself stays, and the new layout is made in it from the live missions and the ideas alone: no mission finished before is posted again.',
           ].join('\n\n'),
         },
         items: ['Rebuild'],
@@ -2347,7 +2347,7 @@ test('Rebuild asks in a modal warning naming the category, its channels, and the
 
     const second = await rebuildClicked(window, () => 'Rebuild');
     assert.strictEqual(second[second.length - 1].run.state, 'passed');
-    assert.match(modals[1].options.detail ?? '', /1 mission post and 0 finished posts go with them/, 'every click works out afresh what it would remove');
+    assert.match(modals[1].options.detail ?? '', /1 mission post, 0 idea posts, and 0 finished posts go with them/, 'every click works out afresh what it would remove');
   } finally {
     sendSettings({ type: 'disconnectDiscord' });
     await new Promise((resolve) => setTimeout(resolve, 20));

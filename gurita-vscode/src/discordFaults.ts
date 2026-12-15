@@ -21,9 +21,10 @@
 // faults, each with the first refusal met of it. `FaultTeller` says which to tell: a fault not told
 // since a drain that met a success and none of it, every fault again at **Set up Discord**, so a
 // fault standing across re-reads is told once rather than on every one. The refusals sorted into a
-// fault are told by it alone, never again as a refusal met for a mission. `RefusalTeller` says which
+// fault are told by it alone, never again as a refusal met for a mission or an idea. `RefusalTeller` says which
 // of those others to tell: one the keeping before did not meet too, every one again at a setup.
 
+import type { IdeaRefusal } from './discordIdeaPosts';
 import type { PostRefusal } from './discordPosts';
 import type { DiscordRefusal, DiscordRest, RestWatch } from './discordRest';
 
@@ -175,13 +176,13 @@ export class FaultTeller {
 export class RefusalTeller {
   private told = new Set<string>();
 
-  /** The refusals of `refused`, all those one keeping met, to tell now, one met twice for a mission told once. */
-  take(refused: readonly PostRefusal[], atSetup = false): PostRefusal[] {
+  /** The refusals of `refused`, all those one keeping met, to tell now, one met twice for a mission or an idea told once. */
+  take<Refusal extends PostRefusal | IdeaRefusal>(refused: readonly Refusal[], atSetup = false): Refusal[] {
     const before = atSetup ? new Set<string>() : this.told;
     this.told = new Set();
-    const tell: PostRefusal[] = [];
+    const tell: Refusal[] = [];
     for (const refusal of refused) {
-      const key = JSON.stringify([refusal.mission, refusal.text]);
+      const key = JSON.stringify(refusal);
       if (!this.told.has(key) && !before.has(key)) {
         tell.push(refusal);
       }

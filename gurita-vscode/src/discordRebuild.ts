@@ -1,7 +1,7 @@
 // The rebuild of a project's Discord layout, importing nothing from `vscode`: it removes everything
-// standing in the project's category and makes the layout anew from the live missions alone, so no
-// code ever converts an earlier layout. What it removes Discord cannot give back, so what one would
-// remove is worked out apart from running it.
+// standing in the project's category and makes the layout anew from the live missions and the ideas
+// alone, so no code ever converts an earlier layout. What it removes Discord cannot give back, so
+// what one would remove is worked out apart from running it.
 //
 // **What a rebuild removes** is every channel standing in the category, whoever made it and whatever
 // the bridge remembers, read from the server's own list (`GET /guilds/<server>/channels`), and any
@@ -12,10 +12,10 @@
 // nothing to rebuild, Set up Discord being what makes one.
 //
 // **`planRebuild`** works that out and sends GET requests alone: the category by its name, the
-// channels by theirs, in the server's order, and how many posts go with them, of live missions and of
-// finished ones. The posts are counted as the bridge remembers them, since Discord lists a forum's
-// archived posts only to a bot that may read the message history, which this one is not asked for. A
-// list that cannot be worked out is answered with its cause. `rebuildQuestion` words a plan as the
+// channels by theirs, in the server's order, and how many posts go with them, of live missions, of
+// ideas, and of finished missions. The posts are counted as the bridge remembers them, since Discord
+// lists a forum's archived posts only to a bot that may read the message history, which this one is
+// not asked for. A list that cannot be worked out is answered with its cause. `rebuildQuestion` words a plan as the
 // question the Settings window asks before every rebuild, in VS Code's modal warning.
 //
 // **`rebuildDiscord`** runs the steps in order, stopping at the first that fails, which is named with
@@ -38,9 +38,9 @@
 //
 // Steps 3 to 6 are one piece of work no keeping may run beside, handed to `alone`, which is the
 // window's keeper's (`SerialKeeper.alone` in `discordKeeping.ts`): a keeping would take a channel just
-// removed for one found gone and make it again. Between steps 6 and 7 the live missions are kept in
-// the new channels by `keep`, one keeping as Set up Discord makes it, which tells what it was refused
-// itself and is no step. `finished-missions` stays empty: no post is remembered for any mission, so
+// removed for one found gone and make it again. Between steps 6 and 7 the live missions and the
+// ideas are kept in the new channels by `keep`, one keeping as Set up Discord makes it, which tells
+// what it was refused itself and is no step. `finished-missions` stays empty: no post is remembered for any mission, so
 // none finished before is taken for one finished since.
 
 import type { WorkspaceStorage } from './assignmentStores';
@@ -70,8 +70,9 @@ export interface RebuildPlan {
   categoryName: string;
   /** The channels' names, in the server's order. */
   channels: string[];
-  /** How many posts of missions in `active-missions`, and of finished missions, go with them, as the bridge remembers them. */
+  /** How many posts of missions in `active-missions`, of ideas, and of finished missions go with them, as the bridge remembers them. */
   missionPosts: number;
+  ideaPosts: number;
   finishedPosts: number;
 }
 
@@ -89,7 +90,7 @@ export interface RebuildInput extends PlanInput {
   token: string | undefined;
   /** Runs the work once any keeping running has ended, none starting until it ended too (`SerialKeeper.alone`). */
   alone: <T>(work: () => Promise<T>) => Promise<T>;
-  /** Makes one keeping of the live missions as Set up Discord makes it, telling what it was refused. */
+  /** Makes one keeping of the live missions and the ideas as Set up Discord makes it, telling what it was refused. */
   keep: () => Promise<void>;
   /** Opens the Gateway connection, or keeps the one standing, and answers how it settled. */
   connect: () => Promise<'up' | 'refused' | 'timeout'>;
@@ -151,6 +152,7 @@ export async function planRebuild({ rest, workspaceState }: PlanInput): Promise<
       categoryName: category.name,
       channels: channels.map((each) => each.name),
       missionPosts: among(Object.values(state.missionPosts ?? {})),
+      ideaPosts: among(Object.values(state.ideaPosts ?? {})),
       finishedPosts: among(state.finishedMissionPosts ?? []),
     },
   };
@@ -163,21 +165,21 @@ export interface RebuildQuestion {
 }
 
 /** The question whether to rebuild what `plan` names: the category, every channel removed by its name, how many posts go with them, and that Discord cannot undo it. */
-export function rebuildQuestion({ categoryName, channels, finishedPosts, missionPosts }: RebuildPlan): RebuildQuestion {
+export function rebuildQuestion({ categoryName, channels, finishedPosts, ideaPosts, missionPosts }: RebuildPlan): RebuildQuestion {
   const counted = (count: number, what: string): string => `${count} ${what}${count === 1 ? '' : 's'}`;
   const removed =
     channels.length === 0
       ? ['No channel stands in the category to remove.']
       : [
           `Every channel standing in the category is removed, whoever made it: ${channels.join(', ')}.`,
-          `${counted(missionPosts, 'mission post')} and ${counted(finishedPosts, 'finished post')} go with them, and everything people wrote there.`,
+          `${counted(missionPosts, 'mission post')}, ${counted(ideaPosts, 'idea post')}, and ${counted(finishedPosts, 'finished post')} go with them, and everything people wrote there.`,
         ];
   return {
     message: `Rebuild what stands in the Discord category ${categoryName}?`,
     detail: [
       ...removed,
       'Discord cannot undo the removal.',
-      'The category itself stays, and the new layout is made in it from the live missions alone: no mission finished before is posted again.',
+      'The category itself stays, and the new layout is made in it from the live missions and the ideas alone: no mission finished before is posted again.',
     ].join('\n\n'),
   };
 }

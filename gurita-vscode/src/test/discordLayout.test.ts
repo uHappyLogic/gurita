@@ -6,6 +6,7 @@ import { type LayoutInput, type LayoutMission, keepLayout } from '../discordLayo
 import { DiscordRest } from '../discordRest';
 import { rememberIds, setServerId, storedBridgeState } from '../discordStore';
 import { type MissionDocuments, documentFacts } from '../documents';
+import { parseIdeaDocument } from '../ideaDocument';
 import type { Question } from '../questions';
 import { FakeServer, SERVER_ID } from './fakeServer';
 
@@ -87,11 +88,29 @@ test('a mission finished since has its post moved to finished-missions by the sa
   server.assertNoOldLayout();
 });
 
+test('the same keeping keeps a post per idea, and ideas that did not read leave every post as it stands', async () => {
+  const { server, input } = await project();
+  const document = parseIdeaDocument('# Spark\n\n## Goal\n\nA goal.\n');
+  const ideas: LayoutInput['ideas'] = {
+    ideas: [{ path: 'ideas/spark/', title: 'Spark', document, state: { state: 'no-review' } }],
+    whole: (idea) => Promise.resolve({ path: `${idea}idea.md` }),
+  };
+  assert.deepStrictEqual(await keepLayout({ ...input, missions: [live(BETA)], ideas }), []);
+  assert.deepStrictEqual(server.postsIn('development-ideas').map((each) => each.name), ['Spark']);
+  assert.deepStrictEqual(server.postsIn('active-missions').map((each) => each.name), ['Beta']);
+  server.take();
+  assert.deepStrictEqual(await keepLayout({ ...input, missions: [live(BETA)] }), []);
+  assert.deepStrictEqual(server.take(), [], 'no idea is taken as gone while they do not read');
+  assert.deepStrictEqual(await keepLayout({ ...input, missions: [live(BETA)], ideas: { ...ideas, ideas: [] } }), []);
+  assert.deepStrictEqual(server.postsIn('development-ideas'), []);
+  server.assertNoOldLayout();
+});
+
 test('a refusal met in the inbox leaves the posts kept, both answered', async () => {
   const { server, input } = await project();
   server.script = ({ method, route }) =>
     method === 'POST' && (route.endsWith('/messages') || server.postsIn('active-missions').length === 1) ? { status: 400, body: { message: 'Invalid Form Body', code: 50035 } } : undefined;
   const refused = await keepLayout({ ...input, missions: [live(ALPHA, 1), live(BETA)] });
-  assert.deepStrictEqual(refused.map((each) => each.mission), [ALPHA.path, BETA.path]);
+  assert.deepStrictEqual(refused.map((each) => ('mission' in each ? each.mission : each.idea)), [ALPHA.path, BETA.path]);
   assert.deepStrictEqual(server.postsIn('active-missions').map((each) => each.name), ['Alpha']);
 });

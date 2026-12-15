@@ -1894,7 +1894,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     setUp.disabled = going;
     setUp.dataset.focus = 'discord-set-up';
     const rebuild = button(REBUILD_LABEL, 'action destructive', () => vscode.postMessage({ type: 'rebuildDiscord' }));
-    rebuild.title = 'Remove every channel standing in the category, with all its posts, and make the layout anew from the live missions, asking first with what it would remove';
+    rebuild.title = 'Remove every channel standing in the category, with all its posts, and make the layout anew from the live missions and the ideas, asking first with what it would remove';
     rebuild.disabled = going || !held || read.serverId === undefined || !read.setup.remembered || disconnected;
     rebuild.dataset.focus = 'discord-rebuild';
     const disconnect = button(DISCONNECT_LABEL, 'action', () => vscode.postMessage({ type: 'disconnectDiscord' }));

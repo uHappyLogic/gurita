@@ -6209,6 +6209,23 @@ test("a connected project's missions stand in the new layout through the extensi
     await until(() => server.inbox().length === 0 && tag(STATUS_TASKS) === 'idle' && content(STATUS_TASKS).includes('Last run: Complete tasks finished'), 'the run ended');
     closeTerminal(run);
 
+    // An idea: its post made, marked at the handover, and removed once its directory is gone.
+    const sparkFile = path.join(root, 'ideas', 'spark', 'idea.md');
+    const idea = (): import('./fakeServer').FakePost | undefined => server.postsIn('development-ideas')[0];
+    fs.mkdirSync(path.dirname(sparkFile), { recursive: true });
+    fs.writeFileSync(sparkFile, '# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Where It Lives\n\nWhere?\n');
+    pane.refreshMissions(context);
+    await until(() => idea()?.tags[0] === ids.ideaTags['open-questions'], 'the idea has its post');
+    assert.strictEqual(idea()?.name, 'Spark');
+    assert.strictEqual(idea()?.message.content, '**Open questions** standing, no review recorded.\nOpen questions: 1');
+    assert.match(idea()?.message.embeds[0].description, /^A goal\.\n\nWhole goal at the machine: ideas\/spark\/idea\.md$/);
+    fs.writeFileSync(sparkFile, `# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as \`${STATUS_TASKS}\`.\n`);
+    pane.refreshMissions(context);
+    await until(() => idea()?.tags[0] === ids.ideaTags['handed-over'] && idea()?.message.content.startsWith('**Handed over** as the mission '), 'the handover is marked');
+    fs.rmSync(path.join(root, 'ideas'), { recursive: true });
+    pane.refreshMissions(context);
+    await until(() => idea() === undefined, 'its post goes with it');
+
     server.assertNoOldLayout();
     assert.strictEqual(server.postsIn('active-missions').length, 2, 'each mission kept its one post throughout');
     assert.deepStrictEqual(notifications, [], 'nothing was refused');

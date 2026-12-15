@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CUT_MARK, EMPTY_GOAL, GOAL_CAP, STATE_COLOURS, cutGoal, goalEmbed, parseGitHubRemote, readWholeGoal, requirementsLink, requirementsPath, wholeGoalLine } from '../discordGoal';
+import { CUT_MARK, EMPTY_GOAL, GOAL_CAP, STATE_COLOURS, cutGoal, goalEmbed, parseGitHubRemote, readWholeFile, readWholeGoal, requirementsLink, requirementsPath, wholeGoalLine } from '../discordGoal';
 import { MISSION_STATES } from '../discordStore';
 
 // The goal's cut, the embed, and the link's parts, composed from values written out here, then the
@@ -240,6 +240,9 @@ test('a branch never pushed under its local name, and no branch checked out, sho
   try {
     git('remote', 'add', 'origin', GITHUB);
     assert.deepStrictEqual(await readWholeGoal(root, MISSION), FALLBACK, 'main has no remote-tracking branch');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    assert.deepStrictEqual(await readWholeFile(root, FILE), { path: FILE, url: `https://github.com/acme/widgets/blob/main/${FILE}` });
+    assert.deepStrictEqual(await readWholeFile(root, 'ideas/spark/idea.md'), { path: 'ideas/spark/idea.md' }, 'a file not yet pushed, an idea\'s alike');
 
     // The file is pushed on main, while the branch checked out stands on origin under no name of its own.
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');

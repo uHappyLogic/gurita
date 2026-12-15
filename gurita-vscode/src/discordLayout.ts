@@ -1,8 +1,8 @@
-// One keeping of everything the Discord bridge has standing for a project's missions, importing
-// nothing from `vscode`: the waits of `needs-you` (`discordInbox.ts`), the posts of the missions
-// finished since (`discordFinishedPosts.ts`), and the post of every live mission (`discordPosts.ts`),
-// all drawn from the one snapshot of the missions its caller hands it, so the inbox and a mission's
-// post never disagree.
+// One keeping of everything the Discord bridge has standing for a project's missions and ideas,
+// importing nothing from `vscode`: the waits of `needs-you` (`discordInbox.ts`), the posts of the
+// missions finished since (`discordFinishedPosts.ts`), the post of every live mission
+// (`discordPosts.ts`), and the post of every idea (`discordIdeaPosts.ts`), all drawn from the one
+// snapshot of them its caller hands it, so the inbox and a mission's post never disagree.
 //
 // The inbox is kept first: it is the one place anybody is notified, and it needs nothing beyond the
 // snapshot, while a post's counts and its goal's link are read from git and the tasks' record here,
@@ -14,6 +14,7 @@
 import type { WorkspaceStorage } from './assignmentStores';
 import { type Finishes, keepAllPosts } from './discordFinishedPosts';
 import type { WholeGoal } from './discordGoal';
+import { type IdeaPostsInput, type IdeaRefusal, keepIdeaPosts } from './discordIdeaPosts';
 import { type InboxWait, inboxWait, keepInbox } from './discordInbox';
 import type { PostFace, PostRefusal } from './discordPosts';
 import type { DiscordRest } from './discordRest';
@@ -43,6 +44,8 @@ export interface LayoutInput {
   /** Where the whole goal of the mission at `mission` is read (`readWholeGoal`). */
   whole: (mission: string) => Promise<WholeGoal>;
   finishes: Finishes;
+  /** The project's ideas and where the whole goal of each is read; left out while they do not read, every idea's post then left as it stands. */
+  ideas?: Pick<IdeaPostsInput, 'ideas' | 'whole'>;
   /** Whether the keeping is the one **Set up Discord** makes, which edits everything standing afresh. */
   atSetup?: boolean;
 }
@@ -59,12 +62,14 @@ async function postFace(each: LayoutMission, input: Pick<LayoutInput, 'done' | '
   };
 }
 
-/** Keeps the inbox, the finished posts, and every live mission's post, as the module's header states, answering with every refusal met. */
-export async function keepLayout(input: LayoutInput): Promise<PostRefusal[]> {
+/** Keeps the inbox, the finished posts, every live mission's post, and every idea's, as the module's header states, answering with every refusal met. */
+export async function keepLayout(input: LayoutInput): Promise<(PostRefusal | IdeaRefusal)[]> {
   const { rest, workspaceState, missions, finishes } = input;
   const atSetup = input.atSetup === true;
   const waits = missions.map((each) => inboxWait(each.mission, each)).filter((each): each is InboxWait => each !== undefined);
   const refused = await keepInbox({ rest, workspaceState, waits, atSetup });
   const live = await Promise.all(missions.map((each) => postFace(each, input)));
-  return [...refused, ...(await keepAllPosts({ rest, workspaceState, live, finishes, atSetup }))];
+  const posts = await keepAllPosts({ rest, workspaceState, live, finishes, atSetup });
+  const ideas = input.ideas === undefined ? [] : await keepIdeaPosts({ rest, workspaceState, ...input.ideas, atSetup });
+  return [...refused, ...posts, ...ideas];
 }
