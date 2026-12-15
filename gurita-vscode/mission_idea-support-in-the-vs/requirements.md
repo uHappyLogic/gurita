@@ -172,5 +172,9 @@ An open question's card in the idea window carries two controls side by side, **
 
 The review pass ships as a headless `claude -p` line. Both lines that invoke `/discuss-in-mission-idea-context`, the free question and the input on a decision to be made during delivery, ship as interactive `claude` lines marked `# interactive`. The mode follows the skill: the one that asks nothing runs headless, and the one that converses opens a session.
 
+### A run on an existing idea is held under the idea's path
+
+Every run started on an existing idea, the promotion included, is held under the idea's path as a mission's run is. It is handed an end file, the idea's page draws it running and then ended, a second click while it goes starts nothing and brings its terminal forward, and the idea is released the moment the end file stands, its terminal still open or not. A run holding a headless line notifies its end when the idea's window is not in view, the button opening that window, and a run of one interactive line alone notifies nothing. The last-run report says only how the run ended: finished, or stopped, with the recipe line and its skill. A run that opens a new idea has no idea path when it starts, so it stays a run that belongs to nothing.
+
 ## Out of Scope
 
