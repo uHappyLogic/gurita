@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        A proposal is a work item in waiting. When the maintainer accepts it, they run `/define-mission-goal --at <scope>` on `main` with your goal statement, which reserves the mission's path, `<scope>/mission_<slug>/`, for you; you then fork, run the mission with `--mission <path>` through `/finish-mission`, and open a pull request that closes this issue. `CONTRIBUTING.md` spells out each step.
+        A proposal is a work item in waiting. When the maintainer accepts it, they put your goal statement into an idea on `main`, `ideas/<slug>/idea.md`, and run `/promote-mission-idea-to-delivery --idea ideas/<slug>/ --at <scope>` on it, which reserves the mission's path, `<scope>/mission_<slug>/`, for you; you then fork, run the mission with `--mission <path>` through `/finish-mission`, and open a pull request that closes this issue. `CONTRIBUTING.md` spells out each step.
   - type: textarea
     id: goal
     attributes:
       label: Goal statement
-      description: One paragraph in the shape a mission's `## Goal` takes — an imperative statement of what the mission accomplishes and what it leaves in the repository, specific enough to hand to `/define-mission-goal` as it stands. On acceptance it becomes the `## Goal` of `<scope>/mission_<slug>/requirements.md` verbatim.
+      description: One paragraph in the shape a mission's `## Goal` takes — an imperative statement of what the mission accomplishes and what it leaves in the repository, specific enough to stand as an idea's goal. On acceptance the maintainer writes the idea's `## Goal` from it, naming the idea's path there, and the promotion copies that section word for word into the `## Goal` of `<scope>/mission_<slug>/requirements.md`.
       placeholder: Make the <skill> do <X> so that <outcome>, by <the concrete changes>; <what the mission deliberately leaves out>.
     validations:
       required: true
