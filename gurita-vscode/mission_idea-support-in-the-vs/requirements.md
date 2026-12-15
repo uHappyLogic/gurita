@@ -152,5 +152,9 @@ The side-bar row **New mission** and its command's title become **New idea**, na
 
 When a run started from the side bar opens a new idea, the idea's window opens by itself once, on the first re-read that lists an idea the run did not find at its start, while the run's terminal is still open, but it opens without taking the keyboard focus, so the cursor stays in the terminal where the conversation runs. A window closed is not opened again by a later re-read, and an idea made any other way gets its row alone.
 
+### A promoted mission's window opens by itself
+
+A promotion started from an idea's row or window notes the live missions at its start, as a **Define mission** run does today, and the new mission's window opens as the active editor, once, on the first full re-read made while the run's terminal is open that lists the mission. Both starting places behave alike.
+
 ## Out of Scope
 

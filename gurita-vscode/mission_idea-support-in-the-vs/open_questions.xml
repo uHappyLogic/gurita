@@ -27,30 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Mission window after promotion">
-    <question>In the VS Code extension the window of a mission that a **Define mission** run defines opens by itself on the first re-read listing it, a behaviour tied to the two side-bar rows that start a mission. When a promotion is started from an idea&apos;s row or window instead, does the new mission&apos;s window open by itself the same way, or only on a click on the mission&apos;s row?</question>
-    <recommendation option="Opens by itself">The user clicked to get a mission and lands on its page, where the next step is run; one rule then covers every promotion the extension starts, and the code that opens the window of a mission a noted run did not find at its start already exists.</recommendation>
-    <alternative id="Opens by itself">
-      A promotion started from an idea&apos;s row or window notes the live missions at its start, as a **Define mission** run does, and the new mission&apos;s window opens as the active editor, once, on the first full re-read made while the run&apos;s terminal is open that lists the mission. Both starting places behave alike.
-      <advantage>The user clicked to get a mission and lands on its page, where the next step is run, with nothing to look for. One rule then covers every promotion started in the extension, and the code for it exists: `answer` in `src/pane.ts` already opens the window of each mission a noted run did not find at its start.</advantage>
-      <drawback>The window takes the active editor whenever the re-read lands, up to the length of a headless run after the click, so it can interrupt a user who has moved on to another file or idea, and promoting several ideas in a row opens a window for each.</drawback>
-    </alternative>
-    <alternative id="Opens on row click only">
-      A promotion started from an idea&apos;s row or window opens nothing and announces nothing. The new mission&apos;s row appears in the side bar through the next re-read, and its window opens with a click on that row or through **Gurita: Open Mission…**, as for a mission made outside the extension.
-      <advantage>Nothing ever takes the editor from the user, whatever they turned to while the run went, and several ideas can be promoted one after another with the editor left as it was.</advantage>
-      <drawback>The result of the click is easy to miss, only a new row in the side bar telling of it, and the user has to find that row to go on. Where a promotion can also be started from a side-bar row that opens the window by itself, the same action ends in two ways depending on where it was clicked.</drawback>
-    </alternative>
-    <alternative id="Notification with Open mission">
-      No window opens by itself. On the first re-read that lists the new mission, VS Code shows one information notification naming it, with an **Open mission** button that opens its window, the form the run-end notification of a mission&apos;s run already has. The mission&apos;s row opens it as well.
-      <advantage>The user learns at once that the mission stands and is one click from its page, while the editor they are working in is left alone. It reuses a form and a button the extension already has.</advantage>
-      <drawback>It adds a click to the usual case, where the user is waiting for exactly this mission, and a notification that fades unread leaves only the new row. Whether it would stand beside a second notification for the same run depends on whether an idea&apos;s run gets a run-end notification of its own.</drawback>
-    </alternative>
-    <alternative id="Opens only while still at the idea">
-      When the re-read lists the new mission, its window opens by itself if the promoted idea&apos;s window is then the active editor and the VS Code window is focused. Otherwise, a promotion started from the row with the idea&apos;s window not in front included, a notification with an **Open mission** button is shown and no window opens.
-      <advantage>A user waiting at the idea is carried straight on to the mission, and one who has moved on is told without being interrupted. The run-end notification already turns on the same kind of test, whether the mission&apos;s window is the active editor and VS Code is focused.</advantage>
-      <drawback>The same click ends in two ways depending on where the user happens to be seconds later, which is harder to predict, document, and test, and it is a second opening rule beside the unconditional one of the side-bar rows that start a mission.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea window content">
     <question>In the VS Code extension an idea&apos;s window lists the idea&apos;s open questions and, in a sub tab beside them, its decisions to be made during delivery, and it can open `idea.md` in a native editor. Beyond those, does the window show the rest of the document on its page, the goal and the free-prose sections, or only the idea&apos;s title, path, and status, the document itself read in the editor?</question>
     <recommendation option="Goal behind a control">The goal is the one section a mission takes word for word and the one a question or a decision is judged against, so it is a click away without pushing the lists down, through the control, reading, and renderer the mission page already has, while the rest of the document is read where the idea asks, in the editor&apos;s own window and not in a rendering.</recommendation>
