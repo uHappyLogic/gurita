@@ -156,5 +156,9 @@ When a run started from the side bar opens a new idea, the idea's window opens b
 
 A promotion started from an idea's row or window notes the live missions at its start, as a **Define mission** run does today, and the new mission's window opens as the active editor, once, on the first full re-read made while the run's terminal is open that lists the mission. Both starting places behave alike.
 
+### The idea window shows the goal behind a control
+
+Beside the idea's title, path, and status its window carries one **Show goal** control, as a mission's window does. It shows the whole `## Goal` section beneath them and turns into **Hide goal**, and the goal is hidden whenever the page loads. The free-prose sections are not on the page and are read in the native editor.
+
 ## Out of Scope
 
