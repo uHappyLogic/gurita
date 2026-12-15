@@ -477,11 +477,11 @@ function closeWindow(mission: string): void {
   dispose();
 }
 
-/** The terminal names of the runs the two mission-starting rows start, New mission's and Define mission's on the idea the tests type. */
-const STARTING_TERMINALS = new Set(['Gurita: discuss-new-mission-idea', 'Gurita: promote-mission-idea-to-delivery (ideas/alpha/)']);
+/** The terminal name of the runs the starting row, New idea, starts. */
+const STARTING_TERMINAL = 'Gurita: discuss-new-mission-idea';
 
 /**
- * Closes, as the editor does, the terminal of every New mission and Define mission run started so
+ * Closes, as the editor does, the terminal of every New idea run started so
  * far, so no defining run a test started outlives it and opens a later test's mission window by
  * itself. With no run listener registered yet, one that calls nothing at a run's end is registered.
  */
@@ -489,7 +489,7 @@ function closeStartingRuns(): void {
   if (closeListeners.length === 0) {
     runs.registerRuns(context, { started: () => {}, ended: () => {} });
   }
-  for (const terminal of created.filter((each) => STARTING_TERMINALS.has(each.name))) {
+  for (const terminal of created.filter((each) => each.name === STARTING_TERMINAL)) {
     for (const listener of [...closeListeners]) {
       listener(terminal);
     }
@@ -1380,7 +1380,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     assert.deepStrictEqual(
       pane.startingOffers(context).discussGoal,
       { state: 'disabled', recipe: 'discuss-new-mission-idea', cause: 'Every variant of discuss-new-mission-idea this button can run has a line on a disabled harness.' },
-      'the mission-starting control whose only variant runs on Antigravity offers no variant',
+      'the starting row whose only variant runs on Antigravity offers no variant',
     );
     assert.deepStrictEqual(shown(narrowed), [
       ['Review requirements', ['Claude Code'], 'Claude Code'],
@@ -1396,10 +1396,10 @@ test("disabling a harness is stored in the variant store's harness part and leav
     assert.strictEqual(created.length, count, 'a click on a left-out variant or recipe is refused');
     assert.deepStrictEqual(shown(await page({ type: 'refresh' })), shown(narrowed), 'a re-read keeps the harness disabled');
 
-    // The mission-starting row left with no variant starts nothing.
+    // The starting row left with no variant starts nothing.
     const boxes = inputBoxes.length;
     await pane.runStartingRow(context, 'discussGoal');
-    assert.strictEqual(created.length, count, 'a click on a mission-starting row left with no variant starts nothing');
+    assert.strictEqual(created.length, count, 'a click on a starting row left with no variant starts nothing');
     assert.strictEqual(inputBoxes.length, boxes, 'nor asks for its values');
 
     windowFrom = openWindow(THETA).posts.length;
@@ -1410,7 +1410,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
       ['Review requirements', ['Claude Code', 'Antigravity'], 'Antigravity'],
       'enabled again, the remembered selection comes back',
     );
-    assert.strictEqual(pane.startingOffers(context).discussGoal.state, 'offered', 'enabled again, the mission-starting control offers its variant');
+    assert.strictEqual(pane.startingOffers(context).discussGoal.state, 'offered', 'enabled again, the starting row offers its variant');
     count = created.length;
     typedValues.push('An idea');
     void pane.runStartingRow(context, 'discussGoal');
@@ -1628,7 +1628,7 @@ test('the settings view lists every recipe with its variants and carries out eac
       assert.ok(firstRun !== undefined);
       return { recipes, dropdown: firstRun.variants.map((each) => each.name), selected: selectedName(firstRun) };
     };
-    /** Runs the New mission row, on the discuss-new-mission-idea variant it draws, with a typed goal and returns the runner's arguments. */
+    /** Runs the New idea row, on the discuss-new-mission-idea variant it draws, with a typed goal and returns the runner's arguments. */
     const discussGoal = async () => {
       const count = created.length;
       typedValues.push('An idea');
@@ -2032,7 +2032,7 @@ const BUTTON_LINES: Record<string, string> = {
   answerQuestion: 'claude -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --model "fable" --effort high;',
   answerWithAlternative: 'claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --model "fable" --effort medium;',
   discussGoal: 'claude "/gurita:discuss-new-mission-idea <idea description>" --model "fable" --effort xhigh; # interactive',
-  defineMission: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "sonnet" --effort medium;',
+  promoteIdea: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "sonnet" --effort medium;',
   discussTask: 'claude "/gurita:discuss-new-task --mission <path> <issue description>" --model "opus" --effort xhigh; # interactive',
   askMission: 'claude "/gurita:discuss-in-mission-context --mission <path> <question>" --model "fable" --effort high; # interactive',
 };
@@ -2043,7 +2043,7 @@ const BUTTON_NAMES: Record<string, string> = {
   answerQuestion: 'answer-open-question',
   answerWithAlternative: 'answer-open-question-with-alternative',
   discussGoal: 'discuss-new-mission-idea',
-  defineMission: 'promote-mission-idea-to-delivery',
+  promoteIdea: 'promote-mission-idea-to-delivery',
   discussTask: 'discuss-new-task',
   askMission: 'discuss-in-mission-context',
 };
@@ -2400,7 +2400,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     assert.deepStrictEqual(alternativeDropdown(NU, 'Pane Layout', 'keep'), [['default', 'Sonnet'], 'default']);
     assert.deepStrictEqual(alternativeDropdown(NU, 'Pane Layout', 'drop'), [['default', 'Sonnet'], 'default']);
     assert.strictEqual(postedButtons(latest(NU)).answerWithAlternative, undefined, 'no one entry is posted for every alternative of the page');
-    assert.strictEqual(postedButtons(latest(NU)).discussGoal, undefined, 'no mission-starting button is posted with a page');
+    assert.strictEqual(postedButtons(latest(NU)).discussGoal, undefined, 'no button of the starting row is posted with a page');
     assert.deepStrictEqual(dropdown(NU, 'discussTask'), [['default'], 'default'], 'a variant holding a placeholder the button cannot fill is not offered');
 
     // A selection on a mission's page is remembered per recipe on that mission, and posted to that mission's window alone.
@@ -2473,7 +2473,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
       before,
     );
     assert.deepStrictEqual(posted.slice(from), [], 'nor posts the pages again');
-    assert.deepStrictEqual(workspaceState.get('gurita.projectVariantSelections'), undefined, 'a page selects no mission-starting variant');
+    assert.deepStrictEqual(workspaceState.get('gurita.projectVariantSelections'), undefined, 'a page selects no variant of the starting row');
 
     // A click runs the variant selected, and only when the latest answer posted the button standing on it.
     assert.strictEqual(await click({ type: 'questionButton', button: 'discussQuestion', mission: NU, question: 'Pane Layout', variant: 'default' }, ['']), undefined, 'a variant the button was not posted standing on starts nothing');
@@ -2491,7 +2491,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     assert.match((await click({ type: 'alternativeButton', mission: OMICRON, question: 'Pane Layout', alternative: 'drop', variant: 'Sonnet' })) ?? '', /--model "sonnet"/, 'each button runs the variant its own dropdown stands on');
     assert.strictEqual(await click({ type: 'alternativeButton', mission: PI, question: 'Pane Layout', alternative: 'drop', variant: 'Sonnet' }), undefined);
     assert.match((await click({ type: 'alternativeButton', mission: PI, question: 'Pane Layout', alternative: 'keep', variant: 'Sonnet' })) ?? '', /--model "sonnet"/);
-    assert.strictEqual(await click({ type: 'missionButton', button: 'discussGoal', mission: NU, variant: 'default' }, ['An idea']), undefined, 'a page runs no mission-starting button');
+    assert.strictEqual(await click({ type: 'missionButton', button: 'discussGoal', mission: NU, variant: 'default' }, ['An idea']), undefined, 'a page runs no starting row');
 
     // A default picked in the settings view leaves every remembered selection standing.
     showSettings();
@@ -5301,25 +5301,15 @@ test('the answer text, the goal, and the issue description are asked for in one 
     assert.deepStrictEqual(run.boxes, []);
     assert.strictEqual(run.terminal?.env?.GURITA_ISSUE_DESCRIPTION, 'The pane jumps.\nIt should not.');
 
-    // The idea, on New mission, typed into the panel; on Define mission an idea's path alone, in an input box, no scope asked for.
-    const newMission = () => void pane.runStartingRow(context, 'discussGoal');
-    run = await ask(newMission, [CANCEL_PANEL]);
+    // The idea, on New idea, typed into the panel.
+    const newIdea = () => void pane.runStartingRow(context, 'discussGoal');
+    run = await ask(newIdea, [CANCEL_PANEL]);
     assert.deepStrictEqual(run.answered, [{ title: 'Gurita: Idea', prompt: 'The idea, what you want done, however rough' }]);
     assert.strictEqual(run.terminal, undefined);
-    run = await ask(newMission, []);
+    run = await ask(newIdea, []);
     assert.strictEqual(run.terminal, undefined);
-    run = await ask(newMission, ['Ship it.\nSoon.']);
+    run = await ask(newIdea, ['Ship it.\nSoon.']);
     assert.strictEqual(run.terminal?.env?.GURITA_IDEA_DESCRIPTION, 'Ship it.\nSoon.');
-    const defineMission = () => void pane.runStartingRow(context, 'defineMission');
-    run = await ask(defineMission, ['ideas/alpha/']);
-    assert.deepStrictEqual(run.panels, [], 'Define mission opens no panel');
-    const ideaPrompt = "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included";
-    assert.deepStrictEqual(run.boxes, [ideaPrompt], "the idea's path alone is asked for, in an input box");
-    assert.strictEqual(run.terminal?.env?.GURITA_IDEA_PATH, 'ideas/alpha/', 'the path reaches the line as typed');
-    assert.strictEqual(run.terminal?.env?.GURITA_SCOPE, undefined, 'no scope is passed');
-    run = await ask(defineMission, []);
-    assert.deepStrictEqual(run.boxes, [ideaPrompt], 'an idea box dismissed asks for nothing more');
-    assert.strictEqual(run.terminal, undefined);
     closeStartingRuns();
 
     // The discussion note stays in an input box, and opens no panel.
@@ -5366,9 +5356,9 @@ test('the answer text, the goal, and the issue description are asked for in one 
 });
 
 /**
- * Missions no earlier test holds: one live before any defining run, the one a Define mission run
- * defines, the one a New mission conversation defines, one made with no defining run going, one made
- * once a defining run's terminal closed, and one listed first by a re-read under way at a close.
+ * Missions no earlier test holds: one live before any New idea run, two defined in the
+ * conversations of New idea runs, one made with no such run going, one made
+ * once such a run's terminal closed, and one listed first by a re-read under way at a close.
  */
 const BEFORE_DEFINE = 'pkg/mission_before_define/';
 const DEFINED = 'pkg/mission_defined/';
@@ -5377,7 +5367,7 @@ const OUTSIDE = 'pkg/mission_outside/';
 const AFTER_CLOSE = 'pkg/mission_after_close/';
 const RACED = 'pkg/mission_raced/';
 
-test("the window of a mission a New mission or Define mission run made opens on the first full re-read listing it while the run's terminal is open, once, and no other mission's window opens by itself", async () => {
+test("the window of a mission defined in the conversation of a New idea run opens on the first full re-read listing it while the run's terminal is open, once, and no other mission's window opens by itself", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   try {
@@ -5397,12 +5387,12 @@ test("the window of a mission a New mission or Define mission run made opens on 
 
     /** The mission windows the extension created beyond its first `from`. */
     const missionPanelsFrom = (from: number) => panels.slice(from).filter((each) => each.viewType === pane.MISSION_VIEW_TYPE);
-    /** Runs the starting row `button`, typing the idea or, for Define mission, an idea's path, and returns its terminal. */
-    const start = async (button: 'discussGoal' | 'defineMission'): Promise<StubTerminal> => {
+    /** Runs the New idea row, typing the idea, and returns its terminal. */
+    const start = async (): Promise<StubTerminal> => {
       const count = created.length;
       typedValues.length = 0;
-      typedValues.push(...(button === 'defineMission' ? ['ideas/alpha/'] : ['Talk one through.']));
-      void pane.runStartingRow(context, button);
+      typedValues.push('Talk one through.');
+      void pane.runStartingRow(context, 'discussGoal');
       for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
@@ -5432,8 +5422,8 @@ test("the window of a mission a New mission or Define mission run made opens on 
       await windowPosted(BEFORE_DEFINE, 'page', from);
     };
 
-    // A Define mission run: its mission's window opens on the first re-read listing it, the terminal still open.
-    let terminal = await start('defineMission');
+    // The mission's window opens on the first re-read listing it, the terminal still open.
+    let terminal = await start();
     let panelCount = panels.length;
     make(DEFINED, 'Defined mission');
     await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
@@ -5454,13 +5444,13 @@ test("the window of a mission a New mission or Define mission run made opens on 
     await closeAndReread(terminal);
     assert.deepStrictEqual(missionPanelsFrom(panelCount), [], 'the window opens once');
 
-    // A New mission conversation that defines its mission opens its window the same way.
-    terminal = await start('discussGoal');
+    // A second run's mission, the first one's live by now, opens its window the same way.
+    terminal = await start();
     panelCount = panels.length;
     make(CONVERSED, 'Conversed mission');
     await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
     opened = missionPanelsFrom(panelCount);
-    assert.strictEqual(opened.length, 1, "a New mission conversation's mission opens its window while the conversation goes");
+    assert.strictEqual(opened.length, 1, "the second run's mission opens its window while the run goes");
     assert.strictEqual(opened[0].title, 'Conversed mission');
     assert.ok(pane.openMissionWindows().includes(CONVERSED));
     await closeAndReread(terminal);
@@ -5469,7 +5459,7 @@ test("the window of a mission a New mission or Define mission run made opens on 
     panelCount = panels.length;
     make(OUTSIDE, 'Outside mission');
     await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
-    terminal = await start('defineMission');
+    terminal = await start();
     await closeAndReread(terminal);
     make(AFTER_CLOSE, 'After close mission');
     await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
@@ -5477,14 +5467,14 @@ test("the window of a mission a New mission or Define mission run made opens on 
     assert.ok(!pane.openMissionWindows().includes(OUTSIDE) && !pane.openMissionWindows().includes(AFTER_CLOSE));
 
     // A defining run that made no mission opens nothing, while it goes or at its close.
-    terminal = await start('discussGoal');
+    terminal = await start();
     panelCount = panels.length;
     await pageAfter({ type: 'refresh' }, BEFORE_DEFINE);
     await closeAndReread(terminal);
     assert.deepStrictEqual(missionPanelsFrom(panelCount), [], 'a run that created no mission opens no window');
 
     // A re-read started while the terminal was open and still under way at its close: the re-read kept in its place opens the window.
-    terminal = await start('defineMission');
+    terminal = await start();
     panelCount = panels.length;
     make(RACED, 'Raced mission');
     const from = windowOf.get(BEFORE_DEFINE)?.posts.length ?? 0;
@@ -5542,7 +5532,7 @@ claude-desktop "/gurita:discuss-new-mission-idea <idea description>"; # interact
 \`\`\`
 `;
 
-test("every action of a mission's page and the New mission row whose variant is one claude-desktop line sends it to Claude Desktop through open, with its typed values written in and the project root as folder, starting no run", async () => {
+test("every action of a mission's page and the New idea row whose variant is one claude-desktop line sends it to Claude Desktop through open, with its typed values written in and the project root as folder, starting no run", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -5624,7 +5614,7 @@ test("every action of a mission's page and the New mission row whose variant is 
     assert.deepStrictEqual(
       await sent(() => void pane.runStartingRow(context, 'discussGoal'), ['An idea']),
       { prompt: '/gurita:discuss-new-mission-idea An idea', folder: root },
-      'the New mission row with its goal typed, at the project root',
+      'the New idea row with its idea typed, at the project root',
     );
     assert.deepStrictEqual(notifications, [], 'a send that went out shows nothing');
 
@@ -5645,7 +5635,7 @@ test("every action of a mission's page and the New mission row whose variant is 
   }
 });
 
-test('outside a local macOS window no variant whose line opens with claude-desktop is listed or selectable for an action, on the page, its buttons, or the New mission row', async () => {
+test('outside a local macOS window no variant whose line opens with claude-desktop is listed or selectable for an action, on the page, its buttons, or the New idea row', async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -5671,7 +5661,7 @@ test('outside a local macOS window no variant whose line opens with claude-deskt
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
     workspaceState.clear();
 
-    /** The page's recipe names, the variants each fixed-name button and the New mission row offer, and the one each stands on. */
+    /** The page's recipe names, the variants each fixed-name button and the New idea row offer, and the one each stands on. */
     const offers = async () => {
       const from = openWindow(DESK).posts.length;
       send({ type: 'refresh' });
@@ -5694,7 +5684,7 @@ test('outside a local macOS window no variant whose line opens with claude-deskt
     const local = await offers();
     assert.ok(local.recipes.includes('Desktop review'), 'in a local macOS window the Desktop variant is listed');
     assert.deepStrictEqual(local.discussTask, [['default', 'Desktop'], 'Desktop'], 'and selectable on a fixed-name button');
-    assert.deepStrictEqual(local.discussGoal, [['default', 'Desktop'], 'Desktop'], 'and on the New mission row');
+    assert.deepStrictEqual(local.discussGoal, [['default', 'Desktop'], 'Desktop'], 'and on the New idea row');
 
     for (const [platform, remoteName] of [
       ['linux', undefined],
@@ -6018,9 +6008,9 @@ test("a click the mission page or the side-bar view refuses starts nothing and i
     send({ type: 'refresh' });
     const drawn = postedButtons(await windowPosted(REFUSED_QUESTIONS, 'page', at));
     assert.strictEqual(drawn.discussTask.state, 'disabled', 'the page draws the button disabled');
-    const goalRow = pane.startingOffers(context).defineMission;
+    const goalRow = pane.startingOffers(context).discussGoal;
     assert.ok(goalRow.state === 'disabled');
-    assert.deepStrictEqual(await told(() => void pane.runStartingRow(context, 'defineMission')), [goalRow.cause], "the row's click tells the cause it is drawn disabled for");
+    assert.deepStrictEqual(await told(() => void pane.runStartingRow(context, 'discussGoal')), [goalRow.cause], "the row's click tells the cause it is drawn disabled for");
     fs.writeFileSync(store, JSON.stringify({}));
 
     await pageAfter({ type: 'refresh' }, REFUSED_QUESTIONS);

@@ -1,6 +1,6 @@
 // A mission window's page script. On every load it posts a ready message and draws what the
 // extension answers for the window's one mission: that mission's page, with no tab row, no refresh
-// control, and no mission-starting button, those belonging to the side-bar view; or, in place of the
+// control, and no button of a starting row, those belonging to the side-bar view; or, in place of the
 // whole page while the live missions cannot be read, the one failure state, the failure line with
 // the cause beneath it; or, while the live read does not list the window's mission, one fixed
 // notice that the mission is no longer live, drawing no diagram, recipe, pane, or action button. A

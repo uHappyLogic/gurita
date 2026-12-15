@@ -1,8 +1,8 @@
 // The side-bar view: the one view of the extension's activity-bar container, a native tree of leaf
 // rows but two, the Ideas row and the Finished missions row described below, which have child rows: first, while it
 // stands, the plugin notice row described below, then the
-// two rows that start a mission, New mission and Define mission,
-// standing above the mission rows in every state of the view, each drawn as `startingRows.ts` lays
+// one starting row, New idea,
+// standing above the mission rows in every state of the view, drawn as `startingRows.ts` lays
 // it out from the variant the project remembers for its recipe, a click on it running that variant
 // and its inline icon action, also in its context menu, offering the recipe's variants in a
 // QuickPick that changes the remembered one without starting a run; then one row per live mission,
@@ -32,8 +32,8 @@
 // re-read the session keeps and at every run's start and end. Until the read settles, and while it
 // fails, the tree holds no mission row. Each state in which it holds no mission row is shown through the
 // view's own `message`: `No mission is live.` with no mission live, and the failure line followed by
-// the cause as the read gave it while the read fails; a read with missions clears it. The two
-// mission-starting rows are redrawn too whenever the variant remembered for either changes. The
+// the cause as the read gave it while the read fails; a read with missions clears it. The
+// starting row is redrawn too whenever the variant remembered for it changes. The
 // view's title bar carries Refresh as an icon action running the refresh command, which re-reads
 // the live missions and redraws the tree and every open window from the fresh read, the Settings
 // window included, and which the Command Palette offers too, the one other command of the
@@ -45,7 +45,7 @@
 // the code path the Settings window runs (`startHarnessCheck`), unless it has already started; its
 // result is kept for the session, so no re-read and no Refresh runs it again. While the latest
 // finished check counts a harness as `pluginNotice.ts` lays out, or could not be run at all, the
-// tree holds the plugin notice row at its very top, above the two mission-starting rows: a leaf with
+// tree holds the plugin notice row at its very top, above the starting row: a leaf with
 // a warning icon, labelled that the plugin is missing or outdated, its hover text naming each
 // counted harness or the check's cause, and its click running the Settings command. Each finished
 // check and each enabling or disabling of a harness in the Settings window redraws the tree when the
@@ -55,8 +55,8 @@
 // While the session's live read has read the project root and neither `CLAUDE.md` nor `AGENTS.md`
 // there holds a `## Mission Workflow` heading, as `bootstrapOffer.ts` reads them afresh at each
 // resolution, whatever harnesses are enabled, the tree holds the bootstrap offer row directly
-// beneath the plugin notice row and above the two mission-starting rows. It is drawn and run as
-// those two are (`startingRows.ts`), from the shipped button recipe named by its skill,
+// beneath the plugin notice row and above the starting row. It is drawn and run as
+// that one is (`startingRows.ts`), from the shipped button recipe named by its skill,
 // `init-mission-base-workflow`, with its own hidden command and the same variant action: a click
 // runs the remembered variant, which asks for no value, at the project root, the run belonging to
 // no mission. Once either file holds the heading the row is gone at the next redraw, which the
@@ -73,7 +73,8 @@
 // handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
 // a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
 // nothing, on the variant the row was drawn with, held under the idea's path, and Choose Promotion
-// Variant offers that recipe's variants in a QuickPick as the mission-starting rows' action does. A
+// Variant offers that recipe's variants in a QuickPick as the starting row's action does. A promotion is
+// started from an idea's row or window alone. A
 // handed-over idea's row carries no control that starts a run.
 //
 // While the session's live read has read the project root, the tree holds the Finished missions row
@@ -117,7 +118,7 @@ import {
 import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
-import { BOOTSTRAP_ROW, STARTING_ROWS, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
+import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
@@ -174,17 +175,16 @@ export function waitingBadge(missions: readonly MissionRow[], ideas: readonly Id
  */
 export const REFRESH_COMMAND = 'gurita.refreshMissions';
 
-/** The command a click on each mission-starting row and on the bootstrap offer row runs, hidden from the Command Palette. */
+/** The command a click on the starting row and on the bootstrap offer row runs, hidden from the Command Palette. */
 export const STARTING_COMMANDS: Readonly<Record<StartingButton, string>> = {
   bootstrap: 'gurita.bootstrapWorkflow',
   discussGoal: 'gurita.newMission',
-  defineMission: 'gurita.defineMission',
 };
 
-/** The command of the mission-starting rows' inline icon action and context-menu entry, hidden from the Command Palette. */
+/** The command of the starting row's inline icon action and context-menu entry, hidden from the Command Palette. */
 export const PICK_VARIANT_COMMAND = 'gurita.pickStartingVariant';
 
-/** The `contextValue` of a mission-starting row and of the bootstrap offer row, which the manifest's `view/item/context` entries match. */
+/** The `contextValue` of the starting row and of the bootstrap offer row, which the manifest's `view/item/context` entries match. */
 export const STARTING_ROW_CONTEXT = 'gurita.startingRow';
 
 /** The `contextValue` of a live mission's row, which the manifest's `view/item/context` entries of its context menu match. */
@@ -219,11 +219,10 @@ export function openFailure(file: string, cause: string): string {
   return `${file} could not be opened: ${cause}`;
 }
 
-/** The icon of each mission-starting row and of the bootstrap offer row. */
+/** The icon of the starting row and of the bootstrap offer row. */
 export const STARTING_ICONS: Readonly<Record<StartingButton, string>> = {
   bootstrap: 'tools',
   discussGoal: 'comment-discussion',
-  defineMission: 'new-folder',
 };
 
 /** The icon of the plugin notice row. */
@@ -270,7 +269,7 @@ export const FINISHED_FAILURE_LABEL = 'The finished missions could not be read.'
 
 /**
  * A row of the side-bar view: the plugin notice row with its hover text, the bootstrap offer row or
- * a mission-starting row, a live mission's row, the Ideas row, an idea's row beneath it with
+ * the starting row, a live mission's row, the Ideas row, an idea's row beneath it with
  * what its promotion's control runs, the Finished missions row, a finished mission's row beneath it, or the one note beneath either saying
  * it has none or its read failed.
  */
@@ -449,17 +448,17 @@ export function bootstrapStands(): boolean {
 }
 
 /**
- * The two mission-starting rows, beneath the bootstrap offer row when `bootstrap` holds, their
+ * The starting row, beneath the bootstrap offer row when `bootstrap` holds, their
  * recipes read afresh, each on the variant the project remembers.
  */
 export function startingRows(context: vscode.ExtensionContext, bootstrap = false): StartingRow[] {
   const offers = startingOffers(context);
-  const rows = STARTING_ROWS.map(({ button, label }) => startingRow(button, label, offers[button]));
-  return bootstrap ? [startingRow(BOOTSTRAP_ROW.button, BOOTSTRAP_ROW.label, offers[BOOTSTRAP_ROW.button], BOOTSTRAP_REASON), ...rows] : rows;
+  const row = startingRow(STARTING_ROW.button, STARTING_ROW.label, offers[STARTING_ROW.button]);
+  return bootstrap ? [startingRow(BOOTSTRAP_ROW.button, BOOTSTRAP_ROW.label, offers[BOOTSTRAP_ROW.button], BOOTSTRAP_REASON), row] : [row];
 }
 
 /**
- * The tree item drawing the mission-starting row `row`: a leaf whose click runs the variant it
+ * The tree item drawing the starting row or the bootstrap offer row `row`: a leaf whose click runs the variant it
  * describes, its `contextValue` offering the inline icon action and the context-menu entry.
  */
 export function startingItem(row: StartingRow): vscode.TreeItem {
@@ -692,7 +691,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
       refreshMissions(context);
       void refreshSettings(context);
     }),
-    ...[BOOTSTRAP_ROW, ...STARTING_ROWS].map(({ button }) =>
+    ...[BOOTSTRAP_ROW, STARTING_ROW].map(({ button }) =>
       vscode.commands.registerCommand(STARTING_COMMANDS[button], () => {
         startLiveRead(context);
         return runStartingRow(context, button);

@@ -5,7 +5,7 @@
 // shell whose scripts, the text renderer and then the page script, loaded from the output
 // directory through `asWebviewUri` under a content security policy, the page script posting a
 // ready message on every load and drawing what the extension answers: that one mission's page,
-// with no tab row, no refresh control, and no mission-starting button, those belonging to the
+// with no tab row, no refresh control, and no starting row's button, those belonging to the
 // side-bar view. Every window draws from the session's one live read, described
 // below, and the extension answers every ready message from it, its recipes read afresh: the
 // window's mission carrying its documents as the in-process readers parse them, the title and
@@ -145,7 +145,7 @@
 // text show: the variant remembered for the recipe on the mission, a remembered selection always
 // winning over the default, where the default or the remembered one is left out the default when
 // still offered and otherwise the first offered, and a remembered variant its recipe no longer
-// carries is dropped at the next answer. The two mission-starting controls and the bootstrap offer are the side-bar view's
+// carries is dropped at the next answer. The starting row and the bootstrap offer are the side-bar view's
 // rows, which this module serves (`startingOffers`, `runStartingRow`, `pickStartingVariant`), their
 // selection remembered once per project in `workspaceState` under a key of its own, as is that of each
 // action on an existing idea (`ideaButtons`, `promotionOffer`), which the ideas' windows
@@ -168,7 +168,7 @@
 // the issue description each from the input panel (`inputPanel.ts`), an editor tab holding one
 // textarea with Run and Cancel, every other typed value from VS Code's own input box, one line per
 // value, and each value reaches its line only as its `GURITA_*` session variable. Every one of these
-// clicks, a recipe button's, a fixed-name button's, and a mission-starting row's, starts its run
+// clicks, a recipe button's, a fixed-name button's, and a starting row's, starts its run
 // through `startAction` (`runs.ts`), which sends a variant's last line opening with
 // `claude-desktop` to Claude Desktop instead, its prompt built with the typed values written in, a
 // one-line variant creating no terminal and holding no run, and a chain sending its last line once
@@ -209,7 +209,7 @@
 // same way.
 // Outside a local macOS window (`desktopOfferedHere`), Claude Desktop is not offered: a variant
 // with a line opening with `claude-desktop` is left out of the page's lists and the fixed-name
-// buttons' and mission-starting rows' dropdowns as a disabled harness's is, whatever its state.
+// buttons' and starting row's dropdowns as a disabled harness's is, whatever its state.
 // Every edit the window makes re-reads the recipes and posts every shown mission window again, the
 // failure state again while it stands, so the pages' dropdowns and the fixed-name buttons'
 // dropdowns and labels show it at once.
@@ -224,7 +224,7 @@
 // forward without taking the focus, and the `Show terminal` control of the page's status area
 // brings it forward on a click, the focus going to it. When a run's terminal
 // closes the live missions are re-read and the fresh parse posted to every shown window. While the
-// terminal of a New mission or Define mission run is open, the first full re-read that lists a
+// terminal of a New idea run is open, the first full re-read that lists a
 // mission the live read did not list when the run started, the one the file or git watcher prompts
 // as the definition lands, opens that mission's window by itself, as a click on its row would open
 // it; a re-read started once the terminal closed opens nothing for the run, unless it is the one
@@ -403,7 +403,7 @@ const PAGE_PLACEHOLDERS = ['path'];
 /** A button on a question's card, and one among a mission page's mission-wide actions, as `typedValues.ts` names them. */
 export type { MissionAction, QuestionButton };
 
-/** A mission-starting row of the side-bar view, or its bootstrap offer row. */
+/** The starting row of the side-bar view, or its bootstrap offer row. */
 type MissionButton = StartingButton;
 
 /** A message a mission window's page posts to the extension, every one but ready naming the window's mission. */
@@ -491,13 +491,13 @@ type FixedButton = keyof typeof BUTTON_RECIPES;
  * mission; the answer-with-alternative buttons, one per alternative, each with a dropdown and a
  * selection of its own, are posted apart.
  */
-type PageButton = Exclude<FixedButton, MissionButton | IdeaButton | 'answerWithAlternative' | 'capturePrinciples'>;
+type PageButton = Exclude<FixedButton, MissionButton | IdeaAction | 'answerWithAlternative' | 'capturePrinciples'>;
 
 /** An action that runs on an existing idea: the five of its own, and the promotion to a mission, which its row in the side-bar view offers too. */
-export type IdeaAction = IdeaButton | 'defineMission';
+export type IdeaAction = IdeaButton | 'promoteIdea';
 
 /** The actions an idea's window posts a button for. */
-const IDEA_ACTIONS: readonly IdeaAction[] = ['reviewIdea', 'askIdea', 'defineMission', 'discussIdeaQuestion', 'inputIdeaQuestion', 'inputIdeaDecision'];
+const IDEA_ACTIONS: readonly IdeaAction[] = ['reviewIdea', 'askIdea', 'promoteIdea', 'discussIdeaQuestion', 'inputIdeaQuestion', 'inputIdeaDecision'];
 
 /** The fixed-name buttons on a mission's page posted once with its mission, by the button. */
 const PAGE_BUTTONS: readonly PageButton[] = ['discussQuestion', 'answerQuestion', 'discussTask', 'askMission'];
@@ -708,11 +708,11 @@ let settled = 0;
 /** What is called after every re-read the session's live read keeps, a full one or a burst's. */
 const readListeners: (() => void)[] = [];
 
-/** What is called after every change to the variants remembered for the two mission-starting controls. */
+/** What is called after every change to the variants remembered once per project. */
 const startingListeners: (() => void)[] = [];
 
 /**
- * One run of the two defining rows, New mission's or Define mission's: the paths of the live
+ * One run of the New idea row, whose conversation may define a mission: the paths of the live
  * missions it found when it started, each mission whose window it opened since added, and whether
  * its terminal closed while a full re-read started before the close was still under way.
  */
@@ -728,7 +728,7 @@ interface DefiningRun {
  */
 const definingRuns = new Set<DefiningRun>();
 
-/** What the side-bar view's mission-starting rows and bootstrap offer row last drew, which a row's click runs. */
+/** What the side-bar view's starting row and bootstrap offer row last drew, which a row's click runs. */
 let drawnOffers: Record<MissionButton, StartingOffer> | undefined;
 
 /**
@@ -810,8 +810,8 @@ export function onSessionRead(listener: () => void): vscode.Disposable {
 }
 
 /**
- * Calls `listener` after every change to a variant remembered once per project, for either
- * mission-starting control or an idea's promotion, made from the side-bar view's QuickPick, or for a
+ * Calls `listener` after every change to a variant remembered once per project, for the
+ * starting row or an idea's promotion, made from the side-bar view's QuickPick, or for a
  * button of a finished mission's or an idea's window, made from its dropdown, and after every edit in
  * the Settings window, which may change what any of them runs, until the returned disposable is disposed.
  */
@@ -1638,7 +1638,7 @@ function closeDefiningRun(run: DefiningRun): void {
 
 /**
  * The selections of the controls whose variant the project's `workspaceState` remembers once for the
- * project, the mission-starting rows' and the ideas' among them, by recipe name, every remembered variant its recipe in the merged list `read` no
+ * project, the starting row's and the ideas' among them, by recipe name, every remembered variant its recipe in the merged list `read` no
  * longer carries dropped from it. A failed read drops nothing.
  */
 function projectSelections(context: vscode.ExtensionContext, read: RecipeRead): ProjectSelections {
@@ -1703,7 +1703,7 @@ async function postWindow(context: vscode.ExtensionContext, win: MissionWindow):
 
 /**
  * Tells every surface drawn from the recipes that an edit in the Settings window changed them: the
- * side-bar view's two mission-starting rows are redrawn, their recipes read afresh, and every
+ * side-bar view's starting row is redrawn, its recipe read afresh, and every
  * mission window is posted its answer again while it is shown, the recipes, the harnesses' states
  * and lists, and the default re-read once for them all, so its Remaining tasks list's assignments
  * follow a harness enabled or disabled at once. A hidden window draws it from its next ready message.
@@ -2641,7 +2641,7 @@ const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   answerQuestion: ['path', 'Short Title', ...QUESTION_BUTTONS.answerQuestion.typed],
   answerWithAlternative: ['path', 'Short Title', 'Alternative Id'],
   discussGoal: MISSION_BUTTONS.discussGoal.typed,
-  defineMission: MISSION_BUTTONS.defineMission.typed,
+  promoteIdea: ['idea path'],
   discussTask: ['path', ...MISSION_ACTIONS.discussTask.typed],
   askMission: ['path', ...MISSION_ACTIONS.askMission.typed],
   bootstrap: MISSION_BUTTONS.bootstrap.typed,
@@ -2839,7 +2839,7 @@ async function runMissionAction(
 }
 
 /**
- * The directory a mission-starting run starts in: the project root the latest live read read, else
+ * The directory a starting row's run starts in: the project root the latest live read read, else
  * the top level of the git work tree holding the first workspace folder, else that folder, and
  * undefined when no folder is open.
  */
@@ -2856,10 +2856,10 @@ export async function startingRoot(): Promise<string | undefined> {
 }
 
 /**
- * What the mission-starting control `button` runs, out of the merged list `read` and the variant
+ * What the control `button`, a side-bar row or the promotion of an idea, runs, out of the merged list `read` and the variant
  * the project remembers for its recipe, as `buttonRecipe` offers it.
  */
-function startingOffer(read: RecipeRead, button: MissionButton, remembered: ProjectSelections): StartingOffer {
+function startingOffer(read: RecipeRead, button: MissionButton | 'promoteIdea', remembered: ProjectSelections): StartingOffer {
   if (read.state === 'failed') {
     return { state: 'refused', cause: `The actions could not be read: ${read.cause}` };
   }
@@ -2879,19 +2879,18 @@ function startingOffer(read: RecipeRead, button: MissionButton, remembered: Proj
   return { state: 'refused', cause: found.cause };
 }
 
-/** What the two mission-starting controls and the bootstrap offer run, their recipes read afresh, each on the variant the project remembers. */
+/** What the starting row and the bootstrap offer run, their recipes read afresh, each on the variant the project remembers. */
 function readStartingOffers(context: vscode.ExtensionContext): Record<MissionButton, StartingOffer> {
   const read = readRecipeList(context);
   const remembered = projectSelections(context, read);
   return {
     bootstrap: startingOffer(read, 'bootstrap', remembered),
     discussGoal: startingOffer(read, 'discussGoal', remembered),
-    defineMission: startingOffer(read, 'defineMission', remembered),
   };
 }
 
 /**
- * What the side-bar view's mission-starting rows and bootstrap offer row draw, their recipes read afresh, noted as what
+ * What the side-bar view's starting row and bootstrap offer row draw, their recipes read afresh, noted as what
  * a row's click runs.
  */
 export function startingOffers(context: vscode.ExtensionContext): Record<MissionButton, StartingOffer> {
@@ -2900,16 +2899,14 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
 }
 
 /**
- * Runs the side-bar view's mission-starting row `button` on the variant it last drew: for New mission
- * the idea, typed into the input panel, for Define mission the path of an idea, typed into an
- * input box, and for the bootstrap offer row nothing typed. A Define mission run is held under the
- * idea's path, so a second one started on it while it goes starts nothing, and the other two belong
- * to nothing. A row drawn with no variant, or whose recipe cannot be read or run,
- * tells why in an error notification, and a panel cancelled or closed or a box dismissed with
- * Escape starts nothing. A New mission or Define mission run started in a terminal while a
+ * Runs the side-bar view's row `button` on the variant it last drew: for New idea the idea, typed
+ * into the input panel, and for the bootstrap offer row nothing typed. Either run belongs to
+ * nothing. A row drawn with no variant, or whose recipe cannot be read or run,
+ * tells why in an error notification, and a panel cancelled or closed
+ * starts nothing. A New idea run started in a terminal while a
  * successful live read stands notes the missions that read lists, and every full re-read the session
  * keeps while its terminal is open opens the window of each live mission it lists beyond them, once,
- * the one the run defined; a run that defined none, a re-read that fails, and a re-read started
+ * the one defined in the run's conversation; a run that defined none, a re-read that fails, and a re-read started
  * once the terminal closed open nothing, unless it is the one kept in place of a re-read still under
  * way at the close.
  */
@@ -2930,17 +2927,15 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
   const variant = offer.variants[offer.selected];
   const root = await startingRoot();
   const defining: DefiningRun | undefined =
-    button !== 'bootstrap' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
-  // The promotion is started on the idea at the typed path; the other two belong to nothing.
-  const subject = button === 'defineMission' ? { idea: typed['idea path'] } : undefined;
-  const started = await startAction(context, root, subject, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
+    button === 'discussGoal' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
+  const started = await startAction(context, root, undefined, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
   if (defining !== undefined && started) {
     definingRuns.add(defining);
   }
 }
 
 /**
- * Offers the variants the mission-starting control `button` can run in a QuickPick, each by its
+ * Offers the variants the side-bar view's row `button` can run in a QuickPick, each by its
  * name with its harness, model, and effort beside it and the one selected marked, and remembers
  * the variant picked once per project without starting a run; every listener is told. A control
  * with no variant to offer tells why in an error notification, and a QuickPick dismissed remembers
@@ -2983,10 +2978,10 @@ async function pickOffered(context: vscode.ExtensionContext, offer: StartingOffe
  */
 export function promotionOffer(context: vscode.ExtensionContext): StartingOffer {
   const read = readRecipeList(context);
-  return startingOffer(read, 'defineMission', projectSelections(context, read));
+  return startingOffer(read, 'promoteIdea', projectSelections(context, read));
 }
 
-/** Offers the promotion's variants in a QuickPick, as `pickStartingVariant` offers a mission-starting control's. */
+/** Offers the promotion's variants in a QuickPick, as `pickStartingVariant` offers a starting row's. */
 export async function pickPromotionVariant(context: vscode.ExtensionContext): Promise<void> {
   await pickOffered(context, promotionOffer(context));
 }
@@ -3005,7 +3000,7 @@ export function ideaButtons(context: vscode.ExtensionContext): { entries: Partia
 /**
  * What a finished mission's window's Capture principles button runs, its recipe, the one named
  * `capture-mission-principle-updates`, read afresh, as `fixedButton` gives it, the variant its
- * dropdown stands on remembered once per project, as the mission-starting rows' is: the entry
+ * dropdown stands on remembered once per project, as the starting row's is: the entry
  * posted to the page, none when the recipe cannot be read or run, and what the button's click and
  * dropdown are checked against.
  */

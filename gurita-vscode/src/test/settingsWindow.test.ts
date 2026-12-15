@@ -346,9 +346,9 @@ function project(): string {
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-settings-home-'));
 process.env.HOME = home;
 fs.mkdirSync(path.join(home, '.gurita'));
-/** The line of the own variant `quick` that `promote-mission-idea-to-delivery` gains from the own recipe file. */
-const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --model "gemini-4-argon" --effort low;';
-fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), '### promote-mission-idea-to-delivery\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n');
+/** The line of the own variant `quick` that `discuss-new-mission-idea` gains from the own recipe file. */
+const QUICK_LINE = 'agy -i "/gurita:discuss-new-mission-idea <idea description>" --model "gemini-4-argon" --effort low; # interactive';
+fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), '### discuss-new-mission-idea\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n');
 
 /** A stand-in for the packaged check script, printing every harness found at the packaged version and logging each run. */
 const checkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-settings-check-'));
@@ -528,7 +528,7 @@ test("the harness check runs once in the session, across the window's close and 
   await until(() => checkRuns() === 2, 'check again runs the check afresh');
 });
 
-test("an edit made in the Settings window reaches the open mission windows' pages and the two mission-starting rows at once", async () => {
+test("an edit made in the Settings window reaches the open mission windows' pages and the starting row at once", async () => {
   commands.get(missionTree.OPEN_MISSION_COMMAND)?.(ALPHA);
   const pane = panels.find((each) => each.viewType === MISSION_VIEW_TYPE);
   assert.ok(pane?.receive !== undefined, "the mission's window is open");
@@ -536,7 +536,7 @@ test("an edit made in the Settings window reaches the open mission windows' page
     pane.receive?.({ type: 'ready' });
     return postedOf(pane, 'page').length > 0;
   }, "the mission's window draws the live read");
-  assert.strictEqual(rowDescription('Define mission'), 'sonnet · medium', "the recipe's shipped default stands");
+  assert.strictEqual(rowDescription('New idea'), 'fable · xhigh', "the recipe's shipped default stands");
 
   let redraws = 0;
   tree.onDidChangeTreeData(() => {
@@ -545,14 +545,14 @@ test("an edit made in the Settings window reaches the open mission windows' page
   const window = openWindow();
   let from = window.posted.length;
   let paneFrom = pane.posted.length;
-  sendSettings({ type: 'pickDefault', recipe: 'promote-mission-idea-to-delivery', variant: { name: 'quick', origin: 'own' } });
+  sendSettings({ type: 'pickDefault', recipe: 'discuss-new-mission-idea', variant: { name: 'quick', origin: 'own' } });
   await until(() => postedOf(window, 'variants', from).length > 0 && postedOf(pane, 'page', paneFrom).length > 0, "the edit is posted to the Settings window and the mission's window");
   const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; isDefault: boolean }[] }[] }).recipes.find(
-    (each) => each.name === 'promote-mission-idea-to-delivery',
+    (each) => each.name === 'discuss-new-mission-idea',
   );
   assert.deepStrictEqual(listed?.variants.filter((each) => each.isDefault).map((each) => each.name), ['quick'], 'the window lists the default picked');
   assert.ok(redraws > 0, 'the tree is redrawn');
-  assert.strictEqual(rowDescription('Define mission'), 'gemini-4-argon · low', 'the Define mission row describes the default picked');
+  assert.strictEqual(rowDescription('New idea'), 'gemini-4-argon · low', 'the New idea row describes the default picked');
 
   redraws = 0;
   from = window.posted.length;
@@ -560,24 +560,22 @@ test("an edit made in the Settings window reaches the open mission windows' page
   sendSettings({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: false });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0 && postedOf(pane, 'page', paneFrom).length > 0, "the harness edit is posted to the Settings window and the mission's window");
   assert.ok(redraws > 0, 'the tree is redrawn');
-  assert.strictEqual(rowDescription('Define mission'), 'sonnet · medium', 'the row falls back off the disabled harness at once');
+  assert.strictEqual(rowDescription('New idea'), 'fable · xhigh', 'the row falls back off the disabled harness at once');
   const narrowed = postedOf(pane, 'page', paneFrom)[0];
   assert.ok(
     !JSON.stringify(narrowed.mission).includes('agy '),
     "the mission's page is posted with no variant of the disabled harness selected",
   );
 
-  // With Claude Code disabled too, neither row has a variant left to run, and both say so at once.
-  assert.strictEqual(rowDescription('New mission'), 'fable · xhigh');
+  // With Claude Code disabled too, the row has no variant left to run, and says so at once.
   from = window.posted.length;
   sendSettings({ type: 'setHarnessEnabled', harness: 'claude', enabled: false });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0, 'the harness edit is posted to the window');
-  await until(() => rowDescription('New mission') === startingRows.DISABLED_DESCRIPTION, 'the New mission row follows the edit');
-  assert.strictEqual(rowDescription('Define mission'), startingRows.DISABLED_DESCRIPTION, 'and so does the Define mission row');
+  await until(() => rowDescription('New idea') === startingRows.DISABLED_DESCRIPTION, 'the New idea row follows the edit');
   from = window.posted.length;
   sendSettings({ type: 'setHarnessEnabled', harness: 'claude', enabled: true });
   await until(() => postedOf(window, 'harnessSettings', from).length > 0, 'the harness edit is posted to the window');
-  assert.strictEqual(rowDescription('New mission'), 'fable · xhigh');
+  assert.strictEqual(rowDescription('New idea'), 'fable · xhigh');
 });
 
 test('the refresh command re-reads the open Settings window, its lists posted afresh and the check left as it stands', async () => {

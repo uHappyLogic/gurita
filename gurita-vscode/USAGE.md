@@ -9,14 +9,14 @@ how to install it are in [`README.md`](README.md), the page the listings show.
 ## The side-bar view
 
 The extension contributes an activity-bar entry, **Gurita**, its icon three octopus arms,
-holding one side-bar view, **Missions**: a native tree of rows, the two rows that start a
-mission, **New mission** and **Define mission**, standing above one row per live mission, in the
+holding one side-bar view, **Missions**: a native tree of rows, the one starting row,
+**New idea**, standing above one row per live mission, in the
 order `missions.py live` prints them, and beneath them all the two rows with child rows: **Ideas**,
 which lists the project's ideas (see The Ideas row below), and under it **Finished missions**, which
 expands to the missions already finished (see The Finished missions row below). While the
 Gurita plugin is missing or outdated on a harness you use, a plugin notice row stands above them
 all (see The plugin notice row below), and while the project has not been bootstrapped for the
-mission workflow, a bootstrap offer row stands above the two rows that start a mission (see The
+mission workflow, a bootstrap offer row stands above the starting row (see The
 bootstrap offer row below).
 
 The view's title bar carries **Refresh** as an icon action. It runs the command
@@ -36,7 +36,7 @@ and only **Check again** in the Settings window and the end of an install or upd
 afresh.
 
 While at least one harness counts, the tree holds a plugin notice row at its very top, above
-**New mission** and **Define mission**. A harness counts when it is enabled under **Harnesses**
+**New idea**. A harness counts when it is enabled under **Harnesses**
 in the Settings window, its CLI is found, and its plugin check or version check fails: the Gurita
 plugin is not installed, the harness's plugin listing could not be read, the copy is installed but
 disabled, or the installed copy is older than the packaged version. A harness you disabled in the
@@ -59,7 +59,7 @@ two lines described under The mission rows below, and no notification is shown.
 
 While neither `CLAUDE.md` nor `AGENTS.md` at the project root holds a `## Mission Workflow`
 heading, the section `init-mission-base-workflow` writes, the tree offers the workflow bootstrap as
-a row, **Bootstrap the workflow**, at its top: above **New mission** and **Define mission**, and
+a row, **Bootstrap the workflow**, at its top: above **New idea**, and
 beneath the plugin notice row while that stands. Both files are read, whatever harnesses are
 enabled in the Settings window, since `CLAUDE.md` is the context file of Claude Code and
 `AGENTS.md` that of Antigravity and Codex; a file that is absent holds no heading, and the heading
@@ -67,7 +67,7 @@ counts only as a line of its own, so the older `## Milestone Workflow` section a
 the plugin wrote leaves the row standing. The row needs a project root, so it stands only once the
 live missions have been read.
 
-- The row is drawn as the two rows that start a mission are (see The rows that start a mission
+- The row is drawn as the starting row is (see The New idea row
   below): its description shows the model and effort of the variant remembered for its recipe,
   for example `sonnet · medium` for the shipped one, and its hover text says why the row stands,
   then names the recipe, as `Action: init-mission-base-workflow`, and the variant, then the
@@ -78,54 +78,48 @@ live missions have been read.
   `claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;`.
   The skill takes no argument, so nothing is asked for: the run starts at once at the project
   root and belongs to no mission.
-- The same **Choose Variant** action as on the two rows below, inline and in the row's context
+- The same **Choose Variant** action as on the row below, inline and in the row's context
   menu, changes the variant remembered for the recipe once per project.
 
 The offer is gone once either file holds the heading: the bootstrap's commit, the run's end, and
 **Refresh** each redraw the tree, which reads both files afresh. Its command
 (`gurita.bootstrapWorkflow`) is hidden from the Command Palette.
 
-### The rows that start a mission
+### The New idea row
 
-**New mission** runs the `discuss-new-mission-idea` recipe and **Define mission** the
-`promote-mission-idea-to-delivery` recipe. Every mission starts from an idea, kept in a directory
-of its own holding an `idea.md`. A **New mission** run opens one from the description you type: it
+**New idea** runs the `discuss-new-mission-idea` recipe. Every mission starts from an idea, kept in a directory
+of its own holding an `idea.md`. A **New idea** run opens one from the description you type: it
 writes and commits `ideas/<slug>/idea.md`, holds a conversation about what you want done, writes
 what it settles into that document, and ends on the idea's path. It defines no mission and never
 asks to. A headless variant of the recipe ends once the idea is committed and reported.
-**Define mission** creates a mission from an idea that already stands, one that a
-**New mission** run left or one you wrote by hand with its goal under `## Goal`, given the path of
-the idea's directory, which is all you type: the promotion works out the mission's scope, the
-directory holding the core of its work, itself. The hover text of the idea's row under **Ideas**
-names the path. Both rows stand at the top of the tree in every state of the view: before the first read
+It is the one starting row: no row defines a mission. A mission is created only from a listed idea, one
+that a **New idea** run left or one you wrote by hand under `ideas/` with its goal under `## Goal`, by
+the promotion on that idea's row (see The Ideas row below) or in its window (see The idea windows
+below). There you type nothing: the promotion takes the idea's path from where you click and works out
+the mission's scope, the directory holding the core of its work, itself. The row stands at the top of
+the tree in every state of the view: before the first read
 settles, with no mission live, while the live missions cannot be read, and above the mission rows.
 
 - The row's label is its control's name.
 - Its description shows the model and effort of the variant remembered for its recipe, read from
-  that variant's lines, for example `sonnet · medium` for the shipped
-  `promote-mission-idea-to-delivery` and `fable · xhigh` for the shipped
+  that variant's lines, for example `fable · xhigh` for the shipped
   `discuss-new-mission-idea`. The harness is left out, so that the description fits a side bar of
   normal width. A variant whose lines carry different values names each once, separated by commas, a value no line carries is left out (a Codex line
   written without its effort override has no effort), and a variant whose lines carry neither a
   model nor an effort is described by its name.
 - Its hover text names the recipe, as `Action: <name>`, and the variant, then the variant's
-  harness, model, and effort in full on one line, for example `Claude Code · sonnet · medium`,
+  harness, model, and effort in full on one line, for example `Claude Code · fable · xhigh`,
   with the variant's lines as written beneath it. A variant whose lines carry none of the three
   has no such line.
-- A click on the row runs that variant: **New mission** asks for the idea, what you want done, in
-  the input panel, and **Define mission** for the path of an idea's directory, its trailing slash
-  included, such as `ideas/getting-started-guide/`, in VS Code's own input box, as a mission
-  page's buttons ask for theirs, and for no scope. The run then starts at the project root. A
-  **New mission** run belongs to no mission and no idea; a **Define mission** run is held under the
-  idea's path (see An idea's runs). **Cancel** or closing the panel's tab, like Escape in a box, starts
-  nothing.
-- Both rows open the window of the mission their run defines by itself, as a click on its new row
-  would open it. Each run notes the live missions when it starts, and the window opens on the first
+- A click on the row runs that variant: it asks for the idea, what you want done, in
+  the input panel, and the run then starts at the project root. It belongs to no mission and no idea.
+  **Cancel** or closing the panel's tab starts nothing.
+- A **New idea** run defines no mission of its own, but should you promote an idea yourself in its
+  conversation, the new mission's window opens by itself, as a click on its new row
+  would open it. The run notes the live missions when it starts, and the window opens on the first
   full re-read, made while the run's terminal is still open, that lists a live mission the run did
   not find at its start: the re-read the file and git watchers make as the definition's
-  `requirements.md` appears or its commit lands. A **Define mission** run's mission therefore
-  opens as soon as its definition lands, before its terminal closes, while a **New mission** run
-  opens an idea and defines no mission of its own. The window opens once: closed, it is not
+  `requirements.md` appears or its commit lands. The window opens once: closed, it is not
   opened again by a later re-read. A run that defined no mission opens nothing, and so does a re-read that fails; a re-read
   still under way when the terminal closes counts as made while it was open, so the re-read that
   replaces it opens the window.
@@ -143,7 +137,7 @@ settles, with no mission live, while the live missions cannot be read, and above
   and one whose recipe cannot be read or run reads `cannot run`, each with the cause in its hover
   text and told in an error notification on a click or on the action.
 
-The commands behind the two rows and the action (`gurita.newMission`, `gurita.defineMission`,
+The commands behind the row and the action (`gurita.newMission`
 and `gurita.pickStartingVariant`, which the bootstrap offer row also offers) are hidden from the
 Command Palette.
 
@@ -214,7 +208,7 @@ A mission row's context menu, opened by right-clicking it, offers four entries:
 
 Their commands (`gurita.openMissionRequirements`, `gurita.openMissionTasks`,
 `gurita.revealMission`, and `gurita.copyMissionPath`) are hidden from the Command Palette, and the
-rows that start a mission do not offer them.
+**New idea** row does not offer them.
 
 Showing the view for
 the first time starts the
@@ -223,8 +217,8 @@ redrawn on every re-read (after each burst of file events, each refresh, and eac
 and at every run's start and end. Until the first read settles, and while the live missions
 cannot be read, the tree holds no mission row.
 
-When the view has no mission row to draw it says why in its own message, above the two
-mission-starting rows, with no placeholder row:
+When the view has no mission row to draw it says why in its own message, above the
+**New idea** row, with no placeholder row:
 with no mission live the message is `No mission is live.`, and while the live missions cannot be
 read it is `The live missions could not be read.` followed by the cause as the read gave it. A read
 that lists missions clears the message, and the view's other contents stay as they are in every
@@ -260,7 +254,7 @@ read, with no mission live too, and not while they cannot be read.
   actions, shown as you point at the row and offered in its context menu too. **Promote to Mission**
   runs the `promote-mission-idea-to-delivery` recipe on the idea at once, asking nothing. **Choose
   Promotion Variant** opens a QuickPick of that recipe's variants, as **Choose Variant** does on the
-  rows that start a mission, and starts no run; the pick is remembered once per project, so every
+  **New idea** row, and starts no run; the pick is remembered once per project, so every
   idea's row and window stands on it. The row's hover text names the variant a click runs, such as
   `Promote to mission: default (Claude Code · sonnet · medium)`, or why none runs, and beneath it, only
   while open questions stand, how many there are and that a promotion leaves them unanswered, such as
@@ -324,7 +318,7 @@ forward with a notification. The button is drawn as a mission page's fixed-name 
 its name and beneath it the name of the variant selected, that variant's lines as its hover text,
 with an arrow-only dropdown of the recipe's variants beside it (see The buttons that run a recipe
 by its fixed name below); the variant you select there is remembered once for the open
-workspace, as the rows that start a mission remember theirs, so every finished mission's window
+workspace, as the **New idea** row's is, so every finished mission's window
 stands on it.
 
 ## The mission windows
@@ -344,9 +338,9 @@ with its title and described by its path, and opens the picked one's window, or 
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
 is no other entry point: there is no status bar item or keybinding, and the one window that opens
-by itself is the window of the mission a **New mission** or **Define mission** run defined, on
-the first re-read that lists it while that run's terminal is open (see The rows that
-start a mission above); a mission made any other way gets its row through the next re-read and
+by itself is the window of a mission defined in a **New idea** run's conversation, on
+the first re-read that lists it while that run's terminal is open (see The New idea
+row above); a mission made any other way gets its row through the next re-read and
 its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
 and tab position it held, its page redrawn from a fresh read of the live missions and its
@@ -360,7 +354,7 @@ Palette offers.
 The project root is the top level of the git work tree holding the first workspace folder;
 every other folder is ignored. The extension reads the live missions that `missions.py live`
 prints from that root once for the whole session, and every open window draws its mission from
-that one read. A mission's window holds no **Refresh**, **New mission**, or **Define mission**
+that one read. A mission's window holds no **Refresh** or **New idea**
 control: those belong to the side-bar view (see The side-bar view above). Its editor title bar
 carries **Settings**, a gear icon action that opens the Settings window, or brings it forward,
 exactly as the side-bar view's gear does (see The Settings window below); it stands there in
@@ -589,7 +583,7 @@ control on each model and effort chip under **Models and efforts** keep their ow
 and each harness's toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
-The long ones, an answer, an issue description, for **New mission** an idea, and on an idea's window
+The long ones, an answer, an issue description, for **New idea** an idea, and on an idea's window
 your input or question, are typed
 into the input panel: a small window of its own opened as an editor tab, titled
 **Gurita: Answer**, **Gurita: Issue**, **Gurita: Idea**, **Gurita: Input**, or **Gurita: Ask**, holding the value's prompt above one
@@ -599,8 +593,7 @@ panel; a **Run** with nothing but blanks typed is refused with a line beneath th
 the panel stays open. **Cancel**, or closing the panel's tab, starts nothing, as Escape in an
 input box does. Text typed in a panel whose tab you leave and come back to is still there, but
 a panel open when VS Code restarts or the window reloads is not restored, and its run is not
-started. The other values, a question, a discussion note, and for **Define mission** an
-idea's path, typed as a path from the project root, are typed into VS Code's own
+started. The other values, a question and a discussion note, are typed into VS Code's own
 input box, one line per value, as are the Settings window's names and list entries. Only the discussion note may be left
 empty. A click
 on a recipe button starts its run at once in a terminal; every recipe button shows its lines,
@@ -646,7 +639,7 @@ click until the task run's own end file stands. A run whose terminal is closed b
 stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
 could not be made, which is started without the option; its report then calls it stopped. A run
 started on an existing idea ends the same way (see An idea's runs). A run that belongs to neither,
-**New mission**'s and **Bootstrap the workflow**'s, is handed no end file and ends when its terminal
+**New idea**'s and **Bootstrap the workflow**'s, is handed no end file and ends when its terminal
 closes. On a project connected to Discord as the run starts (see Discord
 under The Settings window) a run of a mission is also handed a progress file beside its end file,
 which Discord alone reads (see The progress file under The runner); the page draws the run's end exactly as above.
@@ -665,7 +658,7 @@ every recipe chain, the task run, **Auto-assign**, and the question card's typed
 with an alternative. **Derive and complete tasks** notifies once, under its own name, at its task
 run's end, or at the step that stopped when its chain or its Auto-assign step ends the action. A
 run made of one interactive line alone, the card's discussion, **New task**, and
-**Ask in mission context**, notifies nothing, nor do **New mission** and any run belonging to no
+**Ask in mission context**, notifies nothing, nor do **New idea** and any run belonging to no
 live mission, such as a finished mission's **Capture principles**; an idea's runs are told of under
 An idea's runs. The
 terminal's later close adds no second notification, and a run whose terminal is closed before its
@@ -866,8 +859,8 @@ holds a change not yet committed is neither read nor shown.
 ### An idea's runs
 
 Every run started on an idea that already exists, the promotion to a mission included, is held under
-the idea's path as a mission's run is held under the mission's: those of the idea window's buttons, the
-promotion from the idea's row, and the **Define mission** row's, on the path you type. A run that opens a new idea, **New mission**'s, has
+the idea's path as a mission's run is held under the mission's: those of the idea window's buttons and the
+promotion from the idea's row. A run that opens a new idea, **New idea**'s, has
 no idea to belong to when it starts, so it belongs to nothing.
 
 - **One run at a time.** While a run of the idea goes, a second start on it starts nothing and sends
@@ -1350,8 +1343,8 @@ buttons, dropdowns, and the anchors to its sections only: anything you type is a
 Code's own input box. Every
 edit you make in it shows at once on every other surface: the mission pages, their dropdowns and
 the buttons that run a recipe by its fixed name, are posted again with their recipes re-read,
-and the side-bar view's **New mission** and **Define mission** rows are redrawn from the variant
-they now run. **Refresh** re-reads the window too, its lists read afresh, without running the
+and the side-bar view's **New idea** row is redrawn from the variant
+it now runs. **Refresh** re-reads the window too, its lists read afresh, without running the
 harness check. Like the mission windows it survives a restart or a window reload: when it was
 open it comes back in the editor group and tab position it held, redrawn from fresh reads, and a
 second one coming back while it is already open is closed.
@@ -1598,8 +1591,8 @@ kept and comes back once the harness is enabled again. The buttons that run a re
 name (on the question card and its alternatives, **New task**, and **Ask in mission context**) are reached the same way: such a variant leaves the dropdown beside the button and a
 click on it starts nothing, the button stands on its default or its first remaining variant as a
 recipe button does, and a button left with no variant stays drawn but disabled, with no dropdown
-beside it, until the harness is enabled again. The side-bar view's **New mission** and **Define
-mission** rows leave such a variant out of their QuickPick the same way, and a row left with no
+beside it, until the harness is enabled again. The side-bar view's **New idea** row
+leaves such a variant out of its QuickPick the same way, and left with no
 variant reads `no variant enabled`. In a window where Claude Desktop is not offered, any but a
 local macOS one, a variant with a line opening with `claude-desktop` is left out the same way
 whatever Claude Desktop's state, its remembered selection kept and coming back in a local macOS
@@ -2732,8 +2725,8 @@ placeholder the page cannot fill is left off, and one holding a placeholder the 
 know is shown as a non-runnable entry when selected. The list follows the step, so it changes
 whenever a run or a change to a mission document moves the diagram's filled block. The buttons
 that run a recipe by its fixed name (on the question card and its alternatives, **New task**, and
-**Ask in mission context**) are offered whatever the step, as are the side-bar view's **New mission** and **Define mission**
-rows and its bootstrap offer row.
+**Ask in mission context**) are offered whatever the step, as are the side-bar view's **New idea**
+row and its bootstrap offer row.
 
 Under the page's **Actions** heading the list is drawn in up to three parts, one recipe to a row: each
 row holds the recipe's button with its dropdown beside it and, to their right, the recipe's one
@@ -2788,9 +2781,9 @@ recipe by its fixed name are never listed on the page; those buttons carry their
 Five buttons on a mission's page run a recipe by its fixed name, whatever the step: **Discuss**
 and **Answer** on the question card, **Answer with this alternative** on each of its
 alternatives, and **New task** and **Ask in mission context** among the mission-wide actions in
-the **Actions** list. The two rows that start a mission, **New mission** and **Define
-mission**, and the bootstrap offer row run theirs from the side-bar view (see The rows that
-start a mission and The bootstrap offer row above), and **Capture principles** on a finished
+the **Actions** list. The **New idea**
+row and the bootstrap offer row run theirs from the side-bar view (see The New idea
+row and The bootstrap offer row above), and **Capture principles** on a finished
 mission's window runs its own (see The Finished missions row above). The five, and **Capture
 principles** too, pick a variant as the recipe buttons do. Beside each stands a dropdown of its
 recipe's variants, drawn as its arrow alone and listing, opened, the variants in the recipe's
@@ -2824,7 +2817,7 @@ remembered selection always wins over the default picked in the Settings window,
 default leaves it standing. With nothing remembered, or with the remembered variant left out of
 the dropdown, the button stands on the default when the dropdown offers it and otherwise on the
 first variant offered. For **Capture principles** it is remembered once for the workspace, in the
-same map as the rows that start a mission, since a finished mission is no longer live, so every
+same map as the **New idea** row's, since a finished mission is no longer live, so every
 finished mission's window stands on it, and so it is for the idea windows' buttons and the promotion
 on an idea's row. When the remembered variant is gone from the recipe, deleted or renamed in
 the Settings window or taken out of your own recipe file, the selection is dropped and the button
@@ -3471,7 +3464,7 @@ Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the op
 terminal to close; the extension hands it to every run it starts for a mission or on an existing
 idea, shows the run ended the moment the file stands (see When a run ends and An idea's runs above),
 and reads the file's fields into the run's report (see The last run's report above). A run it starts
-for neither, from **New mission** or **Bootstrap the workflow**, is handed none and ends for the
+for neither, from **New idea** or **Bootstrap the workflow**, is handed none and ends for the
 extension when its terminal closes. On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
@@ -3675,8 +3668,8 @@ click, and a chain first runs its earlier lines in a terminal and then sends its
 chain ending in Claude Desktop below). That holds wherever the action is fired: its button in a
 mission page's action list, such as `Review requirements`, `Derive tasks`, or `Finish mission`, **Discuss**,
 **Answer**, and **Answer with this alternative** on the question card, **New task** and **Ask in
-mission context** on a mission's page, the side-bar view's **New mission** and **Define mission**
-rows and its bootstrap offer row, and **Capture principles** on a finished mission's window. Every
+mission context** on a mission's page, the side-bar view's **New idea**
+row and its bootstrap offer row, and **Capture principles** on a finished mission's window. Every
 other variant runs in a terminal as before.
 Claude Desktop is offered only in a local macOS window:
 in any other window no such variant is listed or selectable, and a click naming one sends nothing
@@ -3699,8 +3692,8 @@ Desktop's own settings.
 
 The send is fire-and-forget: no run is tracked for the session Claude Desktop opens. A variant of
 one line holds no run at all: the mission's page keeps its action buttons enabled, a second click
-sends the action again, the live missions are not re-read for it, and a **New mission** or
-**Define mission** row's send opens no window by itself, since no terminal of its run is open. A click is still refused, as any is,
+sends the action again, the live missions are not re-read for it, and the
+**New idea** row's send opens no window by itself, since no terminal of its run is open. A click is still refused, as any is,
 while a terminal run of that mission is going. After a send that went out VS Code shows nothing;
 Claude Desktop coming to the front is the sign. A failed send is told only from the outcome of the
 `open` call itself, with no check made beforehand, in one error notification,

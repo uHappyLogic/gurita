@@ -369,7 +369,7 @@ test("the ready message is answered with the idea's title, path, status, and thr
   const panel = ofIdea('A guide');
   panel.receive({ type: 'ready' });
   const { buttons, ...idea } = last(panel).idea as import('../ideaWindow').PostedIdea;
-  assert.deepStrictEqual(Object.keys(buttons ?? {}).sort(), ['askIdea', 'defineMission', 'discussIdeaQuestion', 'inputIdeaDecision', 'inputIdeaQuestion', 'reviewIdea']);
+  assert.deepStrictEqual(Object.keys(buttons ?? {}).sort(), ['askIdea', 'discussIdeaQuestion', 'inputIdeaDecision', 'inputIdeaQuestion', 'promoteIdea', 'reviewIdea']);
   assert.strictEqual(last(panel).type, 'idea');
   assert.deepStrictEqual(idea, {
     promotionNotice: '2 open questions stand: a promotion leaves them unanswered.',
@@ -570,7 +570,7 @@ test("each button runs its recipe by its fixed name with the idea's path filled 
       typed: ['Gurita: Input', 'Markdown.'],
       env: { GURITA_DECISION_IDENTIFIER: 'File format', GURITA_IDEA_INPUT: 'Markdown.' },
     },
-    { message: { button: 'defineMission' }, recipe: 'promote-mission-idea-to-delivery', prompt: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea ', env: {} },
+    { message: { button: 'promoteIdea' }, recipe: 'promote-mission-idea-to-delivery', prompt: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea ', env: {} },
   ];
   for (const each of cases) {
     inputTitles.length = 0;

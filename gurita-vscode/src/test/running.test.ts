@@ -22,7 +22,7 @@ test("a mission's run is held until its terminal closes, other missions unaffect
   assert.strictEqual(runs.terminal('mission_beta/'), 'beta terminal');
 });
 
-test('a mission-starting run belongs to no mission', () => {
+test("a starting row's run belongs to no mission", () => {
   const runs = new RunningRuns<string>();
   runs.hold(undefined, 'starting terminal');
   assert.deepStrictEqual(runs.missions(), []);
@@ -96,7 +96,7 @@ test('the mission a terminal holds the run of is found by the terminal while it 
   runs.hold('mission_beta/', 'chain terminal');
   runs.hold(undefined, 'starting terminal');
   assert.strictEqual(runs.mission('chain terminal'), 'mission_beta/');
-  assert.strictEqual(runs.mission('starting terminal'), undefined, 'a mission-starting run holds no mission');
+  assert.strictEqual(runs.mission('starting terminal'), undefined, "a starting row's run holds no mission");
   runs.hold('mission_beta/', 'task terminal');
   assert.strictEqual(runs.mission('chain terminal'), undefined, 'a run taken over holds it no longer');
   assert.strictEqual(runs.mission('task terminal'), 'mission_beta/');

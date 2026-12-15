@@ -880,10 +880,10 @@ export function selectedChoice(entry: PageRecipe): PageVariantChoice {
 /**
  * The fixed names of the recipes the buttons outside the chains run, each the bare name of the
  * skill its one line invokes: two on a question's card, one on each alternative on that card,
- * the two mission-starting rows and the bootstrap offer row of the side-bar view, the new-task
+ * the starting row and the bootstrap offer row of the side-bar view, the new-task
  * and discuss-in-mission-context buttons among a mission page's mission-wide actions in its
- * Actions list, the Capture principles button on a finished mission's window, and the five
- * working on an existing idea: its review pass, the discussion of one of its open questions and
+ * Actions list, the Capture principles button on a finished mission's window, and the six
+ * working on an existing idea: its promotion to a mission, its review pass, the discussion of one of its open questions and
  * the input given on one, the free question about it, and the input given on one of its decisions
  * to be made during delivery. Where two recipes run one skill, the one taking no prepared input
  * keeps the skill's bare name and the other adds a hyphenated suffix saying what it carries.
@@ -893,7 +893,7 @@ export const BUTTON_RECIPES = {
   answerQuestion: 'answer-open-question',
   answerWithAlternative: 'answer-open-question-with-alternative',
   discussGoal: 'discuss-new-mission-idea',
-  defineMission: 'promote-mission-idea-to-delivery',
+  promoteIdea: 'promote-mission-idea-to-delivery',
   discussTask: 'discuss-new-task',
   askMission: 'discuss-in-mission-context',
   bootstrap: 'init-mission-base-workflow',

@@ -15,7 +15,7 @@
 // post opening nothing. The window offers one action, Capture principles, which runs the shipped
 // button recipe named by its skill, `capture-mission-principle-updates`, its variants those an own
 // recipe of the same name adds beside the shipped one, the variant store laid over them, picked as
-// the mission-starting rows' are (`captureButton` in `pane.ts`): each answer posts what the button
+// the starting row's is (`captureButton` in `pane.ts`): each answer posts what the button
 // runs, read afresh, offering in an arrow-only dropdown beside it the variants it can run, a variant
 // with a line on a disabled harness left out, and standing on the variant remembered once per
 // project, else the recipe's default. A pick in the dropdown is remembered once per project and

@@ -1,6 +1,6 @@
 // The values a button's run needs typed, and the prompts asking for them, importing nothing from
 // `vscode`: one table each for a question card's two buttons, the two mission-wide actions taking a
-// value, the mission-starting rows with the bootstrap offer, and the five actions on an existing
+// value, the starting row with the bootstrap offer, and the five actions on an existing
 // idea, each naming in order the placeholders its click asks for, and one prompt per typed value. The mission page asks for them
 // in VS Code's own input UI (`askValues` in `pane.ts`), a long value in the input panel and every
 // other in an input box.
@@ -25,11 +25,10 @@ export const MISSION_ACTIONS: Readonly<Record<MissionAction, { typed: readonly s
   askMission: { typed: ['question'] },
 };
 
-/** The placeholder values each mission-starting row and the bootstrap offer row has typed, in the order it asks for them. */
+/** The placeholder values the starting row and the bootstrap offer row each have typed, in the order they are asked for. */
 export const MISSION_BUTTONS: Readonly<Record<StartingButton, { typed: readonly string[] }>> = {
   bootstrap: { typed: [] },
   discussGoal: { typed: ['idea description'] },
-  defineMission: { typed: ['idea path'] },
 };
 
 /** An action on an existing idea, by the key its fixed-name recipe is listed under. */
@@ -51,10 +50,6 @@ export const IDEA_BUTTONS: Readonly<Record<IdeaButton, { selected: readonly stri
 export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: string }>> = {
   'answer text': { prompt: 'The answer, recorded as the decision' },
   'idea description': { prompt: 'The idea, what you want done, however rough' },
-  'idea path': {
-    prompt: "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included",
-    placeHolder: 'ideas/getting-started-guide/',
-  },
   'idea input': { prompt: "Your input, what you hold on it, written into the idea's document" },
   'idea question': { prompt: 'A question about the idea, or something you hold about it, stated outright' },
   'issue description': { prompt: 'The issue, to be clarified into tasks for this mission' },
@@ -67,7 +62,7 @@ export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: st
 
 /**
  * The typed values asked for in the input panel rather than an input box, the long ones a line may
- * need, each with its panel's editor-tab title; the idea's path, the discussion note, and the
+ * need, each with its panel's editor-tab title; the discussion note and the
  * question stay in VS Code's own input box.
  */
 export const PANEL_VALUES: Readonly<Record<string, string>> = {

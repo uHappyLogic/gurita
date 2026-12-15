@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Replace The Starting Rows With New Idea
-
-Rename the side-bar row **New mission** and its command's title to **New idea**, the `discuss-new-mission-idea` recipe behind it keeping its name, and remove the **Define mission** row together with its `gurita.defineMission` command, so that the one starting row left opens an idea and a promotion is started only from a listed idea. Verified by the manifest and the tree tests holding that one starting row under `npm test`, with `USAGE.md` describing it.
-
----
-
 ## Restore Idea Windows With Their Place
 
 Register a panel serializer for the idea window's view type, with its activation event, so every idea window open before a restart or a window reload comes back in the editor group and tab position it held: its page saves the idea's path and the user's place, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed, and one whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live. Verified by restore tests against the `vscode` stub under `npm test`, with `USAGE.md` describing the restore.

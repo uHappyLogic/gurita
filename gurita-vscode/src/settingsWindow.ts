@@ -123,8 +123,8 @@
 //
 // Every edit made in the window shows at once on every other surface: the window's lists are
 // posted again, and every shown mission window is posted its page again with the recipes re-read,
-// or the failure state again while it stands, and the side-bar view's two mission-starting rows are
-// redrawn, their recipes read afresh (`recipesChanged`), and an enabling or disabling redraws the
+// or the failure state again while it stands, and the side-bar view's starting row is
+// redrawn, its recipe read afresh (`recipesChanged`), and an enabling or disabling redraws the
 // side-bar view's plugin notice row as well. A pick of the default task assignment and an edit of a
 // model or effort list post every shown mission window its page again, its Remaining tasks list's
 // assignments read against the default and the lists as they now stand (`assignmentsChanged`). The refresh command re-reads the window

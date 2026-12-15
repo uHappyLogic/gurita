@@ -74,7 +74,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'offered'; lines: string[]; variants: VariantChoice[]; selected: number }
     | { state: 'disabled'; cause: string };
 
-  type IdeaAction = 'reviewIdea' | 'askIdea' | 'defineMission' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'inputIdeaDecision';
+  type IdeaAction = 'reviewIdea' | 'askIdea' | 'promoteIdea' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'inputIdeaDecision';
 
   interface Idea {
     path: string;
@@ -118,7 +118,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const IDEA_ACTIONS: [IdeaAction, string, string][] = [
     ['reviewIdea', 'Review idea', 'Run a review pass that raises what only you can give as open questions, each with samples.'],
     ['askIdea', 'Ask in idea context', 'Type a question about the idea, or something you hold about it, and open an interactive session on it.'],
-    ['defineMission', 'Promote to mission', "Create a mission from the idea's goal and mark the idea as handed over. The run starts at once."],
+    ['promoteIdea', 'Promote to mission', "Create a mission from the idea's goal and mark the idea as handed over. The run starts at once."],
   ];
   /** The buttons on a question's card, in order: each one's button, its label, and its hover text while its recipe cannot be run. */
   const QUESTION_ACTIONS: [IdeaAction, string, string][] = [
@@ -348,7 +348,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const row = element('div', undefined, 'recipe-row idea-action');
       const note = element('span', undefined, 'recipe-description');
       note.append(document.createTextNode(action[2]));
-      if (action[0] === 'defineMission' && idea.promotionNotice !== undefined) {
+      if (action[0] === 'promoteIdea' && idea.promotionNotice !== undefined) {
         note.append(element('span', idea.promotionNotice, 'promotion-notice'));
       }
       row.append(actionEntry(idea, action), note);

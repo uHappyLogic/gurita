@@ -1,6 +1,6 @@
-// What the side-bar view's two rows that start a mission show, standing above the mission rows in
-// every state of the view: **New mission**, which runs the `discuss-new-mission-idea` recipe, and
-// **Define mission**, which runs the `promote-mission-idea-to-delivery` recipe. Each row is
+// What the side-bar view's one starting row shows, standing above the mission rows in every state of
+// the view: **New idea**, which runs the `discuss-new-mission-idea` recipe. A mission is started only
+// from a listed idea, by the promotion on the idea's row or in its window. The row is
 // labelled with its control's name, and its description shows the model and effort of the variant remembered for its
 // recipe once per project, such as `sonnet · medium`, read from that variant's lines one line at a
 // time (`readLine`), each value named once in the order the lines first carry it; the harness is
@@ -17,16 +17,13 @@
 import { HARNESSES } from './harnessCheck';
 import { readLine } from './lineValues';
 
-/** A mission-starting control or the bootstrap offer, by the key its fixed-name recipe is listed under. */
-export type StartingButton = 'bootstrap' | 'discussGoal' | 'defineMission';
+/** The starting row or the bootstrap offer, by the key its fixed-name recipe is listed under. */
+export type StartingButton = 'bootstrap' | 'discussGoal';
 
-/** The two mission-starting rows, in the order the view draws them, each with its control's name. */
-export const STARTING_ROWS: readonly { button: StartingButton; label: string }[] = [
-  { button: 'discussGoal', label: 'New mission' },
-  { button: 'defineMission', label: 'Define mission' },
-];
+/** The one starting row, with its control's name. */
+export const STARTING_ROW: { button: StartingButton; label: string } = { button: 'discussGoal', label: 'New idea' };
 
-/** The bootstrap offer row, drawn above the two mission-starting rows while it stands, with its control's name. */
+/** The bootstrap offer row, drawn above the starting row while it stands, with its control's name. */
 export const BOOTSTRAP_ROW: { button: StartingButton; label: string } = { button: 'bootstrap', label: 'Bootstrap the workflow' };
 
 /** The separator between a variant's harness, model, and effort, as the mission rows' slots use it. */
@@ -38,14 +35,14 @@ export const DISABLED_DESCRIPTION = 'no variant enabled';
 /** The description of a row whose recipe cannot be read or run. */
 export const REFUSED_DESCRIPTION = 'cannot run';
 
-/** A variant a mission-starting row can run: its name and its lines as written. */
+/** A variant a starting row can run: its name and its lines as written. */
 export interface StartingVariant {
   name: string;
   lines: string[];
 }
 
 /**
- * What a mission-starting row runs: the variants its recipe offers, in the recipe's order, and the
+ * What a starting row, the bootstrap offer row, or an idea's promotion runs: the variants its recipe offers, in the recipe's order, and the
  * index of the one selected, the variant remembered for the recipe, else its default, else the
  * first offered; or no variant, every one left out for a disabled harness; or the cause its recipe
  * cannot be read or run.
@@ -55,7 +52,7 @@ export type StartingOffer =
   | { state: 'disabled'; recipe: string; cause: string }
   | { state: 'refused'; cause: string };
 
-/** One mission-starting row as the side-bar view draws it. */
+/** One starting row, or the bootstrap offer row, as the side-bar view draws it. */
 export interface StartingRow {
   button: StartingButton;
   label: string;
@@ -119,7 +116,7 @@ export function modelAndEffort(lines: readonly string[]): string | undefined {
 }
 
 /**
- * The row of the mission-starting control `button`, labelled `label`, for what it runs, `offer`:
+ * The row of the control `button`, labelled `label`, for what it runs, `offer`:
  * described by the selected variant's model and effort, or by the variant's name when its lines
  * carry neither, and with the recipe, the variant, the variant's harness, model, and effort in
  * full on one line (left out when its lines carry none of the three), and its lines in its

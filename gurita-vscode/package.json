@@ -81,12 +81,7 @@
       },
       {
         "command": "gurita.newMission",
-        "title": "New Mission",
-        "category": "Gurita"
-      },
-      {
-        "command": "gurita.defineMission",
-        "title": "Define Mission",
+        "title": "New idea",
         "category": "Gurita"
       },
       {
@@ -226,10 +221,6 @@
         },
         {
           "command": "gurita.newMission",
-          "when": "false"
-        },
-        {
-          "command": "gurita.defineMission",
           "when": "false"
         },
         {

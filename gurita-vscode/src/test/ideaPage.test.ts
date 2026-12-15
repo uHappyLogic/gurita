@@ -19,7 +19,7 @@ const offered = (line: string, variants: string[] = ['default'], selected = 0) =
 const BUTTONS = {
   reviewIdea: offered('claude review', ['default', 'quick'], 1),
   askIdea: offered('claude ask'),
-  defineMission: offered('claude promote'),
+  promoteIdea: offered('claude promote'),
   discussIdeaQuestion: offered('claude discuss'),
   inputIdeaQuestion: offered('claude input'),
   inputIdeaDecision: offered('claude decide'),
@@ -250,7 +250,7 @@ test('the Actions list holds exactly the three idea-wide actions, each with its 
   assert.deepStrictEqual(page.posted.slice(1), [
     { type: 'runButton', idea: IDEA, button: 'reviewIdea', variant: 'quick' },
     { type: 'runButton', idea: IDEA, button: 'askIdea', variant: 'default' },
-    { type: 'runButton', idea: IDEA, button: 'defineMission', variant: 'default' },
+    { type: 'runButton', idea: IDEA, button: 'promoteIdea', variant: 'default' },
     { type: 'selectVariant', idea: IDEA, button: 'reviewIdea', variant: 'default' },
   ]);
 });

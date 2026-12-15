@@ -170,12 +170,12 @@ test("a running mission's page disables its action buttons and pulses its filled
   assertRunning(page);
 });
 
-test('a page draws its one mission with no tab row, no refresh control, and no mission-starting button', () => {
+test('a page draws its one mission with no tab row, no refresh control, and no button of a starting row', () => {
   const page = loadPage();
   page.send(alphaPage([]));
   assert.deepStrictEqual(page.root.all().filter((each) => each.getAttribute('role') === 'tab' && !each.has('pane-tab')), [], 'no mission tab is drawn');
   assert.deepStrictEqual(page.root.all().filter((each) => each.has('tabs') || each.has('tab-list') || each.has('ends')), [], 'and no tab row');
-  for (const text of ['Alpha', 'Refresh', 'New mission', 'Define mission', 'Settings']) {
+  for (const text of ['Alpha', 'Refresh', 'New idea', 'Settings']) {
     assert.ok(!buttons(page).some((each) => shownName(each) === text), `no ${text} button is drawn`);
   }
   assert.deepStrictEqual(page.root.all().filter((each) => each.has('page')).map((each) => each.getAttribute('aria-label')), ['Alpha'], "the mission's page is drawn alone");

@@ -298,7 +298,7 @@ test("a mission's run is noted beside its terminal with the action it is started
   const alpha = created[created.length - 1];
   runs.startChain(context, '/project', 'mission_beta/', 'review', ['echo review'], { path: 'mission_beta/' });
   const beta = created[created.length - 1];
-  runs.startChain(context, '/project', undefined, 'New mission', ['echo define'], { 'idea description': 'An idea' });
+  runs.startChain(context, '/project', undefined, 'New idea', ['echo open'], { 'idea description': 'An idea' });
   const starting = created[created.length - 1];
   const after = Math.floor(Date.now() / 1000);
   const notes = runs.runNotes();
@@ -370,7 +370,7 @@ test('a click that reaches the extension while its mission runs is refused, as t
   assert.deepStrictEqual(runs.runningMissions(), []);
 });
 
-test('a mission-starting run holds no mission and is still posted', () => {
+test("a starting row's run holds no mission and is still posted", () => {
   events.length = 0;
   runs.startChain(context, '/project', undefined, 'open', ['echo open'], { 'idea description': 'Talk one through.' });
   const starting = created[created.length - 1];
@@ -1210,8 +1210,8 @@ test('a task run and an Auto-assign run notify their end, while a run of one int
     await until(() => runs.runningMissions().length === 0, "a finished mission's run ends at its signal");
     close(finished);
 
-    // A run of no mission and no idea, as New mission: handed no end file, it ends at its close.
-    runs.startChain(context, '/project', undefined, 'New mission', [HEADLESS_LINE], { 'idea description': 'Talk one through.' });
+    // A run of no mission and no idea, as New idea: handed no end file, it ends at its close.
+    runs.startChain(context, '/project', undefined, 'New idea', [HEADLESS_LINE], { 'idea description': 'Talk one through.' });
     close(created[created.length - 1]);
     await pollsPass();
     assert.deepStrictEqual(notifications, [], 'none of them notifies anything');

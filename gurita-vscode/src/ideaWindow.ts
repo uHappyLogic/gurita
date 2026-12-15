@@ -88,7 +88,7 @@ type IdeaPageMessage = {
 /** What each button takes from the place it is clicked on, by its placeholder, and what it has typed. */
 const ACTIONS: Readonly<Record<IdeaAction, { selected: readonly string[]; typed: readonly string[] }>> = {
   ...IDEA_BUTTONS,
-  defineMission: { selected: [], typed: [] },
+  promoteIdea: { selected: [], typed: [] },
 };
 
 /** One idea as its window's page draws it. */
