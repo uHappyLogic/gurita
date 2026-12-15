@@ -56,7 +56,7 @@ CLAUDE_LINE = (
     ' --model "fable" --effort xhigh; # interactive'
 )
 AGY_LINE = 'agy -i "/gurita:discuss-new-mission-idea $GURITA_IDEA_DESCRIPTION" --model "gemini"; # interactive'
-CODEX_LINE = "codex '$gurita:ask-in-mission-context --mission $GURITA_PATH' -m gpt-5; # interactive"
+CODEX_LINE = "codex '$gurita:discuss-in-mission-context --mission $GURITA_PATH' -m gpt-5; # interactive"
 HEADLESS_LINE = 'claude -p "/gurita:derive-tasks --mission $GURITA_PATH" --dangerously-skip-permissions'
 SHELL_LINE = "claude --version"
 EVENTS = [

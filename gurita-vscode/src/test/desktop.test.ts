@@ -65,11 +65,11 @@ test('the prompt is the quoted /gurita: word with every typed value written in a
     'an empty note is dropped with the ". " before it',
   );
   assert.strictEqual(
-    desktop.desktopPrompt("claude-desktop '/gurita:ask-in-mission-context --mission <path> <question>'; # interactive", {
+    desktop.desktopPrompt("claude-desktop '/gurita:discuss-in-mission-context --mission <path> <question>'; # interactive", {
       path: 'mission_beta/',
       question: 'What does <path> mean?',
     }),
-    '/gurita:ask-in-mission-context --mission mission_beta/ What does <path> mean?',
+    '/gurita:discuss-in-mission-context --mission mission_beta/ What does <path> mean?',
     'a value holding a placeholder is not filled again',
   );
   assert.strictEqual(
@@ -116,7 +116,7 @@ test("every shipped variant of one line, headless or interactive, set to go to C
     '/gurita:discuss-open-question --mission pkg/mission_alpha/ Pane Layout',
     '/gurita:discuss-new-mission-idea An idea',
     '/gurita:discuss-new-task --mission pkg/mission_alpha/ An issue',
-    '/gurita:ask-in-mission-context --mission pkg/mission_alpha/ Why?',
+    '/gurita:discuss-in-mission-context --mission pkg/mission_alpha/ Why?',
     '/gurita:answer-open-question --mission pkg/mission_alpha/ Pane Layout. Use tabs',
     '/gurita:answer-open-question-with-alternative --mission pkg/mission_alpha/ Pane Layout. B',
     '/gurita:promote-mission-idea-to-delivery --idea ideas/alpha/ --at pkg',

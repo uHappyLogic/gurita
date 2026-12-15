@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Extension Mission Button Runs The Renamed Catch-All
-
-Point the mission page's button at `/discuss-in-mission-context`, changing the extension only as far as the name forces: its `BUTTON_RECIPES` entry, its `shipped_recipes.md` block, the button's account in `USAGE.md`, and the fixtures under `src/test/` and `runner_tests/` follow, the line reading as the skill's Usage fence does. Verified by `npm test` and `npm run package` under Node 22 and both pytest runs passing.
-
----
-
 ## Ideas Node Covers Skill-Written Ideas
 
 Bring `ideas/README.md` in line with the stage: `ideas/` is also the fixed folder where `/discuss-new-mission-idea` creates each idea as `ideas/<slug>/idea.md`, a handed-over idea stands untouched until its mission's finish removes it, and the node's rules and placement pointer follow the renamed skills. The node stops describing and pointing at the handed-over ideation draft, which itself stays untouched, so the finish that removes `ideas/ideation/` leaves no pointer unresolved. Verified by no pointer or prose of the node naming `ideas/ideation/`, the node within its 12,000 bytes, and `tests/test_knowledge_tree.py` passing.

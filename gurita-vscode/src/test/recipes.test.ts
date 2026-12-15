@@ -1248,7 +1248,7 @@ test('the button recipes carry the nine fixed names, each the bare name of its s
     'discuss-new-mission-idea',
     'promote-mission-idea-to-delivery',
     'discuss-new-task',
-    'ask-in-mission-context',
+    'discuss-in-mission-context',
     'init-mission-base-workflow',
     'capture-mission-principle-updates',
   ]);
@@ -1288,9 +1288,9 @@ test('the shipped recipe file carries every button recipe as one Claude Code blo
   assert.ok(!pageRecipes(recipes, ['path']).some((entry) => entry.name === BUTTON_RECIPES.discussTask));
 });
 
-test('an ask-in-mission-context recipe holds the question as a known placeholder and runs from its fixed-name button only', () => {
+test('a discuss-in-mission-context recipe holds the question as a known placeholder and runs from its fixed-name button only', () => {
   const recipes = parseShippedRecipes(
-    '## Recipes\n\n### ask-in-mission-context\n```\nclaude "/gurita:ask-in-mission-context --mission <path> <question>" --model "fable"; # interactive\n```\n',
+    '## Recipes\n\n### discuss-in-mission-context\n```\nclaude "/gurita:discuss-in-mission-context --mission <path> <question>" --model "fable"; # interactive\n```\n',
     SHIPPED,
   );
   const recipe = runs(recipes, BUTTON_RECIPES.askMission);
@@ -1305,12 +1305,12 @@ test('an ask-in-mission-context recipe holds the question as a known placeholder
   assert.match(short.cause, /has no value for: <question>\./);
 });
 
-test('the shipped ask-in-mission-context recipe is one interactive Claude Code line, kept out of the recipe list at every step', () => {
+test('the shipped discuss-in-mission-context recipe is one interactive Claude Code line, kept out of the recipe list at every step', () => {
   const file = path.join(__dirname, '..', '..', 'shipped_recipes.md');
   const recipes = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file);
   const recipe = runs(recipes, BUTTON_RECIPES.askMission);
   assert.deepStrictEqual(recipe.lines, [
-    'claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
+    'claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
   ]);
   assert.strictEqual(isHeadless(recipe.lines[0]), false);
   assert.strictEqual(byName(recipes, BUTTON_RECIPES.askMission).stage, undefined, 'it declares no step');

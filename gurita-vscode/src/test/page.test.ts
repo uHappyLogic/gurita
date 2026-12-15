@@ -2828,7 +2828,7 @@ const MISSION_ACTIONS = ['New task', 'Ask in mission context', 'Auto-assign'];
 
 /** The fixed notes drawn to the right of New task, Ask in mission context, and Auto-assign while the guideline stands, and Auto-assign's while none stands. */
 const NEW_TASK_NOTE = "Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.";
-const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.";
+const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing something only once you approve it.";
 const AUTO_ASSIGN_NOTE = 'Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.';
 const AUTO_ASSIGN_NO_GUIDELINE_NOTE =
   'Disabled: no task_assignment_guideline.md stands in the project root to follow; write it from the Settings window first.';
@@ -2980,7 +2980,7 @@ test('each mission-wide row holds its button, its dropdown where it has one, and
   page.send(
     pageOf({
       ...(mission(ALPHA, 'Alpha', { step: 'execute' }) as Record<string, unknown>),
-      buttons: { discussTask: offered('discuss-new-task'), askMission: offered('ask-in-mission-context') },
+      buttons: { discussTask: offered('discuss-new-task'), askMission: offered('discuss-in-mission-context') },
       autoAssign: { guideline: true },
     }),
   );

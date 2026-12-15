@@ -1181,7 +1181,7 @@ test('a task run and an Auto-assign run notify their end, while a run of one int
 
     // The runs of one interactive line alone: the card's discussion, New task, Ask in mission context.
     useEditor({ 'mission_tau/': 'Tau mission' });
-    for (const name of ['discuss-open-question', 'discuss-new-task', 'ask-in-mission-context']) {
+    for (const name of ['discuss-open-question', 'discuss-new-task', 'discuss-in-mission-context']) {
       const lines = recipes.find((recipe) => recipe.name === name)?.variants[0].lines ?? [];
       assert.ok(lines.length === 1 && !isHeadless(lines[0]), `the shipped ${name} is one interactive line`);
       runs.startChain(context, '/project', 'mission_tau/', name, lines, { path: 'mission_tau/' });
@@ -1438,9 +1438,9 @@ test("a connected project's chain is reported as it starts, as each line its pro
 
     // A chain whose terminal closed before its end file stood is reported stopped at the close.
     reporting.told.length = 0;
-    runs.startChain(context, '/project', finishedMission, 'ask-in-mission-context', ['echo ask'], { path: finishedMission });
+    runs.startChain(context, '/project', finishedMission, 'discuss-in-mission-context', ['echo ask'], { path: finishedMission });
     close(created[created.length - 1]);
-    assert.deepStrictEqual(reporting.told.slice(1), ['ended ask-in-mission-context {"end":{"outcome":"stopped"}}'], 'reported at the close');
+    assert.deepStrictEqual(reporting.told.slice(1), ['ended discuss-in-mission-context {"end":{"outcome":"stopped"}}'], 'reported at the close');
 
     // Derive and complete tasks is one run whose report its task run carries on, told once at the end it reaches.
     reporting.told.length = 0;

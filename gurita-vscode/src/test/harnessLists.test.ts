@@ -33,7 +33,7 @@ const LINES = [
   "codex exec '$gurita:derive-tasks --mission <path>' --config model_reasoning_effort=medium;",
   'claude -p "/gurita:finish-mission --mission <path>" --model "fable" --effort medium;',
   'claude -p "/gurita:discuss-new-mission-idea" --model sonnet;',
-  'claude -p "/gurita:ask-in-mission-context" --effort max;',
+  'claude -p "/gurita:discuss-in-mission-context" --effort max;',
   'mytool --model hidden --effort low',
 ];
 

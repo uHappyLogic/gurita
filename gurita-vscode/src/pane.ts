@@ -161,7 +161,7 @@
 // through the same run path: on a question's card the discuss and answer buttons, on an
 // alternative on that card the answer-with-alternative button,
 // and on a mission's page, among its mission-wide actions in the Actions list, the new-task
-// and ask-in-mission-context buttons. The
+// and discuss-in-mission-context buttons. The
 // Short Title and the Alternative Id come from the card clicked, the answer text, the idea, and
 // the issue description each from the input panel (`inputPanel.ts`), an editor tab holding one
 // textarea with Run and Cancel, every other typed value from VS Code's own input box, one line per

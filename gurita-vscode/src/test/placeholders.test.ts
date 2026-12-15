@@ -49,10 +49,10 @@ test('the question is a known, required placeholder, filled through GURITA_QUEST
   assert.strictEqual(sessionVariable('question'), 'GURITA_QUESTION');
   assert.strictEqual(
     buildLine(
-      'claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
+      'claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
       { path: 'gurita-vscode/mission_x/', question: 'Why two panes?' },
     ),
-    'claude "/gurita:ask-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
+    'claude "/gurita:discuss-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
   );
 });
 

@@ -87,9 +87,9 @@ claude "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-
 claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
-### ask-in-mission-context
+### discuss-in-mission-context
 ```
-claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
+claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### answer-open-question

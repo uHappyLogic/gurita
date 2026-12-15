@@ -2034,7 +2034,7 @@ const BUTTON_LINES: Record<string, string> = {
   discussGoal: 'claude "/gurita:discuss-new-mission-idea <idea description>" --model "fable" --effort xhigh; # interactive',
   defineMission: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "sonnet" --effort medium;',
   discussTask: 'claude "/gurita:discuss-new-task --mission <path> <issue description>" --model "opus" --effort xhigh; # interactive',
-  askMission: 'claude "/gurita:ask-in-mission-context --mission <path> <question>" --model "fable" --effort high; # interactive',
+  askMission: 'claude "/gurita:discuss-in-mission-context --mission <path> <question>" --model "fable" --effort high; # interactive',
 };
 
 /** The fixed name of the recipe each button runs. */
@@ -2045,7 +2045,7 @@ const BUTTON_NAMES: Record<string, string> = {
   discussGoal: 'discuss-new-mission-idea',
   defineMission: 'promote-mission-idea-to-delivery',
   discussTask: 'discuss-new-task',
-  askMission: 'ask-in-mission-context',
+  askMission: 'discuss-in-mission-context',
 };
 
 /** The shipped file of the fixed-button test: the recipe-list test's recipes and the seven button recipes. */
@@ -2073,10 +2073,10 @@ echo <idea path> <scope>
 claude -p "/gurita:complete-task --mission <path> <Task Title>" --model "opus" --effort high;
 \`\`\`
 
-### ask-in-mission-context
+### discuss-in-mission-context
 #### Sonnet
 \`\`\`
-claude "/gurita:ask-in-mission-context --mission <path> <question>" --model "sonnet" --effort medium; # interactive
+claude "/gurita:discuss-in-mission-context --mission <path> <question>" --model "sonnet" --effort medium; # interactive
 \`\`\`
 
 ### answer-open-question-with-recommendation
@@ -2247,8 +2247,8 @@ test('the Ask in mission context button asks for a required question, refusing a
     // The Settings window lists its recipe as a fixed-name button recipe.
     const from = posted.length;
     showSettings();
-    const listed = variantRows(await postedVariants(from)).find(([name]) => name === 'ask-in-mission-context');
-    assert.deepStrictEqual(listed, ['ask-in-mission-context', true, ['default (shipped) *', 'Sonnet (own)'], []]);
+    const listed = variantRows(await postedVariants(from)).find(([name]) => name === 'discuss-in-mission-context');
+    assert.deepStrictEqual(listed, ['discuss-in-mission-context', true, ['default (shipped) *', 'Sonnet (own)'], []]);
     close(settingsWindow.SETTINGS_VIEW_TYPE);
 
     // A question box dismissed with Escape starts nothing.
@@ -2267,7 +2267,7 @@ test('the Ask in mission context button asks for a required question, refusing a
     assert.strictEqual(box.validateInput('Why?'), undefined);
     assert.ok(run.terminal !== undefined, 'the click starts a run');
     assert.ok(
-      run.terminal.args.join(' ').includes(' chain --close-when-finished -- claude "/gurita:ask-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --model "fable" --effort high; # interactive'),
+      run.terminal.args.join(' ').includes(' chain --close-when-finished -- claude "/gurita:discuss-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --model "fable" --effort high; # interactive'),
       `the run's line is the interactive line of the variant selected, its placeholders written as session variables: ${run.terminal.args.join(' ')}`,
     );
     assert.strictEqual(run.terminal.env?.GURITA_PATH, TAU);
@@ -2277,15 +2277,15 @@ test('the Ask in mission context button asks for a required question, refusing a
     entry = await askAfter({ type: 'selectButtonVariant', button: 'askMission', mission: KOPPA, variant: 'Sonnet' }, KOPPA);
     assert.ok(entry.state === 'offered');
     assert.strictEqual(entry.selected, 1);
-    assert.deepStrictEqual(entry.lines, [BUTTON_OWN_TEXT.split('\n').find((line) => line.startsWith('claude "/gurita:ask-in-mission-context'))]);
-    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [KOPPA]: { 'ask-in-mission-context': 'Sonnet' } });
+    assert.deepStrictEqual(entry.lines, [BUTTON_OWN_TEXT.split('\n').find((line) => line.startsWith('claude "/gurita:discuss-in-mission-context'))]);
+    assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [KOPPA]: { 'discuss-in-mission-context': 'Sonnet' } });
     run = await click(KOPPA, 'default', ['Why?']);
     assert.strictEqual(run.terminal, undefined, 'a variant the button was not posted standing on starts nothing');
     assert.strictEqual(run.boxes.length, 0, 'nor asks for the question');
     run = await click(KOPPA, 'Sonnet', ['Why?']);
     assert.ok(run.terminal !== undefined);
     assert.ok(
-      run.terminal.args.join(' ').includes(' chain --close-when-finished -- claude "/gurita:ask-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --model "sonnet" --effort medium; # interactive'),
+      run.terminal.args.join(' ').includes(' chain --close-when-finished -- claude "/gurita:discuss-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --model "sonnet" --effort medium; # interactive'),
       run.terminal.args.join(' '),
     );
     assert.strictEqual(run.terminal.env?.GURITA_QUESTION, 'Why?');
@@ -5529,10 +5529,10 @@ claude-desktop "/gurita:answer-open-question-with-alternative --mission <path> <
 claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive
 \`\`\`
 
-### ask-in-mission-context
+### discuss-in-mission-context
 #### Desktop
 \`\`\`
-claude-desktop "/gurita:ask-in-mission-context --mission <path> <question>"; # interactive
+claude-desktop "/gurita:discuss-in-mission-context --mission <path> <question>"; # interactive
 \`\`\`
 
 ### discuss-new-mission-idea
@@ -5556,7 +5556,7 @@ test("every action of a mission's page and the New mission row whose variant is 
     fs.writeFileSync(path.join(files, 'recipes.md'), DESKTOP_OWN_TEXT);
     fs.mkdirSync(path.join(fakeHome, '.gurita'));
     // The Settings window's pick of the Desktop variant as the default of every fixed-name button recipe.
-    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-new-mission-idea'];
+    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'discuss-in-mission-context', 'discuss-new-mission-idea'];
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
       JSON.stringify({ defaults: fixed.map((recipe) => ({ recipe, name: 'Desktop', origin: 'own' })) }),
@@ -5618,7 +5618,7 @@ test("every action of a mission's page and the New mission row whose variant is 
     );
     assert.deepStrictEqual(
       await sent(() => send({ type: 'askButton', mission: DESK, variant: 'Desktop' }), ['Why $HOME?']),
-      { prompt: `/gurita:ask-in-mission-context --mission ${DESK} Why $HOME?`, folder: root },
+      { prompt: `/gurita:discuss-in-mission-context --mission ${DESK} Why $HOME?`, folder: root },
       'the Ask in mission context button with its question typed',
     );
     assert.deepStrictEqual(
@@ -5659,7 +5659,7 @@ test('outside a local macOS window no variant whose line opens with claude-deskt
     fs.writeFileSync(path.join(files, 'recipes.md'), DESKTOP_OWN_TEXT);
     fs.mkdirSync(path.join(fakeHome, '.gurita'));
     // The Desktop variant picked as the default of every fixed-name button recipe and enabled, as in a local macOS window.
-    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-new-mission-idea'];
+    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'discuss-in-mission-context', 'discuss-new-mission-idea'];
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
       JSON.stringify({ defaults: fixed.map((recipe) => ({ recipe, name: 'Desktop', origin: 'own' })), harnesses: { 'claude-desktop': { enabled: true } } }),

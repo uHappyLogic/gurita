@@ -414,7 +414,7 @@ too, their four rows then standing beneath that list's notice. Each note is fixe
 carries: **New task**'s reads
 `Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.`,
 **Ask in mission context**'s
-`Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.`,
+`Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing something only once you approve it.`,
 and **Pause execution**'s and **Auto-assign**'s are given under Pausing the task run and Auto-assign below. The two
 headers are of equal width and together fill the window's whole width, and only the selected
 pane's content is shown beneath them. Each header carries its pane's count whichever pane is
@@ -468,10 +468,15 @@ run ends (see When a run ends below), its terminal perhaps still waiting for a k
 and gate nothing. **New task** runs the `discuss-new-task` recipe for the page's mission: you
 type the issue in the input panel, and an interactive conversation clarifies it into tasks and adds them to the
 mission's task list through `submit-task` inside that same conversation, so there is no separate
-submit button. **Ask in mission context** runs the `ask-in-mission-context` recipe for the page's
-mission: you type your question before the run starts, an empty question being refused, and an
-interactive session opens on the answer, drawn from the mission's goal, decisions, task lists,
-and live deliverables, and stays open for follow-up questions, editing nothing. **Auto-assign**
+submit button. **Ask in mission context** runs the `discuss-in-mission-context` recipe for the
+page's mission: you type your question, or a request to change something in the mission, before the
+run starts, an empty one being refused, and an interactive session opens on the answer, drawn from
+the mission's goal, decisions, task lists, and live deliverables, and stays open for follow-up
+questions. It changes something only once you approve it: where what you want is the work of
+another skill that takes the mission, it proposes that skill and, on your approval, invokes it in
+the same session, and otherwise it shows a plan, which changes only the mission's
+`requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`, and, on your approval, carries it out
+and commits it. **Auto-assign**
 assigns the mission's remaining tasks by a model run following the project's assignment guideline
 and keeps each assignment that passes its check, and stays disabled while no
 `task_assignment_guideline.md` stands in the project root (see Auto-assign below). The question view shows one fully opened card per question, one at a time under a
@@ -2636,7 +2641,7 @@ all follow it. Each button, every **Answer with this alternative** button includ
 its own dropdown's variant, shows its name and, beneath it, the name of the variant selected, always and exactly as the variant is
 named, in the recipe buttons' form, with that variant's lines as written in its hover text, so
 **New task** on the shipped `discuss-new-task` and **Ask in mission context** on the shipped
-`ask-in-mission-context` each read `default` beneath their names; an **Answer
+`discuss-in-mission-context` each read `default` beneath their names; an **Answer
 with this alternative** button, on its alternative's row of its own, reads the variant's name
 after its name on the same line instead. A click runs the
 variant the dropdown shows, and only when the window's last post of the button stood on that
@@ -2777,13 +2782,13 @@ filling **execute tasks** lists `Complete tasks`; and one filling **finish** lis
 `Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file
 carries the nine button recipes, none of which declares a step, each one block of one `claude`
 line named by the skill it invokes: `discuss-open-question`, `discuss-new-mission-idea`,
-`discuss-new-task`, `ask-in-mission-context`, `answer-open-question`,
+`discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`,
 `answer-open-question-with-alternative`, `promote-mission-idea-to-delivery`,
 `init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons, the side-bar view's rows,
 and a finished mission's window run the recipe of these fixed names; `discuss-new-task`'s one line is
 `claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
-`ask-in-mission-context`'s is
-`claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
+`discuss-in-mission-context`'s is
+`claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 `capture-mission-principle-updates`'s is
 `claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 and `discuss-open-question`'s is

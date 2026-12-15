@@ -614,7 +614,7 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'discuss-open-question/default/0 interactive headless+interactive',
     'discuss-new-mission-idea/default/0 interactive headless+interactive',
     'discuss-new-task/default/0 interactive headless+interactive',
-    'ask-in-mission-context/default/0 interactive headless+interactive',
+    'discuss-in-mission-context/default/0 interactive headless+interactive',
     'answer-open-question/default/0 headless headless+interactive',
     'answer-open-question-with-alternative/default/0 headless headless+interactive',
     'promote-mission-idea-to-delivery/default/0 headless headless+interactive',
@@ -695,7 +695,7 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     withDesktop,
     'an interactive bare codex line is offered it too',
   );
-  assert.deepStrictEqual(lineEditor('agy -i "/gurita:ask-in-mission-context --mission <path> <question>" --model "claude-opus-5-5" --effort high; # interactive', true)?.harnesses, withDesktop);
+  assert.deepStrictEqual(lineEditor('agy -i "/gurita:discuss-in-mission-context --mission <path> <question>" --model "claude-opus-5-5" --effort high; # interactive', true)?.harnesses, withDesktop);
   for (const line of [
     'claude -p "/gurita:finish-mission --mission <path>" --model "opus" --effort high;',
     'agy -p "/gurita:finish-mission --mission <path>" --model "claude-opus-5-5" --effort high;',
@@ -730,7 +730,7 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'discuss-open-question/default/0',
     'discuss-new-mission-idea/default/0',
     'discuss-new-task/default/0',
-    'ask-in-mission-context/default/0',
+    'discuss-in-mission-context/default/0',
     'answer-open-question/default/0',
     'answer-open-question-with-alternative/default/0',
     'promote-mission-idea-to-delivery/default/0',

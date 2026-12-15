@@ -302,8 +302,8 @@ test('an interactive claude or agy line switched to Codex becomes a bare codex l
     'a flag written with = is written as its own words, and an offered effort kept',
   );
   assert.strictEqual(
-    rewriteHarness('claude "/gurita:ask-in-mission-context --mission <path> it\'s" --model opus --effort xhigh; # interactive', 'codex', CODEX_OFFER),
-    'codex "\\$gurita:ask-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c model_reasoning_effort=high; # interactive',
+    rewriteHarness('claude "/gurita:discuss-in-mission-context --mission <path> it\'s" --model opus --effort xhigh; # interactive', 'codex', CODEX_OFFER),
+    'codex "\\$gurita:discuss-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c model_reasoning_effort=high; # interactive',
     'a prompt holding a single quote is double-quoted, its $ escaped, and an effort not offered becomes the first listed',
   );
 });
@@ -387,8 +387,8 @@ test('a headless claude or agy line switched to Codex becomes a codex exec line 
     '--print is dropped too, and a flag written with = is written as its own words',
   );
   assert.strictEqual(
-    rewriteHarness('claude -p "/gurita:ask-in-mission-context --mission <path> it\'s" --model opus --effort high;', 'codex', CODEX_OFFER),
-    'codex exec "\\$gurita:ask-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c model_reasoning_effort=high;',
+    rewriteHarness('claude -p "/gurita:discuss-in-mission-context --mission <path> it\'s" --model opus --effort high;', 'codex', CODEX_OFFER),
+    'codex exec "\\$gurita:discuss-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c model_reasoning_effort=high;',
     'a prompt holding a single quote is double-quoted, its $ escaped',
   );
 });
@@ -471,7 +471,7 @@ test('a line opening with claude-desktop reads as a Claude Desktop line with its
     { harness: 'claude-desktop' },
     'flags a Desktop line still holds carry no value',
   );
-  assert.strictEqual(readSkill("claude-desktop '/gurita:ask-in-mission-context --mission <path> <question>'; # interactive"), 'ask-in-mission-context');
+  assert.strictEqual(readSkill("claude-desktop '/gurita:discuss-in-mission-context --mission <path> <question>'; # interactive"), 'discuss-in-mission-context');
   assert.strictEqual(replaceModel('claude-desktop "/gurita:x" --model opus; # interactive', 'fable'), undefined);
   assert.strictEqual(replaceEffort('claude-desktop "/gurita:x" --effort high; # interactive', 'low'), undefined);
   assert.strictEqual(harnessChoices(DESKTOP_LINE), undefined, 'a Desktop line is given no harness choices');
@@ -522,8 +522,8 @@ test('a bare interactive codex line rewritten onto Claude Desktop is invoked as 
     'a line without the override',
   );
   assert.strictEqual(
-    rewriteHarness('codex "\\$gurita:ask-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c sandbox_mode=read-only --config=model_reasoning_effort=high; # interactive', 'claude-desktop', CODEX_OFFER),
-    'claude-desktop "/gurita:ask-in-mission-context --mission <path> it\'s" -c sandbox_mode=read-only; # interactive',
+    rewriteHarness('codex "\\$gurita:discuss-in-mission-context --mission <path> it\'s" -m gpt-5.5 -c sandbox_mode=read-only --config=model_reasoning_effort=high; # interactive', 'claude-desktop', CODEX_OFFER),
+    'claude-desktop "/gurita:discuss-in-mission-context --mission <path> it\'s" -c sandbox_mode=read-only; # interactive',
     'an override of another key is kept',
   );
 });
@@ -617,7 +617,7 @@ test("a line's prompt is its first command's /gurita: or $gurita: word as the sh
     readPrompt('claude-desktop "/gurita:discuss-open-question --mission <path> <Short Title>. \\"<note>\\""; # interactive'),
     '/gurita:discuss-open-question --mission <path> <Short Title>. "<note>"',
   );
-  assert.strictEqual(readPrompt("codex '$gurita:ask-in-mission-context --mission <path> <question>' -m gpt-5.5; # interactive"), '$gurita:ask-in-mission-context --mission <path> <question>');
+  assert.strictEqual(readPrompt("codex '$gurita:discuss-in-mission-context --mission <path> <question>' -m gpt-5.5; # interactive"), '$gurita:discuss-in-mission-context --mission <path> <question>');
   assert.strictEqual(readPrompt('claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable";'), '/gurita:review-mission-requirements --mission <path>');
   assert.strictEqual(readPrompt('claude-desktop; # interactive'), undefined);
   assert.strictEqual(readPrompt('echo "/gurita:x"'), undefined);
@@ -627,8 +627,8 @@ test("a line's prompt is its first command's /gurita: or $gurita: word as the sh
 test('a Claude Desktop line runs in a terminal with its opening word replaced by claude and every other word kept as stored', () => {
   assert.strictEqual(claudeCodeLine(DESKTOP_LINE), 'claude "/gurita:complete-all-tasks --mission <path>"; # interactive');
   assert.strictEqual(
-    claudeCodeLine("  claude-desktop '/gurita:ask-in-mission-context --mission <path> <question>' --model=fable --effort xhigh --dangerously-skip-permissions; # interactive"),
-    "  claude '/gurita:ask-in-mission-context --mission <path> <question>' --model=fable --effort xhigh --dangerously-skip-permissions; # interactive",
+    claudeCodeLine("  claude-desktop '/gurita:discuss-in-mission-context --mission <path> <question>' --model=fable --effort xhigh --dangerously-skip-permissions; # interactive"),
+    "  claude '/gurita:discuss-in-mission-context --mission <path> <question>' --model=fable --effort xhigh --dangerously-skip-permissions; # interactive",
     'flags, quoting, and leading space kept as stored',
   );
   assert.strictEqual(claudeCodeLine('"claude-desktop" "/gurita:x"; # interactive'), 'claude "/gurita:x"; # interactive', 'the opening word as written is replaced');

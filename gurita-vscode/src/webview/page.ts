@@ -643,7 +643,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The note drawn to the right of New task. */
   const NEW_TASK_NOTE = "Discusses an issue you type in an interactive session and adds the tasks it settles to this mission's list.";
   /** The note drawn to the right of Ask in mission context. */
-  const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing nothing.";
+  const ASK_MISSION_NOTE = "Answers a question you type in an interactive session, from this mission's goal, decisions, tasks, and work, changing something only once you approve it.";
   /** The note drawn to the right of Auto-assign while the guideline stands, and the one saying why it is disabled while none stands. */
   const AUTO_ASSIGN_NOTE =
     'Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.';
