@@ -1890,7 +1890,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     connection.dataset.setup = run?.state ?? (disconnected ? 'disconnected' : read.setup.layoutChanged === true ? 'resting' : read.setup.remembered ? 'remembered' : 'none');
     const setupControls = element('span', undefined, 'discord-actions');
     const setUp = button(SET_UP_DISCORD_LABEL, 'action', () => vscode.postMessage({ type: 'setUpDiscord' }));
-    setUp.title = 'Take or create the category and its three standing channels in the server, remember their ids, and connect';
+    setUp.title = 'Take or create the category and its four standing channels in the server, remember their ids, and connect';
     setUp.disabled = going;
     setUp.dataset.focus = 'discord-set-up';
     const rebuild = button(REBUILD_LABEL, 'action destructive', () => vscode.postMessage({ type: 'rebuildDiscord' }));

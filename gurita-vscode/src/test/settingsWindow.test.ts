@@ -2008,12 +2008,12 @@ const STEP_NAMES = [
   'Read the application the token belongs to',
   'Check the bot is in the server, holding its permissions',
   'Take or create the category',
-  'Take or create the three standing channels',
+  'Take or create the four standing channels',
   'Remember the ids',
   'Open the Gateway connection',
 ];
 
-test("Set up Discord creates the category and its three standing channels, remembers their ids, connects, keeps every live mission's post, and shows every check passing with the category; Disconnect keeps the ids and closes the connection, deleting nothing and sending nothing more, and a second setup edits the remembered post, making none twice", async () => {
+test("Set up Discord creates the category and its four standing channels, remembers their ids, connects, keeps every live mission's post, and shows every check passing with the category; Disconnect keeps the ids and closes the connection, deleting nothing and sending nothing more, and a second setup edits the remembered post, making none twice", async () => {
   clearDiscord();
   gatewaySockets.length = 0;
   gatewayAnswer = 'ready';
@@ -2032,7 +2032,7 @@ test("Set up Discord creates the category and its three standing channels, remem
     });
     discord.assertNoOldLayout();
     const category = discord.named('Gurita missions');
-    const [active, inbox, finished] = ['active-missions', 'needs-you', 'finished-missions'].map((name) => discord.named(name));
+    const [active, inbox, finished, ideas] = ['active-missions', 'needs-you', 'finished-missions', 'development-ideas'].map((name) => discord.named(name));
     assert.deepStrictEqual(
       made(writesOf(discord)),
       [
@@ -2040,14 +2040,15 @@ test("Set up Discord creates the category and its three standing channels, remem
         [`/guilds/${SERVER_ID}/channels`, 'active-missions', 15],
         [`/guilds/${SERVER_ID}/channels`, 'needs-you', 0],
         [`/guilds/${SERVER_ID}/channels`, 'finished-missions', 15],
+        [`/guilds/${SERVER_ID}/channels`, 'development-ideas', 15],
         [`/channels/${active.id}/threads`, 'Alpha mission', undefined],
       ],
-      'the category, its three channels, and the one live mission its post; nothing waits, so nothing is posted in needs-you',
+      'the category, its four channels, and the one live mission its post; nothing waits, so nothing is posted in needs-you',
     );
-    assert.deepStrictEqual([active, inbox, finished].map((each) => each.parent_id), [category.id, category.id, category.id]);
+    assert.deepStrictEqual([active, inbox, finished, ideas].map((each) => each.parent_id), Array(4).fill(category.id));
     assert.deepStrictEqual(
-      [kept().categoryId, kept().activeMissionsChannelId, kept().needsYouChannelId, kept().finishedMissionsChannelId],
-      [category.id, active.id, inbox.id, finished.id],
+      [kept().categoryId, kept().activeMissionsChannelId, kept().needsYouChannelId, kept().finishedMissionsChannelId, kept().developmentIdeasChannelId],
+      [category.id, active.id, inbox.id, finished.id, ideas.id],
     );
     assert.deepStrictEqual(Object.values(kept().stateTags), active.available_tags.map((tag: { id: string }) => tag.id));
     const [post] = discord.postsIn('active-missions');
@@ -2103,7 +2104,7 @@ test("Set up Discord creates the category and its three standing channels, remem
     assert.strictEqual(gatewaySockets.length, 2, 'and connects again');
 
     // As in another checkout: a setup holding no ids finds the channels by name and leaves the post it knows nothing of.
-    const { categoryId: _, activeMissionsChannelId: __, needsYouChannelId: ___, finishedMissionsChannelId: ____, stateTags: _____, missionPosts: ______, ...settings } = kept();
+    const { categoryId: _, activeMissionsChannelId: __, needsYouChannelId: ___, finishedMissionsChannelId: ____, developmentIdeasChannelId: _____, stateTags: ______, ideaTags: _______, missionPosts: ________, ...settings } = kept();
     workspaceStore.set('gurita.discordBridge', settings);
     await setUpClicked(window);
     assert.deepStrictEqual(made(writesOf(discord)), [[`/channels/${active.id}/threads`, 'Alpha mission', undefined]]);
@@ -2241,7 +2242,7 @@ const REBUILD_NAMES = [
   'Check the bot is in the server, holding its permissions',
   'Read the category and the channels standing in it',
   'Remove every channel standing in the category',
-  'Create the three standing channels',
+  'Create the four standing channels',
   'Remember the ids',
   'Open the Gateway connection',
 ];
@@ -2310,7 +2311,7 @@ test('Rebuild asks in a modal warning naming the category, its channels, and the
         options: {
           modal: true,
           detail: [
-            'Every channel standing in the category is removed, whoever made it: active-missions, needs-you, finished-missions, pkg-mission-old.',
+            'Every channel standing in the category is removed, whoever made it: active-missions, needs-you, finished-missions, development-ideas, pkg-mission-old.',
             '1 mission post and 2 finished posts go with them, and everything people wrote there.',
             'Discord cannot undo the removal.',
             'The category itself stays, and the new layout is made in it from the live missions alone: no mission finished before is posted again.',
@@ -2328,11 +2329,11 @@ test('Rebuild asks in a modal warning naming the category, its channels, and the
     ]);
 
     const writes = writesOf(discord);
-    assert.strictEqual(writes.filter(({ method }) => method === 'DELETE').length, 4);
+    assert.strictEqual(writes.filter(({ method }) => method === 'DELETE').length, 5);
     assert.ok(!writes.some(({ method, route }) => method !== 'POST' && route === `/channels/${before.categoryId}`), 'the category is left as it stands');
     assert.deepStrictEqual(
       [...discord.channels.values()].filter((each) => each.parent_id === before.categoryId).map((each) => each.name),
-      ['active-missions', 'needs-you', 'finished-missions'],
+      ['active-missions', 'needs-you', 'finished-missions', 'development-ideas'],
     );
     assert.ok(discord.channels.has(elsewhere.id));
     const posts = discord.postsIn('active-missions');
@@ -2430,10 +2431,16 @@ test('a project holding an earlier layout is at rest: the section says so, a kee
     const { LAYOUT_NUMBER } = require('../discordStore') as typeof import('../discordStore');
     const { closeBridge } = require('../discordBridge') as typeof import('../discordBridge');
     const { connectedNow, keepMissionsNow } = require('../discordMissions') as typeof import('../discordMissions');
-    for (const layout of [undefined, LAYOUT_NUMBER + 1]) {
+    for (const layout of [undefined, 2, LAYOUT_NUMBER + 1]) {
       const { window, discord } = await setUpProject();
       const kept = () => workspaceStore.get('gurita.discordBridge') as Record<string, any>;
       const { layout: made, ...held } = kept();
+      if (layout === 2) {
+        // The layout before the forum of the ideas.
+        discord.channels.delete(held.developmentIdeasChannelId);
+        delete held.developmentIdeasChannelId;
+        delete held.ideaTags;
+      }
       assert.strictEqual(made, LAYOUT_NUMBER, 'Set up Discord stores the number of the layout it made');
       // As a window opened on a project connected by another copy of the extension.
       sendSettings({ type: 'disconnectDiscord' });
@@ -2467,6 +2474,12 @@ test('a project holding an earlier layout is at rest: the section says so, a kee
       assert.strictEqual(kept().layout, LAYOUT_NUMBER);
       assert.strictEqual(connectedNow(context as never), true);
       assert.deepStrictEqual(discord.postsIn('active-missions').map((each) => each.name), ['Alpha mission']);
+      assert.deepStrictEqual(
+        [...discord.channels.values()].filter((each) => each.parent_id === kept().categoryId).map((each) => each.name),
+        ['active-missions', 'needs-you', 'finished-missions', 'development-ideas'],
+        'every standing channel stands anew',
+      );
+      assert.strictEqual(kept().developmentIdeasChannelId, discord.named('development-ideas').id);
       assert.strictEqual(gatewaySockets.length, sockets + 1);
       sendSettings({ type: 'disconnectDiscord' });
       await until(() => kept().disconnected === true, 'disconnected');
@@ -2502,7 +2515,7 @@ test('the Discord check runs on Check again and after Set up Discord and Disconn
     const before = await discordCheckSettled(window, from);
     assert.strictEqual((postedOf(window, 'discordCheck', from)[0].check as { state: string }).state, 'running', 'the check is posted while it runs');
     assert.deepStrictEqual(checkMarks(before), facts('category', 'connection'));
-    assert.strictEqual(before.rows.find((row: { fact: string }) => row.fact === 'category').text, 'No category stands under Gurita missions: Set up Discord creates it with active-missions, needs-you, and finished-missions.');
+    assert.strictEqual(before.rows.find((row: { fact: string }) => row.fact === 'category').text, 'No category stands under Gurita missions: Set up Discord creates it with active-missions, needs-you, finished-missions, and development-ideas.');
     assert.deepStrictEqual(writesOf(discord), [], 'the check creates nothing');
 
     from = window.posted.length;

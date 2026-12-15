@@ -7,8 +7,8 @@
 // - `permission`, once per permission the authorization link asks for (`BOT_PERMISSIONS`): the bot
 //   holds it in the server, the permissions of `@everyone` and of the bot's roles summed from
 //   `GET /guilds/<server>/roles`, Administrator holding every one.
-// - `category`: the category and its three standing channels, `active-missions`, `needs-you`, and
-//   `finished-missions`, stand and are open to the bot. They are looked for as Set up Discord looks
+// - `category`: the category and its four standing channels, `active-missions`, `needs-you`,
+//   `finished-missions`, and `development-ideas`, stand and are open to the bot. They are looked for as Set up Discord looks
 //   for them, by the ids remembered while those name a category of the server, a standing channel of
 //   its kind for each, else by their names and kinds among the server's channels
 //   (`GET /guilds/<server>/channels`), a held id read with `GET /channels/<id>`, a category refused
@@ -54,7 +54,7 @@ export interface CheckInput {
   /** The category's name standing, set or the folder's, undefined while none stands. */
   categoryName: string | undefined;
   /** The ids Set up Discord remembered, those not remembered undefined. */
-  ids: { categoryId?: string } & Omit<StandingIds, 'stateTags'>;
+  ids: { categoryId?: string } & Omit<StandingIds, 'stateTags' | 'ideaTags'>;
   /** Whether the ids remembered are of an earlier layout (`holdsEarlierLayout` in `discordStore.ts`). */
   earlierLayout: boolean;
   /** The request layer under the token. */

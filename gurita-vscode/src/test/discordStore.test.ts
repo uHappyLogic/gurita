@@ -48,6 +48,7 @@ const SERVER = '1300000000000000001';
 const OTHER_SERVER = '1300000000000000002';
 const CATEGORY = '1300000000000000010';
 const FINISHED = '1300000000000000012';
+const IDEAS = '1300000000000000013';
 const ALPHA_CHANNEL = '1300000000000000021';
 const BETA_CHANNEL = '1300000000000000022';
 const USER = '400000000000000001';
@@ -224,25 +225,31 @@ test('a setting not in form is refused and leaves what is held as it stands', as
   assert.strictEqual(storedBridgeState(context.workspaceState).categoryName, 'x'.repeat(100), 'a name of 100 characters is taken');
 });
 
-test("the three standing channels' ids and the state tags' ids are kept, the tags replaced whole, and forgotten with every other id", async () => {
+test("the four standing channels' ids and the state tags' ids are kept, the tags replaced whole, and forgotten with every other id", async () => {
   const context = new StubContext();
-  const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED };
+  const ids = { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, developmentIdeasChannelId: IDEAS };
+  const ideaTags = { 'open-questions': '16', 'no-open-question': '17', 'handed-over': '18' };
   const tags = { waiting: '11', running: '12', stopped: '13', idle: '14', absent: '15' };
-  await rememberIds(context.workspaceState, { ...ids, stateTags: tags });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, stateTags: tags });
+  await rememberIds(context.workspaceState, { ...ids, stateTags: tags, ideaTags });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, stateTags: tags, ideaTags });
   await rememberIds(context.workspaceState, { needsYouChannelId: OTHER_SERVER });
-  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags }, 'the ids not given are kept');
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), { actingUsers: [], layout: LAYOUT_NUMBER, ...ids, needsYouChannelId: OTHER_SERVER, stateTags: tags, ideaTags }, 'the ids not given are kept');
   await rememberIds(context.workspaceState, { stateTags: { idle: '24' } });
   assert.deepStrictEqual(storedBridgeState(context.workspaceState).stateTags, { idle: '24' }, "another forum's tags replace those kept");
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).ideaTags, ideaTags, "and the ideas' stay");
+  await rememberIds(context.workspaceState, { ideaTags: { 'handed-over': '28' } });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).ideaTags, { 'handed-over': '28' });
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState).stateTags, { idle: '24' });
 
   const before = context.bridge;
   assert.throws(() => rememberIds(context.workspaceState, { activeMissionsChannelId: 'active-missions' }), DiscordStoreError);
   assert.throws(() => rememberIds(context.workspaceState, { stateTags: { idle: 'idle' } }), DiscordStoreError);
   assert.throws(() => rememberIds(context.workspaceState, { stateTags: { paused: '31' } as never }), DiscordStoreError);
+  assert.throws(() => rememberIds(context.workspaceState, { ideaTags: { reviewed: '31' } as never }), DiscordStoreError);
   assert.deepStrictEqual(context.bridge, before, 'an id not in form is refused and nothing written');
   assert.deepStrictEqual(
-    readBridgeState({ needsYouChannelId: 7, stateTags: { idle: '14', running: 'running', paused: '31' } }),
-    { actingUsers: [], stateTags: { idle: '14' } },
+    readBridgeState({ needsYouChannelId: 7, stateTags: { idle: '14', running: 'running', paused: '31' }, ideaTags: { 'open-questions': '16', 'handed-over': 'handed over', reviewed: '31' } }),
+    { actingUsers: [], stateTags: { idle: '14' }, ideaTags: { 'open-questions': '16' } },
     'a stored id not in form is passed over',
   );
 
@@ -335,7 +342,7 @@ test('what stands in one channel is forgotten with it, and all that stands in th
   await setActingUsers(context.workspaceState, [USER]);
   const set = { serverId: SERVER, actingUsers: [USER], layout: LAYOUT_NUMBER, categoryId: CATEGORY };
   const tags = { idle: '14' };
-  await rememberIds(context.workspaceState, { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, stateTags: tags });
+  await rememberIds(context.workspaceState, { categoryId: CATEGORY, activeMissionsChannelId: ALPHA_CHANNEL, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, developmentIdeasChannelId: IDEAS, stateTags: tags, ideaTags: { 'handed-over': '18' } });
   const post = { id: '71', forum: ALPHA_CHANNEL, name: 'Alpha' };
   const message = { id: '72', channel: BETA_CHANNEL, mission: 'mission_alpha/', wait: 'picks' };
   const finished = { id: '73', forum: FINISHED, mission: 'mission_beta/', for: '74' };
@@ -346,12 +353,15 @@ test('what stands in one channel is forgotten with it, and all that stands in th
 
   await forgetStanding(context.workspaceState, OTHER_SERVER);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState), all, 'a channel the bridge does not remember takes nothing with it');
+  await forgetStanding(context.workspaceState, IDEAS);
+  const { developmentIdeasChannelId: _, ideaTags: __, ...without } = all;
+  assert.deepStrictEqual(storedBridgeState(context.workspaceState), without, "the ideas' forum goes with its tags alone");
   await forgetStanding(context.workspaceState, ALPHA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState), { ...set, needsYouChannelId: BETA_CHANNEL, finishedMissionsChannelId: FINISHED, inboxMessages: [message], finishedMissionPosts: [finished] });
   await forgetStanding(context.workspaceState, BETA_CHANNEL);
   assert.deepStrictEqual(storedBridgeState(context.workspaceState), { ...set, finishedMissionsChannelId: FINISHED, finishedMissionPosts: [finished] });
   await rememberMissionPost(context.workspaceState, 'mission_alpha/', post);
-  await rememberIds(context.workspaceState, { stateTags: tags });
+  await rememberIds(context.workspaceState, { stateTags: tags, developmentIdeasChannelId: IDEAS, ideaTags: { 'handed-over': '18' } });
   await forgetStanding(context.workspaceState);
   assert.deepStrictEqual(context.bridge, set);
   assert.ok(isSetUp(storedBridgeState(context.workspaceState)), 'the project stays set up');
@@ -426,6 +436,7 @@ test('a stored value is read field by field, a field not in form passed over', (
 
 test('a project holding a category id with no layout number, or with another than the one the code makes, is at rest and not connected, and the current one is connected', () => {
   const held = { serverId: SERVER, categoryId: CATEGORY, actingUsers: [] };
+  assert.strictEqual(LAYOUT_NUMBER, 3, "the layout with the ideas' forum, 2 being the one without it");
   const cases: [string, object, boolean][] = [
     ['no number, as every project connected before one was stored', held, true],
     ['an earlier number', { ...held, layout: LAYOUT_NUMBER - 1 }, true],

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Development-Ideas Forum To The Layout
-
-Add `development-ideas` to the Discord layout as a fourth standing channel, a forum in the project's one category beside `active-missions`, `needs-you`, and `finished-missions`, created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, Send Messages in Threads stays as the category has it, and where Discord refuses the added overwrites the channel is made under the category's overwrites alone and stays open. The forum is made with one ordinary tag per state of an idea's document (open questions standing, no open question standing, handed over), a missing one added at setup, and `LAYOUT_NUMBER` becomes 3, so every project connected under 2 rests, with the notification and the Connection row already shown for an earlier layout, until its **Rebuild** clears the category and makes every standing channel anew. Verified by the setup, standing-channel, rebuild, and resting tests against the in-process Discord fakes under `npm test`, with `USAGE.md` describing the layout.
-
----
-
 ## Keep A Post Per Idea On Discord
 
 Have the bridge's keeping hold one forum post per listed idea in `development-ideas`, its first message mirroring a mission's: a status text giving the idea's state in words and the count of its open questions, the goal in an embed, and the link to `idea.md`, or its path, beneath, with no step, no task count, and no question named, and its one tag read from `idea.md` and set only when the state changes, a tag changed by hand left until the next change. At the handover the bridge edits its own first message in place, once, to say the idea was handed over and to name the mission by the path the handover mark holds, touching nothing people wrote, and an idea already handed over when the project is connected or rebuilt gets its post in that marked form. Once an idea is no longer in the checked-out tree its post is removed with whatever people wrote in it, decided from the tree alone with no git log read and no `not checked out` state, and an idea that returns gets a new post; verified by keeping tests against the Discord fakes under `npm test`, with `USAGE.md` describing the posts.

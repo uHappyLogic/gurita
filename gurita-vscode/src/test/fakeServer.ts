@@ -45,20 +45,26 @@ export class FakeServer {
   // Ids carry the moment they were made, as Discord's do, so a post's day is today.
   private next = BigInt(Date.now() - 1_420_070_400_000) << 22n;
 
-  /** The category and its three standing channels made as Set up Discord makes them, with the ids it remembers. */
-  setUp(): { categoryId: string; activeMissionsChannelId: string; needsYouChannelId: string; finishedMissionsChannelId: string; stateTags: Record<string, string> } {
+  /** The category and its four standing channels made as Set up Discord makes them, with the ids it remembers. */
+  setUp(): { categoryId: string; activeMissionsChannelId: string; needsYouChannelId: string; finishedMissionsChannelId: string; developmentIdeasChannelId: string; stateTags: Record<string, string>; ideaTags: Record<string, string> } {
     const make = (name: string, type: number, parent: string | null, tags: string[] = []): string =>
       this.make({ name, type, parent_id: parent, permission_overwrites: [], available_tags: tags.map((tag) => ({ name: tag })) }).id;
     const categoryId = make('Gurita', CATEGORY, null);
     const states = ['waiting', 'running', 'stopped', 'idle', 'absent'];
     const activeMissionsChannelId = make('active-missions', FORUM, categoryId, states);
-    const tags = this.channels.get(activeMissionsChannelId).available_tags as { id: string; name: string }[];
+    const needsYouChannelId = make('needs-you', 0, categoryId);
+    const finishedMissionsChannelId = make('finished-missions', FORUM, categoryId);
+    const developmentIdeasChannelId = make('development-ideas', FORUM, categoryId, ['open-questions', 'no-open-question', 'handed-over']);
+    const tagsOf = (forum: string): Record<string, string> =>
+      Object.fromEntries((this.channels.get(forum).available_tags as { id: string; name: string }[]).map((tag) => [tag.name, tag.id]));
     return {
       categoryId,
       activeMissionsChannelId,
-      needsYouChannelId: make('needs-you', 0, categoryId),
-      finishedMissionsChannelId: make('finished-missions', FORUM, categoryId),
-      stateTags: Object.fromEntries(tags.map((tag) => [tag.name, tag.id])),
+      needsYouChannelId,
+      finishedMissionsChannelId,
+      developmentIdeasChannelId,
+      stateTags: tagsOf(activeMissionsChannelId),
+      ideaTags: tagsOf(developmentIdeasChannelId),
     };
   }
 
@@ -92,7 +98,7 @@ export class FakeServer {
       assert.doesNotMatch(route, /\/pins(?:\/|$)/, `no message is pinned: ${told}`);
       assert.doesNotMatch(route, /\/messages\/[0-9]+\/threads$/, `no thread is started from a message: ${told}`);
       if (method === 'POST' && route === `/guilds/${SERVER_ID}/channels` && body.type !== CATEGORY) {
-        assert.ok(['active-missions', 'needs-you', 'finished-missions'].includes(body.name), `no channel is made for a mission: ${body.name}`);
+        assert.ok(['active-missions', 'needs-you', 'finished-missions', 'development-ideas'].includes(body.name), `no channel is made for a mission: ${body.name}`);
       }
       const posted = /^\/channels\/([0-9]+)\/messages$/.exec(route)?.[1];
       if (method === 'POST' && posted !== undefined) {

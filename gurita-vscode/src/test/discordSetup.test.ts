@@ -150,12 +150,13 @@ const STANDING = [
   ['active-missions', 15],
   ['needs-you', 0],
   ['finished-missions', 15],
+  ['development-ideas', 15],
 ] as const;
 
 /** The ids of the standing channels remembered in `state`, in their order. */
 function standingIds(state: SetupInput['workspaceState']): (string | undefined)[] {
   const kept = storedBridgeState(state);
-  return [kept.activeMissionsChannelId, kept.needsYouChannelId, kept.finishedMissionsChannelId];
+  return [kept.activeMissionsChannelId, kept.needsYouChannelId, kept.finishedMissionsChannelId, kept.developmentIdeasChannelId];
 }
 
 /** The channel each request creating one made: its name, its kind, and the category it stands in. */
@@ -171,7 +172,7 @@ function categoryNamed(discord: FakeDiscord, name: string): ChannelModel[] {
   return [...discord.channels.values()].filter((each) => each.type === 4 && each.name === name);
 }
 
-test('a first click creates the category private to the bot, creates the three standing channels in it, remembers the ids, and connects', async () => {
+test('a first click creates the category private to the bot, creates the four standing channels in it, remembers the ids, and connects', async () => {
   const discord = new FakeDiscord();
   const state = storage();
   const { outcome, connects } = await run(discord, state);
@@ -189,8 +190,8 @@ test('a first click creates the category private to the bot, creates the three s
   assert.deepStrictEqual(created(discord), [['gurita', 4, undefined], ...STANDING.map(([name, type]) => [name, type, category.id])]);
   assert.deepStrictEqual(
     discord.writes().map((each) => each.body.permission_overwrites),
-    [overwrites, closed, closed, overwrites],
-    "the category is private to the bot, and each channel is made under its overwrites, the first two closed to people's messages",
+    [overwrites, closed, closed, overwrites, closed],
+    "the category is private to the bot, and each channel is made under its overwrites, all but the finished missions' closed to people's messages",
   );
   const kept = storedBridgeState(state);
   assert.strictEqual(kept.categoryId, category.id);
@@ -198,6 +199,9 @@ test('a first click creates the category private to the bot, creates the three s
   const forum = discord.channels.get(kept.activeMissionsChannelId!)!;
   assert.deepStrictEqual(Object.values(kept.stateTags ?? {}), forum.available_tags?.map((tag) => tag.id), "the state tags' ids are remembered too");
   assert.strictEqual(Object.keys(kept.stateTags ?? {}).length, 5);
+  const ideas = discord.channels.get(kept.developmentIdeasChannelId!)!;
+  assert.deepStrictEqual(ideas.available_tags?.map((tag) => tag.name), ['open questions', 'no open question', 'handed over']);
+  assert.deepStrictEqual(Object.values(kept.ideaTags ?? {}), ideas.available_tags?.map((tag) => tag.id), "and the ideas' state tags'");
 });
 
 test("a category standing under the configured name is taken as the project's, with each standing channel in it, only what is missing created", async () => {
@@ -213,7 +217,7 @@ test("a category standing under the configured name is taken as the project's, w
   assert.deepStrictEqual(outcome, { ok: true, passed: EVERY_STEP, categoryName: 'gurita' });
   assert.deepStrictEqual(
     created(discord),
-    [['active-missions', 15, prepared.id], ['finished-missions', 15, prepared.id]],
+    [['active-missions', 15, prepared.id], ['finished-missions', 15, prepared.id], ['development-ideas', 15, prepared.id]],
     'no category is created, and neither the forum of the same name elsewhere nor the text channel named as one is taken for it',
   );
   assert.deepStrictEqual(discord.writes()[1].body.permission_overwrites, prepared.permission_overwrites, 'the visibility the found category has is kept');
@@ -402,10 +406,10 @@ test("ids held for another server's category are forgotten with the posts and me
     const state = storage();
     await run(discord, state);
     await rememberStanding(state);
-    const { categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId } = storedBridgeState(state);
+    const { categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId, developmentIdeasChannelId } = storedBridgeState(state);
     await disconnect(state);
     const held = discord.channels.get(categoryId!)!;
-    for (const id of [categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId]) {
+    for (const id of [categoryId, activeMissionsChannelId, needsYouChannelId, finishedMissionsChannelId, developmentIdeasChannelId]) {
       discord.channels.delete(id!);
     }
     discord.refusals.set(

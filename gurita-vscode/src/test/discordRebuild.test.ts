@@ -48,7 +48,7 @@ interface Project {
   rebuild: (values?: { token?: undefined; connection?: 'up' | 'refused' | 'timeout' }) => Promise<{ outcome: RebuildOutcome; connects: number }>;
 }
 
-/** A project set up in a server of its own, its category holding the three standing channels, the missions Alpha and Beta live. */
+/** A project set up in a server of its own, its category holding the four standing channels, the missions Alpha and Beta live. */
 async function project(): Promise<Project> {
   const map = new Map<string, unknown>();
   const workspaceState = {
@@ -134,7 +134,7 @@ test("the plan names the category and every channel a rebuild removes, with the 
   server.take();
   assert.deepStrictEqual(await planRebuild({ rest: each.rest, workspaceState }), {
     ok: true,
-    value: { categoryName: 'Gurita', channels: ['active-missions', 'needs-you', 'finished-missions', 'pkg-mission-alpha'], missionPosts: 2, finishedPosts: 1 },
+    value: { categoryName: 'Gurita', channels: ['active-missions', 'needs-you', 'finished-missions', 'development-ideas', 'pkg-mission-alpha'], missionPosts: 2, finishedPosts: 1 },
   });
   assert.deepStrictEqual(writes(server.sent), []);
   assert.deepStrictEqual(storedBridgeState(workspaceState), before);
@@ -236,7 +236,7 @@ test("a rebuild stops at a setup's check that fails, the step named with its cau
   }
 });
 
-test('a rebuild removes every channel of the category whoever made it and a remembered one moved out, keeps the category untouched, and makes the new layout from the live missions alone', async () => {
+test('a rebuild removes every channel of the category whoever made it and a remembered one moved out, keeps the category untouched, and makes the new layout from the live missions alone, each channel anew', async () => {
   const each = await project();
   const { server, workspaceState } = each;
   await each.keep();
@@ -253,6 +253,7 @@ test('a rebuild removes every channel of the category whoever made it and a reme
     server.make({ name: 'talk', type: 2, parent_id: category.id }),
   ].map((made) => made.id);
   server.channels.get(before.needsYouChannelId!).parent_id = null;
+  server.channels.get(before.developmentIdeasChannelId!).parent_id = null;
   const other = server.make({ name: 'Other', type: 4 });
   const spared = [other, server.make({ name: 'needs-you', type: 0, parent_id: other.id }), server.make({ name: 'general', type: 0 })].map((made) => made.id);
   // Beta finished since the last keeping, so nothing of it is live.
@@ -262,27 +263,29 @@ test('a rebuild removes every channel of the category whoever made it and a reme
   const { outcome, connects } = await each.rebuild();
   assert.deepStrictEqual(outcome, { ok: true, passed: [...REBUILD_STEPS], categoryName: 'Renamed by its owner' });
   assert.strictEqual(connects, 1);
-  assert.deepStrictEqual(removed(server.sent).sort(), [before.activeMissionsChannelId, before.needsYouChannelId, before.finishedMissionsChannelId, ...unremembered].sort());
+  assert.deepStrictEqual(removed(server.sent).sort(), [before.activeMissionsChannelId, before.needsYouChannelId, before.finishedMissionsChannelId, before.developmentIdeasChannelId, ...unremembered].sort());
   assert.deepStrictEqual(server.channels.get(category.id), kept, 'the category keeps its name, place, and overwrites');
   assert.ok(!writes(server.sent).some(({ route }) => route === `/channels/${category.id}`));
   assert.ok(spared.every((id) => server.channels.has(id)), 'nothing outside the category is removed');
 
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
   const creating = server.sent.filter(({ method, route }) => method === 'POST' && route === `/guilds/${SERVER_ID}/channels`);
   const closed = (1024n | SEND_MESSAGES).toString();
   assert.deepStrictEqual(creating.map(({ body }) => [body.name, body.type, body.permission_overwrites]), [
     ['active-missions', 15, [{ ...OVERWRITES[0], deny: closed }, { ...OVERWRITES[1], allow: closed }]],
     ['needs-you', 0, [{ ...OVERWRITES[0], deny: closed }, { ...OVERWRITES[1], allow: closed }]],
     ['finished-missions', 15, OVERWRITES],
+    ['development-ideas', 15, [{ ...OVERWRITES[0], deny: closed }, { ...OVERWRITES[1], allow: closed }]],
   ]);
   const order = writes(server.sent).map(({ method, route }) => (method === 'DELETE' ? 'remove' : route.endsWith('/threads') ? 'post' : 'create'));
-  assert.deepStrictEqual(order, [...Array(7).fill('remove'), ...Array(3).fill('create'), 'post'], 'removed, made, and then the missions kept');
+  assert.deepStrictEqual(order, [...Array(8).fill('remove'), ...Array(4).fill('create'), 'post'], 'removed, made, and then the missions kept');
 
   const now = storedBridgeState(workspaceState);
   const standing = [...server.channels.values()].filter((channel) => channel.parent_id === category.id).map((channel) => channel.id);
-  assert.deepStrictEqual([now.activeMissionsChannelId, now.needsYouChannelId, now.finishedMissionsChannelId], standing);
+  assert.deepStrictEqual([now.activeMissionsChannelId, now.needsYouChannelId, now.finishedMissionsChannelId, now.developmentIdeasChannelId], standing);
   assert.strictEqual(now.categoryId, category.id);
   assert.deepStrictEqual(Object.values(now.stateTags ?? {}), server.channels.get(standing[0]).available_tags.map((tag: { id: string }) => tag.id));
+  assert.deepStrictEqual(Object.values(now.ideaTags ?? {}), server.channels.get(standing[3]).available_tags.map((tag: { id: string }) => tag.id));
   assert.deepStrictEqual([...server.posts.values()].map((post) => [post.forum, post.name]), [[standing[0], 'Alpha']], 'no mission finished before is posted');
   assert.deepStrictEqual(Object.keys(now.missionPosts ?? {}), [ALPHA.path]);
   assert.deepStrictEqual([now.finishedMissionPosts, now.inboxMessages], [undefined, undefined]);
@@ -298,7 +301,7 @@ test('what the bridge held for a channel already deleted by hand is forgotten to
   each.server.take();
   assert.strictEqual((await each.rebuild()).outcome.ok, true);
   assert.deepStrictEqual([...each.server.posts.values()].map((post) => post.name), ['Alpha'], 'Beta, gone since, gets no post');
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
 });
 
 test('a channel Discord refuses to remove stops the rebuild, what went before it forgotten alone, no keeping makes it again, and the next rebuild goes on', async () => {
@@ -312,7 +315,7 @@ test('a channel Discord refuses to remove stops the rebuild, what went before it
     ok: false,
     passed: ['application', 'server', 'category'],
     failed: 'removal',
-    cause: 'Discord refused to remove the channel needs-you: 403 Missing Permissions (50013). 1 of the 3 channels was removed before it.',
+    cause: 'Discord refused to remove the channel needs-you: 403 Missing Permissions (50013). 1 of the 4 channels was removed before it.',
   });
   assert.strictEqual(connects, 0);
   const { activeMissionsChannelId: _, stateTags: _tags, missionPosts: _posts, ...rest } = before;
@@ -324,7 +327,7 @@ test('a channel Discord refuses to remove stops the rebuild, what went before it
   assert.deepStrictEqual(writes(server.sent), [], 'the removed forum is not repaired');
   server.script = () => undefined;
   assert.strictEqual((await each.rebuild()).outcome.ok, true);
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
   assert.deepStrictEqual(server.postsIn('active-missions').map((post) => post.name), ['Alpha', 'Beta']);
 });
 
@@ -352,7 +355,7 @@ test('a channel gone as it is removed counts as removed, and one that cannot be 
   assert.deepStrictEqual([server.channels.has(categoryId!), activeMissionsChannelId, missionPosts], [true, undefined, undefined]);
   server.script = () => undefined;
   assert.strictEqual((await each.rebuild()).outcome.ok, true);
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions'], 'the two made before the refusal are removed with the rest');
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas'], 'the two made before the refusal are removed with the rest');
 });
 
 test('a Gateway connection refused or not up fails the last step, the new layout standing', async () => {
@@ -393,9 +396,9 @@ test('a keeping running as a rebuild starts ends first, and those asked for mean
   assert.deepStrictEqual((await Promise.all(keepings)).flat(), []);
   const changes = writes(server.sent).map(({ method, route }) => (method === 'DELETE' ? 'remove' : route.endsWith('/threads') ? 'post' : 'create'));
   const first = changes.indexOf('remove');
-  assert.deepStrictEqual(changes.slice(first, first + 6), ['remove', 'remove', 'remove', 'create', 'create', 'create'], 'nothing is sent between them');
-  assert.strictEqual(changes.filter((change) => change === 'create').length, 3);
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(changes.slice(first, first + 8), [...Array(4).fill('remove'), ...Array(4).fill('create')], 'nothing is sent between them');
+  assert.strictEqual(changes.filter((change) => change === 'create').length, 4);
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
   assert.deepStrictEqual(server.postsIn('active-missions').map((post) => post.name), ['Alpha', 'Beta']);
 });
 
@@ -443,7 +446,7 @@ test('a project at rest with an earlier layout is worked out and rebuilt as any 
   assert.ok(isResting(storedBridgeState(workspaceState)));
   const plan = await planRebuild({ rest: each.rest, workspaceState });
   assert.ok(plan.ok);
-  assert.deepStrictEqual(plan.value.channels, ['active-missions', 'needs-you', 'finished-missions', 'pkg-mission-alpha']);
+  assert.deepStrictEqual(plan.value.channels, ['active-missions', 'needs-you', 'finished-missions', 'development-ideas', 'pkg-mission-alpha']);
 
   server.script = ({ method, body }) => (method === 'POST' && body?.name === 'finished-missions' ? FORBIDDEN : undefined);
   const stopped = await each.rebuild();
@@ -456,6 +459,6 @@ test('a project at rest with an earlier layout is worked out and rebuilt as any 
   assert.strictEqual(connects, 1);
   assert.strictEqual(storedBridgeState(workspaceState).layout, LAYOUT_NUMBER);
   assert.ok(maySend(storedBridgeState(workspaceState)), 'the rest is over');
-  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions']);
+  assert.deepStrictEqual(inCategory(each), ['active-missions', 'needs-you', 'finished-missions', 'development-ideas']);
   assert.deepStrictEqual(server.postsIn('active-missions').map((post) => post.name), ['Alpha', 'Beta']);
 });

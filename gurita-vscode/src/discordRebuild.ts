@@ -31,7 +31,7 @@
 //    forgotten but the category. So a rebuild that stopped leaves the project set up, its bridge
 //    sending nothing for a channel it no longer remembers and repairing none, and the next click lists
 //    the category afresh and goes on from there.
-// 5. Create the three standing channels in the category (`takeStandingChannels`, no id held).
+// 5. Create the four standing channels in the category (`takeStandingChannels`, no id held).
 // 6. Remember their ids and the state tags', the number of the layout made stored with them, which is
 //    what ends the rest of a project that held an earlier layout (`isResting` in `discordStore.ts`).
 // 7. Open the Gateway connection, or keep the one standing, as the setup's last step does.
@@ -59,7 +59,7 @@ export const REBUILD_STEP_NAMES: Record<RebuildStep, string> = {
   server: SETUP_STEP_NAMES.server,
   category: 'Read the category and the channels standing in it',
   removal: 'Remove every channel standing in the category',
-  channels: 'Create the three standing channels',
+  channels: 'Create the four standing channels',
   remember: SETUP_STEP_NAMES.remember,
   connection: SETUP_STEP_NAMES.connection,
 };
@@ -128,7 +128,7 @@ async function readStanding(rest: DiscordRest, state: BridgeState): Promise<Answ
   if (!Array.isArray(list.data)) {
     return { ok: false, text: "Discord gave no list of the server's channels." };
   }
-  const remembered = [state.activeMissionsChannelId, state.needsYouChannelId, state.finishedMissionsChannelId];
+  const remembered = [state.activeMissionsChannelId, state.needsYouChannelId, state.finishedMissionsChannelId, state.developmentIdeasChannelId];
   const channels = list.data
     .map(readChannel)
     .filter((each): each is ServerChannel => each !== undefined && each.type !== CATEGORY_CHANNEL && (each.parentId === categoryId || remembered.includes(each.id)));

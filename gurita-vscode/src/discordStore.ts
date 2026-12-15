@@ -16,8 +16,9 @@
 // sessions, which this module never reads or writes: the bridge's three settings, the target
 // server's id, the category's name, and the list of Discord user ids that may act, and the ids the
 // bridge remembers once set up, the category's, its standing channels', `active-missions`,
-// `needs-you`, and `finished-missions`, the state tags' of the `active-missions` forum by the state
-// each shows (`StateTags`), the post each mission keeps in `active-missions` (`MissionPost`), by
+// `needs-you`, `finished-missions`, and `development-ideas`, the state tags' of the
+// `active-missions` forum by the state each shows (`StateTags`), those of the `development-ideas`
+// forum alike (`IdeaTags`), the post each mission keeps in `active-missions` (`MissionPost`), by
 // its path: its id, the id of the forum it stands in, the name it was given, the state its tag was
 // last set to, and what its first message was last drawn with, so a window opened again edits no
 // message and sets no tag that stands as it is, and the messages standing in `needs-you`
@@ -70,9 +71,10 @@ export const TOKEN_SECRET_PREFIX = 'gurita.discordToken.';
 /**
  * The number of the layout the bridge makes in the category. It is raised with every change after
  * which what an earlier copy of the extension made there must be rebuilt, so each project holding
- * that rests until its rebuild. 1 is the layout of one channel per mission, which stored no number.
+ * that rests until its rebuild. 1 is the layout of one channel per mission, which stored no number,
+ * and 2 the one of the missions' three standing channels, without `development-ideas`.
  */
-export const LAYOUT_NUMBER = 2;
+export const LAYOUT_NUMBER = 3;
 
 /** The longest name Discord takes for a channel, a category among them. */
 export const CATEGORY_NAME_LIMIT = 100;
@@ -97,17 +99,27 @@ export type MissionState = (typeof MISSION_STATES)[number];
 /** The ids of the tags of the `active-missions` forum, by the state each shows. */
 export type StateTags = Partial<Record<MissionState, string>>;
 
-/** The fields an id of the category or of a standing channel is kept under, in the order they are written. */
-const CHANNEL_FIELDS = ['categoryId', 'activeMissionsChannelId', 'needsYouChannelId', 'finishedMissionsChannelId'] as const;
+/** The states an idea's document shows, one at a time: open questions standing in it, none standing, and handed over to a mission. */
+export const IDEA_DOCUMENT_STATES = ['open-questions', 'no-open-question', 'handed-over'] as const;
+export type IdeaDocumentState = (typeof IDEA_DOCUMENT_STATES)[number];
 
-/** The ids the bridge remembers once the project is set up: the category's, its standing channels', and the state tags'. */
+/** The ids of the tags of the `development-ideas` forum, by the state each shows. */
+export type IdeaTags = Partial<Record<IdeaDocumentState, string>>;
+
+/** The fields an id of the category or of a standing channel is kept under, in the order they are written. */
+const CHANNEL_FIELDS = ['categoryId', 'activeMissionsChannelId', 'needsYouChannelId', 'finishedMissionsChannelId', 'developmentIdeasChannelId'] as const;
+
+/** The ids the bridge remembers once the project is set up: the category's, its standing channels', and the two forums' state tags'. */
 export interface BridgeIds {
   categoryId?: string;
   activeMissionsChannelId?: string;
   needsYouChannelId?: string;
   finishedMissionsChannelId?: string;
+  developmentIdeasChannelId?: string;
   /** The state tags of the `active-missions` forum, left out while none is kept. */
   stateTags?: StateTags;
+  /** The state tags of the `development-ideas` forum, left out while none is kept. */
+  ideaTags?: IdeaTags;
 }
 
 /**
@@ -229,9 +241,13 @@ export function readBridgeState(value: unknown): BridgeState {
       state[field] = value[field];
     }
   }
-  const tags = readStateTags(value.stateTags);
+  const tags = readTags(value.stateTags, MISSION_STATES);
   if (tags !== undefined) {
     state.stateTags = tags;
+  }
+  const ideaTags = readTags(value.ideaTags, IDEA_DOCUMENT_STATES);
+  if (ideaTags !== undefined) {
+    state.ideaTags = ideaTags;
   }
   if (isRecord(value.missionPosts)) {
     const posts: Record<string, MissionPost> = {};
@@ -260,13 +276,13 @@ export function readBridgeState(value: unknown): BridgeState {
   return state;
 }
 
-/** The state tags a stored value holds, in the states' order, each not in form passed over, undefined when it holds none. */
-function readStateTags(value: unknown): StateTags | undefined {
+/** The tags of the states `states` a stored value holds, in the states' order, each not in form passed over, undefined when it holds none. */
+function readTags<State extends string>(value: unknown, states: readonly State[]): Partial<Record<State, string>> | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
-  const tags: StateTags = {};
-  for (const state of MISSION_STATES) {
+  const tags: Partial<Record<State, string>> = {};
+  for (const state of states) {
     const id = value[state];
     if (isDiscordId(id)) {
       tags[state] = id;
@@ -340,9 +356,13 @@ function written(state: BridgeState): Record<string, unknown> {
       value[field] = state[field];
     }
   }
-  const tags = readStateTags(state.stateTags);
+  const tags = readTags(state.stateTags, MISSION_STATES);
   if (tags !== undefined) {
     value.stateTags = tags;
+  }
+  const ideaTags = readTags(state.ideaTags, IDEA_DOCUMENT_STATES);
+  if (ideaTags !== undefined) {
+    value.ideaTags = ideaTags;
   }
   const kept: Record<string, MissionPost> = {};
   for (const [mission, post] of Object.entries(state.missionPosts ?? {})) {
@@ -412,11 +432,16 @@ function checkedIds(ids: Partial<BridgeIds>): void {
       throw new DiscordStoreError(`Not a mission's state and its tag's id: ${JSON.stringify(tagged)}, ${JSON.stringify(id)}.`);
     }
   }
+  for (const [tagged, id] of Object.entries(ids.ideaTags ?? {})) {
+    if (!(IDEA_DOCUMENT_STATES as readonly string[]).includes(tagged) || !isDiscordId(id)) {
+      throw new DiscordStoreError(`Not an idea's state and its tag's id: ${JSON.stringify(tagged)}, ${JSON.stringify(id)}.`);
+    }
+  }
 }
 
 /**
  * Remembers the ids `ids` gives, each replacing the one before, the ids it does not give kept; the
- * state tags, which belong to one forum, replace those kept whole. The category's id, which a setup
+ * state tags of a forum, which belong to it alone, replace those kept of it whole. The category's id, which a setup
  * and a rebuild alone give, once the standing channels are made in it, stores the number of the layout
  * made with it and clears the mark of a disconnect, so the project is connected again by that one
  * write.
@@ -432,6 +457,9 @@ export function rememberIds(workspaceState: WorkspaceStorage, ids: Partial<Bridg
     }
     if (ids.stateTags !== undefined) {
       next.stateTags = { ...ids.stateTags };
+    }
+    if (ids.ideaTags !== undefined) {
+      next.ideaTags = { ...ids.ideaTags };
     }
     if (ids.categoryId !== undefined) {
       next.layout = LAYOUT_NUMBER;
@@ -516,6 +544,7 @@ export function forgetIds(workspaceState: WorkspaceStorage): Promise<BridgeState
       delete next[field];
     }
     delete next.stateTags;
+    delete next.ideaTags;
     delete next.layout;
     return next;
   });
@@ -532,6 +561,9 @@ export function forgetStanding(workspaceState: WorkspaceStorage, channel?: strin
     const next: BridgeState = { ...state };
     if (goes(state.activeMissionsChannelId)) {
       delete next.stateTags;
+    }
+    if (goes(state.developmentIdeasChannelId)) {
+      delete next.ideaTags;
     }
     for (const field of CHANNEL_FIELDS) {
       if (field !== 'categoryId' && goes(state[field])) {

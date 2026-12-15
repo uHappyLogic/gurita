@@ -65,12 +65,12 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   anything else: a forum post started with its first message, its tags, and its archive time in
   one request, a post edited, tagged, and removed by its one id, and an archived post refusing an
   edit and a tag until it is reopened. The modules built on the two are tested through the same
-  fakes: the setup; the three standing channels, the two forums and the `needs-you` inbox, with
+  fakes: the setup; the four standing channels, the three forums and the `needs-you` inbox, with
   the overwrites they are created under and the state tags; each live mission's post in
   `active-missions`, its status message edited in place, its tag set as its state changes, and
   the one repair of a post gone whole or left without its first message; the inbox's one message
   per open wait, posted once and removed once settled; the finished posts, each description in
-  one embed; the one keeping that draws all three; the rebuild, with what it would remove worked
+  one embed; the one keeping that draws these; the rebuild, with what it would remove worked
   out before anything is removed; the project at rest on an earlier layout; and **End session**,
   the one click taken from Discord, a listed user's against an unlisted and a stale one. The mock
   timers also drive the 15 seconds a handed-over task's inbox message is held for its session's

@@ -73,17 +73,17 @@ class FakeDiscord {
   }
 }
 
-const LISTED = 'active-missions, needs-you, and finished-missions';
+const LISTED = 'active-missions, needs-you, finished-missions, and development-ideas';
 
-/** A server set up as Set up Discord leaves it: the private category and its three standing channels. */
-function setUpServer(discord: FakeDiscord): { category: ChannelModel; active: ChannelModel; inbox: ChannelModel; finished: ChannelModel } {
+/** A server set up as Set up Discord leaves it: the private category and its four standing channels. */
+function setUpServer(discord: FakeDiscord): { category: ChannelModel; active: ChannelModel; inbox: ChannelModel; finished: ChannelModel; ideas: ChannelModel } {
   const overwrites = [
     { id: SERVER, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() },
     { id: BOT_ID, type: 1, allow: VIEW_CHANNEL.toString(), deny: '0' },
   ];
   const category = discord.add({ type: 4, name: CATEGORY, parent_id: null, permission_overwrites: overwrites });
   const standing = (name: string, type: number): ChannelModel => discord.add({ type, name, parent_id: category.id, permission_overwrites: overwrites });
-  return { category, active: standing('active-missions', 15), inbox: standing('needs-you', 0), finished: standing('finished-missions', 15) };
+  return { category, active: standing('active-missions', 15), inbox: standing('needs-you', 0), finished: standing('finished-missions', 15), ideas: standing('development-ideas', 15) };
 }
 
 /** The ids Set up Discord remembers of `server`. */
@@ -93,6 +93,7 @@ function heldIds(server: ReturnType<typeof setUpServer>): CheckInput['ids'] {
     activeMissionsChannelId: server.active.id,
     needsYouChannelId: server.inbox.id,
     finishedMissionsChannelId: server.finished.id,
+    developmentIdeasChannelId: server.ideas.id,
   };
 }
 
@@ -153,7 +154,7 @@ test('every row passes with the ids Set up Discord remembered, each channel read
   const discord = new FakeDiscord();
   const server = setUpServer(discord);
   const { category } = server;
-  for (const channel of [server.active, server.inbox, server.finished]) {
+  for (const channel of [server.active, server.inbox, server.finished, server.ideas]) {
     channel.name = `renamed-${channel.name}`;
     channel.parent_id = null;
   }
@@ -267,7 +268,7 @@ test("the category's row reports it missing, with a channel missing, or not open
   assert.strictEqual(row(notOpen, 'category').passed, false);
   assert.strictEqual(row(notOpen, 'category').text, `The category ${CATEGORY} stands, but it is not open to the bot: allow View Channels to the bot on it in Discord.`);
 
-  for (const each of ['active', 'inbox', 'finished'] as const) {
+  for (const each of ['active', 'inbox', 'finished', 'ideas'] as const) {
     const channelShut = new FakeDiscord();
     const channel = setUpServer(channelShut)[each];
     channel.permission_overwrites = [{ id: BOT_ROLE, type: 0, allow: '0', deny: VIEW_CHANNEL.toString() }];

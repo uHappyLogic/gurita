@@ -20,11 +20,11 @@
 //    standing under the held id with an earlier layout (`holdsEarlierLayout`) fails the step too,
 //    nothing in Discord touched: its rebuild alone makes the new layout there, and a Disconnect's
 //    mark is cleared, so that rebuild can be started.
-// 4. Take or create the three standing channels in the category, `active-missions`, `needs-you`, and
-//    `finished-missions` (`takeStandingChannels` in `discordStanding.ts`): each is taken by its held
-//    id, or by its name and kind in the category, and created where missing. The ids held apply only
-//    to the category they were held with, so none does where the category was created afresh or
-//    looked for by its name.
+// 4. Take or create the four standing channels in the category, `active-missions`, `needs-you`,
+//    `finished-missions`, and `development-ideas` (`takeStandingChannels` in `discordStanding.ts`):
+//    each is taken by its held id, or by its name and kind in the category, and created where
+//    missing. The ids held apply only to the category they were held with, so none does where the
+//    category was created afresh or looked for by its name.
 // 5. Remember the category's, the standing channels', and the state tags' ids for the project, which
 //    makes it connected, a Disconnect's mark cleared with them. The ids of the posts and messages
 //    held stay, so the keeping after the setup takes each up where it stands; only where the ids held
@@ -60,7 +60,7 @@ export const SETUP_STEP_NAMES: Record<SetupStep, string> = {
   application: 'Read the application the token belongs to',
   server: 'Check the bot is in the server, holding its permissions',
   category: 'Take or create the category',
-  channels: 'Take or create the three standing channels',
+  channels: 'Take or create the four standing channels',
   remember: 'Remember the ids',
   connection: 'Open the Gateway connection',
 };

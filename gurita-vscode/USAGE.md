@@ -2136,14 +2136,14 @@ stops at the first that fails, naming it:
    where the id names no category of the server now set. A category standing under its held id
    with an earlier layout fails the step, nothing in Discord touched (see An earlier layout rests
    until its rebuild below).
-4. **Take or create the three standing channels** in the category, `active-missions`, `needs-you`,
-   and `finished-missions`, in that order (see The three channels below). A channel whose id is
-   held stands wherever it was moved and whatever it was renamed to, and is created again only
-   where it was deleted; one whose id is not held is looked for in the category by its name and its
-   kind, so a text channel named as a forum is never taken for it. The ids held count only for the
-   category they were held with, so none does where the category was created afresh or looked for
-   by its name.
-5. **Remember the ids** of the category, its three channels, and the state tags, kept for the open
+4. **Take or create the four standing channels** in the category, `active-missions`, `needs-you`,
+   `finished-missions`, and `development-ideas`, in that order (see The four channels below). A
+   channel whose id is held stands wherever it was moved and whatever it was renamed to, and is
+   created again only where it was deleted; one whose id is not held is looked for in the category
+   by its name and its kind, so a text channel named as a forum is never taken for it. The ids held
+   count only for the category they were held with, so none does where the category was created
+   afresh or looked for by its name.
+5. **Remember the ids** of the category, its four channels, and the state tags, kept for the open
    workspace with the number of the layout made. The ids of the posts and messages already
    remembered stay, so the setup takes each up where it stands; only where the ids held were
    another server's, or an earlier layout's whose category is gone, is every one forgotten first.
@@ -2169,7 +2169,7 @@ and their posts stand as they were, and nothing more is sent there: a keeping st
 click sends no further request. A later **Set up Discord** in the same server takes up every
 channel, post, and message by its remembered id, editing, removing, and posting as any keeping
 does, so nothing is made a second time. Where a setup holds no ids at all, as in another checkout
-of the project, whose workspace remembers none, it takes the category and the three channels by
+of the project, whose workspace remembers none, it takes the category and the four channels by
 their names, and the posts and messages standing in them, which it knows nothing of, are left
 beside the ones it makes; a **Rebuild** clears them.
 
@@ -2185,8 +2185,8 @@ runs, and in a native Windows window it does nothing at all.
 Once the connection is opened, every open mission page shows its state in the title row, after
 **Show goal**: connected, reconnecting, or refused (see The mission windows).
 
-**The three channels.** While the project is connected, its category holds three channels,
-whatever its missions, and nothing else of the bridge's:
+**The four channels.** While the project is connected, its category holds four channels,
+whatever its missions and its ideas, and nothing else of the bridge's:
 
 - **`active-missions`** is a forum holding one post per live mission, the mission's status its
   first message (see A mission's post below). The forum shows its posts as a list, archives a post
@@ -2197,18 +2197,22 @@ whatever its missions, and nothing else of the bridge's:
   inbox below). It is the one place the bridge notifies anybody.
 - **`finished-missions`** is a forum holding one post per mission finished since the layout was
   made (see The finished posts below).
+- **`development-ideas`** is the forum set aside for the project's ideas, made as `active-missions`
+  is: it shows its posts as a list, archives a post nobody has written in for a week, and carries
+  one tag per state an idea's document can be in: `open questions` while any stands in it,
+  `no open question` while none does, and `handed over` once the idea was promoted to a mission.
 
 Each is created with the category's permission overwrites as they stand at that moment, read afresh
-from the category just before. `finished-missions` is given them unchanged. `active-missions` and
-`needs-you` are made closed to what people would write there, a post of their own and a message:
-their creating request adds Send Messages as denied to everyone and allowed to the bot. Writing
-beneath a mission's post is Send Messages in Threads, which stays as the category has it, so talk
-about a mission, and about a wait, goes into the mission's post. Where Discord refuses the added
-overwrites, the channel is created under the category's overwrites alone and stays open. The bot
-never holds Manage Roles, so a channel's overwrites are set only as it is created and none is
-edited afterwards: a channel already standing keeps what it has, as it keeps its layout and its
-archive time. The one thing put right in a forum taken as it stands is a state's tag it lacks,
-added beside the tags it has.
+from the category just before. `finished-missions` is given them unchanged. `active-missions`,
+`needs-you`, and `development-ideas` are made closed to what people would write there, a post of
+their own and a message: their creating request adds Send Messages as denied to everyone and
+allowed to the bot. Writing beneath a post is Send Messages in Threads, which stays as the category
+has it, so talk about a mission, and about a wait, goes into the mission's post. Where Discord
+refuses the added overwrites, the channel is created under the category's overwrites alone and
+stays open. The bot never holds Manage Roles, so a channel's overwrites are set only as it is
+created and none is edited afterwards: a channel already standing keeps what it has, as it keeps
+its layout and its archive time. The one thing put right in a forum taken as it stands is a state's
+tag it lacks, added beside the tags it has.
 
 **A mission's post.** Each live mission has one post in `active-missions`. A **Set up Discord**
 whose steps all passed, a rebuild, and after them every keeping make one for each live mission that
@@ -2451,7 +2455,7 @@ token held, its server set, the category's id remembered, and no **Disconnect** 
 the Gateway connection's state, and so also while the project rests on an earlier layout.
 
 - **What it removes.** Every channel standing in the category, whoever made it and whatever the
-  bridge remembers, read from the server's own list, together with any of the three standing
+  bridge remembers, read from the server's own list, together with any of the four standing
   channels remembered that was moved out of the category, each with all its posts and messages and
   everything people wrote there. It rests on no record of what was made and recognises no layout,
   so it also clears what an earlier layout, an earlier **Disconnect**, or another checkout left.
@@ -2479,7 +2483,7 @@ in order, stopping at the first that fails, naming it, each shown in the section
    counts as removed, and one it refuses to remove stops the rebuild, the cause saying how many
    were removed before it. Each channel is forgotten as it goes, with what the bridge had standing
    in it, and once all are gone everything else remembered is forgotten but the category.
-5. **Create the three standing channels**, as a setup creates them.
+5. **Create the four standing channels**, as a setup creates them.
 6. **Remember the ids**, with the number of the layout made, which is what ends the rest of a
    project that held an earlier layout.
 7. **Open the Gateway connection**, or keep the one standing.
@@ -2562,7 +2566,7 @@ whose **Open Discord settings** opens this window at its Discord section, where 
   the server, a permission withdrawn from its role or an overwrite closing a channel to it. The
   check names which permission is lacking.
 - **The category was deleted**: a channel was to be made again as a repair, and Discord answers
-  that the category is gone. **Set up Discord** makes it afresh with its three channels.
+  that the category is gone. **Set up Discord** makes it afresh with its four channels.
 - **A repair was refused**: Discord refuses a repair for another cause, such as a server error.
 
 Each fault is told once, however many requests it refuses, and again only after a keeping that
@@ -2585,14 +2589,15 @@ row in the error colour saying what to do. The rows, in order:
   Channels, Send Messages, Send Messages in Threads, Embed Links, and Manage Channels, summed from
   `@everyone` and the bot's roles in the server, Administrator holding every one; a lacking one
   says to grant it to the bot's role or to add the bot again through the link.
-- **The category and its three standing channels stand and are open to the bot.** They are looked
+- **The category and its four standing channels stand and are open to the bot.** They are looked
   for as **Set up Discord** looks for them, by the ids it remembered or, while none are, by the
   category's name and each channel's name and kind, and the bot must hold View Channels on each,
   the category's and the channel's permission overwrites laid over its server permissions. The row
-  only reports: that the category stands, holding `active-missions`, `needs-you`, and
-  `finished-missions`, or what is missing, which **Set up Discord** beside it creates, a category
-  renamed since, which it renames, a category or channel closed to the bot, which you open to it
-  in Discord, or a category holding an earlier layout, which **Rebuild** replaces.
+  only reports: that the category stands, holding `active-missions`, `needs-you`,
+  `finished-missions`, and `development-ideas`, or what is missing, which **Set up Discord** beside
+  it creates, a category renamed since, which it renames, a category or channel closed to the bot,
+  which you open to it in Discord, or a category holding an earlier layout, which **Rebuild**
+  replaces.
 - **The Gateway connection is up**; failed while none is open, which **Set up Discord** opens,
   while it is down and retrying by itself, while it is still opening, or once Discord refused it.
 

@@ -5,7 +5,7 @@ import { DiscordRest, type DiscordRequestInit, type DiscordResponse } from '../d
 import { type StandingIds, remakeStanding, takeStandingChannels } from '../discordStanding';
 import { rememberIds, setServerId, storedBridgeState } from '../discordStore';
 
-// The three standing channels against a scripted Discord: a fake request function answers each route
+// The four standing channels against a scripted Discord: a fake request function answers each route
 // from a small model of one server's channels, giving every tag a creating or editing request names
 // an id as Discord does, and a test scripts which creating requests are refused. Every request is
 // recorded with its body, so a test pins what was created and that a standing channel was left as it
@@ -18,6 +18,7 @@ const BOT_ID = '1100000000000000001';
 const VIEW = 1n << 10n;
 const SEND = 1n << 11n;
 const TAG_NAMES = ['waiting on you', 'running', 'stopped', 'idle', 'not checked out'];
+const IDEA_TAG_NAMES = ['open questions', 'no open question', 'handed over'];
 
 interface Tag {
   id: string;
@@ -140,7 +141,7 @@ function created(discord: FakeDiscord): [string, number, unknown][] {
   return discord.writes().filter((each) => each.method === 'POST').map((each) => [each.body.name, each.body.type, each.body.permission_overwrites]);
 }
 
-test('where none stands the two forums and the inbox are created in the category, the first two closed to messages, and their ids and the tags are answered', async () => {
+test('where none stands the three forums and the inbox are created in the category, all but the finished missions closed to messages, and their ids and the tags are answered', async () => {
   const discord = new FakeDiscord();
   const category = categoryIn(discord);
   const ids = await take(discord, category);
@@ -161,13 +162,30 @@ test('where none stands the two forums and the inbox are created in the category
     },
     { method: 'POST', route: `/guilds/${SERVER}/channels`, body: { ...base, name: 'needs-you', type: 0, permission_overwrites: CLOSED } },
     { method: 'POST', route: `/guilds/${SERVER}/channels`, body: { ...base, name: 'finished-missions', type: 15, permission_overwrites: OVERWRITES } },
+    {
+      method: 'POST',
+      route: `/guilds/${SERVER}/channels`,
+      body: {
+        ...base,
+        name: 'development-ideas',
+        type: 15,
+        permission_overwrites: CLOSED,
+        default_forum_layout: 1,
+        default_auto_archive_duration: 10080,
+        available_tags: IDEA_TAG_NAMES.map((name) => ({ name, moderated: false })),
+      },
+    },
   ]);
+  assert.ok([...TAG_NAMES, ...IDEA_TAG_NAMES].every((name) => name.length <= 20), "each tag's name is within Discord's 20 characters");
   const [active] = discord.named('active-missions');
+  const [ideas] = discord.named('development-ideas');
   assert.deepStrictEqual(ids, {
     activeMissionsChannelId: active.id,
     needsYouChannelId: discord.named('needs-you')[0].id,
     finishedMissionsChannelId: discord.named('finished-missions')[0].id,
+    developmentIdeasChannelId: ideas.id,
     stateTags: Object.fromEntries(['waiting', 'running', 'stopped', 'idle', 'absent'].map((state, index) => [state, active.available_tags![index].id])),
+    ideaTags: Object.fromEntries(['open-questions', 'no-open-question', 'handed-over'].map((state, index) => [state, ideas.available_tags![index].id])),
   });
   const state = storage();
   await rememberIds(state, ids);
@@ -181,7 +199,7 @@ test("Send Messages is added where the category has no overwrite for everyone or
     { id: SERVER, type: 0, allow: '0', deny: SEND.toString() },
     { id: BOT_ID, type: 1, allow: SEND.toString(), deny: '0' },
   ];
-  assert.deepStrictEqual(created(bare), [['active-missions', 15, added], ['needs-you', 0, added], ['finished-missions', 15, []]]);
+  assert.deepStrictEqual(created(bare), [['active-missions', 15, added], ['needs-you', 0, added], ['finished-missions', 15, []], ['development-ideas', 15, added]]);
 
   const opposite = new FakeDiscord();
   await take(opposite, categoryIn(opposite, [{ id: SERVER, type: 0, allow: SEND.toString(), deny: '0' }, { id: BOT_ID, type: 1, allow: '0', deny: SEND.toString() }]));
@@ -200,7 +218,12 @@ test("where Discord refuses the added overwrite the channel is created under the
       ['needs-you', 0, CLOSED],
       ['needs-you', 0, OVERWRITES],
       ['finished-missions', 15, OVERWRITES],
+      ['development-ideas', 15, CLOSED],
+      ['development-ideas', 15, OVERWRITES],
     ]);
+    const [ideas] = discord.named('development-ideas');
+    assert.strictEqual(ids.developmentIdeasChannelId, ideas.id);
+    assert.deepStrictEqual(ideas.available_tags!.map((tag) => tag.name), IDEA_TAG_NAMES, 'the open forum of the ideas has its tags');
     const [active] = discord.named('active-missions');
     assert.strictEqual(ids.activeMissionsChannelId, active.id);
     assert.strictEqual(active.available_tags!.length, 5, 'the open forum has its tags');
@@ -238,6 +261,9 @@ test('standing channels are taken by their ids wherever they are, and by name an
   const active = discord.channels.get(ids.activeMissionsChannelId)!;
   Object.assign(active, { name: 'missions', parent_id: null, permission_overwrites: [] });
   active.available_tags![3].name = 'resting';
+  const ideas = discord.channels.get(ids.developmentIdeasChannelId)!;
+  Object.assign(ideas, { name: 'ideas', parent_id: null, permission_overwrites: [] });
+  ideas.available_tags![2].name = 'promoted';
   discord.sent.length = 0;
   assert.deepStrictEqual(await take(discord, category, ids), ids, 'a renamed and moved channel, and a renamed tag, stand by their ids');
   assert.ok(discord.sent.every((each) => each.method === 'GET' && each.route.startsWith('/channels/')));
@@ -249,9 +275,10 @@ test('a channel of another kind is taken neither by its name nor by a held id, a
   const text = discord.add({ name: 'finished-missions', type: 0, parent_id: category.id });
   discord.add({ name: 'active-missions', type: 0, parent_id: category.id });
   discord.add({ name: 'needs-you', type: 15, parent_id: category.id });
+  discord.add({ name: 'development-ideas', type: 0, parent_id: category.id });
   discord.add({ name: 'needs-you', type: 0, parent_id: null });
   const ids = await take(discord, category, { finishedMissionsChannelId: text.id });
-  assert.deepStrictEqual(created(discord).map(([name, type]) => [name, type]), [['active-missions', 15], ['needs-you', 0], ['finished-missions', 15]]);
+  assert.deepStrictEqual(created(discord).map(([name, type]) => [name, type]), [['active-missions', 15], ['needs-you', 0], ['finished-missions', 15], ['development-ideas', 15]]);
   assert.notStrictEqual(ids.finishedMissionsChannelId, text.id);
 
   discord.channels.delete(ids.needsYouChannelId);
@@ -278,6 +305,39 @@ test('a state tag a standing forum lacks is added beside those it has', async ()
   assert.deepStrictEqual(Object.keys(ids.stateTags).sort(), ['absent', 'idle', 'running', 'stopped', 'waiting']);
 });
 
+test("an idea's state tag the standing forum of the ideas lacks is added beside those it has, and one Discord refuses to add is answered with its line", async () => {
+  const discord = new FakeDiscord();
+  const category = categoryIn(discord);
+  const own = { id: '71', name: 'urgent', moderated: true };
+  const handed = { id: '72', name: 'handed over', moderated: false };
+  const forum = discord.add({ name: 'development-ideas', type: 15, parent_id: category.id, available_tags: [own, handed] });
+  const ids = await take(discord, category);
+  assert.deepStrictEqual(discord.writes().filter((each) => each.method === 'PATCH'), [
+    {
+      method: 'PATCH',
+      route: `/channels/${forum.id}`,
+      body: { available_tags: [own, handed, ...['open questions', 'no open question'].map((name) => ({ name, moderated: false }))] },
+    },
+  ]);
+  assert.strictEqual(ids.developmentIdeasChannelId, forum.id);
+  assert.deepStrictEqual(ids.ideaTags, { 'open-questions': forum.available_tags![2].id, 'no-open-question': forum.available_tags![3].id, 'handed-over': '72' });
+
+  forum.available_tags = [];
+  const refusing = new DiscordRest({
+    token: TOKEN,
+    request: (_url, init) =>
+      Promise.resolve(
+        init.method === 'PATCH'
+          ? { status: 403, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ message: 'Missing Permissions', code: 50013 })) }
+          : { status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify([...discord.channels.values()])) },
+      ),
+  });
+  assert.deepStrictEqual(await takeStandingChannels({ rest: refusing, serverId: SERVER, categoryId: category.id, botId: BOT_ID, held: {} }), {
+    ok: false,
+    text: 'Discord refused to add the state tags the development-ideas channel lacks: 403 Missing Permissions (50013).',
+  });
+});
+
 test('a standing channel gone between setups is created again as the setup creates it, its ids remembered, and nothing where the category is gone too', async () => {
   const discord = new FakeDiscord();
   const category = categoryIn(discord);
@@ -290,6 +350,7 @@ test('a standing channel gone between setups is created again as the setup creat
     ['active-missions', 'activeMissionsChannelId', CLOSED],
     ['needs-you', 'needsYouChannelId', CLOSED],
     ['finished-missions', 'finishedMissionsChannelId', OVERWRITES],
+    ['development-ideas', 'developmentIdeasChannelId', CLOSED],
   ] as const) {
     discord.channels.delete(ids[field]);
     discord.sent.length = 0;
@@ -301,6 +362,8 @@ test('a standing channel gone between setups is created again as the setup creat
   }
   const tags = discord.named('active-missions')[0].available_tags!.map((tag) => tag.id);
   assert.deepStrictEqual(Object.values(storedBridgeState(state).stateTags!), tags, "the new forum's tags replace the gone one's");
+  const ideaTags = discord.named('development-ideas')[0].available_tags!.map((tag) => tag.id);
+  assert.deepStrictEqual(Object.values(storedBridgeState(state).ideaTags!), ideaTags, "and so do those of the ideas' forum");
 
   discord.refuseCreation = (body) => (JSON.stringify(body.permission_overwrites) === JSON.stringify(CLOSED) ? [403, { message: 'Missing Permissions', code: 50013 }] : undefined);
   discord.watch.drain();

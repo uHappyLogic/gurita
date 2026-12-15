@@ -1,5 +1,5 @@
-// The three channels standing in a connected project's Discord category whatever its missions,
-// importing nothing from `vscode`:
+// The four channels standing in a connected project's Discord category whatever its missions and its
+// ideas, importing nothing from `vscode`:
 //
 // - `active-missions`, a forum holding a post per live mission: its list shown as a list by default,
 //   its posts archived after a week of quiet, the longest Discord takes, and one tag per state a
@@ -7,6 +7,8 @@
 //   set, since the bot is never given Manage Threads, which setting a moderated tag needs.
 // - `needs-you`, a text channel holding a message per open wait.
 // - `finished-missions`, a forum holding a post per finished mission.
+// - `development-ideas`, the forum of the project's ideas, made as `active-missions` is, with one tag
+//   per state an idea's document can be in (`IDEA_TAG_NAMES`), ordinary ones too.
 //
 // `takeStandingChannels` is what the setup calls: it takes each channel where one stands and creates
 // it where none does, answering with the ids for its caller to remember, or with the line of the
@@ -15,9 +17,9 @@
 // not held, or whose id names a channel of another kind, is looked for in the category by its name
 // and its kind, so a text channel named as a forum is never taken for it. A taken channel keeps its
 // overwrites, its layout, and its archive time, the one thing put right being a state's tag
-// `active-missions` lacks, which is added beside those it has: a post could show that state by no tag
-// otherwise. A state's tag is known by its held id while the forum has it, whatever it was renamed
-// to, and by its name otherwise.
+// `active-missions` or `development-ideas` lacks, which is added beside those it has: a post could
+// show that state by no tag otherwise. A state's tag is known by its held id while the forum has it,
+// whatever it was renamed to, and by its name otherwise.
 //
 // `remakeStanding` is what a repair calls: one channel found gone between setups, a post into it
 // answered 404, is created again as here, through the request layer's repair view, its new ids
@@ -25,9 +27,9 @@
 // is a refusal answered, Set up Discord being what makes it afresh.
 //
 // Each creating request carries the category's permission overwrites, read afresh from the category
-// just before. `finished-missions` is given them verbatim. `active-missions` and `needs-you` are made
-// closed to what people would write there, a post of their own and a message: Send Messages is added
-// as denied to everyone and allowed to the bot, in the overwrites the category already has for the
+// just before. `finished-missions` is given them verbatim. The three others are made closed to what
+// people would write there, a post of their own and a message: Send Messages is added as denied to
+// everyone and allowed to the bot, in the overwrites the category already has for the
 // two where it has them, Discord taking one per target. Writing beneath a post is Send Messages in
 // Threads, which stays as the category has it. The bot never holds Manage Roles, so the overwrites
 // of a channel are set only as it is created, and Discord may refuse the added ones there: the
@@ -38,12 +40,13 @@
 
 import type { WorkspaceStorage } from './assignmentStores';
 import type { DiscordRest } from './discordRest';
-import { type BridgeIds, MISSION_STATES, type MissionState, type StateTags, rememberIds, storedBridgeState } from './discordStore';
+import { type BridgeIds, type IdeaDocumentState, type MissionState, rememberIds, storedBridgeState } from './discordStore';
 
 /** The standing channels' names, as the bridge gives them. */
 export const ACTIVE_MISSIONS_CHANNEL = 'active-missions';
 export const NEEDS_YOU_CHANNEL = 'needs-you';
 export const FINISHED_MISSIONS_CHANNEL = 'finished-missions';
+export const DEVELOPMENT_IDEAS_CHANNEL = 'development-ideas';
 
 /** Discord's channel types the bridge reads and creates. */
 export const TEXT_CHANNEL = 0;
@@ -59,7 +62,7 @@ export const LIST_LAYOUT = 1;
 /** The minutes of quiet after which a post is archived: a week, the longest Discord takes. */
 export const ARCHIVE_MINUTES = 7 * 24 * 60;
 
-/** Each state's tag, by its name in the forum's list. */
+/** Each state's tag of `active-missions`, by its name in the forum's list, in the order they are made. */
 export const STATE_TAG_NAMES: Record<MissionState, string> = {
   waiting: 'waiting on you',
   running: 'running',
@@ -68,20 +71,48 @@ export const STATE_TAG_NAMES: Record<MissionState, string> = {
   absent: 'not checked out',
 };
 
-/** The ids the bridge remembers of the standing channels: each channel's, and the state tags' of `active-missions`. */
-export type StandingIds = Pick<BridgeIds, 'activeMissionsChannelId' | 'needsYouChannelId' | 'finishedMissionsChannelId' | 'stateTags'>;
+/** Each state's tag of `development-ideas`, by its name in the forum's list, at most the 20 characters Discord takes, in the order they are made. */
+export const IDEA_TAG_NAMES: Record<IdeaDocumentState, string> = {
+  'open-questions': 'open questions',
+  'no-open-question': 'no open question',
+  'handed-over': 'handed over',
+};
+
+/** The field each standing channel's id is kept under. */
+type ChannelField = 'activeMissionsChannelId' | 'needsYouChannelId' | 'finishedMissionsChannelId' | 'developmentIdeasChannelId';
+
+/** The ids the bridge remembers of the standing channels: each channel's, and the state tags' of the two forums carrying them. */
+export type StandingIds = Pick<BridgeIds, ChannelField | 'stateTags' | 'ideaTags'>;
+
+/** The tags a forum carries, one per state: where their ids are kept, and each one's name by its state. */
+interface ForumTags {
+  field: 'stateTags' | 'ideaTags';
+  names: Readonly<Record<string, string>>;
+}
+
+/** The ids of a forum's tags, by the state each shows. */
+type TagIds = Record<string, string>;
 
 /** One standing channel: its kind, where its id is kept, and what its creating request adds. */
 export interface Standing {
   name: string;
   type: number;
-  field: 'activeMissionsChannelId' | 'needsYouChannelId' | 'finishedMissionsChannelId';
+  field: ChannelField;
   /** Whether it is made denying Send Messages to everyone and allowing it to the bot. */
   closed: boolean;
-  /** Whether it carries a tag per state. */
-  tagged: boolean;
+  /** The tag per state it carries, left out where it carries none. */
+  tags?: ForumTags;
   /** The creating request's further fields. */
   settings: Record<string, unknown>;
+}
+
+/** The creating request's further fields of a forum carrying the tags named in `names`: its posts shown as a list, archived as late as Discord takes. */
+function taggedForum(names: Readonly<Record<string, string>>): Record<string, unknown> {
+  return {
+    default_forum_layout: LIST_LAYOUT,
+    default_auto_archive_duration: ARCHIVE_MINUTES,
+    available_tags: Object.values(names).map(newTag),
+  };
 }
 
 /** The standing channels by their names. */
@@ -91,15 +122,19 @@ const STANDING = {
     type: FORUM_CHANNEL,
     field: 'activeMissionsChannelId',
     closed: true,
-    tagged: true,
-    settings: {
-      default_forum_layout: LIST_LAYOUT,
-      default_auto_archive_duration: ARCHIVE_MINUTES,
-      available_tags: MISSION_STATES.map(newTag),
-    },
+    tags: { field: 'stateTags', names: STATE_TAG_NAMES },
+    settings: taggedForum(STATE_TAG_NAMES),
   },
-  [NEEDS_YOU_CHANNEL]: { name: NEEDS_YOU_CHANNEL, type: TEXT_CHANNEL, field: 'needsYouChannelId', closed: true, tagged: false, settings: {} },
-  [FINISHED_MISSIONS_CHANNEL]: { name: FINISHED_MISSIONS_CHANNEL, type: FORUM_CHANNEL, field: 'finishedMissionsChannelId', closed: false, tagged: false, settings: {} },
+  [NEEDS_YOU_CHANNEL]: { name: NEEDS_YOU_CHANNEL, type: TEXT_CHANNEL, field: 'needsYouChannelId', closed: true, settings: {} },
+  [FINISHED_MISSIONS_CHANNEL]: { name: FINISHED_MISSIONS_CHANNEL, type: FORUM_CHANNEL, field: 'finishedMissionsChannelId', closed: false, settings: {} },
+  [DEVELOPMENT_IDEAS_CHANNEL]: {
+    name: DEVELOPMENT_IDEAS_CHANNEL,
+    type: FORUM_CHANNEL,
+    field: 'developmentIdeasChannelId',
+    closed: true,
+    tags: { field: 'ideaTags', names: IDEA_TAG_NAMES },
+    settings: taggedForum(IDEA_TAG_NAMES),
+  },
 } as const satisfies Record<string, Standing>;
 
 export type StandingName = keyof typeof STANDING;
@@ -160,17 +195,17 @@ export async function readBotId(rest: DiscordRest): Promise<Answer<string>> {
   return { ok: true, value: isRecord(data.bot) && typeof data.bot.id === 'string' ? data.bot.id : data.id };
 }
 
-/** The tag of the state `state` as a request makes it. */
-function newTag(state: MissionState): Record<string, unknown> {
-  return { name: STATE_TAG_NAMES[state], moderated: false };
+/** The tag named `name` as a request makes it, an ordinary one. */
+function newTag(name: string): Record<string, unknown> {
+  return { name, moderated: false };
 }
 
-/** The ids of the state tags among the forum's tags `tags`, each by its held id while that stands, else by its name. */
-function findStateTags(tags: readonly unknown[], held: StateTags = {}): StateTags {
+/** The ids of the state tags named in `names` among the forum's tags `tags`, each by its held id while that stands, else by its name. */
+function findStateTags(tags: readonly unknown[], names: ForumTags['names'], held: Partial<TagIds> = {}): TagIds {
   const standing = tags.filter(isRecord);
-  const found: StateTags = {};
-  for (const state of MISSION_STATES) {
-    const tag = standing.find((each) => each.id !== undefined && each.id === held[state]) ?? standing.find((each) => each.name === STATE_TAG_NAMES[state]);
+  const found: TagIds = {};
+  for (const [state, name] of Object.entries(names)) {
+    const tag = standing.find((each) => each.id !== undefined && each.id === held[state]) ?? standing.find((each) => each.name === name);
     if (typeof tag?.id === 'string') {
       found[state] = tag.id;
     }
@@ -178,25 +213,25 @@ function findStateTags(tags: readonly unknown[], held: StateTags = {}): StateTag
   return found;
 }
 
-/** The state tags' ids of the forum `forum`, each tag it lacks added beside those it has. */
-async function keepStateTags(rest: DiscordRest, forum: ServerChannel, held?: StateTags): Promise<Answer<StateTags>> {
-  const found = findStateTags(forum.tags, held);
-  const lacking = MISSION_STATES.filter((state) => found[state] === undefined);
+/** The ids of the state tags named in `names` of the forum `forum`, the standing channel `channel`, each tag it lacks added beside those it has. */
+async function keepStateTags(rest: DiscordRest, channel: string, names: ForumTags['names'], forum: ServerChannel, held?: Partial<TagIds>): Promise<Answer<TagIds>> {
+  const found = findStateTags(forum.tags, names, held);
+  const lacking = Object.keys(names).filter((state) => found[state] === undefined);
   if (lacking.length === 0) {
     return { ok: true, value: found };
   }
   const added = await rest.edit(
     `/channels/${forum.id}`,
-    { available_tags: [...forum.tags, ...lacking.map(newTag)] },
-    `add the state tags the ${ACTIVE_MISSIONS_CHANNEL} channel lacks`,
+    { available_tags: [...forum.tags, ...lacking.map((state) => newTag(names[state]))] },
+    `add the state tags the ${channel} channel lacks`,
   );
   if (!added.ok) {
     return { ok: false, text: added.refusal.text };
   }
-  const tags = findStateTags(readChannel(added.data)?.tags ?? [], found);
-  return MISSION_STATES.every((state) => tags[state] !== undefined)
+  const tags = findStateTags(readChannel(added.data)?.tags ?? [], names, found);
+  return Object.keys(names).every((state) => tags[state] !== undefined)
     ? { ok: true, value: tags }
-    : { ok: false, text: `Discord gave no tag for a state it added to the ${ACTIVE_MISSIONS_CHANNEL} channel.` };
+    : { ok: false, text: `Discord gave no tag for a state it added to the ${channel} channel.` };
 }
 
 /** `overwrites` with Send Messages set to `effect` for one target, in the overwrite it has or in one added. */
@@ -256,7 +291,7 @@ export interface TakeInput extends StandingPlace {
 
 /**
  * Takes each standing channel where it stands and creates it where it does not, in their order,
- * answering with the ids of all three and of the state tags, or with the line of the first refusal.
+ * answering with the ids of all four and of the state tags, or with the line of the first refusal.
  * It remembers nothing: its caller does, through `rememberIds`.
  */
 export async function takeStandingChannels(input: TakeInput): Promise<Answer<Required<StandingIds>>> {
@@ -298,12 +333,13 @@ export async function takeStandingChannels(input: TakeInput): Promise<Answer<Req
       channel = created.value;
     }
     ids[standing.field] = channel.id;
-    if (standing.tagged) {
-      const tags = await keepStateTags(rest, channel, held.stateTags);
+    if (standing.tags !== undefined) {
+      const { field, names } = standing.tags;
+      const tags = await keepStateTags(rest, standing.name, names, channel, held[field]);
       if (!tags.ok) {
         return tags;
       }
-      ids.stateTags = tags.value;
+      ids[field] = tags.value;
     }
   }
   return { ok: true, value: ids as Required<StandingIds> };
@@ -311,8 +347,8 @@ export async function takeStandingChannels(input: TakeInput): Promise<Answer<Req
 
 /**
  * Creates the standing channel `name` again in the project's category, found gone in Discord between
- * setups, through the repair view of `rest`, and remembers its id, with the state tags' for
- * `active-missions`, in place of the gone one's. Answers with its id, or with the refusal's line
+ * setups, through the repair view of `rest`, and remembers its id, with the state tags' of a forum
+ * that carries them, in place of the gone one's. Answers with its id, or with the refusal's line
  * where Discord refused a step; nothing is made while no server or category is remembered.
  */
 export async function remakeStanding(rest: DiscordRest, workspaceState: WorkspaceStorage, name: StandingName): Promise<{ ok: true; id: string } | { ok: false; text?: string }> {
@@ -331,8 +367,13 @@ export async function remakeStanding(rest: DiscordRest, workspaceState: Workspac
     return created;
   }
   const { id, tags } = created.value;
-  const kept = standing.tagged ? await keepStateTags(repair, created.value) : undefined;
+  if (standing.tags === undefined) {
+    await rememberIds(workspaceState, { [standing.field]: id });
+    return { ok: true, id };
+  }
+  const { field, names } = standing.tags;
+  const kept = await keepStateTags(repair, name, names, created.value);
   // The channel is remembered even where a tag was refused, so no second one is ever made for it.
-  await rememberIds(workspaceState, { [standing.field]: id, ...(kept === undefined ? {} : { stateTags: kept.ok ? kept.value : findStateTags(tags) }) });
-  return kept === undefined || kept.ok ? { ok: true, id } : kept;
+  await rememberIds(workspaceState, { [standing.field]: id, [field]: kept.ok ? kept.value : findStateTags(tags, names) });
+  return kept.ok ? { ok: true, id } : kept;
 }
