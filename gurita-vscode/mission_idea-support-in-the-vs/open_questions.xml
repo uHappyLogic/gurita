@@ -1272,6 +1272,51 @@
   </open-question>
   <open-question id="Idea post when gone">
     <question>In the VS Code extension&apos;s Discord bridge a mission gone from the checked-out tree without a finish keeps its post, tagged `not checked out`, and only a finish removes it. An idea&apos;s directory can leave the tree in three ways: removed by its mission&apos;s finish commit, deleted by hand, or absent after a branch switch. What does the bridge do with an idea&apos;s post in `development-ideas` once its idea is no longer in the tree, and does it tell those cases apart?</question>
+    <alternative id="Remove on any absence">
+      Once an idea is no longer in the checked-out tree, its post is removed, whatever made it leave: the cases are not told apart. An idea that returns, on a switch back to its branch or a revert, gets a new post.
+      <advantage>One rule drawn from the tree alone, with no git log read and no absent state: `development-ideas` always shows exactly the ideas standing in the checkout.</advantage>
+      <drawback>A removed post takes everything people wrote in it, for good, so a mere branch switch destroys the discussion of an idea that still exists, and switching back and forth removes and remakes posts each time. This is the loss the bridge avoids for a mission by keeping its post as `not checked out`.</drawback>
+    </alternative>
+    <alternative id="Keep all under one mark">
+      The bridge never removes an idea&apos;s post. Whatever made the idea leave, the post stays with the goal last drawn and its message saying the idea is not in the checked-out tree; the cases are not told apart. An idea that returns at the same path gets the same post drawn again.
+      <advantage>Nothing people wrote is ever lost, and no git log read is needed: the one mark says only what the bridge knows from the tree.</advantage>
+      <drawback>Posts of delivered and dropped ideas pile up for good and read the same as an idea merely on another branch, so the forum stops showing which ideas are alive. Clearing one by hand in Discord does not last if the bridge repairs a kept post found gone, as it does for an absent mission&apos;s.</drawback>
+    </alternative>
+    <alternative id="Finish removes, rest kept">
+      Two cases are told apart, as for a mission. An idea removed by its mission&apos;s `Mission-finish:` commit has its post removed. An idea gone for any other reason, deleted by hand or absent on this branch, keeps its post, its message saying it is not in the checked-out tree, and the same post is drawn again if the idea returns.
+      <advantage>It is the rule users and code already know from `active-missions`: only a recorded finish removes a post, so no branch switch costs a discussion, and a delivered idea leaves the forum by itself.</advantage>
+      <drawback>Deleting the directory by hand is the only way to drop an idea that is never promoted, since no skill removes one, so every dropped idea leaves a post marked as merely absent that never goes. The finish must also be tied to the idea, through the mission its handover mark names or the subject of the commit that removed it, since the missions tool lists finished missions and not ideas. The finish case arises only where the post still stands after the handover.</drawback>
+    </alternative>
+    <alternative id="Committed removal removes">
+      The bridge asks whether the checked-out history holds a commit that removed the idea&apos;s `idea.md`. Where it does, the finish commit and a committed deletion by hand alike, the post is removed. Where it does not, the idea being absent on this branch or its deletion not committed yet, the post is kept, its message saying the idea is not in the checked-out tree, and drawn again if the idea returns.
+      <advantage>The forum clears itself of both delivered and dropped ideas, while a switch to a branch that never held the idea costs nothing. One question to git covers both removals, with no need to tie an idea to its mission&apos;s finish.</advantage>
+      <drawback>It needs a git log read the extension does not have, since no query of the missions tool tells of an idea&apos;s removal, and it departs from the mission rule that only a finish removes a post. An idea&apos;s directory moved to another path, or a checkout of a branch whose history deleted the idea while another still holds it, counts as a removal, and the discussion goes with the post.</drawback>
+    </alternative>
+    <alternative id="Finish removes, dropped marked">
+      All three cases are told apart. A finish removes the post. An idea deleted by a commit of its own keeps its post, marked as dropped. An idea absent on this branch keeps its post, marked as not in the checked-out tree.
+      <advantage>A delivered idea leaves the forum, its outcome standing in `finished-missions`, while a dropped idea, which has no other trace in Discord, keeps its discussion under a mark that says truthfully what became of it.</advantage>
+      <drawback>It costs a git log read the extension does not have and a second absent state to word and test, and dropped ideas still accumulate, only labelled. The finish case arises only where the post still stands after the handover.</drawback>
+    </alternative>
+    <alternative id="Finish closes, deletion removes">
+      All three cases are told apart. A finish keeps the post as a closed record, its message saying the idea was delivered and naming the mission. An idea deleted by a commit of its own has its post removed. An idea absent on this branch keeps its post, marked as not in the checked-out tree.
+      <advantage>What people wrote while a delivered idea was shaped outlives its delivery and leads on to the mission, and only ideas the author threw away disappear.</advantage>
+      <drawback>Delivered ideas accumulate in a channel named for ideas in development, beside a `finished-missions` post for the same work, and it needs both a git log read and a closed state no post of the bridge has today. The closed record is possible only where the post still stands after the handover.</drawback>
+    </alternative>
+    <alternative id="Finish closes, rest kept">
+      Two cases are told apart and nothing is removed. A finish keeps the post as a closed record, its message saying the idea was delivered and naming the mission. An idea gone for any other reason keeps its post, marked as not in the checked-out tree.
+      <advantage>No discussion is ever lost, and a delivered idea is still told from an absent one, resting only on the finish record the bridge already reads for missions and the mission path in the idea&apos;s handover mark.</advantage>
+      <drawback>Every post stays for good, delivered ones included, and a dropped idea reads as one on another branch. The mission path must be remembered while the idea still stands, since its document is gone with the finish, and the closed record is possible only where the post still stands after the handover.</drawback>
+    </alternative>
+    <alternative id="Keep all, each case named">
+      All three cases are told apart and nothing is removed. The post stays in each, its message saying which holds: delivered, naming the mission; dropped, where a commit of its own deleted the idea; or not in the checked-out tree.
+      <advantage>The fullest record: every idea&apos;s discussion survives, and each post says truthfully what became of its idea.</advantage>
+      <drawback>The most states to detect, word, and test, with a git log read the extension does not have, and a forum meant for ideas in development turns into an archive in which the living ideas are a shrinking share.</drawback>
+    </alternative>
+    <alternative id="Leave the post untouched">
+      The bridge keeps posts only for ideas in the tree and does nothing for one that has left: the post stands as last drawn, with no mark and no case told apart, until a person deletes it in Discord. An idea that returns at the same path has its post kept again.
+      <advantage>No handling of absence at all, so the least to build and test; nothing people wrote is lost, and a post a person deletes by hand stays deleted while its idea is gone.</advantage>
+      <drawback>A post goes on presenting a delivered, dropped, or absent idea as one standing in the project, so the channel misleads its readers until somebody tidies it by hand.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea waits in inbox">
     <question>The `needs-you` channel of the VS Code extension&apos;s Discord bridge holds one mentioning message per open wait of a mission, recommendations standing to be approved, a stopped run, or a task handed to a person, and it is the one place the bridge notifies anybody. Does an idea ever open a wait there, such as open questions standing for its author, or does the bridge notify nobody about an idea?</question>
