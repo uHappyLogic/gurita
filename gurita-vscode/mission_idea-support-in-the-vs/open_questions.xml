@@ -822,6 +822,26 @@
   </open-question>
   <open-question id="Promotion click confirmation">
     <question>A promotion is one way: it creates the mission and marks the idea as handed over, after which no skill edits the idea, every open question still standing in it is left unanswered, and `/promote-mission-idea-to-delivery` itself asks nothing. Does a click on the VS Code extension&apos;s control that promotes an idea ask the user to confirm first, always or only while open questions stand, or start the run at once?</question>
+    <alternative id="Start at once">
+      A click on the promoting control starts the run straight away, whatever stands in the idea. The extension asks nothing and adds no warning of its own beside the control; the idea&apos;s open questions are shown where its window lists them anyway.
+      <advantage>It is how every other recipe button of the extension behaves, Finish mission included, which removes a whole mission directory on one click. The promotion is one local commit, so a mistaken one can still be undone with git, and there is nothing new to build, test, or document.</advantage>
+      <drawback>A slip of the mouse, or a click made with open questions forgotten, hands the idea over for good as far as the skills go. The user learns which questions were left unanswered only from the run&apos;s closing report, and undoing it means reverting the commit by hand, outside the extension.</drawback>
+    </alternative>
+    <alternative id="Start at once beside a standing notice">
+      A click starts the run straight away, with no question asked. While open questions stand, a display-only line beside the control says beforehand how many there are and that a promotion leaves them unanswered; with none standing, no such line is shown.
+      <advantage>The user is told of the cost before the click and still promotes in one click. It follows the display-only notices a mission&apos;s page already shows about what bears on its next run.</advantage>
+      <drawback>A line can be overlooked, and it stops no accidental click. It also needs a page to stand on: a control on a side-bar row has only its hover text for it, so it depends on where the promotion is offered.</drawback>
+    </alternative>
+    <alternative id="Confirm only while open questions stand">
+      With at least one open question standing, a click opens VS Code&apos;s modal warning, which names the questions that would be left unanswered, and only its confirming button starts the run. With none standing, the click starts the run at once.
+      <advantage>It asks exactly where something is given up, the author&apos;s unanswered questions, and the prompt carries news each time, so it is less likely to be clicked away by habit. An idea with nothing left open is promoted in one click.</advantage>
+      <drawback>The same control behaves in two ways, and an accidental click on an idea with no open questions still hands it over, including an idea no review pass has yet looked at, which also shows none. It relies on the extension having read the questions correctly, so it needs a rule for a document it cannot read.</drawback>
+    </alternative>
+    <alternative id="Always confirm">
+      Every click opens VS Code&apos;s modal warning, which says that the promotion creates a mission and closes the idea to further changes by the skills, and names the open questions that would be left unanswered where any stand. Only its confirming button starts the run.
+      <advantage>No single click, accidental or hasty, can hand an idea over, whatever state the idea is in. An idea is promoted only once, so the extra click is rare, and the extension already asks this way before its other one-way step, the Discord rebuild.</advantage>
+      <drawback>It adds a click even where nothing is lost, and makes the promotion the one recipe button that asks first, while Finish mission, which removes more, does not. The prompt cannot show where the mission will be placed if the run works that out itself, so with no open questions it tells the user little they did not know.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Development-ideas channel kind">
     <question>The VS Code extension&apos;s Discord bridge keeps three standing channels in the project&apos;s one category: the `active-missions` forum, the `needs-you` text channel, and the `finished-missions` forum. Each idea is to get a post of its own in a new place called `development-ideas`, which the idea&apos;s own document calls a category, in quotation marks. Is `development-ideas` a fourth standing channel, a forum in the project&apos;s existing category, or a Discord category of its own?</question>
