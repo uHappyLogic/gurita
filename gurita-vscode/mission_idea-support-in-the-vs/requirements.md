@@ -236,5 +236,9 @@ An idea waits on the user in one state: a run of it stopped, none is going, and 
 
 The **Define mission** row and its `gurita.defineMission` command are removed. A promotion is started only from a listed idea, by a control on its row or in its window, which fills `<idea path>` itself, so nothing is typed. The row that runs the `discuss-new-mission-idea` recipe is the one starting row left, and the variant of the `promote-mission-idea-to-delivery` recipe is chosen where the promotion's control stands.
 
+### No recipe chains a review pass
+
+No shipped recipe chains a review pass behind another idea step. `/review-mission-idea` is a recipe of one line, started by the user: once the idea is opened, and again whenever they have given the inputs they want to give. The opening and every recording of an input stay recipes of one line each.
+
 ## Out of Scope
 
