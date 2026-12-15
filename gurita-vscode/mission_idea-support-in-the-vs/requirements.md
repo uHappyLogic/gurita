@@ -244,5 +244,9 @@ No shipped recipe chains a review pass behind another idea step. `/review-missio
 
 A click on the control that promotes an idea starts the run straight away, with no question asked. While open questions stand, a display-only line beside the control says beforehand how many there are and that a promotion leaves them unanswered; with none standing, no such line is shown.
 
+### An idea's post carries one tag for its document's state
+
+Each post in `development-ideas` carries exactly one tag for the state its idea's document is in: open questions standing, no open question standing, or handed over. The bridge reads the state from `idea.md` and sets the tag only when the state changes, in the same way as in `active-missions`: ordinary tags made with the forum, a missing one added at setup, and a tag changed by hand left until the next change of state. Whether a run is going is not shown by the tag.
+
 ## Out of Scope
 
