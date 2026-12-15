@@ -196,5 +196,9 @@ The extension reads an idea's goal, its open questions, and its decisions to be 
 
 The bridge's message in an idea's post mirrors a mission's: a status text giving the idea's state in words and the count of its open questions, with the goal in an embed and the link to `idea.md`, or its path, beneath. It has no step and no task count, which an idea does not have, and it names no question.
 
+### A handed-over idea's post is kept and marked
+
+The idea's post in `development-ideas` stands for as long as the idea's directory does, and at the handover the bridge edits its own first message in place, once, to say that the idea was handed over and to name the mission by the path the handover mark in `idea.md` holds. Nothing people wrote is touched, and an idea already handed over when the project is connected or its layout rebuilt gets its post in this marked form.
+
 ## Out of Scope
 
