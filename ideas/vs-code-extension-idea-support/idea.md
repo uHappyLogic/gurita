@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add support for ideas to the Gurita VS Code extension, as described in `ideas/vs-code-extension-idea-support/idea.md`, so that an idea can be worked on without composing a single CLI prompt, as the extension already allows for a mission. The side-bar panel lists the project's ideas with their status, so that each is easy to find and locate. Each idea opens in a window of its own, similar in spirit to the mission window but holding only what an idea needs, which lists the idea's open questions, lets the user interact with them, lists in a sub tab of its own beside them the decisions to be made during delivery, lets the user give input on a selected one, and can open the idea's `idea.md` in a native VS Code editor. The ideation stage changes with it: `/discuss-new-mission-idea` never asks to promote the idea to a mission, `/discuss-in-mission-idea-context` updates the idea's document directly where what it is given is a new fact about the idea and commits every change it makes automatically, without asking about the commit or mentioning it, and the section `Where the idea ends` of an idea's document is renamed `Decisions to be made during delivery`, each of its entries carrying a unique identifier. The Discord integration is extended to ideas: each idea gets a post of its own in a new place there called `development-ideas`. The extension may be overhauled where this flow needs it.
+Add support for ideas to the Gurita VS Code extension, as described in `ideas/vs-code-extension-idea-support/idea.md`, so that an idea can be worked on without composing a single CLI prompt, as the extension already allows for a mission. The side-bar panel lists the project's ideas with their status, so that each is easy to find and locate. Each idea opens in a window of its own, similar in spirit to the mission window but holding only what an idea needs, which lists the idea's open questions, lets the user interact with them, lists in a sub tab of its own beside them the decisions to be made during delivery, lets the user give input on a selected one, and can open the idea's `idea.md` in a native VS Code editor. The ideation stage changes with it: `/discuss-new-mission-idea` never asks to promote the idea to a mission, `/discuss-in-mission-idea-context` updates the idea's document directly where what it is given is a new fact about the idea and commits every change it makes automatically, without asking about the commit or mentioning it, the section `Where the idea ends` of an idea's document is renamed `Decisions to be made during delivery`, each of its entries carrying a unique identifier, and promoting an idea with `/promote-mission-idea-to-delivery` always assigns the mission's scope automatically. The Discord integration is extended to ideas: each idea gets a post of its own in a new place there called `development-ideas`. The extension may be overhauled where this flow needs it.
 
 ## What it is for
 
@@ -26,7 +26,7 @@ The idea's open questions must be kept in a form reliable enough for tooling to 
 
 ## The ideation stage
 
-Four changes to the ideation stage are decided.
+Five changes to the ideation stage are decided.
 
 `/discuss-new-mission-idea` never asks to promote the idea to a mission.
 
@@ -35,6 +35,8 @@ Where the input given to `/discuss-in-mission-idea-context` is recognized as a n
 Every change `/discuss-in-mission-idea-context` makes, a direct update and a planned change alike, is always committed automatically, without asking about the commit or mentioning it.
 
 The section `Where the idea ends` of an idea's document is renamed `Decisions to be made during delivery`, and each entry in it has a unique identifier. The author may want to give input, at the level of the idea, on a selected decision to be made during delivery. That input is given through `/discuss-in-mission-idea-context <Priming part> <user input>`, where `<Priming part>` is a prompt segment the VS Code extension provides.
+
+When an idea is promoted by calling `/promote-mission-idea-to-delivery`, the scope (`--at`) is always assigned automatically.
 
 ## Discord
 
@@ -52,7 +54,8 @@ This idea holds what the extension and its Discord integration should offer for 
 - Which actions the idea window offers, and how each one runs
 - How an idea's open questions are written and extracted
 - How a decision to be made during delivery is identified, written, and extracted
-- How opening an idea ends, and where a mission's placement is proposed
+- How opening an idea ends
+- How a mission's scope is assigned at promotion, and what becomes of `--at`
 - What the idea catch-all takes as a new fact, and what still takes a plan
 - What the idea catch-all reports at the end of a run, a failed commit included
 - What the priming part holds, and what input on a decision does to its entry
