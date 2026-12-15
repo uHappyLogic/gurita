@@ -1673,7 +1673,7 @@ and starts nothing.
 ### Variants
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
-opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names,
+opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names, the five that work on an existing idea,
 and the recipes and variants of the project's recipe file and of your own recipe file, and the
 recipes only your stored variants make up. They stand in one flat alphabetical list, sorted by name
 with a capital and its small letter counting as one, whatever file or store a recipe comes from and
@@ -1864,8 +1864,8 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
 headless or interactive: the one line of any one-line variant and the last line of any chain.
-Among the shipped recipes that is fourteen lines: the one line of `Finish mission` and of each of
-the nine button recipes, and the last line of `Review requirements`,
+Among the shipped recipes that is nineteen lines: the one line of `Finish mission`, of each of
+the nine button recipes, and of each of the five idea recipes, and the last line of `Review requirements`,
 `Approve picks and review again`, `Derive tasks`, and
 `Derive and complete tasks`. No earlier line of a chain and no line in neither form is
 offered it, and a pick of it there is refused and
@@ -2815,6 +2815,33 @@ and a finished mission's window run the recipe of these fixed names; `discuss-ne
 `claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 and `discuss-open-question`'s is
 `claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`.
+
+Five further recipes work on an idea that already exists, each of one `claude` line and none
+declaring a step. The extension's actions on an idea go by these fixed names, so no mission page
+lists them, and a recipe of the same name in the project's file or in your own adds variants to
+them. No button or row starts them yet; the Settings window lists and edits them as it does every
+other recipe.
+
+- `review-mission-idea` runs one review pass over the idea, headless:
+  `claude -p "/gurita:review-mission-idea --idea <idea path>" --dangerously-skip-permissions --model "fable" --effort xhigh;`
+- `discuss-mission-idea-open-question` opens a session on one of the idea's open questions, named by
+  its Short Title alone:
+  `claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`
+- `discuss-mission-idea-open-question-with-input` records the input you type for such a question,
+  headless:
+  `claude -p "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>. <idea input>" --dangerously-skip-permissions --model "fable" --effort high;`
+- `discuss-in-mission-idea-context` opens a session on a question about the idea, or on something
+  you hold about it:
+  `claude "/gurita:discuss-in-mission-idea-context --idea <idea path> <idea question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`
+- `discuss-in-mission-idea-context-on-decision` opens a session on the input you type for one of the
+  idea's decisions to be made during delivery:
+  `claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`
+
+Where two of them run one skill, the one taking no prepared input keeps the skill's name and the
+other adds a suffix saying what it carries. The words `On the decision` stand in the last line
+itself, so you edit them like the rest of the line, and nothing checks them. No shipped recipe
+chains a review pass behind another idea step: you start each pass yourself.
+
 No shipped recipe holds an Antigravity or a Codex line, and none holds `<Task Title>`: each task's
 line is composed by the task run itself (see The task run below).
 
@@ -2895,7 +2922,10 @@ Each line is one of three kinds, read from its text:
 
 The placeholders the extension knows are `<path>`, `<Task Title>`, `<Short Title>`,
 `<Alternative Id>`, `<idea description>`, `<idea path>`, `<answer text>`,
-`<issue description>`, `<question>`, and `<note>`.
+`<issue description>`, `<question>`, `<note>`, `<Decision Identifier>`, `<idea input>`, and
+`<idea question>`. On a line that names an idea `<Short Title>` is the title of one of the idea's
+own open questions, and `<Decision Identifier>` is the identifier of one of its decisions to be
+made during delivery.
 `<note>`, the discussion note, is the one optional placeholder: when it is empty the line is
 built with it dropped, together with the `. ` written directly before it, so the line reads as if
 it held no note. A mission page fills `<path>`; a
@@ -2909,7 +2939,8 @@ Values never enter a line's text: each placeholder is written as a reference to 
 variable set in the run's environment, named `GURITA_` followed by the placeholder upper-cased
 with spaces turned into underscores: `GURITA_PATH`, `GURITA_TASK_TITLE`, `GURITA_SHORT_TITLE`,
 `GURITA_ALTERNATIVE_ID`, `GURITA_IDEA_DESCRIPTION`, `GURITA_IDEA_PATH`,
-`GURITA_ANSWER_TEXT`, `GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, and `GURITA_NOTE`. A shell step
+`GURITA_ANSWER_TEXT`, `GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, `GURITA_NOTE`,
+`GURITA_DECISION_IDENTIFIER`, `GURITA_IDEA_INPUT`, and `GURITA_IDEA_QUESTION`. A shell step
 in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 
 ## The runner

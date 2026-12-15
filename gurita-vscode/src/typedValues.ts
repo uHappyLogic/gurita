@@ -1,7 +1,7 @@
 // The values a button's run needs typed, and the prompts asking for them, importing nothing from
 // `vscode`: one table each for a question card's two buttons, the two mission-wide actions taking a
-// value, and the mission-starting rows with the bootstrap offer, each naming in order the
-// placeholders its click asks for, and one prompt per typed value. The mission page asks for them
+// value, the mission-starting rows with the bootstrap offer, and the five actions on an existing
+// idea, each naming in order the placeholders its click asks for, and one prompt per typed value. The mission page asks for them
 // in VS Code's own input UI (`askValues` in `pane.ts`), a long value in the input panel and every
 // other in an input box.
 
@@ -32,6 +32,21 @@ export const MISSION_BUTTONS: Readonly<Record<StartingButton, { typed: readonly 
   defineMission: { typed: ['idea path'] },
 };
 
+/** An action on an existing idea, by the key its fixed-name recipe is listed under. */
+export type IdeaButton = 'reviewIdea' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'askIdea' | 'inputIdeaDecision';
+
+/**
+ * The placeholder values each action on an existing idea fills: `selected`, beyond the idea's path,
+ * those taken from the open question or the decision it is started on, and `typed`, those asked for.
+ */
+export const IDEA_BUTTONS: Readonly<Record<IdeaButton, { selected: readonly string[]; typed: readonly string[] }>> = {
+  reviewIdea: { selected: [], typed: [] },
+  discussIdeaQuestion: { selected: ['Short Title'], typed: [] },
+  inputIdeaQuestion: { selected: ['Short Title'], typed: ['idea input'] },
+  askIdea: { selected: [], typed: ['idea question'] },
+  inputIdeaDecision: { selected: ['Decision Identifier'], typed: ['idea input'] },
+};
+
 /** The prompt for each typed value, with the hint an input box shows while it is empty. */
 export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: string }>> = {
   'answer text': { prompt: 'The answer, recorded as the decision' },
@@ -40,6 +55,8 @@ export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: st
     prompt: "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included",
     placeHolder: 'ideas/getting-started-guide/',
   },
+  'idea input': { prompt: "Your input, what you hold on it, written into the idea's document" },
+  'idea question': { prompt: 'A question about the idea, or something you hold about it, stated outright' },
   'issue description': { prompt: 'The issue, to be clarified into tasks for this mission' },
   question: { prompt: 'The question, answered in the context of this mission' },
   note: {
@@ -56,5 +73,7 @@ export const PROMPTS: Readonly<Record<string, { prompt: string; placeHolder?: st
 export const PANEL_VALUES: Readonly<Record<string, string>> = {
   'answer text': 'Gurita: Answer',
   'idea description': 'Gurita: Idea',
+  'idea input': 'Gurita: Input',
+  'idea question': 'Gurita: Ask',
   'issue description': 'Gurita: Issue',
 };

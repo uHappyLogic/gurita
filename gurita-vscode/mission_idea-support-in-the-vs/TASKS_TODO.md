@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Ship The Idea Recipes
-
-Add five recipes of one line each to `gurita-vscode/shipped_recipes.md`, run by their fixed names: `review-mission-idea` as a headless `claude -p` line, `discuss-mission-idea-open-question` as an interactive line on the Short Title alone, `discuss-mission-idea-open-question-with-input` as a headless line recording the typed input, and `discuss-in-mission-idea-context` and `discuss-in-mission-idea-context-on-decision` as interactive `claude` lines marked `# interactive`, the last holding the priming words literally in its prompt, such as `On the decision <identifier>:`, before the placeholder for what the user typed. Placeholders carry only plain values (the idea's path, the selected entry's identifier, the typed input), the new ones joining the known placeholders with their `GURITA_*` variables and typed-value prompts, and no shipped recipe chains a review pass behind another idea step. The idea window's controls run these; verified by the recipe reader's tests finding each new recipe runnable under `npm test`, with `USAGE.md` listing them.
-
----
-
 ## Hold An Idea Run Under Its Path
 
 Extend the extension's runs so that every run started on an existing idea, the promotion included, is held under the idea's path as a mission's run is: it is handed an end file, a second start while it goes starts nothing and brings its terminal forward, and the idea is released the moment the end file stands, its terminal still open or not. A run holding a headless line notifies its end when the idea's window is not in view, the button opening that window, a run of one interactive line alone notifies nothing, and the last-run report says only how the run ended, finished or stopped, with the recipe line and its skill; an idea waits on the user in one state alone, a run of it stopped, none going, and the stopped run's terminal still open, and a run that opens a new idea stays a run that belongs to nothing. The idea rows, windows, and Discord waits read this; verified by run tests against the `vscode` stub under `npm test`, with `USAGE.md` describing an idea's runs.

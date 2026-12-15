@@ -23,6 +23,9 @@ test('each session variable is GURITA_ and the placeholder upper-cased, spaces t
     'GURITA_ISSUE_DESCRIPTION',
     'GURITA_QUESTION',
     'GURITA_NOTE',
+    'GURITA_DECISION_IDENTIFIER',
+    'GURITA_IDEA_INPUT',
+    'GURITA_IDEA_QUESTION',
   ]);
 });
 
@@ -53,6 +56,22 @@ test('the question is a known, required placeholder, filled through GURITA_QUEST
     ),
     'claude "/gurita:discuss-in-mission-context --mission ${GURITA_PATH} ${GURITA_QUESTION}" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
   );
+});
+
+test("an input on an idea's decision keeps the line's priming words literal, the identifier and the input filled through their session variables", () => {
+  for (const name of ['Decision Identifier', 'idea input', 'idea question']) {
+    assert.ok(!OPTIONAL_PLACEHOLDERS.includes(name), `an empty <${name}> is never dropped from a line`);
+  }
+  const values = { 'idea path': 'ideas/alpha/', 'Decision Identifier': 'Page layout', 'idea input': 'It reads on a phone' };
+  assert.strictEqual(
+    buildLine('claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" --model "fable"; # interactive', values),
+    'claude "/gurita:discuss-in-mission-idea-context --idea ${GURITA_IDEA_PATH} On the decision ${GURITA_DECISION_IDENTIFIER}: ${GURITA_IDEA_INPUT}" --model "fable"; # interactive',
+  );
+  assert.deepStrictEqual(sessionEnvironment(values), {
+    GURITA_IDEA_PATH: 'ideas/alpha/',
+    GURITA_DECISION_IDENTIFIER: 'Page layout',
+    GURITA_IDEA_INPUT: 'It reads on a phone',
+  });
 });
 
 test('a placeholder inside double quotes is written as a bare reference', () => {

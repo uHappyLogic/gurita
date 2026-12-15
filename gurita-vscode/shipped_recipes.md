@@ -6,6 +6,10 @@ The recipes Gurita for VS Code ships: `scripts/bundle.js` copies this file into 
 
 `<idea path>` is the repo-relative path of an idea's directory, the one holding its `idea.md`, trailing slash included (e.g. `ideas/getting-started-guide/`): exactly as `/gurita:discuss-new-mission-idea <idea description>` printed it, or the directory of an idea written by hand, its `idea.md` holding the goal under `## Goal`.
 
+`<Short Title>` is an open question's Short Title: one of the mission's on a line that names a mission, and one of the idea's, the `###` heading it stands under in `idea.md`, on a line that names an idea.
+
+`<Decision Identifier>` is the identifier of an entry of an idea's list of decisions to be made during delivery, the bold phrase its bullet in `idea.md` opens with. `<idea input>` is what you give on an idea's open question or on such an entry, and `<idea question>` a question about an idea or something you hold about it, stated outright.
+
 `<note>` is optional: with no note, leave it out together with the `. ` written before it.
 
 A `Stage:` line beneath a chain's heading, once for the whole recipe, names the one step of the mission workflow the chain runs: first review round, additional review round, derive tasks, execute tasks, follow up tasks, or finish.
@@ -80,6 +84,31 @@ claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --
 ### discuss-new-mission-idea
 ```
 claude "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
+```
+
+### review-mission-idea
+```
+claude -p "/gurita:review-mission-idea --idea <idea path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
+```
+
+### discuss-mission-idea-open-question
+```
+claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
+```
+
+### discuss-mission-idea-open-question-with-input
+```
+claude -p "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>. <idea input>" --dangerously-skip-permissions --model "fable" --effort high;
+```
+
+### discuss-in-mission-idea-context
+```
+claude "/gurita:discuss-in-mission-idea-context --idea <idea path> <idea question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
+```
+
+### discuss-in-mission-idea-context-on-decision
+```
+claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### discuss-new-task

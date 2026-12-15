@@ -103,6 +103,9 @@ test("every shipped variant of one line, headless or interactive, set to go to C
       question: 'Why?',
       'answer text': 'Use tabs',
       'Alternative Id': 'B',
+      'Decision Identifier': 'Page layout',
+      'idea input': 'It reads on a phone',
+      'idea question': 'What is left?',
     };
     const prompt = desktop.desktopPrompt(line, values);
     assert.ok(prompt.startsWith('/gurita:'), prompt);
@@ -114,6 +117,11 @@ test("every shipped variant of one line, headless or interactive, set to go to C
     '/gurita:finish-mission --mission pkg/mission_alpha/',
     '/gurita:discuss-open-question --mission pkg/mission_alpha/ Pane Layout',
     '/gurita:discuss-new-mission-idea An idea',
+    '/gurita:review-mission-idea --idea ideas/alpha/',
+    '/gurita:discuss-mission-idea-open-question --idea ideas/alpha/ Pane Layout',
+    '/gurita:discuss-mission-idea-open-question --idea ideas/alpha/ Pane Layout. It reads on a phone',
+    '/gurita:discuss-in-mission-idea-context --idea ideas/alpha/ What is left?',
+    '/gurita:discuss-in-mission-idea-context --idea ideas/alpha/ On the decision Page layout: It reads on a phone',
     '/gurita:discuss-new-task --mission pkg/mission_alpha/ An issue',
     '/gurita:discuss-in-mission-context --mission pkg/mission_alpha/ Why?',
     '/gurita:answer-open-question --mission pkg/mission_alpha/ Pane Layout. Use tabs',

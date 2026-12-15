@@ -344,7 +344,7 @@ import { MissionStops, readMissionStops } from './stops';
 import { CompletedRead, readCompletedTasks } from './completedTasks';
 import { openCommit } from './commitDocuments';
 import { StartingButton, StartingOffer, variantValues } from './startingRows';
-import { MISSION_ACTIONS, MISSION_BUTTONS, MissionAction, PANEL_VALUES, PROMPTS, QUESTION_BUTTONS, QuestionButton } from './typedValues';
+import { IDEA_BUTTONS, IdeaButton, MISSION_ACTIONS, MISSION_BUTTONS, MissionAction, PANEL_VALUES, PROMPTS, QUESTION_BUTTONS, QuestionButton } from './typedValues';
 import { keepResult, makeSavedPick, removeSavedPick, savePick, savedPick, storedKeptResults, storedSavedPicks } from './assignmentStores';
 import { ASSIGN_PROMPT_FILE, HandedHarness, enabledHarnesses, fillAssignPrompt, readAssignPrompt } from './assignPrompt';
 import {
@@ -481,7 +481,7 @@ export interface AutoAssignPart {
   outcome?: PostedOutcome;
 }
 
-/** One of the nine buttons and rows outside the recipe list, each running the recipe of its fixed name. */
+/** One of the fourteen actions outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
 
 /**
@@ -489,7 +489,7 @@ type FixedButton = keyof typeof BUTTON_RECIPES;
  * mission; the answer-with-alternative buttons, one per alternative, each with a dropdown and a
  * selection of its own, are posted apart.
  */
-type PageButton = Exclude<FixedButton, MissionButton | 'answerWithAlternative' | 'capturePrinciples'>;
+type PageButton = Exclude<FixedButton, MissionButton | IdeaButton | 'answerWithAlternative' | 'capturePrinciples'>;
 
 /** The fixed-name buttons on a mission's page posted once with its mission, by the button. */
 const PAGE_BUTTONS: readonly PageButton[] = ['discussQuestion', 'answerQuestion', 'discussTask', 'askMission'];
@@ -2622,6 +2622,11 @@ async function post(target: vscode.WebviewPanel, message: WindowMessage): Promis
   }
 }
 
+/** The placeholders an action on an existing idea holds a value for: the idea's path, what it is started on, and what is typed. */
+function ideaPlaceholders(button: IdeaButton): readonly string[] {
+  return ['idea path', ...IDEA_BUTTONS[button].selected, ...IDEA_BUTTONS[button].typed];
+}
+
 /** The placeholders each fixed-name button holds a value for, its click and its label alike. */
 const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   discussQuestion: ['path', 'Short Title', ...QUESTION_BUTTONS.discussQuestion.typed],
@@ -2633,6 +2638,11 @@ const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   askMission: ['path', ...MISSION_ACTIONS.askMission.typed],
   bootstrap: MISSION_BUTTONS.bootstrap.typed,
   capturePrinciples: ['path'],
+  reviewIdea: ideaPlaceholders('reviewIdea'),
+  discussIdeaQuestion: ideaPlaceholders('discussIdeaQuestion'),
+  inputIdeaQuestion: ideaPlaceholders('inputIdeaQuestion'),
+  askIdea: ideaPlaceholders('askIdea'),
+  inputIdeaDecision: ideaPlaceholders('inputIdeaDecision'),
 };
 
 /**

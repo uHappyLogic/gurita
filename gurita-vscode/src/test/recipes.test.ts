@@ -35,6 +35,7 @@ import {
   markPrimary,
   variantOrigin,
 } from '../recipes';
+import { IDEA_BUTTONS, IdeaButton, PANEL_VALUES, PROMPTS } from '../typedValues';
 import { parseVariantStore } from '../variantStore';
 import { settingsRecipes } from '../variantEdits';
 import { WORKFLOW_STEPS, WorkflowStep } from '../workflow';
@@ -1240,7 +1241,7 @@ test('the own recipe file defaults to ~/.gurita/recipes.md and honours the setti
   assert.strictEqual(ownRecipesFile('$HOME/recipes.md', '/home/someone'), '$HOME/recipes.md');
 });
 
-test('the button recipes carry the nine fixed names, each the bare name of its skill', () => {
+test('the button recipes carry the fourteen fixed names, each the bare name of its skill, or that name with a suffix on a second recipe of one skill', () => {
   assert.deepStrictEqual(Object.values(BUTTON_RECIPES), [
     'discuss-open-question',
     'answer-open-question',
@@ -1251,6 +1252,11 @@ test('the button recipes carry the nine fixed names, each the bare name of its s
     'discuss-in-mission-context',
     'init-mission-base-workflow',
     'capture-mission-principle-updates',
+    'review-mission-idea',
+    'discuss-mission-idea-open-question',
+    'discuss-mission-idea-open-question-with-input',
+    'discuss-in-mission-idea-context',
+    'discuss-in-mission-idea-context-on-decision',
   ]);
 });
 
@@ -1371,6 +1377,66 @@ test('the shipped discuss-open-question recipe carries the optional note directl
   assert.deepStrictEqual(recipe.unknownPlaceholders, []);
   assert.ok(buttonRecipe(recipes, BUTTON_RECIPES.discussQuestion, ['path', 'Short Title', 'note']).state === 'found');
   assert.ok(!pageRecipes(recipes, ['path']).some((entry) => entry.name === BUTTON_RECIPES.discussQuestion));
+});
+
+test('each of the five idea recipes ships as one line its action can run on the values it holds, kept out of the recipe list at every step', () => {
+  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const flags = (effort: string) => `--dangerously-skip-permissions --model "fable" --effort ${effort};`;
+  const expected: Record<IdeaButton, { name: string; line: string; headless: boolean }> = {
+    reviewIdea: {
+      name: 'review-mission-idea',
+      line: `claude -p "/gurita:review-mission-idea --idea <idea path>" ${flags('xhigh')}`,
+      headless: true,
+    },
+    discussIdeaQuestion: {
+      name: 'discuss-mission-idea-open-question',
+      line: `claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" ${flags('xhigh')} # interactive`,
+      headless: false,
+    },
+    inputIdeaQuestion: {
+      name: 'discuss-mission-idea-open-question-with-input',
+      line: `claude -p "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>. <idea input>" ${flags('high')}`,
+      headless: true,
+    },
+    askIdea: {
+      name: 'discuss-in-mission-idea-context',
+      line: `claude "/gurita:discuss-in-mission-idea-context --idea <idea path> <idea question>" ${flags('high')} # interactive`,
+      headless: false,
+    },
+    inputIdeaDecision: {
+      name: 'discuss-in-mission-idea-context-on-decision',
+      line: `claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" ${flags('high')} # interactive`,
+      headless: false,
+    },
+  };
+  const fillable = new Set(['path']);
+  for (const [button, { name, line, headless }] of Object.entries(expected) as [IdeaButton, (typeof expected)[IdeaButton]][]) {
+    assert.strictEqual(BUTTON_RECIPES[button], name);
+    const { selected, typed } = IDEA_BUTTONS[button];
+    const holds = ['idea path', ...selected, ...typed];
+    const found = buttonRecipe(recipes, name, holds);
+    assert.ok(found.state === 'found', `${name} runs on the values its action holds`);
+    assert.deepStrictEqual(found.variants.map((variant) => variant.lines), [[line]], name);
+    assert.strictEqual(isHeadless(line), headless, name);
+    assert.deepStrictEqual(found.variant.knownPlaceholders, holds, `${name} uses every value its action holds`);
+    assert.deepStrictEqual(found.variant.unknownPlaceholders, []);
+    assert.strictEqual(found.recipe.stage, undefined, 'it declares no step');
+    for (const value of typed) {
+      assert.ok(PROMPTS[value] !== undefined && PANEL_VALUES[value] !== undefined, `<${value}> is asked for in the input panel`);
+    }
+    holds.forEach((placeholder) => fillable.add(placeholder));
+  }
+  const names: string[] = Object.values(expected).map((each) => each.name);
+  for (const step of [undefined, ...WORKFLOW_STEPS]) {
+    assert.ok(!pageRecipes(stageRecipes(recipes, step), [...fillable]).some((entry) => names.includes(entry.name)), `none is listed on a page filling ${step}`);
+  }
+});
+
+test('no shipped recipe chains a review pass behind another idea step: every line on an idea stands alone in its recipe', () => {
+  const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const ideaLines = recipes.flatMap((recipe) => recipe.variants).filter((variant) => variant.lines.some((line) => line.includes('mission-idea')));
+  assert.strictEqual(ideaLines.length, 7, 'the opening, the promotion, and the five on an existing idea');
+  assert.ok(ideaLines.every((variant) => variant.lines.length === 1));
 });
 
 test('a button finds its recipe by fixed name and runs its first variant, an own recipe of the same name adding variants after it', () => {

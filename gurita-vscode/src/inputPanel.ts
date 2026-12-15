@@ -1,6 +1,7 @@
 // The input panel: a small webview panel opened as an editor tab of its own to ask for one long
-// value a run needs, the answer text, the idea, or the issue description, where VS Code's input
-// box would hold it on one line. Its page (`src/webview/input.ts`) draws the value's prompt above
+// value a run needs, the answer text, the idea, the issue description, or what is asked or said
+// about an existing idea, where VS Code's input box would hold it on one line. Its page
+// (`src/webview/input.ts`) draws the value's prompt above
 // one textarea, with Run and Cancel beneath it, inside the page shell every window shares. The
 // panel resolves the text typed when Run is pressed, and undefined when Cancel is pressed or its
 // tab is closed, exactly as a dismissed input box does, and closes itself either way. A Run with

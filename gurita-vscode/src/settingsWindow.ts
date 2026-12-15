@@ -97,7 +97,7 @@
 // request that cannot start its run, no folder being open or the run's values or the prompt not
 // read, is told in an error notification, nothing started.
 //
-// The window also edits variants: every recipe, the chains, the nine fixed-name button recipes,
+// The window also edits variants: every recipe, the chains, the fourteen fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
 // with its variants as the variant store lays them over the three Markdown files,
 // a project variant marked as the project's and an own one as the person's, its default marked,

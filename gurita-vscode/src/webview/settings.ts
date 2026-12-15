@@ -89,7 +89,7 @@
 // the guideline's state, while no folder is open, and while the extension posts a guideline run as
 // going, which the part then names, its terminal showing it, until the extension posts that none is.
 // Under Variants the window draws
-// every recipe the extension posts, the chains, the nine fixed-name button recipes, and the
+// every recipe the extension posts, the chains, the fourteen fixed-name button recipes, and the
 // recipes and variants of the own recipe file, in one flat alphabetical list sorted
 // case-insensitively by name, whatever file or store a recipe comes from and with no grouping by
 // source, each recipe's variants in the order posted, the deleted ones last: each variant
