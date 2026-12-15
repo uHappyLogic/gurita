@@ -240,5 +240,9 @@ The **Define mission** row and its `gurita.defineMission` command are removed. A
 
 No shipped recipe chains a review pass behind another idea step. `/review-mission-idea` is a recipe of one line, started by the user: once the idea is opened, and again whenever they have given the inputs they want to give. The opening and every recording of an input stay recipes of one line each.
 
+### A promotion starts at once beside a standing notice
+
+A click on the control that promotes an idea starts the run straight away, with no question asked. While open questions stand, a display-only line beside the control says beforehand how many there are and that a promotion leaves them unanswered; with none standing, no such line is shown.
+
 ## Out of Scope
 
