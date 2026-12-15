@@ -88,5 +88,9 @@ The promotion always takes the directory the work is to live in as the mission's
 
 Once an idea is no longer in the checked-out tree, the Discord bridge removes its post from `development-ideas`, with whatever people wrote in it. The cases are not told apart: a removal by the mission's finish commit, a deletion by hand, and an absence after a branch switch all remove the post alike, so the bridge decides it from the tree alone, reads no git log for it, and an idea's post has no `not checked out` state as a mission's has. An idea that returns, on a switch back to its branch or a revert, gets a new post.
 
+### The opening skill ends on its opening report
+
+Once `/discuss-new-mission-idea` never asks to promote, an attended run ends on the report it opened on, `Idea opened.` with `Opened at <IDEA_DIR>` beneath, alone in the closing message, as a decline ends it today. It prints the same whether or not the conversation changed the document, and no new fixed line is made.
+
 ## Out of Scope
 
