@@ -1,6 +1,6 @@
 ---
 name: discuss-in-mission-idea-context
-description: Discuss the named idea from its document and the project it reaches, handing over to a matching idea skill or carrying out a confirmed plan.
+description: Discuss the named idea, writing a stated fact into its document directly, handing over to a matching idea skill, or carrying out a confirmed plan.
 ---
 
 # discuss-in-mission-idea-context
@@ -9,14 +9,17 @@ The idea side's catch-all: a general conversation about the named idea, bound to
 
 Use it to take stock ("what does this idea still leave open?", "which decisions are to be made during delivery here, and why?"), to think the idea through against the project ("does anything we already have do part of this?"), or to state what you already hold about it, a decision on how the work is carried out included.
 
-Two things can follow an answer, each only on the user's own approval:
+Three things can go beyond an answer, the first with no approval asked and the other two only on the user's own approval:
 
-- **A handover.** When what the user intends is the function of another Gurita skill that works on an idea, this skill shows the step it proposes, that skill and the arguments it would be given, asks for approval, and on approval invokes that skill itself in the same session (step 4) — the work is then that skill's.
-- **A confirmed plan.** When no such skill matches and the user wants something modified, this skill says in a short plan how it will handle the request, asks whether that is fine, and on confirmation carries the plan out and commits it (step 5). A plan changes only the named idea's `idea.md`, in any of its parts, and adds no open question to it. It never changes another file: what the user wants changed elsewhere is named in the plan and left to whatever it belongs to.
+- **A direct update.** When the user states a new fact about the idea outright, as what they came to say, this skill writes it into `idea.md` wherever it bears, with no plan and no approval, and checks every open question standing against it (step 4). A decision the user states is challenged first, and written as their reply leaves it.
+- **A handover.** When what the user intends is the function of another Gurita skill that works on an idea, this skill shows the step it proposes, that skill and the arguments it would be given, asks for approval, and on approval invokes that skill itself in the same session (step 5) — the work is then that skill's.
+- **A confirmed plan.** When the user asks for a change to the document itself, to reword, move, merge, or remove what it holds, with no new fact behind it, this skill says in a short plan how it will handle the request, asks whether that is fine, and on confirmation carries the plan out (step 6).
+
+A direct update and a confirmed plan change only the named idea's `idea.md`, in any of its parts, and add no open question to it. Neither changes another file: what the user wants changed elsewhere is said to be left to whatever it belongs to. Every change is committed by the run itself (step 7), which neither asks about the commit nor mentions it.
 
 An idea already handed over as a mission is not discussed here.
 
-How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `{{PLUGIN_ROOT}}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named and the closed form it is written in, and the handover mark, is stated in `{{PLUGIN_ROOT}}/shared/idea-document.md`. Steps 1 to 5 follow the two.
+How the skills shaping an idea tell an input from a decision, what they do with each, and how samples are shown is stated in `{{PLUGIN_ROOT}}/shared/idea-inputs.md`; what an idea is kept in, its directory, its document, the three sections standing under fixed headings, how an open question is named and the closed form it is written in, and the handover mark, is stated in `{{PLUGIN_ROOT}}/shared/idea-document.md`. Steps 1 to 7 follow the two.
 
 ## Usage
 
@@ -25,13 +28,14 @@ How the skills shaping an idea tell an input from a decision, what they do with 
 ```
 
 - `--idea <path>`: required and leading; names the idea by the repo-relative path of its directory, trailing slash included, e.g. `ideas/getting-started-guide/`.
-- `<question>`: a free-form question about the named idea, something you hold about it, or a request to change something in it. Optional — invoked with no question, give a brief orientation to the idea (its goal, what else it states, which open questions stand) and invite a specific question.
+- `<question>`: a free-form question about the named idea, something you hold about it, stated outright and then written into its document at once, or a request to change the document itself. Optional — invoked with no question, give a brief orientation to the idea (its goal, what else it states, which open questions stand) and invite a specific question.
 
 **Examples:**
 ```
 /discuss-in-mission-idea-context --idea ideas/getting-started-guide/ what does the idea still leave open, and which decisions are to be made during delivery?
 /discuss-in-mission-idea-context --idea ideas/getting-started-guide/ does anything in docs/ already cover a first session?
-/discuss-in-mission-idea-context --idea ideas/getting-started-guide/ the guide is one page, not a series, bring the idea in line
+/discuss-in-mission-idea-context --idea ideas/getting-started-guide/ the guide is one page, not a series
+/discuss-in-mission-idea-context --idea ideas/getting-started-guide/ move everything the idea says about its readers into one section
 ```
 
 ## Workflow
@@ -82,9 +86,39 @@ Give no input for the author and pick nothing for them: what only the author hol
 
 Keep it tight. A thorough first answer is fine when the question is broad; follow-ups should be short. Continue the conversation as the user probes, re-grounding in the document and the files each time rather than repeating your first reply.
 
-### 4. Hand over where the user's intent matches a skill, ask for approval, and invoke it
+A fact only mentioned in passing inside a question is answered, not written: the question has its answer, resting on that fact where it bears, and the document stays as it is.
 
-A conversation here often comes to something another skill does: the user asks for it outright, in the question itself or a follow-up, or the answer brings it out. Where the user's intent matches the function of another Gurita skill that works on an idea, show the step you propose: what it is, then that skill and the arguments it would be given. The proposal is an offer, not the goal, and **this skill does none of that skill's work itself**:
+### 4. Where the user states a new fact, write it directly
+
+A **new fact** is any input about the idea the user states outright, as what they came to say: what the thing is for and for whom, what it should be like and unlike, what already exists and must be used, what must not happen or change, or a decision on how the work is carried out. It is a new fact whether it adds to what the document says or goes against it, and whether it comes in the invocation text or in a reply of the conversation. Write it with **no plan and no approval**: an idea binds no work, and a writing that reads wrong is righted by a later run.
+
+Two things are no new fact, and this step writes nothing for either:
+
+- **A fact only mentioned in passing inside a question.** Step 3 answers the question, and nothing is written.
+- **A request about the document itself rather than about the idea**: to reword, move, merge, or remove what it holds, with no new fact behind it. Step 6 takes it, with a plan.
+
+A new fact is written here also where it gives the input that one of the idea's open questions asks for: the question then leaves its section by the check step 7 states, and no other skill is proposed to record it. Where what was given holds a new fact beside a request about the document itself, the fact is written first, by this step, and the request then takes step 6's plan.
+
+**A decision the user states is challenged first, briefly and once.** Where the new fact is a decision, a choice on how the work is carried out, do not turn it away and do not write it unchallenged: every decision stated to this skill is challenged before anything is written. Give the challenge `{{PLUGIN_ROOT}}/shared/idea-inputs.md` states: say in a sentence or two what problem or want the decision appears to serve, and offer a way to put the focus back on defining that; where the want already stands in the idea, the challenge is a check of the decision against it, which may come out agreeing, and you then say so. **End the turn on the challenge**, an agreeing one included: write nothing, show no plan, and ask no approval question with it. Where what was given holds other facts beside the decision, none of them is written before the reply either.
+
+The user's reply decides what is written:
+
+- **The reply keeps the decision.** It is written as made, wherever it bears, the goal included, with the reason the user gave beside it and none made up where they gave none. It is no entry of the list of decisions to be made during delivery.
+- **The reply takes the way back.** What the user then says of the problem or want is written instead, and the decision set aside is classified by the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` as any other.
+
+Either way what the reply leaves is written as this step states, with no plan and no approval, and the challenge is not made a second time.
+
+**What the fact leaves unsaid is not read in.** Write the fact for what it says and no further. Where writing it would take more than it says (how far it reaches, how far an earlier statement gives way to it, which of two readings is meant), put each such thing to the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` and guess none. One that is a decision is never asked and goes into the list of decisions to be made during delivery, by step 7's rule for one. One that is an input is asked before anything is written, in a question one typed sentence can answer, where the fact came as a reply in this conversation; where it came in the invocation text, ask nothing, write the fact as far as it says, and write that unsaid thing nowhere. The reading you would have made is written nowhere in `idea.md`.
+
+**Only the idea's document is written.** Where the user wants something changed in any other file as well, it is never changed here: say so in one line ahead of the edit, naming what it is left to, and never in the closing message.
+
+**Then make the change, as step 7 states**: the fact written into every section it bears on, the `## Goal` section included, a statement it goes against giving way to it, every open question standing checked against the document as the fact leaves it, the form reread, and the document committed, all in this one run and its one commit. Show no plan before it and ask for no approval before or after it.
+
+**A run writes only what the invocation or a reply states.** A headless run, with no one to reply, therefore writes and commits a new fact its invocation text states outright, as an attended run does. Where that fact is a decision, it ends once the challenge is printed: nothing is written, nothing is committed, and no line is added after it.
+
+### 5. Hand over where the user's intent matches a skill, ask for approval, and invoke it
+
+A conversation here often comes to something another skill does: the user asks for it outright, in the question itself or a follow-up, or the answer brings it out. What the user states as a new fact is step 4's and is never handed over, also where another skill could record it. Where the user's intent matches the function of another Gurita skill that works on an idea, show the step you propose: what it is, then that skill and the arguments it would be given. The proposal is an offer, not the goal, and **this skill does none of that skill's work itself**:
 
 **Proposed next step:**
 > <one or two sentences naming the step and what in the conversation points at it.>
@@ -102,33 +136,17 @@ Right after the proposal, ask one question for its approval, offering two choice
 - **Decline** — end the conversation there, invoking nothing and writing nothing.
 - **A change** — apply it to the step, the skill, or its arguments, then show the proposal again and ask the same question again.
 
-If the user's intent matches no such skill, don't manufacture a match: show no proposal, ask no question, and invoke nothing. Where the user then wants something modified, step 5 takes the request; plenty of questions just want an answer.
+If the user's intent matches no such skill, don't manufacture a match: show no proposal, ask no question, and invoke nothing. Where the user then wants the document itself changed, step 6 takes the request; plenty of questions just want an answer.
 
 A headless run, with no one to answer, ends once the proposal is printed: nothing is invoked, and no line is added after it.
 
-### 5. Where no skill matches and the user wants something modified, show a plan, ask, and carry it out
+### 6. Where the user asks for a change to the document itself, show a plan, ask, and carry it out
 
-Only an intent step 4 matched to no skill comes here, and only when the user wants something modified, asked for outright in the question or a follow-up: a statement brought to be recorded, a part of the document to be changed, reworded, moved, or removed. A question that wants an answer has it from step 3, and this step does nothing for it. This skill has no one defined behaviour for such a request, so before it changes anything it says how the request will be handled and asks whether that is fine.
+Only a request about the document itself rather than about the idea comes here, one step 5 matched to no skill and with no new fact behind it, asked for outright in the question or a follow-up: a part of the document to be reworded, moved, merged, or removed. A new fact is step 4's and takes no plan, also where it comes with such a request, and a decision of the user's is a new fact: step 4 challenges it and writes it as the reply leaves it before any plan is shown. A question that wants an answer has it from step 3, and this step does nothing for it. This skill has no one defined behaviour for a request about the document, so before it changes anything it says how the request will be handled and asks whether that is fine.
 
-**What a plan may change.** Only one file, `<IDEA_DIR>/idea.md` of the idea step 0 resolved, edited directly with the file tools: no tool of the plugin touches an idea. The plan may change the document in any of its parts, each by the rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states:
+A plan changes `<IDEA_DIR>/idea.md` alone, in the parts and by the rules step 7 states, and holds nothing step 7 says a change never holds.
 
-- **The title.** The `# ` heading that opens the document, reworded where the author wants it and never removed.
-- **The goal.** The `## Goal` section brought in line with the change, still the goal alone and still naming the document's path as it does.
-- **The free prose.** A statement written, reworded, moved, or removed under a heading you or the author choose, any heading but the three fixed ones, an existing section before a new one. Material the author names is recorded as the path the author gave, wherever it points, and never copied.
-- **The open questions standing.** Check each against the document as the plan would leave it, and change one only with evidence, never by answering for the author: one the change gives the input for leaves the section, where you can point to the statement the plan writes from what the author said; one whose ground the change shifts has its own text brought in line within the closed form `{{PLUGIN_ROOT}}/shared/idea-document.md` states, its Short Title and its samples kept; one nothing rests on any longer leaves the section; and one the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` now classifies as a decision moves to the list below. In doubt, a question stays as it is, beyond what the reread below puts right in its form.
-- **The decisions to be made during delivery.** The section's line on what the idea holds and what is its mission's, where the author wants it changed, and the list of decisions to be made during delivery: a decision goes under the entry that already covers it, which changes nothing where that entry's words already hold it, and becomes a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry keeps its identifier however the plan rewords or widens its text, and where the plan merges two, the one that stands keeps its own and the other's goes.
-
-The document reads as the idea is now, so a plan writes into it no record of this run: no request as it was typed, no date, and no note of what changed.
-
-**What a plan never holds.**
-
-- **A new open question.** No plan adds an open question to the idea, as a step of its own or as a by-product of another change, whatever the request opens or asks for: what the idea still lacks is found and written by its review pass, the one author of an idea's open questions. A request to have one found or added is the function of that pass, so step 4 hands it over. No sample is written either.
-- **The handover mark.** It is the promotion's alone to write.
-- **Any other file.** A change to anything but `<IDEA_DIR>/idea.md` — a file standing beside it in the idea's directory, another idea, a mission, a deliverable or any other file of the project — is never listed as a change and never made. The plan names it as left elsewhere and says what it belongs to: the author's own hand, the function of a skill that works on an idea, which step 4 proposes once the plan has been carried out, or the work of a mission.
-
-**A decision the author brings is challenged first, briefly and once.** Where what the user wants recorded is a decision, a choice on how the work is carried out, do not turn it away and do not record it unchallenged. Open the message holding the plan with the challenge `{{PLUGIN_ROOT}}/shared/idea-inputs.md` states: say in a sentence or two what problem or want the decision appears to serve, and offer a way to put the focus back on defining that; where the want already stands in the idea, the challenge is a check of the decision against it, which may come out agreeing, and you then say so. The plan beneath it is written for the decision kept: approving it is the author doubling down, and the decision is then written into `idea.md` as made, wherever it bears, the goal included, with the reason the author gave beside it and none made up where the author gave none. It is no entry of the list of decisions to be made during delivery. Where the author takes the way back instead, what they then say of the problem is what the plan is redrawn from, and the decision set aside is classified by the test as any other. The challenge is not made a second time.
-
-**Ask first what would change the plan.** Record the request for what it says and no further. Where carrying it out would take more than it says (how far it reaches, what it does to a statement standing beside it, which of two readings is meant), put each such thing to the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` and guess none: one that is an input and could change what the plan does is asked before a plan is shown, in a question one typed sentence can answer; one that is a decision is never asked and goes into the list of decisions to be made during delivery as part of the plan. A question that bears only on how the plan is worded is asked together with it.
+**Ask first what would change the plan.** Carry the request out for what it says and no further. Where carrying it out would take more than it says (how far it reaches, what it does to a statement standing beside it, which of two readings is meant), put each such thing to the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` and guess none: one that is an input and could change what the plan does is asked before a plan is shown, in a question one typed sentence can answer; one that is a decision is never asked and goes into the list of decisions to be made during delivery as part of the plan. A question that bears only on how the plan is worded is asked together with it.
 
 **Show the plan.** Keep it short: how the request will be handled, not a list of edits.
 
@@ -139,34 +157,67 @@ The document reads as the idea is now, so a plan writes into it no record of thi
 >
 > Left elsewhere: <each thing asked for that lies outside the idea's document, and what it is left to>
 
-The `Files:` line names the one path the plan changes, written in full, and the run changes no other file: that path is exactly what the plan's commit will hold. Write the `Left elsewhere:` line only when something is left elsewhere.
+The `Files:` line names the one path the plan changes, written in full, and the run changes no other file. Write the `Left elsewhere:` line only when something is left elsewhere. The plan says nothing of a commit.
 
-Right after the plan, ask one question for its confirmation, offering two choices in this order: first the approval, labelled like `Approve and carry it out`, then the decline, `Stop here, change nothing`. Word the question so that it stands without the plan above it: it says in a sentence what the plan does, names the path of the `Files:` line, since the approval is of changing exactly that file, and, where the plan keeps a decision the author brought, says in a clause what the challenge found. A change to the plan comes as free text, never as a third choice. {{WRAP_UP_QUESTION}}
+Right after the plan, ask one question for its confirmation, offering two choices in this order: first the approval, labelled like `Approve and carry it out`, then the decline, `Stop here, change nothing`. Word the question so that it stands without the plan above it: it says in a sentence what the plan does and names the path of the `Files:` line, since the approval is of changing exactly that file, and it asks nothing about a commit. A change to the plan comes as free text, never as a third choice. {{WRAP_UP_QUESTION}}
 
-- **Approval** — carry the plan out as below, exactly as approved.
+- **Approval** — carry the plan out as step 7 states, exactly as approved.
 - **Decline** — end the conversation there, changing and committing nothing.
 - **A change** — apply it to the plan, then show the plan again and ask the same question again.
 
 A headless run, with no one to answer, asks nothing and ends once the plan is printed: nothing is modified, nothing is committed, and no line is added after it.
 
-**Carry out the approved plan**, in this order:
+### 7. Make the change, and commit it
 
-1. **The changes.** Edit `<IDEA_DIR>/idea.md` as the approved plan says, and create, copy, move, or change no other file, in the idea's directory or outside it.
-2. **The reread.** Take, on `<IDEA_DIR>/idea.md`, the step `{{PLUGIN_ROOT}}/shared/idea-document.md` states under "Rereading the form before the commit": read its open questions and decision entries again and put right whatever departs from the form. It needs no approval of its own, since it changes nothing the document says.
+Two things come here, and nothing else changes the idea: a new fact step 4 writes directly, and a plan approved in step 6. A **change** below is either.
+
+**What a change may write.** Only one file, `<IDEA_DIR>/idea.md` of the idea step 0 resolved, edited directly with the file tools: no tool of the plugin touches an idea. A change may reach the document in any of its parts, each by the rules `{{PLUGIN_ROOT}}/shared/idea-document.md` states:
+
+- **The title.** The `# ` heading that opens the document, reworded where the author wants it and never removed.
+- **The goal.** The `## Goal` section brought in line with the change, still the goal alone and still naming the document's path as it does.
+- **The free prose.** A statement written, reworded, moved, or removed under a heading you or the author choose, any heading but the three fixed ones, an existing section before a new one. A new fact is written into every section it bears on, so the document stays one statement of the idea as it now is. Material the author names is recorded as the path the author gave, wherever it points, and never copied.
+- **A statement a new fact goes against gives way.** Where the fact replaces something the document stated before, write the fact where the earlier statement stood: the document holds no trace of the earlier one and no note that it changed.
+- **The open questions standing.** Check each one against the document as the change leaves it, the whole check for a direct update as for a plan, and change one only with evidence, never by answering for the author: one the change gives the input for leaves the section, where you can point to the statement the change writes from what the author said; one whose ground the change shifts has its own text brought in line within the closed form `{{PLUGIN_ROOT}}/shared/idea-document.md` states, its Short Title and its samples kept; one nothing rests on any longer leaves the section; and one the test of `{{PLUGIN_ROOT}}/shared/idea-inputs.md` now classifies as a decision moves to the list below. In doubt, a question stays as it is, beyond what the reread below puts right in its form.
+- **The decisions to be made during delivery.** The section's line on what the idea holds and what is its mission's, where the author wants it changed, and the list of decisions to be made during delivery: a decision goes under the entry that already covers it, which changes nothing where that entry's words already hold it, and becomes a new entry, one `- ` bullet opening with an identifier of its own in bold type (`- **<Identifier>** <the kind of decision>`) and worded as generally as the others, only where no entry covers it. An entry keeps its identifier however the change rewords or widens its text, and where a plan merges two, the one that stands keeps its own and the other's goes. Where the document holds no `## Decisions to be made during delivery` section and a decision goes into the list, write the heading and the list as a new section at the end of the document.
+
+The document reads as the idea is now, so a change writes into it no record of this run: no statement or request as it was typed, no date, and no note of what changed.
+
+**What a change never holds.**
+
+- **A new open question.** No change adds an open question to the idea, as a step of its own or as a by-product of another edit, whatever the fact or the request opens or asks for: what the idea still lacks is found and written by its review pass, the one author of an idea's open questions. A request to have one found or added is the function of that pass, so step 5 hands it over. No sample is written either.
+- **The handover mark.** It is the promotion's alone to write.
+- **Any other file.** A change to anything but `<IDEA_DIR>/idea.md` — a file standing beside it in the idea's directory, another idea, a mission, a deliverable or any other file of the project — is never made, and a plan never lists it as a change. It is said to be left elsewhere, with what it belongs to: the author's own hand, the function of a skill that works on an idea, which after a plan step 5 proposes once the plan has been carried out, or the work of a mission.
+
+**Carry the change out**, in this order:
+
+1. **The edits.** Edit `<IDEA_DIR>/idea.md` as the new fact reads or exactly as the approved plan says, and create, copy, move, or change no other file, in the idea's directory or outside it. For a direct update hold, for each open question the check above changed, its Short Title as its heading wrote it, which of the four outcomes it met, and why, for the report.
+2. **The reread.** Take, on `<IDEA_DIR>/idea.md`, the step `{{PLUGIN_ROOT}}/shared/idea-document.md` states under "Rereading the form before the commit": read its open questions and decision entries again and put right whatever departs from the form. It needs no approval of its own, since it changes nothing the document says, and a question put right there in its form alone is none of the questions the report names.
 3. **The commit.** Read and follow the shared commit procedure at `{{PLUGIN_ROOT}}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call, with these three inputs:
-   - **PATHS** — `<IDEA_DIR>/idea.md`, the one path the approved plan's `Files:` line named, and no other.
-   - **SUBJECT** — `Idea-change: <IDEA_DIR>`, the idea's path exactly as resolved, trailing slash included. The subject is the same for every plan.
-   - **BODY** — a few lines worded for this plan: what changed and why.
+   - **PATHS** — `<IDEA_DIR>/idea.md`, the one path a change writes, and no other.
+   - **SUBJECT** — `Idea-change: <IDEA_DIR>`, the idea's path exactly as resolved, trailing slash included. The subject is the same for every change, direct or planned.
+   - **BODY** — a few lines worded for this change: what changed and why.
+
+   The commit is the run's own to make, for a direct update and a plan alike. Ask nothing about it and say nothing of it, before it or after: no challenge, plan, question, or closing message asks whether to commit or says that a commit was made. Only a commit that did not land is told, by the two fixed lines below.
 
    If the commit tool prints an `Error:` line, stop: print the fixed line `Idea change not committed — the commit tool failed.` first, then below it that line verbatim and the path of the document left uncommitted.
-4. **The handover the plan named**, when its `Left elsewhere:` line left something to a skill that works on an idea. Take that part through this skill's step 4 now: show its proposal and ask for its approval. On approval the invoked skill's own report ends the run, and the report below is not printed. Propose nothing here that the line did not leave to such a skill, and skip this step when it left nothing to one.
-5. **The report.** Once the commit landed, and after a handover declined just above, end the run on exactly one fixed terse status line, alone in the closing message:
+4. **The handover a plan named**, when its `Left elsewhere:` line left something to a skill that works on an idea. Take that part through this skill's step 5 now: show its proposal and ask for its approval. On approval the invoked skill's own report ends the run, and the report below is not printed. Propose nothing here that the line did not leave to such a skill, and skip this step when it left nothing to one and after every direct update.
+5. **The report.** Once the commit landed, and after a handover declined just above, the closing message opens on exactly one fixed terse status line:
 
    ```
    Idea changed.
    ```
 
-   Carry no path, Short Title, or commit subject beside it, and no account of what changed: the commit is the record. If the commit tool instead printed `Nothing committed — none of the paths changed.` (git holds no change to the document, as where the plan left it as it stood or the project ignores the path), print this one fixed line in its place:
+   After a plan, and after a direct update that only wrote the fact, that line stands alone in the closing message. After a direct update that also changed open questions, print beneath it one line for each question it changed, in the order the document held them, each in this fixed form:
+
+   ```
+   <Short Title> — <outcome>: <why>
+   ```
+
+   - `<Short Title>` is the question's Short Title as its heading wrote it.
+   - `<outcome>` is exactly one of `answered`, `modified`, `removed`, and `moved to the decisions to be made during delivery`: the question left because the fact gives its input, had its text brought in line, left because nothing rests on it any longer, or moved to the list.
+   - `<why>` is one plain line, in the author's words and never in this skill's working words: it says what became of the question and why, naming no test and no step.
+
+   Those lines are the whole report. The written statement itself is never reported: carry no path, commit subject, or account of what was written beside the status line, print no line for a question left as it was and none for an entry of the list of decisions to be made during delivery beyond the line of a question that moved there, and name no next step. If the commit tool instead printed `Nothing committed — none of the paths changed.` (git holds no change to the document, as where the change left it as it stood or the project ignores the path), print this one fixed line in place of the status line and everything beneath it:
 
    ```
    Idea change not committed — the idea's document held no uncommitted change.
