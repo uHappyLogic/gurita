@@ -216,5 +216,9 @@ Every decision the author states to `/discuss-in-mission-idea-context` is challe
 
 The closing message of a direct update is `Idea changed.` alone where the update only wrote the fact. Where it also changed open questions, one line for each stands beneath, in the form `/discuss-mission-idea-open-question` prints: `<Short Title> — <outcome>: <why>`. The written statement itself is never reported.
 
+### The priming part names the entry by its identifier
+
+The priming part is a short piece of prose naming the entry by its identifier, such as `On the decision <identifier>:`, in no required wording; it carries neither the entry's text nor what the skill is to do with the input. `/discuss-in-mission-idea-context` defines no form and no argument for it, but its text does state a case for it: whenever what it is given names an entry of the list by its identifier and gives input on it, however worded, the input is handled as the skill says input on an entry is.
+
 ## Out of Scope
 
