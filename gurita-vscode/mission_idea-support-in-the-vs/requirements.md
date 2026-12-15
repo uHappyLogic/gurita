@@ -212,5 +212,9 @@ Adding `development-ideas` counts as a changed layout: `LAYOUT_NUMBER` becomes 3
 
 Every decision the author states to `/discuss-in-mission-idea-context` is challenged before anything is written, a direct update included: the skill says what problem or want the decision appears to serve, or that it agrees with what the idea already says, and ends its turn there. The author's reply keeping the decision has it written as made, with the reason given; a reply taking the way back has what they then say written instead. A headless run ends once the challenge is printed, with nothing written and nothing committed.
 
+### A direct update reports only the questions it changed
+
+The closing message of a direct update is `Idea changed.` alone where the update only wrote the fact. Where it also changed open questions, one line for each stands beneath, in the form `/discuss-mission-idea-open-question` prints: `<Short Title> — <outcome>: <why>`. The written statement itself is never reported.
+
 ## Out of Scope
 
