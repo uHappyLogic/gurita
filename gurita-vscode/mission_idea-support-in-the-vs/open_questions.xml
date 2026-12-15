@@ -27,35 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Define mission row fate">
-    <question>The VS Code extension&apos;s side-bar row **Define mission** runs the `promote-mission-idea-to-delivery` recipe on an idea&apos;s path and a scope, both typed into input boxes, because the extension lists no idea today. Once the ideas are listed and the promotion assigns the scope itself, does that row stay, asking for an idea&apos;s path alone, or go, the promotion started only from an idea&apos;s row or window?</question>
-    <recommendation option="Row goes, promote from idea only">A promotion has one home, on the idea it acts on, where its status is in view before a one-way step and its path is filled with nothing typed; a side-bar row would only repeat a control every listed idea carries.</recommendation>
-    <alternative id="Row goes, promote from idea only">
-      The **Define mission** row and its `gurita.defineMission` command are removed. A promotion is started only from a listed idea, by a control on its row or in its window, which fills `&lt;idea path&gt;` itself, so nothing is typed. **New mission** is the one starting row left, and the variant of the `promote-mission-idea-to-delivery` recipe is chosen where the promotion&apos;s control stands.
-      <advantage>A promotion has one home, on the idea it acts on, where the user sees the idea&apos;s status before starting a one-way step. No path is typed or pasted, and the side bar loses a row that would repeat a control every listed idea carries.</advantage>
-      <drawback>An idea the side bar does not list cannot be promoted from the extension at all, though the skill accepts any directory holding an `idea.md`; how much that costs depends on which directories the extension lists as ideas. The row&apos;s **Choose Variant** action and its model and effort description also need a new place, and the row&apos;s tests, `USAGE.md`, and the side-bar screenshot change.</drawback>
-    </alternative>
-    <alternative id="Row goes, palette command stays">
-      The **Define mission** row is removed, and a promotion is started from a listed idea&apos;s row or window. Beside that, `gurita.defineMission`, hidden from the Command Palette today, is shown there: it offers the listed ideas not yet handed over in a quick pick, with a last entry for typing the path of an idea that is not listed.
-      <advantage>The side bar holds no duplicate of the ideas&apos; own control, while an unlisted idea can still be promoted without composing a CLI prompt, and a keyboard user gets a direct way in, as **Open Mission…** already gives for opening a mission.</advantage>
-      <drawback>A palette command is hard to discover: a user whose idea is not listed sees nothing in the side bar pointing to it. It is also a second route to build, test, and document for a rare case, with no place of its own to show or change the variant it runs.</drawback>
-    </alternative>
-    <alternative id="Row stays, typed path">
-      The **Define mission** row stays in the side bar beside **New mission** and works as it does now, less the scope: a click asks for the path of an idea&apos;s directory in an input box and runs the recipe. The same promotion can also be started from a listed idea&apos;s row or window.
-      <advantage>The smallest change: the row, its command, its variant handling, and its tests stand with one input box fewer, and any directory holding an `idea.md` can be promoted, listed or not.</advantage>
-      <drawback>It keeps asking the user to find and type a path the side bar now shows, against the aim of working on an idea without that effort, and a mistyped path fails only once the run has started. Two visible controls then do one thing, the row being the worse of the two for every listed idea.</drawback>
-    </alternative>
-    <alternative id="Row stays, picks a listed idea">
-      The **Define mission** row stays beside **New mission**, but a click opens a quick pick of the listed ideas not yet handed over in place of the path&apos;s input box, and the one picked is promoted. No path can be typed. The same promotion can also be started from a listed idea&apos;s row or window.
-      <advantage>Both ways to start a mission, from a description and from an existing idea, stay visible together at the top of the view with the recipe&apos;s variant shown and changeable there, and no path can be mistyped.</advantage>
-      <drawback>It reaches exactly the ideas that already carry the control themselves, so it is a pure duplicate that takes a permanent row. It is a dead end while no idea stands to be promoted, and it still cannot promote an unlisted idea.</drawback>
-    </alternative>
-    <alternative id="Row stays, pick or type">
-      The **Define mission** row stays beside **New mission**, and a click opens a quick pick of the listed ideas not yet handed over, with a last entry that opens an input box for the path of an idea that is not listed. The same promotion can also be started from a listed idea&apos;s row or window.
-      <advantage>One visible control covers every idea the skill accepts: a listed one in a pick with nothing typed, and any other by its path, with the variant still shown and changed on the row.</advantage>
-      <drawback>The most to build and keep of the options that hold the row, a two-step prompt with its own tests and documentation, and for listed ideas it still repeats their own control. If every idea is listed, the typed entry serves nobody.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Review pass chaining">
     <question>By its own text a `/review-mission-idea` pass is repeated: once after the idea is opened, and again after every input its author gives, since an input given can open another question. Does any shipped recipe of the VS Code extension chain a review pass behind another idea step, such as the opening conversation or the recording of an input, or is the review only ever an action of its own?</question>
     <recommendation option="Review on its own only">A pass rereads the idea and everything it reaches in full, so the author pays for one when they want one and several inputs share it, as a mission&apos;s answers already work, with no run started on a condition no recipe line shows.</recommendation>

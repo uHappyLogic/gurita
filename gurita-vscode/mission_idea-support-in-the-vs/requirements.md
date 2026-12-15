@@ -232,5 +232,9 @@ The code that finds the project's ideas and extracts an idea's parts lives in th
 
 An idea waits on the user in one state: a run of it stopped, none is going, and the stopped run's terminal is still open. Its row then shows the bell and it counts in the view's badge, as a mission does in the same state. Open questions standing are no wait, however many there are.
 
+### The Define mission row goes
+
+The **Define mission** row and its `gurita.defineMission` command are removed. A promotion is started only from a listed idea, by a control on its row or in its window, which fills `<idea path>` itself, so nothing is typed. The row that runs the `discuss-new-mission-idea` recipe is the one starting row left, and the variant of the `promote-mission-idea-to-delivery` recipe is chosen where the promotion's control stands.
+
 ## Out of Scope
 
