@@ -248,5 +248,9 @@ A click on the control that promotes an idea starts the run straight away, with 
 
 Each post in `development-ideas` carries exactly one tag for the state its idea's document is in: open questions standing, no open question standing, or handed over. The bridge reads the state from `idea.md` and sets the tag only when the state changes, in the same way as in `active-missions`: ordinary tags made with the forum, a missing one added at setup, and a tag changed by hand left until the next change of state. Whether a run is going is not shown by the tag.
 
+### An existing idea's interactive sessions run for Remote Control
+
+On a connected project, every interactive `claude` session of a run started on an idea that already exists, such as a discussion of one of its open questions, is started for Remote Control, named by the idea's title and the action as a mission's is. Its way in is drawn in the bridge's message on the idea's post while the session is open, and taken out when it is left. The conversation that opens a new idea, which starts with no idea to belong to, runs as on a project not connected.
+
 ## Out of Scope
 
