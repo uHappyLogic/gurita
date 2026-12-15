@@ -228,5 +228,9 @@ The sentences stay where they are: the section renamed `## Decisions to be made 
 
 The code that finds the project's ideas and extracts an idea's parts lives in the extension's own TypeScript under `gurita-vscode/src/`: one module finds the ideas from the work tree, and an in-process parser reads each `idea.md` into its title, goal, open questions, decision entries, and handover mark. Nothing under `core/tools/` reads an idea, and nothing new is bundled.
 
+### An idea waits only on a stopped run
+
+An idea waits on the user in one state: a run of it stopped, none is going, and the stopped run's terminal is still open. Its row then shows the bell and it counts in the view's badge, as a mission does in the same state. Open questions standing are no wait, however many there are.
+
 ## Out of Scope
 
