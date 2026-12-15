@@ -38,8 +38,8 @@ Exactly three parts of `idea.md` stand under fixed headings, each written exactl
 
 - `## Goal` holds the idea's goal.
 - `## Open questions` holds the open questions still standing.
-- `## Where the idea ends` holds the idea's line on where it ends and the list of decisions
-  left to delivery.
+- `## Decisions to be made during delivery` holds the idea's line on what the idea holds and
+  what is its mission's, and the list of decisions to be made during delivery.
 
 Each fixed heading appears at most once, so a part the idea does not hold yet has no heading.
 The three sections stand in any position in the document: no order among them, or between
@@ -77,12 +77,13 @@ empty, and it holds no `/`, `"`, `$`, backtick, `\`, or control character and no
 by whitespace, and neither opens with a `-` nor ends in a `.`. These are the characters a
 command line or an invocation naming the question would read as something other than text.
 
-### Where the idea ends
+### The decisions to be made during delivery
 
-The section holds two things. The line is a few brief, general sentences on what kind of
-thing the idea holds and what kind is its mission's. The list of decisions left to delivery
-is one `- ` bullet per entry, each naming a kind of decision in general words. The list is
-never complete, and an entry is not an open question: it holds back nothing.
+The section holds two things. The line, which opens it, is a few brief, general sentences on
+what kind of thing the idea holds and what kind is its mission's. The list of decisions to be
+made during delivery, beneath the line, is one `- ` bullet per entry, each naming a kind of
+decision in general words. The list is never complete, and an entry is not an open question:
+it holds back nothing.
 
 ## The handover mark
 

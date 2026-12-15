@@ -7,7 +7,7 @@ description: Discuss the named idea from its document and the project it reaches
 
 The idea side's catch-all: a general conversation about the named idea, bound to no one open question of it and grounded in what the idea's document, `idea.md`, holds and in the project as far as the idea reaches. Most runs end on **a clear answer**, and such a run only reads: it creates and edits no file.
 
-Use it to take stock ("what does this idea still leave open?", "what is left to delivery here, and why?"), to think the idea through against the project ("does anything we already have do part of this?"), or to state what you already hold about it, a decision on how the work is carried out included.
+Use it to take stock ("what does this idea still leave open?", "which decisions are to be made during delivery here, and why?"), to think the idea through against the project ("does anything we already have do part of this?"), or to state what you already hold about it, a decision on how the work is carried out included.
 
 Two things can follow an answer, each only on the user's own approval:
 
@@ -29,7 +29,7 @@ How the skills shaping an idea tell an input from a decision, what they do with 
 
 **Examples:**
 ```
-/discuss-in-mission-idea-context --idea ideas/getting-started-guide/ what does the idea still leave open, and what did it leave to delivery?
+/discuss-in-mission-idea-context --idea ideas/getting-started-guide/ what does the idea still leave open, and which decisions are to be made during delivery?
 /discuss-in-mission-idea-context --idea ideas/getting-started-guide/ does anything in docs/ already cover a first session?
 /discuss-in-mission-idea-context --idea ideas/getting-started-guide/ the guide is one page, not a series, bring the idea in line
 ```
@@ -56,7 +56,7 @@ The mark in the document is the whole test. Name neither the mission the mark na
 
 So the answer rests on the real state rather than memory:
 
-- Hold what `<IDEA_DIR>/idea.md` says: the goal, every statement the other sections make, the open questions standing under `## Open questions`, each by its Short Title, and the entries of the list of decisions left to delivery under `## Where the idea ends`.
+- Hold what `<IDEA_DIR>/idea.md` says: the goal, every statement the other sections make, the open questions standing under `## Open questions`, each by its Short Title, and the entries of the list of decisions to be made during delivery under `## Decisions to be made during delivery`.
 - Read `CLAUDE.md` — the project's domain context, conventions, and real names for its systems and files, so your answer uses the project's vocabulary.
 - Read the material the idea's document names, each at the path it gives, a file standing beside `idea.md` only where the document or the invocation names it.
 - Read the parts of the project the question reaches, as they stand in the working tree: what the idea names, would change, or would put something in the place of.
@@ -115,7 +115,7 @@ Only an intent step 4 matched to no skill comes here, and only when the user wan
 - **The goal.** The `## Goal` section brought in line with the change, still the goal alone and still naming the document's path as it does.
 - **The free prose.** A statement written, reworded, moved, or removed under a heading you or the author choose, any heading but the three fixed ones, an existing section before a new one. Material the author names is recorded as the path the author gave, wherever it points, and never copied.
 - **The open questions standing.** Check each against the document as the plan would leave it, and change one only with evidence, never by answering for the author: one the change gives the input for leaves the section, where you can point to the statement the plan writes from what the author said; one whose ground the change shifts has its own text brought in line, its Short Title and its samples kept; one nothing rests on any longer leaves the section; and one the test of `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md` now classifies as a decision moves to the list below. In doubt, a question stays exactly as it is.
-- **Where the idea ends.** The section's line on where the idea ends, where the author wants it changed, and the list of decisions left to delivery: a decision goes under the entry that already covers it, which changes nothing where that entry's words already hold it, and becomes a new `- ` entry, worded as generally as the others, only where no entry covers it.
+- **The decisions to be made during delivery.** The section's line on what the idea holds and what is its mission's, where the author wants it changed, and the list of decisions to be made during delivery: a decision goes under the entry that already covers it, which changes nothing where that entry's words already hold it, and becomes a new `- ` entry, worded as generally as the others, only where no entry covers it.
 
 The document reads as the idea is now, so a plan writes into it no record of this run: no request as it was typed, no date, and no note of what changed.
 
@@ -125,9 +125,9 @@ The document reads as the idea is now, so a plan writes into it no record of thi
 - **The handover mark.** It is the promotion's alone to write.
 - **Any other file.** A change to anything but `<IDEA_DIR>/idea.md` — a file standing beside it in the idea's directory, another idea, a mission, a deliverable or any other file of the project — is never listed as a change and never made. The plan names it as left elsewhere and says what it belongs to: the author's own hand, the function of a skill that works on an idea, which step 4 proposes once the plan has been carried out, or the work of a mission.
 
-**A decision the author brings is challenged first, briefly and once.** Where what the user wants recorded is a decision, a choice on how the work is carried out, do not turn it away and do not record it unchallenged. Open the message holding the plan with the challenge `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md` states: say in a sentence or two what problem or want the decision appears to serve, and offer a way to put the focus back on defining that; where the want already stands in the idea, the challenge is a check of the decision against it, which may come out agreeing, and you then say so. The plan beneath it is written for the decision kept: approving it is the author doubling down, and the decision is then written into `idea.md` as made, wherever it bears, the goal included, with the reason the author gave beside it and none made up where the author gave none. It is no entry of the list of decisions left to delivery. Where the author takes the way back instead, what they then say of the problem is what the plan is redrawn from, and the decision set aside is classified by the test as any other. The challenge is not made a second time.
+**A decision the author brings is challenged first, briefly and once.** Where what the user wants recorded is a decision, a choice on how the work is carried out, do not turn it away and do not record it unchallenged. Open the message holding the plan with the challenge `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md` states: say in a sentence or two what problem or want the decision appears to serve, and offer a way to put the focus back on defining that; where the want already stands in the idea, the challenge is a check of the decision against it, which may come out agreeing, and you then say so. The plan beneath it is written for the decision kept: approving it is the author doubling down, and the decision is then written into `idea.md` as made, wherever it bears, the goal included, with the reason the author gave beside it and none made up where the author gave none. It is no entry of the list of decisions to be made during delivery. Where the author takes the way back instead, what they then say of the problem is what the plan is redrawn from, and the decision set aside is classified by the test as any other. The challenge is not made a second time.
 
-**Ask first what would change the plan.** Record the request for what it says and no further. Where carrying it out would take more than it says (how far it reaches, what it does to a statement standing beside it, which of two readings is meant), put each such thing to the test of `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md` and guess none: one that is an input and could change what the plan does is asked before a plan is shown, in a question one typed sentence can answer; one that is a decision is never asked and goes into the list of decisions left to delivery as part of the plan. A question that bears only on how the plan is worded is asked together with it.
+**Ask first what would change the plan.** Record the request for what it says and no further. Where carrying it out would take more than it says (how far it reaches, what it does to a statement standing beside it, which of two readings is meant), put each such thing to the test of `${CLAUDE_PLUGIN_ROOT}/shared/idea-inputs.md` and guess none: one that is an input and could change what the plan does is asked before a plan is shown, in a question one typed sentence can answer; one that is a decision is never asked and goes into the list of decisions to be made during delivery as part of the plan. A question that bears only on how the plan is worded is asked together with it.
 
 **Show the plan.** Keep it short: how the request will be handled, not a list of edits.
 

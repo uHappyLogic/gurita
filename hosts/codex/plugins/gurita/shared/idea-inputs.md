@@ -39,7 +39,8 @@ one, for a reason drawn from the project and from what the idea already says. Th
 outcomes.
 
 - **The set covers, and a pick can be reasoned.** It is a decision. It is never asked of the
-  author, and goes into the idea's list of decisions left to delivery, as stated below.
+  author, and goes into the idea's list of decisions to be made during delivery, as stated
+  below.
 - **The set covers, but no pick can be reasoned.** The decision is real and still waits for
   the mission. What the pick rests on is something only the author holds, and that is what is
   asked: the unsaid thing itself, never the decision.
@@ -56,12 +57,12 @@ released input are decisions, classified as any other.
 
 ## A question classified as a decision
 
-A question the test classifies as a decision is written into the idea's list of decisions
-left to delivery, the list `${PLUGIN_ROOT}/shared/idea-document.md` places under
-`## Where the idea ends`, and is never asked of the author. That holds for whichever skill
-classified it and wherever it came up: a choice forecast for the mission, a question raised
-in a conversation, or an open question standing in the idea that turns out to be a decision,
-which leaves the open questions section for the list.
+A question the test classifies as a decision is written into the idea's list of decisions to
+be made during delivery, the list `${PLUGIN_ROOT}/shared/idea-document.md` places under
+`## Decisions to be made during delivery`, and is never asked of the author. That holds for
+whichever skill classified it and wherever it came up: a choice forecast for the mission, a
+question raised in a conversation, or an open question standing in the idea that turns out to
+be a decision, which leaves the open questions section for the list.
 
 The list holds no line per question. An entry names a kind of decision in general words, and
 the questions under it are raised in the mission. So the decision goes under the entry that
@@ -84,8 +85,8 @@ then says so.
 
 Where the author doubles down, the decision is kept. It is written into `idea.md` as made,
 wherever it bears, the goal section included, with the reason the author gave beside it. It
-is no entry of the list of decisions left to delivery, which holds only what is left. The
-challenge is not made a second time.
+is no entry of the list of decisions to be made during delivery, which holds only what is
+still to be decided. The challenge is not made a second time.
 
 Where the author takes the way back instead, what they then say of the problem is what is
 written, and the decision set aside is classified by the test as any other.

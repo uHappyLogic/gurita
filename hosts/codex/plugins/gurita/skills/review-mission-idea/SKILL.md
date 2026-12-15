@@ -7,7 +7,7 @@ description: Review an idea to find what only its author can give, writing each 
 
 Reviews an idea, in one pass that is repeated: once after the idea is opened, and again after every input its author gives, since an input given can open another. A pass reads the idea and, afresh, as much of the project as the idea reaches, forecasts the decisions a mission defined from the idea as it stands would meet, and sorts what it forecast:
 
-- A decision whose pick can be reasoned is left to delivery. It is never asked of the author, and goes into the idea's list of decisions left to delivery, merged with its like and generalized.
+- A decision whose pick can be reasoned is to be made during delivery. It is never asked of the author, and goes into the idea's list of decisions to be made during delivery, merged with its like and generalized.
 - Each unsaid thing a pick rests on, something only the author holds, is written into the idea as one **open question**: under a Short Title, shaped so that one typed sentence answers it, with the samples the pass found for it.
 
 This skill is the only one that adds an open question to an idea. It answers none: it gives no input for the author and picks nothing for them, and each open question it leaves standing is answered in a run of its own, apart from the pass.
@@ -53,7 +53,7 @@ The mark in the document is the whole test. Name neither the mission the mark na
 
 - the **goal**, and every statement the other sections make: what the thing is for and for whom, what it should be like and unlike, what must not happen or change, which want gives way, a decision the author brought and kept;
 - the **open questions** standing under `## Open questions`, each by its Short Title;
-- the **entries** of the list of decisions left to delivery under `## Where the idea ends`;
+- the **entries** of the list of decisions to be made during delivery under `## Decisions to be made during delivery`;
 - the **material** the document names: read each path it gives, a file standing beside `idea.md` only where the document names it.
 
 ### 3. Read the project, as far as the idea reaches
@@ -103,7 +103,7 @@ A pass forecasts from the project as it is now, so every pass makes every read b
 The document may have changed since its open questions were raised, by an input recorded or by the author's own hand, so check each one standing against the idea as it now reads. Tidy only with evidence, and never by answering:
 
 - **A question the document now answers leaves the section.** Remove an open question only when you can point to a statement standing in `idea.md` that gives the input it asks for. If you cannot point to one, it stays.
-- **A question that is a decision moves to the list.** Where the test of `${PLUGIN_ROOT}/shared/idea-inputs.md`, put again against the idea and the project as they now stand, classifies a standing question as a decision, it leaves the section for the list of decisions left to delivery, written there by step 8's rule.
+- **A question that is a decision moves to the list.** Where the test of `${PLUGIN_ROOT}/shared/idea-inputs.md`, put again against the idea and the project as they now stand, classifies a standing question as a decision, it leaves the section for the list of decisions to be made during delivery, written there by step 8's rule.
 - **Two questions asking for the same thing are one.** Keep the clearer one and remove the other.
 - **When in doubt, leave it.** A question that only looks answered stays as it is.
 
@@ -113,13 +113,13 @@ You never give an input for the author here, and you change the Short Title, the
 
 List the choices the work would meet if a mission were defined from the idea as it stands, against the project as step 3 read it: what a first review of that mission's requirements would raise. The forecast is working material, made to find what is unsaid. It is held in this run and written nowhere, the idea's document included.
 
-Do not set out to make the idea's list of decisions: look ahead as far as finding what the idea lacks takes, and no further for the list's sake.
+Do not set out to make the idea's list of decisions to be made during delivery: look ahead as far as finding what the idea lacks takes, and no further for the list's sake.
 
 ### 6. Put each forecast decision to the test
 
 Put each to the test `${PLUGIN_ROOT}/shared/idea-inputs.md` states: try to write its alternative set, then try to pick one, for a reason drawn from the project as step 3 read it, the principle store included, and from what the idea already says.
 
-- **A pick can be reasoned.** It is a decision. Ask the author nothing about it: it goes into the list of decisions left to delivery, by step 8's rule.
+- **A pick can be reasoned.** It is a decision. Ask the author nothing about it: it goes into the list of decisions to be made during delivery, by step 8's rule.
 - **The set covers, but no pick can be reasoned.** What the pick rests on is something only the author holds. That unsaid thing, and never the decision, is an open question to raise.
 - **No covering set can be written.** The gap is itself something only the author holds, and it is an open question to raise.
 
@@ -145,7 +145,7 @@ The kinds are a lens for the pass, never a form shown to the author and never a 
 
 Edit `<IDEA_DIR>/idea.md` directly with the file tools: no tool of the plugin touches an idea, and no other file is created, copied, or changed, in the idea's directory or outside it. The pass writes two things and nothing else.
 
-**The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions left to delivery under `## Where the idea ends`, by the rule of `${PLUGIN_ROOT}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new `- ` entry, worded as generally as the others, only where no entry covers it. Where the document holds no `## Where the idea ends` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on where the idea ends, and remove no entry.
+**The decisions, into the list.** Each question steps 4, 6, and 7 classified as a decision goes into the list of decisions to be made during delivery under `## Decisions to be made during delivery`, by the rule of `${PLUGIN_ROOT}/shared/idea-inputs.md`: under the entry that already covers it, which changes nothing where that entry's words already hold it, and as a new `- ` entry, worded as generally as the others, only where no entry covers it. Where the document holds no `## Decisions to be made during delivery` section, write the heading and the list as a new section at the end of the document. Write and change no sentence of the section's line on what the idea holds and what is its mission's, and remove no entry.
 
 **The open questions, into their section.** Each unsaid thing steps 6 and 7 found is written as one open question under `## Open questions`, after the questions already standing there. Where the document holds no such section, write the heading as a new section at the end of the document. Each question takes this form:
 
@@ -191,7 +191,7 @@ Follow it with only the one piece of state the author needs from the pass:
 
 - **What is still open** — the Short Titles read above, one per line, and nothing at all when there are none.
 
-That list is the whole report. Do not re-narrate the pass: say nothing of which questions it raised and which stood before, of what it removed, or of what a question asks. Name no entry of the list of decisions left to delivery, added or changed: what the pass wrote there is read in the document and in the commit. Print no line saying that the idea has or has not converged, and no verdict of any wording: the empty list is that signal. Name no next step, no skill, no invocation, and no command, with questions still open and with none alike.
+That list is the whole report. Do not re-narrate the pass: say nothing of which questions it raised and which stood before, of what it removed, or of what a question asks. Name no entry of the list of decisions to be made during delivery, added or changed: what the pass wrote there is read in the document and in the commit. Print no line saying that the idea has or has not converged, and no verdict of any wording: the empty list is that signal. Name no next step, no skill, no invocation, and no command, with questions still open and with none alike.
 
 **No-op pass.** When the step-9 commit tool printed `Nothing committed — none of the paths changed.`, do **not** print `Idea reviewed.` Print in its place this one fixed line:
 

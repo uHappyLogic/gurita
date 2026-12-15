@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Rename The Idea Decisions Section Everywhere
-
-Rename the section `## Where the idea ends` of an idea's document to `## Decisions to be made during delivery` wherever it is written: `core/shared/idea-document.md`, `core/shared/idea-inputs.md`, the idea skills, `docs/workflow.md`, and `docs/skill-reference.md`, the running text naming "the list of decisions to be made during delivery", the outcome of `/discuss-mission-idea-open-question` reading `moved to the decisions to be made during delivery`, and the section keeping its opening sentences above the list. The goal renames the section and the extension's reader is built on the new heading, while the handed-over `ideas/vs-code-extension-idea-support/idea.md` stays untouched. Verified when the old heading and "decisions left to delivery" stand in no tracked file but that idea and this mission's directory, `uv run scripts/build_hosts.py --check` passes, and both pytest runs pass.
-
----
-
 ## Give Each Decision Entry An Identifier
 
 Have `core/shared/idea-document.md` state, and every idea skill that writes the list of decisions to be made during delivery follow, that each entry is one `- ` bullet opening with its identifier in bold type and then naming the kind of decision in general words, as in `- **Git integration** How a run commits, and under what subject`, with no entry under a heading of its own. The identifier is a phrase of a few words under the Short Title character rules of an idea's open question, unique among the standing entries and matched case-insensitively, given once when the entry is made and kept while its text is reworded or widened, the standing entry keeping its title when two are merged and a title being free again once its entry leaves; the extension lists entries by it and input on a selected entry names it. Verified by the rendered shared documents and skills stating that one form and its lifetime rules, with the drift gate and both pytest runs passing.
