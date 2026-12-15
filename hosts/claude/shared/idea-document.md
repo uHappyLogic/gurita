@@ -60,7 +60,9 @@ asks for an input only, something the author gives that nobody else holds, and n
 decision. Only what stands open is in the section.
 
 Each open question stands under a `###` heading that is its Short Title alone, with the
-question's own text beneath it.
+question's own text beneath it. The samples found for a question when it was raised stand
+beneath that text, under the same heading; they are part of the question and leave the
+section with it.
 
 **The Short Title** is a phrase of a few words that identifies the question. It is unique
 among the questions standing in `idea.md`, and a question is named by it case-insensitively,

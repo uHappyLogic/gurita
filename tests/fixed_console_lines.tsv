@@ -8,6 +8,11 @@ discuss-new-mission-idea	stop	Idea not opened — no git work tree at the worksp
 discuss-new-mission-idea	stop	Idea not opened — no suitable python3 interpreter.
 discuss-new-mission-idea	stop	Idea not opened — no text was given to open it from.
 discuss-new-mission-idea	stop	Idea not committed — the commit tool failed.
+review-mission-idea	success	Idea reviewed.
+review-mission-idea	no-op	Idea unchanged — the review found nothing to raise or list.
+review-mission-idea	stop	Idea not reviewed — the idea was handed over.
+review-mission-idea	stop	Idea review stopped — the missions record could not be read.
+review-mission-idea	stop	Idea review not committed — the commit tool failed.
 promote-mission-idea-to-delivery	success	Mission defined.
 promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
 promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
