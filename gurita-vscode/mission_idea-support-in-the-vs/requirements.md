@@ -264,5 +264,9 @@ An idea opens a wait in the `needs-you` channel in one case: a run started for i
 
 `/promote-mission-idea-to-delivery` works the mission's scope out itself on every run, from its own reading made at the handover. It reads the whole idea, the context file with what that file directs it to read, and the project's layout, and applies the placement rule that stands today in the closing step of `/discuss-new-mission-idea`: the one directory holding the core of the work, as deep as the core allows, the root only when the core is the project itself. No earlier idea skill works out a placement, and none is written into `idea.md`.
 
+### The row's first state reads as no review recorded
+
+A review pass that changed nothing is not told as a review, and nothing new is recorded for it: `/review-mission-idea` goes on committing only when its pass changed `idea.md`. Instead the words of the first state of an idea's row change to what git can vouch for: while git holds no `Idea-review:` commit naming the idea's path, the row reads along the lines of no review recorded, and its hover text says that a pass that found nothing to raise or list leaves no record. The state is still told from the missing `Idea-review:` commit alone.
+
 ## Out of Scope
 
