@@ -27,30 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Decision entry layout">
-    <question>Each entry of an idea&apos;s list of decisions to be made during delivery is to carry a unique identifier, and the VS Code extension is to extract the entries for display. How is an entry written in `idea.md`: as a `- ` bullet that opens with its identifier, or under a `###` heading that is its identifier, with the entry&apos;s text beneath, as an open question is written?</question>
-    <recommendation option="Bullet opening with identifier">An entry stays the one-line bullet the idea skills already write and merge, so the list stays short and general, and one fixed mark gives the extraction the identifier and the text as two parts; a heading per entry would make decisions look like open questions and invite the detail the list keeps out.</recommendation>
-    <alternative id="Bullet opening with identifier">
-      Each entry is one `- ` bullet that opens with its identifier, set off by one fixed mark such as bold type, and then names the kind of decision in general words, for example `- **Git integration** How a run commits, and under what subject`.
-      <advantage>It changes today&apos;s list the least: an entry stays the one-line bullet the idea skills already write and merge, ten entries still read as ten lines, and the fixed mark gives the extension the identifier and the text as two separate parts.</advantage>
-      <drawback>The boundary between identifier and text is a convention inside the line, so a hand edit or a skill that drops the mark leaves an entry that looks right and extracts wrongly. The extension also needs a second pattern beside the one for open questions, wherever those stay under `###` headings.</drawback>
-    </alternative>
-    <alternative id="Bullet that is its identifier">
-      Each entry is one `- ` bullet whose whole text is its identifier: the general words that name the kind of decision are themselves what names the entry, for example `- How git integration works`, with no further text.
-      <advantage>It is the simplest form to write and to extract: the list stays as it looks today, there is no mark to keep and no boundary to find, and the words cannot drift apart from the identifier.</advantage>
-      <drawback>Any rewording or merging of an entry changes its identifier, and an entry has no room to say what it covers. Today&apos;s entries run to a dozen words or more and hold backticks, so they would have to be shortened to serve as names. It works only if the identifier is a phrase rather than a code, which is the axis &quot;Decision identifier form&quot; owns.</drawback>
-    </alternative>
-    <alternative id="Bullet closing with identifier">
-      Each entry is one `- ` bullet that names the kind of decision in general words and ends with its identifier in one fixed mark, such as square brackets, for example `- How git integration works [D3]`.
-      <advantage>The list still reads by its general words first, as it does today, with the identifier as a small tag that stays put while the words before it are reworded or merged.</advantage>
-      <drawback>The identifier is easy to overlook or lose at the end of a long or wrapped line, and is harder to scan for when a person looks an entry up by it. It suits only a short identifier: with a phrase of several words the entry ends on a second name for itself, so it depends on the axis &quot;Decision identifier form&quot; owns.</drawback>
-    </alternative>
-    <alternative id="Heading with text beneath">
-      Each entry stands under a `###` heading that is its identifier alone, with the entry&apos;s text beneath it up to the next heading, in the layout an idea&apos;s open question has today.
-      <advantage>The identifier has a line of its own, so nothing has to be split, and the text beneath can run to several sentences or hold its own bullets. Open questions and decision entries share one layout today, so one rule in `idea-document.md` and one extraction routine could serve both.</advantage>
-      <drawback>It makes a list of brief, general entries several times longer, and a body under each heading invites the detail that `idea-inputs.md` keeps out, where an entry names only a kind of decision. Decisions also come to look like open questions, though they hold back nothing. Any general sentences in the section must stand above the first heading or they are read as part of an entry, and the shared routine holds only if open questions keep their heading form, the axis &quot;Idea open question form&quot; owns.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Decision list wording">
     <question>The idea skills and the two shared idea documents call the list under `## Where the idea ends` the list of decisions left to delivery throughout, and `/discuss-mission-idea-open-question` reports a question that moved there with the fixed outcome `moved to the decisions left to delivery`. Once the section is renamed `Decisions to be made during delivery`, do the skills&apos; text and that fixed outcome take the new words too, or is the heading alone renamed?</question>
     <applied-principle>Drop-vs-replace by ambiguity</applied-principle>
@@ -808,7 +784,6 @@
   </open-question>
   <open-question id="Section line after rename">
     <question>The section `## Where the idea ends` of an idea&apos;s document holds two things today: a few general sentences on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions left to delivery. Once the section is renamed `## Decisions to be made during delivery`, do those sentences stay in it above the list, move elsewhere in the document, or leave it, so that the section holds the list alone?</question>
-    <depends-on question="Decision entry layout" option="Bullet opening with identifier"/>
     <recommendation option="Stay above the list">The goal renames the section and gives its entries identifiers, and asks nothing else of it: the line goes on explaining, right above the entries, why they are left to the mission, every skill&apos;s rule about it holds as written, and the extraction tells the sentences from the entries by their bullets.</recommendation>
     <alternative id="Stay above the list">
       The sentences stay where they are: the renamed section opens with the same few general sentences, on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions follows beneath. `core/shared/idea-document.md` goes on stating that the section holds two things, the line and the list, and only the heading changes.

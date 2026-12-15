@@ -120,5 +120,9 @@ The form the extraction needs is kept by the idea skills themselves, with no too
 
 The identifier of an entry of the list of decisions to be made during delivery is a phrase of a few words, unique among the entries standing in the list and matched case-insensitively, under the character rules an idea's open question's Short Title keeps to. It is given once, when the entry is made, and stays as it is while the entry's text is reworded or widened. When entries are merged, the one that stands keeps its title and the other's goes. A title is free again once its entry leaves the list.
 
+### A decision entry is a bullet opening with its identifier
+
+Each entry of the list of decisions to be made during delivery is one `- ` bullet that opens with its identifier, set off by one fixed mark such as bold type, and then names the kind of decision in general words, for example `- **Git integration** How a run commits, and under what subject`. No entry stands under a heading of its own.
+
 ## Out of Scope
 
