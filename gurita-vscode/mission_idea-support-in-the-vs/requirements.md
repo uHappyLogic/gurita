@@ -204,5 +204,9 @@ The idea's post in `development-ideas` stands for as long as the idea's director
 
 Adding `development-ideas` counts as a changed layout: `LAYOUT_NUMBER` becomes 3. Every project connected under 2 rests, with the notification and the Connection row the extension already shows for an earlier layout, until its user clicks **Rebuild**, which clears the category and makes every standing channel anew, `development-ideas` among them.
 
+### Development-ideas is closed to new posts
+
+`development-ideas` is created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, so only the bridge starts a post. Send Messages in Threads stays as the category has it, so people can write beneath an idea's post. Where Discord refuses the added overwrites, the channel is made under the category's overwrites alone and stays open, as for the two closed channels today.
+
 ## Out of Scope
 
