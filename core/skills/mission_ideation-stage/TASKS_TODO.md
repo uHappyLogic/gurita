@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Skill Reference Gains The Idea Skills
-
-Give each idea skill and the promotion an entry in `docs/skill-reference.md` in pipeline order, ahead of the delivery skills, each heading spelling the invocation as the skill's Usage fence does, in the place of the `discuss-mission-goal` and `define-mission-goal` entries. Rewrite the `ask-in-mission-context` entry for `/discuss-in-mission-context`, bring the `finish-mission` entry and the page's opening paragraphs in line, and have the four idea markers and the mission catch-all's join the commit subjects the page lists. Verified by each entry's heading, stops, and commit matching its live `SKILL.md`, and the page holding user content only.
-
----
-
 ## Headless Chains Start From An Idea
 
 Change the lines of `docs/ways-of-using.md` (the notation, Setting up a project, and the chain that opens with the definition line) and of `snippets/GURITA_USAGE.md` that define a mission from a goal's text so that an idea exists first, written by the author or by the opening skill, and the promotion then runs on it. Every other line and recipe block naming a renamed or dissolved skill follows the new Usage fences, and the rule of `snippets/README.md` naming the defining skill follows. Verified by every changed line reading as the Usage fence of the skill it invokes, the lines the two documents share staying in step, and the knowledge-tree test passing.
