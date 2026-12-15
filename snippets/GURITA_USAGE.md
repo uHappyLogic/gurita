@@ -1,6 +1,8 @@
 # Gurita CLI usage snippets
 
-`<path>` is the mission's repo-relative path exactly as `/gurita:define-mission-goal --at <scope> <goal>` printed it, trailing slash included (e.g. `mission_user-guide/`, or `packages/api/mission_rate-limits/`).
+`<path>` is the mission's repo-relative path exactly as `/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>` printed it, trailing slash included (e.g. `mission_user-guide/`, or `packages/api/mission_rate-limits/`).
+
+`<idea path>` is the repo-relative path of an idea's directory, the one holding its `idea.md`, trailing slash included (e.g. `ideas/getting-started-guide/`): exactly as `/gurita:discuss-new-mission-idea <idea description>` printed it, or the directory of an idea written by hand, its `idea.md` holding the goal under `## Goal`. Every mission starts from an idea, so one of the two exists before the promotion line runs on it.
 
 `<note>` is optional: with no note, leave it out together with the `. ` written before it.
 
@@ -92,9 +94,9 @@ claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissio
 claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
-### discuss-mission-goal
+### discuss-new-mission-idea
 ```
-claude "/gurita:discuss-mission-goal <goal>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
+claude "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
 ### discuss-new-task
@@ -117,9 +119,9 @@ claude -p "/gurita:answer-open-question-with-recommendation --mission <path> <Sh
 claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --dangerously-skip-permissions --model "fable" --effort high;
 ```
 
-### define-mission-goal
+### promote-mission-idea-to-delivery
 ```
-claude -p "/gurita:define-mission-goal --at <scope> <goal>" --dangerously-skip-permissions --model "sonnet" --effort medium;
+claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --dangerously-skip-permissions --model "sonnet" --effort medium;
 ```
 
 ## Manual use
@@ -129,7 +131,7 @@ claude -p "/gurita:define-mission-goal --at <scope> <goal>" --dangerously-skip-p
 /gurita:answer-open-question-with-alternative --mission <path>
 /gurita:discuss-open-question --mission <path>
 /gurita:discuss-new-task --mission <path>
-/gurita:ask-in-mission-context --mission <path>
+/gurita:discuss-in-mission-context --mission <path>
 /gurita:complete-task --mission <path>
 ```
 
