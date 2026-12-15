@@ -775,6 +775,41 @@
   </open-question>
   <open-question id="Idea window content">
     <question>In the VS Code extension an idea&apos;s window lists the idea&apos;s open questions and, in a sub tab beside them, its decisions to be made during delivery, and it can open `idea.md` in a native editor. Beyond those, does the window show the rest of the document on its page, the goal and the free-prose sections, or only the idea&apos;s title, path, and status, the document itself read in the editor?</question>
+    <alternative id="Title, path, and status only">
+      Above the two sub tabs the window shows the idea&apos;s title, its path, and its status, and nothing else of the document. The goal and the free-prose sections are read in `idea.md`, opened in the native editor from the window.
+      <advantage>The page holds only what is acted on there, so the questions and the decision entries stand at the top, and the whole document is read in one place, always complete and never a partial drawing of it. The extension extracts nothing from `idea.md` beyond the title, the status, and the two lists.</advantage>
+      <drawback>The window alone never says what the idea is about beyond its title. Judging a question or a decision entry against the goal means opening a second editor tab, where a mission&apos;s window has the goal one click away.</drawback>
+    </alternative>
+    <alternative id="Goal behind a control">
+      Beside the title, path, and status the window carries one **Show goal** control, as a mission&apos;s window does. It shows the whole `## Goal` section beneath them and turns into **Hide goal**, and the goal is hidden whenever the page loads. The free-prose sections are not on the page and are read in the native editor.
+      <advantage>The one section that says what the idea is for is a click away without leaving the window or pushing the questions down. The mission page&apos;s control, goal reading, and text renderer already do exactly this, and `## Goal` is a fixed heading, so it is found reliably.</advantage>
+      <drawback>The page shows part of the document as if it were the summary of it, while most of what an idea holds stands in its free prose, so a question that turns on that prose still sends the user to the editor.</drawback>
+    </alternative>
+    <alternative id="Goal always shown">
+      Beneath the title, path, and status the window draws the whole `## Goal` section at once, with no control to hide it. The free-prose sections are not on the page and are read in the native editor.
+      <advantage>Whoever opens the window sees at once what the idea is for, with no click, which suits a project with several ideas that the user returns to after a while.</advantage>
+      <drawback>A goal is one section of prose with no length limit, and this mission&apos;s own idea has one of about 1,500 characters, so it pushes the questions and decisions down on every visit, also once the user knows it by heart.</drawback>
+    </alternative>
+    <alternative id="Every section behind a control">
+      Beneath the title, path, and status the window lists the goal and each free-prose section by its heading, in the document&apos;s order, each closed when the page loads and opened in place by a click. The open questions and the decisions stay in their sub tabs and are not repeated there.
+      <advantage>The whole idea can be read beside the question it bears on, one section at a time, while the closed headings take few lines and double as an outline of what the document covers.</advantage>
+      <drawback>The free sections carry any headings the author chooses and any Markdown, while the extension&apos;s text renderer draws only paragraphs, `- ` lists, and code, so emphasis, links, sub-headings, and numbered lists show as plain text unless the renderer is extended. An idea with many sections also puts a long list of headings above the questions.</drawback>
+    </alternative>
+    <alternative id="Goal shown, sections behind controls">
+      Beneath the title, path, and status the window draws the whole goal at once, and under it lists each free-prose section by its heading, closed when the page loads and opened in place by a click. The open questions and the decisions stay in their sub tabs.
+      <advantage>What the idea is for is read with no click, and everything else the document says is one click away, so the window needs the editor only for editing.</advantage>
+      <drawback>It takes the most room above the questions of the forms that keep the prose closed, the goal&apos;s full length plus a row per section, and it meets the same limit of the text renderer on the author&apos;s free Markdown.</drawback>
+    </alternative>
+    <alternative id="Document in a sub tab of its own">
+      The window shows the title, path, and status above its sub tabs, and a third sub tab beside the open questions and the decisions holds the goal and the free-prose sections, drawn whole in the document&apos;s order.
+      <advantage>The whole idea is readable in the window as one continuous text, and it takes no room from the questions and decisions, which keep their place at the top of their own tabs.</advantage>
+      <drawback>The prose and a question are never on screen together, so checking one against the other is a switch of tab, hardly less than opening the editor beside the window. It also makes the window a second reader of the document, drawn by a text renderer that shows emphasis, links, sub-headings, and numbered lists as plain text unless it is extended.</drawback>
+    </alternative>
+    <alternative id="Document open beneath the panes">
+      The window shows the title, path, and status, then the two sub tabs, and beneath them draws the goal and every free-prose section in full, in the document&apos;s order, with no control to hide them.
+      <advantage>Everything the idea holds is on one page, reached by scrolling alone, and the questions and decisions still come first.</advantage>
+      <drawback>The page is as long as the document, several thousand characters for the one idea the project has now, and the goal, the first thing a returning user looks for, stands below all the cards and entries. The author&apos;s free Markdown is drawn only as far as the text renderer reaches, with emphasis, links, sub-headings, and numbered lists as plain text unless it is extended.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea window actions">
     <question>Three idea skills work on an existing idea beside the promotion: `/review-mission-idea`, which alone raises its open questions, `/discuss-mission-idea-open-question`, and the catch-all `/discuss-in-mission-idea-context`, and no shipped recipe of the VS Code extension invokes any of them today. Which idea-wide actions does an idea&apos;s window offer, apart from those on a single open question or decision: a review pass, a free question or statement to the catch-all, and the promotion to a mission, or only some of these?</question>
