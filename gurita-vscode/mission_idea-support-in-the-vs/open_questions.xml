@@ -33,6 +33,41 @@
   </open-question>
   <open-question id="Direct update report">
     <question>`/discuss-in-mission-idea-context` ends a run that carried out an approved plan on the fixed line `Idea changed.` alone, the plan having shown the user what would change. A direct update of the idea&apos;s document is made with no plan shown. Does its report say what was written, and in which form, or is it that same fixed line alone?</question>
+    <alternative id="Same fixed line alone">
+      A direct update ends on `Idea changed.` alone, exactly as a planned change does. Nothing in the run&apos;s messages says what was written: the author reads it in `idea.md` or in the body of the `Idea-change:` commit.
+      <advantage>One report for every change the skill makes, with no new line or form to define: the body of the `Idea-change:` commit already states what changed and why, so nothing is lost that git does not hold.</advantage>
+      <drawback>The author approved no plan and sees no sign of how the fact was understood or where it went, so a misreading stays in the idea until someone opens the document or the log.</drawback>
+    </alternative>
+    <alternative id="Own fixed line alone">
+      A direct update ends on a fixed line of its own, for instance `Idea updated.`, alone in the closing message, while `Idea changed.` stays the line of an approved plan. The line says that the document was written to without a plan, and nothing says what was written.
+      <advantage>The author, and any tool reading the line, can tell an unapproved write from an approved one and knows when the document is worth checking, while the report stays a single fixed line.</advantage>
+      <drawback>It adds a second success line, with its own row in `tests/fixed_console_lines.tsv`, for one skill and one kind of commit, and still leaves the author to open the document to learn what was recorded.</drawback>
+    </alternative>
+    <alternative id="Fixed line with a plain sentence">
+      The closing message opens on `Idea changed.` and beneath it says, in a sentence or two of free wording, what the idea now states and which earlier statement gave way, if any. An open question the update changed is named in the same sentences. No form is fixed for them, and they do not mention the commit.
+      <advantage>It shows the author, attended or headless, how the fact was understood at the moment a misreading is cheapest to correct, at the cost of one short line to read.</advantage>
+      <drawback>Free wording varies from run to run and can grow into a retelling of the run, and it repeats what the commit&apos;s body holds, so the rule in `core/skills/README.md` that reports are terse and carry only what git does not hold needs an exception.</drawback>
+    </alternative>
+    <alternative id="Fixed line with fixed-form lines">
+      The closing message opens on `Idea changed.` and beneath it prints one line per change in a fixed form, modelled on the report of `/discuss-mission-idea-open-question`: the section&apos;s heading, or an open question&apos;s Short Title, then what became of it and what now stands there, as in `&lt;heading or Short Title&gt; — &lt;outcome&gt;: &lt;what it now says&gt;`. Those lines are the whole report.
+      <advantage>It covers every place the update touched, in a form predictable to read and bounded in length, and it matches the report of the one idea skill that already records input with no approval.</advantage>
+      <drawback>It is the heaviest report to specify: a set of outcomes and a line form for free-prose sections, the goal, and list entries, which the sibling skill&apos;s report deliberately leaves out, all for an update that is usually a single statement.</drawback>
+    </alternative>
+    <alternative id="Fixed line with the written text">
+      The closing message opens on `Idea changed.` and beneath it quotes, word for word, each passage the update wrote or reworded as it now stands in `idea.md`, under the heading that holds it.
+      <advantage>The author checks the actual wording, not a summary of it, without opening the document, which is the closest stand-in for the approval that was not asked.</advantage>
+      <drawback>The report grows with the update, most of all where the `## Goal` section&apos;s one long paragraph is touched, and it duplicates a document that stands one click or command away. The idea skills&apos; existing reports quote nothing from the document.</drawback>
+    </alternative>
+    <alternative id="Fixed line with changed questions only">
+      The closing message is `Idea changed.` alone where the update only wrote the fact. Where it also changed open questions, one line for each stands beneath, in the form `/discuss-mission-idea-open-question` prints: `&lt;Short Title&gt; — &lt;outcome&gt;: &lt;why&gt;`. The written statement itself is never reported.
+      <advantage>It reports only what the author did not state and would not expect, a question answered, modified, or removed as a side effect, which the project&apos;s report rule already admits for that sibling skill, and stays a single line otherwise.</advantage>
+      <drawback>A misread fact or one written in the wrong place goes unreported. It has a purpose only if a direct update can change open questions at all, which the question on a direct update&apos;s check of them settles.</drawback>
+    </alternative>
+    <alternative id="Said in the conversation, line alone">
+      What was written is said in the skill&apos;s reply to the author, in the conversation, as a sentence telling how the fact was understood and where it stands in the document. The closing report stays the fixed line `Idea changed.` alone, in a message of its own.
+      <advantage>An attended author learns what was recorded while still talking and can correct it in the next reply, and the skill&apos;s one fixed report keeps its rule of standing alone with no exception.</advantage>
+      <drawback>A headless run&apos;s print may carry only its final message, so there the author sees the bare line and nothing of what was written. Its worth therefore depends on whether such input is run headless or interactively.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Commit failure report">
     <question>Every change `/discuss-in-mission-idea-context` makes is to be committed automatically, without asking about the commit or mentioning it. Today a failed commit stops the run on `Idea change not committed — the commit tool failed.`, with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.` Do those two lines stay as the report of a commit that did not land, or does not mentioning the commit reach them too?</question>
