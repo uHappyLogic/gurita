@@ -200,5 +200,9 @@ The bridge's message in an idea's post mirrors a mission's: a status text giving
 
 The idea's post in `development-ideas` stands for as long as the idea's directory does, and at the handover the bridge edits its own first message in place, once, to say that the idea was handed over and to name the mission by the path the handover mark in `idea.md` holds. Nothing people wrote is touched, and an idea already handed over when the project is connected or its layout rebuilt gets its post in this marked form.
 
+### Adding development-ideas raises the layout number
+
+Adding `development-ideas` counts as a changed layout: `LAYOUT_NUMBER` becomes 3. Every project connected under 2 rests, with the notification and the Connection row the extension already shows for an earlier layout, until its user clicks **Rebuild**, which clears the category and makes every standing channel anew, `development-ideas` among them.
+
 ## Out of Scope
 
