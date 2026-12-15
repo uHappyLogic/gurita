@@ -115,8 +115,9 @@ settles, with no mission live, while the live missions cannot be read, and above
 - A click on the row runs that variant: **New mission** asks for the idea, what you want done, in
   the input panel, and **Define mission** for the path of an idea's directory, its trailing slash
   included, such as `ideas/getting-started-guide/`, in VS Code's own input box, as a mission
-  page's buttons ask for theirs, and for no scope. The run then starts at the project root and
-  belongs to no mission. **Cancel** or closing the panel's tab, like Escape in a box, starts
+  page's buttons ask for theirs, and for no scope. The run then starts at the project root. A
+  **New mission** run belongs to no mission and no idea; a **Define mission** run is held under the
+  idea's path (see An idea's runs). **Cancel** or closing the panel's tab, like Escape in a box, starts
   nothing.
 - Both rows open the window of the mission their run defines by itself, as a click on its new row
   would open it. Each run notes the live missions when it starts, and the window opens on the first
@@ -598,9 +599,10 @@ Auto-assign step and its task run, is not drawn ended between them: the run that
 mission over before the one it follows is released, so the page shows the action running from the
 click until the task run's own end file stands. A run whose terminal is closed before its file
 stands, such as one you kill mid-run, ends at that close, as does a run whose file's directory
-could not be made, which is started without the option; its report then calls it stopped. A run that belongs to no live mission,
-**New mission**, **Define mission**, and **Bootstrap the workflow** among them, is handed no end file and
-ends when its terminal closes. On a project connected to Discord as the run starts (see Discord
+could not be made, which is started without the option; its report then calls it stopped. A run
+started on an existing idea ends the same way (see An idea's runs). A run that belongs to neither,
+**New mission**'s and **Bootstrap the workflow**'s, is handed no end file and ends when its terminal
+closes. On a project connected to Discord as the run starts (see Discord
 under The Settings window) a run of a mission is also handed a progress file beside its end file,
 which Discord alone reads (see The progress file under The runner); the page draws the run's end exactly as above.
 
@@ -618,8 +620,9 @@ every recipe chain, the task run, **Auto-assign**, and the question card's typed
 with an alternative. **Derive and complete tasks** notifies once, under its own name, at its task
 run's end, or at the step that stopped when its chain or its Auto-assign step ends the action. A
 run made of one interactive line alone, the card's discussion, **New task**, and
-**Ask in mission context**, notifies nothing, nor do **New mission**, **Define mission**, and any
-run belonging to no live mission, such as a finished mission's **Capture principles**. The
+**Ask in mission context**, notifies nothing, nor do **New mission** and any run belonging to no
+live mission, such as a finished mission's **Capture principles**; an idea's runs are told of under
+An idea's runs. The
 terminal's later close adds no second notification, and a run whose terminal is closed before its
 end file stands, such as one you kill mid-run, gets none. A finished run whose terminal closed by
 itself the moment its end file stood, before the extension looked for the file, is notified at
@@ -750,6 +753,36 @@ removed, with its whole directory too, is re-read and the tree redrawn after the
 for a mission's documents. The `Idea-review:` commits are read afresh then and, as the watch of git
 state asks for a full re-read, on every commit. An `idea.md` is read as it stands on disk: whether it
 holds a change not yet committed is neither read nor shown.
+
+### An idea's runs
+
+Every run started on an idea that already exists, the promotion to a mission included, is held under
+the idea's path as a mission's run is held under the mission's. Today one control starts such a run,
+the **Define mission** row, on the path you type. A run that opens a new idea, **New mission**'s, has
+no idea to belong to when it starts, so it belongs to nothing.
+
+- **One run at a time.** While a run of the idea goes, a second start on it starts nothing and sends
+  nothing to Claude Desktop: a notification says `A run is already going for this idea.` and the going
+  run's terminal comes forward. Another idea's runs, and any mission's, go beside it.
+- **When it ends.** The run is handed an end file (see The end file under The runner), and the idea is
+  released the moment that file stands, finished or stopped, its terminal still open or not. A
+  terminal closed before the file stands ends the run too, as stopped. Start another run of the idea
+  while the ended run's terminal still waits for a keypress and the extension closes that terminal
+  first.
+- **The run-end notification.** A run holding a headless line, such as a review pass or the promotion,
+  notifies its end as a mission's run does, naming the idea by its title, while the idea's window is
+  not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
+  window. A run of one interactive line alone notifies nothing. The extension has no idea window yet,
+  so until it has one no idea's run is notified.
+- **The last run's report.** It says only how the run ended: finished, or stopped, with the recipe line
+  it stopped on and that line's skill. What the run changed is not read. It is kept in memory until
+  the idea's next run starts or the editor restarts.
+- **When an idea waits on you.** In one state alone: a run of it stopped, none is going, and the
+  stopped run's terminal is still open. Closing that terminal, or starting another run of the idea,
+  ends the wait. Open questions standing in the idea are no wait, however many there are.
+
+On a project connected to Discord an idea's run is handed neither a progress file nor Remote Control,
+and nothing of it is sent there.
 
 ### The remaining tasks' assignments
 
@@ -3325,10 +3358,10 @@ once more when its terminal closes (see Auto-assign above).
 
 Each of the runner's three commands, `chain`, `loop`, and `assign`, takes the option
 `--end-file FILE`, through which the extension can learn how a run ended without waiting for its
-terminal to close; the extension hands it to every run it starts for a mission, shows the run
-ended the moment the file stands (see When a run ends above), and reads the file's fields into the
-status area's report (see The last run's report above). A run it starts for no mission, from
-**New mission**, **Define mission**, or **Bootstrap the workflow**, is handed none and ends for the
+terminal to close; the extension hands it to every run it starts for a mission or on an existing
+idea, shows the run ended the moment the file stands (see When a run ends and An idea's runs above),
+and reads the file's fields into the run's report (see The last run's report above). A run it starts
+for neither, from **New mission** or **Bootstrap the workflow**, is handed none and ends for the
 extension when its terminal closes. On every end of the run, finished or stopped, the runner writes FILE once its
 work is over, before it prints its report and so before any `Press any key to close this
 terminal.`, with or without `--close-when-finished`, and after the finished file or the result file
@@ -3367,7 +3400,7 @@ hands it, as `progress` in the end file's own directory and directly after `--en
 run it starts for a mission, a chain, a task run, and an Auto-assign run alike, only while the
 project is connected as the run starts, so a chain's lines and its end, those of **Derive and
 complete tasks** included, and the task run's tasks handed to you, reach the mission's post and the `needs-you` inbox (see Discord under The Settings window), and to no run
-of a project not connected and no run of no mission. Neither the mission page nor the status area reads what it adds. With or without it the
+of a project not connected and no run of no mission, an idea's included. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 
 With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as

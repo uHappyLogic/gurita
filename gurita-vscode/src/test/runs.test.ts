@@ -100,6 +100,8 @@ const editor: { focused: boolean; choose: string | undefined; titles: Record<str
   active: new Set(),
   opened: [],
 };
+/** The same, through the `ideaNotice` listener, for the ideas: their titles by path, those whose window is active, and those whose window was opened. */
+const ideaEditor: { titles: Record<string, string>; active: Set<string>; opened: string[] } = { titles: {}, active: new Set(), opened: [] };
 const errors: string[] = [];
 
 /** Every call the stubbed opener received, and the error and standard error its next call fails with, or none. */
@@ -242,6 +244,11 @@ runs.registerRuns(context, {
     active: (mission) => editor.active.has(mission),
     open: (mission) => void editor.opened.push(mission),
   },
+  ideaNotice: {
+    title: (idea) => ideaEditor.titles[idea],
+    active: (idea) => ideaEditor.active.has(idea),
+    open: (idea) => void ideaEditor.opened.push(idea),
+  },
 });
 
 function close(terminal: StubTerminal): void {
@@ -365,7 +372,7 @@ test('a click that reaches the extension while its mission runs is refused, as t
 
 test('a mission-starting run holds no mission and is still posted', () => {
   events.length = 0;
-  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
+  runs.startChain(context, '/project', undefined, 'open', ['echo open'], { 'idea description': 'Talk one through.' });
   const starting = created[created.length - 1];
   assert.deepStrictEqual(events, ['started ']);
   assert.deepStrictEqual(runs.runningMissions(), []);
@@ -721,9 +728,9 @@ test('the runner is told to close a finished run by itself while the auto-close 
 test('with the auto-close setting off the runner is started without the option, so every run waits for a keypress', () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   try {
-    runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
+    runs.startChain(context, '/project', undefined, 'open', ['echo open'], { 'idea description': 'Talk one through.' });
     const chain = created[created.length - 1];
-    assert.deepStrictEqual(chain.args, ['/extension/runner.py', 'chain', '--', 'echo define']);
+    assert.deepStrictEqual(chain.args, ['/extension/runner.py', 'chain', '--', 'echo open']);
     close(chain);
   } finally {
     delete settings[runs.AUTO_CLOSE_SETTING];
@@ -770,7 +777,7 @@ test('every run of a mission is handed an end file directly after its command, a
   const assign = runs.startAssignRun(context, '/project', 'mission_eta/', 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined);
   assert.ok((assign as unknown as StubTerminal).endFile !== undefined, 'an assigning run is handed one');
   close(assign as unknown as StubTerminal);
-  runs.startChain(context, '/project', undefined, 'define', ['echo define'], { 'idea path': 'ideas/alpha/' });
+  runs.startChain(context, '/project', undefined, 'open', ['echo open'], { 'idea description': 'Talk one through.' });
   const starting = created[created.length - 1];
   assert.strictEqual(starting.endFile, undefined, 'a run of no mission is handed none');
   close(starting);
@@ -1203,8 +1210,8 @@ test('a task run and an Auto-assign run notify their end, while a run of one int
     await until(() => runs.runningMissions().length === 0, "a finished mission's run ends at its signal");
     close(finished);
 
-    // A run of no mission, as New mission and Define mission: handed no end file, it ends at its close.
-    runs.startChain(context, '/project', undefined, 'Define mission', [HEADLESS_LINE], { 'idea path': 'ideas/alpha/' });
+    // A run of no mission and no idea, as New mission: handed no end file, it ends at its close.
+    runs.startChain(context, '/project', undefined, 'New mission', [HEADLESS_LINE], { 'idea description': 'Talk one through.' });
     close(created[created.length - 1]);
     await pollsPass();
     assert.deepStrictEqual(notifications, [], 'none of them notifies anything');
@@ -2292,5 +2299,179 @@ test("the remote session's id of a task reopened on Claude Code is told once, fr
     useEditor({});
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+/** The lines of the shipped recipe `name`, which holds one variant. */
+function shippedLines(name: string): string[] {
+  const lines = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES).find((recipe) => recipe.name === name)?.variants[0].lines;
+  assert.ok(lines !== undefined && lines.length > 0, `the shipped ${name} has its line`);
+  return lines;
+}
+
+/** Sets what the stub's editor stands for for the ideas' end notifications, clearing every notification seen. */
+function useIdeaEditor(titles: Record<string, string>, active: string[] = [], focused = true): void {
+  useEditor({}, [], focused);
+  ideaEditor.titles = titles;
+  ideaEditor.active = new Set(active);
+  ideaEditor.opened.length = 0;
+}
+
+test("a run started on an existing idea, the promotion included, is held under the idea's path and handed an end file, and a second start while it goes, a send to Claude Desktop included, starts nothing and brings its terminal forward", async () => {
+  useIdeaEditor({});
+  events.length = 0;
+  const idea = { idea: 'ideas/alpha/' };
+  assert.strictEqual(await runs.startAction(context, '/project', idea, 'promote-mission-idea-to-delivery', shippedLines('promote-mission-idea-to-delivery'), { 'idea path': 'ideas/alpha/' }, undefined, 'default'), true);
+  const run = created[created.length - 1];
+  assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery (ideas/alpha/)');
+  assert.ok(run.endFile !== undefined, 'it is handed an end file');
+  assert.strictEqual(run.env?.GURITA_IDEA_PATH, 'ideas/alpha/');
+  assert.deepStrictEqual(runs.runningIdeas(), ['ideas/alpha/']);
+  assert.deepStrictEqual(runs.runningMissions(), [], "it is no mission's run");
+  assert.deepStrictEqual(runs.runNotes(), [], 'and is posted to no mission page');
+  assert.deepStrictEqual(events, ['started '], 'its start is told');
+  const note = runs.ideaRunNote('ideas/alpha/');
+  assert.deepStrictEqual([note?.recipe, note?.variant, typeof note?.started], ['promote-mission-idea-to-delivery', 'default', 'number']);
+
+  const count = created.length;
+  const sent = opened.length;
+  const shown = run.shown;
+  for (const lines of [shippedLines('review-mission-idea'), ['claude-desktop "/gurita:review-mission-idea --idea <idea path>"; # interactive']]) {
+    assert.strictEqual(await runs.startAction(context, '/project', idea, 'review-mission-idea', lines, { 'idea path': 'ideas/alpha/' }), false);
+  }
+  assert.strictEqual(created.length, count, 'a second start starts nothing');
+  assert.strictEqual(opened.length, sent, 'and sends nothing');
+  assert.deepStrictEqual(notifications, [runs.IDEA_ALREADY_RUNNING, runs.IDEA_ALREADY_RUNNING]);
+  assert.strictEqual(run.shown, shown + 2, "each brings the going run's terminal forward");
+  assert.strictEqual(runs.bringRunTerminal(idea), true);
+  assert.strictEqual(runs.bringRunTerminal('ideas/alpha/'), false, 'no mission at that path has a run');
+
+  // Another idea, and a mission, are held apart.
+  assert.strictEqual(await runs.startAction(context, '/project', { idea: 'ideas/beta/' }, 'review-mission-idea', shippedLines('review-mission-idea'), { 'idea path': 'ideas/beta/' }), true);
+  const other = created[created.length - 1];
+  runs.startChain(context, '/project', 'ideas/mission_gamma/', 'review', ['echo review'], { path: 'ideas/mission_gamma/' });
+  const mission = created[created.length - 1];
+  assert.deepStrictEqual(runs.runningIdeas(), ['ideas/alpha/', 'ideas/beta/']);
+  assert.deepStrictEqual(runs.runningMissions(), ['ideas/mission_gamma/']);
+  for (const terminal of [run, other, mission]) {
+    close(terminal);
+  }
+  assert.deepStrictEqual(runs.runningIdeas(), []);
+
+  // A run that opens a new idea belongs to nothing.
+  assert.strictEqual(await runs.startAction(context, '/project', undefined, 'discuss-new-mission-idea', shippedLines('discuss-new-mission-idea'), { 'idea description': 'Talk one through.' }), true);
+  const opening = created[created.length - 1];
+  assert.strictEqual(opening.name, 'Gurita: discuss-new-mission-idea');
+  assert.strictEqual(opening.endFile, undefined, 'it is handed no end file');
+  assert.deepStrictEqual(runs.runningIdeas(), [], 'and is held for no idea');
+  close(opening);
+});
+
+test("an idea is released the moment its run's end file stands, its terminal still open, and waits on the user only while a run of it stopped, none is going, and that run's terminal is open", async () => {
+  useIdeaEditor({});
+  const idea = { idea: 'ideas/alpha/' };
+  const start = (): StubTerminal => {
+    assert.strictEqual(runs.startChain(context, '/project', idea, 'review-mission-idea', shippedLines('review-mission-idea'), { 'idea path': 'ideas/alpha/' }), true);
+    return created[created.length - 1];
+  };
+  const released = (): Promise<void> => until(() => runs.runningIdeas().length === 0, 'the idea is released at the end file');
+
+  const stopped = start();
+  assert.deepStrictEqual(runs.stoppedIdeas(), [], 'a run going is no wait');
+  events.length = 0;
+  signal(stopped, 'stopped');
+  await released();
+  assert.deepStrictEqual(events, ['ended '], 'the end is told at the end file');
+  assert.strictEqual(stopped.disposed, 0, 'the terminal is left open');
+  assert.strictEqual(runs.ideaRunNote('ideas/alpha/'), undefined);
+  assert.deepStrictEqual(runs.stoppedIdeas(), ['ideas/alpha/'], 'a stopped run whose terminal is open waits');
+  assert.deepStrictEqual([runs.stoppedMissions(), runs.waitingMissions()], [[], []], 'no mission does');
+
+  const finished = start();
+  assert.strictEqual(stopped.disposed, 1, 'a new run closes the waiting terminal first');
+  assert.deepStrictEqual(runs.stoppedIdeas(), [], 'and ends the wait');
+  signal(finished);
+  await released();
+  assert.deepStrictEqual(runs.stoppedIdeas(), [], 'a finished run whose terminal is open is no wait');
+  close(finished);
+
+  const left = start();
+  signal(left, 'stopped');
+  await released();
+  assert.deepStrictEqual(runs.stoppedIdeas(), ['ideas/alpha/']);
+  close(left);
+  assert.deepStrictEqual(runs.stoppedIdeas(), [], "the terminal's close ends the wait");
+
+  const killed = start();
+  close(killed);
+  assert.deepStrictEqual(runs.ideaLastRun('ideas/alpha/'), { outcome: 'stopped' }, 'a run closed before its end file stood is reported stopped');
+  assert.deepStrictEqual(runs.stoppedIdeas(), [], 'and waits on no one');
+});
+
+test("an idea's last run is reported by how it ended alone, with a stopped chain's recipe line and skill, no commit read, until its next run starts, and it is handed no progress file on a connected project", async () => {
+  useIdeaEditor({});
+  useHistory('1111111111111111111111111111111111111111', [{ title: 'Naming', answer: 'csv' }]);
+  reporting.connected = true;
+  reporting.told.length = 0;
+  try {
+    const idea = { idea: 'ideas/alpha/' };
+    runs.startChain(context, '/project', idea, 'review-mission-idea', shippedLines('review-mission-idea'), { 'idea path': 'ideas/alpha/' });
+    const stopped = created[created.length - 1];
+    assert.strictEqual(runs.ideaLastRun('ideas/alpha/'), undefined, "a run's start clears the report before it");
+    assert.deepStrictEqual([stopped.progressFile, stopped.remoteControl], [undefined, undefined]);
+    signalEnd(stopped, { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
+    await until(() => runs.runningIdeas().length === 0, 'the run ends');
+    assert.deepStrictEqual(runs.ideaLastRun('ideas/alpha/'), { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
+    close(stopped);
+    assert.ok(runs.ideaLastRun('ideas/alpha/') !== undefined, "the report outlives the terminal's close");
+    runs.startChain(context, '/project', idea, 'review-mission-idea', shippedLines('review-mission-idea'), { 'idea path': 'ideas/alpha/' });
+    const finished = created[created.length - 1];
+    signalEnd(finished, { outcome: 'finished' });
+    await until(() => runs.runningIdeas().length === 0, 'the next run ends');
+    assert.deepStrictEqual(runs.ideaLastRun('ideas/alpha/'), { outcome: 'finished' });
+    close(finished);
+    assert.deepStrictEqual([history.heads, history.reads], [[], []], 'git is read for neither');
+    assert.deepStrictEqual(reporting.told, [], 'and neither is reported');
+    assert.deepStrictEqual(runs.lastRunReports().filter((report) => report.mission.startsWith('ideas/alpha/')), [], "nor noted among the missions' last runs");
+  } finally {
+    reporting.connected = false;
+    useHistory(undefined, undefined);
+  }
+});
+
+test("an idea's run holding a headless line notifies its end while the idea's window is not in view, Open idea opening that window, and a run of one interactive line alone notifies nothing", async () => {
+  const run = async (name: string, document: { outcome: string; line?: number; total?: number; skill?: string }): Promise<void> => {
+    runs.startChain(context, '/project', { idea: 'ideas/alpha/' }, name, shippedLines(name), { 'idea path': 'ideas/alpha/' });
+    const terminal = created[created.length - 1];
+    signalEnd(terminal, document);
+    await until(() => runs.runningIdeas().length === 0, `the ${name} run ends`);
+    await pollsPass();
+    close(terminal);
+  };
+  try {
+    const titles = { 'ideas/alpha/': 'Alpha idea' };
+    useIdeaEditor(titles, ['ideas/beta/']);
+    editor.choose = runs.OPEN_IDEA_ACTION;
+    await run('review-mission-idea', { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
+    assert.deepStrictEqual(notifications, ['Alpha idea: review-mission-idea stopped at line 1 of 1 (review-mission-idea).'], 'told once');
+    assert.deepStrictEqual(notificationItems, [[runs.OPEN_IDEA_ACTION]]);
+    assert.deepStrictEqual(ideaEditor.opened, ['ideas/alpha/'], "the button opens the idea's window");
+    assert.deepStrictEqual(editor.opened, [], "and no mission's");
+
+    useIdeaEditor(titles, ['ideas/alpha/']);
+    await run('promote-mission-idea-to-delivery', { outcome: 'finished' });
+    assert.deepStrictEqual(notifications, [], "nothing is told while the idea's window is in view");
+
+    useIdeaEditor(titles, ['ideas/alpha/'], false);
+    await run('promote-mission-idea-to-delivery', { outcome: 'finished' });
+    assert.deepStrictEqual(notifications, ['Alpha idea: promote-mission-idea-to-delivery finished.'], 'VS Code not focused, it is');
+
+    useIdeaEditor(titles);
+    for (const name of ['discuss-mission-idea-open-question', 'discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision']) {
+      await run(name, { outcome: 'finished' });
+    }
+    assert.deepStrictEqual(notifications, [], 'a run of one interactive line alone tells nothing');
+  } finally {
+    useIdeaEditor({});
   }
 });

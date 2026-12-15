@@ -2894,7 +2894,9 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
 /**
  * Runs the side-bar view's mission-starting row `button` on the variant it last drew: for New mission
  * the idea, typed into the input panel, for Define mission the path of an idea, typed into an
- * input box, and for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
+ * input box, and for the bootstrap offer row nothing typed. A Define mission run is held under the
+ * idea's path, so a second one started on it while it goes starts nothing, and the other two belong
+ * to nothing. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed or a box dismissed with
  * Escape starts nothing. A New mission or Define mission run started in a terminal while a
  * successful live read stands notes the missions that read lists, and every full re-read the session
@@ -2921,7 +2923,9 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
   const root = await startingRoot();
   const defining: DefiningRun | undefined =
     button !== 'bootstrap' && current !== undefined ? { found: new Set(current.live.map((mission) => mission.path)), closing: false } : undefined;
-  const started = await startAction(context, root, undefined, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
+  // The promotion is started on the idea at the typed path; the other two belong to nothing.
+  const subject = button === 'defineMission' ? { idea: typed['idea path'] } : undefined;
+  const started = await startAction(context, root, subject, offer.recipe, variant.lines, typed, defining === undefined ? undefined : () => closeDefiningRun(defining));
   if (defining !== undefined && started) {
     definingRuns.add(defining);
   }

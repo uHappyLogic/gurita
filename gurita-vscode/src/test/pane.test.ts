@@ -477,8 +477,8 @@ function closeWindow(mission: string): void {
   dispose();
 }
 
-/** The terminal names of the runs the two mission-starting rows start, New mission's and Define mission's. */
-const STARTING_TERMINALS = new Set(['Gurita: discuss-new-mission-idea', 'Gurita: promote-mission-idea-to-delivery']);
+/** The terminal names of the runs the two mission-starting rows start, New mission's and Define mission's on the idea the tests type. */
+const STARTING_TERMINALS = new Set(['Gurita: discuss-new-mission-idea', 'Gurita: promote-mission-idea-to-delivery (ideas/alpha/)']);
 
 /**
  * Closes, as the editor does, the terminal of every New mission and Define mission run started so

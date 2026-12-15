@@ -754,7 +754,7 @@ test("the two mission-starting rows are described by the remembered variant's mo
   assert.notStrictEqual(item('Alpha mission').contextValue, missionTree.STARTING_ROW_CONTEXT, 'a mission row offers no variant action');
 });
 
-test("a click on Define mission asks for an idea's path alone, no scope, and runs the variant its row shows, for no mission", async () => {
+test("a click on Define mission asks for an idea's path alone, no scope, and runs the variant its row shows, held under the idea's path", async () => {
   item('Define mission');
   const before = terminals.length;
   const panelsBefore = webviewPanels.length;
@@ -766,11 +766,15 @@ test("a click on Define mission asks for an idea's path alone, no scope, and run
   assert.strictEqual(webviewPanels.length, panelsBefore, 'it is asked for in an input box, no input panel opened');
   assert.strictEqual(terminals.length, before + 1, 'one run starts');
   const run = terminals[terminals.length - 1];
-  assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery', 'the run belongs to no mission');
+  assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery (ideas/alpha/)', 'the run is held under the idea it is started on');
+  assert.ok(run.options.shellArgs?.includes('--end-file'), 'and handed an end file');
   assert.strictEqual(run.options.cwd, root, 'the run starts at the project root');
   assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('claude -p "/gurita:promote-mission-idea-to-delivery') && arg.includes('"sonnet"')), String(run.options.shellArgs));
   assert.strictEqual(run.options.env?.GURITA_IDEA_PATH, 'ideas/alpha/');
   assert.strictEqual(run.options.env?.GURITA_SCOPE, undefined, 'no scope is passed');
+  inputAnswers.push('ideas/alpha/');
+  await commands.get('gurita.defineMission')?.();
+  assert.strictEqual(terminals.length, before + 1, 'a second promotion of the idea while the first goes starts nothing');
   closeTerminal?.(run);
 
   const again = terminals.length;

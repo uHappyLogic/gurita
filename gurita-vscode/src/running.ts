@@ -1,20 +1,22 @@
 // The note of the runs the extension holds: the terminal of each mission's running runner, keyed
 // by the mission's path, with beside it the workflow step the recipe the run was started as
-// declares by its `Stage:` line, when it declares one, and the terminals of the runs a
-// mission-starting row started, which belong to no mission. A mission's run is held from its start
+// declares by its `Stage:` line, when it declares one, and the terminals of the runs that
+// belong to no mission, as one that opens a new idea. A mission's run is held from its start
 // until its end: the end signal the runner writes, at which the mission is released and its
 // terminal noted apart as waiting, or its terminal's close, whichever comes first. A waiting
 // terminal stays noted until it closes, and is held for no mission. The mission windows draw the
 // held missions' pages as running, every action button on them disabled and the workflow diagram's
 // filled block pulsing, the diagram filling the noted step, and a click that still reaches the
-// extension for a held mission is refused. This module imports nothing from `vscode`, so the
+// extension for a held mission is refused. The runs started on an existing idea are held the same way,
+// in a second instance of this note, the idea's path standing wherever a mission's does here and no
+// step noted (`runs.ts`). This module imports nothing from `vscode`, so the
 // terminal and the step are any values.
 
 export class RunningRuns<Terminal, Stage = string> {
   /** The terminal of each mission's running runner and the step its recipe declares, keyed by the mission's path. */
   private readonly byMission = new Map<string, { terminal: Terminal; stage?: Stage }>();
 
-  /** The terminals of the running runners a mission-starting row started. */
+  /** The terminals of the running runners that belong to no mission. */
   private readonly starting = new Set<Terminal>();
 
   /** The terminal of each mission's run that ended at its end signal and is still open, keyed by the mission's path. */

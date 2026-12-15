@@ -22,8 +22,15 @@
 // fallback, a click that still reaches the extension for that mission starts nothing and queues
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
-// forward without taking the focus. A run a mission-starting row
-// starts belongs to no mission and is refused for none. Every run started for a mission is handed
+// forward without taking the focus. A run that opens a new idea, or
+// bootstraps the workflow, belongs to nothing and is refused for nothing. A run started on an idea that already exists,
+// the promotion included, is held under the idea's path exactly as a mission's is under the
+// mission's, in a note of its own (`ideaHolding`), so no reader of the missions' runs is told of it:
+// everything said below of a mission's end file, release, waiting terminal, last run, and end
+// notification holds for an idea's, its button `Open idea` opening the idea's window, with three
+// differences. An idea has no workflow step, so none is noted; its last run says only how the run
+// ended, no commit being read for it; and it is handed no progress file and reported to no one, on a
+// project connected to Discord as on any other. Every run started for a mission is handed
 // the runner's `--end-file`, naming a file of the extension's own (`endSignal`), made afresh under
 // the system's temporary directory, which the runner writes on every end, finished or stopped,
 // before its report and before any wait for a keypress; the extension looks for it with the
@@ -61,8 +68,8 @@
 // standing (one the person killed, or one whose file's directory could not be made, which starts
 // without the option), and a run belonging to no mission. At that close the extension re-reads the
 // live missions again; a Define mission run's starter is told of that close first, so the re-read
-// can open the window of the mission the run defined. A run belonging to no mission, one a
-// mission-starting row or the bootstrap offer starts through `startAction`, is handed no
+// can open the window of the mission the run defined. A run belonging to nothing, one the
+// New mission row or the bootstrap offer starts through `startAction`, is handed no
 // `--end-file`, on a project connected to Discord as on any other.
 // A run of a mission is handed `--progress-file` beside its end file, naming `progress` in the end
 // signal's directory, only when the `report` listener tells, as the run starts, that the project is
@@ -188,6 +195,17 @@ import { TASK_LIST_NAME, readTaskList } from './tasks';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
+
+/** The notification a start shows while a run started on its idea is going. */
+export const IDEA_ALREADY_RUNNING = 'A run is already going for this idea.';
+
+/** The idea that already exists a run is started on, by its directory's path as `--idea` takes it, trailing slash included. */
+export interface IdeaSubject {
+  idea: string;
+}
+
+/** What a run is started on and held under until it ends: a mission, by its path, or an idea. */
+export type RunSubject = string | IdeaSubject;
 
 const RUNNER_FILE = 'runner.py';
 const PYTHON = 'python3';
@@ -366,7 +384,7 @@ export function lastRunReports(): PostedLastRun[] {
 export const OPEN_MISSION_ACTION = 'Open mission';
 
 /**
- * The text of the notification saying the action `recipe` of the mission titled `title` ended as
+ * The text of the notification saying the action `recipe` of the mission or idea titled `title` ended as
  * `end` says: `finished`, or `stopped`, for a chain that stopped with the recipe line it stopped on
  * of all its lines and, where that line invokes one, its skill.
  */
@@ -379,34 +397,79 @@ export function runEndMessage(title: string, recipe: string, end: RunEnd): strin
 }
 
 /**
- * The title of the live mission each run noted to notify its end belongs to, by its terminal, as
- * the `notice` listener read it when the run started: a run of a live mission holding a headless
- * line. A run of no live mission, or one of interactive lines and shell steps alone, is not noted.
+ * The title of the live mission, or of the idea, each run noted to notify its end belongs to, by its
+ * terminal, as the `notice` or the `ideaNotice` listener read it when the run started: a run of one
+ * of these holding a headless line. A run of neither, or one of interactive lines and shell steps
+ * alone, is not noted.
  */
 const notifying = new WeakMap<vscode.Terminal, string>();
 
 /**
- * Shows the notification that the run of `terminal`, of the mission at `mission`, ended as `end`
- * says, when the run was noted to notify (`notifying`) and, at this moment, the mission's window is
- * not the active editor or the VS Code window is not focused; its one button, `Open mission`, opens
- * or reveals the mission's window. A run is notified at most once.
+ * Shows the notification that the run of `terminal`, held for the mission or the idea at `held`,
+ * ended as `end` says, when the run was noted to notify (`notifying`) and, at this moment, its
+ * window is not the active editor or the VS Code window is not focused; its one button, `Open
+ * mission` or `Open idea`, opens or reveals that window. A run is notified at most once.
  */
-function notifyEnd(mission: string, terminal: vscode.Terminal, end: RunEnd): void {
+function notifyEnd(held: string, terminal: vscode.Terminal, end: RunEnd): void {
   const title = notifying.get(terminal);
-  const notice = listeners?.notice;
+  const { notice: noticeOf, openAction } = holdingOf(terminal);
+  const notice = noticeOf();
   if (title === undefined || notice === undefined) {
     return;
   }
   notifying.delete(terminal);
-  if (vscode.window.state.focused && notice.active(mission)) {
+  if (vscode.window.state.focused && notice.active(held)) {
     return;
   }
   const recipe = notes.get(terminal)?.recipe ?? terminal.name;
-  void Promise.resolve(vscode.window.showInformationMessage(runEndMessage(title, recipe, end), OPEN_MISSION_ACTION)).then((chosen) => {
-    if (chosen === OPEN_MISSION_ACTION) {
-      notice.open(mission);
+  void Promise.resolve(vscode.window.showInformationMessage(runEndMessage(title, recipe, end), openAction)).then((chosen) => {
+    if (chosen === openAction) {
+      notice.open(held);
     }
   });
+}
+
+/** The action that names the one button of an idea run's end notification, opening or revealing the idea's window. */
+export const OPEN_IDEA_ACTION = 'Open idea';
+
+/** The note of the runs held for one kind of subject, the missions or the ideas, each keyed by its subject's path, and what is said of them. */
+interface Holding {
+  runs: RunningRuns<vscode.Terminal, WorkflowStep>;
+  lastRuns: Map<string, LastRun>;
+  notice: () => RunEndNotice | undefined;
+  openAction: string;
+  alreadyRunning: string;
+}
+
+/** The missions' runs, with those that belong to nothing. */
+const missionHolding: Holding = {
+  runs: running,
+  lastRuns,
+  notice: () => listeners?.notice,
+  openAction: OPEN_MISSION_ACTION,
+  alreadyRunning: ALREADY_RUNNING,
+};
+
+/** The runs started on an existing idea. */
+const ideaHolding: Holding = {
+  runs: new RunningRuns<vscode.Terminal, WorkflowStep>(),
+  lastRuns: new Map<string, LastRun>(),
+  notice: () => listeners?.ideaNotice,
+  openAction: OPEN_IDEA_ACTION,
+  alreadyRunning: IDEA_ALREADY_RUNNING,
+};
+
+/** The terminals of the runs started on an idea; every other terminal's run is a mission's or belongs to nothing. */
+const ideaTerminals = new WeakSet<vscode.Terminal>();
+
+/** The note the run of `terminal` is held in. */
+function holdingOf(terminal: vscode.Terminal): Holding {
+  return ideaTerminals.has(terminal) ? ideaHolding : missionHolding;
+}
+
+/** The note a run started on `subject` is held in, and the path it is held under there. */
+function heldUnder(subject: RunSubject): { holding: Holding; path: string } {
+  return typeof subject === 'string' ? { holding: missionHolding, path: subject } : { holding: ideaHolding, path: subject.idea };
 }
 
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
@@ -485,6 +548,8 @@ export interface RunListeners {
   history?: RunHistory;
   /** What a run's end notification reads and opens (`notifyEnd`). Left out, no run's end is notified. */
   notice?: RunEndNotice;
+  /** The same for a run started on an existing idea, each path the idea's and each window its own. Left out, no such run's end is notified. */
+  ideaNotice?: RunEndNotice;
   /**
    * Whether a mission's run is handed a progress file, and whom a chain's start, the lines it
    * passes, and its end are told to (`launch`). Left out, no run is handed one and none is reported.
@@ -589,14 +654,14 @@ export interface RunReporting {
   sessionLeft?: (run: ReportedRun, session: ReportedSession) => void;
 }
 
-/** What a mission run's end notification reads of the mission windows and opens. */
+/** What the end notification of a mission's run, or of an idea's, reads of its windows and opens. */
 export interface RunEndNotice {
-  /** The title of the live mission at `mission`, undefined when no live mission stands at that path. */
-  title: (mission: string) => string | undefined;
-  /** Whether the window of the mission at `mission` is open and the active editor. */
-  active: (mission: string) => boolean;
-  /** Opens the window of the mission at `mission`, or reveals it when one is already open. */
-  open: (mission: string) => void;
+  /** The title of the live mission, or of the idea, at `path`, undefined when none stands at that path. */
+  title: (path: string) => string | undefined;
+  /** Whether the window of the one at `path` is open and the active editor. */
+  active: (path: string) => boolean;
+  /** Opens the window of the one at `path`, or reveals it when one is already open. */
+  open: (path: string) => void;
 }
 
 let listeners: RunListeners | undefined;
@@ -614,7 +679,7 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
 /**
  * Ends what the run of `terminal` still holds as its terminal closes: every file watch of the run
  * looks one last time, its pause request and session file are let go, and, when it held a note, a
- * mission's run, its waiting, or a mission-starting run, the note is cleared, what the run's starter
+ * mission's run or an idea's, its waiting, or a run of neither, the note is cleared, what the run's starter
  * asked to be called on its close is called, and then `ended`. A run whose note a run following it
  * took over holds none, so its close calls neither. A run that still held its mission's run at the
  * close, its end signal not yet seen, is reported as the mission's last run (`reportClosed`): as its
@@ -627,7 +692,8 @@ function closeRun(terminal: vscode.Terminal): void {
   for (const look of looks) {
     void look(true);
   }
-  const mission = running.mission(terminal);
+  const holding = holdingOf(terminal);
+  const held = holding.runs.mission(terminal);
   const stood = endings.get(terminal);
   const end = stood ?? { outcome: 'stopped' };
   endings.delete(terminal);
@@ -635,13 +701,13 @@ function closeRun(terminal: vscode.Terminal): void {
   closers.delete(terminal);
   notePauseAtEnd(terminal);
   stopTaskRun(terminal);
-  if (running.close(terminal)) {
+  if (holding.runs.close(terminal)) {
     closed?.();
-    if (mission !== undefined) {
-      reportClosed(mission, terminal, end);
+    if (held !== undefined) {
+      reportClosed(held, terminal, end);
       reportEnd(terminal, end);
       if (stood !== undefined) {
-        notifyEnd(mission, terminal, stood);
+        notifyEnd(held, terminal, stood);
       }
     }
     listeners?.ended();
@@ -716,18 +782,19 @@ async function answeredSince(terminal: vscode.Terminal, mission: string): Promis
 }
 
 /**
- * Notes the run of `terminal`, closed while it still held the mission at `mission`, as that
- * mission's last run, ended as `end` says, at once with no answered questions, and, once they are
- * read, adds them and tells `ended` again, unless the mission's next run started meanwhile.
+ * Notes the run of `terminal`, closed while it still held the mission or the idea at `held`, as its
+ * last run, ended as `end` says, at once with no answered questions, and, for a mission, once they
+ * are read, adds them and tells `ended` again, unless the mission's next run started meanwhile.
  */
-function reportClosed(mission: string, terminal: vscode.Terminal, end: RunEnd): void {
+function reportClosed(held: string, terminal: vscode.Terminal, end: RunEnd): void {
   const report: LastRun = { ...end };
-  lastRuns.set(mission, report);
+  const { lastRuns: noted } = holdingOf(terminal);
+  noted.set(held, report);
   if (heads.get(terminal) === undefined || listeners?.history === undefined) {
     return;
   }
-  void answeredSince(terminal, mission).then((answered) => {
-    if (answered !== undefined && lastRuns.get(mission) === report) {
+  void answeredSince(terminal, held).then((answered) => {
+    if (answered !== undefined && noted.get(held) === report) {
       report.answered = answered;
       listeners?.ended();
     }
@@ -748,36 +815,38 @@ function stopTaskRun(terminal: vscode.Terminal): void {
  * whose run it still holds has the questions its action answered read (`answeredSince`), and is then
  * released (`RunningRuns.release`), its terminal noted as waiting, the run noted as its last run,
  * ended as its end file says, with those questions, the run's pause request and session file are let
- * go, and `ended` is called. A run that holds no mission's run by then, taken over or closed, changes
- * nothing, its close having reported it.
+ * go, and `ended` is called. An idea's run is released, noted, and told the same way, with no
+ * questions. A run that holds neither's run by then, taken over or closed, changes nothing, its
+ * close having reported it.
  */
 async function endRun(terminal: vscode.Terminal): Promise<void> {
   const end = endings.get(terminal) ?? { outcome: 'stopped' };
   await Promise.all((watches.get(terminal) ?? []).map((look) => look(false)));
-  const held = running.mission(terminal);
+  const holding = holdingOf(terminal);
+  const held = holding.runs.mission(terminal);
   if (held === undefined) {
     return;
   }
   const answered = await answeredSince(terminal, held);
-  const mission = running.release(terminal);
-  if (mission === undefined) {
+  if (holding.runs.release(terminal) === undefined) {
     return;
   }
   endings.delete(terminal);
-  lastRuns.set(mission, answered === undefined ? { ...end } : { ...end, answered });
+  holding.lastRuns.set(held, answered === undefined ? { ...end } : { ...end, answered });
   stopTaskRun(terminal);
   listeners?.ended();
-  notifyEnd(mission, terminal, end);
+  notifyEnd(held, terminal, end);
   reportEnd(terminal, end);
 }
 
 /**
- * Disposes of the terminal of the mission at `mission` that waits after its run's end signal, when
- * it has one other than `follows`, ending its run as its close does, before a new run of that
- * mission starts.
+ * Disposes of the terminal of the mission or the idea `subject` that waits after its run's end
+ * signal, when it has one other than `follows`, ending its run as its close does, before a new run
+ * of it starts.
  */
-function disposeWaiting(mission: string, follows?: vscode.Terminal): void {
-  const waiting = running.waiting(mission);
+function disposeWaiting(subject: RunSubject, follows?: vscode.Terminal): void {
+  const { holding, path: held } = heldUnder(subject);
+  const waiting = holding.runs.waiting(held);
   if (waiting === undefined || waiting === follows) {
     return;
   }
@@ -802,7 +871,41 @@ export function waitingMissions(): string[] {
  * note. A run that finished and whose terminal still waits is left out.
  */
 export function stoppedMissions(): string[] {
-  return running.waitingMissions().filter((mission) => lastRuns.get(mission)?.outcome === 'stopped');
+  return stoppedOf(missionHolding);
+}
+
+/** The paths `holding` holds whose last run stopped and whose terminal is still open, sorted. */
+function stoppedOf(holding: Holding): string[] {
+  return holding.runs.waitingMissions().filter((held) => holding.lastRuns.get(held)?.outcome === 'stopped');
+}
+
+/** The paths of the ideas with a run going, sorted. */
+export function runningIdeas(): string[] {
+  return ideaHolding.runs.missions();
+}
+
+/**
+ * The paths of the ideas that wait on the user, sorted: a run of the idea stopped, none is going,
+ * and the stopped run's terminal is still open. An idea waits in no other state, however many open
+ * questions it holds.
+ */
+export function stoppedIdeas(): string[] {
+  return stoppedOf(ideaHolding);
+}
+
+/** The note of the run going for the idea at `idea`, the action, its variant, and its start, undefined while none goes. */
+export function ideaRunNote(idea: string): RunNote | undefined {
+  const terminal = ideaHolding.runs.terminal(idea);
+  return terminal === undefined ? undefined : notes.get(terminal);
+}
+
+/**
+ * How the last run of the idea at `idea` ended: finished, or stopped, for a chain with the recipe
+ * line it stopped on and its skill, and nothing of what the run changed. Undefined until a run of it
+ * ended and from its next one's start; held in memory for the extension's session, as a mission's is.
+ */
+export function ideaLastRun(idea: string): RunEnd | undefined {
+  return ideaHolding.lastRuns.get(idea);
 }
 
 /**
@@ -869,45 +972,48 @@ export function setPause(mission: string, pause: boolean): boolean {
 }
 
 /**
- * Whether the mission at `mission` has a running runner other than the run of `follows`, the
+ * Whether the mission or the idea `subject` has a running runner other than the run of `follows`, the
  * terminal of the run a run about to start follows, when given. When it has, shows the notification
  * and reveals that run's terminal: the fallback for a click that reaches the extension although the
- * page draws that mission's action buttons disabled.
+ * page draws its action buttons disabled.
  */
-export function refuseWhileRunning(mission: string, follows?: vscode.Terminal): boolean {
-  const terminal = running.terminal(mission);
+export function refuseWhileRunning(subject: RunSubject, follows?: vscode.Terminal): boolean {
+  const { holding, path: held } = heldUnder(subject);
+  const terminal = holding.runs.terminal(held);
   if (terminal === undefined || (follows !== undefined && terminal === follows)) {
     return false;
   }
-  void vscode.window.showInformationMessage(ALREADY_RUNNING);
+  void vscode.window.showInformationMessage(holding.alreadyRunning);
   terminal.show();
   return true;
 }
 
 /**
- * Brings the terminal of the running runner of the mission at `mission` forward without taking the
+ * Brings the terminal of the running runner of the mission or the idea `subject` forward without taking the
  * focus, as its window becoming the active editor does, and does nothing when it has none. The
  * focus stays with the window, since a terminal that took it would deactivate the window and bring
  * the terminal forward again on the next click back into it.
  */
-export function showRunTerminal(mission: string): void {
-  running.terminal(mission)?.show(true);
+export function showRunTerminal(subject: RunSubject): void {
+  const { holding, path: held } = heldUnder(subject);
+  holding.runs.terminal(held)?.show(true);
 }
 
 /**
- * Brings the terminal of the running runner of the mission at `mission` forward and gives it the
- * focus, as the page's `Show terminal` control asks, and returns whether the mission has one.
+ * Brings the terminal of the running runner of the mission or the idea `subject` forward and gives
+ * it the focus, as the page's `Show terminal` control asks, and returns whether it has one.
  */
-export function bringRunTerminal(mission: string): boolean {
-  const terminal = running.terminal(mission);
+export function bringRunTerminal(subject: RunSubject): boolean {
+  const { holding, path: held } = heldUnder(subject);
+  const terminal = holding.runs.terminal(held);
   terminal?.show();
   return terminal !== undefined;
 }
 
 /**
- * Starts the runner's `chain` over a recipe's lines for the mission at `mission`, unless a run for
- * that mission is running, or, `mission` undefined, for no mission, as a mission-starting row
- * does. Every optional placeholder with an empty value is dropped from the lines, every known
+ * Starts the runner's `chain` over a recipe's lines for `subject`, the mission at a path or the
+ * existing idea it is started on, unless a run for it is running, or, `subject` undefined, for
+ * neither, as the row that opens a new idea does. Every optional placeholder with an empty value is dropped from the lines, every known
  * placeholder is written as a reference to its session variable, and `values`, keyed by
  * placeholder name, are set only in the terminal's environment. The run
  * starts at `root`, the project root, or where the terminal starts by default when undefined.
@@ -918,14 +1024,14 @@ export function bringRunTerminal(mission: string): boolean {
 export function startChain(
   context: vscode.ExtensionContext,
   root: string | undefined,
-  mission: string | undefined,
+  subject: RunSubject | undefined,
   recipe: string,
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
   closed?: () => void,
   variant?: string,
 ): boolean {
-  const terminal = launchChain(context, root, mission, recipe, lines, values, undefined, variant, true);
+  const terminal = launchChain(context, root, subject, recipe, lines, values, undefined, variant, true);
   if (terminal !== undefined && closed !== undefined) {
     closers.set(terminal, closed);
   }
@@ -936,13 +1042,13 @@ export function startChain(
  * Starts the runner's `chain` as `startChain` does, the runner's `--finished-file` naming
  * `finishedFile` when given, noted with the variant named `variant` when given, a mission's chain
  * told to the `report` listener when `reported` holds, as the one run of `Derive and complete
- * tasks` when it is `chained`, and returns its terminal, or undefined when a run for `mission` is
+ * tasks` when it is `chained`, and returns its terminal, or undefined when a run for `subject` is
  * running and nothing started.
  */
 function launchChain(
   context: vscode.ExtensionContext,
   root: string | undefined,
-  mission: string | undefined,
+  subject: RunSubject | undefined,
   recipe: string,
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
@@ -950,12 +1056,12 @@ function launchChain(
   variant?: string,
   reported: boolean | 'chained' = false,
 ): vscode.Terminal | undefined {
-  if (mission !== undefined && refuseWhileRunning(mission)) {
+  if (subject !== undefined && refuseWhileRunning(subject)) {
     return undefined;
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
-  return launch(root, mission, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
+  return launch(root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
     ...(reported === 'chained'
@@ -1030,7 +1136,7 @@ export function desktopPromptTooLong(recipe: string, length: number): string {
 /**
  * Starts the action `recipe` of `lines` with `values`, as `startChain` takes them, unless its last
  * line opens with `claude-desktop`: that line is sent to Claude Desktop instead, unless a run for
- * `mission` is running, its prompt with `values` written in carried with `root` as `folder` in the
+ * `subject` is running, its prompt with `values` written in carried with `root` as `folder` in the
  * `claude://code/new` link passed to `open`. The one line of a one-line variant is sent at once, no
  * terminal created, no run held, and `closed` never called. The earlier lines of a chain are started
  * first by `startChain`'s path as an ordinary tracked run with `values` and `closed`, the runner
@@ -1048,7 +1154,7 @@ export function desktopPromptTooLong(recipe: string, length: number): string {
 export async function startAction(
   context: vscode.ExtensionContext,
   root: string | undefined,
-  mission: string | undefined,
+  subject: RunSubject | undefined,
   recipe: string,
   lines: readonly string[],
   values: Readonly<Record<string, string>>,
@@ -1057,9 +1163,9 @@ export async function startAction(
 ): Promise<boolean> {
   const line = desktopLine(lines);
   if (line === undefined) {
-    return startChain(context, root, mission, recipe, lines, values, closed, variant);
+    return startChain(context, root, subject, recipe, lines, values, closed, variant);
   }
-  if (mission !== undefined && refuseWhileRunning(mission)) {
+  if (subject !== undefined && refuseWhileRunning(subject)) {
     return false;
   }
   const earlier = lines.slice(0, -1);
@@ -1067,7 +1173,7 @@ export async function startAction(
   const fallback = desktopFallbackLine(line);
   if (tooLongForDesktop(prompt) && fallback !== undefined) {
     void vscode.window.showInformationMessage(desktopPromptTooLong(recipe, prompt.length));
-    return startChain(context, root, mission, recipe, [...earlier, fallback], values, closed, variant);
+    return startChain(context, root, subject, recipe, [...earlier, fallback], values, closed, variant);
   }
   const send = async (): Promise<void> => {
     const cause = await openDesktopLink(desktopLink(prompt, root));
@@ -1086,7 +1192,7 @@ export async function startAction(
     void vscode.window.showErrorMessage(desktopSendFailed(recipe, error instanceof Error ? error.message : String(error)));
     return false;
   }
-  const terminal = launchChain(context, root, mission, recipe, earlier, values, finished.file, variant, true);
+  const terminal = launchChain(context, root, subject, recipe, earlier, values, finished.file, variant, true);
   if (terminal === undefined) {
     finished.remove();
     return false;
@@ -1313,7 +1419,7 @@ export function runnerFile(context: vscode.ExtensionContext): string {
 }
 
 /**
- * Creates the run's terminal, the runner its own process, holds it as the run of `mission`, noted
+ * Creates the run's terminal, the runner its own process, holds it as the run of `subject`, noted
  * with the step the `stage` listener gives for the action `recipe` and, beside it, the run's note:
  * the note of the run of `follows`, when given and noted, and otherwise the action `recipe`, the
  * variant named `variant` when given, and the moment now. Calls `held` with it, when given, before
@@ -1324,12 +1430,14 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * and the signal's directory taken away once it was looked for the last time; a directory that
  * cannot be made starts the run without the option, its end then being its terminal's close.
  * A run of a mission `about.headless` says holds a headless line is noted to notify its end
- * (`notifying`) when the `notice` listener reads a live mission at its path. A run of no mission is
- * handed no end file, its end being its terminal's close.
+ * (`notifying`) when the `notice` listener reads a live mission at its path. A run started on an
+ * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
+ * no step and no HEAD, handed no progress file, and reported to no one. A run of neither is handed no
+ * end file, its end being its terminal's close.
  */
 function launch(
   root: string | undefined,
-  mission: string | undefined,
+  subject: RunSubject | undefined,
   recipe: string,
   args: string[],
   env: Record<string, string>,
@@ -1343,12 +1451,15 @@ function launch(
 ): vscode.Terminal {
   let end: EndSignal | undefined;
   let since: { root: string; head: Promise<string | undefined> } | undefined;
-  if (mission !== undefined) {
-    disposeWaiting(mission, about.follows);
+  const mission = typeof subject === 'string' ? subject : undefined;
+  const under = subject === undefined ? undefined : heldUnder(subject);
+  const holding = under?.holding ?? missionHolding;
+  if (subject !== undefined && under !== undefined) {
+    disposeWaiting(subject, about.follows);
     if (about.follows === undefined) {
-      lastRuns.delete(mission);
+      holding.lastRuns.delete(under.path);
       const history = listeners?.history;
-      if (root !== undefined && history !== undefined) {
+      if (mission !== undefined && root !== undefined && history !== undefined) {
         since = { root, head: history.head(root).catch(() => undefined) };
       }
     } else {
@@ -1360,7 +1471,7 @@ function launch(
       end = undefined;
     }
   }
-  const reporting = end === undefined ? undefined : connectedReporting();
+  const reporting = end === undefined || mission === undefined ? undefined : connectedReporting();
   const followedNote = about.follows === undefined ? undefined : notes.get(about.follows);
   const remote: RemoteSession | undefined =
     reporting !== undefined && end !== undefined && mission !== undefined && REMOTE_COMMANDS.includes(args[1])
@@ -1368,19 +1479,22 @@ function launch(
       : undefined;
   const endSession = remote !== undefined && end !== undefined && args[1] === 'loop' ? end.endSession : undefined;
   const terminal = vscode.window.createTerminal({
-    name: mission === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${mission})`,
+    name: under === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${under.path})`,
     shellPath: PYTHON,
     shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file, reporting === undefined ? undefined : end.progress, remote, endSession), autoCloseFinishedRuns()),
     cwd: root,
     env,
     isTransient: true,
   });
-  running.hold(mission, terminal, mission === undefined ? undefined : listeners?.stage?.(recipe));
+  if (holding === ideaHolding) {
+    ideaTerminals.add(terminal);
+  }
+  holding.runs.hold(under?.path, terminal, mission === undefined ? undefined : listeners?.stage?.(recipe));
   if (since !== undefined) {
     heads.set(terminal, since);
   }
-  if (mission !== undefined) {
-    const title = about.headless === true ? listeners?.notice?.title(mission) : undefined;
+  if (under !== undefined) {
+    const title = about.headless === true ? holding.notice()?.title(under.path) : undefined;
     if (title !== undefined) {
       notifying.set(terminal, title);
     }
