@@ -116,5 +116,9 @@ An idea's open questions stay under `## Open questions` in `idea.md` in the same
 
 The form the extraction needs is kept by the idea skills themselves, with no tool added. The skills keep editing `idea.md` with the file tools, and a fixed step in the shared text has each of them read the two parts, the open questions and the decision entries, again after its edit, hold them against a short list of the form's rules, and put right whatever departs, the author's hand edits included, before it commits. The check is the agent's own reading.
 
+### A decision entry's identifier is a Short Title kept for life
+
+The identifier of an entry of the list of decisions to be made during delivery is a phrase of a few words, unique among the entries standing in the list and matched case-insensitively, under the character rules an idea's open question's Short Title keeps to. It is given once, when the entry is made, and stays as it is while the entry's text is reworded or widened. When entries are merged, the one that stands keeps its title and the other's goes. A title is free again once its entry leaves the list.
+
 ## Out of Scope
 
