@@ -102,6 +102,36 @@
   </open-question>
   <open-question id="Decision list wording">
     <question>The idea skills and the two shared idea documents call the list under `## Where the idea ends` the list of decisions left to delivery throughout, and `/discuss-mission-idea-open-question` reports a question that moved there with the fixed outcome `moved to the decisions left to delivery`. Once the section is renamed `Decisions to be made during delivery`, do the skills&apos; text and that fixed outcome take the new words too, or is the heading alone renamed?</question>
+    <alternative id="Heading alone">
+      Only the section&apos;s heading is renamed, wherever the skills, the two shared idea documents, and the two user pages quote it. The running text goes on calling the list &quot;the list of decisions left to delivery&quot;, and the fixed outcome stays `moved to the decisions left to delivery`.
+      <advantage>It is the smallest edit that carries out the rename the goal states: the old phrase still describes the list truly, and it says plainly that the author need not act on an entry.</advantage>
+      <drawback>One list then has two names, often in the same sentence (&quot;the list of decisions left to delivery under `## Decisions to be made during delivery`&quot;), and the outcome line tells the author a question moved to a list whose name no heading in `idea.md` shows.</drawback>
+    </alternative>
+    <alternative id="New words everywhere">
+      The heading, the running text of the skills and the two shared idea documents, the two user pages, and the fixed outcome all take the new words: the list is &quot;the list of decisions to be made during delivery&quot;, and the outcome reads `moved to the decisions to be made during delivery`.
+      <advantage>The list has one name in the document, in the reports, in the user pages, and in the skills&apos; instructions, so an author reading the outcome finds the list under that very heading, and no later edit has to know that two phrases mean one thing.</advantage>
+      <drawback>It is the widest wording edit, reaching every mention in five skills and two shared documents and their rendering in three host trees, and it puts a phrase of seven words into sentences that repeat it several times per skill.</drawback>
+    </alternative>
+    <alternative id="User-facing words only">
+      The heading, the fixed outcome, and the two user pages take the new words, the outcome reading `moved to the decisions to be made during delivery`. The running text of the skills and the two shared idea documents keeps &quot;the list of decisions left to delivery&quot; beside the renamed heading.
+      <advantage>Everything the author reads by the plugin&apos;s own fixed wording matches the renamed section, while the instructions, whose meaning the rename does not change, are touched only where they quote the heading or the outcome.</advantage>
+      <drawback>The skills&apos; instructions hold both names, so a skill that speaks of the list in its own free words, as the catch-all does when it answers or shows a plan, can repeat the old name to the author.</drawback>
+    </alternative>
+    <alternative id="Text renamed, outcome kept">
+      The heading, the running text of the skills and the two shared idea documents, and the two user pages take the new words. The fixed outcome alone stays `moved to the decisions left to delivery`.
+      <advantage>The instructions and the document share one name, while the report&apos;s fixed set of outcomes stays as it is, its wording short and telling the author that the moved question is no longer theirs to answer.</advantage>
+      <drawback>The old name survives in the one fixed line that tells an author where a question went, although no check or tool reads that outcome and changing it would cost a single phrase.</drawback>
+    </alternative>
+    <alternative id="Short name in text, full in outcome">
+      The heading is renamed and `idea-document.md` introduces the list once by the new full name. The running text elsewhere calls it &quot;the list of decisions&quot;, as some of it already does, and the old phrase goes. The fixed outcome, standing alone in a report, takes the full new words: `moved to the decisions to be made during delivery`.
+      <advantage>The old name disappears and the author sees the section&apos;s exact name in the report, without the long phrase being repeated through every instruction.</advantage>
+      <drawback>Each mention has to be judged rather than replaced, and the bare &quot;list of decisions&quot; drops the qualifier that tells these open decisions from one the author made and kept, which the document holds as made and not in the list.</drawback>
+    </alternative>
+    <alternative id="Short name everywhere">
+      The heading is renamed, and everything that is not the heading uses the short name: the running text says &quot;the list of decisions&quot;, and the fixed outcome becomes `moved to the list of decisions`.
+      <advantage>The heading is the only place that holds the section&apos;s full name, so neither the instructions nor the outcome depends on it, and the outcome stays as brief as the other three, `answered`, `modified`, and `removed`.</advantage>
+      <drawback>The outcome no longer says that the moved question is settled during delivery, so an author who does not know the document may read it as a decision already made, and the running text loses the same qualifier.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea discovery reach">
     <question>The VS Code extension&apos;s side bar is to list the project&apos;s ideas, and nothing finds an idea today: `/discuss-new-mission-idea` creates every idea at `ideas/&lt;slug&gt;/` under the workspace root, while `/promote-mission-idea-to-delivery` accepts any directory holding an `idea.md`. Which directories does the extension list as ideas: only those directly under `ideas/` at the root, or every directory holding an `idea.md` anywhere in the work tree?</question>
