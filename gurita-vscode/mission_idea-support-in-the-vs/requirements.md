@@ -224,5 +224,9 @@ The priming part is a short piece of prose naming the entry by its identifier, s
 
 The sentences stay where they are: the section renamed `## Decisions to be made during delivery` opens with the same few general sentences, on what kind of thing the idea holds and what kind is its mission's, and the list of decisions follows beneath. `core/shared/idea-document.md` goes on stating that the section holds two things, the line and the list, and only the heading changes.
 
+### The extension's own code finds and reads ideas
+
+The code that finds the project's ideas and extracts an idea's parts lives in the extension's own TypeScript under `gurita-vscode/src/`: one module finds the ideas from the work tree, and an in-process parser reads each `idea.md` into its title, goal, open questions, decision entries, and handover mark. Nothing under `core/tools/` reads an idea, and nothing new is bundled.
+
 ## Out of Scope
 
