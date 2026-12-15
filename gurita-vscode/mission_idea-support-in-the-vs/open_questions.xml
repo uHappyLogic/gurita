@@ -535,6 +535,36 @@
   </open-question>
   <open-question id="Idea discovery reach">
     <question>The VS Code extension&apos;s side bar is to list the project&apos;s ideas, and nothing finds an idea today: `/discuss-new-mission-idea` creates every idea at `ideas/&lt;slug&gt;/` under the workspace root, while `/promote-mission-idea-to-delivery` accepts any directory holding an `idea.md`. Which directories does the extension list as ideas: only those directly under `ideas/` at the root, or every directory holding an `idea.md` anywhere in the work tree?</question>
+    <alternative id="Root ideas folder only">
+      The extension lists exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`). An idea standing anywhere else is not listed, while the idea skills go on accepting any directory holding an `idea.md` through `--idea &lt;path&gt;`.
+      <advantage>It matches the one place `/discuss-new-mission-idea` ever creates an idea, so every idea the plugin makes in a session at the top of the work tree is listed, and a stray `idea.md` elsewhere in a project never appears as an idea.</advantage>
+      <drawback>An idea the author moved, or wrote by hand, outside `ideas/` is valid to every idea skill yet invisible in the extension, and so is one created by a session whose workspace root is a subdirectory of the repository, which lands in that subdirectory&apos;s own `ideas/`.</drawback>
+    </alternative>
+    <alternative id="Root ideas folder at any depth">
+      The extension lists every directory holding an `idea.md` at any depth beneath `ideas/` at the top of the git work tree (`ideas/**/idea.md`), and none outside that folder. The idea skills go on accepting any directory.
+      <advantage>An author with many ideas can group them in subfolders such as `ideas/later/&lt;slug&gt;/` and still see each one, while the search stays inside the one folder that is there for ideas.</advantage>
+      <drawback>No skill creates or moves an idea into a subfolder, so it serves only a layout made by hand, and an idea in a package&apos;s own folder, or anywhere else outside the root `ideas/`, still goes unlisted.</drawback>
+    </alternative>
+    <alternative id="Any ideas folder in the tree">
+      The extension lists every directory standing directly under a folder named `ideas/`, at the root or at any depth of the work tree, that holds an `idea.md` (`**/ideas/*/idea.md`), leaving out what git ignores. An `idea.md` outside such a folder is not listed.
+      <advantage>It finds every idea `/discuss-new-mission-idea` can create, including one opened by a session started in a subdirectory of a larger repository, and the folder name keeps most files that merely happen to be called `idea.md` out of the list.</advantage>
+      <drawback>It sets a second, narrower test of what an idea is than the one the skills use, a directory holding `idea.md`, so an idea in a folder of another name resolves for every skill yet is missing from the list with nothing saying why.</drawback>
+    </alternative>
+    <alternative id="Any idea.md in the tree">
+      The extension lists every directory in the git work tree that holds an `idea.md`, at any depth and under any folder name (`**/idea.md`), leaving out what git ignores.
+      <advantage>What is listed is exactly what `core/shared/idea-document.md` calls an idea and what `--idea &lt;path&gt;` accepts, so no idea a skill can work on is ever missing, and the reach is project-wide as the discovery of missions by `**/mission_*/requirements.md` is.</advantage>
+      <drawback>`idea.md` is an ordinary file name with no marker like the `mission_` prefix, so notes, fixtures, and samples that are no ideas would be listed in some projects, with no way for the user to exclude them. How badly such a file shows depends on how a document lacking an idea&apos;s form is displayed, which a sibling question owns.</drawback>
+    </alternative>
+    <alternative id="Root ideas folder plus named folders">
+      The extension lists the directories directly under `ideas/` at the top of the work tree that hold an `idea.md`, and also those under any further folder the user names for the project, in a setting of the extension that is empty by default.
+      <advantage>It needs no setup where ideas stand where the plugin puts them, and a project keeping ideas elsewhere can have them listed on purpose, with no stray `idea.md` picked up.</advantage>
+      <drawback>It adds a setting to explain, store per project, and watch for changes, for a layout no skill produces at the root, and an idea outside the named folders stays unlisted until somebody thinks to add its folder.</drawback>
+    </alternative>
+    <alternative id="Root ideas folder as a rule">
+      An idea is defined as a directory directly under `ideas/` at the workspace root: the extension lists only those, and `core/shared/idea-document.md` and `core/shared/resolve-idea.md` change with it, so that `--idea &lt;path&gt;` resolves no directory anywhere else.
+      <advantage>The list and the skills agree exactly on what an idea is while the search stays in one folder, so no idea can be workable from the command line and missing from the extension, and no unrelated `idea.md` is listed.</advantage>
+      <drawback>It takes away a freedom the skills give today: an idea kept elsewhere stops resolving until its author moves it. It also adds a change to the ideation stage beyond those the goal names, with the shared documents, their rules, and the rendered host trees to update.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea reader placement">
     <question>The VS Code extension parses a mission&apos;s `open_questions.xml` in its own code and reads the live missions through its bundled copy of the plugin&apos;s missions tool, while no plugin tool reads an idea, and `core/shared/README.md` lists an idea discovery pattern and a tool query among the retired forms of how a skill is given an idea. Where does the code live that finds the project&apos;s ideas and extracts an idea&apos;s parts from `idea.md` for the extension: in the extension&apos;s own TypeScript, or in a plugin tool under `core/tools/` that the extension bundles and runs?</question>
