@@ -966,6 +966,31 @@
   </open-question>
   <open-question id="Idea post tags">
     <question>The `active-missions` forum of the VS Code extension&apos;s Discord bridge carries one tag per state a mission can show, and the bridge sets a post&apos;s tag as its mission&apos;s state changes. Do the posts in `development-ideas` carry a tag for the idea&apos;s state, such as open questions standing or handed over, set by the bridge the same way, or are they untagged?</question>
+    <alternative id="Untagged posts">
+      The posts in `development-ideas` carry no tag, as the posts in `finished-missions` carry none today. The bridge creates no tag there and sets none, and no later addition is planned. Whatever an idea&apos;s post tells of its state stands in the bridge&apos;s message alone.
+      <advantage>It is the least to build and keep: no tag names, no tag ids remembered in `workspaceState`, and no request that changes a tag or reopens an archived post for one. It also works whatever kind of channel `development-ideas` is, since only a forum&apos;s posts can carry tags.</advantage>
+      <drawback>The list of posts cannot be filtered by state, and nothing in it sets apart an idea that needs its author&apos;s input from one that is settled or handed over, so each post has to be opened to learn that. How much this loses depends on what the post&apos;s message holds, which a sibling question settles.</drawback>
+    </alternative>
+    <alternative id="Handover tag only">
+      The forum has one tag, `handed over`. The bridge sets it once on an idea&apos;s post, when the idea&apos;s document first carries the handover mark. A post of an idea not handed over carries no tag, whether open questions stand in it or not.
+      <advantage>It marks the one change of an idea&apos;s state that is final, separating ideas still being shaped from those that became missions, at the cost of one tag and one tag change in a post&apos;s life.</advantage>
+      <drawback>It says nothing about the ideas still being worked on, where the state that calls for the author, open questions standing, stays invisible in the list. It has a subject only if an idea&apos;s post is still kept after the handover, and needs `development-ideas` to be a forum, both settled by sibling questions.</drawback>
+    </alternative>
+    <alternative id="Document state tag">
+      Each post carries exactly one tag for the state its idea&apos;s document is in: open questions standing, no open question standing, or handed over. The bridge reads the state from `idea.md` and sets the tag only when the state changes, in the same way as in `active-missions`: ordinary tags made with the forum, a missing one added at setup, and a tag changed by hand left until the next change of state. Whether a run is going is not shown by the tag.
+      <advantage>The forum can be filtered by what matters about an idea, above all which ones wait for an input only their author holds, and the tag is read from `idea.md` alone, so it needs nothing known about runs and changes seldom.</advantage>
+      <drawback>The bridge&apos;s tag code is written for the mission states and the one tagged forum, so it has to be widened to a second set of states, names, and remembered ids. A run going or stopped on an idea does not show in the list, unlike on a mission&apos;s post. The tags match the side bar only if its row tells the same states apart, `handed over` is of use only if the post outlives the handover, and the channel must be a forum, all three settled by sibling questions.</drawback>
+    </alternative>
+    <alternative id="Single tag for run and document state">
+      Each post carries exactly one tag, the first state that holds in one fixed order covering both the idea&apos;s runs and its document: running, stopped, open questions standing, no open question standing, handed over. The bridge sets it when that state changes, in the same way as in `active-missions`.
+      <advantage>It is the closest match to a mission&apos;s post, where one tag from one fixed order also says whether a run is going or has stopped, so both forums are read by the same rule and activity on an idea is visible from the list.</advantage>
+      <drawback>While a run goes or stands stopped, its tag hides whether open questions stand, so a filter on open questions misses those ideas for that time, and each run adds two tag changes. It is viable only if the extension holds an idea&apos;s run under the idea&apos;s path, if `development-ideas` is a forum, and, for `handed over`, if the post outlives the handover, all settled by sibling questions.</drawback>
+    </alternative>
+    <alternative id="Separate run and document tags">
+      Each post carries one tag for the state of the idea&apos;s document (open questions standing, no open question standing, or handed over) and, while a run of the idea is going or stands stopped, a second tag, `running` or `stopped`, beside it. The bridge sets both together whenever either changes.
+      <advantage>Neither fact hides the other: the list can be filtered by open questions at any moment, and it still shows which ideas are being worked on now.</advantage>
+      <drawback>It breaks from the one state, one tag rule of `active-missions`, so the two forums are read differently, and it is the most to build: the store, the drawing, and the tag changes each have to track two states per post. It is viable only if the extension holds an idea&apos;s run under the idea&apos;s path, if `development-ideas` is a forum, and, for `handed over`, if the post outlives the handover, all settled by sibling questions.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea post at handover">
     <question>When an idea is handed over as a mission, the mission gets a post of its own in the `active-missions` forum of the VS Code extension&apos;s Discord bridge, and the idea&apos;s directory stands untouched until the mission&apos;s finish removes it. What becomes of the idea&apos;s post in `development-ideas` at the handover: removed, kept as it is for as long as the idea&apos;s directory stands, or kept and marked as handed over, naming the mission?</question>
