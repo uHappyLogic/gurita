@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Shared Idea Resolution Procedure
-
-Add to `core/shared/` the one statement of how a skill is given an existing idea: one required leading flag of the idea side's own, such as `--idea <path>`, recognized by the rule `resolve-mission.md` states for `--mission`, its value the idea's directory path read verbatim with no normalization and matching only when it ends in `/` and `<path>/idea.md` exists in the working tree, no bare-path spelling accepted beside it. A path naming no idea stops before any change on one fixed line, such as `No idea resolved — pass an idea's path.`, with nothing printed beneath it, and no discovery pattern or tool query for ideas is defined anywhere. Verified by the line standing as a row of `tests/fixed_console_lines.tsv` whose test passes on the rebuilt host trees, and by the drift gate, the knowledge-tree test, and both pytest runs passing.
-
----
-
 ## Add The Shared Idea Document Layout
 
 Add to `core/shared/` the one statement of what an idea is kept in, for the five skills that read or write one: a directory holding `idea.md`, plain Markdown stating what holds as it stands, with exactly three parts under fixed headings, each appearing at most once and standing in any position (the goal, the open questions, and the list of decisions left to delivery with its line on where the idea ends), every other section free prose under headings the skills or the author choose. It states that what an idea still lacks is called an open question, asks for an input only, and is identified by a Short Title of a few words, unique among the questions standing and kept to the character rules the open-question tool applies to a mission's Short Titles; that no skill writes any file but `idea.md`, material the author names recorded as the path the author gave; and the one-line handover mark the promotion writes at the head of the open questions section. Verified by the text holding each of these points as the recorded decisions state them, and by the drift gate, the knowledge-tree test, and both pytest runs passing.

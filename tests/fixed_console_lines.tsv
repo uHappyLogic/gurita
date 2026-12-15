@@ -87,6 +87,7 @@ finish-mission	stop	Cannot finish the mission: the open-question check failed.
 finish-mission	stop	Cannot finish the mission: tasks remain to be completed.
 finish-mission	stop	Cannot finish the mission: the knowledge-document check failed.
 shared/resolve-mission.md	stop	No mission resolved — pass --mission with a live mission's path.
+shared/resolve-idea.md	stop	No idea resolved — pass --idea with the idea's directory path, trailing slash included.
 shared/check-scope-gate.md	stop	Scope gate closed — the scope is held or could not be checked.
 shared/complete-procedure.md	stop	No task matches the given name.
 shared/starting-state-procedure.md	stop	Starting state stopped — a missions-tool read failed.
