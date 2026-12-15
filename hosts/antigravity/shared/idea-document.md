@@ -19,6 +19,10 @@ copied into the idea's directory. A file standing in the directory beside `idea.
 author's to add, change, and remove; a skill reads it only where `idea.md` names it or the
 author names it in the invocation.
 
+An idea's directory is removed by one step only: the finish of the mission the idea was handed
+over as removes it whole, in that mission's finish commit, where the mission's goal names the
+idea. Until then the directory stands, and no other skill removes an idea.
+
 ## What holds as it stands
 
 `idea.md` always reads as the idea is now. An input the author gives is written where it

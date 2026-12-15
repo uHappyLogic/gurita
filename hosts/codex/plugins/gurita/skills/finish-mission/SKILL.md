@@ -5,7 +5,7 @@ description: Finish a mission by removing its directory in one commit whose body
 
 # finish-mission
 
-Wraps up the mission named by `--mission` — verifies that no open question stands and all tasks are done, composes a summary of what the mission accomplished, and records it as the body of one `Mission-finish: <MISSION_DIR>` commit that removes `<MISSION_DIR>` from the project, together with the edits recording the lasting changes the mission introduced to the project's environment context, if any: each written where `AGENTS.md` directs lasting knowledge to be recorded, and only when the documents there do not already hold it, or into `AGENTS.md` itself when it states no such direction. Edits written under such a direction pass the check the project states for those documents before the commit, and a lasting change no place it states fits is reported, never written. A mission is finished exactly when its directory is gone: its files stand at the finish commit's parent, the plugin's missions tool's `summary` and `record` queries print the commit's body back as the mission's summary, and reverting the finish commit makes the mission live again. It never invokes `/capture-mission-principle-updates`. Run this when every open question is answered and all tasks are complete.
+Wraps up the mission named by `--mission` — verifies that no open question stands and all tasks are done, composes a summary of what the mission accomplished, and records it as the body of one `Mission-finish: <MISSION_DIR>` commit that removes `<MISSION_DIR>` from the project, together with the edits recording the lasting changes the mission introduced to the project's environment context, if any: each written where `AGENTS.md` directs lasting knowledge to be recorded, and only when the documents there do not already hold it, or into `AGENTS.md` itself when it states no such direction. Where the mission's goal names the idea the mission was handed over from and that idea's directory still stands, the same commit removes the idea's directory beside the mission's: a carried-out idea leaves with its mission, and no other skill removes an idea. Edits written under such a direction pass the check the project states for those documents before the commit, and a lasting change no place it states fits is reported, never written. A mission is finished exactly when its directory is gone: its files stand at the finish commit's parent, the plugin's missions tool's `summary` and `record` queries print the commit's body back as the mission's summary, and reverting the finish commit makes the mission live again, its idea standing again with it. It never invokes `/capture-mission-principle-updates`. Run this when every open question is answered and all tasks are complete.
 
 ## Usage
 
@@ -34,6 +34,13 @@ In parallel, as two independent tool calls:
   It prints, newest first, one tab-separated line per task completed in the mission (the commit's abbreviated hash, its date, the mission directory, and the task title), with the verified bar of each of the 10 newest tasks indented beneath it, every older task its line alone, and prints nothing when no task has been completed, which is no failure.
 
 If the call fails, stop and report it, writing and committing nothing: the fixed line `Cannot finish the mission: the completed-task read failed.` first, then its one `Error: <reason>` line from stderr verbatim below it.
+
+**The mission's idea.** Once `requirements.md` is read, tell from its **Goal** alone whether the mission has an idea to remove. A mission holds its idea's path only where the goal's own wording names it: a path to an idea's directory, or to the `idea.md` inside one, written in the goal's prose. Take the directory such a path names, written from the workspace root with its trailing slash, and hold it as `<IDEA_DIR>` only when both of these hold:
+
+- **The idea's directory still stands** — `<IDEA_DIR>/idea.md` exists in the working tree.
+- **The idea was handed over as this mission** — read `${PLUGIN_ROOT}/shared/idea-document.md` and apply its test for the handover mark to `<IDEA_DIR>/idea.md`: the mark stands, and the path it names, the one in backticks right after `Handed over as`, is exactly `<MISSION_DIR>`.
+
+When the goal names no such path, or a path it names fails either test, the mission has no idea to remove: hold no `<IDEA_DIR>`, print nothing about it, and go on, the finish running exactly as it does for a mission with none. The goal is the whole source: read no other section of `requirements.md` for an idea, search no directory and no commit for one, and run no tool to find one. An idea that is another mission's, or that was never handed over, is left standing however the goal names it. The idea is read here and nothing more: this skill never edits it.
 
 ### 3. Verify the mission is done
 
@@ -101,12 +108,12 @@ Do **not** add a mission history section or accomplishment bullets to `AGENTS.md
 
 Read and follow the shared commit procedure at `${PLUGIN_ROOT}/shared/commit-procedure.md`, running its one commit-tool command yourself as this step's one git tool call. Supply it these four inputs:
 
-- **REMOVALS** — `<MISSION_DIR>`, exactly as resolved, trailing slash included: the commit tool removes the mission's directory and records the removal in the same commit.
-- **PATHS** — **every path on step 5's running list**, each written out in full as its own argument, and none when the list is empty, the commit then recording the removal alone. This set is exactly the list step 5 kept as its edits were made — never found by diffing or inspecting content.
+- **REMOVALS** — `<MISSION_DIR>`, exactly as resolved, trailing slash included, and, where step 2 holds an `<IDEA_DIR>`, that directory as a second removal beside it, each written after its own `--remove`, the mission's first: the commit tool removes the mission's directory, and the idea's with it, and records every removal in the same commit. Where step 2 holds none, `<MISSION_DIR>` is the one removal.
+- **PATHS** — **every path on step 5's running list**, each written out in full as its own argument, and none when the list is empty, the commit then recording the removals alone. This set is exactly the list step 5 kept as its edits were made — never found by diffing or inspecting content.
 - **SUBJECT** — `Mission-finish: <MISSION_DIR>`, the path exactly as resolved, trailing slash included.
 - **BODY** — the body step 4 composed.
 
-The commit tool runs the dirty-own-path guard, the removal, the path-scoped staging, and the commit; nothing else is removed, edited, or committed.
+The commit tool runs the dirty-own-path guard, each removal, the path-scoped staging, and the commit, so the mission and its idea leave in this one commit, under this one subject, and reverting it restores both; nothing else is removed, edited, or committed, and no second commit is made for the idea.
 
 ### 7. Confirm
 
@@ -124,7 +131,7 @@ Mission finished — lasting changes left unplaced.
 - ...
 ```
 
-Do not restate the mission name, the tasks-completed count, the accomplishment bullets written into the commit body, the removal, any document or section step 5 edited, or the commit. Do not print any next-step or handoff pointer.
+Do not restate the mission name, the tasks-completed count, the accomplishment bullets written into the commit body, the removal, the idea's included, any document or section step 5 edited, or the commit. Do not print any next-step or handoff pointer.
 
 If step 6's commit tool printed `Nothing committed — none of the paths changed.` (the pass changed no files, so nothing was committed), do not print either success line. Instead print this one fixed no-op line and nothing else:
 

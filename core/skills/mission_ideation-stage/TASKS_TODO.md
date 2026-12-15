@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Finish Removes The Carried-Out Idea
-
-Have `/finish-mission` remove a carried-out idea: where the mission's goal names its idea in its own wording and that idea's directory still stands, the finish passes the directory to the commit tool as a second `--remove` path beside `<MISSION_DIR>`, so both leave in the one `Mission-finish: <MISSION_DIR>` commit and reverting it revives the mission and its idea together, no other skill removing an idea. Verified by a hand run in a scratch repository whose finish commit removes the mission and its idea together, a mission whose goal names no idea finishing as today, and the drift gate, the knowledge-tree test, and both pytest runs passing.
-
----
-
 ## Workflow Page Gains The Ideation Stage
 
 Tell the ideation stage in `docs/workflow.md` as a stage before the six phases, with its own section and diagram ending on the promotion and leading into the `D1` state node, in the place of what Initializing a mission says of `/discuss-mission-goal` and `/define-mission-goal`. The follow-up section and its diagram tell the relaxed `/discuss-in-mission-context`, Ending a mission tells the idea leaving with the finish, and the commit-subject table gains the four idea markers and the mission catch-all's. Verified by every skill name, invocation, and subject on the page matching the live `SKILL.md` files, the page holding user content only, and every link into the page's headings from the other pages and the root `README.md` still resolving.
