@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Workflow Page Gains The Ideation Stage
-
-Tell the ideation stage in `docs/workflow.md` as a stage before the six phases, with its own section and diagram ending on the promotion and leading into the `D1` state node, in the place of what Initializing a mission says of `/discuss-mission-goal` and `/define-mission-goal`. The follow-up section and its diagram tell the relaxed `/discuss-in-mission-context`, Ending a mission tells the idea leaving with the finish, and the commit-subject table gains the four idea markers and the mission catch-all's. Verified by every skill name, invocation, and subject on the page matching the live `SKILL.md` files, the page holding user content only, and every link into the page's headings from the other pages and the root `README.md` still resolving.
-
----
-
 ## Skill Reference Gains The Idea Skills
 
 Give each idea skill and the promotion an entry in `docs/skill-reference.md` in pipeline order, ahead of the delivery skills, each heading spelling the invocation as the skill's Usage fence does, in the place of the `discuss-mission-goal` and `define-mission-goal` entries. Rewrite the `ask-in-mission-context` entry for `/discuss-in-mission-context`, bring the `finish-mission` entry and the page's opening paragraphs in line, and have the four idea markers and the mission catch-all's join the commit subjects the page lists. Verified by each entry's heading, stops, and commit matching its live `SKILL.md`, and the page holding user content only.

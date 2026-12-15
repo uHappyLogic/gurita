@@ -9,7 +9,7 @@ This node is for maintainers of `docs/`. The folder holds four pages written for
 
 ## Pointers
 
-- → `docs/workflow.md` — The six phases of a mission, how the skills commit, and the answer-principle-learning loop. Read it before an edit that changes a phase, its order, or a commit subject.
+- → `docs/workflow.md` — The ideation stage, the six phases of a mission, how the skills commit, and the answer-principle-learning loop. Read it before an edit that changes the stage, a phase, its order, or a commit subject.
 - → `docs/skill-reference.md` — One entry per skill and one for the alternatives subagent, each heading spelling the skill's invocation as its Usage fence does. Read it before changing a skill's invocation, stops, or commit.
 - → `docs/skill-reference.md#fixed-console-lines` — The user-facing description of the fixed first lines. Follow it when a skill's report lines change; the lines themselves live in the data file.
 - → `docs/ways-of-using.md` — The headless chains and their per-host flags. Every chain line follows the Usage fence of the skill it invokes, so read it when a skill's arguments change.

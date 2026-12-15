@@ -1,16 +1,62 @@
 # Workflow
 
-How a mission moves through Gurita's skills: the six phases of the pipeline, how the skills commit what they change, and how the project learns from every answered question. What each individual skill does is in the [skill reference](skill-reference.md), and how to chain the skills as headless command lines is in [ways of using Gurita](ways-of-using.md). Below, the *context file* is the project's `CLAUDE.md` on Claude Code and its `AGENTS.md` on Antigravity and Codex.
+How an idea becomes a mission and a mission moves through Gurita's skills: the ideation stage, the six phases of the pipeline, how the skills commit what they change, and how the project learns from every answered question. What each individual skill does is in the [skill reference](skill-reference.md), and how to chain the skills as headless command lines is in [ways of using Gurita](ways-of-using.md). Below, the *context file* is the project's `CLAUDE.md` on Claude Code and its `AGENTS.md` on Antigravity and Codex.
 
 ## Workflow pipeline
 
-The workflow runs as a stack of six phases. Each phase is its own diagram below, and the amber parallelogram **state** nodes (`D0`–`D5`) are the seams: every phase ends on the state node that the next phase begins with, so the shared node repeats at each boundary and the whole sequence reads top-to-bottom. Node labels are bare skill names. Dashed nodes and edges are optional or repeated steps.
+The workflow runs in two parts. The **ideation stage** comes first for every mission: it shapes an idea, what you want done, and hands it over as a mission's goal. The mission then runs as a stack of six phases, the first of them a setup made once per project. The stage and each phase have a diagram of their own below, and the amber parallelogram **state** nodes (`D0`–`D5`) are the seams: every phase ends on the state node that the next phase begins with, so the shared node repeats at each boundary and the whole sequence reads top-to-bottom. The stage ends on the promotion, the step that creates the mission, and so leads into `D1`. Node labels are bare skill names. Dashed nodes and edges are optional or repeated steps.
 
-A mission lives in its own directory, `<scope>/mission_<slug>/`, holding three files: `requirements.md` (the goal, the relevant starting state, the recorded decisions, and what is out of scope), `open_questions.xml` (the questions still to decide; empty means converged), and `TASKS_TODO.md` (the tasks still to do). No mission is current: every skill working inside one takes its path as a required leading `--mission <path>`, exactly as `/define-mission-goal` printed it, trailing slash included, so several missions can stand live at once. A call that names no mission, or a path that matches none, stops with the live missions listed beneath it.
+A mission lives in its own directory, `<scope>/mission_<slug>/`, holding three files: `requirements.md` (the goal, the relevant starting state, the recorded decisions, and what is out of scope), `open_questions.xml` (the questions still to decide; empty means converged), and `TASKS_TODO.md` (the tasks still to do). No mission is current: every skill working inside one takes its path as a required leading `--mission <path>`, exactly as it was printed when the mission was created, trailing slash included, so several missions can stand live at once. A call that names no mission, or a path that matches none, stops with the live missions listed beneath it.
+
+### The ideation stage
+
+Before a mission there is an idea. The stage stands ahead of the six phases and binds no work: it settles *what you want done* and leaves *how it is carried out* to the idea's mission. Its skills ask you for **inputs** only, the things nobody but you holds: what the thing is for and for whom, what it should be like and unlike, what already exists and must be used, which want gives way when two pull apart, and what must not happen or change. They never ask for a **decision**, a choice whose honest answers can be listed and one of them picked for a reason found in the project or in the idea. A decision that comes up is written into the idea's list of decisions left to delivery, merged with its like under one general entry, and is settled later, in the mission; the list is never complete, and no skill sets out to make it. A decision you bring yourself is challenged briefly, once, and kept, with your reason, when you stand by it. No skill of the stage asks for an order among missions, for the point at which the mission stops, or for how its result will be judged.
+
+An idea lives in its own directory, `ideas/<slug>/` at the project root, holding one document, `idea.md`: plain Markdown that always reads as the idea is now, with no record of how it came to read so. Three of its sections stand under fixed headings: `## Goal`, the goal the mission takes word for word; `## Open questions`, what the idea still lacks, each question under a Short Title of a few words; and `## Where the idea ends`, with the list of decisions left to delivery. Everything else is free prose under any other heading. The skills write no file but `idea.md`, which you may also edit by hand, and every skill given an existing idea takes its directory's path as a required leading `--idea <path>`, trailing slash included. A call that names no idea, or a path that matches none, stops on one line and lists nothing: an idea is found only by the path a skill is given.
+
+**Opening.** `/discuss-new-mission-idea <idea_description>` opens an idea, once, from a description however rough. It first checks that the project is a git work tree and that `python3` is Python 3.9 or later, stopping with the remedy when either is missing. It then chooses the idea's title, writes `ideas/<slug>/idea.md` with the goal, and commits it under `Idea-opening: <idea path>` before it asks anything, printing the path every later skill takes as its `--idea <path>`. The conversation that follows asks for the two or three inputs the core of the idea most rests on, with samples to react to wherever any can be found or made, and what it settles is written into the document and committed under the same subject. It writes no open question: an idea is opened roughly, and what it still lacks is left to the review.
+
+**Review.** `/review-mission-idea --idea <path>` is the stage's engine, as the requirements review is a mission's. Each pass reads the idea and, afresh, as much of the project as the idea reaches, forecasts the decisions a mission defined from the idea as it stands would meet, and sorts them: a decision whose pick can be reasoned goes into the list of decisions left to delivery, and each unsaid thing a pick rests on, something only you hold, becomes one open question in `idea.md`, shaped so that one typed sentence answers it and written with the samples the pass found. It also takes out a standing question the document now answers and moves one that has turned out to be a decision to the list. It is the only skill that adds an open question to an idea, and it answers none. It asks nothing, commits under `Idea-review: <idea path>`, and reports the Short Titles still open, an empty list meaning no open question stands. Run it after the idea is opened and again after every input you give, since an input given can open another question.
+
+**Giving an input.** `/discuss-mission-idea-open-question --idea <path> <Short Title>` takes one open question and does both halves of the work on it: an idea has no separate answer skill. It shows the question with its samples and waits for what you say. Nothing is recommended, because the samples only show what kind of answer is asked for: yours may be one of them, parts of several, or none. What you give is recorded with no approval asked, the question leaves its section, and every other open question is checked against your answer and, where it bears, answered, modified, removed, or moved to the list of decisions, all in one `Idea-input: <idea path>` commit whose report names each question the run changed and why. Saying that a thing is not yours to hold, with a criterion or without one, is an answer too: the choices under it become decisions. Written as `<Short Title>. <input>`, the input is recorded at once, which is also the one way a headless run records one.
+
+**Talking the idea over.** `/discuss-in-mission-idea-context --idea <path> <question>` is the idea's catch-all conversation. It answers a question about the idea from its document and from the project as far as the idea reaches, filling in nothing only you hold. When what you want is the work of another idea skill, it shows that skill with its arguments and on approval runs it in the same conversation. When no skill matches and you want something changed, a statement recorded or a decision you bring written in, it shows a short plan and on approval carries it out, changing only that idea's `idea.md` and committing under `Idea-change: <idea path>`. It never adds an open question, and a headless run ends once the proposal or the plan is printed.
+
+**Handing over.** The stage ends when you say so. `/promote-mission-idea-to-delivery --idea <path> --at <scope>` hands the idea over as a mission, one way, and holds nothing back for an open question still standing. It asks nothing: the idea's `## Goal` section becomes the mission's goal word for word, and nothing else of the idea goes over, neither an open question nor the list of decisions. It then marks the idea as handed over, in a line at the head of its open questions section that names the mission and leaves every question under it unanswered, and commits the new mission and the marked idea together; its report names where the mission was placed and the open questions that stood. An idea without a `## Goal` section is not promoted, and one idea yields one mission: an idea already handed over is not promoted again, and the review, the question skill, and the catch-all each stop on it, so a correction made after the handover goes through the mission's own skills. The idea stands untouched from then on, until its mission's finish removes it.
+
+The stage runs short or full. The short flow, for an easy target, is the opening skill alone: once its conversation closes it shows the goal with the mission placement it proposes, asks one approval, and on approval runs the promotion in the same conversation, while a headless run commits the idea from its invocation text and runs nothing further. The full flow repeats the review and the question runs in between, until the idea holds what you want it to.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'ui-sans-serif, system-ui','lineColor':'#94a3b8','primaryBorderColor':'#475569'},'flowchart':{'wrappingWidth':9999,'curve':'basis'}}}%%
+flowchart TD
+    ID1["/discuss-new-mission-idea"]
+    ID2["/review-mission-idea"]
+    ID3["/discuss-mission-idea-open-question"]
+    ID0["/discuss-in-mission-idea-context"]
+    ID4["/promote-mission-idea-to-delivery"]
+    D1[/"Mission goal defined<br/>requirements.md seeded, path printed"/]
+
+    ID1 -->|short flow| ID4
+    ID1 -.->|full flow: find what the idea lacks| ID2
+    ID2 -.->|give an input| ID3
+    ID3 -.->|review again| ID2
+    ID2 -.->|hand over when you say| ID4
+    ID1 -.->|ask about the idea or change it| ID0
+    ID4 --> D1
+
+    classDef idea fill:#ecfeff,stroke:#0891b2,color:#164e63;
+    classDef init fill:#eff6ff,stroke:#2563eb,color:#1e3a8a;
+    classDef optional stroke-dasharray:5 4;
+    classDef state fill:#fffbeb,stroke:#d97706,color:#78350f,font-style:italic;
+    class ID0,ID1,ID2,ID3 idea;
+    class ID4 init;
+    class ID0,ID2,ID3 optional;
+    class D1 state;
+```
 
 ### One-time setup
 
-Run once per project, before any mission work. `/init` records the project's domain context, working conventions, available tools, and how work is verified as done in the context file, which the skills read whenever they need to know the project's environment. The context file may also state where the project's lasting knowledge is recorded and what to read before working in an area of the project, in its own words and under any heading; a line that only lists or describes documents directs nothing. The skills that read the environment then also read the documents it directs for the part of the project they work in, before they plan, change, discuss, or answer about it. Lasting knowledge goes where it says: a completed task writes the knowledge its own change makes true there when the file says such knowledge is written with the change, and `/finish-mission` writes the rest. A context file stating neither gives the skills nothing further to read, and finish records lasting changes in it. `/init-mission-base-workflow` then adds the `## Mission Workflow` section to that file, telling anyone working in the project where missions live and how each is named and finished, and commits it under `Workflow-bootstrap: missions`, together with any uncommitted changes `/init` just made to the file. It creates no mission and checks no prerequisites; `/define-mission-goal` does that each time it runs.
+Run once per project, before any mission work. `/init` records the project's domain context, working conventions, available tools, and how work is verified as done in the context file, which the skills read whenever they need to know the project's environment. The context file may also state where the project's lasting knowledge is recorded and what to read before working in an area of the project, in its own words and under any heading; a line that only lists or describes documents directs nothing. The skills that read the environment then also read the documents it directs for the part of the project they work in, before they plan, change, discuss, or answer about it. Lasting knowledge goes where it says: a completed task writes the knowledge its own change makes true there when the file says such knowledge is written with the change, and `/finish-mission` writes the rest. A context file stating neither gives the skills nothing further to read, and finish records lasting changes in it. `/init-mission-base-workflow` then adds the `## Mission Workflow` section to that file, telling anyone working in the project where missions live and how each is named and finished, and commits it under `Workflow-bootstrap: missions`, together with any uncommitted changes `/init` just made to the file. It creates no mission and checks no prerequisites: `/discuss-new-mission-idea` checks them each time it opens an idea, and a mission is created only by promoting one.
 
 To upgrade a project an earlier copy of the plugin (Cairn) set up, go in this order: finish every live milestone with the copy of the plugin it was started under, since Gurita neither finds a milestone directory nor reads a `Milestone-finish:` commit; remove that old copy, as the README's [installation section](../README.md#installation) describes for each host; install Gurita; then run `/init-mission-base-workflow` once more. That run replaces the older `## Milestone Workflow` section whole and moves the principle store from `milestones/answer_decision_principles.md` to the project root in the same commit. What the old copy left behind, its `milestones/README.md` and its numbered milestone directories, is read by nothing and may be removed by hand.
 
@@ -31,27 +77,24 @@ flowchart TD
 
 ### Initializing a mission
 
-From a documented project, or looping back from a just-finished mission (the dashed **next mission** entry from `D5`), shape and define a mission. `/discuss-mission-goal` optionally sharpens a vague idea and proposes the mission's placement, its **scope**: the one directory holding the core of the work, as deep in the tree as the core allows, and the root `.` only when the core is the project itself. Work the mission also needs elsewhere does not widen the scope, because a mission placed higher overlaps every mission beneath it, and overlapping missions execute one at a time.
+From a documented project, or looping back from a just-finished mission (the dashed **next mission** entry from `D5`), a mission is created from an idea, and only from one: this phase's one step is the promotion that ends the ideation stage, so no skill defines a mission from a goal's text. `/promote-mission-idea-to-delivery --idea <path> --at <scope>` places the mission at its **scope**: the one directory holding the core of the work, as deep in the tree as the core allows, and the root `.` only when the core is the project itself. Work the mission also needs elsewhere does not widen the scope, because a mission placed higher overlaps every mission beneath it, and overlapping missions execute one at a time. `/discuss-new-mission-idea` proposes the scope when it promotes the idea it opened, and has you approve it together with the goal; run on its own, the promotion takes the scope you give it, which must be an existing directory, and proposes none.
 
-`/define-mission-goal --at <scope> <goal>` first checks that the project is a git work tree and that `python3` is Python 3.9 or later, stopping with the remedy when either is missing. It then chooses the mission's title, creates `<scope>/mission_<slug>/` directly in the scope with its three files, the goal filled in, and commits it under `Mission-definition: <path>`, printing the path every later skill takes as its `--mission <path>`. Nothing further readies the mission: work on it can start at once.
+The promotion chooses the mission's title, creates `<scope>/mission_<slug>/` directly in the scope with its three files, the idea's goal filled in, and commits it, together with the idea it marked, under `Mission-definition: <path>`, printing the path every later skill takes as its `--mission <path>`. Nothing further readies the mission: work on it can start at once.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'ui-sans-serif, system-ui','lineColor':'#94a3b8','primaryBorderColor':'#475569'},'flowchart':{'wrappingWidth':9999,'curve':'basis'}}}%%
 flowchart TD
     D0[/"Workflow guidance ready<br/>CLAUDE.md documented"/]
-    IM1["/discuss-mission-goal"]
-    IM2["/define-mission-goal"]
+    IM1["/promote-mission-idea-to-delivery"]
     D5[/"Mission finished<br/>directory removed, summary in its finish commit"/]
     D1[/"Mission goal defined<br/>requirements.md seeded, path printed"/]
 
-    D0 --> IM1 --> IM2 --> D1
-    D5 -.->|next mission| IM1
+    D0 -->|an idea, shaped in the ideation stage| IM1 --> D1
+    D5 -.->|next mission, from an idea of its own| IM1
 
     classDef init fill:#eff6ff,stroke:#2563eb,color:#1e3a8a;
-    classDef optional stroke-dasharray:5 4;
     classDef state fill:#fffbeb,stroke:#d97706,color:#78350f,font-style:italic;
-    class IM1,IM2 init;
-    class IM1 optional;
+    class IM1 init;
     class D0,D5,D1 state;
 ```
 
@@ -134,20 +177,20 @@ flowchart TD
 
 ### Semi-manual follow-up and adjustments
 
-Inline, conversational adjustments after the automated pass. `/ask-in-mission-context` answers read-only questions about the mission at any time, finished work and earlier missions included. `/discuss-new-task` clarifies an issue found mid-flight into one or more task descriptions, shows them for your approval, and on approval runs `/submit-task` for each in the same conversation. `/submit-task` adds one clear task to the list, at the end or before or after a task you name, checking the scope gate and refreshing a stale starting state as `/derive-tasks` does. `/complete-task` completes a single task inline, exactly as a `/complete-all-tasks` subagent would, with the conversation kept for follow-up tweaks. Repeat until satisfied.
+Inline, conversational adjustments after the automated pass. `/discuss-in-mission-context --mission <path> <question>` is the mission's catch-all conversation, at any time: it answers a question about the mission, finished work and earlier missions included, and such a run only reads. When what you want is the work of another skill that takes the mission, it shows that skill with its arguments and on approval runs it in the same conversation. When no skill matches and you want something changed, it shows a short plan naming every file it will change and on approval carries it out in one `Context-change: <path>` commit. A plan changes only the mission's `requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`, each as the skills that write it do, and never a deliverable: a fix to a deliverable becomes a task, so it still lands as a completed task with its verified bar. A headless run ends once the proposal or the plan is printed. `/discuss-new-task` clarifies an issue found mid-flight into one or more task descriptions, shows them for your approval, and on approval runs `/submit-task` for each in the same conversation. `/submit-task` adds one clear task to the list, at the end or before or after a task you name, checking the scope gate and refreshing a stale starting state as `/derive-tasks` does. `/complete-task` completes a single task inline, exactly as a `/complete-all-tasks` subagent would, with the conversation kept for follow-up tweaks. Repeat until satisfied.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'ui-sans-serif, system-ui','lineColor':'#94a3b8','primaryBorderColor':'#475569'},'flowchart':{'wrappingWidth':9999,'curve':'basis'}}}%%
 flowchart TD
     D3[/"Ordered task list completed and committed"/]
-    SM0["/ask-in-mission-context"]
+    SM0["/discuss-in-mission-context"]
     SM1["/discuss-new-task"]
     SM2["/submit-task"]
     SM3["/complete-task"]
     D4[/"Follow-up adjustments completed"/]
 
     D3 --> SM1
-    D3 -.->|ask about state/finished work| SM0
+    D3 -.->|ask, hand over, or adjust the mission files| SM0
     SM1 --> SM2 --> SM3
     SM3 -.->|repeat until satisfied| SM1
     SM3 --> D4
@@ -162,7 +205,7 @@ flowchart TD
 
 ### Ending a mission
 
-Close out. `/finish-mission` checks that no open question and no task remains, composes a short summary of the mission from its goal, decisions, and completed tasks, records the mission's lasting changes to how the project is worked on, and removes the mission's directory in one `Mission-finish: <path>` commit whose body is the mission's title and that summary, every lasting-change edit riding in the same commit. Where the context file states where lasting knowledge is recorded, finish writes each change in the place it states for that kind of knowledge, leaving out what the documents there already hold, and keeps the rules the project states for those documents; when the project states a check for them, the check must pass before the commit, and if it still fails after one repair, finish stops with its edits left uncommitted. A change none of the stated places fits is written nowhere and listed in finish's report for you to place by hand, the mission finishing all the same. Where the context file states no such place, the lasting changes go into the context file itself. A mission is finished exactly when its directory is gone: its files stand in the commit before the finish, later skills read its summary back from the finish commit, and reverting that commit makes the mission live again. `/capture-mission-principle-updates <path>` is the optional principle harvester described [below](#the-answer-principle-learning-loop); finish is its natural moment, since the mission's answers are complete by then, but it is never run by finish and runs on a live mission too. From `D5` the loop returns to **Initializing a mission** for the next one.
+Close out. `/finish-mission` checks that no open question and no task remains, composes a short summary of the mission from its goal, decisions, and completed tasks, records the mission's lasting changes to how the project is worked on, and removes the mission's directory in one `Mission-finish: <path>` commit whose body is the mission's title and that summary, every lasting-change edit riding in the same commit. Where the mission's goal names the idea the mission was handed over from and that idea's directory still stands, the same commit removes the idea's directory beside the mission's: a carried-out idea leaves with its mission, and no other skill removes an idea. Where the context file states where lasting knowledge is recorded, finish writes each change in the place it states for that kind of knowledge, leaving out what the documents there already hold, and keeps the rules the project states for those documents; when the project states a check for them, the check must pass before the commit, and if it still fails after one repair, finish stops with its edits left uncommitted. A change none of the stated places fits is written nowhere and listed in finish's report for you to place by hand, the mission finishing all the same. Where the context file states no such place, the lasting changes go into the context file itself. A mission is finished exactly when its directory is gone: its files stand in the commit before the finish, later skills read its summary back from the finish commit, and reverting that commit makes the mission live again, its idea standing again with it. `/capture-mission-principle-updates <path>` is the optional principle harvester described [below](#the-answer-principle-learning-loop); finish is its natural moment, since the mission's answers are complete by then, but it is never run by finish and runs on a live mission too. From `D5` the loop returns to the ideation stage for the next idea, and through its promotion to **Initializing a mission**.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'ui-sans-serif, system-ui','lineColor':'#94a3b8','primaryBorderColor':'#475569'},'flowchart':{'wrappingWidth':9999,'curve':'basis'}}}%%
@@ -190,7 +233,11 @@ You never stage anything by hand. **Every skill that changes files ends by commi
 | Subject | Made by |
 |---|---|
 | `Workflow-bootstrap: missions` | `/init-mission-base-workflow` |
-| `Mission-definition: <path>` | `/define-mission-goal` |
+| `Idea-opening: <idea path>` | `/discuss-new-mission-idea`, when it writes the idea and again for what its conversation settles |
+| `Idea-review: <idea path>` | `/review-mission-idea` |
+| `Idea-input: <idea path>` | `/discuss-mission-idea-open-question` |
+| `Idea-change: <idea path>` | `/discuss-in-mission-idea-context`, one per confirmed plan |
+| `Mission-definition: <path>` | `/promote-mission-idea-to-delivery`, the new mission and the marked idea together |
 | `Starting-state: <path>` | `/specify-mission-starting-state`, and `/derive-tasks` or `/submit-task` when they refresh a stale starting state |
 | `Requirements-review: <path>` | `/review-mission-requirements` |
 | `Alternatives-annotation: <Short Title>` | `/provide-alternatives-to-all-open-questions`, one per question |
@@ -203,10 +250,11 @@ You never stage anything by hand. **Every skill that changes files ends by commi
 | `Task-derivation: <path>` | `/derive-tasks` |
 | `Task-submission: <task title>` | `/submit-task` |
 | `Task-completion: <task heading>` | `/complete-all-tasks`, one per task, and `/complete-task` |
+| `Context-change: <path>` | `/discuss-in-mission-context`, one per confirmed plan |
 | `Mission-finish: <path>` | `/finish-mission` |
 | `Principle-capture: <path>` | `/capture-mission-principle-updates` |
 
-A subject that names a mission names it by its path, trailing slash included, so two missions that share a slug in different scopes never share a subject. One unit of work is one commit: each answer, each annotated question, and each completed task lands on its own, so reverting one commit undoes exactly that unit, and reverting an answer reopens its question. A completed task's commit carries its verified acceptance bar as the body, a finish commit the mission's summary, and an answer commit the rationale behind the answer, or the chosen alternative's text. A run that changes nothing commits nothing rather than making an empty commit. The conversational skills, `/discuss-mission-goal`, `/discuss-open-question`, `/discuss-new-task`, and `/ask-in-mission-context`, change no files and never commit.
+A subject that names a mission names it by its path, trailing slash included, so two missions that share a slug in different scopes never share a subject, and a subject that names an idea names it by its directory's path in the same way. One unit of work is one commit: each answer, each annotated question, and each completed task lands on its own, so reverting one commit undoes exactly that unit, and reverting an answer reopens its question. A completed task's commit carries its verified acceptance bar as the body, a finish commit the mission's summary, an answer commit the rationale behind the answer, or the chosen alternative's text, and a confirmed plan's commit a few lines on what changed and why. A run that changes nothing commits nothing rather than making an empty commit. `/discuss-open-question` and `/discuss-new-task` change no files and never commit: what they settle is recorded by the skill they run on approval. The two catch-alls, `/discuss-in-mission-idea-context` and `/discuss-in-mission-context`, commit only a plan you confirmed.
 
 The git log is the project's record of finished work: completed tasks and finished missions are read back from their commits, not from files. Read it in a full clone when the whole of it matters, since a shallow clone holds only part of the history.
 
