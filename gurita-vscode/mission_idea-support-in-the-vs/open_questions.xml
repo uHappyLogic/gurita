@@ -27,31 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="New mission row name">
-    <question>The VS Code extension&apos;s side-bar row **New mission** runs the `discuss-new-mission-idea` recipe, whose conversation today ends by offering to promote the idea, so one run can leave a mission behind. Once `/discuss-new-mission-idea` never asks to promote, a run of that row leaves an idea and no mission. Does the row keep the name **New mission**, or is it renamed for what its run now leaves, and to what?</question>
-    <applied-principle>Name by distinctive function</applied-principle>
-    <recommendation option="Rename to New idea">It is the shortest label true of every run, attended or headless: the run leaves an idea, the thing the side bar now lists under that very word, and the label keeps the form of the name it replaces.</recommendation>
-    <alternative id="Rename to New idea">
-      The row and its command&apos;s title become **New idea**, naming exactly what a run leaves: a new `ideas/&lt;slug&gt;/idea.md`. The `discuss-new-mission-idea` recipe behind it keeps its name.
-      <advantage>It is the shortest label that is true of every run, and it uses the one word the goal gives the things the side bar is to list, so the user knows what to look for once the run has started.</advantage>
-      <drawback>Nothing in the label links an idea to a mission, so a newcomer looking for how to start a mission is not told that this is the first step. How much that costs depends on whether a row that defines a mission still stands in the view. The label also has to change in the documents, the screenshots, and the tests that name it.</drawback>
-    </alternative>
-    <alternative id="Keep New mission">
-      The row, its command&apos;s title, and every mention in the extension&apos;s documents stay **New mission**. The name states the purpose the user starts with, a new piece of work, and not what the run leaves.
-      <advantage>Every mission starts from an idea, so this row stays the visible first step for somebody who opens the extension wanting a mission, under the name existing users and the documents already know.</advantage>
-      <drawback>The label promises what the run no longer does: the conversation ends with an idea and no mission, no mission row appears, and only the hover text or `USAGE.md` can tell the user that a promotion must follow.</drawback>
-    </alternative>
-    <alternative id="Rename to New mission idea">
-      The row and its command&apos;s title become **New mission idea**, naming what a run leaves together with what it is for, in the words of the `discuss-new-mission-idea` skill it runs.
-      <advantage>It is true of what the run leaves and still tells a newcomer that this is where a mission begins, and it matches the skill and recipe names shown in the hover text and the Settings window.</advantage>
-      <drawback>It introduces a second, longer term for what the goal and the idea skills&apos; lines simply call an idea, takes more of the narrow row that also shows the model and effort, and can be misread at a glance as the old **New mission**. It needs the same changes to the documents, screenshots, and tests as any rename.</drawback>
-    </alternative>
-    <alternative id="Rename to Discuss new idea">
-      The row and its command&apos;s title become **Discuss new idea**, naming the activity the click starts, a conversation about an idea, and not only the thing it leaves. Its form is a verb with its object, as in **Define mission** and **Bootstrap the workflow**.
-      <advantage>It prepares the user for what happens after the click, an interactive conversation that asks for inputs and not a form that creates an entry, and follows the verb-first form of the other action rows.</advantage>
-      <drawback>It is untrue of a headless variant of the recipe, whose run writes and reports the idea and holds no conversation, and it does not say that an idea is created and kept. It can also be confused with the discussions held on an idea that already exists. It needs the same changes to the documents, screenshots, and tests as any rename.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea window opening itself">
     <question>In the VS Code extension the window of a mission that a **New mission** or **Define mission** run defines opens by itself, on the first re-read that lists the new mission while the run&apos;s terminal is still open. When a run started from the side bar opens a new idea, does that idea&apos;s window open by itself the same way, or only on a click on the idea&apos;s row?</question>
     <recommendation option="Open at once, focus kept">What a side-bar run creates shows itself, as a mission does, so the new idea and its next step are in sight with no row to look for, while the cursor stays in the terminal where the opening conversation has just begun to ask.</recommendation>

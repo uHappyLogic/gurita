@@ -144,5 +144,9 @@ An idea's row tells apart four states: not reviewed yet, while git holds no `Ide
 
 A handed-over idea keeps its row, marked as handed over, and a click on it opens its own idea window as for any other idea. The window says that the idea was handed over and names the mission, with a control that opens the mission's window while that mission is live. It still lists the open questions left standing and the decisions to be made during delivery, and opens `idea.md`, but holds no control that starts a run.
 
+### The New mission row becomes New idea
+
+The side-bar row **New mission** and its command's title become **New idea**, naming exactly what a run leaves: a new `ideas/<slug>/idea.md`. The `discuss-new-mission-idea` recipe behind it keeps its name.
+
 ## Out of Scope
 
