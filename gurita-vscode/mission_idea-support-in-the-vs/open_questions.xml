@@ -1,1 +1,143 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Opening skill close">
+    <question>`/discuss-new-mission-idea` closes its conversation today by showing the mission&apos;s goal with a placement and asking one approval to promote the idea, and on a decline it ends on its opening report, `Idea opened.` with the `Opened at` line beneath. Once the skill never asks to promote, what does an attended run end on after the conversation closes and what it settled is committed: that report again, a closing line of its own, or nothing beyond the conversation&apos;s last message?</question>
+  </open-question>
+  <open-question id="Direct update boundary">
+    <question>`/discuss-in-mission-idea-context` is to update an idea&apos;s document directly where what it is given is a new fact about the idea, while today it changes `idea.md` only through a plan the user approves. What does the skill take as a new fact, written with no plan and no approval, and what still takes a plan: for instance an input the author states outright on one side, and a request to reword, move, or remove what the document already holds on the other?</question>
+  </open-question>
+  <open-question id="Brought decision challenge">
+    <question>By `core/shared/idea-inputs.md` a decision the author brings to an idea skill is challenged briefly, once, and kept where the author doubles down, and `/discuss-in-mission-idea-context` makes that challenge at the head of the plan it asks approval for. Once the skill updates the idea&apos;s document directly for a new fact, is a decision the author states still challenged before it is written, which a headless run has nobody to answer, or written at once as made?</question>
+  </open-question>
+  <open-question id="Direct update question check">
+    <question>A plan of `/discuss-in-mission-idea-context` checks every open question standing in the idea against the change it makes: one the change gives the input for leaves its section, one whose ground shifts has its text brought in line, and one that became a decision moves to the list of decisions. Does a direct update, made with no plan, carry out the same check, or write the new fact where it bears and leave every open question as it stands?</question>
+  </open-question>
+  <open-question id="Direct update report">
+    <question>`/discuss-in-mission-idea-context` ends a run that carried out an approved plan on the fixed line `Idea changed.` alone, the plan having shown the user what would change. A direct update of the idea&apos;s document is made with no plan shown. Does its report say what was written, and in which form, or is it that same fixed line alone?</question>
+  </open-question>
+  <open-question id="Commit failure report">
+    <question>Every change `/discuss-in-mission-idea-context` makes is to be committed automatically, without asking about the commit or mentioning it. Today a failed commit stops the run on `Idea change not committed — the commit tool failed.`, with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.` Do those two lines stay as the report of a commit that did not land, or does not mentioning the commit reach them too?</question>
+  </open-question>
+  <open-question id="Priming part">
+    <question>Input on a selected decision to be made during delivery is given through `/discuss-in-mission-idea-context`, as a priming part, a prompt segment the VS Code extension provides, followed by what the user typed. Two choices constrain each other here. What does the priming part hold: the selected entry&apos;s identifier alone, the identifier with the entry&apos;s text, or also what the skill is to do with the input? And is it a fixed form that the skill&apos;s own text defines and recognizes, or free prose the skill reads as any other text?</question>
+  </open-question>
+  <open-question id="Priming part source">
+    <question>Every action the VS Code extension runs is a recipe line from `shipped_recipes.md` or from a recipe file of the project or the user, its placeholders filled from values the user types or the page supplies, and a variant&apos;s lines can be edited in the Settings window. Where does the wording of the priming part stand, the prompt segment the extension puts before a user&apos;s input on a decision to be made during delivery: in the recipe line itself, where a user can edit it, or in the extension&apos;s code, reaching the line through a placeholder?</question>
+  </open-question>
+  <open-question id="Decision entry after input">
+    <question>An idea&apos;s author may give input, at the level of the idea, on a selected entry of its list of decisions to be made during delivery, through `/discuss-in-mission-idea-context`. By `core/shared/idea-inputs.md` the list holds only what is left to delivery, and a decision the author makes and keeps is written into the document as made and is no entry of the list. What does input on an entry do to that entry: leave it as it stands, the input written elsewhere in the document, reword it, or remove it from the list where the input settles it?</question>
+  </open-question>
+  <open-question id="Automatic scope derivation">
+    <question>Promoting an idea is always to assign the mission&apos;s scope automatically. Today `/promote-mission-idea-to-delivery` takes the scope from a required `--at &lt;scope&gt;` and reads neither the context file nor the project&apos;s layout, and the placement rule, the one directory holding the core of the work, as deep as the core allows, is applied only by the closing proposal of `/discuss-new-mission-idea`, which goes. From what does the promotion arrive at the scope: its own reading of the project against the idea when it runs, or a placement an earlier idea skill worked out and recorded with the idea?</question>
+  </open-question>
+  <open-question id="Promotion at flag">
+    <question>`/promote-mission-idea-to-delivery --idea &lt;path&gt; --at &lt;scope&gt;` requires `--at` today and stops without it, and promoting an idea is always to assign the mission&apos;s scope automatically. What becomes of `--at`: is it removed, so that no scope can be given, or kept as an optional override of the automatic placement?</question>
+  </open-question>
+  <open-question id="Scope for missing core">
+    <question>The mission-definition tool refuses a scope that is not an existing directory, and the placement `/discuss-new-mission-idea` proposes today names the nearest existing ancestor when the directory holding the core of the work does not exist yet, or says the user can create it first. When the promotion assigns the scope itself and that directory does not exist yet, does it place the mission at the nearest existing ancestor, create the directory, or stop without defining a mission?</question>
+  </open-question>
+  <open-question id="Idea open question form">
+    <question>An idea&apos;s open questions must be kept in a form reliable enough for tooling to extract them for display, and keeping them in `idea.md` is acceptable where that can be achieved there. Today each is a `###` heading under `## Open questions` that is its Short Title alone, with its text and, where samples were found, a `Samples:` line over `- ` bullets beneath, written by the skills with the file tools. In which form are they kept: that Markdown form as it stands, a stricter form within `idea.md`, or a file of their own beside it?</question>
+  </open-question>
+  <open-question id="Idea form guarantee">
+    <question>No tool of the plugin reads or writes an idea: the idea skills edit `idea.md` with the file tools, the author may edit it by hand, and nothing checks the result, while the VS Code extension is to extract the open questions and the decision entries from it. What keeps those parts in the form the extraction needs: the skills&apos; own text alone, a plugin tool that becomes their one writer, as the open-question tool is of a mission&apos;s `open_questions.xml`, or a check a skill runs on the document before committing it?</question>
+  </open-question>
+  <open-question id="Decision identifier form">
+    <question>Each entry of an idea&apos;s list of decisions to be made during delivery is to carry a unique identifier, by which the VS Code extension names the entry a user gives input on. An entry today is a `- ` bullet naming a kind of decision in general words, reworded and merged with its like as the idea is shaped, and it carries no identifier. What is the identifier: a short title of a few words unique among the entries, as an open question&apos;s Short Title is, or a short code, such as a number, that is never used again?</question>
+  </open-question>
+  <open-question id="Decision entry layout">
+    <question>Each entry of an idea&apos;s list of decisions to be made during delivery is to carry a unique identifier, and the VS Code extension is to extract the entries for display. How is an entry written in `idea.md`: as a `- ` bullet that opens with its identifier, or under a `###` heading that is its identifier, with the entry&apos;s text beneath, as an open question is written?</question>
+  </open-question>
+  <open-question id="Section line after rename">
+    <question>The section `## Where the idea ends` of an idea&apos;s document holds two things today: a few general sentences on what kind of thing the idea holds and what kind is its mission&apos;s, and the list of decisions left to delivery. Once the section is renamed `## Decisions to be made during delivery`, do those sentences stay in it above the list, move elsewhere in the document, or leave it, so that the section holds the list alone?</question>
+  </open-question>
+  <open-question id="Decision list wording">
+    <question>The idea skills and the two shared idea documents call the list under `## Where the idea ends` the list of decisions left to delivery throughout, and `/discuss-mission-idea-open-question` reports a question that moved there with the fixed outcome `moved to the decisions left to delivery`. Once the section is renamed `Decisions to be made during delivery`, do the skills&apos; text and that fixed outcome take the new words too, or is the heading alone renamed?</question>
+  </open-question>
+  <open-question id="Idea discovery reach">
+    <question>The VS Code extension&apos;s side bar is to list the project&apos;s ideas, and nothing finds an idea today: `/discuss-new-mission-idea` creates every idea at `ideas/&lt;slug&gt;/` under the workspace root, while `/promote-mission-idea-to-delivery` accepts any directory holding an `idea.md`. Which directories does the extension list as ideas: only those directly under `ideas/` at the root, or every directory holding an `idea.md` anywhere in the work tree?</question>
+  </open-question>
+  <open-question id="Idea reader placement">
+    <question>The VS Code extension parses a mission&apos;s `open_questions.xml` in its own code and reads the live missions through its bundled copy of the plugin&apos;s missions tool, while no plugin tool reads an idea, and `core/shared/README.md` lists an idea discovery pattern and a tool query among the retired forms of how a skill is given an idea. Where does the code live that finds the project&apos;s ideas and extracts an idea&apos;s parts from `idea.md` for the extension: in the extension&apos;s own TypeScript, or in a plugin tool under `core/tools/` that the extension bundles and runs?</question>
+  </open-question>
+  <open-question id="Idea rows placement">
+    <question>The VS Code extension&apos;s side bar holds one view, **Missions**, a tree of the two rows that start a mission, one row per live mission, and the **Finished missions** row, and the panel that lists the missions is to list the ideas too. Where do the idea rows stand: in that same tree, as a group of their own beside the mission rows, or in a second view of their own in the same side-bar container?</question>
+  </open-question>
+  <open-question id="Idea row states">
+    <question>The VS Code extension&apos;s side bar is to show each idea&apos;s status, and an idea&apos;s document states only two things of it: which open questions stand, and, by the handover mark, whether it was handed over as a mission. Whether a review pass has run since the idea last changed can be read only from its `Idea-review:` commits. Which states does an idea&apos;s row tell apart?</question>
+  </open-question>
+  <open-question id="Handed-over idea display">
+    <question>A handed-over idea stands untouched in the tree until its mission&apos;s finish removes it, every idea skill stops on it with one fixed line, and its mission has a row and a window of its own in the VS Code extension. How does the extension show such an idea: not at all, as a row that opens its mission&apos;s window, or as a row with an idea window of its own in which nothing can be run?</question>
+  </open-question>
+  <open-question id="Idea waiting on author">
+    <question>In the VS Code extension a mission&apos;s row shows a bell, and counts in the view&apos;s badge, while the mission waits on the user, in exactly two states: recommendations standing to be approved, and a stopped run whose terminal is still open. Every open question of an idea asks for an input only its author holds. Does an idea with open questions standing count as waiting on the user, with the bell on its row and a place in the badge&apos;s count, or does no idea ever wait?</question>
+  </open-question>
+  <open-question id="New mission row name">
+    <question>The VS Code extension&apos;s side-bar row **New mission** runs the `discuss-new-mission-idea` recipe, whose conversation today ends by offering to promote the idea, so one run can leave a mission behind. Once `/discuss-new-mission-idea` never asks to promote, a run of that row leaves an idea and no mission. Does the row keep the name **New mission**, or is it renamed for what its run now leaves, and to what?</question>
+  </open-question>
+  <open-question id="Define mission row fate">
+    <question>The VS Code extension&apos;s side-bar row **Define mission** runs the `promote-mission-idea-to-delivery` recipe on an idea&apos;s path and a scope, both typed into input boxes, because the extension lists no idea today. Once the ideas are listed and the promotion assigns the scope itself, does that row stay, asking for an idea&apos;s path alone, or go, the promotion started only from an idea&apos;s row or window?</question>
+  </open-question>
+  <open-question id="Idea window opening itself">
+    <question>In the VS Code extension the window of a mission that a **New mission** or **Define mission** run defines opens by itself, on the first re-read that lists the new mission while the run&apos;s terminal is still open. When a run started from the side bar opens a new idea, does that idea&apos;s window open by itself the same way, or only on a click on the idea&apos;s row?</question>
+  </open-question>
+  <open-question id="Mission window after promotion">
+    <question>In the VS Code extension the window of a mission that a **Define mission** run defines opens by itself on the first re-read listing it, a behaviour tied to the two side-bar rows that start a mission. When a promotion is started from an idea&apos;s row or window instead, does the new mission&apos;s window open by itself the same way, or only on a click on the mission&apos;s row?</question>
+  </open-question>
+  <open-question id="Idea window content">
+    <question>In the VS Code extension an idea&apos;s window lists the idea&apos;s open questions and, in a sub tab beside them, its decisions to be made during delivery, and it can open `idea.md` in a native editor. Beyond those, does the window show the rest of the document on its page, the goal and the free-prose sections, or only the idea&apos;s title, path, and status, the document itself read in the editor?</question>
+  </open-question>
+  <open-question id="Idea window actions">
+    <question>Three idea skills work on an existing idea beside the promotion: `/review-mission-idea`, which alone raises its open questions, `/discuss-mission-idea-open-question`, and the catch-all `/discuss-in-mission-idea-context`, and no shipped recipe of the VS Code extension invokes any of them today. Which idea-wide actions does an idea&apos;s window offer, apart from those on a single open question or decision: a review pass, a free question or statement to the catch-all, and the promotion to a mission, or only some of these?</question>
+  </open-question>
+  <open-question id="Open question card controls">
+    <question>An idea&apos;s open question has no alternatives, no recommendation, and no answer skill: given the Short Title alone, `/discuss-mission-idea-open-question` shows the question with its samples and waits for a reply, and given `&lt;Short Title&gt;. &lt;input&gt;` it records that input at once, the one form a headless run records. Which controls does an open question&apos;s card in the VS Code extension&apos;s idea window carry: one that opens an interactive session on the question, one that asks for the input as typed text and records it in a headless run, or both?</question>
+  </open-question>
+  <open-question id="Idea recipe line modes">
+    <question>Every action the VS Code extension runs is a recipe line, and the shipped lines that exist to talk with a person are interactive `claude` lines while the others run headless with `-p`. Of the lines the idea actions add, a review pass with `/review-mission-idea`, a free question to `/discuss-in-mission-idea-context`, and input on a decision to be made during delivery through that same skill, which run headless and which interactive?</question>
+  </open-question>
+  <open-question id="Review pass chaining">
+    <question>By its own text a `/review-mission-idea` pass is repeated: once after the idea is opened, and again after every input its author gives, since an input given can open another question. Does any shipped recipe of the VS Code extension chain a review pass behind another idea step, such as the opening conversation or the recording of an input, or is the review only ever an action of its own?</question>
+  </open-question>
+  <open-question id="Idea run handling">
+    <question>The VS Code extension holds a run under a live mission&apos;s path: only such a run gets an end file, a run-end notification, a last-run report, the running and ended states on its page, and the refusal of a second click while it goes, and a run that belongs to no mission simply ends when its terminal closes. Is a run started for an idea held under that idea&apos;s path with the same handling, or does it run as the runs of the side bar&apos;s mission-starting rows do, belonging to nothing?</question>
+  </open-question>
+  <open-question id="Hand-edited idea document">
+    <question>The VS Code extension&apos;s idea window can open `idea.md` in a native editor, where the author may edit it by hand and leave the change uncommitted, and every idea skill commits `idea.md` whole under its own subject, so the next run that commits would record the hand edit under that subject. A mission&apos;s page shows a notice, display only, while `requirements.md` or `open_questions.xml` holds an uncommitted change. What does the extension do while an idea&apos;s `idea.md` holds an uncommitted change: nothing, show such a notice, refuse to start a run for the idea, or offer a control that commits the edit?</question>
+  </open-question>
+  <open-question id="Idea window after reload">
+    <question>In the VS Code extension a live mission&apos;s window is restored after a reload of the editor, through a panel serializer, and a finished mission&apos;s window is not. Is an idea&apos;s window restored after a reload, or opened again from its row?</question>
+  </open-question>
+  <open-question id="Unreadable idea document">
+    <question>The VS Code extension is to extract an idea&apos;s open questions and its decisions to be made during delivery from `idea.md`, which the skills and the author write as Markdown, and a mission&apos;s row shows `?` in the place of each fact that could not be read, the cause in its hover text. What do an idea&apos;s row and window show when its `idea.md` does not hold the form the extraction needs, such as no goal section, two open questions under one Short Title, or a decision entry with no identifier?</question>
+  </open-question>
+  <open-question id="Promotion click confirmation">
+    <question>A promotion is one way: it creates the mission and marks the idea as handed over, after which no skill edits the idea, every open question still standing in it is left unanswered, and `/promote-mission-idea-to-delivery` itself asks nothing. Does a click on the VS Code extension&apos;s control that promotes an idea ask the user to confirm first, always or only while open questions stand, or start the run at once?</question>
+  </open-question>
+  <open-question id="Development-ideas channel kind">
+    <question>The VS Code extension&apos;s Discord bridge keeps three standing channels in the project&apos;s one category: the `active-missions` forum, the `needs-you` text channel, and the `finished-missions` forum. Each idea is to get a post of its own in a new place called `development-ideas`, which the idea&apos;s own document calls a category, in quotation marks. Is `development-ideas` a fourth standing channel, a forum in the project&apos;s existing category, or a Discord category of its own?</question>
+  </open-question>
+  <open-question id="Idea post content">
+    <question>In Discord a live mission&apos;s post holds one message of the bridge&apos;s, edited in place: a status text giving the state, the step, and the counts of open questions and tasks, with the mission&apos;s goal in an embed and a link to its `requirements.md` beneath. What does the bridge&apos;s message in an idea&apos;s post in `development-ideas` hold: the idea&apos;s goal alone, or also its status, the count or the Short Titles of its open questions, and a link to its `idea.md`?</question>
+  </open-question>
+  <open-question id="Idea post tags">
+    <question>The `active-missions` forum of the VS Code extension&apos;s Discord bridge carries one tag per state a mission can show, and the bridge sets a post&apos;s tag as its mission&apos;s state changes. Do the posts in `development-ideas` carry a tag for the idea&apos;s state, such as open questions standing or handed over, set by the bridge the same way, or are they untagged?</question>
+  </open-question>
+  <open-question id="Idea post at handover">
+    <question>When an idea is handed over as a mission, the mission gets a post of its own in the `active-missions` forum of the VS Code extension&apos;s Discord bridge, and the idea&apos;s directory stands untouched until the mission&apos;s finish removes it. What becomes of the idea&apos;s post in `development-ideas` at the handover: removed, kept as it is for as long as the idea&apos;s directory stands, or kept and marked as handed over, naming the mission?</question>
+  </open-question>
+  <open-question id="Idea post when gone">
+    <question>In the VS Code extension&apos;s Discord bridge a mission gone from the checked-out tree without a finish keeps its post, tagged `not checked out`, and only a finish removes it. An idea&apos;s directory can leave the tree in three ways: removed by its mission&apos;s finish commit, deleted by hand, or absent after a branch switch. What does the bridge do with an idea&apos;s post in `development-ideas` once its idea is no longer in the tree, and does it tell those cases apart?</question>
+  </open-question>
+  <open-question id="Idea waits in inbox">
+    <question>The `needs-you` channel of the VS Code extension&apos;s Discord bridge holds one mentioning message per open wait of a mission, recommendations standing to be approved, a stopped run, or a task handed to a person, and it is the one place the bridge notifies anybody. Does an idea ever open a wait there, such as open questions standing for its author, or does the bridge notify nobody about an idea?</question>
+  </open-question>
+  <open-question id="Layout number for ideas">
+    <question>By the rule in `CLAUDE.md` a changed Discord layout raises the VS Code extension&apos;s `LAYOUT_NUMBER`, now 2, which rests every connected project until its **Rebuild** removes every channel in the category, with all posts and what people wrote in them, and makes the new layout, while a setup creates any standing channel it finds missing. Does adding `development-ideas` count as a changed layout that raises the number, or is it made beside the three standing channels at the next setup or keeping, the number unchanged?</question>
+  </open-question>
+  <open-question id="People posting idea posts">
+    <question>The VS Code extension&apos;s Discord bridge creates the `active-missions` forum closed to what people would write there, Send Messages denied to everyone and allowed to the bot, so only the bridge starts a post, while people may still write beneath one. Is `development-ideas` created closed the same way, or left open, so that a person can start a post there that stands for no idea in the project?</question>
+  </open-question>
+  <open-question id="Remote Control idea sessions">
+    <question>On a project connected to Discord, the VS Code extension starts an interactive session of a mission&apos;s run for Claude Code&apos;s Remote Control, and its way in stands on the mission&apos;s Discord post for as long as the session is open, while a run that belongs to no mission gets neither. Are the interactive sessions of an idea&apos;s runs, such as a discussion of one of its open questions, started for Remote Control too, their way in shown on the idea&apos;s post, or do idea runs start as on a project not connected?</question>
+  </open-question>
+</open-questions>
