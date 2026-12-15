@@ -168,5 +168,9 @@ An idea's window carries an **Actions** list of exactly three idea-wide actions,
 
 An open question's card in the idea window carries two controls side by side, **Discuss** and **Give input**, as a mission's question card carries **Discuss** and **Answer**: the first opens an interactive session on the Short Title alone, the second asks for the input as typed text and records it in a headless run. Nothing stands on a sample.
 
+### The review runs headless, the catch-all interactive
+
+The review pass ships as a headless `claude -p` line. Both lines that invoke `/discuss-in-mission-idea-context`, the free question and the input on a decision to be made during delivery, ship as interactive `claude` lines marked `# interactive`. The mode follows the skill: the one that asks nothing runs headless, and the one that converses opens a session.
+
 ## Out of Scope
 
