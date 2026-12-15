@@ -12,7 +12,9 @@
 //    directory through VS Code's own CLI, so the session runs the extension exactly as packaged;
 // 2. seeds a sample project, a fresh git repository holding a copy of the host suite's fixture
 //    project, `tests/fixtures/host_project/`, its `fixture.mission_<slug>/` directory renamed to
-//    `mission_<slug>/`, as the host suite seeds it;
+//    `mission_<slug>/`, as the host suite seeds it, and the sample idea, `scripts/demo_idea.md`, as
+//    the `idea.md` of IDEA, committed under the `Idea-review:` subject a review pass uses, so the
+//    Ideas row holds a reviewed idea with its open questions counted;
 // 3. writes a stand-in for the harness CLI, a `claude` that runs `scripts/demo_claude.py`, into a
 //    directory placed first on the session's `PATH`, which otherwise holds only the system
 //    directories, so the recipe run is deterministic and starts no model session, and the harness
@@ -29,7 +31,7 @@
 // 6. captures a frame of the window throughout and assembles the frames, each held as long as it
 //    stood on screen, into one looping GIF with `ffmpeg`, refusing a result over MAX_BYTES;
 // 7. saves three full-resolution stills of the window, the drawn pointer hidden: the side-bar
-//    view once the mission row shows, the mission's page once it has filled `derive tasks` with the
+//    view once the mission row and the idea's row show, the mission's page once it has filled `derive tasks` with the
 //    questions' alternatives and picks drawn, and, in one more step after the recording, the
 //    Settings window, opened from the view's title bar once its harness check has finished.
 //
@@ -51,6 +53,9 @@ const REPO_ROOT = path.resolve(EXTENSION_ROOT, '..');
 const FIXTURE = path.join(REPO_ROOT, 'tests', 'fixtures', 'host_project');
 const FIXTURE_PREFIX = 'fixture.';
 const STAND_IN = path.join(__dirname, 'demo_claude.py');
+const SAMPLE_IDEA = path.join(__dirname, 'demo_idea.md');
+/** The sample idea's path in the seeded project, as the idea skills name one. */
+const IDEA = 'ideas/monthly-budgets/';
 const VSIX = path.join(EXTENSION_ROOT, 'dist', 'gurita-vscode.vsix');
 const OUTPUT = path.join(EXTENSION_ROOT, 'media', 'demo.gif');
 
@@ -150,7 +155,10 @@ function buildAndInstall(dirs) {
   );
 }
 
-/** Copies the fixture project into a fresh repository with one commit, and returns the mission's path. */
+/**
+ * Copies the fixture project into a fresh repository, commits it, then commits the sample idea as a
+ * review pass does, and returns the mission's path.
+ */
 function seedProject(dirs) {
   fs.cpSync(FIXTURE, dirs.project, { recursive: true });
   const fixtures = fs.readdirSync(dirs.project).filter((name) => name.startsWith(`${FIXTURE_PREFIX}mission_`));
@@ -166,6 +174,11 @@ function seedProject(dirs) {
   git('config', 'commit.gpgsign', 'false');
   git('add', '-A');
   git('commit', '-q', '--no-verify', '-m', 'Seed the sample project');
+  const idea = path.join(dirs.project, IDEA, 'idea.md');
+  fs.mkdirSync(path.dirname(idea), { recursive: true });
+  fs.copyFileSync(SAMPLE_IDEA, idea);
+  git('add', '--', IDEA);
+  git('commit', '-q', '--no-verify', '-m', `Idea-review: ${IDEA}`);
   return `${mission}/`;
 }
 
@@ -483,24 +496,45 @@ function settingsChecked(protocol) {
 }
 
 /**
- * Drags the side bar's edge out to SIDEBAR_WIDTH before the recording starts, so the side-bar
- * view's rows show their descriptions whole rather than cut off at the default width.
+ * Drags the side bar out to SIDEBAR_WIDTH before the recording starts, so the side-bar view's rows
+ * show their descriptions whole rather than cut off at the default width. The drag takes hold of the
+ * resize handle standing nearest the side bar's right edge, which need not lie on the edge itself,
+ * and is made again until the side bar measures that width, failing when it never does.
  */
 async function widenSideBar(protocol, session) {
-  await until('the side bar', () => session.centreOf('.part.sidebar', '() => true'));
-  const edge = await session.evaluate(`(() => {
-    const box = document.querySelector('.part.sidebar').getBoundingClientRect();
-    return { x: Math.round(box.right), y: Math.round(box.y + box.height / 2), to: Math.round(box.x + ${SIDEBAR_WIDTH}) };
-  })()`);
-  const mouse = (type, x) => protocol.send('Input.dispatchMouseEvent', { type, x, y: edge.y, button: 'left', clickCount: 1 }, session.page);
-  await mouse('mouseMoved', edge.x);
-  await mouse('mousePressed', edge.x);
-  for (let step = 1; step <= 10; step += 1) {
-    await mouse('mouseMoved', Math.round(edge.x + ((edge.to - edge.x) * step) / 10));
-    await sleep(30);
-  }
-  await mouse('mouseReleased', edge.to);
-  await sleep(500);
+  const mouse = (type, x, y, buttons) =>
+    protocol.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 }, session.page);
+  await until(`the side bar to be ${SIDEBAR_WIDTH} pixels wide`, async () => {
+    const edge = await session.evaluate(`(() => {
+      const bar = document.querySelector('.part.sidebar')?.getBoundingClientRect();
+      if (!bar || bar.width === 0) return null;
+      const middle = bar.y + bar.height / 2;
+      const handles = [...document.querySelectorAll('.monaco-sash.vertical:not(.disabled)')]
+        .map((node) => node.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.top <= middle && box.bottom >= middle)
+        .map((box) => box.x + box.width / 2)
+        .sort((one, other) => Math.abs(one - bar.right) - Math.abs(other - bar.right));
+      if (handles.length === 0) return null;
+      return { x: Math.round(handles[0]), y: Math.round(middle), width: Math.round(bar.width) };
+    })()`);
+    if (!edge) {
+      return null;
+    }
+    if (Math.abs(edge.width - SIDEBAR_WIDTH) <= 2) {
+      return edge.width;
+    }
+    const to = edge.x + SIDEBAR_WIDTH - edge.width;
+    await mouse('mouseMoved', edge.x, edge.y, 0);
+    await sleep(400);
+    await mouse('mousePressed', edge.x, edge.y, 1);
+    for (let step = 1; step <= 10; step += 1) {
+      await mouse('mouseMoved', Math.round(edge.x + ((to - edge.x) * step) / 10), edge.y, 1);
+      await sleep(30);
+    }
+    await mouse('mouseReleased', to, edge.y, 0);
+    await sleep(500);
+    return null;
+  });
 }
 
 /**
@@ -587,10 +621,11 @@ async function drive(dirs, port, mission) {
     session.startRecording();
     await sleep(1200);
     await session.click(activity);
-    const title = fs.readFileSync(path.join(dirs.project, mission, 'requirements.md'), 'utf8').split('\n')[0].replace(/^# /, '');
-    const row = await until('the mission row in the side-bar view', () =>
-      session.centreOf('.monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(title)})`),
-    );
+    const titleOf = (...file) => fs.readFileSync(path.join(dirs.project, ...file), 'utf8').split('\n')[0].replace(/^# /, '');
+    const rowTitled = (title) =>
+      session.centreOf('.monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(title)})`);
+    const row = await until('the mission row in the side-bar view', () => rowTitled(titleOf(mission, 'requirements.md')));
+    await until("the idea's row in the side-bar view", () => rowTitled(titleOf(IDEA, 'idea.md')));
     await sleep(1500);
     await session.still('sidebar');
 

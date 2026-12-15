@@ -53,17 +53,17 @@ flowchart LR
 
 ## Gurita for VS Code
 
-Gurita for VS Code, `BusyMinds.gurita-vscode`, puts your live missions in a side-bar view and a window per mission, and runs the plugin's skills from buttons in a terminal. Install it from the Extensions view, through its listing on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=BusyMinds.gurita-vscode) or, in an editor that reads Open VSX, on [Open VSX](https://open-vsx.org/extension/BusyMinds/gurita-vscode). It drives the plugin and does not replace it, so it needs the plugin installed as [Installation](#installation) below describes; its Settings window can install or update the plugin for you.
+Gurita for VS Code, `BusyMinds.gurita-vscode`, puts your live missions and your ideas in a side-bar view and a window each, and runs the plugin's skills from buttons in a terminal. Install it from the Extensions view, through its listing on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=BusyMinds.gurita-vscode) or, in an editor that reads Open VSX, on [Open VSX](https://open-vsx.org/extension/BusyMinds/gurita-vscode). It drives the plugin and does not replace it, so it needs the plugin installed as [Installation](#installation) below describes; its Settings window can install or update the plugin for you.
 
-![The Gurita side-bar view: Bootstrap the workflow, New mission, and Define mission above a live mission's row and the Finished missions row](gurita-vscode/media/sidebar-view.png)
+![The Gurita side-bar view: Bootstrap the workflow and New idea above a live mission's row, the Ideas group holding one idea with its count of open questions, and the Finished missions row](gurita-vscode/media/sidebar-view.png)
 
-The **Missions** view, behind the Gurita entry in the activity bar, lists every live mission with its next workflow step and its counts of open questions and remaining tasks, starts a new mission, and keeps the finished missions one row away.
+The **Missions** view, behind the Gurita entry in the activity bar, lists every live mission with its next workflow step and its counts of open questions and remaining tasks, opens a new idea, lists the ideas with where each stands, promotes an idea to a mission, and keeps the finished missions one row away.
 
 ![A mission's page: its workflow diagram with derive tasks filled, the actions that fit that step, and the question view on its first open question with its pick and alternatives](gurita-vscode/media/mission-page.png)
 
 A mission's page fills the workflow step to run next, runs the actions that fit that step in a terminal with one click, and walks the open questions one card at a time, each with its pick, its alternatives, and the buttons that discuss or answer it, beside the mission's remaining and completed tasks.
 
-![The Gurita Settings window: the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, each harness's models and efforts, and the default task assignment's harness, model, and effort dropdowns](gurita-vscode/media/settings-window.png)
+![The Gurita Settings window: the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, and each harness's models and efforts](gurita-vscode/media/settings-window.png)
 
 The Settings window checks each harness's copy of the plugin, keeps each harness's models and efforts, and lets you re-point every variant of every recipe onto another harness, model, or effort.
 

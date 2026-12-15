@@ -126,13 +126,14 @@ build writes is committed.
   ```
 
   It builds and installs the package into a throwaway VS Code profile, its window 1440 by 900 and
-  its side bar widened so every row's description shows whole, seeds a sample project from
-  `tests/fixtures/host_project/`, opens its mission from the side-bar view, and runs the
+  its side bar widened so every row's description shows whole, the run failing when it does not reach
+  that width, seeds a sample project from `tests/fixtures/host_project/` with the sample idea
+  `scripts/demo_idea.md` committed in it as a reviewed idea, so the **Ideas** row has a row beneath it, opens its mission from the side-bar view, and runs the
   `Review requirements` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
   `PATH`, so no model session starts and the harness check finds Claude Code's Gurita copy up to
   date; the stand-in commits each line's work under the subject the real skill uses, the
   `Starting-state:` and `Requirements-review:` commits the page's diagram reads among them. It saves
-  the side-bar still once the mission row shows and, once the run's notification is closed, the
+  the side-bar still once the mission row and the idea's row show and, once the run's notification is closed, the
   mission-page still once the page has filled `derive tasks` with the questions' alternatives and
   picks drawn, the status area saying the run finished, and after the recording opens the Settings
   window and saves its still once the harness check has finished. The four files are written

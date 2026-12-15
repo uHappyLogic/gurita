@@ -1,18 +1,33 @@
 # Gurita for VS Code
 
-Gurita for VS Code (`gurita-vscode`) puts the Gurita plugin's live missions in a side-bar view
-behind its own activity-bar entry and in a window per mission in the editor area: each mission's page with its question view and remaining tasks, and buttons that
-run the plugin's skills as recipes in a terminal. It drives the `claude` and `agy` command-line tools with the
+Gurita for VS Code (`gurita-vscode`) puts the Gurita plugin's live missions, and the ideas
+they start from, in a side-bar view behind its own activity-bar entry and in a window per mission and
+per idea in the editor area: each with its open questions, a mission's with its remaining tasks too,
+and buttons that run the plugin's skills as recipes in a terminal. It drives the `claude` and `agy` command-line tools with the
 Gurita plugin installed in them; it does not replace the plugin.
 
 ## The side-bar view
 
-![The Gurita side-bar view: Bootstrap the workflow, New mission, and Define mission, each described by its variant's model and effort, above a live mission's row with its short step name and its question and task counts, and the Finished missions row](media/sidebar-view.png)
+![The Gurita side-bar view: Bootstrap the workflow and New idea, each described by its variant's model and effort, above a live mission's row with its short step name and its question and task counts, the Ideas group holding one idea with its count of open questions, and the Finished missions row](media/sidebar-view.png)
 
 The **Missions** view, behind the Gurita entry in the activity bar, is where you start: it lists
 every live mission with its next workflow step and its counts of open questions and remaining
-tasks, starts a new mission from **New mission** or **Define mission**, offers the workflow
-bootstrap while the project lacks it, and keeps the finished missions one row away.
+tasks, offers the workflow bootstrap while the project lacks it, and keeps the finished missions one
+row away. Every mission starts from an idea, a document under `ideas/` saying what you want done:
+**New idea** opens one from the description you type, in a conversation about it, and the **Ideas**
+group lists the project's ideas, each with where it stands: no review recorded, its count of open
+questions, reviewed, or handed over. **Promote to Mission** on an idea's row turns the idea into a
+mission, working out by itself where in the project that mission belongs.
+
+## An idea's window
+
+A click on an idea's row opens its window, where the idea is shaped before any mission exists. It
+shows the idea's goal on request and opens its `idea.md` in an ordinary editor tab, and its three
+actions review the idea for what only you can give, ask a question about it or tell it something new,
+and promote it to a mission. Its open questions stand one card at a time, each with its samples and
+the buttons **Discuss** and **Give input**, and a tab beside them lists the decisions to be made
+during delivery, where you can give input on the one you select. Once the idea is handed over, its
+window stays to read and names the mission it became.
 
 ## A mission page
 
@@ -39,17 +54,19 @@ made: it checks that each harness has the Gurita plugin installed and up to date
 updates it, enables or disables each harness, keeps each harness's models and efforts, and lets
 you duplicate, rename, and re-point every variant of every recipe onto another harness, model, or
 effort. Its **Discord** section, if you want it, connects the project to a Discord server through a
-bot of its own, which keeps three channels in a category there: an `active-missions` forum with
+bot of its own, which keeps four channels in a category there: an `active-missions` forum with
 one post per live mission, whose first message is the mission's status, edited in place and
 tagged by the mission's state; a `needs-you` inbox with one message per thing waiting on you,
-mentioning the people you list and removed once it is settled; and a `finished-missions` forum
-with one post per mission finished from then on. An interactive session is opened for Claude
-Code's Remote Control, so you can carry it on from claude.ai/code or the Claude app away from the
+mentioning the people you list and removed once it is settled; a `finished-missions` forum
+with one post per mission finished from then on; and a `development-ideas` forum with one post per
+idea, holding its state, its count of open questions, and its goal, tagged by that state, marked once
+the idea is handed over, and removed once the idea is gone from the project. An interactive session
+on a mission or on an existing idea is opened for Claude Code's Remote Control, so you can carry it on from claude.ai/code or the Claude app away from the
 machine. The one thing taken back from Discord is **End session**, a button on the inbox message
 of a task handed to you in a Claude Code session, which only the people you list may click:
 nothing in Discord starts a run or answers a question. **Rebuild** removes, once you confirm what
-it names, everything standing in the project's category and makes the three channels anew from
-the live missions alone.
+it names, everything standing in the project's category and makes the four channels anew from
+the live missions and the ideas alone.
 
 ## See it run
 
