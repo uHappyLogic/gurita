@@ -71,6 +71,36 @@
   </open-question>
   <open-question id="Commit failure report">
     <question>Every change `/discuss-in-mission-idea-context` makes is to be committed automatically, without asking about the commit or mentioning it. Today a failed commit stops the run on `Idea change not committed — the commit tool failed.`, with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.` Do those two lines stay as the report of a commit that did not land, or does not mentioning the commit reach them too?</question>
+    <alternative id="Keep both lines">
+      Not mentioning the commit covers only a commit that lands. Both lines stay word for word: a failed commit stops the run on `Idea change not committed — the commit tool failed.` with the tool&apos;s `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea&apos;s document held no uncommitted change.`
+      <advantage>Every outcome in which the automatic commit did not happen is named exactly, in the same form the other idea skills use for theirs, and the rows of `tests/fixed_console_lines.tsv` by which the extension&apos;s runner judges a headless line need no change.</advantage>
+      <drawback>The harmless case, where nothing was left to commit and the user has nothing to do, still ends the conversation on a line about a commit, which the goal&apos;s &quot;without mentioning it&quot; reads most plainly as ruling out.</drawback>
+    </alternative>
+    <alternative id="Keep failure, reword no-change">
+      The failed commit keeps its stop line, the tool&apos;s `Error:` line, and the uncommitted path. The nothing-changed case keeps a fixed no-op line of its own, reworded to speak of the idea and not of the commit, such as `Idea unchanged — its document already held this.`
+      <advantage>The commit is named only where the user has something to repair, while a run that changed nothing is still told apart from one that did, for a reader and for the runner alike.</advantage>
+      <drawback>The commit tool gives one answer for two causes, a document left as it stood and a path the project ignores, so a line saying the idea is unchanged is false in the second, where the text was written and is simply not recorded. The line and its fixed-line row change, and it stops matching the wording of the sibling idea skills.</drawback>
+    </alternative>
+    <alternative id="Keep failure, drop no-change">
+      The failed commit keeps its stop line, the tool&apos;s `Error:` line, and the uncommitted path. The nothing-changed line is removed: such a run closes exactly as a run whose commit landed does.
+      <advantage>It leaves one exception to not mentioning the commit, the one the user must act on, and one fixed line fewer to keep in the skill and the table.</advantage>
+      <drawback>A run that recorded nothing closes as if it had, so a document the project ignores is never noticed as unrecorded. Whether that close is outright false depends on what a direct update&apos;s report says, which another question owns.</drawback>
+    </alternative>
+    <alternative id="Reword both lines">
+      Neither line of the skill&apos;s own names the commit. A failure still stops the run on a fixed stop line, put in terms of the idea&apos;s document, such as `Idea change not recorded — the idea&apos;s document needs attention.`, with the tool&apos;s `Error:` line and the document&apos;s path beneath; the nothing-changed case ends on a fixed no-op line such as `Idea unchanged — its document already held this.`
+      <advantage>It follows &quot;without mentioning it&quot; in every line the skill words itself, and still loses no signal: a failure stops a headless chain, and both outcomes stay distinct from a change that landed.</advantage>
+      <drawback>The failure line grows vaguer exactly where precision helps, since the text is in the file and only its commit is missing, and the tool&apos;s `Error:` line beneath names the git command anyway. Both fixed-line rows change and part from the sibling idea skills&apos; wording.</drawback>
+    </alternative>
+    <alternative id="Reword failure, drop no-change">
+      A failure still stops the run on a fixed stop line that speaks of the idea&apos;s document and not of the commit, with the tool&apos;s `Error:` line and the path beneath. The nothing-changed line is removed: such a run closes exactly as a run whose commit landed does.
+      <advantage>The skill words no line about a commit and reports only the one outcome that needs the user, the smallest set of lines that still surfaces a failure.</advantage>
+      <drawback>It carries both costs at once: a failure line that does not say plainly that only the commit is missing, and a run that recorded nothing, an ignored document included, passing for one that did.</drawback>
+    </alternative>
+    <alternative id="Report neither">
+      Not mentioning the commit reaches every outcome. Both lines are removed, along with the `Error:` line and the path: whatever the commit tool answers, the run closes as a run whose commit landed does, and a change whose commit failed stays written in `idea.md`, uncommitted.
+      <advantage>It is the goal&apos;s wording taken literally, with the commit never surfacing in the conversation. The text itself is not lost, and since every idea skill commits `idea.md` whole, the next one whose commit lands records it.</advantage>
+      <drawback>A lasting failure, such as a refusing hook, goes unseen: changes pile up uncommitted or land later under another skill&apos;s subject, a headless chain goes on past the failure as a success, and the user, told that every change is committed automatically, has no reason to check.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Priming part">
     <question>Input on a selected decision to be made during delivery is given through `/discuss-in-mission-idea-context`, as a priming part, a prompt segment the VS Code extension provides, followed by what the user typed. Two choices constrain each other here. What does the priming part hold: the selected entry&apos;s identifier alone, the identifier with the entry&apos;s text, or also what the skill is to do with the input? And is it a fixed form that the skill&apos;s own text defines and recognizes, or free prose the skill reads as any other text?</question>
