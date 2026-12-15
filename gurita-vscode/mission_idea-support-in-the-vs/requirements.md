@@ -252,5 +252,9 @@ Each post in `development-ideas` carries exactly one tag for the state its idea'
 
 On a connected project, every interactive `claude` session of a run started on an idea that already exists, such as a discussion of one of its open questions, is started for Remote Control, named by the idea's title and the action as a mission's is. Its way in is drawn in the bridge's message on the idea's post while the session is open, and taken out when it is left. The conversation that opens a new idea, which starts with no idea to belong to, runs as on a project not connected.
 
+### The priming part's words stand in the recipe line
+
+The priming part's words stand literally in the prompt of a recipe line in `shipped_recipes.md`, before the placeholder for what the user typed. Placeholders carry only plain values: the idea's path, whatever the page supplies of the selected entry, and the typed input. The words are edited like the rest of the line, in the Settings window or in a project or own recipe file, and nothing checks them.
+
 ## Out of Scope
 
