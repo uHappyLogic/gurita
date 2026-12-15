@@ -160,5 +160,9 @@ A promotion started from an idea's row or window notes the live missions at its 
 
 Beside the idea's title, path, and status its window carries one **Show goal** control, as a mission's window does. It shows the whole `## Goal` section beneath them and turns into **Hide goal**, and the goal is hidden whenever the page loads. The free-prose sections are not on the page and are read in the native editor.
 
+### The idea window offers three idea-wide actions
+
+An idea's window carries an **Actions** list of exactly three idea-wide actions, the same at every moment of the idea's shaping: a review pass running `/review-mission-idea`, an ask action that takes a typed question or statement to `/discuss-in-mission-idea-context`, the counterpart of the mission page's **Ask in mission context**, and the promotion running `/promote-mission-idea-to-delivery`. Each runs a shipped recipe by its fixed name with a variant dropdown beside it. Recipes of the project's `gurita_recipes.md` and of the user's own file are not listed as actions of their own; they only add variants to these three.
+
 ## Out of Scope
 
