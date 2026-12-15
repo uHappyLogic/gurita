@@ -208,5 +208,9 @@ Adding `development-ideas` counts as a changed layout: `LAYOUT_NUMBER` becomes 3
 
 `development-ideas` is created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, so only the bridge starts a post. Send Messages in Threads stays as the category has it, so people can write beneath an idea's post. Where Discord refuses the added overwrites, the channel is made under the category's overwrites alone and stays open, as for the two closed channels today.
 
+### A stated decision is challenged before it is written
+
+Every decision the author states to `/discuss-in-mission-idea-context` is challenged before anything is written, a direct update included: the skill says what problem or want the decision appears to serve, or that it agrees with what the idea already says, and ends its turn there. The author's reply keeping the decision has it written as made, with the reason given; a reply taking the way back has what they then say written instead. A headless run ends once the challenge is printed, with nothing written and nothing committed.
+
 ## Out of Scope
 
