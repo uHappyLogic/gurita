@@ -304,6 +304,31 @@
   </open-question>
   <open-question id="Scope for missing core">
     <question>The mission-definition tool refuses a scope that is not an existing directory, and the placement `/discuss-new-mission-idea` proposes today names the nearest existing ancestor when the directory holding the core of the work does not exist yet, or says the user can create it first. When the promotion assigns the scope itself and that directory does not exist yet, does it place the mission at the nearest existing ancestor, create the directory, or stop without defining a mission?</question>
+    <alternative id="Nearest existing ancestor">
+      When the directory that would hold the core does not exist, the promotion always places the mission at the deepest existing directory above it, up to the root where nothing lower exists. It creates no directory but the mission&apos;s own and never stops for this reason. The `Placed at` line of its report names where the mission landed.
+      <advantage>Every promotion ends in a mission, headless runs included, at a directory known to exist. The name and place of the new directory stay a choice of the mission&apos;s own delivery, and `define_mission.py` keeps its contract of refusing a missing scope and never creating one.</advantage>
+      <drawback>The scope is wider than the work. Once started, the mission holds the scope gate against every mission beneath that ancestor until it is finished. For a new top-level directory the ancestor is the root, which overlaps every mission in the project and which the placement rule reserves for work whose core is the project itself.</drawback>
+    </alternative>
+    <alternative id="Create the directory">
+      The promotion always takes the directory the work is to live in as the scope, and where it does not exist it is created, with any missing parents, as part of defining the mission. The mission&apos;s three files are its first content and land with it in the one `Mission-definition:` commit.
+      <advantage>The scope is as deep as the core allows even for wholly new work, so the mission overlaps no mission in a neighbouring directory, and every promotion still ends in a mission with nothing asked.</advantage>
+      <drawback>The promotion fixes a path that the mission&apos;s decisions and tasks have not settled yet, often from an idea that names none. If delivery puts the work elsewhere, the mission stands away from it, its scope gate guards the wrong directory, and no skill moves a mission. It also reverses the definition tool&apos;s stated rule that it never creates the scope, and a failed definition then has created parents to clean up as well.</drawback>
+    </alternative>
+    <alternative id="Create if named, else ancestor">
+      The promotion creates the missing directory and places the mission there only when the idea&apos;s document itself states the path the work is to live at. When the idea names no such path, the mission is placed at the nearest existing ancestor. It never stops for this reason.
+      <advantage>A new directory is made only on the author&apos;s own word, never on the skill&apos;s guess, so an author who knows where the work goes gets the narrow scope and every other promotion still ends in a mission at a real directory.</advantage>
+      <drawback>It carries two behaviours and a judgement between them, on whether a path mentioned in free prose is the place of the work. Ideas mostly hold what is wanted and not a layout, so the wide ancestor scope, the root included, remains the common result, while the creation path still has to be built, tested, and documented.</drawback>
+    </alternative>
+    <alternative id="Ancestor, create under root">
+      The promotion places the mission at the nearest existing ancestor as long as that ancestor is below the root. When the only existing ancestor is the root, it creates the missing top-level directory, the first component of the path the work is to live at, and places the mission there. It never stops for this reason.
+      <advantage>It rules out the one costly ancestor, a root scope that makes the mission wait on and block every other mission in the project, while a directory is guessed and created only in that case and only one level deep.</advantage>
+      <drawback>In that case the promotion still invents a top-level directory, the most visible place in a project to guess wrong, and the mission cannot be moved if delivery chooses another name. The definition tool&apos;s rule against creating a scope still has to change, for a narrow case, and the two-way rule is harder to explain to a user than one behaviour.</drawback>
+    </alternative>
+    <alternative id="Stop without a mission">
+      The promotion defines no mission, creates no directory, and leaves the idea unmarked. It stops on a fixed line that names the directory it found missing, so the user can create it and run the promotion again.
+      <advantage>Nothing wrong or too wide is ever recorded. A promotion is one way and a mission&apos;s place is fixed at definition, so the one case where the placement is uncertain goes back to the person who can settle it, and the definition tool stays as it is.</advantage>
+      <drawback>An idea for wholly new work cannot be promoted in one step, against the goal that the promotion always assigns the scope automatically and that an idea needs no composed CLI prompt: the user has to make a directory by hand, and a headless or one-click run ends with no mission. The second run derives the scope afresh and may not settle on the directory just made, so a reliable retry depends on whether a scope can still be given or is recorded.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea open question form">
     <question>An idea&apos;s open questions must be kept in a form reliable enough for tooling to extract them for display, and keeping them in `idea.md` is acceptable where that can be achieved there. Today each is a `###` heading under `## Open questions` that is its Short Title alone, with its text and, where samples were found, a `Samples:` line over `- ` bullets beneath, written by the skills with the file tools. In which form are they kept: that Markdown form as it stands, a stricter form within `idea.md`, or a file of their own beside it?</question>
