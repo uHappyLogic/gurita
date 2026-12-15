@@ -60,3 +60,7 @@ This idea holds what the extension and its Discord integration should offer for 
 - What the idea catch-all reports at the end of a run, a failed commit included
 - What the priming part holds, and what input on a decision does to its entry
 - How `development-ideas` is set up in Discord, and what an idea's post holds and how it is kept
+
+## Open questions
+
+Handed over as `gurita-vscode/mission_idea-support-in-the-vs/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_idea-support-in-the-vs/requirements.md`, and none is promised.
