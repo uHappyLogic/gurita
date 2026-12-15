@@ -994,6 +994,21 @@
   </open-question>
   <open-question id="Idea post at handover">
     <question>When an idea is handed over as a mission, the mission gets a post of its own in the `active-missions` forum of the VS Code extension&apos;s Discord bridge, and the idea&apos;s directory stands untouched until the mission&apos;s finish removes it. What becomes of the idea&apos;s post in `development-ideas` at the handover: removed, kept as it is for as long as the idea&apos;s directory stands, or kept and marked as handed over, naming the mission?</question>
+    <alternative id="Remove the post at handover">
+      The bridge removes the idea&apos;s post from `development-ideas` once it reads the handover mark in `idea.md` and the mission&apos;s own post stands in `active-missions`, never before. An idea already handed over when the project is connected or its layout rebuilt gets no post.
+      <advantage>`development-ideas` holds only ideas still being shaped, and one piece of work has one post at a time. It follows the pattern the bridge already uses at a finish, where a mission&apos;s post is removed once its finished post stands.</advantage>
+      <drawback>Everything people wrote beneath the idea&apos;s post goes with it, and Discord cannot undo that. The loss comes just as delivery starts, when that talk is most likely to be wanted, and the mission&apos;s post carries none of it. The idea also has no post while its directory still stands in the tree.</drawback>
+    </alternative>
+    <alternative id="Keep the post unchanged">
+      The handover does nothing to the idea&apos;s post. It stands as last drawn for as long as the idea&apos;s directory stands, says nothing of the handover, and names no mission.
+      <advantage>It needs no handover handling in the bridge, what people wrote stays, and every idea in the tree has a post, with no exception.</advantage>
+      <drawback>The post reads as an idea still being shaped although no skill edits it any more, so people may go on discussing it there, with nothing pointing them to the mission&apos;s post where that talk now belongs. Discord also archives the post only after a week in which nobody writes in it.</drawback>
+    </alternative>
+    <alternative id="Keep the post, marked with its mission">
+      The idea&apos;s post stands for as long as the idea&apos;s directory does, and at the handover the bridge edits its own first message in place, once, to say that the idea was handed over and to name the mission by the path the handover mark in `idea.md` holds. Nothing people wrote is touched, and an idea already handed over when the project is connected or its layout rebuilt gets its post in this marked form.
+      <advantage>The discussion that shaped the idea stays readable during delivery, and whoever opens the post learns that the idea is closed and which mission carries it. The bridge needs only what it already has: an in-place edit of its first message and a fact read from `idea.md`.</advantage>
+      <drawback>The same work has two posts for the whole of the mission, and handed-over ideas stand among the live ones in `development-ideas` until a week of quiet archives them. How far the mark can be seen in the forum&apos;s list without opening the post depends on whether idea posts carry tags, since the bridge never renames a post.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea post when gone">
     <question>In the VS Code extension&apos;s Discord bridge a mission gone from the checked-out tree without a finish keeps its post, tagged `not checked out`, and only a finish removes it. An idea&apos;s directory can leave the tree in three ways: removed by its mission&apos;s finish commit, deleted by hand, or absent after a branch switch. What does the bridge do with an idea&apos;s post in `development-ideas` once its idea is no longer in the tree, and does it tell those cases apart?</question>
