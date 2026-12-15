@@ -104,6 +104,46 @@
   </open-question>
   <open-question id="Priming part">
     <question>Input on a selected decision to be made during delivery is given through `/discuss-in-mission-idea-context`, as a priming part, a prompt segment the VS Code extension provides, followed by what the user typed. Two choices constrain each other here. What does the priming part hold: the selected entry&apos;s identifier alone, the identifier with the entry&apos;s text, or also what the skill is to do with the input? And is it a fixed form that the skill&apos;s own text defines and recognizes, or free prose the skill reads as any other text?</question>
+    <alternative id="Fixed form, identifier alone">
+      The priming part is a fixed form that `/discuss-in-mission-idea-context` defines in its own usage and looks for before it reads the rest as free text: an element after `--idea &lt;path&gt;` holding the entry&apos;s identifier and nothing else, such as a `--decision &lt;identifier&gt;` flag. The skill finds the entry in the `idea.md` it already reads whole, states itself how input on an entry is handled, and stops on a fixed line where no entry carries the identifier.
+      <advantage>The skill knows for certain that the text is input on one particular entry, headless included, and a missing entry ends in a fixed line the extension&apos;s runner can judge. The call reads the same typed by hand as sent by the extension, and the entry&apos;s text and its handling each stay in one place.</advantage>
+      <drawback>The catch-all, which today takes only `--idea &lt;path&gt;` and free text, gains a second way of being called, with a parse, a stop, and a row in `tests/fixed_console_lines.tsv`. The extension then depends on that form: an installed plugin copy that predates it reads the element as part of the question. How the form is delimited rests on the form the identifier takes.</drawback>
+    </alternative>
+    <alternative id="Fixed form, identifier and text">
+      The priming part is a fixed form that the skill&apos;s own text defines and recognizes, and it holds both the entry&apos;s identifier and the entry&apos;s text as the extension extracted it, marked off from what the user typed. The skill finds the entry by its identifier, compares the text sent with the text standing in `idea.md`, and states itself how input on an entry is handled and what happens where the two differ.
+      <advantage>Beside certain recognition, a run can tell that the entry was reworded or merged between the page being drawn and the input being sent, so an input is not recorded against a decision the user was not looking at.</advantage>
+      <drawback>It is the heaviest form: the entry&apos;s free text needs a boundary of its own before the user&apos;s free text, typing the call by hand means copying the entry, and a harmless rewording needs a rule so that it does not stop the run. The text otherwise only repeats what the skill reads in `idea.md` anyway.</drawback>
+    </alternative>
+    <alternative id="Named entry, identifier alone">
+      The priming part is a short piece of prose naming the entry by its identifier, such as `On the decision &lt;identifier&gt;:`, in no required wording. The skill defines no form and no argument, but its text does state a case for it: whenever what it is given names an entry of the list by its identifier and gives input on it, however worded, the input is handled as the skill says input on an entry is.
+      <advantage>The handling stands once, in the skill, and applies equally to a call from the extension, a reworded recipe line, and a person who mentions the entry mid-conversation, with no new argument, parse, or fixed stop.</advantage>
+      <drawback>Recognition is the model&apos;s reading, not a match: an input can be taken for a general remark, or a question about the entry for input on it, and an identifier that no longer exists has no defined outcome in a headless run. It is only as sure as the identifier is distinctive in running prose, which rests on the form the identifier takes.</drawback>
+    </alternative>
+    <alternative id="Named entry, identifier and text">
+      The priming part is prose, in no required wording, that names the entry by its identifier and quotes its text. The skill defines no form and no argument, but its text states how input on a named entry is handled, however the naming is worded.
+      <advantage>The handling stands once, in the skill, while the quoted text makes the reference hard to misread and lets the skill notice that the entry has changed or recognize it when its identifier no longer matches, all without a parse.</advantage>
+      <drawback>The prompt carries a second copy of text the skill reads from `idea.md`, which may be stale, and recognizing the input, telling the quoted entry from the user&apos;s words, and settling a mismatch are all left to the model&apos;s reading.</drawback>
+    </alternative>
+    <alternative id="Plain prose, identifier alone">
+      The priming part is free prose naming the entry by its identifier, and the skill&apos;s text says nothing about it: the priming and the user&apos;s words are read together as any other text given to `/discuss-in-mission-idea-context`, and the skill&apos;s general rules for a question, a new fact, or a change decide what happens.
+      <advantage>It is the smallest change: the skill needs no addition for it, the wording can change without touching the plugin, and it works because the skill already reads `idea.md` whole and so can find the entry.</advantage>
+      <drawback>Nothing anywhere says that the text is input to be recorded on that entry, so the same button may lead to an answer, a plan waiting for approval, or an edit, and what becomes of the entry varies from run to run. Whether input is recorded at all rests on where the skill&apos;s direct-update boundary is drawn.</drawback>
+    </alternative>
+    <alternative id="Plain prose, identifier and text">
+      The priming part is free prose holding the entry&apos;s identifier and its text, followed by what the user typed, and the skill&apos;s text says nothing about it: the whole is read as any other text given to the skill, under its general rules.
+      <advantage>With no addition to the skill, the prompt is understandable on its own: the model, and a person reading the session, see which decision the input is about even if the identifier is opaque or no longer matches.</advantage>
+      <drawback>It makes clear what the input is about but not what is to be done with it, so the outcome still varies between an answer, a plan, and an edit. The quoted text may be stale, and it can be mistaken for something the user says.</drawback>
+    </alternative>
+    <alternative id="Instructing prose, identifier">
+      The priming part is free prose that names the entry by its identifier and tells the skill what to do with what follows, for example that it is the author&apos;s input on that decision and is to be recorded in the idea&apos;s document. The entry&apos;s text is left for the skill to read in `idea.md`, and the skill&apos;s own text has no case for any of this.
+      <advantage>The intent of the button is explicit in every run while the skill stays free of anything made for the extension, and the instruction can be tuned without a plugin change.</advantage>
+      <drawback>How input on a decision is handled is then stated outside the skill, so a person calling it by hand does not get that handling, and the instruction can contradict the skill&apos;s own rules on approval, on challenging a decision, or on the list, with no check to catch it as the plugin and the extension are released apart.</drawback>
+    </alternative>
+    <alternative id="Instructing prose, identifier and text">
+      The priming part is free prose holding the entry&apos;s identifier, the entry&apos;s text, and what the skill is to do with the input, followed by what the user typed. The skill&apos;s own text has no case for it and reads the whole as any other text.
+      <advantage>The prompt is complete in itself: which decision, what it says, and what to do with the input all stand in it, so a run depends least on the skill&apos;s own text and on the identifier still matching.</advantage>
+      <drawback>It puts the most outside the skill: a copy of the entry that may be stale, and a statement of the handling that calls made by hand lack and that can drift from or contradict the skill&apos;s own rules. It is also the longest segment before the user&apos;s words, which makes them easiest to lose among the rest.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Priming part source">
     <question>Every action the VS Code extension runs is a recipe line from `shipped_recipes.md` or from a recipe file of the project or the user, its placeholders filled from values the user types or the page supplies, and a variant&apos;s lines can be edited in the Settings window. Where does the wording of the priming part stand, the prompt segment the extension puts before a user&apos;s input on a decision to be made during delivery: in the recipe line itself, where a user can edit it, or in the extension&apos;s code, reaching the line through a placeholder?</question>
