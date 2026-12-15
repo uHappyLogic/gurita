@@ -1,7 +1,7 @@
 # Using Gurita for VS Code
 
-This is the reference for the installed extension: its side-bar view, the mission windows, the
-Settings window, the recipes, the runner, and sending an action to Claude
+This is the reference for the installed extension: its side-bar view, the mission windows, the idea
+windows, the Settings window, the recipes, the runner, and sending an action to Claude
 Desktop. The optional Discord bridge, which connects a project to a Discord server, is set up and
 described under Discord in The Settings window. What the extension needs and
 how to install it are in [`README.md`](README.md), the page the listings show.
@@ -260,7 +260,7 @@ read, with no mission live too, and not while they cannot be read.
   read `The ideas could not be read.`, with the cause as its hover text.
 
 The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
-click on an idea's row opens nothing yet.
+click on an idea's row opens that idea's own window (see The idea windows below).
 
 ### The Finished missions row
 
@@ -765,6 +765,43 @@ again, after a reverted finish or a branch switched back, the window draws that 
 again. When a single mission document is missing or does not parse, only the part of the page
 drawn from it is replaced by a notice naming the file.
 
+### The idea windows
+
+A click on an idea's row under **Ideas** opens that idea's own window in the editor area, or brings it
+forward when it is already open, so an idea never has two windows while several ideas' windows can
+stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
+none, and the light bulb codicon. The command behind the click (`gurita.openIdea`) is hidden from the
+Command Palette. The window is not restored after a restart or a window reload; open it again from its
+row.
+
+- **The introduction.** The idea's title, and beneath it its path and its status in words: `No review
+  recorded`, whose hover text says that a review pass that found nothing to raise or list leaves no
+  record; the count of open questions standing; `Reviewed, no open question standing`; or `Handed
+  over`. A status that could not be told reads `Status not read`, with the cause as its hover text.
+- **Show goal** shows the whole `## Goal` section beneath them and turns into **Hide goal**. The goal
+  is hidden every time the page loads.
+- **Open idea.md** opens the idea's document in an ordinary editor tab. The window shows none of the
+  document's free-prose sections, so that tab is where you read them, and where you edit the document.
+- **Open questions**, the pane the window opens on, shows one question at a time as a card: its Short
+  Title, its text, and its samples. **First**, **Previous**, and **Next**, or the left and right arrow
+  keys, step through them.
+- **Decisions to be made during delivery**, the sub tab beside it, lists every entry of that list, its
+  identifier and its text. Exactly one is selected, the first until you pick another by its radio
+  button.
+
+Each sub tab's header carries its count. The window follows every re-read, keeping the question shown
+and the decision selected by their names. A goal, open questions, or decisions that depart from the
+form are replaced, where they are shown, by a notice naming the file and what departs, while the other
+parts are drawn as usual; that part's header then carries no count.
+
+The window of an idea already handed over says so and names the mission by its path. While that
+mission is live, **Open mission** beside it opens the mission's window. The open questions and
+decisions left standing are still listed.
+
+When no idea stands at the window's path any longer, it stays open on a notice saying so, and while the
+ideas or the live missions cannot be read, on `The ideas could not be read.` with the cause beneath it.
+It draws the idea again on the next read that lists it.
+
 ### What is read of an idea
 
 Every re-read of the live missions reads the project's ideas too: exactly the directories directly
@@ -782,7 +819,7 @@ by its path. Of each idea the extension reads:
   review pass that found nothing to raise or list leaves no commit, so it is not told as a review.
 
 Each `idea.md` is watched, and so are `ideas/` and the directories in it, so an idea made, changed, or
-removed, with its whole directory too, is re-read and the tree redrawn after the same short pause as
+removed, with its whole directory too, is re-read and the tree and the open idea windows redrawn after the same short pause as
 for a mission's documents. The `Idea-review:` commits are read afresh then and, as the watch of git
 state asks for a full re-read, on every commit. An `idea.md` is read as it stands on disk: whether it
 holds a change not yet committed is neither read nor shown.
@@ -805,8 +842,8 @@ no idea to belong to when it starts, so it belongs to nothing.
 - **The run-end notification.** A run holding a headless line, such as a review pass or the promotion,
   notifies its end as a mission's run does, naming the idea by its title, while the idea's window is
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
-  window. A run of one interactive line alone notifies nothing. The extension has no idea window yet,
-  so until it has one no idea's run is notified.
+  window, or brings it forward when it is already open. A run of one interactive line alone notifies
+  nothing.
 - **The last run's report.** It says only how the run ended: finished, or stopped, with the recipe line
   it stopped on and that line's skill. What the run changed is not read. It is kept in memory until
   the idea's next run starts or the editor restarts.

@@ -68,8 +68,8 @@
 // each a leaf drawn as `ideaRows.ts` lays it out, its icon a spinner while a run of the idea goes, a
 // bell while the idea waits on the user (`stoppedIdeas`), and a steady idea icon otherwise. With no
 // idea found it holds one leaf saying so, and while `ideas/` cannot be read one leaf with the failure
-// line, the cause as its hover text. A click on an idea's row does nothing yet, an idea having no
-// window.
+// line, the cause as its hover text. A click on an idea's row runs a hidden command of its own, which
+// opens the idea's window (`ideaWindow.ts`), or reveals it when one is open.
 //
 // While the session's live read has read the project root, the tree holds the Finished missions row
 // at its bottom, beneath the Ideas row, a row with no mission live included: collapsed by
@@ -91,6 +91,7 @@ import * as vscode from 'vscode';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
 import { IdeaRow, ideaRow } from './ideaRows';
+import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow } from './ideaWindow';
 import { MissionRow, RowState, missionRow } from './missionRows';
 import {
   OPEN_MISSION_COMMAND,
@@ -141,7 +142,7 @@ export const MISSION_ICON = 'rocket';
 export const WAITING_ICON = 'bell-dot';
 
 /** The icon of an idea's row while the idea is idle: no run of it going and nothing waiting on the user. */
-export const IDEA_ICON = 'lightbulb';
+export const IDEA_ICON = IDEA_WINDOW_ICON;
 
 /** The hover text of the view's badge, counting the missions and the ideas that wait on the user, a kind with none left out. */
 export function waitingBadgeTooltip(missions: number, ideas = 0): string {
@@ -527,13 +528,14 @@ export function ideasGroupItem(): vscode.TreeItem {
   return item;
 }
 
-/** The tree item drawing the idea's row `row`: a leaf with no click. */
+/** The tree item drawing the idea's row `row`: a leaf whose click opens that idea's window or reveals it. */
 export function ideaItem(row: IdeaRow): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
   item.id = `${IDEAS_ID}.${row.path}`;
   item.description = row.description;
   item.tooltip = row.tooltip;
   item.iconPath = stateIcon(row.state, IDEA_ICON);
+  item.command = { command: OPEN_IDEA_COMMAND, title: 'Open Idea', arguments: [row.path] };
   return item;
 }
 
@@ -679,6 +681,13 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
         return undefined;
       }
       return pickMission(context);
+    }),
+    vscode.commands.registerCommand(OPEN_IDEA_COMMAND, (idea?: unknown) => {
+      if (typeof idea === 'string') {
+        openIdeaWindow(context, idea);
+      } else {
+        startLiveRead(context);
+      }
     }),
     vscode.commands.registerCommand(OPEN_FINISHED_COMMAND, (mission?: unknown, title?: unknown) => {
       const root = sessionRoot();

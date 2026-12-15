@@ -1,7 +1,7 @@
 // The extension's activation. `package.json` activates it on its side-bar view, on either of its
 // windows restored, and on `onStartupFinished`, so it activates in every window shortly after the
 // window has started. Outside native Windows, which stays inert, activation registers the side-bar
-// view, the mission windows, the commit documents, the Settings window, and the runs in every
+// view, the mission windows, the ideas' windows, the commit documents, the Settings window, and the runs in every
 // window, starting nothing, and then checks whether this project is connected to Discord, from the
 // bot's token in secret storage and the values kept in `workspaceState` (`discordStore.ts`). Only
 // where it is connected does it start the session's live read and open the bridge's Gateway
@@ -24,6 +24,7 @@ import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
 import { missionRunReports, registerInteractions, registerMissionKeeping, tellLayoutChanged } from './discordMissions';
 import { connected, isResting, storedBridgeState, storedToken } from './discordStore';
+import { ideaRunEndNotice, registerIdeaWindows } from './ideaWindow';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
@@ -82,6 +83,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
   const tree = registerMissionTree(context);
   registerMissionWindows(context);
+  registerIdeaWindows(context);
   registerCommitDocuments(context);
   registerSettingsWindow(context);
   registerMissionKeeping(context);
@@ -101,6 +103,7 @@ export function activate(context: vscode.ExtensionContext): void {
     stage: recipeStage,
     history: gitRunHistory,
     notice: runEndNotice(context),
+    ideaNotice: ideaRunEndNotice(context),
     report: missionRunReports(context),
   });
   connecting = bringUpWhereConnected(context);

@@ -3009,7 +3009,7 @@ function nonce(): string {
 /**
  * The page shell `webview.html` is set to once, titled `title`: the stylesheet the mission windows,
  * the Settings window, and the input panel share and the page's scripts, `scripts`, loaded in
- * order: a mission window's, a finished mission's window's, and a See thinking window's the text renderer (`text.js`) and then its page script, the Settings
+ * order: a mission window's, a finished mission's window's, an idea's window's, and a See thinking window's the text renderer (`text.js`) and then its page script, the Settings
  * window's and the input panel's their page script alone; a mission window's root element carrying its mission's path `mission` as a data
  * attribute, which its page keeps in its saved state. The stylesheet centers the workflow diagram's row of blocks horizontally in the window,
  * as wide as the row itself and never wrapping or scrolling sideways, and under the `vertical` class
@@ -3085,6 +3085,10 @@ function nonce(): string {
  * in the editor's font on the theme's code-block background. The input panel sets its prompt above
  * a textarea as wide as the page, in the editor's font and the theme's input colours, its refusal
  * line beneath it in the error colour, keeping its space while empty, and Run and Cancel beneath.
+ * An idea's window takes a mission page's introduction, pane headers, pager, and card, its path and
+ * status on one muted line beneath the title; a question's samples stand apart by a line down each
+ * one's left edge, and the entries of the decisions list are bordered blocks, each its radio button
+ * and identifier on one line with its text beneath, the selected one's left edge in the focus colour.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, mission?: string): string {
   const token = nonce();
@@ -3264,7 +3268,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3em; }
   .card .slot { margin: 0; padding: 0.5em 0 0; border-top: 1px solid var(--vscode-panel-border); margin-top: 0.5em; }
   .card .slot h5 { margin-bottom: 0.2em; }
-  .card code, .introduction code, .tasks code, .finished code, .thinking code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
+  .card code, .introduction code, .tasks code, .finished code, .thinking code, .idea code, .not-found code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
   .card .question-text { box-sizing: border-box; border-top: none; margin-top: 0; }
   .alternative { margin: 0.4em 0 0; padding: 0; }
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
@@ -3310,6 +3314,17 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .finished-actions { margin-bottom: 1em; }
   .finished-part + .finished-part { margin-top: 1em; }
   .finished-summary .summary-text p, .finished-summary .summary-text ul { margin: 0.3em 0; }
+  .idea-facts { margin: 0.3em 0 0; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+  .idea .handover { margin: 0.8em 0 0; }
+  .idea .handover p { margin: 0.3em 0; overflow-wrap: anywhere; }
+  .idea-question .idea-text p + p, .idea-question .idea-text p + ul, .idea-question .idea-text ul + p, .idea-question .sample p + p { margin-top: 0.5em; }
+  .idea-question .idea-text ul { list-style: disc; padding-left: 1.6em; }
+  .idea-question .samples .sample { margin: 0.5em 0 0; padding-left: 0.6em; border-left: 3px solid var(--vscode-descriptionForeground); }
+  .decision-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
+  .decision-list .decision { border: 1px solid var(--vscode-panel-border); border-left-width: 3px; padding: 0.4em 0.8em; }
+  .decision-list .decision.selected { border-left-color: var(--vscode-focusBorder); }
+  .decision-list .decision-name { display: flex; align-items: baseline; gap: 0.4em; font-weight: 600; cursor: pointer; }
+  .decision-list .decision-text p, .decision-list .decision-text ul { margin: 0.3em 0 0; }
   .thinking-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
   .thinking-facts { margin: 0 0 1em; opacity: 0.85; overflow-wrap: anywhere; }
   .thinking-note { margin: -0.6em 0 1em; font-style: italic; opacity: 0.85; }

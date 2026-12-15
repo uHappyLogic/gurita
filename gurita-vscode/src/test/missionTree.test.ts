@@ -1576,6 +1576,7 @@ test('the Ideas row stands expanded between the mission rows and Finished missio
   for (const each of ideaItems()) {
     assert.strictEqual(each.collapsibleState, stub.TreeItemCollapsibleState.None);
     assert.strictEqual(each.iconPath?.id, missionTree.IDEA_ICON, `${each.label} is idle, open questions being no wait`);
+    assert.strictEqual(each.command?.command, 'gurita.openIdea', `a click on ${each.label} opens its window`);
   }
   assert.strictEqual(view.badge, undefined);
   assert.deepStrictEqual(

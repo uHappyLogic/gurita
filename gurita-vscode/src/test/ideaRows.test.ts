@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseIdeaDocument } from '../ideaDocument';
-import { IdeaRow, NO_REVIEW_HINT, ideaRow } from '../ideaRows';
+import { IdeaRow, NO_REVIEW_HINT, ideaRow, ideaStatus } from '../ideaRows';
 import { Idea, ReviewedRead, ideaState } from '../ideas';
 
 const GUIDE = 'ideas/guide/';
@@ -80,4 +80,13 @@ test('an idea runs while a run of it goes, waits only on a stopped run, and is i
   assert.strictEqual(going.state, 'running');
   assert.ok(going.tooltip.endsWith('\nRun: going'));
   assert.strictEqual(ideaRow(open, { running: true, stopped: true }).state, 'running', 'a going run stands before a stopped one');
+});
+
+test("an idea's window states the same states in words, the hint or the cause as the detail", () => {
+  assert.deepStrictEqual(ideaStatus({ state: 'no-review' }), { text: 'No review recorded', detail: NO_REVIEW_HINT });
+  assert.deepStrictEqual(ideaStatus({ state: 'open-questions', count: 1 }), { text: '1 open question standing' });
+  assert.deepStrictEqual(ideaStatus({ state: 'open-questions', count: 3 }), { text: '3 open questions standing' });
+  assert.deepStrictEqual(ideaStatus({ state: 'reviewed' }), { text: 'Reviewed, no open question standing' });
+  assert.deepStrictEqual(ideaStatus({ state: 'handed-over' }), { text: 'Handed over' });
+  assert.deepStrictEqual(ideaStatus({ state: 'unread', cause: 'no git' }), { text: 'Status not read', detail: 'no git' });
 });

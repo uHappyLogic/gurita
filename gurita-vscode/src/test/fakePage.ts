@@ -24,6 +24,8 @@ export class FakeElement {
   selected = false;
   disabled = false;
   hidden = false;
+  checked = false;
+  name = '';
   id = '';
   href = '';
   readonly dataset: Record<string, string> = {};
@@ -191,9 +193,9 @@ export interface PageLoad {
   now?: () => number;
 }
 
-/** The scripts the page shell loads ahead of the page script `script`: the text renderer ahead of a mission window's, a finished mission's window's, and a See thinking window's, nothing ahead of the Settings window's or the input panel's. */
+/** The scripts the page shell loads ahead of the page script `script`: the text renderer ahead of a mission window's, a finished mission's window's, an idea's window's, and a See thinking window's, nothing ahead of the Settings window's or the input panel's. */
 function loadedBefore(script: string): string[] {
-  return script === 'page.js' || script === 'finished.js' || script === 'thinking.js' ? ['text.js'] : [];
+  return ['page.js', 'finished.js', 'idea.js', 'thinking.js'].includes(script) ? ['text.js'] : [];
 }
 
 /**

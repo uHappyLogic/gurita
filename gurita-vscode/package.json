@@ -101,6 +101,11 @@
         "category": "Gurita"
       },
       {
+        "command": "gurita.openIdea",
+        "title": "Open Idea",
+        "category": "Gurita"
+      },
+      {
         "command": "gurita.openFinishedMission",
         "title": "Open Finished Mission",
         "category": "Gurita"
@@ -197,6 +202,10 @@
         },
         {
           "command": "gurita.pickStartingVariant",
+          "when": "false"
+        },
+        {
+          "command": "gurita.openIdea",
           "when": "false"
         },
         {

@@ -10,8 +10,9 @@
 // list leaves no record. What could not be read is replaced, in its own slot, by the placeholder
 // the mission rows use, `?` for the state and `? Q` for the open questions, with the cause in the
 // tooltip; the questions' slot stands beside a state told without them, since an idea handed over
-// or with no review recorded is known as such whatever its questions read as. This module imports
-// nothing from `vscode`.
+// or with no review recorded is known as such whatever its questions read as. The status an idea's
+// window states beside its path is worded here too (`ideaStatus`), out of the same states. This module
+// imports nothing from `vscode`.
 
 import { Idea, IdeaState } from './ideas';
 import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD } from './missionRows';
@@ -70,6 +71,28 @@ function fullState(state: IdeaState): string {
       return 'reviewed, no open question standing';
     case 'unread':
       return `not read (${state.cause})`;
+  }
+}
+
+/** An idea's state as its window states it in words, and what its hover text adds, if anything. */
+export interface IdeaStatus {
+  text: string;
+  detail?: string;
+}
+
+/** The state `state` as an idea's window states it. */
+export function ideaStatus(state: IdeaState): IdeaStatus {
+  switch (state.state) {
+    case 'handed-over':
+      return { text: 'Handed over' };
+    case 'no-review':
+      return { text: 'No review recorded', detail: NO_REVIEW_HINT };
+    case 'open-questions':
+      return { text: state.count === 1 ? '1 open question standing' : `${state.count} open questions standing` };
+    case 'reviewed':
+      return { text: 'Reviewed, no open question standing' };
+    case 'unread':
+      return { text: 'Status not read', detail: state.cause };
   }
 }
 
