@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Root And Host READMEs Follow The Names
-
-Bring the two passages of the root `README.md` and the one passage of each host README template under `scripts/hosts/` that name `/define-mission-goal` in line with the plugin: the prerequisite checks are made by `/discuss-new-mission-idea`, and a mission's path is given as it was printed when the mission was created. Verified by the rebuilt host trees carrying the new text, no README naming an old skill, and the drift gate passing.
-
----
-
 ## Contribution Flow Reserves Missions Through Ideas
 
 Rewrite the reservation step of `CONTRIBUTING.md` and the wording of `.github/ISSUE_TEMPLATE/proposal.yml` that have the maintainer run `/define-mission-goal --at <scope>` with the accepted goal: since every mission starts from an idea, the maintainer puts the accepted goal into an idea, written by hand or by the opening skill, and reserves the mission by running `/promote-mission-idea-to-delivery` on it, its `Mission-definition: <path>` commit still the reservation. Verified by both files describing only invocations the live skills accept and the issue form still loading as YAML.

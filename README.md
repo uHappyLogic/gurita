@@ -71,7 +71,7 @@ How to use it, with a recording of a run, is in [gurita-vscode/README.md](gurita
 
 ## Installation
 
-Gurita has two runtime prerequisites: **git**, with your project root inside a git work tree that every skill commits into, and a **Python 3.9 or later** interpreter that answers as `python3` on your PATH. The skills drive the plugin's stdlib-only Python tools with it (no packages to install), and `/define-mission-goal` checks both each time it defines a mission, git first, stopping with the remedy before anything is written when either is missing.
+Gurita has two runtime prerequisites: **git**, with your project root inside a git work tree that every skill commits into, and a **Python 3.9 or later** interpreter that answers as `python3` on your PATH. The skills drive the plugin's stdlib-only Python tools with it (no packages to install), and `/discuss-new-mission-idea` checks both each time it opens an idea, git first, stopping with the remedy before anything is written when either is missing.
 
 ### Claude Code
 
@@ -165,7 +165,7 @@ Each mission lives in `<scope>/mission_<slug>/`, directly in the directory holdi
 
 A completed task's record is its own `Task-completion: <task heading>` commit rather than a file: the commit's diff holds the task's brief as the section removed from `TASKS_TODO.md`, and its body the acceptance bar the completer derived and verified the work against, one `- ` bullet per criterion. The plugin's read-only missions tool lists a mission's completed tasks, each with its bar, from those commits; since it reads the git log, a shallow clone lists only the task commits its truncated history still holds.
 
-No mission is current. Every skill that works inside a mission is given its path, `--mission <path>`, exactly as `/define-mission-goal` printed it, so it is never ambiguous which mission a run works on, and several missions can stand live at once. `/finish-mission` removes a finished mission's directory in one `Mission-finish: <path>` commit whose body is the mission's summary, so the directories standing are the live missions and the git log holds the finished ones, which the missions tool reads back.
+No mission is current. Every skill that works inside a mission is given its path, `--mission <path>`, exactly as it was printed when the mission was created, trailing slash included, so it is never ambiguous which mission a run works on, and several missions can stand live at once. `/finish-mission` removes a finished mission's directory in one `Mission-finish: <path>` commit whose body is the mission's summary, so the directories standing are the live missions and the git log holds the finished ones, which the missions tool reads back.
 
 How the skills move a mission through those files is described in [docs/workflow.md](docs/workflow.md), what each skill does is in [docs/skill-reference.md](docs/skill-reference.md), and how to chain the skills as headless command lines, mixing hosts, models, and effort levels, is in [docs/ways-of-using.md](docs/ways-of-using.md).
 

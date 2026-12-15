@@ -19,7 +19,7 @@ This repository is the Claude Code distribution of [Gurita](https://github.com/u
 
 ## Installation
 
-Gurita has two runtime prerequisites: **git**, with your project root inside a git work tree that every skill commits into, and a **Python 3.9 or later** interpreter that answers as `python3` on your PATH. The skills drive the plugin's stdlib-only Python tools with it (no packages to install), and `/define-mission-goal` checks both each time it defines a mission, git first, stopping with the remedy before anything is written when either is missing.
+Gurita has two runtime prerequisites: **git**, with your project root inside a git work tree that every skill commits into, and a **Python 3.9 or later** interpreter that answers as `python3` on your PATH. The skills drive the plugin's stdlib-only Python tools with it (no packages to install), and `/discuss-new-mission-idea` checks both each time it opens an idea, git first, stopping with the remedy before anything is written when either is missing.
 
 ### Claude Code
 
