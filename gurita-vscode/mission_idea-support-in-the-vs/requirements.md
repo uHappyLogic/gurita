@@ -140,5 +140,9 @@ The Missions tree gains one collapsible **Ideas** row, built like the **Finished
 
 An idea's row tells apart four states: not reviewed yet, while git holds no `Idea-review:` commit naming the idea's path; open questions standing, with their count; reviewed at least once with no open question standing; and handed over. Whether the idea changed after its last review is not told.
 
+### A handed-over idea keeps a read-only window
+
+A handed-over idea keeps its row, marked as handed over, and a click on it opens its own idea window as for any other idea. The window says that the idea was handed over and names the mission, with a control that opens the mission's window while that mission is live. It still lists the open questions left standing and the decisions to be made during delivery, and opens `idea.md`, but holds no control that starts a run.
+
 ## Out of Scope
 
