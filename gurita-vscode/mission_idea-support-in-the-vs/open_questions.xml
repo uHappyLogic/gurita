@@ -1,6 +1,41 @@
 <open-questions>
   <open-question id="Opening skill close">
     <question>`/discuss-new-mission-idea` closes its conversation today by showing the mission&apos;s goal with a placement and asking one approval to promote the idea, and on a decline it ends on its opening report, `Idea opened.` with the `Opened at` line beneath. Once the skill never asks to promote, what does an attended run end on after the conversation closes and what it settled is committed: that report again, a closing line of its own, or nothing beyond the conversation&apos;s last message?</question>
+    <alternative id="Opening report again">
+      The attended run ends on the report it opened on, `Idea opened.` with `Opened at &lt;IDEA_DIR&gt;` beneath, alone in the closing message, as a decline ends it today. It prints the same whether or not the conversation changed the document, and no new fixed line is made.
+      <advantage>The idea&apos;s path, which every later idea skill is given, stands last on the screen after a long conversation, and the skill keeps its one success line: the text is today&apos;s decline branch, with no new row in `tests/fixed_console_lines.tsv`.</advantage>
+      <drawback>It repeats word for word a report the author already read and says nothing of the second commit, so the author cannot tell from it whether what the conversation settled was written.</drawback>
+    </alternative>
+    <alternative id="Opening report with the goal">
+      The attended run ends on `Idea opened.` and the `Opened at` line again, followed by the body of the document&apos;s `## Goal` section exactly as it now stands, shown for reading only: nothing is asked, and no placement is shown. A reply to it is taken as any other input of the conversation.
+      <advantage>It keeps the one moment at which the author sees the goal the conversation arrived at, the text a mission will later take word for word, while adding no new fixed line.</advantage>
+      <drawback>It prints content the document and its commit already hold, against the rule in `core/skills/README.md` that a report carries only decision-critical facts absent from git, so that rule needs an exception in a node with 2 bytes left of its budget.</drawback>
+    </alternative>
+    <alternative id="Closing line on every close">
+      Every conversation that closes ends on one new fixed line of its own, saying that the conversation is closed and the idea stands as committed, with the idea&apos;s path beneath. The line is the same whether or not the conversation changed the document.
+      <advantage>The close is unmistakable and always the same: the author can tell the finished conversation from its opening and has the path at hand.</advantage>
+      <drawback>The run then prints two different success lines, where the report rule allows one status line per run, and needs a new row in `tests/fixed_console_lines.tsv`, yet the line still does not say whether anything was written.</drawback>
+    </alternative>
+    <alternative id="Closing line when written">
+      A new fixed line, saying that what the conversation settled was written into the idea, with the idea&apos;s path beneath, ends the run only where the conversation changed the document and the second commit landed. A conversation that settled nothing new ends on its own last message, with no fixed line.
+      <advantage>The end of the run states exactly what happened since the opening report: the line&apos;s presence tells the author that the answers are in the document and committed.</advantage>
+      <drawback>The skill gains a second success line, a new row in `tests/fixed_console_lines.tsv`, and two ways of ending to tell apart, and a close that wrote nothing leaves the path only far up in the opening message.</drawback>
+    </alternative>
+    <alternative id="Closing line with the goal">
+      A conversation that changed the document ends on a new fixed line saying that what it settled was written, with the idea&apos;s path beneath and then the body of the `## Goal` section as it now stands, for reading only and with nothing asked. A conversation that settled nothing new ends on its own last message.
+      <advantage>It is the fullest close: the author learns that the answers were written, where, and how the goal now reads, and can correct a wrong goal at once, in the same session.</advantage>
+      <drawback>It carries both costs together: a second success line with its row in `tests/fixed_console_lines.tsv`, and an exception to the rule that a report repeats nothing git already holds. It is also the longest close for a skill whose document the author can simply open.</drawback>
+    </alternative>
+    <alternative id="Conversation&apos;s last message alone">
+      The run ends on the conversation&apos;s last message, one short free-worded sentence confirming that the core of the idea is captured, sent once what was settled is written and committed. No fixed line and no path follow it: the opening report stays the run&apos;s one report. A commit that fails still stops on its own fixed line.
+      <advantage>It is the simplest skill text and the most natural end of a conversation: one status line per run, printed once, with nothing repeated and no fixed form added.</advantage>
+      <drawback>The path stands only in the opening message, out of sight after a long conversation, and the free wording varies from run to run, so neither the author nor a tool has a fixed sign that the settled inputs were committed.</drawback>
+    </alternative>
+    <alternative id="Goal as the last message">
+      The run ends on the conversation&apos;s last message, which confirms in free words that the core is captured and shows the body of the `## Goal` section as the document now holds it, with no fixed line, no path beyond the one the goal itself names, and nothing asked. It is today&apos;s closing step without the placement and the approval.
+      <advantage>The author still reads back the goal at the close, as today, and no new fixed line or repeated report is needed; the goal names the idea&apos;s `idea.md` by its path, so the location is on the screen too.</advantage>
+      <drawback>The message has no fixed opening that marks the run as finished and the document as committed, and a goal shown with no question beneath can read as a request for approval that never comes.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Direct update boundary">
     <question>`/discuss-in-mission-idea-context` is to update an idea&apos;s document directly where what it is given is a new fact about the idea, while today it changes `idea.md` only through a plan the user approves. What does the skill take as a new fact, written with no plan and no approval, and what still takes a plan: for instance an input the author states outright on one side, and a request to reword, move, or remove what the document already holds on the other?</question>
