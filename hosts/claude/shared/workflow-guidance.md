@@ -17,8 +17,8 @@ The section is this heading and paragraph, exactly:
 This project uses the mission-driven workflow. Each mission lives at
 `<scope>/mission_<slug>/`, directly in the directory holding the core of its work, with
 `requirements.md`, `open_questions.xml`, and `TASKS_TODO.md`. No mission is current: every
-skill working inside one is given its path as `--mission <path>`, exactly as
-`/define-mission-goal` printed it, trailing slash included.
+skill working inside one is given its path as `--mission <path>`, exactly as printed when
+the mission was created, trailing slash included.
 A mission directory is removed only by `/finish-mission`, whose `Mission-finish: <path>`
 commit carries the mission's record, so the directories standing are the live missions and
 the git log holds the finished ones.

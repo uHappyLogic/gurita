@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Workflow Guidance Names No Defining Skill
-
-Reword the `## Mission Workflow` section in `core/shared/workflow-guidance.md` so it says where a mission's path comes from without naming any skill, for example exactly as printed when the mission was created, trailing slash included, adding no sentence on ideas and leaving the bootstrap as it is, so a context file already holding the section stays untouched. Edit the section in this repository's `CLAUDE.md` to the new text by hand, compressing so the file stays within its 20,000 bytes. Verified by the two texts matching, and by `tests/test_knowledge_tree.py`, the drift gate, and both pytest runs passing.
-
----
-
 ## Add The Shared Idea Resolution Procedure
 
 Add to `core/shared/` the one statement of how a skill is given an existing idea: one required leading flag of the idea side's own, such as `--idea <path>`, recognized by the rule `resolve-mission.md` states for `--mission`, its value the idea's directory path read verbatim with no normalization and matching only when it ends in `/` and `<path>/idea.md` exists in the working tree, no bare-path spelling accepted beside it. A path naming no idea stops before any change on one fixed line, such as `No idea resolved — pass an idea's path.`, with nothing printed beneath it, and no discovery pattern or tool query for ideas is defined anywhere. Verified by the line standing as a row of `tests/fixed_console_lines.tsv` whose test passes on the rebuilt host trees, and by the drift gate, the knowledge-tree test, and both pytest runs passing.
