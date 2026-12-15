@@ -27,25 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Development-ideas channel kind">
-    <question>The VS Code extension&apos;s Discord bridge keeps three standing channels in the project&apos;s one category: the `active-missions` forum, the `needs-you` text channel, and the `finished-missions` forum. Each idea is to get a post of its own in a new place called `development-ideas`, which the idea&apos;s own document calls a category, in quotation marks. Is `development-ideas` a fourth standing channel, a forum in the project&apos;s existing category, or a Discord category of its own?</question>
-    <recommendation option="Forum in the existing category">A forum post is a post in Discord&apos;s own sense, a title in a list with room for talk beneath, and a Discord category can hold no post at all; a fourth row in the standing channels&apos; table gets setup, repair, and rebuild as they stand, with everything of a project under one category and one set of overwrites.</recommendation>
-    <alternative id="Forum in the existing category">
-      `development-ideas` is a fourth standing channel: a Discord forum in the project&apos;s one category, beside `active-missions`, `needs-you`, and `finished-missions`, holding one forum post per idea. &quot;Category&quot; in the idea&apos;s document is read as an everyday word for a place.
-      <advantage>It gives each idea a post in Discord&apos;s own sense, with a title in a list and room for talk beneath, and it fits what the bridge already has: the standing channels are one table in `discordStanding.ts`, from which the setup takes or creates each one and a repair makes a missing one again. Everything of a project stays in one place, under one name and one set of permission overwrites.</advantage>
-      <drawback>It departs from the literal word &quot;category&quot;, and ideas get no heading of their own in Discord&apos;s channel list. Standing in the project&apos;s category, the forum falls under **Rebuild**, which removes every channel there, so idea posts and whatever people wrote beneath them go with each rebuild.</drawback>
-    </alternative>
-    <alternative id="Category of its own">
-      `development-ideas` is a second Discord category that the bridge keeps for the project, beside the project&apos;s existing one. Since a Discord category holds only channels and never posts, and cannot stand inside another category, it holds one forum, in which each idea has its post.
-      <advantage>It follows the idea&apos;s document to the letter and keeps ideas visibly apart from delivery: the category can be collapsed, muted, placed, and opened to other people on its own, and its posts stand outside the category that a rebuild clears.</advantage>
-      <drawback>It is the larger change for a category holding a single channel. Setup, rebuild, check, faults, and stored ids all assume one category per project, and each has to learn a second. A category the setup creates is private, so people must be let into this one separately. The setup also takes a category by its name on a first click, so two projects on one server, each with a category called `development-ideas`, would need another way to be told apart.</drawback>
-    </alternative>
-    <alternative id="Text channel in the existing category">
-      `development-ideas` is a fourth standing channel in the project&apos;s one category, but a text channel, as `needs-you` is. An idea&apos;s post is one message of the bridge&apos;s in it, edited in place, and not a forum post.
-      <advantage>Every idea can be read by scrolling one channel, with no post to open, and the bridge already keeps messages of this kind in `needs-you`, so there are no forum posts, post names, or archiving to handle for ideas.</advantage>
-      <drawback>It stretches &quot;a post of its own&quot;: an idea has no title in a list and no built-in place for talk, which needs a thread someone starts on the message. A text channel has no tags, so the option holds only if idea posts are to carry none, and unless the channel is closed to people&apos;s messages, talk would bury the ideas. As a channel of the project&apos;s category it is also removed by each rebuild.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Idea post content">
     <question>In Discord a live mission&apos;s post holds one message of the bridge&apos;s, edited in place: a status text giving the state, the step, and the counts of open questions and tasks, with the mission&apos;s goal in an embed and a link to its `requirements.md` beneath. What does the bridge&apos;s message in an idea&apos;s post in `development-ideas` hold: the idea&apos;s goal alone, or also its status, the count or the Short Titles of its open questions, and a link to its `idea.md`?</question>
     <recommendation option="Status and question count">The post reads as a mission&apos;s does, state and count in two short lines over the goal and the way to `idea.md`, so where each idea stands is told at a glance and the message is edited only when a count or the state changes, never for a title or a wording.</recommendation>
@@ -455,7 +436,6 @@
   </open-question>
   <open-question id="Idea post tags">
     <question>The `active-missions` forum of the VS Code extension&apos;s Discord bridge carries one tag per state a mission can show, and the bridge sets a post&apos;s tag as its mission&apos;s state changes. Do the posts in `development-ideas` carry a tag for the idea&apos;s state, such as open questions standing or handed over, set by the bridge the same way, or are they untagged?</question>
-    <depends-on question="Development-ideas channel kind" option="Forum in the existing category"/>
     <depends-on question="Idea post at handover" option="Keep the post, marked with its mission"/>
     <recommendation option="Document state tag">The forum&apos;s list then shows and filters what matters about an idea, above all which wait for an input only their author holds and which were handed over, read from `idea.md` alone, so the tag changes seldom and no short idea run flips it twice.</recommendation>
     <alternative id="Document state tag">

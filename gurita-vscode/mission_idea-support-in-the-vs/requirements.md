@@ -188,5 +188,9 @@ Every idea window open before a restart or a window reload comes back in the edi
 
 The extension reads an idea's goal, its open questions, and its decisions to be made during delivery as three separate parts, as a mission's three files are read. A departure in one part replaces that part alone: its slot in the row, where the row shows it, reads `?` with the cause in the hover text, and in the window its pane holds a notice naming the file and the departure, while the other parts are drawn and can be acted on as usual. Two questions under one Short Title fail the whole open questions part, an entry with no identifier the whole decisions part, and a missing goal the goal alone. An absent open questions or decisions section is an empty part and no departure. A fault that cannot be tied to one part, such as a merge-conflict marker, fails all three.
 
+### Development-ideas is a forum in the existing category
+
+`development-ideas` is a fourth standing channel: a Discord forum in the project's one category, beside `active-missions`, `needs-you`, and `finished-missions`, holding one forum post per idea. "Category" in the idea's document is read as an everyday word for a place.
+
 ## Out of Scope
 
