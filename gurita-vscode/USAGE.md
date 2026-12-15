@@ -21,7 +21,7 @@ bootstrap offer row below).
 
 The view's title bar carries **Refresh** as an icon action. It runs the command
 **Gurita: Refresh Missions** (`gurita.refreshMissions`), which the Command Palette also offers:
-it re-reads the live missions, every mission's documents, and the recipes, and redraws the tree
+it re-reads the live missions, every mission's documents, the project's ideas, and the recipes, and redraws the tree
 and every open window from that fresh read, the Settings window included, in every state of the
 view. Beside it stands **Settings**, a gear icon action that opens the Settings window (see The
 Settings window below), or brings it forward when it is already open; its command
@@ -703,8 +703,9 @@ keyboard navigation between editors, and when a click on its row opens it afresh
 forward with the focus, click **Show terminal** in the page's status area.
 
 The live missions are re-read by themselves after each run, at its end file (see When a run ends
-above) and again once its terminal closes, and on changes to any mission's `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md`. Git
-state is watched beside them: in the repository's git directory, as
+above) and again once its terminal closes, and on changes to any mission's `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md`. The
+project's ideas are read with them and watched too (see What is read of an idea below). Git
+state is watched beside them all: in the repository's git directory, as
 `git rev-parse --absolute-git-dir` gives it, the extension watches `HEAD`, `packed-refs`, and the branch refs
 under `refs/heads/` (a linked worktree's `HEAD` in its own git directory and its branch refs in the
 `--git-common-dir` it shares), and leaves lock files, the index, objects, and remote refs
@@ -712,7 +713,7 @@ unwatched. So a commit, a pull, or a branch switch made outside the extension's 
 or another tool, re-reads everything **Refresh** re-reads, after the same short pause that gathers
 a burst of file changes into one re-read, and a mission's next step, its review-round count, and
 whether it is started no longer stay stale until you press **Refresh**. No other extension is used
-for it. The extension reads no mission and watches no file until the side-bar view
+for it. The extension reads no mission and no idea and watches no file until the side-bar view
 is first shown or a Gurita command first runs, unless the project is connected to Discord (see
 Discord under The Settings window), in which case the read starts as the window opens; from then the read and the watch last until the
 extension deactivates, kept current whether a window is shown, hidden, or closed, so a window
@@ -727,6 +728,28 @@ completed tasks are then under the Finished missions row in the side-bar view); 
 again, after a reverted finish or a branch switched back, the window draws that mission's page
 again. When a single mission document is missing or does not parse, only the part of the page
 drawn from it is replaced by a notice naming the file.
+
+### What is read of an idea
+
+Every re-read of the live missions reads the project's ideas too: exactly the directories directly
+under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`), whether or
+not git tracks them. An idea standing anywhere else is not found, while the idea skills still take it
+by its path. Of each idea the extension reads:
+
+- **Its title**, the first `# ` heading standing before the first `## ` heading of its `idea.md`. Where
+  none stands there, or it is blank, the idea's path stands for the title, and nothing is told of it.
+- **Its three parts**, the goal, the open questions, and the decisions to be made during delivery, each
+  on its own, so one that departs from the form leaves the other two read.
+- **Its state**, one of four: no review recorded, while git holds no `Idea-review:` commit naming the
+  idea's path, whatever questions stand; open questions standing, with their count; reviewed, with no
+  open question standing; or handed over, once the line `Handed over as` heads its open questions. A
+  review pass that found nothing to raise or list leaves no commit, so it is not told as a review.
+
+Each `idea.md` is watched, and so are `ideas/` and the directories in it, so an idea made, changed, or
+removed, with its whole directory too, is re-read and the tree redrawn after the same short pause as
+for a mission's documents. The `Idea-review:` commits are read afresh then and, as the watch of git
+state asks for a full re-read, on every commit. An `idea.md` is read as it stands on disk: whether it
+holds a change not yet committed is neither read nor shown.
 
 ### The remaining tasks' assignments
 

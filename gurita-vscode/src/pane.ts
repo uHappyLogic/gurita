@@ -231,7 +231,7 @@
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
 // runs, a window is restored after a reload, or, in a window whose project is connected to Discord,
-// the extension activates (`extension.ts`), and whichever comes first starts the session's live read, which, with the file system watcher over the mission documents under
+// the extension activates (`extension.ts`), and whichever comes first starts the session's live read, which, with the file system watchers over the mission documents and the ideas under
 // the project root and the one over its git state, created with the first live read that succeeds, lasts until the extension
 // deactivates, released neither when a window is hidden nor when every window is closed. The
 // watchers' events are debounced so that a burst of writes causes one re-read, made whatever is
@@ -239,10 +239,12 @@
 // that mission's documents in process against the live list last read, its introduction's title
 // and goal among them, reading its scope gate and its mission files' changes afresh, choosing its next step, and with it the recipes its page lists, and its
 // default pane and counting its review commits afresh, and creating or deleting a
-// `requirements.md`, or changing a `TASKS_TODO.md`, also re-runs `missions.py live`.
+// `requirements.md`, or changing a `TASKS_TODO.md`, also re-runs `missions.py live`. The project's
+// ideas (`ideas.ts`), each with its document's parts, its title, and its state, are held in the same
+// read: every full re-read reads them, and an idea made, changed, or removed re-reads them alone.
 // A re-read posts to a window only while it is shown, a burst's only to the windows of the missions
 // it touched; a hidden window's page is drawn from the current read by the ready message it posts
-// when shown, so no stale flag is kept. A second watcher covers the repository's git state, the
+// when shown, so no stale flag is kept. A further watcher covers the repository's git state, the
 // files that move `HEAD` in the git directory `git rev-parse --absolute-git-dir` gives and, for a
 // linked worktree, the branch refs in its `--git-common-dir`, lock files, the index, objects, and
 // remote refs ignored, so a commit, a pull, or a branch switch made outside the extension's runs
@@ -300,7 +302,19 @@ import { variantStoreFile } from './variantStore';
 import { HarnessLists, HarnessStates, disabledCommands, readHarnessLists, readHarnessStates } from './harnessSettings';
 import { desktopOffered } from './harnessCheck';
 import { Harness } from './lineValues';
-import { FileEventKind, RefreshBatch, RefreshQueue, WATCHED_PATTERN, eventEffect, gitEventEffect, gitWatches } from './refresh';
+import {
+  EventEffect,
+  FileEventKind,
+  IDEAS_WATCHED_PATTERN,
+  RefreshBatch,
+  RefreshQueue,
+  WATCHED_PATTERN,
+  eventEffect,
+  gitEventEffect,
+  gitWatches,
+  ideaEventEffect,
+} from './refresh';
+import { IdeasRead, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
 import { bridgeState, onBridgeState } from './discordBridge';
@@ -647,6 +661,8 @@ interface Current {
    * log` last printed them, which a saved pick is read against; undefined where git could not be read.
    */
   completions: Map<string, TaskCompletion[] | undefined>;
+  /** The project's ideas as last read. */
+  ideas: IdeasRead;
   recipes: RecipeRead;
   /** What the remaining tasks' assignments are read against beside the stores and the commits, read with the recipes. */
   settings: AssignmentSettings;
@@ -665,7 +681,7 @@ const autoAssignOutcomes = new Map<string, AutoAssignOutcome>();
 /** The cause the latest live read failed with, kept while the failure stands so an edit can post it again. */
 let failure: string | undefined;
 
-/** The watchers over the mission documents and the git state, and the project root they were created over. */
+/** The watchers over the mission documents, the ideas, and the git state, and the project root they were created over. */
 let watcher: { root: string; disposables: vscode.Disposable[] } | undefined;
 
 /**
@@ -719,8 +735,14 @@ export interface SessionMission {
   stops?: MissionStops;
 }
 
-/** The session's live read: not yet settled, the live missions in the order printed, or the failure's cause. */
-export type SessionRead = { state: 'pending' } | { state: 'read'; missions: SessionMission[] } | { state: 'failed'; cause: string };
+/**
+ * The session's live read: not yet settled, the live missions in the order printed and the project's
+ * ideas, or the failure's cause.
+ */
+export type SessionRead =
+  | { state: 'pending' }
+  | { state: 'read'; missions: SessionMission[]; ideas: IdeasRead }
+  | { state: 'failed'; cause: string };
 
 /** The project root the session's live read last read, undefined while the read is pending or fails. */
 export function sessionRoot(): string | undefined {
@@ -739,6 +761,7 @@ export function sessionRead(): SessionRead {
         workflow: drawnWorkflow(shown, mission.path),
         stops: shown.stops.get(mission.path),
       })),
+      ideas: shown.ideas,
     };
   }
   return failure !== undefined ? { state: 'failed', cause: failure } : { state: 'pending' };
@@ -825,7 +848,7 @@ export function liveReadStarted(): boolean {
 
 /**
  * Re-reads everything the session's live read holds, starting the session when no command has
- * started it yet: the live missions, every mission's documents, and the recipes, the side-bar tree
+ * started it yet: the live missions, every mission's documents, the ideas, and the recipes, the side-bar tree
  * redrawn from the fresh parse as every kept re-read redraws it, and the fresh parse posted to
  * every mission window while it is shown. A hidden window draws it from its next ready message. The
  * refresh command and the side-bar view's Refresh title-bar action both run it.
@@ -1156,7 +1179,7 @@ export function openMissionWindows(): string[] {
 }
 
 /**
- * Watches the mission documents under the project root `root`, and its git state beside them,
+ * Watches the mission documents and the ideas under the project root `root`, and its git state beside them,
  * replacing the watchers created over another root. Each event is handed to the debounce as the
  * effect it asks for.
  */
@@ -1165,28 +1188,23 @@ function watch(root: string): void {
     return;
   }
   unwatch();
-  const created = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), WATCHED_PATTERN));
-  const event = (kind: FileEventKind) => (uri: vscode.Uri) => {
-    const effect = eventEffect(root, uri.fsPath, kind);
-    if (effect !== undefined) {
-      queue?.add(effect);
-    }
+  const over = (pattern: string, effectOf: (root: string, file: string, kind: FileEventKind) => EventEffect | undefined): vscode.Disposable[] => {
+    const created = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), pattern));
+    const event = (kind: FileEventKind) => (uri: vscode.Uri) => {
+      const effect = effectOf(root, uri.fsPath, kind);
+      if (effect !== undefined) {
+        queue?.add(effect);
+      }
+    };
+    return [created.onDidCreate(event('created')), created.onDidChange(event('changed')), created.onDidDelete(event('deleted')), created];
   };
-  const own = {
-    root,
-    disposables: [
-      created.onDidCreate(event('created')),
-      created.onDidChange(event('changed')),
-      created.onDidDelete(event('deleted')),
-      created,
-    ],
-  };
+  const own = { root, disposables: [...over(WATCHED_PATTERN, eventEffect), ...over(IDEAS_WATCHED_PATTERN, ideaEventEffect)] };
   watcher = own;
   void watchGit(own);
 }
 
 /**
- * Watches the git state of the project root `own.root` beside its mission documents: the files that
+ * Watches the git state of the project root `own.root` beside its mission documents and ideas: the files that
  * move `HEAD` in the git directory, and a linked worktree's branch refs in the common directory, as
  * `git rev-parse` resolves them. Each event asks for the full re-read Refresh makes, through the same
  * debounce. Nothing is watched when the directories cannot be read or the watch was replaced
@@ -1262,6 +1280,8 @@ function readCompletions(root: string, mission: LiveMission): Promise<TaskComple
  * it touched, chooses what its diagram draws, and with it the recipes its page lists, and its
  * default pane afresh, reads what would stop a run of it, its completed tasks, and its task commits afresh, keeps it in the session's live
  * read, and posts the fresh parse to the window of each mission it touched while that window is shown.
+ * The project's ideas are re-read beside them when the burst touched one, and alone when it touched
+ * no mission.
  */
 async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch): Promise<void> {
   if (queue === undefined) {
@@ -1274,15 +1294,16 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
   const shown = current;
   const sequence = reads;
   const touched = shown.live.filter((mission) => batch.missions.includes(mission.path) && shown.documents.has(mission.path));
-  if (touched.length === 0) {
+  if (touched.length === 0 && !batch.ideas) {
     return;
   }
   const read = touched.map((mission) => ({ mission, documents: readMissionDocuments(shown.root, mission.path) }));
-  const [workflows, stops, completed, completions] = await Promise.all([
+  const [workflows, stops, completed, completions, ideas] = await Promise.all([
     Promise.all(read.map(({ mission, documents }) => readWorkflow(shown.root, mission, documents))),
     Promise.all(read.map(({ mission }) => readStops(context, shown.root, mission))),
     Promise.all(read.map(({ mission }) => readCompleted(context, shown.root, mission))),
     Promise.all(read.map(({ mission }) => readCompletions(shown.root, mission))),
+    batch.ideas ? readIdeas(shown.root) : undefined,
   ]);
   if (sequence !== reads || current !== shown) {
     return;
@@ -1294,6 +1315,9 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
     shown.completed.set(mission.path, completed[index]);
     shown.completions.set(mission.path, completions[index]);
   });
+  if (ideas !== undefined) {
+    shown.ideas = ideas;
+  }
   readKept();
   const paths = new Set(touched.map((mission) => mission.path));
   await Promise.all(shownWindows().filter((each) => paths.has(each.mission)).map((each) => post(each.panel, publish(context, shown, each))));
@@ -1503,7 +1527,7 @@ function liveSelections(context: vscode.ExtensionContext, live: readonly LiveMis
 
 /**
  * Re-reads everything the session's live read holds, the live missions, every mission's
- * documents, what would stop a run of it, its completed tasks, and its task commits, and the recipes
+ * documents, what would stop a run of it, its completed tasks, and its task commits, the project's ideas, and the recipes
  * and what the remaining tasks' assignments are read against, keeps the fresh parse, or the failure state the live read gives, and
  * posts it to every mission window while it is shown, each its own mission's page, the notice that
  * its mission is no longer live, or the failure state. Only the latest re-read started keeps and
@@ -1522,11 +1546,12 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
     }
     if (read.state === 'read') {
       const documents = new Map(read.missions.map((mission) => [mission.path, readMissionDocuments(read.root, mission.path)]));
-      const [workflows, stops, completed, completions] = await Promise.all([
+      const [workflows, stops, completed, completions, ideas] = await Promise.all([
         Promise.all(read.missions.map((mission) => readWorkflow(read.root, mission, documents.get(mission.path) as MissionDocuments))),
         Promise.all(read.missions.map((mission) => readStops(context, read.root, mission))),
         Promise.all(read.missions.map((mission) => readCompleted(context, read.root, mission))),
         Promise.all(read.missions.map((mission) => readCompletions(read.root, mission))),
+        readIdeas(read.root),
       ]);
       if (sequence !== reads || queue === undefined) {
         return;
@@ -1542,6 +1567,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
         stops: new Map(read.missions.map((mission, index) => [mission.path, stops[index]])),
         completed: new Map(read.missions.map((mission, index) => [mission.path, completed[index]])),
         completions: new Map(read.missions.map((mission, index) => [mission.path, completions[index]])),
+        ideas,
         recipes: readRecipeList(context, read.root),
         settings: readAssignmentSettings(context, read.root),
       };

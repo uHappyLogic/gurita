@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { WATCHED_PATTERN } from '../refresh';
+import { IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 // The side-bar view's tree, against a stub of the `vscode` module standing in for the editor: a
 // tree stand-in recording the view the extension creates and its data provider, the event
 // emitter, tree items, and theme icons, beside the file system watcher, the terminals, the
@@ -671,6 +671,48 @@ test('a burst of file events and the refresh command each re-read and redraw the
   refresh();
   await until(() => redraws > again, 'the refresh redraws the tree');
   assert.strictEqual(item('Alpha mission').description, 'Review · 0 Q · 0 T');
+});
+
+test("the session's read holds the project's ideas, and an idea made, changed, or removed, its whole directory too, is re-read and the tree redrawn", async () => {
+  const ideas = () => {
+    const read = pane.sessionRead();
+    assert.ok(read.state === 'read' && read.ideas.state === 'read', JSON.stringify(read));
+    return read.ideas.ideas.map((each) => [each.path, each.title, each.state]);
+  };
+  const ideaWatchers = watchers.filter((each) => each.pattern === IDEAS_WATCHED_PATTERN);
+  assert.strictEqual(ideaWatchers.length, documentWatchers().length, 'the ideas are watched beside the mission documents');
+  assert.deepStrictEqual(ideas(), [], 'the project holds no idea yet');
+  const fire = async (kind: keyof StubWatcher['listeners'], file: string, what: string) => {
+    const before = redraws;
+    for (const listener of ideaWatchers[ideaWatchers.length - 1].listeners[kind]) {
+      listener({ fsPath: path.join(root, file) });
+    }
+    await until(() => redraws > before, what);
+  };
+  const guide = 'ideas/guide/';
+  const file = path.join(root, guide, 'idea.md');
+
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '# A guide\n\n## Goal\n\nA goal.\n');
+  await fire('create', `${guide}idea.md`, 'an idea made redraws the tree');
+  assert.deepStrictEqual(ideas(), [[guide, 'A guide', { state: 'no-review' }]]);
+
+  fs.writeFileSync(file, '## Goal\n\nA goal.\n\n## Open questions\n\n### Who reads it\n\nWho?\n');
+  await fire('change', `${guide}idea.md`, 'an idea changed redraws the tree');
+  assert.deepStrictEqual(ideas(), [[guide, guide, { state: 'no-review' }]]);
+
+  // A review committed outside the extension's runs is read by the full re-read a commit, or Refresh, asks for.
+  commit(root, `Idea-review: ${guide}`, {});
+  const before = redraws;
+  commands.get(missionTree.REFRESH_COMMAND)?.();
+  await until(() => redraws > before, 'the refresh redraws the tree');
+  assert.deepStrictEqual(ideas(), [[guide, guide, { state: 'open-questions', count: 1 }]]);
+
+  // The editor tells the removal of a whole directory by that directory alone.
+  fs.rmSync(path.join(root, 'ideas'), { recursive: true });
+  await fire('delete', 'ideas/guide', 'an idea removed redraws the tree');
+  assert.deepStrictEqual(ideas(), []);
+  commit(root, 'Remove the idea', {});
 });
 
 test('the view shows no mission live and a failed read through its message with no row, and a read with missions clears it', async () => {

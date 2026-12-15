@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Find The Project Ideas On Every Re-Read
-
-Add a module that finds the project's ideas from the work tree, exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`), and have the session's read keep each with its parsed parts, its title (its path standing for a missing or blank one, with no departure told), and its state: no review recorded while git holds no `Idea-review:` commit naming the idea's path, open questions standing with their count, reviewed with no open question standing, or handed over. The file watcher covers those documents, so an idea made, changed, or removed is re-read and redrawn, and an uncommitted change to an `idea.md` is neither read nor shown. The tree, the idea windows, and the Discord bridge all draw from this read; verified by unit tests of the finder, the four states, and the refresh under `npm test`, with `USAGE.md` saying what is read and watched.
-
----
-
 ## Ship The Idea Recipes
 
 Add five recipes of one line each to `gurita-vscode/shipped_recipes.md`, run by their fixed names: `review-mission-idea` as a headless `claude -p` line, `discuss-mission-idea-open-question` as an interactive line on the Short Title alone, `discuss-mission-idea-open-question-with-input` as a headless line recording the typed input, and `discuss-in-mission-idea-context` and `discuss-in-mission-idea-context-on-decision` as interactive `claude` lines marked `# interactive`, the last holding the priming words literally in its prompt, such as `On the decision <identifier>:`, before the placeholder for what the user typed. Placeholders carry only plain values (the idea's path, the selected entry's identifier, the typed input), the new ones joining the known placeholders with their `GURITA_*` variables and typed-value prompts, and no shipped recipe chains a review pass behind another idea step. The idea window's controls run these; verified by the recipe reader's tests finding each new recipe runnable under `npm test`, with `USAGE.md` listing them.
