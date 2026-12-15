@@ -2,12 +2,14 @@ source	kind	line
 init-mission-base-workflow	success	Workflow bootstrapped.
 init-mission-base-workflow	no-op	Workflow already bootstrapped — the guidance section is present.
 init-mission-base-workflow	no-op	Bootstrap committed nothing — the guidance already matched the last commit.
-define-mission-goal	success	Mission defined.
-define-mission-goal	no-op	Mission not committed — its directory held no uncommitted file.
-define-mission-goal	stop	Mission not defined — no git work tree at the workspace root.
-define-mission-goal	stop	Mission not defined — no suitable python3 interpreter.
-define-mission-goal	stop	Mission not defined — no --at scope was given.
-define-mission-goal	stop	Mission not defined — the definition tool failed.
+promote-mission-idea-to-delivery	success	Mission defined.
+promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
+promote-mission-idea-to-delivery	stop	Mission not defined — no git work tree at the workspace root.
+promote-mission-idea-to-delivery	stop	Mission not defined — no suitable python3 interpreter.
+promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
+promote-mission-idea-to-delivery	stop	Mission not defined — the idea was already handed over.
+promote-mission-idea-to-delivery	stop	Mission not defined — the idea holds no goal.
+promote-mission-idea-to-delivery	stop	Mission not defined — the definition tool failed.
 specify-mission-starting-state	success	Starting state recorded.
 specify-mission-starting-state	no-op	Starting state unchanged — nothing committed.
 specify-mission-starting-state	no-op	Starting state current — the ground has not moved since it was recorded.
