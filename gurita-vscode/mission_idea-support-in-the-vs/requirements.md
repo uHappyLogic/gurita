@@ -104,5 +104,9 @@ A direct update of `/discuss-in-mission-idea-context` carries out the whole chec
 
 Not mentioning the commit covers only a commit that lands. Both lines of `/discuss-in-mission-idea-context` stay word for word: a failed commit stops the run on `Idea change not committed — the commit tool failed.` with the tool's `Error:` line and the uncommitted path beneath, and a commit that found nothing changed ends it on `Idea change not committed — the idea's document held no uncommitted change.`
 
+### Input removes a decision entry only where it settles it
+
+Input the author gives on an entry of the list of decisions to be made during delivery is written into the document wherever it bears. The entry leaves the list only where the input settles everything the entry names, so that no choice under it is left to delivery; where it settles a part, or only gives a criterion the mission's decisions are to be judged by, the entry stays word for word as it stood.
+
 ## Out of Scope
 
