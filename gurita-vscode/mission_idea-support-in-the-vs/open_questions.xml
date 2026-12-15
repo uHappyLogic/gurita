@@ -1121,6 +1121,26 @@
   </open-question>
   <open-question id="People posting idea posts">
     <question>The VS Code extension&apos;s Discord bridge creates the `active-missions` forum closed to what people would write there, Send Messages denied to everyone and allowed to the bot, so only the bridge starts a post, while people may still write beneath one. Is `development-ideas` created closed the same way, or left open, so that a person can start a post there that stands for no idea in the project?</question>
+    <alternative id="Closed to posts, open beneath">
+      `development-ideas` is created the way `active-missions` is: its creating request denies Send Messages to everyone and allows it to the bot, so only the bridge starts a post. Send Messages in Threads stays as the category has it, so people can write beneath an idea&apos;s post. Where Discord refuses the added overwrites, the channel is made under the category&apos;s overwrites alone and stays open, as for the two closed channels today.
+      <advantage>Every post in the list stands for an idea in the project, so the list can be read as the project&apos;s ideas, while talk about an idea still has a place beneath its post. It is the existing `closed` setting of a standing channel in `src/discordStanding.ts`, with its fallback.</advantage>
+      <drawback>Somebody with a raw thought for a new idea has nowhere in `development-ideas` to put it and must use another channel or the post of an unrelated idea. The bot never holds Manage Roles, so the bridge cannot open the channel later; only the server&apos;s owner can, by hand in Discord, or a later version through a rebuild.</drawback>
+    </alternative>
+    <alternative id="Open to everyone in the category">
+      `development-ideas` is created under the category&apos;s permission overwrites unchanged, as `finished-missions` is, so anyone who may write in the category can start a post there as well as write beneath one. The bridge knows its own posts by their remembered ids and neither reads, changes, nor removes a person&apos;s post, which becomes an idea only when somebody opens one in the project.
+      <advantage>It gives people a place to drop and discuss a raw thought beside the ideas already opened, from a phone and without the project at hand, at the stage where such input is worth most. The creating request needs no added overwrites, so there is none for Discord to refuse.</advantage>
+      <drawback>The list no longer shows the project&apos;s ideas alone: a person&apos;s post can be mistaken for an idea, suggests that the bridge picks it up when it does not, and stands beside a second post once the thought is opened as a real idea. People must tidy such posts themselves, and a **Rebuild** deletes them with the channel, while its confirmation counts only the posts the bridge remembers.</drawback>
+    </alternative>
+    <alternative id="Open to listed users only">
+      `development-ideas` is created with Send Messages denied to everyone and allowed to the bot and to each user listed under **Who may act** at that moment, so those people alone can start a post beside the bridge&apos;s. Writing beneath a post stays as the category has it for everyone, and the bridge leaves a listed user&apos;s post alone.
+      <advantage>The people who already act on the project can note a raw thought where the ideas stand, while nobody else can fill the list with posts that stand for no idea.</advantage>
+      <drawback>A channel&apos;s overwrites are set only as it is created, so a user listed or removed later keeps the wrong right until a rebuild or a change by hand in Discord. It is a third permission form to build, test, and explain, and the list still mixes posts that stand for an idea with posts that do not.</drawback>
+    </alternative>
+    <alternative id="Closed beneath posts too">
+      `development-ideas` is created with both Send Messages and Send Messages in Threads denied to everyone and allowed to the bot, so people can neither start a post nor write beneath one, and the channel is a display of the project&apos;s ideas that only the bridge writes.
+      <advantage>Nobody writes an input in Discord believing the idea receives it: the bridge reads no message there, so whatever an author has to say goes to the idea window or an idea skill, which record it in `idea.md`.</advantage>
+      <drawback>It removes the one place in Discord to talk about an idea, at the stage that lives on discussion, and departs from a mission&apos;s post, beneath which people may write. Such talk moves to a channel outside the bridge&apos;s, with no tie to the idea.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Remote Control idea sessions">
     <question>On a project connected to Discord, the VS Code extension starts an interactive session of a mission&apos;s run for Claude Code&apos;s Remote Control, and its way in stands on the mission&apos;s Discord post for as long as the session is open, while a run that belongs to no mission gets neither. Are the interactive sessions of an idea&apos;s runs, such as a discussion of one of its open questions, started for Remote Control too, their way in shown on the idea&apos;s post, or do idea runs start as on a project not connected?</question>
