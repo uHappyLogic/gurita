@@ -128,5 +128,9 @@ Each entry of the list of decisions to be made during delivery is one `- ` bulle
 
 The rename reaches beyond the heading: the running text of the skills and the two shared idea documents, the two user pages, and the fixed outcome all take the new words. The list is "the list of decisions to be made during delivery", and the outcome of `/discuss-mission-idea-open-question` reads `moved to the decisions to be made during delivery`.
 
+### Only ideas under the root ideas folder are listed
+
+The extension lists exactly the directories directly under `ideas/` at the top of the git work tree that hold an `idea.md` (`ideas/*/idea.md`). An idea standing anywhere else is not listed, while the idea skills go on accepting any directory holding an `idea.md` through `--idea <path>`.
+
 ## Out of Scope
 
