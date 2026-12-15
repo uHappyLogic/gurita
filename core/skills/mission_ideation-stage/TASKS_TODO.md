@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Idea Catch-All
-
-Add `/discuss-in-mission-idea-context`, the idea side's catch-all, taking an idea through the shared idea resolution and stopping on a fixed line of its own where the idea was handed over: a general conversation that, where the user's intent matches the function of one of the three other idea skills or the promotion, shows that skill with its arguments as its own usage reads and invokes it on the one wrap-up approval, its text holding that rule and no list of routes. Otherwise, where the user wants something modified, it says in a short plan how the query will be handled and on confirmation writes only that idea's `idea.md`, in any of its parts but with no new open question, a decision the author brings briefly challenged first and a change wanted elsewhere named in the plan and left to whatever it belongs to, then commits exactly that file under a marker of its own followed by the idea's path; a headless run ends once the plan is printed. Verified by hand runs on a scratch idea (an approved handover, a confirmed plan landing as one commit of `idea.md` alone, a headless run changing nothing, a handed-over idea stopping), the fixed lines standing as rows of `tests/fixed_console_lines.tsv`, and the drift gate, the knowledge-tree test, and both pytest runs passing.
-
----
-
 ## Finish Removes The Carried-Out Idea
 
 Have `/finish-mission` remove a carried-out idea: where the mission's goal names its idea in its own wording and that idea's directory still stands, the finish passes the directory to the commit tool as a second `--remove` path beside `<MISSION_DIR>`, so both leave in the one `Mission-finish: <MISSION_DIR>` commit and reverting it revives the mission and its idea together, no other skill removing an idea. Verified by a hand run in a scratch repository whose finish commit removes the mission and its idea together, a mission whose goal names no idea finishing as today, and the drift gate, the knowledge-tree test, and both pytest runs passing.

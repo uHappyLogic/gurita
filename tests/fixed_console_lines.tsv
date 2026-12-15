@@ -18,6 +18,10 @@ discuss-mission-idea-open-question	no-op	Input not committed — the idea's docu
 discuss-mission-idea-open-question	stop	Input not recorded — the idea was handed over.
 discuss-mission-idea-open-question	stop	Input not recorded — no open question of the idea matches the title.
 discuss-mission-idea-open-question	stop	Input not committed — the commit tool failed.
+discuss-in-mission-idea-context	success	Idea changed.
+discuss-in-mission-idea-context	no-op	Idea change not committed — the idea's document held no uncommitted change.
+discuss-in-mission-idea-context	stop	Idea not discussed — the idea was handed over.
+discuss-in-mission-idea-context	stop	Idea change not committed — the commit tool failed.
 promote-mission-idea-to-delivery	success	Mission defined.
 promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
 promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
