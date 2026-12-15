@@ -192,5 +192,9 @@ The extension reads an idea's goal, its open questions, and its decisions to be 
 
 `development-ideas` is a fourth standing channel: a Discord forum in the project's one category, beside `active-missions`, `needs-you`, and `finished-missions`, holding one forum post per idea. "Category" in the idea's document is read as an everyday word for a place.
 
+### An idea's post holds its status and question count
+
+The bridge's message in an idea's post mirrors a mission's: a status text giving the idea's state in words and the count of its open questions, with the goal in an embed and the link to `idea.md`, or its path, beneath. It has no step and no task count, which an idea does not have, and it names no question.
+
 ## Out of Scope
 
