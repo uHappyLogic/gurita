@@ -96,5 +96,9 @@ Once `/discuss-new-mission-idea` never asks to promote, an attended run ends on 
 
 For `/discuss-in-mission-idea-context` a new fact is any input about the idea the author states outright, as what they came to say, whether it adds to the document or goes against it; input on a selected entry of the decisions to be made during delivery counts too. The skill writes it with no plan and no approval wherever it bears, the `## Goal` section included, and a statement it contradicts gives way to it, as `/discuss-mission-idea-open-question` already records an input. A plan is still taken by a request about the document itself rather than about the idea: to reword, move, merge, or remove what it holds, with no new fact behind it. A fact only mentioned in passing inside a question is answered, not written.
 
+### A direct update checks the open questions as a plan does
+
+A direct update of `/discuss-in-mission-idea-context` carries out the whole check a plan does, in the same run and the same commit, with no approval: every open question standing is checked against the document as the new fact leaves it. One the fact gives the input for leaves the section, one whose ground shifts has its text brought in line with its Short Title and samples kept, one nothing rests on any longer leaves, and one that is now a decision moves to the list of decisions. A question is changed only with evidence, and in doubt it stays as it is.
+
 ## Out of Scope
 
