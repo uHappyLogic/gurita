@@ -2,10 +2,14 @@ source	kind	line
 init-mission-base-workflow	success	Workflow bootstrapped.
 init-mission-base-workflow	no-op	Workflow already bootstrapped — the guidance section is present.
 init-mission-base-workflow	no-op	Bootstrap committed nothing — the guidance already matched the last commit.
+discuss-new-mission-idea	success	Idea opened.
+discuss-new-mission-idea	no-op	Idea not committed — its document held no uncommitted change.
+discuss-new-mission-idea	stop	Idea not opened — no git work tree at the workspace root.
+discuss-new-mission-idea	stop	Idea not opened — no suitable python3 interpreter.
+discuss-new-mission-idea	stop	Idea not opened — no text was given to open it from.
+discuss-new-mission-idea	stop	Idea not committed — the commit tool failed.
 promote-mission-idea-to-delivery	success	Mission defined.
 promote-mission-idea-to-delivery	no-op	Mission not committed — its directory held no uncommitted file.
-promote-mission-idea-to-delivery	stop	Mission not defined — no git work tree at the workspace root.
-promote-mission-idea-to-delivery	stop	Mission not defined — no suitable python3 interpreter.
 promote-mission-idea-to-delivery	stop	Mission not defined — no --at scope was given.
 promote-mission-idea-to-delivery	stop	Mission not defined — the idea was already handed over.
 promote-mission-idea-to-delivery	stop	Mission not defined — the idea holds no goal.
