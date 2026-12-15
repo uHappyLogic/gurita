@@ -124,5 +124,9 @@ The identifier of an entry of the list of decisions to be made during delivery i
 
 Each entry of the list of decisions to be made during delivery is one `- ` bullet that opens with its identifier, set off by one fixed mark such as bold type, and then names the kind of decision in general words, for example `- **Git integration** How a run commits, and under what subject`. No entry stands under a heading of its own.
 
+### The list takes its new name everywhere
+
+The rename reaches beyond the heading: the running text of the skills and the two shared idea documents, the two user pages, and the fixed outcome all take the new words. The list is "the list of decisions to be made during delivery", and the outcome of `/discuss-mission-idea-open-question` reads `moved to the decisions to be made during delivery`.
+
 ## Out of Scope
 
