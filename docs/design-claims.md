@@ -12,8 +12,9 @@ the test of claim 12. No suite runs the other tests yet.
 
 ### 1. Gurita finds the open questions before the work starts.
 
-- **Design:** The review skill reads the requirements and writes each gap as an
-  open question. Task derivation does not start while an open question remains.
+- **Design:** The requirements review skill reads the requirements of a
+  mission and writes each gap as an open question. Task derivation does not
+  start while an open question of that mission remains.
 - **Metric:** The number of planted gaps found, and the number of review passes
   to convergence.
 
@@ -202,10 +203,11 @@ the test of claim 12. No suite runs the other tests yet.
   the alternatives, so the next recommendation pass picks again. When a hand
   answer, a goal change, or a refresh of the starting state possibly makes a
   recommendation out of date, the skill removes that recommendation and keeps
-  the alternatives. Review flags a possibly resolved question and does not
-  delete it. Bootstrap changes only its own workflow section of the context
-  file. Capture writes the principle store, but commits only after the user
-  reads the diff. On rejection, it restores the store as it was.
+  the alternatives. The requirements review flags a possibly resolved
+  question and does not delete it. Bootstrap changes only its own workflow
+  section of the context file. Capture writes the principle store, but
+  commits only after the user reads the diff. On rejection, it restores the
+  store as it was.
 - **Metric:** Count of records lost without a user command (must be 0).
 
 ## Engineering

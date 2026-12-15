@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Design Claims Reworded Only Where False
-
-Check each of the 19 claims of `docs/design-claims.md` against the plugin as this mission's tasks left it and reword a claim only where those changes make it false, for example where it names the review skill, a commit-subject marker, or a renamed skill, keeping its metric, the six groups, and the numbering, and adding no claim for ideation. Claim 19 keeps its text word for word, design and metric alike. Verified by the page still holding 19 claims in six groups with claim 19 unchanged, and each reworded claim traced to the change that made it false.
-
----
-
 ## Root And Host READMEs Follow The Names
 
 Bring the two passages of the root `README.md` and the one passage of each host README template under `scripts/hosts/` that name `/define-mission-goal` in line with the plugin: the prerequisite checks are made by `/discuss-new-mission-idea`, and a mission's path is given as it was printed when the mission was created. Verified by the rebuilt host trees carrying the new text, no README naming an old skill, and the drift gate passing.
