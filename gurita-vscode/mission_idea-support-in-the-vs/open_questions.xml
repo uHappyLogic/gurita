@@ -500,6 +500,36 @@
   </open-question>
   <open-question id="Idea waiting on author">
     <question>In the VS Code extension a mission&apos;s row shows a bell, and counts in the view&apos;s badge, while the mission waits on the user, in exactly two states: recommendations standing to be approved, and a stopped run whose terminal is still open. Every open question of an idea asks for an input only its author holds. Does an idea with open questions standing count as waiting on the user, with the bell on its row and a place in the badge&apos;s count, or does no idea ever wait?</question>
+    <alternative id="No idea ever waits">
+      No state of an idea counts as waiting on the user: its row never takes the bell, and the badge goes on counting missions alone. Open questions standing, and a run of the idea that stopped, are told only by whatever else the row and the window show of the idea.
+      <advantage>The bell and the badge keep the one meaning they have now, work already under way that is held up until the user acts. An idea holds nothing up, and can stand for weeks with its questions open by its author&apos;s own choice without keeping the badge lit.</advantage>
+      <drawback>Nothing draws the author to an idea that cannot move without them: every open question of an idea asks for what only they hold, and no skill can supply it. A stopped run of an idea would go unmarked too, where the same stop of a mission raises the bell.</drawback>
+    </alternative>
+    <alternative id="Stopped run only">
+      An idea waits in one state: a run of it stopped, none is going, and the stopped run&apos;s terminal is still open. Its row then shows the bell and it counts in the badge, as a mission does in the same state. Open questions standing are no wait, however many there are.
+      <advantage>The mark stays tied to something that just happened and that the user can clear at once by closing the terminal or running again, so it is raised rarely, and a stopped run means the same on an idea&apos;s row as on a mission&apos;s.</advantage>
+      <drawback>The main thing an idea needs from its author, the inputs its open questions ask for, raises no mark. It also works only where the extension holds a run under its idea&apos;s path and so knows that it stopped, which the question on how an idea&apos;s run is handled settles.</drawback>
+    </alternative>
+    <alternative id="Open questions only">
+      An idea waits while at least one open question stands in it, no run of it is going, and it is not handed over. Its row then shows the bell and it counts in the badge, whose hover text speaks of ideas as well as missions. A stopped run of an idea is no wait of its own.
+      <advantage>It marks exactly the state in which only the author can move the idea on, and it is read from `idea.md` alone, with nothing needed from how the extension tracks an idea&apos;s runs.</advantage>
+      <drawback>It is a long-lived state rather than an event: each reviewed idea left to rest keeps its bell and its place in the count until every question is answered, so the badge may never clear and a mission&apos;s wait is harder to notice in it. A stopped run of an idea with no open question shows nothing, unlike a mission&apos;s.</drawback>
+    </alternative>
+    <alternative id="Open questions and stopped run">
+      An idea waits in two states, both only while no run of it is going: at least one open question standing in an idea not handed over, and a stopped run whose terminal is still open. Either gives its row the bell and the idea one place in the badge&apos;s count, whose hover text speaks of ideas as well as missions.
+      <advantage>The bell and the badge answer one question for everything the side bar lists, whether the user is needed, with two states that parallel a mission&apos;s two, so neither an unanswered question nor a failed run of an idea is missed.</advantage>
+      <drawback>The count mixes urgent waits with ideas at rest: an idea set aside with one question open holds the badge up for good, and its bell hides a later stop of its run, the two looking alike on the row. The stopped half works only where the extension holds a run under its idea&apos;s path, which the question on how an idea&apos;s run is handled settles.</drawback>
+    </alternative>
+    <alternative id="Open questions by bell alone">
+      An idea with at least one open question standing, no run of it going, and no handover shows the bell on its row but is left out of the badge, which goes on counting missions alone. A stopped run of an idea is no wait of its own.
+      <advantage>Whoever looks at the list sees which ideas need their author, while the badge, seen also with the side bar closed, stays a count of missions held up that returns to nothing once they are dealt with.</advantage>
+      <drawback>The bell and the badge stop agreeing: today the badge is exactly the number of rows with a bell, and here a user seeing three bells and a count of one has to know that ideas are left out. A stopped run of an idea is marked nowhere.</drawback>
+    </alternative>
+    <alternative id="Bell for questions, badge for stops">
+      An idea&apos;s two waits are marked apart, both only while no run of it is going. At least one open question standing in an idea not handed over gives its row the bell and no place in the badge. A stopped run whose terminal is still open gives the bell and a place in the badge&apos;s count, as a mission&apos;s does.
+      <advantage>Each mark matches how pressing the wait is: the badge calls the user only for something that just stopped, and the list still shows every idea that cannot move without its author.</advantage>
+      <drawback>It is the hardest rule to learn and to state, one icon standing for two waits of which only one is counted, so the badge no longer equals the number of bells. The stopped half works only where the extension holds a run under its idea&apos;s path, which the question on how an idea&apos;s run is handled settles.</drawback>
+    </alternative>
   </open-question>
   <open-question id="New mission row name">
     <question>The VS Code extension&apos;s side-bar row **New mission** runs the `discuss-new-mission-idea` recipe, whose conversation today ends by offering to promote the idea, so one run can leave a mission behind. Once `/discuss-new-mission-idea` never asks to promote, a run of that row leaves an idea and no mission. Does the row keep the name **New mission**, or is it renamed for what its run now leaves, and to what?</question>
