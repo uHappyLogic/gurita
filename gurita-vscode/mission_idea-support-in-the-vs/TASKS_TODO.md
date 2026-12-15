@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Take Input On A Decision Entry
-
-State in `/discuss-in-mission-idea-context` the case of input on an entry of the list of decisions to be made during delivery: whenever what it is given names an entry by its identifier and gives input on it, however worded, as in a priming part like `On the decision <identifier>:`, for which the skill defines no form and no argument, the input is handled as a new fact and written wherever it bears. The entry leaves the list only where the input settles everything the entry names, and stays word for word where it settles a part or only gives a criterion; this is what the extension's input on a selected decision invokes. Verified by the rendered skill stating the case and the entry's two outcomes, with the drift gate and both pytest runs passing.
-
----
-
 ## Parse An Idea Document In Process
 
 Add to the extension's own TypeScript under `gurita-vscode/src/` an in-process parser that reads one `idea.md` into its title, goal, open questions, decision entries, and handover mark by the form `core/shared/idea-document.md` states, the title being the first `# ` heading standing before the first `## ` heading and every other one ignored. The goal, the open questions, and the decisions to be made during delivery are read as three parts that fail alone, each failure naming the file and the departure: two questions under one Short Title fail the whole open questions part, an entry with no identifier the whole decisions part, a missing goal the goal alone, an absent open questions or decisions section is an empty part and no departure, and a fault tied to no one part, such as a merge-conflict marker, fails all three. Every idea surface draws from it, nothing under `core/tools/` reads an idea, and nothing new is bundled; verified by `node:test` unit tests over sample documents, every departure among them, under `npm test`.
