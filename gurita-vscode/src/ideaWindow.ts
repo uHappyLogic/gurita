@@ -20,6 +20,14 @@
 // first read is under way nothing is answered, the page saying it is being read. The free-prose
 // sections of the document are never posted.
 //
+// The ideas' windows open before a restart or a window reload come back in the editor group and tab
+// position they held, through a `WebviewPanelSerializer` for their view type, as the mission windows
+// do: each page keeps its idea's path, which the page shell carries, in the webview state it saves,
+// beside the sub tab, the open question, and the decision it shows, and a restored window is taken
+// over as one opened afresh, its restore starting the session's live read and its page drawn from that
+// read at the saved place; a path no idea stands at any longer gets the notice. One whose saved state is
+// missing or names no path, or that is first shown while its idea already has a window, is closed.
+//
 // Every click the page posts back is taken only for the window's own idea and only as the latest
 // answer drew it: the one opening the idea's `idea.md` in a native editor, the one opening a
 // handed-over idea's mission's window, taken while that mission is live, the one bringing the terminal
@@ -56,6 +64,7 @@ import {
   pageShell,
   postedRun,
   rememberProjectVariant,
+  savedPath,
   sessionRead,
   sessionRoot,
   startLiveRead,
@@ -309,7 +318,24 @@ export function openIdeaWindow(context: vscode.ExtensionContext, idea: string): 
   hookIdeaWindow(context, idea, vscode.window.createWebviewPanel(IDEA_VIEW_TYPE, title, vscode.ViewColumn.Active, webviewOptions(context)));
 }
 
-/** Takes the panel `panel` over as the window of the idea at `idea`: its tab's codicon, its page shell, its page's messages, and its disposal. */
+/**
+ * Restores the idea's window `panel` the editor kept across a restart or a window reload, handed over
+ * when it is first shown, from its saved webview state `state`: closed when that state names no idea or
+ * the idea it names already has a window, and else taken over as a window opened afresh is.
+ */
+function restoreIdeaWindow(context: vscode.ExtensionContext, panel: vscode.WebviewPanel, state: unknown): void {
+  const idea = savedPath(state, 'idea');
+  if (idea === undefined || windows.has(idea)) {
+    panel.dispose();
+    return;
+  }
+  startLiveRead(context);
+  panel.webview.options = webviewOptions(context);
+  panel.title = readIdea(idea)?.title ?? panel.title;
+  hookIdeaWindow(context, idea, panel);
+}
+
+/** Takes the panel `panel` over as the window of the idea at `idea`: its tab's codicon, its page shell carrying the idea's path, its page's messages, and its disposal. */
 function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: vscode.WebviewPanel): void {
   // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor, as
   // the mission windows' is.
@@ -317,7 +343,7 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
   const win: IdeaWindow = { idea, panel };
   windows.set(idea, win);
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
-  panel.webview.html = pageShell(panel.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'idea.js')], panel.title);
+  panel.webview.html = pageShell(panel.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'idea.js')], panel.title, { idea });
   panel.webview.onDidReceiveMessage(
     (message: IdeaPageMessage) => {
       if (windows.get(idea) !== win) {
@@ -353,10 +379,20 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
   );
 }
 
-/** Registers the redraw of every open idea's window after every re-read the session's live read keeps and every change to what a button runs. */
+/**
+ * Registers the redraw of every open idea's window after every re-read the session's live read keeps
+ * and every change to what a button runs, and the serializer that restores the ideas' windows
+ * (`restoreIdeaWindow`).
+ */
 export function registerIdeaWindows(context: vscode.ExtensionContext): void {
   const redraw = (): void => redrawIdeaWindows(context);
-  context.subscriptions.push(onSessionRead(redraw), onStartingSelection(redraw));
+  context.subscriptions.push(
+    onSessionRead(redraw),
+    onStartingSelection(redraw),
+    vscode.window.registerWebviewPanelSerializer(IDEA_VIEW_TYPE, {
+      deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreIdeaWindow(context, panel, state),
+    }),
+  );
 }
 
 /**

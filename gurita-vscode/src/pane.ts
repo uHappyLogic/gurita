@@ -1045,16 +1045,16 @@ function windowTitle(mission: string): string {
 }
 
 /**
- * The path of the mission a mission window's saved webview state names, the state its page saved
- * with `setState`, or undefined when the state is missing or cannot be read: not an object, or its
- * mission not a path ending in a slash.
+ * The path a window's saved webview state, the state its page saved with `setState`, names under
+ * `key`, the mission of a mission window or the idea of an idea's window, or undefined when the state
+ * is missing or cannot be read: not an object, or what stands there not a path ending in a slash.
  */
-function savedMission(state: unknown): string | undefined {
+export function savedPath(state: unknown, key: 'mission' | 'idea'): string | undefined {
   if (typeof state !== 'object' || state === null) {
     return undefined;
   }
-  const mission = (state as { mission?: unknown }).mission;
-  return typeof mission === 'string' && mission.length > 1 && mission.endsWith('/') ? mission : undefined;
+  const saved = (state as Record<string, unknown>)[key];
+  return typeof saved === 'string' && saved.length > 1 && saved.endsWith('/') ? saved : undefined;
 }
 
 /**
@@ -1076,7 +1076,7 @@ export function registerMissionWindows(context: vscode.ExtensionContext): void {
 
 /** Restores the mission window `panel` from its saved webview state `state`, as `registerMissionWindows` describes. */
 function restoreMissionWindow(context: vscode.ExtensionContext, panel: vscode.WebviewPanel, state: unknown): void {
-  const mission = savedMission(state);
+  const mission = savedPath(state, 'mission');
   if (mission === undefined || windows.has(mission)) {
     panel.dispose();
     return;
@@ -1101,7 +1101,7 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
   (created as { iconPath?: vscode.IconPath }).iconPath = new vscode.ThemeIcon(MISSION_WINDOW_ICON);
   const win: MissionWindow = { mission, panel: created };
   windows.set(mission, win);
-  created.webview.html = pageShell(created.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'page.js')], title, mission);
+  created.webview.html = pageShell(created.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'page.js')], title, { mission });
   created.webview.onDidReceiveMessage(
     (message: PageMessage) => {
       if (windows.get(mission) !== win) {
@@ -3123,9 +3123,9 @@ function nonce(): string {
  * one's left edge, and the entries of the decisions list are bordered blocks, each its radio button
  * and identifier on one line with its text beneath, the selected one's left edge in the focus colour.
  */
-export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, mission?: string): string {
+export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
-  const carried = mission === undefined ? '' : ` data-mission="${escapeAttribute(mission)}"`;
+  const attributes = Object.entries(carried).map(([name, value]) => ` data-${name}="${escapeAttribute(value)}"`).join('');
   const policy = [
     "default-src 'none'",
     `style-src 'nonce-${token}'`,
@@ -3401,7 +3401,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
 </style>
 </head>
 <body>
-<div id="root"${carried}></div>
+<div id="root"${attributes}></div>
 ${scripts.map((script) => `<script nonce="${token}" src="${webview.asWebviewUri(script).toString()}"></script>`).join('\n')}
 </body>
 </html>`;

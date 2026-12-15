@@ -1,6 +1,6 @@
-// The extension's activation. `package.json` activates it on its side-bar view, on either of its
-// windows restored, and on `onStartupFinished`, so it activates in every window shortly after the
-// window has started. Outside native Windows, which stays inert, activation registers the side-bar
+// The extension's activation. `package.json` activates it on its side-bar view, on a mission
+// window, an idea's window, or the Settings window restored, and on `onStartupFinished`, so it
+// activates in every window shortly after the window has started. Outside native Windows, which stays inert, activation registers the side-bar
 // view, the mission windows, the ideas' windows, the commit documents, the Settings window, and the runs in every
 // window, starting nothing, and then checks whether this project is connected to Discord, from the
 // bot's token in secret storage and the values kept in `workspaceState` (`discordStore.ts`). Only

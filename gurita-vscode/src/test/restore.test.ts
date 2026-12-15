@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { loadScript } from './fakePage';
+import { Page, loadScript } from './fakePage';
 import { WATCHED_PATTERN } from '../refresh';
-// The mission windows and the Settings window restored after a restart or a window reload, against
+// The mission windows, the ideas' windows, and the Settings window restored after a restart or a window reload, against
 // a stub of the `vscode` module standing in for the editor: the serializers the extension's
 // activation registers, the panels the editor hands them on a restore and those the extension
 // creates itself, the side-bar view's tree stand-in, the commands, the file system watcher, and the
@@ -192,6 +192,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const extension = require('../extension') as typeof import('../extension');
 const pane = require('../pane') as typeof import('../pane');
+const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 Module._load = load;
@@ -224,8 +225,35 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 
 const ALPHA = 'lib/mission_alpha/';
 const BETA = 'mission_beta/';
+const GUIDE = 'ideas/guide/';
+const OTHER = 'ideas/other/';
 
-/** A fresh git project holding two live missions, each definition committed. */
+/** The document of the idea titled `title`, holding two open questions and two decisions to be made during delivery. */
+function ideaText(title: string): string {
+  return `# ${title}
+
+## Goal
+
+A goal.
+
+## Open questions
+
+### Who it is for
+
+Who reads it?
+
+### How long it is
+
+How many pages?
+
+## Decisions to be made during delivery
+
+- **Page order** Which page comes first.
+- **File format** What each page is written in.
+`;
+}
+
+/** A fresh git project holding two ideas and two live missions, each mission's definition committed. */
 function project(): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-restore-')));
   git(root, 'init', '-q');
@@ -239,6 +267,13 @@ function project(): string {
     fs.writeFileSync(path.join(root, mission, 'TASKS_TODO.md'), '# TASKS TODO\n');
     git(root, 'add', '.');
     git(root, 'commit', '-q', '-m', `Mission-definition: ${mission}`);
+  }
+  for (const [idea, title] of [
+    [GUIDE, 'A guide'],
+    [OTHER, 'Another'],
+  ]) {
+    fs.mkdirSync(path.join(root, idea), { recursive: true });
+    fs.writeFileSync(path.join(root, idea, 'idea.md'), ideaText(title));
   }
   return root;
 }
@@ -276,13 +311,13 @@ function postedOf(panel: StubPanel, type: string): Record<string, unknown>[] {
   return panel.posted.filter((message) => message.type === type);
 }
 
-test('the manifest activates the extension on a restore of either window, and activation registers a serializer for each view type', () => {
+test('the manifest activates the extension on a restore of any of its windows, and activation registers a serializer for each view type', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
-  for (const viewType of [pane.MISSION_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE]) {
+  for (const viewType of [pane.MISSION_VIEW_TYPE, ideaWindow.IDEA_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE]) {
     assert.ok(manifest.activationEvents.includes(`onWebviewPanel:${viewType}`), `an onWebviewPanel activation event for ${viewType}`);
   }
   assert.ok(manifest.activationEvents.includes(`onView:${missionTree.MISSIONS_VIEW}`), "the view's own activation stays");
-  assert.deepStrictEqual([...serializers.keys()].sort(), [pane.MISSION_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE].sort());
+  assert.deepStrictEqual([...serializers.keys()].sort(), [pane.MISSION_VIEW_TYPE, ideaWindow.IDEA_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE].sort());
 });
 
 test("a mission page keeps its mission's path in its saved state from its first load, its question view's positions coming back with it", () => {
@@ -375,4 +410,131 @@ test('a restored Settings window is taken over and drawn from fresh reads, and o
   restored.onDispose?.();
   const reopened = await restore(settingsWindow.SETTINGS_VIEW_TYPE, settingsWindow.SETTINGS_TITLE, { window: settingsWindow.SAVED_WINDOW });
   assert.strictEqual(reopened.disposed, false, 'once it is closed, a restored Settings window is kept again');
+});
+
+/** The page of the idea at `idea` as its window loads it, `state` given back by `getState`. */
+function ideaPage(idea: string, state?: unknown): Page {
+  return loadScript('idea.js', undefined, { dataset: { idea }, state });
+}
+
+/** The state `page` saved last. */
+function lastSaved(page: Page): unknown {
+  return page.saved[page.saved.length - 1];
+}
+
+/** The text of the one element of the class `name` drawn on `page`. */
+function drawnText(page: Page, name: string): string {
+  const found = page.root.all().filter((each) => each.has(name));
+  assert.strictEqual(found.length, 1, `one ${name} is drawn`);
+  return found[0].textContent;
+}
+
+/** Clicks the sub tab of `page` at `index`. */
+function pickTab(page: Page, index: number): void {
+  page.root.all().filter((each) => each.has('pane-tab'))[index].click();
+}
+
+/** Re-reads everything, as Refresh does, and waits for the read to be kept. */
+async function refresh(): Promise<void> {
+  let kept = false;
+  const listening = pane.onSessionRead(() => {
+    kept = true;
+  });
+  pane.refreshMissions(context);
+  await until(() => kept, 'the re-read is kept');
+  listening.dispose();
+}
+
+/** What the window `panel` was posted last, once its page's ready message is answered. */
+async function answered(panel: StubPanel): Promise<Record<string, unknown>> {
+  const before = panel.posted.length;
+  panel.receive?.({ type: 'ready' });
+  await until(() => panel.posted.length > before, 'the ready message is answered');
+  return panel.posted[panel.posted.length - 1];
+}
+
+test("a restored idea window is taken over with its page shell carrying its path and drawn from the idea's document as it stands, at the sub tab, question, and decision it was left at", async () => {
+  const before = ideaPage(GUIDE);
+  assert.deepStrictEqual(lastSaved(before), { idea: GUIDE, pane: 'questions', places: {} }, 'the page saves its path on loading');
+  await refresh();
+  const opened = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', lastSaved(before));
+  before.send(await answered(opened));
+  before.key('ArrowRight');
+  pickTab(before, 1);
+  before.root.all().filter((each) => each.tagName === 'input')[1].change('1');
+  const left = lastSaved(before);
+  assert.deepStrictEqual(left, {
+    idea: GUIDE,
+    pane: 'decisions',
+    places: { questions: { name: 'How long it is', index: 1 }, decisions: { name: 'File format', index: 1 } },
+  });
+  opened.disposed = true;
+  opened.onDispose?.();
+
+  // The document changes while the editor is closed: a question added ahead of the one shown.
+  fs.writeFileSync(path.join(root, GUIDE, 'idea.md'), ideaText('A better guide').replace('### Who it is for', '### Why it is needed\n\nWhy?\n\n### Who it is for'));
+  await refresh();
+  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', left);
+  assert.strictEqual(restored.disposed, false, 'a window with a readable state is kept');
+  assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE]);
+  assert.strictEqual(restored.options?.enableScripts, true, "its webview's scripts are enabled again");
+  assert.match(restored.html, /idea\.js/);
+  assert.match(restored.html, /id="root" data-idea="ideas\/guide\/"/, "its page shell carries the idea's path for the page to save");
+  assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === ideaWindow.IDEA_WINDOW_ICON);
+  assert.strictEqual(restored.title, 'A better guide');
+  const page = ideaPage(GUIDE, left);
+  assert.deepStrictEqual(lastSaved(page), left, 'a restored page saves the place it was given back before anything is drawn');
+  page.send(await answered(restored));
+  assert.strictEqual(drawnText(page, 'idea-title'), 'A better guide');
+  const selected = page.root.all().filter((each) => each.tagName === 'input' && each.checked);
+  assert.deepStrictEqual(selected.map((each) => each.value), ['1'], 'the decisions stand with the second selected');
+  pickTab(page, 0);
+  assert.strictEqual(drawnText(page, 'short-title'), 'How long it is', 'the question is found again by its name');
+  assert.strictEqual(drawnText(page, 'counter'), '3 / 3');
+
+  const count = panels.length;
+  ideaWindow.openIdeaWindow(context, GUIDE);
+  assert.strictEqual(panels.length, count, 'opening the idea creates no second window');
+  assert.strictEqual(restored.reveals, 1, 'it reveals the restored one');
+});
+
+test('an idea page whose saved place cannot be read opens on the first open question', () => {
+  for (const state of [{ idea: GUIDE }, { idea: GUIDE, pane: 'goal', places: null }, { idea: GUIDE, pane: 7, places: { questions: null, decisions: { name: 'File format' } } }, { idea: GUIDE, places: { questions: { name: 1, index: 1 } } }]) {
+    assert.deepStrictEqual(lastSaved(ideaPage(GUIDE, state)), { idea: GUIDE, pane: 'questions', places: {} }, JSON.stringify(state));
+  }
+});
+
+test('a restored idea window first shown while its idea already has a window, or with a saved state missing or unreadable, is closed', async () => {
+  const duplicate = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', { idea: GUIDE, pane: 'questions', places: {} });
+  assert.strictEqual(duplicate.disposed, true, 'a second window for the same idea is closed');
+  assert.strictEqual(duplicate.html, '', 'and never drawn');
+  for (const state of [undefined, null, OTHER, {}, { mission: ALPHA }, { pane: 'questions' }, { idea: 7 }, { idea: '' }, { idea: 'ideas/other' }]) {
+    const unreadable = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Another', state);
+    assert.strictEqual(unreadable.disposed, true, `a window saved as ${JSON.stringify(state)} is closed`);
+    assert.strictEqual(unreadable.html, '', 'rather than drawn');
+  }
+  assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE], 'the window already open stays');
+  const other = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Another', { idea: OTHER });
+  assert.strictEqual(other.disposed, false, "another idea's window is restored beside it");
+  assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE, OTHER]);
+});
+
+test('a restored window whose idea is no longer found stays open on the notice, and draws the idea at its place once it stands again', async () => {
+  const gone = 'ideas/gone/';
+  const state = { idea: gone, pane: 'questions', places: { questions: { name: 'How long it is', index: 1 } } };
+  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Gone', state);
+  assert.strictEqual(restored.disposed, false);
+  assert.strictEqual(restored.title, 'Gone', 'its tab keeps the title it came back with');
+  const page = ideaPage(gone, state);
+  const notice = await answered(restored);
+  assert.deepStrictEqual(notice, { type: 'ideaNotFound', path: gone });
+  page.send(notice);
+  assert.strictEqual(page.root.all().filter((each) => each.has('not-found')).length, 1);
+  assert.deepStrictEqual(lastSaved(page), state, 'the saved place outlives the notice');
+  fs.mkdirSync(path.join(root, gone));
+  fs.writeFileSync(path.join(root, gone, 'idea.md'), ideaText('Back again'));
+  await refresh();
+  page.send(restored.posted[restored.posted.length - 1]);
+  assert.strictEqual(drawnText(page, 'short-title'), 'How long it is');
+  assert.strictEqual(restored.title, 'Back again');
 });

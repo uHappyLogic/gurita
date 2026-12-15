@@ -40,6 +40,7 @@
   "activationEvents": [
     "onView:gurita.missions",
     "onWebviewPanel:gurita.mission",
+    "onWebviewPanel:gurita.idea",
     "onWebviewPanel:gurita.settings",
     "onStartupFinished"
   ],

@@ -49,7 +49,7 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   edits it makes, the line editor's harness, model, and effort picks, with the `custom N` variants they
   add and the resets of stored variants, among them, and the side-bar view's
   mission rows and their redraws and its one starting row with its runs and variant
-  QuickPick, against a tree stand-in, the mission windows and the Settings window restored
+  QuickPick, against a tree stand-in, the mission windows, the idea windows, and the Settings window restored
   after a reload, the idea windows with their answers, clicks, and notifications, and the check at activation that leaves everything inert on native Windows,
   are tested against a stub of the `vscode`
   module,

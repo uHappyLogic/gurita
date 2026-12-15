@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 // The check at activation for native Windows, against a stub of the `vscode` module standing in
 // for the editor: the platform the extension host reports and whether the window is a remote one,
 // the messages activation shows, and everything it registers for the side-bar view, the mission
-// windows, the Settings window, and the runner's terminals.
+// windows, the ideas' windows, the Settings window, and the runner's terminals.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -126,6 +126,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const extension = require('../extension') as typeof import('../extension');
 const pane = require('../pane') as typeof import('../pane');
+const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 const commitDocuments = require('../commitDocuments') as typeof import('../commitDocuments');
@@ -156,14 +157,14 @@ function activateOn(platform: NodeJS.Platform, remoteName: string | undefined): 
   return { activation, subscriptions: context.subscriptions };
 }
 
-/** Asserts that `run` activated the extension in full: its view, both windows, and the runner. */
+/** Asserts that `run` activated the extension in full: its view, its restorable windows, and the runner. */
 function assertActive(run: { activation: Activation; subscriptions: unknown[] }, where: string): void {
   assert.deepStrictEqual(run.activation.messages, [], `${where}: activation shows no message`);
   assert.deepStrictEqual(run.activation.treeViews, [missionTree.MISSIONS_VIEW], `${where}: the side-bar view gets its tree`);
   assert.deepStrictEqual(
     [...run.activation.serializers].sort(),
-    [pane.MISSION_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE].sort(),
-    `${where}: both windows can be restored`,
+    [pane.MISSION_VIEW_TYPE, ideaWindow.IDEA_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE].sort(),
+    `${where}: every restorable window can be restored`,
   );
   assert.deepStrictEqual(run.activation.contentProviders, [commitDocuments.COMMIT_SCHEME], `${where}: a completed task's commit can be opened`);
   assert.ok(run.activation.commands.includes(pane.OPEN_MISSION_COMMAND), `${where}: a row's click opens a mission window`);

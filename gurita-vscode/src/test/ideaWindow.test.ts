@@ -40,6 +40,8 @@ interface StubTerminal {
 const terminals: StubTerminal[] = [];
 
 const commands = new Map<string, (...args: unknown[]) => unknown>();
+/** The serializers the extension registered, by view type. */
+const serializers = new Map<string, { deserializeWebviewPanel(panel: unknown, state: unknown): Thenable<void> }>();
 const shownDocuments: string[] = [];
 const errors: string[] = [];
 /** The information notifications shown, each with its buttons, and the button the next one is answered with. */
@@ -155,7 +157,10 @@ const stub = {
       }
       return panel;
     },
-    registerWebviewPanelSerializer: () => disposable,
+    registerWebviewPanelSerializer(viewType: string, serializer: { deserializeWebviewPanel(panel: unknown, state: unknown): Thenable<void> }) {
+      serializers.set(viewType, serializer);
+      return disposable;
+    },
     createTreeView: () => ({ ...disposable }),
     createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
       const terminal: StubTerminal = {
@@ -338,13 +343,21 @@ function missionPanels(): StubPanel[] {
   return panels.filter((each) => each.viewType === pane.MISSION_VIEW_TYPE);
 }
 
-test("a window opened before the first read settles is answered once it has, its tab re-titled from the idea's path to its title", async () => {
+test("a window restored or opened before the first read settles is answered once it has, its tab re-titled from the idea's path to its title", async () => {
+  assert.strictEqual(pane.liveReadStarted(), false);
+  const restored = stub.window.createWebviewPanel(ideaWindow.IDEA_VIEW_TYPE, 'An earlier title') as StubPanel;
+  void serializers.get(ideaWindow.IDEA_VIEW_TYPE)?.deserializeWebviewPanel(restored, { idea: HANDED });
+  assert.strictEqual(pane.liveReadStarted(), true, "a restore starts the session's read");
+  restored.receive({ type: 'ready' });
   ideaWindow.openIdeaWindow(context, GUIDE);
   const panel = ofIdea(GUIDE);
   panel.receive({ type: 'ready' });
-  assert.deepStrictEqual(panel.posted, [], 'nothing is answered while the first read is under way');
+  assert.deepStrictEqual([restored.posted, panel.posted], [[], []], 'nothing is answered while the first read is under way');
   await until(() => panel.posted.length > 0, 'the read is posted');
   assert.strictEqual(panel.title, 'A guide');
+  assert.strictEqual(last(restored).type, 'idea');
+  assert.strictEqual(restored.title, 'Handed');
+  restored.dispose();
   panel.dispose();
   panels.length = 0;
   assert.deepStrictEqual(ideaWindow.openIdeaWindows(), []);

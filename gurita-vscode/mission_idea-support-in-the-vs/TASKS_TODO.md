@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Restore Idea Windows With Their Place
-
-Register a panel serializer for the idea window's view type, with its activation event, so every idea window open before a restart or a window reload comes back in the editor group and tab position it held: its page saves the idea's path and the user's place, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed, and one whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live. Verified by restore tests against the `vscode` stub under `npm test`, with `USAGE.md` describing the restore.
-
----
-
 ## Open New Idea And Promoted Mission Windows
 
 Open a window by itself after the run that made its subject: a run started from the side bar that opens a new idea notes the ideas found at its start, and the new idea's window opens once, without taking the keyboard focus, on the first re-read that lists an idea beyond them while the run's terminal is still open, a window closed never being opened again by a later re-read and an idea made any other way getting its row alone. A promotion started from an idea's row or window notes the live missions at its start, and the new mission's window opens as the active editor, once, on the first full re-read made while the run's terminal is open that lists the mission, both starting places behaving alike. Verified by tests of both paths against the `vscode` stub under `npm test`, with `USAGE.md` describing them.

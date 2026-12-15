@@ -776,8 +776,14 @@ A click on an idea's row under **Ideas** opens that idea's own window in the edi
 forward when it is already open, so an idea never has two windows while several ideas' windows can
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
 none, and the light bulb codicon. The command behind the click (`gurita.openIdea`) is hidden from the
-Command Palette. The window is not restored after a restart or a window reload; open it again from its
-row.
+Command Palette.
+
+The windows survive a restart or a window reload: every idea window that was open comes back in the
+editor group and tab position it held, redrawn from a fresh read of the idea, on the sub tab, the open
+question, and the selected decision you left it on, with the goal hidden. Where that question or
+decision is gone, the one now at its place in the list is shown. A window that comes back for an idea
+whose window is already open, or whose saved state cannot be read, is closed, and one whose idea is no
+longer found stays open on the notice saying so.
 
 - **The introduction.** The idea's title, and beneath it its path and its status in words: `No review
   recorded`, whose hover text says that a review pass that found nothing to raise or list leaves no

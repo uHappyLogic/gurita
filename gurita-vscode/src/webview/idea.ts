@@ -42,12 +42,21 @@
 // picked. Through a redraw the question shown and the decision selected stay by their names, and where
 // the name is gone the place in the list is kept, clamped to the last.
 //
+// The page saves its idea's path, which the page shell carries on its root element, with `setState`,
+// beside the pane shown and the places in both lists, once on every load before anything is posted and
+// again with every redraw, and reads the pane and the places back with `getState`. So a page re-created,
+// its tab hidden and shown again or its window restored after a restart or a window reload, opens at the
+// place it was left at, and a restored window hands the extension its idea's path. A saved pane or
+// place that cannot be read counts as none.
+//
 // A part the extension posts as failed, the goal, the open questions, or the decisions, is replaced
 // where it is drawn by a notice naming the file and the departure, the other two drawn as usual. Every
 // value is drawn as text, never as markup, since it comes from the workspace.
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
+  getState(): unknown;
+  setState(state: unknown): void;
 }
 
 declare function acquireVsCodeApi(): VsCodeApi;
@@ -101,6 +110,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     index: number;
   }
 
+  interface PageState {
+    /** The path of the window's idea, as the page shell carries it, so a restored window knows its idea. */
+    idea?: string;
+    pane: Pane;
+    places: Partial<Record<Pane, Place>>;
+  }
+
   const READING_LINE = 'Reading the idea…';
   const FAILURE_LINE = 'The ideas could not be read.';
   const NOT_FOUND_LINE = 'No idea stands here any longer:';
@@ -141,12 +157,25 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The idea as the extension last posted it, undefined while the page draws something else. */
   let shown: Idea | undefined;
   let goalShown = false;
-  let pane: Pane = 'questions';
+  const saved = (vscode.getState() ?? {}) as { pane?: unknown; places?: Partial<Record<Pane, unknown>> };
+  let pane: Pane = saved.pane === 'decisions' ? 'decisions' : 'questions';
   /** The question shown and the decision selected, undefined until a first one is. */
-  const places: Record<Pane, Place | undefined> = { questions: undefined, decisions: undefined };
+  const places: Record<Pane, Place | undefined> = { questions: savedPlace(saved.places?.questions), decisions: savedPlace(saved.places?.decisions) };
   /** The headline's clock while a run goes, set afresh each second by the interval standing as long as it does. */
   let clock: { node: HTMLElement; started: number } | undefined;
   let ticking: number | undefined;
+
+  /** The place `value` of a saved state holds, undefined when it holds none. */
+  function savedPlace(value: unknown): Place | undefined {
+    const place = value as Partial<Place> | null | undefined;
+    return typeof place?.name === 'string' && Number.isInteger(place.index) ? { name: place.name, index: place.index as number } : undefined;
+  }
+
+  /** Saves the window's idea and the place the page stands at. */
+  function save(): void {
+    const state: PageState = { idea: root.dataset.idea, pane, places };
+    vscode.setState(state);
+  }
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -476,7 +505,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return panes;
   }
 
-  /** Redraws the idea in place, keeping the scroll position and the focus on the control that held it. */
+  /** Redraws the idea in place, saving the place it stands at and keeping the scroll position and the focus on the control that held it. */
   function draw(): void {
     if (shown === undefined) {
       return;
@@ -496,6 +525,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     page.append(drawPanes(shown));
     root.replaceChildren(page);
+    save();
     keepTicking();
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
@@ -515,6 +545,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     root.replaceChildren(node);
   }
 
+  save();
   root.replaceChildren(element('p', READING_LINE, 'idea-reading'));
 
   window.addEventListener('message', (event: MessageEvent<IdeaMessage>) => {

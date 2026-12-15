@@ -178,11 +178,11 @@ async function activateWith(stored: Stored, platform: NodeJS.Platform = 'linux',
   return seen;
 }
 
-test('the manifest activates the extension in every window at startup, beside its three present events', () => {
+test('the manifest activates the extension in every window at startup, beside its four present events', () => {
   const fs = require('node:fs') as typeof import('node:fs');
   const path = require('node:path') as typeof import('node:path');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
-  assert.deepStrictEqual(manifest.activationEvents, ['onView:gurita.missions', 'onWebviewPanel:gurita.mission', 'onWebviewPanel:gurita.settings', 'onStartupFinished']);
+  assert.deepStrictEqual(manifest.activationEvents, ['onView:gurita.missions', 'onWebviewPanel:gurita.mission', 'onWebviewPanel:gurita.idea', 'onWebviewPanel:gurita.settings', 'onStartupFinished']);
 });
 
 test('a connected project starts the live read and opens the Gateway connection at activation', async () => {
