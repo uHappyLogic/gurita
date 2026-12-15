@@ -272,5 +272,9 @@ A review pass that changed nothing is not told as a review, and nothing new is r
 
 `core/shared/idea-document.md` states that `idea.md` opens with one `# ` heading holding the idea's title, above every `## ` section, and that no skill removes it. The extension reads the first `# ` heading standing before the first `## ` heading as the title, and ignores any other. Where none stands there, or it is blank, the idea's path stands for the title on its row, in its window, and in its Remote Control sessions, with no departure told.
 
+### A skill's second recipe takes a hyphenated suffix
+
+On each of the two skills the idea window runs two recipes of, the line that takes no prepared input keeps the bare skill name, and the second recipe adds a hyphenated suffix saying what it carries. The four recipes ship under the fixed names `discuss-mission-idea-open-question` behind **Discuss**, `discuss-mission-idea-open-question-with-input` behind **Give input**, `discuss-in-mission-idea-context` for the free question, and `discuss-in-mission-idea-context-on-decision` for input on a decision to be made during delivery.
+
 ## Out of Scope
 
