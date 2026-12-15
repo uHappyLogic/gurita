@@ -180,5 +180,9 @@ Every run started on an existing idea, the promotion included, is held under the
 
 The extension neither reads nor shows that an idea's `idea.md` holds an uncommitted change: it shows no notice, refuses no run, and offers no control that commits the edit. Every run of the idea starts as on a clean document, and the next skill run that commits takes the hand edit into its own commit.
 
+### An idea's window is restored with its place
+
+Every idea window open before a restart or a window reload comes back in the editor group and tab position it held, through a panel serializer for its own view type. Its page saves the idea's path and the user's place in it, the sub tab and the open question or decision shown, in the webview state, and is redrawn from a fresh read of the idea at that place. A window whose saved state cannot be read, or whose idea already has a window open, is closed. One whose idea is no longer found stays open on a notice saying so, as a mission window does for a mission no longer live.
+
 ## Out of Scope
 
