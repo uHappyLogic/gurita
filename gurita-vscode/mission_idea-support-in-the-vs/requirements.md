@@ -136,5 +136,9 @@ The extension lists exactly the directories directly under `ideas/` at the top o
 
 The Missions tree gains one collapsible **Ideas** row, built like the **Finished missions** row but expanded by default, its children the idea rows. It stands beneath the live mission rows and above **Finished missions**; the live mission rows stay ungrouped at the top level, and no second view is added.
 
+### An idea's row tells four states apart
+
+An idea's row tells apart four states: not reviewed yet, while git holds no `Idea-review:` commit naming the idea's path; open questions standing, with their count; reviewed at least once with no open question standing; and handed over. Whether the idea changed after its last review is not told.
+
 ## Out of Scope
 

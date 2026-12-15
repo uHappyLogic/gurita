@@ -27,40 +27,6 @@
       <drawback>A root mission overlaps every other, so once one is started no other mission can enter or complete tasks until it finishes, which ends parallel execution in separate parts of a project. It also drops the standing placement rule, by which most of this project&apos;s own recent missions stand in `gurita-vscode/` or `core/skills/`.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Idea row states">
-    <question>The VS Code extension&apos;s side bar is to show each idea&apos;s status, and an idea&apos;s document states only two things of it: which open questions stand, and, by the handover mark, whether it was handed over as a mission. Whether a review pass has run since the idea last changed can be read only from its `Idea-review:` commits. Which states does an idea&apos;s row tell apart?</question>
-    <recommendation option="Never reviewed told apart">A freshly opened idea holds no open question by design, so without this state it reads as one with nothing left to ask just when its first review is due; one git read of the kind a mission&apos;s row already makes tells the two apart, and no skill changes.</recommendation>
-    <alternative id="Never reviewed told apart">
-      The row tells apart four states: not reviewed yet, while git holds no `Idea-review:` commit naming the idea&apos;s path; open questions standing, with their count; reviewed at least once with no open question standing; and handed over. Whether the idea changed after its last review is not told.
-      <advantage>It separates a freshly opened idea from a worked one by the same kind of read a mission&apos;s row already makes, which takes the first review round as done once one `Requirements-review:` commit stands, and no skill changes.</advantage>
-      <drawback>Once one review is recorded the row never again says that a review is due, though the stage asks for one after every input, so an idea with no open question can look settled while its latest input was never reviewed. A first pass that finds nothing to write makes no commit, so that idea still reads as not reviewed.</drawback>
-    </alternative>
-    <alternative id="Document states only">
-      The row tells apart three states, all read from `idea.md`: open questions standing, with their count; no open question standing; and handed over, by the handover mark. Nothing is said of reviews, and git is not read for the status.
-      <advantage>Every state is a fact the document itself states, so the status is never wrong about the idea, follows a hand edit at once, and needs no git read and no change to any skill.</advantage>
-      <drawback>An idea just opened, which by design holds no open question until its first review, reads the same as one reviewed until nothing is left to ask, so the row hides the step most often due. Telling handed over apart matters only where such an idea has a row at all, which the display of handed-over ideas settles.</drawback>
-    </alternative>
-    <alternative id="Review due once none open, from today&apos;s commits">
-      The row tells apart four states: open questions standing, with their count; no open question standing and a review due, where the last commit of `idea.md` is not an `Idea-review:` commit; no open question standing and reviewed as it reads; and handed over. The review state is read from the commits as the skills make them today and is shown only while no open question stands.
-      <advantage>It aims at the two facts the author acts on at the end of the stage, whether to review again or to promote, with one small git read per idea and no change to any skill.</advantage>
-      <drawback>A review pass that finds nothing to raise or list makes no commit, so after such a pass the row goes on saying that a review is due and running it again does not clear it. That is the very pass that shows an idea is complete, so the reviewed state is missing where it matters most.</drawback>
-    </alternative>
-    <alternative id="Review due once none open, every pass recorded">
-      The row tells apart four states: open questions standing, with their count; no open question standing and a review due, the idea having changed since its last review; no open question standing and reviewed as it reads; and handed over. The review state is shown only while no open question stands, and `/review-mission-idea` is changed so that a pass that changed nothing also leaves a record in git, such as an empty `Idea-review:` commit.
-      <advantage>The row says reliably when an idea has been reviewed as it now reads with nothing left to ask, the one moment its author most needs to see, and it stays to one state at a time.</advantage>
-      <drawback>It adds a sixth change to the ideation stage beside the five the goal names: the shared commit tool commits nothing when no path changed, so it or the review skill needs a new path, and the log gains commits that change no file. While open questions stand, the row does not say that an input given since calls for another review.</drawback>
-    </alternative>
-    <alternative id="Review due beside questions, from today&apos;s commits">
-      The row tells two facts side by side for an idea not handed over: how many open questions stand, none included, and whether the idea changed since its last recorded review, where the last commit of `idea.md` is not an `Idea-review:` commit. Handed over is a state of its own. The review fact is shown whether or not questions stand, from the commits as the skills make them today.
-      <advantage>It follows the stage&apos;s own rule, a review after every input, at every point of the idea&apos;s shaping, and changes no skill.</advantage>
-      <drawback>Recording one of several inputs marks a review as due at once, so the mark stands through most of the work on an idea and tells little, and a review pass that found nothing to write, making no commit, never clears it.</drawback>
-    </alternative>
-    <alternative id="Review due beside questions, every pass recorded">
-      The row tells two facts side by side for an idea not handed over: how many open questions stand, none included, and whether the idea changed since its last review. Handed over is a state of its own. The review fact is shown whether or not questions stand, and `/review-mission-idea` is changed so that a pass that changed nothing also leaves a record in git, such as an empty `Idea-review:` commit.
-      <advantage>It is the fullest true account of an idea: at any point the row shows both what waits for the author&apos;s input and whether a review pass is owed, and a pass always clears the mark.</advantage>
-      <drawback>It is the costliest: it needs the same added change to the review skill or the commit tool, with commits that change no file, and it puts two facts in a narrow row where the review mark stands after every input given, even while the author is still working through the other questions.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Handed-over idea display">
     <question>A handed-over idea stands untouched in the tree until its mission&apos;s finish removes it, every idea skill stops on it with one fixed line, and its mission has a row and a window of its own in the VS Code extension. How does the extension show such an idea: not at all, as a row that opens its mission&apos;s window, or as a row with an idea window of its own in which nothing can be run?</question>
     <recommendation option="Read-only idea window">The panel is to list the project&apos;s ideas with their status, and handed over is a status: every idea then answers a click the same way, what the promotion did not carry over stays readable beside the mission it bears on, and a window open at the handover turns into this same state with no special notice page.</recommendation>
@@ -810,7 +776,6 @@
   <open-question id="Review pass chaining">
     <question>By its own text a `/review-mission-idea` pass is repeated: once after the idea is opened, and again after every input its author gives, since an input given can open another question. Does any shipped recipe of the VS Code extension chain a review pass behind another idea step, such as the opening conversation or the recording of an input, or is the review only ever an action of its own?</question>
     <depends-on question="Idea window actions" option="Review, ask, and promote"/>
-    <depends-on question="Idea row states" option="Never reviewed told apart"/>
     <recommendation option="Review on its own only">A pass rereads the idea and everything it reaches in full, so the author pays for one when they want one and several inputs share it, as a mission&apos;s answers already work, with no run started on a condition no recipe line shows.</recommendation>
     <alternative id="Review on its own only">
       No shipped recipe chains a review pass behind another idea step. `/review-mission-idea` is a recipe of one line, started by the user: once the idea is opened, and again whenever they have given the inputs they want to give. The opening and every recording of an input stay recipes of one line each.
