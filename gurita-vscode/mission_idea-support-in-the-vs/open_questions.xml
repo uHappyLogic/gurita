@@ -1093,6 +1093,36 @@
   </open-question>
   <open-question id="Idea post content">
     <question>In Discord a live mission&apos;s post holds one message of the bridge&apos;s, edited in place: a status text giving the state, the step, and the counts of open questions and tasks, with the mission&apos;s goal in an embed and a link to its `requirements.md` beneath. What does the bridge&apos;s message in an idea&apos;s post in `development-ideas` hold: the idea&apos;s goal alone, or also its status, the count or the Short Titles of its open questions, and a link to its `idea.md`?</question>
+    <alternative id="Goal alone">
+      The message holds the idea&apos;s goal and nothing else: no status, nothing of its open questions, and no link or path to its `idea.md`.
+      <advantage>It is the smallest message to compose and keep: it says what the idea is for, and it is edited only when the goal itself changes, not each time a question is raised or answered.</advantage>
+      <drawback>The post does not show whether the idea needs its author or where its document is. A long goal also loses its end with no way to the rest: a mission&apos;s goal is cut at 1,100 characters, and the goal of the idea this mission carries out runs to about 1,500.</drawback>
+    </alternative>
+    <alternative id="Goal with link">
+      The message holds the idea&apos;s goal in an embed, cut as a mission&apos;s is, with one line beneath it saying where the whole is read: a link to `idea.md` on GitHub where the file is pushed, its repo-relative path as plain text otherwise. It holds no status and nothing of the open questions.
+      <advantage>The post says what the idea is and where its document is, with almost no upkeep, and one click gives the current open questions and the rest of the document once the file is pushed.</advantage>
+      <drawback>Whether anything stands open is not told in the message, so a reader opens every idea&apos;s document to find out. While `idea.md` is unpushed, which a newly opened idea is, only a path at the machine is given. How much this leaves out depends on whether the post carries a tag for the idea&apos;s state.</drawback>
+    </alternative>
+    <alternative id="Status and question count">
+      The message mirrors a mission&apos;s: a status text giving the idea&apos;s state in words and the count of its open questions, with the goal in an embed and the link to `idea.md`, or its path, beneath. It has no step and no task count, which an idea does not have, and it names no question.
+      <advantage>Where each idea stands is read at a glance and in the form the mission posts already taught, the status text staying two short lines however many questions stand.</advantage>
+      <drawback>The count says that the author is needed but not for what, so every reader who wants to act goes to `idea.md` or the machine. The state&apos;s wording depends on which states an idea is given to tell apart.</drawback>
+    </alternative>
+    <alternative id="Status and question titles">
+      The message holds the idea&apos;s state in words, the Short Titles of its open questions as a list, the goal in an embed, and the link to `idea.md`, or its path, beneath. The questions&apos; texts and samples are not in it.
+      <advantage>The author sees away from the machine which inputs the idea is missing, each in a few words and under the name every idea skill and the idea window know it by.</advantage>
+      <drawback>A Short Title names a question without asking it, so the author often still needs the document to know what is wanted. The list also has no fixed length, so it needs a rule for what is cut when many questions stand, the message&apos;s text being limited to 2,000 characters, and the message is edited whenever a question comes, goes, or is retitled.</drawback>
+    </alternative>
+    <alternative id="Status and full questions">
+      The message holds the idea&apos;s state in words, each open question whole, its Short Title with its text and samples, the goal in an embed, and the link to `idea.md`, or its path, beneath. Questions that do not fit Discord&apos;s limits are cut, the link leading to the rest.
+      <advantage>The post alone is enough to think an input over: each question is written to stand on its own and to be answered in one typed sentence, and it is readable here even while `idea.md` is not pushed.</advantage>
+      <drawback>The message becomes a long copy of part of the document, soon cut by Discord&apos;s limits of 2,000 characters of text and 4,096 in an embed&apos;s description. It also invites an answer beneath the post, where the bridge reads nothing, so an input typed there is not recorded.</drawback>
+    </alternative>
+    <alternative id="Status, question titles, and decisions">
+      The message holds the idea&apos;s state in words, the Short Titles of its open questions, the identifiers of its decisions to be made during delivery as a second list, the goal in an embed, and the link to `idea.md`, or its path, beneath.
+      <advantage>The post shows both of the things an author can give input on, the same two lists the idea window holds, so it is the whole outline of the idea in one place.</advantage>
+      <drawback>The decisions wait on nobody and are never a complete list, so they lengthen the message, ten entries in the idea this mission carries out, and draw the eye from the questions that do need the author. How much the second list says depends on what form an entry&apos;s identifier takes: a bare code would tell a reader nothing.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea post tags">
     <question>The `active-missions` forum of the VS Code extension&apos;s Discord bridge carries one tag per state a mission can show, and the bridge sets a post&apos;s tag as its mission&apos;s state changes. Do the posts in `development-ideas` carry a tag for the idea&apos;s state, such as open questions standing or handed over, set by the bridge the same way, or are they untagged?</question>
