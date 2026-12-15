@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { parseIdeaDocument } from '../ideaDocument';
+import { IdeaRow, NO_REVIEW_HINT, ideaRow } from '../ideaRows';
+import { Idea, ReviewedRead, ideaState } from '../ideas';
+
+const GUIDE = 'ideas/guide/';
+const IDLE = { running: false, stopped: false };
+const REVIEWED: ReviewedRead = { state: 'read', paths: new Set([GUIDE]) };
+const NOT_REVIEWED: ReviewedRead = { state: 'read', paths: new Set() };
+const TWO_QUESTIONS = '### Who it is for\n\nWho reads it?\n\n### How long it is\n\nHow many pages?\n';
+const DUPLICATED = '### Who it is for\n\nWho reads it?\n\n### Who it is for\n\nWho?\n';
+const MARK = 'Handed over as `docs/mission_guide/`. Every further decision is made there.\n\n';
+
+/** The idea whose document holds `questions` under its open questions heading, read against `reviewed`. */
+function idea(questions: string, reviewed: ReviewedRead, title = '# A guide\n\n'): Idea {
+  const document = parseIdeaDocument(`${title}## Goal\n\nA goal.\n\n## Open questions\n\n${questions}`);
+  return { path: GUIDE, title: document.title ?? GUIDE, document, state: ideaState(GUIDE, document, reviewed) };
+}
+
+function hover(row: IdeaRow): string[] {
+  return row.tooltip.split('\n');
+}
+
+test('the module imports nothing from vscode', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ideaRows.ts'), 'utf8');
+  assert.doesNotMatch(source, /from\s+['"]vscode['"]|require\(\s*['"]vscode['"]\s*\)/);
+});
+
+test("an idea's row tells its four states apart in its description, the hover text spelling the state out", () => {
+  const none = ideaRow(idea(TWO_QUESTIONS, NOT_REVIEWED), IDLE);
+  assert.strictEqual(none.label, 'A guide');
+  assert.strictEqual(none.path, GUIDE);
+  assert.strictEqual(none.description, 'No review recorded', 'whatever questions stand');
+  assert.strictEqual(NO_REVIEW_HINT, 'A review pass that found nothing to raise or list leaves no record.');
+  assert.deepStrictEqual(hover(none), ['A guide', GUIDE, 'State: no review recorded', NO_REVIEW_HINT, 'Open questions: 2', 'Run: not going']);
+
+  const open = ideaRow(idea(TWO_QUESTIONS, REVIEWED), IDLE);
+  assert.strictEqual(open.description, '2 Q');
+  assert.deepStrictEqual(hover(open), ['A guide', GUIDE, 'State: open questions standing', 'Open questions: 2', 'Run: not going']);
+
+  const reviewed = ideaRow(idea('', REVIEWED), IDLE);
+  assert.strictEqual(reviewed.description, 'Reviewed');
+  assert.deepStrictEqual(hover(reviewed), ['A guide', GUIDE, 'State: reviewed, no open question standing', 'Open questions: 0', 'Run: not going']);
+
+  const handed = ideaRow(idea(MARK + TWO_QUESTIONS, REVIEWED), IDLE);
+  assert.strictEqual(handed.description, 'Handed over');
+  assert.deepStrictEqual(hover(handed), ['A guide', GUIDE, 'State: handed over', 'Open questions: 2', 'Run: not going']);
+});
+
+test('what did not read stands as the placeholder in its own slot, its cause in the hover text', () => {
+  const cause = 'idea.md: the Short Title "Who it is for" at line 13 stands twice';
+  const unread = ideaRow(idea(DUPLICATED, REVIEWED), IDLE);
+  assert.strictEqual(unread.description, '? · ? Q', 'a reviewed idea is told by its questions, so neither reads');
+  assert.deepStrictEqual(hover(unread), ['A guide', GUIDE, `State: not read (${cause})`, `Open questions: not read (${cause})`, 'Run: not going']);
+
+  const none = ideaRow(idea(DUPLICATED, NOT_REVIEWED), IDLE);
+  assert.strictEqual(none.description, 'No review recorded · ? Q', 'a state told without the questions stays told');
+  assert.ok(none.tooltip.includes(`\nOpen questions: not read (${cause})\n`), none.tooltip);
+  assert.strictEqual(ideaRow(idea(MARK + DUPLICATED, REVIEWED), IDLE).description, 'Handed over · ? Q');
+
+  const git = ideaRow(idea(TWO_QUESTIONS, { state: 'failed', cause: 'fatal: bad object HEAD' }), IDLE);
+  assert.strictEqual(git.description, '?', 'a failed git read leaves the state alone unread');
+  assert.deepStrictEqual(hover(git).slice(2, 4), ['State: not read (fatal: bad object HEAD)', 'Open questions: 2']);
+});
+
+test('an idea with no title is labelled with its path, which its hover text names once', () => {
+  const row = ideaRow(idea('', REVIEWED, ''), IDLE);
+  assert.strictEqual(row.label, GUIDE);
+  assert.deepStrictEqual(hover(row).slice(0, 2), [GUIDE, 'State: reviewed, no open question standing']);
+});
+
+test('an idea runs while a run of it goes, waits only on a stopped run, and is idle otherwise, its open questions being no wait', () => {
+  const open = idea(TWO_QUESTIONS, REVIEWED);
+  assert.strictEqual(ideaRow(open, IDLE).state, 'idle');
+  assert.strictEqual(ideaRow(open, { running: false, stopped: true }).state, 'waiting');
+  const going = ideaRow(open, { running: true, stopped: false });
+  assert.strictEqual(going.state, 'running');
+  assert.ok(going.tooltip.endsWith('\nRun: going'));
+  assert.strictEqual(ideaRow(open, { running: true, stopped: true }).state, 'running', 'a going run stands before a stopped one');
+});

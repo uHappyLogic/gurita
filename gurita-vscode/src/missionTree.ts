@@ -1,5 +1,5 @@
 // The side-bar view: the one view of the extension's activity-bar container, a native tree of leaf
-// rows but one, the Finished missions row described below, which has child rows: first, while it
+// rows but two, the Ideas row and the Finished missions row described below, which have child rows: first, while it
 // stands, the plugin notice row described below, then the
 // two rows that start a mission, New mission and Define mission,
 // standing above the mission rows in every state of the view, each drawn as `startingRows.ts` lays
@@ -14,7 +14,7 @@
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
 // (`stoppedMissions`), and a steady mission icon otherwise. The view's badge counts the missions
-// that wait, and is taken away while none does. A click on a
+// and the ideas that wait, and is taken away while none does. A click on a
 // mission row does nothing beyond running the open-mission command with the mission's path, which
 // opens that mission's own window in the editor area (`pane.ts`), or reveals it when one is already
 // open. A mission row's `contextValue` gives it a context menu of four entries, each a hidden
@@ -62,8 +62,17 @@
 // no mission. Once either file holds the heading the row is gone at the next redraw, which the
 // bootstrap's commit, the run's end, and Refresh each bring.
 //
+// While the session's live read has read the project root, the tree holds the Ideas row beneath the
+// mission rows and above the Finished missions row, a row with no mission live included: expanded by
+// default, its children are one row per idea the read holds (`ideas.ts`), in the order it holds them,
+// each a leaf drawn as `ideaRows.ts` lays it out, its icon a spinner while a run of the idea goes, a
+// bell while the idea waits on the user (`stoppedIdeas`), and a steady idea icon otherwise. With no
+// idea found it holds one leaf saying so, and while `ideas/` cannot be read one leaf with the failure
+// line, the cause as its hover text. A click on an idea's row does nothing yet, an idea having no
+// window.
+//
 // While the session's live read has read the project root, the tree holds the Finished missions row
-// at its bottom, beneath the mission rows, a row with no mission live included: collapsed by
+// at its bottom, beneath the Ideas row, a row with no mission live included: collapsed by
 // default, its expansion lists every finished mission the record holds, read afresh at each
 // expansion and each redraw while it stays expanded, as the bundled missions tool's `missions .`
 // prints them with no `--last`, every `finished` line kept, newest first as the tool sorts them,
@@ -81,7 +90,8 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
-import { MissionRow, missionRow } from './missionRows';
+import { IdeaRow, ideaRow } from './ideaRows';
+import { MissionRow, RowState, missionRow } from './missionRows';
 import {
   OPEN_MISSION_COMMAND,
   SessionRead,
@@ -96,7 +106,7 @@ import {
   startLiveRead,
   startingOffers,
 } from './pane';
-import { runningMissions, stoppedMissions } from './runs';
+import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROWS, StartingButton, StartingRow, startingRow } from './startingRows';
@@ -130,15 +140,23 @@ export const MISSION_ICON = 'rocket';
 /** The icon of a mission row while the mission waits on the user. */
 export const WAITING_ICON = 'bell-dot';
 
-/** The hover text of the view's badge, counting the missions that wait on the user. */
-export function waitingBadgeTooltip(count: number): string {
-  return count === 1 ? '1 mission waits on you' : `${count} missions wait on you`;
+/** The icon of an idea's row while the idea is idle: no run of it going and nothing waiting on the user. */
+export const IDEA_ICON = 'lightbulb';
+
+/** The hover text of the view's badge, counting the missions and the ideas that wait on the user, a kind with none left out. */
+export function waitingBadgeTooltip(missions: number, ideas = 0): string {
+  const counted = [
+    ...(missions > 0 ? [missions === 1 ? '1 mission' : `${missions} missions`] : []),
+    ...(ideas > 0 ? [ideas === 1 ? '1 idea' : `${ideas} ideas`] : []),
+  ];
+  return `${counted.join(' and ')} ${missions + ideas === 1 ? 'waits' : 'wait'} on you`;
 }
 
-/** The view's badge counting the missions that wait on the user among `rows`, undefined while none does. */
-export function waitingBadge(rows: readonly MissionRow[]): vscode.ViewBadge | undefined {
-  const count = rows.filter((row) => row.state === 'waiting').length;
-  return count === 0 ? undefined : { value: count, tooltip: waitingBadgeTooltip(count) };
+/** The view's badge counting the missions among `missions` and the ideas among `ideas` that wait on the user, undefined while none does. */
+export function waitingBadge(missions: readonly MissionRow[], ideas: readonly IdeaRow[] = []): vscode.ViewBadge | undefined {
+  const waiting = (rows: readonly { state: RowState }[]): number => rows.filter((row) => row.state === 'waiting').length;
+  const [ofMissions, ofIdeas] = [waiting(missions), waiting(ideas)];
+  return ofMissions + ofIdeas === 0 ? undefined : { value: ofMissions + ofIdeas, tooltip: waitingBadgeTooltip(ofMissions, ofIdeas) };
 }
 
 /**
@@ -197,6 +215,21 @@ export const PLUGIN_NOTICE_ICON = 'warning';
 /** The id of the plugin notice row's tree item. */
 export const PLUGIN_NOTICE_ID = 'gurita.pluginNotice';
 
+/** The label of the row whose children are the project's ideas. */
+export const IDEAS_LABEL = 'Ideas';
+
+/** The id of the Ideas row's tree item. */
+export const IDEAS_ID = 'gurita.ideas';
+
+/** The icon of the Ideas row. */
+export const IDEAS_GROUP_ICON = 'library';
+
+/** The label of the one child the Ideas row holds while the project has no idea. */
+export const NO_IDEA_LABEL = 'No idea stands in ideas/.';
+
+/** The label of the one child the Ideas row holds while the ideas cannot be read. */
+export const IDEAS_FAILURE_LABEL = 'The ideas could not be read.';
+
 /** The hidden command a click on a finished mission's row runs, opening or revealing that mission's window. */
 export { OPEN_FINISHED_COMMAND };
 
@@ -220,13 +253,17 @@ export const FINISHED_FAILURE_LABEL = 'The finished missions could not be read.'
 
 /**
  * A row of the side-bar view: the plugin notice row with its hover text, the bootstrap offer row or
- * a mission-starting row, a live mission's row, the Finished missions row, a finished mission's row
- * beneath it, or the one note beneath it saying none is finished or the read failed.
+ * a mission-starting row, a live mission's row, the Ideas row, an idea's row beneath it, the
+ * Finished missions row, a finished mission's row beneath it, or the one note beneath either saying
+ * it has none or its read failed.
  */
 export type TreeRow =
   | { kind: 'notice'; tooltip: string }
   | { kind: 'starting'; row: StartingRow }
   | { kind: 'mission'; row: MissionRow }
+  | { kind: 'ideasGroup' }
+  | { kind: 'idea'; row: IdeaRow }
+  | { kind: 'ideasNote'; label: string; tooltip?: string }
   | { kind: 'finishedGroup' }
   | { kind: 'finished'; mission: FinishedMission }
   | { kind: 'finishedNote'; label: string; tooltip?: string };
@@ -357,6 +394,34 @@ export function missionRows(): MissionRow[] {
 }
 
 /**
+ * The rows of the project's ideas as the session's live read holds them: one per idea, none until it
+ * reads or while `ideas/` cannot be read, each with whether a run of it is going and whether its last
+ * run stopped with its terminal still open.
+ */
+export function ideaRows(): IdeaRow[] {
+  const read = sessionRead();
+  if (read.state !== 'read' || read.ideas.state !== 'read') {
+    return [];
+  }
+  const running = new Set(runningIdeas());
+  const stopped = new Set(stoppedIdeas());
+  return read.ideas.ideas.map((idea) => ideaRow(idea, { running: running.has(idea.path), stopped: stopped.has(idea.path) }));
+}
+
+/** The children of the Ideas row: one row per idea, else the one note saying there is none, or that the read failed with its cause. */
+export function ideasChildren(): TreeRow[] {
+  const read = sessionRead();
+  if (read.state !== 'read') {
+    return [];
+  }
+  if (read.ideas.state === 'failed') {
+    return [{ kind: 'ideasNote', label: IDEAS_FAILURE_LABEL, tooltip: read.ideas.cause }];
+  }
+  const rows = ideaRows();
+  return rows.length === 0 ? [{ kind: 'ideasNote', label: NO_IDEA_LABEL }] : rows.map((row): TreeRow => ({ kind: 'idea', row }));
+}
+
+/**
  * Whether the bootstrap offer row stands: the session's live read has read the project root and
  * neither context file there, read afresh, holds the workflow heading.
  */
@@ -390,6 +455,11 @@ export function startingItem(row: StartingRow): vscode.TreeItem {
   return item;
 }
 
+/** The icon of a mission's or an idea's row in the state `state`, `idle` the one it shows while idle. */
+function stateIcon(state: RowState, idle: string): vscode.ThemeIcon {
+  return new vscode.ThemeIcon(state === 'running' ? RUNNING_ICON : state === 'waiting' ? WAITING_ICON : idle);
+}
+
 /**
  * The tree item drawing the row `row`: a leaf whose click runs the open-mission command with the
  * mission's path, opening that mission's window or revealing it when it is open, its
@@ -400,7 +470,7 @@ export function rowItem(row: MissionRow): vscode.TreeItem {
   item.id = row.path;
   item.description = row.description;
   item.tooltip = row.tooltip;
-  item.iconPath = new vscode.ThemeIcon(row.state === 'running' ? RUNNING_ICON : row.state === 'waiting' ? WAITING_ICON : MISSION_ICON);
+  item.iconPath = stateIcon(row.state, MISSION_ICON);
   item.contextValue = MISSION_ROW_CONTEXT;
   item.command = { command: OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [row.path] };
   return item;
@@ -449,6 +519,24 @@ export async function copyMissionPath(element: unknown): Promise<void> {
   }
 }
 
+/** The tree item drawing the Ideas row: expanded by default, its children the project's ideas. */
+export function ideasGroupItem(): vscode.TreeItem {
+  const item = new vscode.TreeItem(IDEAS_LABEL, vscode.TreeItemCollapsibleState.Expanded);
+  item.id = IDEAS_ID;
+  item.iconPath = new vscode.ThemeIcon(IDEAS_GROUP_ICON);
+  return item;
+}
+
+/** The tree item drawing the idea's row `row`: a leaf with no click. */
+export function ideaItem(row: IdeaRow): vscode.TreeItem {
+  const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
+  item.id = `${IDEAS_ID}.${row.path}`;
+  item.description = row.description;
+  item.tooltip = row.tooltip;
+  item.iconPath = stateIcon(row.state, IDEA_ICON);
+  return item;
+}
+
 /** The tree item drawing the Finished missions row: collapsed by default, its children the finished missions. */
 export function finishedGroupItem(): vscode.TreeItem {
   const item = new vscode.TreeItem(FINISHED_LABEL, vscode.TreeItemCollapsibleState.Collapsed);
@@ -477,10 +565,10 @@ export function finishedItem(mission: FinishedMission): vscode.TreeItem {
   return item;
 }
 
-/** The tree item drawing the note beneath the Finished missions row: a leaf with no click. */
-export function finishedNoteItem(label: string, tooltip?: string): vscode.TreeItem {
+/** The tree item drawing the note beneath the group row whose id is `group`: a leaf with no click. */
+function noteItem(group: string, label: string, tooltip?: string): vscode.TreeItem {
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
-  item.id = `${FINISHED_ID}.note`;
+  item.id = `${group}.note`;
   if (tooltip !== undefined) {
     item.tooltip = tooltip;
   }
@@ -515,12 +603,18 @@ function treeItem(element: TreeRow): vscode.TreeItem {
       return startingItem(element.row);
     case 'mission':
       return rowItem(element.row);
+    case 'ideasGroup':
+      return ideasGroupItem();
+    case 'idea':
+      return ideaItem(element.row);
+    case 'ideasNote':
+      return noteItem(IDEAS_ID, element.label, element.tooltip);
     case 'finishedGroup':
       return finishedGroupItem();
     case 'finished':
       return finishedItem(element.mission);
     case 'finishedNote':
-      return finishedNoteItem(element.label, element.tooltip);
+      return noteItem(FINISHED_ID, element.label, element.tooltip);
   }
 }
 
@@ -537,6 +631,9 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
     getTreeItem: treeItem,
     getChildren(element?: TreeRow): TreeRow[] | Promise<TreeRow[]> {
       if (element !== undefined) {
+        if (element.kind === 'ideasGroup') {
+          return ideasChildren();
+        }
         return element.kind === 'finishedGroup' ? finishedRows(context, sessionRoot()) : [];
       }
       startLiveRead(context);
@@ -546,14 +643,14 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
         ...(drawnNotice === undefined ? [] : [{ kind: 'notice', tooltip: drawnNotice } as TreeRow]),
         ...startingRows(context, bootstrapStands()).map((row): TreeRow => ({ kind: 'starting', row })),
         ...missionRows().map((row): TreeRow => ({ kind: 'mission', row })),
-        ...(sessionRoot() === undefined ? [] : [{ kind: 'finishedGroup' } as TreeRow]),
+        ...(sessionRoot() === undefined ? [] : [{ kind: 'ideasGroup' } as TreeRow, { kind: 'finishedGroup' } as TreeRow]),
       ];
     },
   };
   const view = vscode.window.createTreeView(MISSIONS_VIEW, { treeDataProvider: provider });
   const redraw = (): void => {
     view.message = viewMessage();
-    view.badge = waitingBadge(missionRows());
+    view.badge = waitingBadge(missionRows(), ideaRows());
     changed.fire();
   };
   context.subscriptions.push(

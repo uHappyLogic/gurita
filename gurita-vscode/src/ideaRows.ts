@@ -1,0 +1,88 @@
+// What the side-bar view's row of one idea shows, out of the session's live read: its label, the
+// idea's title, which is its path where its document opens with none; its description, the idea's
+// state in a form short enough for a side bar: `No review recorded`, the count of its open questions
+// as a mission's row writes it, such as `3 Q`, `Reviewed`, or `Handed over`; what its icon shows:
+// running while a run of it goes, waiting while it waits on the user, which is while a run of it
+// stopped, none is going, and the stopped run's terminal is still open, and idle otherwise, open
+// questions standing being no wait; and its tooltip, the title, the path, the state in words, the
+// number of its open questions, and whether a run is going. The state that says no review is
+// recorded is told from git alone, so its tooltip says that a pass that found nothing to raise or
+// list leaves no record. What could not be read is replaced, in its own slot, by the placeholder
+// the mission rows use, `?` for the state and `? Q` for the open questions, with the cause in the
+// tooltip; the questions' slot stands beside a state told without them, since an idea handed over
+// or with no review recorded is known as such whatever its questions read as. This module imports
+// nothing from `vscode`.
+
+import { Idea, IdeaState } from './ideas';
+import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD } from './missionRows';
+
+/** What the extension's in-memory note of an idea's runs says of it. */
+export interface IdeaRowRun {
+  /** Whether a run of the idea is going. */
+  running: boolean;
+  /** Whether the idea's last run stopped and its terminal is still open. */
+  stopped: boolean;
+}
+
+/** The tooltip's line beneath the state of an idea git holds no review of. */
+export const NO_REVIEW_HINT = 'A review pass that found nothing to raise or list leaves no record.';
+
+/** One idea's row in the side-bar view. */
+export interface IdeaRow {
+  /** The idea's path as `--idea` takes it, trailing slash included. */
+  path: string;
+  /** The idea's title, or its path where it has none. */
+  label: string;
+  /** The idea's state, and the open questions' placeholder while they do not read. */
+  description: string;
+  /** The title, the path, the state, the open questions, and the run spelled out, each unread one with its cause. */
+  tooltip: string;
+  /** What its icon shows: running, waiting on the user, or idle. */
+  state: RowState;
+}
+
+/** The state as the row's description writes it. */
+function shortState(state: IdeaState): string {
+  switch (state.state) {
+    case 'handed-over':
+      return 'Handed over';
+    case 'no-review':
+      return 'No review recorded';
+    case 'open-questions':
+      return `${state.count} ${QUESTIONS_MARK}`;
+    case 'reviewed':
+      return 'Reviewed';
+    case 'unread':
+      return UNREAD;
+  }
+}
+
+/** The state as the row's tooltip spells it out. */
+function fullState(state: IdeaState): string {
+  switch (state.state) {
+    case 'handed-over':
+      return 'handed over';
+    case 'no-review':
+      return `no review recorded\n${NO_REVIEW_HINT}`;
+    case 'open-questions':
+      return 'open questions standing';
+    case 'reviewed':
+      return 'reviewed, no open question standing';
+    case 'unread':
+      return `not read (${state.cause})`;
+  }
+}
+
+/** The row of the idea `idea` as the session's live read holds it, `run` what is known of its runs. */
+export function ideaRow(idea: Idea, run: IdeaRowRun): IdeaRow {
+  const { questions } = idea.document;
+  const description = [shortState(idea.state), ...(questions.state === 'failed' ? [`${UNREAD} ${QUESTIONS_MARK}`] : [])].join(SLOT_SEPARATOR);
+  const tooltip = [
+    ...(idea.title === idea.path ? [] : [idea.title]),
+    idea.path,
+    `State: ${fullState(idea.state)}`,
+    `Open questions: ${questions.state === 'read' ? questions.content.length : `not read (${questions.message})`}`,
+    `Run: ${run.running ? 'going' : 'not going'}`,
+  ].join('\n');
+  return { path: idea.path, label: idea.title, description, tooltip, state: run.running ? 'running' : run.stopped ? 'waiting' : 'idle' };
+}

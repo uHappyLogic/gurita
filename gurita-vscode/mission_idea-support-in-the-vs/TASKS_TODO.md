@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## List Ideas In The Missions Tree
-
-Add to the Missions tree one collapsible **Ideas** row, built like the **Finished missions** row but expanded by default, beneath the live mission rows and above **Finished missions**, its children one row per found idea; the live mission rows stay ungrouped at the top level and no second view is added. An idea's row tells its state apart (no review recorded, its hover text saying that a pass that found nothing to raise or list leaves no record; open questions standing, with their count; reviewed at least once with none standing; handed over), draws a part that did not read as `?` with the cause in the hover text, and shows the running icon while its run goes and the bell while it waits, a waiting idea counting in the view's badge. Verified by tree tests against the tree stand-in under `npm test`, with `USAGE.md` describing the group and its rows.
-
----
-
 ## Open An Idea In Its Own Window
 
 Add the idea window, a webview panel of its own view type, one per idea, opened or revealed by a click on the idea's row: it carries the idea's title, path, and status, one **Show goal** control that shows the whole `## Goal` section beneath them and turns into **Hide goal** (the goal hidden whenever the page loads), the open questions as cards and, in a sub tab of its own beside them, the decisions to be made during delivery with one of them selectable, and a control that opens `idea.md` in a native VS Code editor, the free-prose sections staying off the page. A part that did not read is replaced in its pane by a notice naming the file and the departure while the other parts are drawn, and a handed-over idea's window says the idea was handed over and names the mission, with a control that opens the mission's window while that mission is live, still listing the open questions and decisions left standing; the window is also registered as the `ideaNotice` listener of the runs (`src/runs.ts`), left out until now for want of a window, so an idea run's end is notified and **Open idea** opens it. Verified by window and page-script tests against the `vscode` stub and the stand-in DOM under `npm test`, with `USAGE.md` describing the window and no longer saying that no idea's run is notified.

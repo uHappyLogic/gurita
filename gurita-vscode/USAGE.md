@@ -11,9 +11,9 @@ how to install it are in [`README.md`](README.md), the page the listings show.
 The extension contributes an activity-bar entry, **Gurita**, its icon three octopus arms,
 holding one side-bar view, **Missions**: a native tree of rows, the two rows that start a
 mission, **New mission** and **Define mission**, standing above one row per live mission, in the
-order `missions.py live` prints them, and beneath them all the **Finished missions** row, the one
-row with child rows, which expands to the missions already finished (see The Finished missions
-row below). While the
+order `missions.py live` prints them, and beneath them all the two rows with child rows: **Ideas**,
+which lists the project's ideas (see The Ideas row below), and under it **Finished missions**, which
+expands to the missions already finished (see The Finished missions row below). While the
 Gurita plugin is missing or outdated on a harness you use, a plugin notice row stands above them
 all (see The plugin notice row below), and while the project has not been bootstrapped for the
 mission workflow, a bootstrap offer row stands above the two rows that start a mission (see The
@@ -96,8 +96,8 @@ asks to. A headless variant of the recipe ends once the idea is committed and re
 **Define mission** creates a mission from an idea that already stands, one that a
 **New mission** run left or one you wrote by hand with its goal under `## Goal`, given the path of
 the idea's directory, which is all you type: the promotion works out the mission's scope, the
-directory holding the core of its work, itself. The extension lists no idea, so you type or paste
-the path. Both rows stand at the top of the tree in every state of the view: before the first read
+directory holding the core of its work, itself. The hover text of the idea's row under **Ideas**
+names the path. Both rows stand at the top of the tree in every state of the view: before the first read
 settles, with no mission live, while the live missions cannot be read, and above the mission rows.
 
 - The row's label is its control's name.
@@ -177,9 +177,10 @@ Command Palette.
   not: one whose `requirements.md`, `open_questions.xml`, or `TASKS_TODO.md` does not read,
   shown by the row's `?` placeholders, and one whose `requirements.md` or `open_questions.xml`
   holds an uncommitted change, shown by the page's notice.
-- The view carries a badge counting the missions that wait on you, on its title and on the
-  activity-bar icon, its hover text such as `2 missions wait on you`; with none waiting it
-  carries no badge.
+- The view carries a badge counting the missions and the ideas that wait on you (see The Ideas row
+  below for when an idea does), on its title and on the activity-bar icon, its hover text such as
+  `2 missions wait on you` or `1 mission and 1 idea wait on you`; with none waiting it carries no
+  badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
   and whether a run is going. Beneath the path, on a line of its own, it names the directory the
@@ -229,9 +230,41 @@ read it is `The live missions could not be read.` followed by the cause as the r
 that lists missions clears the message, and the view's other contents stay as they are in every
 state.
 
+### The Ideas row
+
+Beneath the mission rows and above **Finished missions** stands the **Ideas** row, expanded by
+default, its children one row per idea of the project, in the order of their directories' names:
+exactly the directories directly under `ideas/` at the top of the git work tree that hold an
+`idea.md` (see What is read of an idea below). The row stands whenever the live missions have been
+read, with no mission live too, and not while they cannot be read.
+
+- An idea's row is labelled with the idea's title, or its path where its `idea.md` opens with none.
+- Its description tells the idea's state: `No review recorded` while git holds no `Idea-review:`
+  commit naming the idea, whatever questions stand in it; the count of its open questions, such as
+  `3 Q`, once it was reviewed and while any stand; `Reviewed` once it was reviewed and none stands;
+  and `Handed over` once it was promoted to a mission. Whether the idea changed after its last review
+  is not told.
+- Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
+  the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
+  open (see An idea's runs below). Otherwise it is a steady light bulb, however many open questions
+  stand. An idea that waits counts in the view's badge.
+- Its hover text gives the title, the path, the state in words, the number of open questions, and
+  whether a run is going. For an idea with no review recorded it adds that a review pass that found
+  nothing to raise or list leaves no record.
+- What could not be read shows as `?` in its own slot, with the cause in the hover text. Open
+  questions that depart from the form read `? · ? Q` on a reviewed idea, whose state rests on them,
+  and `No review recorded · ? Q` or `Handed over · ? Q` on one whose state does not; a failed git read
+  of the `Idea-review:` commits leaves `?` for the state. A goal or a list of decisions that does not
+  read changes nothing on the row, which shows neither.
+- With no idea found the row holds one line, `No idea stands in ideas/.`, and while `ideas/` cannot be
+  read `The ideas could not be read.`, with the cause as its hover text.
+
+The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
+click on an idea's row opens nothing yet.
+
 ### The Finished missions row
 
-Beneath the mission rows stands one more row, **Finished missions**, collapsed by default, which
+Beneath the **Ideas** row stands one more row, **Finished missions**, collapsed by default, which
 expands to every mission the project's record holds as finished: each mission whose directory a
 `Mission-finish:` commit removed. The list is read with the bundled missions tool's `missions .`,
 with no `--last`, keeping every `finished` line, newest first as the tool sorts them; no count, no

@@ -450,6 +450,12 @@ const STARTING_LABELS = ['New mission', 'Define mission'];
 
 /** The label of the Finished missions row, standing beneath every mission row while the live read has read. */
 const FINISHED_LABEL = 'Finished missions';
+
+/** The label of the Ideas row, standing beneath every mission row and above the Finished missions row while the live read has read. */
+const IDEAS_LABEL = 'Ideas';
+
+/** The labels of the two rows with child rows, standing beneath every mission row. */
+const GROUP_LABELS = [IDEAS_LABEL, FINISHED_LABEL];
 const root = project();
 workspace.folders = [{ uri: { fsPath: root } }];
 
@@ -488,12 +494,12 @@ test("the tree is created under the manifest's view id, and nothing is read befo
   await until(() => checkRuns() === 1, "the view's first resolution runs the harness check in the background");
   assert.deepStrictEqual(
     items().map((each) => each.label),
-    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', FINISHED_LABEL],
-    'one row per live mission, in the order the live read prints them, beneath the two mission-starting rows, and the Finished missions row beneath them',
+    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', ...GROUP_LABELS],
+    'one row per live mission, in the order the live read prints them, beneath the two mission-starting rows, and the Ideas and Finished missions rows beneath them',
   );
   for (const row of provider.getChildren()) {
-    if (provider.getTreeItem(row).label !== FINISHED_LABEL) {
-      assert.deepStrictEqual(provider.getChildren(row), [], 'no row but the Finished missions row has child rows');
+    if (!GROUP_LABELS.includes(provider.getTreeItem(row).label)) {
+      assert.deepStrictEqual(provider.getChildren(row), [], 'no row but the Ideas and the Finished missions rows has child rows');
     }
   }
 });
@@ -724,7 +730,7 @@ test('the view shows no mission live and a failed read through its message with 
   refresh();
   await until(() => view.message === missionTree.NO_MISSION_MESSAGE, 'the view shows that no mission is live');
   assert.strictEqual(view.message, 'No mission is live.');
-  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, FINISHED_LABEL], 'no mission row is drawn with no mission live');
+  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, ...GROUP_LABELS], 'no mission row is drawn with no mission live');
   workspace.folders = undefined;
   refresh();
   await until(() => view.message !== missionTree.NO_MISSION_MESSAGE, 'the view shows the failed read');
@@ -735,7 +741,7 @@ test('the view shows no mission live and a failed read through its message with 
   await until(() => view.message === undefined, 'a read with missions clears the message');
   assert.deepStrictEqual(
     items().map((each) => each.label),
-    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', FINISHED_LABEL],
+    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', ...GROUP_LABELS],
   );
 });
 
@@ -1011,7 +1017,7 @@ test('the refresh command re-reads the live missions, a mission defined since th
   await until(() => redraws > before && items().some((each) => each.label === 'Epsilon mission'), 'the refresh draws the new mission');
   assert.deepStrictEqual(
     items().map((each) => each.label),
-    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', 'Epsilon mission', FINISHED_LABEL],
+    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', 'Epsilon mission', ...GROUP_LABELS],
     'the fresh read of the live missions is drawn, in the order it prints them',
   );
   git(root, 'rm', '-r', '-q', EPSILON);
@@ -1021,7 +1027,7 @@ test('the refresh command re-reads the live missions, a mission defined since th
   await until(() => redraws > again && !items().some((each) => each.label === 'Epsilon mission'), 'the refresh drops the finished mission');
   assert.deepStrictEqual(
     items().map((each) => each.label),
-    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', FINISHED_LABEL],
+    [...STARTING_LABELS, 'Alpha mission', 'Beta mission', 'Gamma mission', 'Delta mission', ...GROUP_LABELS],
   );
 });
 
@@ -1185,7 +1191,7 @@ const MISSION_LABELS = ['Alpha mission', 'Beta mission', 'Gamma mission', 'Delta
 test("the harness check runs once, in the background from the view's first resolution, a passing check standing no notice row, and neither Refresh nor a re-read runs it again", async () => {
   assert.strictEqual(checkRuns(), 1, 'every re-read and Refresh so far left the one background run');
   assert.strictEqual(settingsWindow.sessionHarnessCheck()?.state, 'checked');
-  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL], 'a passing check stands no notice row');
+  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS], 'a passing check stands no notice row');
   const refresh = commands.get(missionTree.REFRESH_COMMAND);
   assert.ok(refresh !== undefined);
   const before = redraws;
@@ -1217,7 +1223,7 @@ test('each enabled harness whose CLI is found and whose plugin is not installed,
     assert.deepStrictEqual(row.command, { command: settingsWindow.SETTINGS_COMMAND, title: 'Open Settings' });
     assert.deepStrictEqual(
       items().map((each) => each.label),
-      [pluginNotice.PLUGIN_NOTICE_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL],
+      [pluginNotice.PLUGIN_NOTICE_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS],
       'the notice row stands above New mission and Define mission',
     );
     assert.strictEqual(view.message, undefined, "the view's message is left to the live read");
@@ -1270,7 +1276,7 @@ test("a check that could not be run at all stands the notice row with its cause,
   workspace.folders = [{ uri: { fsPath: empty } }];
   refresh();
   await until(() => view.message === missionTree.NO_MISSION_MESSAGE, 'the view shows that no mission is live');
-  assert.deepStrictEqual(items().map((each) => each.label), [pluginNotice.PLUGIN_NOTICE_LABEL, ...STARTING_LABELS, FINISHED_LABEL]);
+  assert.deepStrictEqual(items().map((each) => each.label), [pluginNotice.PLUGIN_NOTICE_LABEL, ...STARTING_LABELS, ...GROUP_LABELS]);
   workspace.folders = undefined;
   refresh();
   await until(() => view.message !== missionTree.NO_MISSION_MESSAGE, 'the view shows the failed read');
@@ -1329,7 +1335,7 @@ test('the bootstrap offer row stands at the top, above New mission and Define mi
     await contextFiles(files);
     assert.deepStrictEqual(
       items().map((each) => each.label),
-      stands ? [BOOTSTRAP_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL] : [...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL],
+      stands ? [BOOTSTRAP_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS] : [...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS],
       `${what}: ${stands ? 'the row stands above the mission-starting rows' : 'no row stands'}`,
     );
   }
@@ -1385,7 +1391,7 @@ test('a click on the bootstrap offer row runs init-mission-base-workflow at the 
   closeTerminal?.(run);
   assert.ok(redraws > redrawn, "the run's end redraws the tree");
   assert.strictEqual(bootstrapRow(), undefined, 'the offer is gone once CLAUDE.md holds the heading');
-  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL]);
+  assert.deepStrictEqual(items().map((each) => each.label), [...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS]);
   await contextFiles({ claude: BOOTSTRAPPED });
 });
 
@@ -1396,7 +1402,7 @@ test('the bootstrap offer row stands beneath the plugin notice row, whatever har
   await until(() => noticeRow() !== undefined, 'the notice row stands');
   assert.deepStrictEqual(
     items().map((each) => each.label),
-    [pluginNotice.PLUGIN_NOTICE_LABEL, BOOTSTRAP_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, FINISHED_LABEL],
+    [pluginNotice.PLUGIN_NOTICE_LABEL, BOOTSTRAP_LABEL, ...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS],
     'the notice row first, then the bootstrap offer row, then the mission-starting rows',
   );
   checkPrints();
@@ -1513,4 +1519,127 @@ test('a run that stopped keeps its mission waiting from its end signal until its
   git(root, 'commit', '-q', '-m', `Mission-finish: ${EPSILON}`);
   await refreshUntil(() => !items().some((each) => each.label === 'Epsilon mission'), "the finished mission's row goes");
   assert.strictEqual(view.badge, undefined);
+});
+
+/** The tree items of the Ideas row's children, as the editor draws them while it stands expanded. */
+function ideaItems(): StubTreeItem[] {
+  const group = provider.getChildren().find((each) => provider.getTreeItem(each).label === IDEAS_LABEL);
+  assert.ok(group !== undefined, 'the Ideas row stands');
+  return provider.getChildren(group).map((row) => provider.getTreeItem(row));
+}
+
+function ideaItem(label: string): StubTreeItem {
+  const found = ideaItems().find((each) => each.label === label);
+  assert.ok(found !== undefined, `no idea row labelled ${label}`);
+  return found;
+}
+
+test('the Ideas row stands expanded between the mission rows and Finished missions, its children one row per found idea with its state', async () => {
+  const group = item(IDEAS_LABEL);
+  assert.strictEqual(group.collapsibleState, stub.TreeItemCollapsibleState.Expanded, 'expanded by default');
+  assert.strictEqual(group.id, missionTree.IDEAS_ID);
+  assert.strictEqual(group.iconPath?.id, missionTree.IDEAS_GROUP_ICON);
+  assert.strictEqual(group.command, undefined, 'a click only collapses it');
+  assert.deepStrictEqual(
+    ideaItems().map((each) => [each.label, each.collapsibleState, each.command]),
+    [[missionTree.NO_IDEA_LABEL, 0, undefined]],
+    'with no idea it holds one note',
+  );
+  assert.strictEqual(missionTree.NO_IDEA_LABEL, 'No idea stands in ideas/.');
+
+  const question = '### Who it is for\n\nWho reads it?\n';
+  const document = (title: string, questions: string) => `# ${title}\n\n## Goal\n\nA goal.\n\n## Open questions\n\n${questions}`;
+  commit(root, 'Idea-opening: all', {
+    'ideas/a-fresh/idea.md': document('Fresh idea', question),
+    'ideas/b-open/idea.md': document('Open idea', question),
+    'ideas/c-reviewed/idea.md': document('Reviewed idea', ''),
+    'ideas/d-handed/idea.md': document('Handed idea', 'Handed over as `lib/mission_alpha/`.\n'),
+    'ideas/e-broken/idea.md': document('Broken idea', question + '\n' + question),
+    'lib/ideas/elsewhere/idea.md': document('Elsewhere', ''),
+  });
+  for (const idea of ['b-open', 'c-reviewed', 'e-broken']) {
+    git(root, 'commit', '-q', '--allow-empty', '-m', `Idea-review: ideas/${idea}/`);
+  }
+  await refreshUntil(() => ideaItems().length === 5, 'the ideas are drawn');
+  assert.deepStrictEqual(
+    ideaItems().map((each) => [each.label, each.description]),
+    [
+      ['Fresh idea', 'No review recorded'],
+      ['Open idea', '1 Q'],
+      ['Reviewed idea', 'Reviewed'],
+      ['Handed idea', 'Handed over'],
+      ['Broken idea', '? · ? Q'],
+    ],
+  );
+  assert.ok(ideaItem('Fresh idea').tooltip?.includes('A review pass that found nothing to raise or list leaves no record.'));
+  assert.match(ideaItem('Broken idea').tooltip ?? '', /Open questions: not read \(idea\.md: .* stands twice\)/);
+  for (const each of ideaItems()) {
+    assert.strictEqual(each.collapsibleState, stub.TreeItemCollapsibleState.None);
+    assert.strictEqual(each.iconPath?.id, missionTree.IDEA_ICON, `${each.label} is idle, open questions being no wait`);
+  }
+  assert.strictEqual(view.badge, undefined);
+  assert.deepStrictEqual(
+    items().map((each) => each.label),
+    [...STARTING_LABELS, ...MISSION_LABELS, ...GROUP_LABELS],
+    'the mission rows stay ungrouped and no idea stands at the top level',
+  );
+  const ids = [...items(), ...ideaItems()].map((each) => each.id);
+  assert.strictEqual(new Set(ids).size, ids.length, 'every row has an id of its own');
+});
+
+test("an idea's row spins while its run goes and shows the bell while its stopped run's terminal is open, the badge counting it beside the missions", async () => {
+  const OPEN = 'ideas/b-open/';
+  assert.ok(closeTerminal !== undefined);
+  runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {});
+  const stopped = terminals[terminals.length - 1];
+  assert.strictEqual(ideaItem('Open idea').iconPath?.id, missionTree.RUNNING_ICON);
+  assert.ok(ideaItem('Open idea').tooltip?.endsWith('\nRun: going'));
+  assert.strictEqual(ideaItem('Fresh idea').iconPath?.id, missionTree.IDEA_ICON, "another idea's row stays steady");
+  assert.strictEqual(view.badge, undefined, 'a going run is no wait');
+  fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-idea"}');
+  await until(() => ideaItem('Open idea').iconPath?.id === missionTree.WAITING_ICON, 'the stopped run makes its idea wait');
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 idea waits on you' });
+
+  runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA });
+  const ofMission = terminals[terminals.length - 1];
+  fs.writeFileSync(endFileOf(ofMission), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-requirements"}');
+  await until(() => runs.stoppedMissions().includes(BETA), 'a waiting mission is counted beside the idea');
+  assert.deepStrictEqual(view.badge, { value: 2, tooltip: '1 mission and 1 idea wait on you' });
+  closeTerminal(ofMission);
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 idea waits on you' });
+  closeTerminal(stopped);
+  assert.strictEqual(ideaItem('Open idea').iconPath?.id, missionTree.IDEA_ICON, "the terminal's close ends the waiting");
+  assert.strictEqual(view.badge, undefined);
+
+  runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {});
+  const finished = terminals[terminals.length - 1];
+  fs.writeFileSync(endFileOf(finished), '{"outcome": "finished", "line": null, "total": null, "skill": null}');
+  await until(() => ideaItem('Open idea').iconPath?.id === missionTree.IDEA_ICON, 'a finished run leaves its idea idle');
+  assert.strictEqual(view.badge, undefined);
+  closeTerminal(finished);
+});
+
+test('the Ideas row holds one failure note while ideas/ cannot be read, and stands not while the live read fails', async () => {
+  fs.renameSync(path.join(root, 'ideas'), path.join(root, 'ideas-aside'));
+  // A link to itself stands at the path but cannot be read, whoever runs the test.
+  fs.symlinkSync('ideas', path.join(root, 'ideas'));
+  await refreshUntil(() => ideaItems()[0].label === missionTree.IDEAS_FAILURE_LABEL, 'the failed read is drawn');
+  const notes = ideaItems();
+  assert.deepStrictEqual(notes.map((each) => [each.label, each.collapsibleState, each.command]), [['The ideas could not be read.', 0, undefined]]);
+  assert.match(notes[0].tooltip ?? '', /ELOOP/);
+  assert.ok(items().some((each) => each.label === 'Alpha mission'), 'the mission rows are drawn as usual');
+  fs.unlinkSync(path.join(root, 'ideas'));
+  fs.renameSync(path.join(root, 'ideas-aside'), path.join(root, 'ideas'));
+
+  workspace.folders = undefined;
+  await refreshUntil(() => view.message !== undefined, 'the view shows the failed read');
+  assert.ok(!items().some((each) => each.label === IDEAS_LABEL), 'no Ideas row while the live read fails');
+  workspace.folders = [{ uri: { fsPath: root } }];
+  await refreshUntil(() => view.message === undefined && ideaItems().length === 5, 'the read is drawn again');
+});
+
+test('the ideas are listed in the one side-bar view, no second view being contributed', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  assert.deepStrictEqual(manifest.contributes.views.gurita.map((each: { id: string }) => each.id), [missionTree.MISSIONS_VIEW]);
+  assert.strictEqual(treeViews.length, 1);
 });
