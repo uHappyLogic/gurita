@@ -130,8 +130,8 @@ git log --format='%h %s' -E --grep='^(Manual-answer|Alternative-answer|Recommend
 ```
 
 - **The path filter is itself the lower boundary.** `<path>/open_questions.xml`
-  does not exist before `/define-mission-goal` created it, so no earlier commit can touch it — there
-  is no need for a mission-start marker or recorded base SHA. It is also the only boundary on the
+  does not exist before `/promote-mission-idea-to-delivery` created it, so no earlier commit can
+  touch it — there is no need for a mission-start marker or recorded base SHA. It is also the only boundary on the
   harvest: no finish marker or upper bound is applied. The filter names `open_questions.xml` alone —
   every answer removes its block from that file, so the one path selects exactly the answer commits;
   the finish commit that removed a finished mission's directory touches the file too, but its
