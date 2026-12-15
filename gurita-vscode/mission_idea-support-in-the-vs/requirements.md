@@ -256,5 +256,9 @@ On a connected project, every interactive `claude` session of a run started on a
 
 The priming part's words stand literally in the prompt of a recipe line in `shipped_recipes.md`, before the placeholder for what the user typed. Placeholders carry only plain values: the idea's path, whatever the page supplies of the selected entry, and the typed input. The words are edited like the rest of the line, in the Settings window or in a project or own recipe file, and nothing checks them.
 
+### An idea opens an inbox wait only on a stopped run
+
+An idea opens a wait in the `needs-you` channel in one case: a run started for it stopped and its terminal is still open. The message is the one a mission's stopped run gets, with the mention, what stopped and where, and the line it ended on, and it is removed once the terminal is closed or another run of the idea starts. Open questions standing in the idea open no wait.
+
 ## Out of Scope
 
