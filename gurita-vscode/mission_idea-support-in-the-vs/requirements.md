@@ -164,5 +164,9 @@ Beside the idea's title, path, and status its window carries one **Show goal** c
 
 An idea's window carries an **Actions** list of exactly three idea-wide actions, the same at every moment of the idea's shaping: a review pass running `/review-mission-idea`, an ask action that takes a typed question or statement to `/discuss-in-mission-idea-context`, the counterpart of the mission page's **Ask in mission context**, and the promotion running `/promote-mission-idea-to-delivery`. Each runs a shipped recipe by its fixed name with a variant dropdown beside it. Recipes of the project's `gurita_recipes.md` and of the user's own file are not listed as actions of their own; they only add variants to these three.
 
+### An open question's card carries Discuss and Give input
+
+An open question's card in the idea window carries two controls side by side, **Discuss** and **Give input**, as a mission's question card carries **Discuss** and **Answer**: the first opens an interactive session on the Short Title alone, the second asks for the input as typed text and records it in a headless run. Nothing stands on a sample.
+
 ## Out of Scope
 
