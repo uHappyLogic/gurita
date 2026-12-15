@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseIdeaDocument } from '../ideaDocument';
-import { IdeaRow, NO_REVIEW_HINT, ideaRow, ideaStatus } from '../ideaRows';
+import { IdeaRow, NO_REVIEW_HINT, ideaRow, ideaStatus, promotionNotice } from '../ideaRows';
 import { Idea, ReviewedRead, ideaState } from '../ideas';
 
 const GUIDE = 'ideas/guide/';
@@ -89,4 +89,23 @@ test("an idea's window states the same states in words, the hint or the cause as
   assert.deepStrictEqual(ideaStatus({ state: 'reviewed' }), { text: 'Reviewed, no open question standing' });
   assert.deepStrictEqual(ideaStatus({ state: 'handed-over' }), { text: 'Handed over' });
   assert.deepStrictEqual(ideaStatus({ state: 'unread', cause: 'no git' }), { text: 'Status not read', detail: 'no git' });
+});
+
+test("a row not handed over names the promotion's variant, and while open questions stand the line that it leaves them unanswered", () => {
+  const offer = { state: 'offered' as const, recipe: 'r', variants: [{ name: 'default', lines: ['claude -p "x" --model "sonnet" --effort medium;'] }], selected: 0 };
+  const promote = 'Promote to mission: default (Claude Code · sonnet · medium)';
+  const two = '2 open questions stand: a promotion leaves them unanswered.';
+  const tail = (row: IdeaRow): string[] => hover(row).slice(hover(row).findIndex((line) => line.startsWith('Open questions')) + 1);
+  const open = ideaRow(idea(TWO_QUESTIONS, NOT_REVIEWED), IDLE, offer);
+  assert.deepStrictEqual(tail(open), [promote, two, 'Run: not going'], 'whatever the state');
+  assert.strictEqual(open.promotable, true);
+  assert.strictEqual(promotionNotice(idea('### One\n\nWhat?\n', REVIEWED)), '1 open question stands: a promotion leaves it unanswered.');
+  assert.deepStrictEqual(tail(ideaRow(idea('', REVIEWED), IDLE, offer)), [promote, 'Run: not going']);
+  assert.deepStrictEqual(tail(ideaRow(idea(DUPLICATED, REVIEWED), IDLE, offer)), [promote, 'Run: not going'], 'questions that do not read are not counted');
+  assert.deepStrictEqual(tail(ideaRow(idea('', REVIEWED), IDLE, { state: 'disabled', recipe: 'r', cause: 'All are off.' })), ['Promote to mission: no variant enabled (All are off.)', 'Run: not going']);
+
+  const handed = ideaRow(idea(MARK + TWO_QUESTIONS, REVIEWED), IDLE, offer);
+  assert.deepStrictEqual(tail(handed), ['Run: not going']);
+  assert.strictEqual(handed.promotable, false);
+  assert.strictEqual(promotionNotice(idea(MARK + TWO_QUESTIONS, REVIEWED)), undefined);
 });

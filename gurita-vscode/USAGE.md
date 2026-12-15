@@ -256,11 +256,22 @@ read, with no mission live too, and not while they cannot be read.
   and `No review recorded · ? Q` or `Handed over · ? Q` on one whose state does not; a failed git read
   of the `Idea-review:` commits leaves `?` for the state. A goal or a list of decisions that does not
   read changes nothing on the row, which shows neither.
+- While the idea is not handed over, its row offers the promotion to a mission as two inline icon
+  actions, shown as you point at the row and offered in its context menu too. **Promote to Mission**
+  runs the `promote-mission-idea-to-delivery` recipe on the idea at once, asking nothing. **Choose
+  Promotion Variant** opens a QuickPick of that recipe's variants, as **Choose Variant** does on the
+  rows that start a mission, and starts no run; the pick is remembered once per project, so every
+  idea's row and window stands on it. The row's hover text names the variant a click runs, such as
+  `Promote to mission: default (Claude Code · sonnet · medium)`, or why none runs, and beneath it, only
+  while open questions stand, how many there are and that a promotion leaves them unanswered, such as
+  `3 open questions stand: a promotion leaves them unanswered.` A handed-over idea's row offers neither.
 - With no idea found the row holds one line, `No idea stands in ideas/.`, and while `ideas/` cannot be
   read `The ideas could not be read.`, with the cause as its hover text.
 
 The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
-click on an idea's row opens that idea's own window (see The idea windows below).
+click on an idea's row opens that idea's own window (see The idea windows below). The commands behind
+the two actions (`gurita.promoteIdea` and `gurita.pickPromotionVariant`) are hidden from the Command
+Palette.
 
 ### The Finished missions row
 
@@ -578,9 +589,10 @@ control on each model and effort chip under **Models and efforts** keep their ow
 and each harness's toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
-The long ones, an answer, an issue description, and for **New mission** an idea, are typed
+The long ones, an answer, an issue description, for **New mission** an idea, and on an idea's window
+your input or question, are typed
 into the input panel: a small window of its own opened as an editor tab, titled
-**Gurita: Answer**, **Gurita: Issue**, or **Gurita: Idea**, holding the value's prompt above one
+**Gurita: Answer**, **Gurita: Issue**, **Gurita: Idea**, **Gurita: Input**, or **Gurita: Ask**, holding the value's prompt above one
 textarea, where the text may run over several lines, with **Run** and **Cancel** beneath it.
 **Run** starts the run with the text exactly as typed, line breaks included, and closes the
 panel; a **Run** with nothing but blanks typed is refused with a line beneath the textarea and
@@ -782,12 +794,38 @@ row.
   is hidden every time the page loads.
 - **Open idea.md** opens the idea's document in an ordinary editor tab. The window shows none of the
   document's free-prose sections, so that tab is where you read them, and where you edit the document.
+- **The status area** names the run of the idea while one goes, `Running` with the action, its variant,
+  and the time since it started, with **Show terminal**, which brings the run's terminal forward. Once
+  the run ends it says how: `Finished`, or `Stopped` with the recipe line it stopped on and that line's
+  skill.
+- **Actions** lists three actions on the whole idea, the same at every moment:
+  - **Review idea** runs one headless review pass, the `review-mission-idea` recipe.
+  - **Ask in idea context** asks for a question about the idea, or something you hold about it, in the
+    input panel and opens an interactive session on it, the `discuss-in-mission-idea-context` recipe.
+  - **Promote to mission** runs the `promote-mission-idea-to-delivery` recipe at once, asking nothing.
+    While open questions stand, a line beside it says how many there are and that a promotion leaves
+    them unanswered; it only informs, and with none standing it is not shown.
 - **Open questions**, the pane the window opens on, shows one question at a time as a card: its Short
   Title, its text, and its samples. **First**, **Previous**, and **Next**, or the left and right arrow
-  keys, step through them.
+  keys, step through them. The card carries two buttons side by side: **Discuss** opens an interactive
+  session on the question, the `discuss-mission-idea-open-question` recipe, and **Give input** asks for
+  your input in the input panel and records it in a headless run, the
+  `discuss-mission-idea-open-question-with-input` recipe. A sample carries no control: to take one,
+  give it as your input.
 - **Decisions to be made during delivery**, the sub tab beside it, lists every entry of that list, its
   identifier and its text. Exactly one is selected, the first until you pick another by its radio
-  button.
+  button. **Give input** on the selected one asks for your input in the input panel and opens an
+  interactive session on it, the `discuss-in-mission-idea-context-on-decision` recipe.
+
+Each of these buttons fills in the idea's path, and the Short Title or the identifier it stands on, so
+the input is all you type. Beside each stands a dropdown of its recipe's variants, the button showing
+the selected one's name and, as its hover text, its lines. A pick is remembered once per project, for
+every idea's window and for the promotion on the ideas' rows. A recipe in the project's file or in your
+own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
+every variant is on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its
+name alone, its click telling why. A run starts whether or not the idea's `idea.md` holds an
+uncommitted change. While a run of the idea goes the buttons stay enabled, but a click asks and starts
+nothing and brings the going run's terminal forward.
 
 Each sub tab's header carries its count. The window follows every re-read, keeping the question shown
 and the decision selected by their names. A goal, open questions, or decisions that depart from the
@@ -796,7 +834,8 @@ parts are drawn as usual; that part's header then carries no count.
 
 The window of an idea already handed over says so and names the mission by its path. While that
 mission is live, **Open mission** beside it opens the mission's window. The open questions and
-decisions left standing are still listed.
+decisions left standing are still listed, and **Open idea.md** and **Show goal** work as before, but the
+window holds neither the **Actions** list nor any button that starts a run.
 
 When no idea stands at the window's path any longer, it stays open on a notice saying so, and while the
 ideas or the live missions cannot be read, on `The ideas could not be read.` with the cause beneath it.
@@ -827,8 +866,8 @@ holds a change not yet committed is neither read nor shown.
 ### An idea's runs
 
 Every run started on an idea that already exists, the promotion to a mission included, is held under
-the idea's path as a mission's run is held under the mission's. Today one control starts such a run,
-the **Define mission** row, on the path you type. A run that opens a new idea, **New mission**'s, has
+the idea's path as a mission's run is held under the mission's: those of the idea window's buttons, the
+promotion from the idea's row, and the **Define mission** row's, on the path you type. A run that opens a new idea, **New mission**'s, has
 no idea to belong to when it starts, so it belongs to nothing.
 
 - **One run at a time.** While a run of the idea goes, a second start on it starts nothing and sends
@@ -844,7 +883,7 @@ no idea to belong to when it starts, so it belongs to nothing.
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
   window, or brings it forward when it is already open. A run of one interactive line alone notifies
   nothing.
-- **The last run's report.** It says only how the run ended: finished, or stopped, with the recipe line
+- **The last run's report.** The idea window's status area shows it. It says only how the run ended: finished, or stopped, with the recipe line
   it stopped on and that line's skill. What the run changed is not read. It is kept in memory until
   the idea's next run starts or the editor restarts.
 - **When an idea waits on you.** In one state alone: a run of it stopped, none is going, and the
@@ -2786,7 +2825,8 @@ default leaves it standing. With nothing remembered, or with the remembered vari
 the dropdown, the button stands on the default when the dropdown offers it and otherwise on the
 first variant offered. For **Capture principles** it is remembered once for the workspace, in the
 same map as the rows that start a mission, since a finished mission is no longer live, so every
-finished mission's window stands on it. When the remembered variant is gone from the recipe, deleted or renamed in
+finished mission's window stands on it, and so it is for the idea windows' buttons and the promotion
+on an idea's row. When the remembered variant is gone from the recipe, deleted or renamed in
 the Settings window or taken out of your own recipe file, the selection is dropped and the button
 falls back to the recipe's current default; a variant left out only because its harness is
 disabled keeps its selection, which comes back once the harness is enabled again.
@@ -2922,7 +2962,7 @@ and `discuss-open-question`'s is
 Five further recipes work on an idea that already exists, each of one `claude` line and none
 declaring a step. The extension's actions on an idea go by these fixed names, so no mission page
 lists them, and a recipe of the same name in the project's file or in your own adds variants to
-them. No button or row starts them yet; the Settings window lists and edits them as it does every
+them. The buttons of the idea windows start them (see The idea windows); the Settings window lists and edits them as it does every
 other recipe.
 
 - `review-mission-idea` runs one review pass over the idea, headless:

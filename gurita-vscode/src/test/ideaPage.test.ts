@@ -14,6 +14,17 @@ const decision = (identifier: string) => ({ identifier, text: `What ${identifier
 const read = (content: unknown) => ({ state: 'read', content });
 const failed = (message: string) => ({ state: 'failed', message });
 
+const offered = (line: string, variants: string[] = ['default'], selected = 0) => ({ state: 'offered', lines: [line], variants: variants.map((name) => ({ name, own: false })), selected });
+/** What the extension posts for the six buttons, the review pass offering two variants and standing on the second. */
+const BUTTONS = {
+  reviewIdea: offered('claude review', ['default', 'quick'], 1),
+  askIdea: offered('claude ask'),
+  defineMission: offered('claude promote'),
+  discussIdeaQuestion: offered('claude discuss'),
+  inputIdeaQuestion: offered('claude input'),
+  inputIdeaDecision: offered('claude decide'),
+};
+
 /** The answer the extension posts for the idea, its parts as `parts` changes them. */
 function answer(parts: Record<string, unknown> = {}): unknown {
   return {
@@ -26,13 +37,14 @@ function answer(parts: Record<string, unknown> = {}): unknown {
       goal: read('Write a `guide`.\n\n- For newcomers'),
       questions: read([question('One', ['A newcomer', 'A <b>maintainer</b>']), question('Two'), question('Three')]),
       decisions: read([decision('Page order'), decision('File format')]),
+      ...(parts.handover === undefined ? { buttons: BUTTONS } : {}),
       ...parts,
     },
   };
 }
 
-function load(parts?: Record<string, unknown>): Page {
-  const page = loadScript('idea.js');
+function load(parts?: Record<string, unknown>, now?: () => number): Page {
+  const page = loadScript('idea.js', undefined, now === undefined ? {} : { now });
   page.send(answer(parts));
   return page;
 }
@@ -147,7 +159,7 @@ test('the decisions stand in a sub tab of their own, exactly one of them selecte
   assert.deepStrictEqual(parts(page, 'decision'), []);
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(parts(page, 'card'), [], "only the selected pane's content is drawn");
-  assert.deepStrictEqual(parts(page, 'decision').map(text), ['Page orderWhat Page order is.', 'File formatWhat File format is.']);
+  assert.deepStrictEqual(parts(page, 'decision').map(text), ['Page orderWhat Page order is.Give inputdefaultdefault', 'File formatWhat File format is.']);
   assert.deepStrictEqual(selected(page), ['Page order']);
   page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
   assert.deepStrictEqual(selected(page), ['File format']);
@@ -207,4 +219,115 @@ test('the failure and the notice of an idea no longer found replace the whole pa
   page.send(answer());
   assert.strictEqual(shownQuestion(page), 'One');
   assert.deepStrictEqual(parts(page, 'goal'), []);
+});
+
+/** The button labelled `label` drawn within `node`, by its name's own element, its variant's name beside it. */
+function action(node: FakeElement, label: string): FakeElement {
+  const found = node.all().filter((each) => each.tagName === 'button' && each.has('action') && text(each.children[0]) === label);
+  assert.strictEqual(found.length, 1, `one button ${label}`);
+  return found[0];
+}
+
+function selects(node: FakeElement): FakeElement[] {
+  return node.all().filter((each) => each.tagName === 'select');
+}
+
+test('the Actions list holds exactly the three idea-wide actions, each with its variants beside it, a click posting the variant shown', () => {
+  const page = load();
+  const rows = parts(page, 'idea-action');
+  assert.deepStrictEqual(
+    rows.map((row) => text(row.all().find((each) => each.has('recipe-name')) as FakeElement)),
+    ['Review idea', 'Ask in idea context', 'Promote to mission'],
+  );
+  assert.deepStrictEqual(rows.map((row) => selects(row).length), [1, 1, 1]);
+  const review = action(page.root, 'Review idea');
+  assert.strictEqual(review.title, 'claude review');
+  assert.strictEqual(text(review), 'Review ideaquick');
+  review.click();
+  action(page.root, 'Ask in idea context').click();
+  action(page.root, 'Promote to mission').click();
+  selects(rows[0])[0].change('0');
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'runButton', idea: IDEA, button: 'reviewIdea', variant: 'quick' },
+    { type: 'runButton', idea: IDEA, button: 'askIdea', variant: 'default' },
+    { type: 'runButton', idea: IDEA, button: 'defineMission', variant: 'default' },
+    { type: 'selectVariant', idea: IDEA, button: 'reviewIdea', variant: 'default' },
+  ]);
+});
+
+test('the line on the questions a promotion leaves unanswered stands beside the promotion alone, only while the extension posts it', () => {
+  const page = load({ promotionNotice: '3 open questions stand: a promotion leaves them unanswered.' });
+  const rows = parts(page, 'idea-action');
+  assert.deepStrictEqual(rows.map((row) => row.all().filter((each) => each.has('promotion-notice')).map(text)), [[], [], ['3 open questions stand: a promotion leaves them unanswered.']]);
+  page.send(answer());
+  assert.deepStrictEqual(parts(page, 'promotion-notice'), []);
+});
+
+test("a question's card carries Discuss and Give input, posting its Short Title, and no sample carries a control", () => {
+  const page = load();
+  const card = part(page, 'card');
+  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button').map((each) => text(each.children[0])), ['Discuss', 'Give input']);
+  assert.strictEqual(selects(card).length, 2);
+  for (const sample of parts(page, 'sample')) {
+    assert.ok(sample.all().every((each) => each.tagName !== 'button' && each.tagName !== 'select'));
+  }
+  action(card, 'Discuss').click();
+  press(page, 'Next');
+  action(part(page, 'card'), 'Give input').click();
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'runButton', idea: IDEA, button: 'discussIdeaQuestion', variant: 'default', on: 'One' },
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'Two' },
+  ]);
+});
+
+test('Give input stands on the selected decision alone and posts its identifier', () => {
+  const page = load();
+  press(page, `${DECISIONS} (2)`);
+  page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
+  const entries = parts(page, 'decision');
+  assert.deepStrictEqual(entries.map((each) => each.all().filter((node) => node.tagName === 'button').length), [0, 1]);
+  action(entries[1], 'Give input').click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'runButton', idea: IDEA, button: 'inputIdeaDecision', variant: 'default', on: 'File format' }]);
+});
+
+test('a button with every variant on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its name alone', () => {
+  const page = load({ buttons: { ...BUTTONS, reviewIdea: { state: 'disabled', cause: 'All are off.' }, askIdea: undefined } });
+  const review = action(page.root, 'Review idea');
+  assert.strictEqual(review.disabled, true);
+  assert.match(review.title, /All are off\.$/);
+  const ask = action(page.root, 'Ask in idea context');
+  assert.strictEqual(ask.disabled, false);
+  assert.strictEqual(text(ask), 'Ask in idea context');
+  ask.click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'runButton', idea: IDEA, button: 'askIdea' }], 'its click reaches the extension, which tells why');
+});
+
+test("the page draws the idea's run running, its clock ticking, and then how it ended", () => {
+  let now = 1_000_000;
+  const page = load({}, () => now);
+  assert.ok(part(page, 'status-headline').has('idle'));
+  assert.strictEqual(page.intervals(), 0);
+  page.send(answer({ run: { recipe: 'review-mission-idea', variant: 'default', started: 988 } }));
+  assert.strictEqual(text(part(page, 'status-headline')), 'Runningreview-mission-ideadefault12sShow terminal');
+  now += 60_000;
+  page.tick();
+  assert.strictEqual(text(part(page, 'status-clock')), '1m 12s');
+  press(page, 'Show terminal');
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'showTerminal', idea: IDEA }]);
+  assert.strictEqual(action(page.root, 'Review idea').disabled, false, 'a click while it goes brings its terminal forward');
+  page.send(answer({ lastRun: { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' } }));
+  assert.ok(part(page, 'status-headline').has('stopped'));
+  assert.strictEqual(text(part(page, 'status-headline')), 'Stoppedline 1 of 1review-mission-idea');
+  assert.strictEqual(page.intervals(), 0, 'the clock stops');
+  page.send(answer({ lastRun: { outcome: 'finished' } }));
+  assert.strictEqual(text(part(page, 'status-headline')), 'Finished');
+});
+
+test("a handed-over idea's page holds no control that starts a run", () => {
+  const page = load({ handover: { mission: 'docs/mission_guide/', live: true }, lastRun: { outcome: 'finished' } });
+  const none = () => assert.deepStrictEqual([...parts(page, 'action'), ...selects(page.root)], []);
+  none();
+  press(page, `${DECISIONS} (2)`);
+  none();
+  assert.strictEqual(text(part(page, 'status-headline')), 'Finished', "the promotion's end is still told");
 });

@@ -32,6 +32,8 @@ const panels: StubPanel[] = [];
 interface StubTerminal {
   name: string;
   args: string[];
+  env: Record<string, string>;
+  shown: number;
   show(): void;
   dispose(): void;
 }
@@ -43,6 +45,9 @@ const errors: string[] = [];
 /** The information notifications shown, each with its buttons, and the button the next one is answered with. */
 const notices: { message: string; items: string[] }[] = [];
 let nextButton: string | undefined;
+/** What the next input panels are answered with, in order, and the title of every one opened. */
+const typed: string[] = [];
+const inputTitles: string[] = [];
 
 const workspace = { folders: undefined as { uri: { fsPath: string } }[] | undefined };
 const windowState = { focused: true };
@@ -134,12 +139,35 @@ const stub = {
         },
       };
       panels.push(panel as unknown as StubPanel);
+      // An input panel is answered as its page and the person do: Run with the next of `typed`, or,
+      // none left, its tab closed.
+      if (viewType === 'gurita.input') {
+        inputTitles.push(title);
+        setTimeout(() => {
+          receive?.({ type: 'ready' });
+          const value = typed.shift();
+          if (value === undefined) {
+            panel.dispose();
+          } else {
+            receive?.({ type: 'run', value });
+          }
+        }, 0);
+      }
       return panel;
     },
     registerWebviewPanelSerializer: () => disposable,
     createTreeView: () => ({ ...disposable }),
-    createTerminal(options: { name: string; shellArgs?: string[] }): StubTerminal {
-      const terminal = { name: options.name, args: options.shellArgs ?? [], show(): void {}, dispose(): void {} };
+    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
+      const terminal: StubTerminal = {
+        name: options.name,
+        args: options.shellArgs ?? [],
+        env: options.env ?? {},
+        shown: 0,
+        show(): void {
+          terminal.shown++;
+        },
+        dispose(): void {},
+      };
       terminals.push(terminal);
       return terminal;
     },
@@ -340,28 +368,29 @@ test("a click on an idea's row opens that idea's own window, and a further one r
 test("the ready message is answered with the idea's title, path, status, and three parts, no free prose posted", () => {
   const panel = ofIdea('A guide');
   panel.receive({ type: 'ready' });
-  assert.deepStrictEqual(last(panel), {
-    type: 'idea',
-    idea: {
-      path: GUIDE,
-      title: 'A guide',
-      file: `${GUIDE}idea.md`,
-      status: { text: '2 open questions standing' },
-      goal: { state: 'read', content: 'Write a `guide`.\n\n- For newcomers' },
-      questions: {
-        state: 'read',
-        content: [
-          { title: 'Who it is for', text: 'Who reads it?', samples: ['A newcomer', 'A maintainer'] },
-          { title: 'How long it is', text: 'How many pages?', samples: [] },
-        ],
-      },
-      decisions: {
-        state: 'read',
-        content: [
-          { identifier: 'Page order', text: 'Which page comes first.' },
-          { identifier: 'File format', text: 'What each page is written in.' },
-        ],
-      },
+  const { buttons, ...idea } = last(panel).idea as import('../ideaWindow').PostedIdea;
+  assert.deepStrictEqual(Object.keys(buttons ?? {}).sort(), ['askIdea', 'defineMission', 'discussIdeaQuestion', 'inputIdeaDecision', 'inputIdeaQuestion', 'reviewIdea']);
+  assert.strictEqual(last(panel).type, 'idea');
+  assert.deepStrictEqual(idea, {
+    promotionNotice: '2 open questions stand: a promotion leaves them unanswered.',
+    path: GUIDE,
+    title: 'A guide',
+    file: `${GUIDE}idea.md`,
+    status: { text: '2 open questions standing' },
+    goal: { state: 'read', content: 'Write a `guide`.\n\n- For newcomers' },
+    questions: {
+      state: 'read',
+      content: [
+        { title: 'Who it is for', text: 'Who reads it?', samples: ['A newcomer', 'A maintainer'] },
+        { title: 'How long it is', text: 'How many pages?', samples: [] },
+      ],
+    },
+    decisions: {
+      state: 'read',
+      content: [
+        { identifier: 'Page order', text: 'Which page comes first.' },
+        { identifier: 'File format', text: 'What each page is written in.' },
+      ],
     },
   });
   assert.ok(!JSON.stringify(panel.posted).includes('Prose the page never shows'));
@@ -389,6 +418,7 @@ test("a handed-over idea's window names its mission, lists what is left standing
   const posted = last(panel).idea as import('../ideaWindow').PostedIdea;
   assert.deepStrictEqual(posted.handover, { mission: MISSION, live: true });
   assert.deepStrictEqual(posted.status, { text: 'Handed over' });
+  assert.deepStrictEqual([posted.buttons, posted.promotionNotice], [undefined, undefined]);
   assert.deepStrictEqual(posted.questions, { state: 'read', content: [{ title: 'Left standing', text: 'What of it?', samples: [] }] });
   panel.receive({ type: 'openMission', idea: HANDED });
   assert.deepStrictEqual(missionPanels().map((each) => each.title), ['The guide mission']);
@@ -488,4 +518,155 @@ test('the manifest contributes the open-idea command and hides it from the Comma
   assert.ok(
     manifest.contributes.menus.commandPalette.some((entry: { command: string; when: string }) => entry.command === ideaWindow.OPEN_IDEA_COMMAND && entry.when === 'false'),
   );
+});
+
+/** The line handed to the runner by the terminal `terminal`, the one after its `--`. */
+function lineOf(terminal: StubTerminal): string {
+  return terminal.args[terminal.args.length - 1];
+}
+
+/** Ends the run of `terminal` as `outcome`, as the runner's end file does, answering once the idea at `idea` is released. */
+async function end(terminal: StubTerminal, idea: string, outcome: 'finished' | 'stopped'): Promise<void> {
+  const at = outcome === 'stopped' ? '"line": 1, "total": 1, "skill": "review-mission-idea"' : '"line": null, "total": null, "skill": null';
+  fs.writeFileSync(terminal.args[terminal.args.indexOf('--end-file') + 1], `{"outcome": "${outcome}", ${at}}`);
+  await until(() => !runs.runningIdeas().includes(idea), 'the run ends');
+}
+
+/** Clicks the button of the window `panel` and answers the terminal its run starts in. */
+async function clicked(panel: StubPanel, message: Record<string, unknown>): Promise<StubTerminal> {
+  const before = terminals.length;
+  panel.receive({ type: 'runButton', idea: GUIDE, variant: 'default', ...message });
+  await until(() => terminals.length > before, `${String(message.button)} starts a run`);
+  assert.strictEqual(terminals.length, before + 1);
+  return terminals[before];
+}
+
+function postedIdea(panel: StubPanel): import('../ideaWindow').PostedIdea {
+  return last(panel).idea as import('../ideaWindow').PostedIdea;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+test("each button runs its recipe by its fixed name with the idea's path filled in, only the input typed, an uncommitted idea.md refusing nothing", async () => {
+  const panel = ofIdea('A guide');
+  write({ [`${GUIDE}idea.md`]: `${GUIDE_TEXT}\nAn edit not committed.\n` });
+  panel.receive({ type: 'ready' });
+  notices.length = 0;
+  const cases: { message: Record<string, unknown>; recipe: string; prompt: string; typed?: [string, string]; env: Record<string, string> }[] = [
+    { message: { button: 'reviewIdea' }, recipe: 'review-mission-idea', prompt: 'claude -p "/gurita:review-mission-idea --idea ', env: {} },
+    { message: { button: 'askIdea' }, recipe: 'discuss-in-mission-idea-context', prompt: 'claude "/gurita:discuss-in-mission-idea-context --idea ', typed: ['Gurita: Ask', 'It is for newcomers.'], env: { GURITA_IDEA_QUESTION: 'It is for newcomers.' } },
+    { message: { button: 'discussIdeaQuestion', on: 'Who it is for' }, recipe: 'discuss-mission-idea-open-question', prompt: 'claude "/gurita:discuss-mission-idea-open-question --idea ', env: { GURITA_SHORT_TITLE: 'Who it is for' } },
+    {
+      message: { button: 'inputIdeaQuestion', on: 'How long it is' },
+      recipe: 'discuss-mission-idea-open-question-with-input',
+      prompt: 'claude -p "/gurita:discuss-mission-idea-open-question --idea ',
+      typed: ['Gurita: Input', 'Three pages.'],
+      env: { GURITA_SHORT_TITLE: 'How long it is', GURITA_IDEA_INPUT: 'Three pages.' },
+    },
+    {
+      message: { button: 'inputIdeaDecision', on: 'File format' },
+      recipe: 'discuss-in-mission-idea-context-on-decision',
+      prompt: 'claude "/gurita:discuss-in-mission-idea-context --idea ',
+      typed: ['Gurita: Input', 'Markdown.'],
+      env: { GURITA_DECISION_IDENTIFIER: 'File format', GURITA_IDEA_INPUT: 'Markdown.' },
+    },
+    { message: { button: 'defineMission' }, recipe: 'promote-mission-idea-to-delivery', prompt: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea ', env: {} },
+  ];
+  for (const each of cases) {
+    inputTitles.length = 0;
+    if (each.typed !== undefined) {
+      typed.push(each.typed[1]);
+    }
+    const terminal = await clicked(panel, each.message);
+    assert.strictEqual(terminal.name, `Gurita: ${each.recipe} (${GUIDE})`, "held under the idea's path");
+    assert.ok(lineOf(terminal).startsWith(each.prompt), lineOf(terminal));
+    assert.deepStrictEqual(inputTitles, each.typed === undefined ? [] : [each.typed[0]], 'nothing but the input is typed');
+    for (const [name, value] of Object.entries({ GURITA_IDEA_PATH: GUIDE, ...each.env })) {
+      assert.strictEqual(terminal.env[name], value);
+    }
+    await end(terminal, GUIDE, 'finished');
+  }
+  assert.deepStrictEqual(errors, []);
+  write({ [`${GUIDE}idea.md`]: GUIDE_TEXT });
+});
+
+test('a click naming a question, a decision, a variant, or a button not posted starts nothing, nor does an input panel closed', async () => {
+  const panel = ofIdea('A guide');
+  panel.receive({ type: 'ready' });
+  const before = terminals.length;
+  inputTitles.length = 0;
+  for (const message of [
+    { button: 'discussIdeaQuestion', on: 'Page order' },
+    { button: 'discussIdeaQuestion' },
+    { button: 'inputIdeaDecision', on: 'Who it is for' },
+    { button: 'reviewIdea', variant: 'absent' },
+    { button: 'discussGoal' },
+    { button: 'toString' },
+    { button: 'reviewIdea', idea: PLAIN },
+  ]) {
+    panel.receive({ type: 'runButton', idea: GUIDE, variant: 'default', ...message });
+  }
+  await settle();
+  assert.deepStrictEqual(inputTitles, []);
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: 'default' });
+  await until(() => inputTitles.length === 1, 'the input panel opens');
+  await settle();
+  assert.strictEqual(terminals.length, before);
+});
+
+test('the window is posted its run as it starts and how it ended, a second click while it goes asking and starting nothing and showing its terminal', async () => {
+  const panel = ofIdea('A guide');
+  const terminal = await clicked(panel, { button: 'reviewIdea' });
+  const { run } = postedIdea(panel);
+  assert.deepStrictEqual([run?.recipe, run?.variant], ['review-mission-idea', 'default']);
+  assert.strictEqual(postedIdea(panel).lastRun, undefined);
+
+  const [before, shown] = [terminals.length, terminal.shown];
+  notices.length = 0;
+  inputTitles.length = 0;
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: 'default' });
+  await settle();
+  assert.deepStrictEqual([terminals.length, terminal.shown, inputTitles.length], [before, shown + 1, 0]);
+  assert.deepStrictEqual(notices.map((each) => each.message), ['A run is already going for this idea.']);
+  panel.receive({ type: 'showTerminal', idea: GUIDE });
+  assert.strictEqual(terminal.shown, shown + 2);
+
+  await end(terminal, GUIDE, 'stopped');
+  await until(() => postedIdea(panel).run === undefined, 'the end is posted');
+  assert.deepStrictEqual(postedIdea(panel).lastRun, { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
+});
+
+test("a recipe of the user's own file only adds a variant, and one picked is remembered for every idea's window", async () => {
+  const own = path.join(process.env.HOME as string, '.gurita', 'recipes.md');
+  fs.mkdirSync(path.dirname(own), { recursive: true });
+  fs.writeFileSync(
+    own,
+    '# Own\n\n## Recipes\n\n### review-mission-idea\n\n#### quick\n```\nclaude -p "/gurita:review-mission-idea --idea <idea path>" --model "haiku";\n```\n\n### My idea action\n```\nclaude -p "look at <idea path>";\n```\n',
+  );
+  const [guide, plain] = [ofIdea('A guide'), ofIdea('Plain')];
+  const choices = (panel: StubPanel) => {
+    const entry = postedIdea(panel).buttons?.reviewIdea;
+    assert.ok(entry?.state === 'offered');
+    return [entry.variants.map((each) => each.name), entry.selected];
+  };
+  guide.receive({ type: 'ready' });
+  assert.deepStrictEqual(choices(guide), [['default', 'quick'], 0]);
+  assert.strictEqual(Object.keys(postedIdea(guide).buttons ?? {}).length, 6, 'the own action is no action of its own');
+  guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'absent' });
+  guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'quick' });
+  await until(() => choices(guide)[1] === 1 && choices(plain)[1] === 1, 'both windows stand on the pick');
+  const terminal = await clicked(guide, { button: 'reviewIdea', variant: 'quick' });
+  assert.match(lineOf(terminal), /--model "haiku"/);
+  await end(terminal, GUIDE, 'finished');
+  fs.rmSync(own);
+});
+
+test("a handed-over idea's window starts no run whatever its page posts", async () => {
+  const panel = ofIdea('Handed');
+  panel.receive({ type: 'ready' });
+  const before = terminals.length;
+  panel.receive({ type: 'runButton', idea: HANDED, button: 'reviewIdea', variant: 'default' });
+  panel.receive({ type: 'runButton', idea: HANDED, button: 'discussIdeaQuestion', variant: 'default', on: 'Left standing' });
+  await settle();
+  assert.strictEqual(terminals.length, before);
 });

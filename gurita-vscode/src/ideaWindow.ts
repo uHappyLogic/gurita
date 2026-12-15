@@ -12,23 +12,58 @@
 // drawn by the ready message it posts when shown again. An answer is one of three: the idea, its
 // title, path, and status in words, its three parts as `ideaDocument.ts` read them, each read or
 // failed on its own with the message naming the file and the departure, and, once it was handed over,
-// the mission its handover mark names with whether that mission is live; the cause the ideas, or the
+// the mission its handover mark names with whether that mission is live, or, while it was not, what
+// each of its buttons runs and the line standing beside the promotion while questions stand open; and
+// the run of the idea that goes or, with none going, how its last one ended; the cause the ideas, or the
 // live missions read before them, could not be read; or the notice that no idea stands at the
 // window's path, the window staying open and drawn again by the next read that lists it. While the
 // first read is under way nothing is answered, the page saying it is being read. The free-prose
 // sections of the document are never posted.
 //
-// The page posts two clicks back, each taken only for the window's own idea and only as the latest
-// answer drew it: the one opening the idea's `idea.md` in a native editor, and the one opening a
-// handed-over idea's mission's window, taken while that mission is live.
+// Every click the page posts back is taken only for the window's own idea and only as the latest
+// answer drew it: the one opening the idea's `idea.md` in a native editor, the one opening a
+// handed-over idea's mission's window, taken while that mission is live, the one bringing the terminal
+// of the run going forward, a pick in a button's dropdown, and a button's.
+//
+// The buttons are six, each running a shipped recipe by its fixed name (`ideaButtons` in `pane.ts`), so
+// a recipe of the project's or the user's own file only adds variants to them: the review pass, the
+// free question, and the promotion, which concern the whole idea; the discussion of an open question
+// and the input given on one; and the input given on a decision to be made during delivery. Each one's
+// variant is remembered once per project, shared with every other idea's window and with the
+// promotion's control on an idea's row. A click fills the idea's path and the Short Title or the
+// identifier it was made on, asks for the typed input alone, in the input panel, and starts the run
+// held under the idea's path, whether or not `idea.md` holds an uncommitted change. While a run of the
+// idea goes a click asks nothing and starts nothing, and brings that run's terminal forward. A
+// handed-over idea is posted no button, so no click on its window starts a run. Every open window is
+// answered again at each run's start and end and whenever what a button runs may have changed.
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { IDEA_NAME, IdeaDecision, IdeaPart, IdeaQuestion } from './ideaDocument';
-import { IdeaStatus, ideaStatus } from './ideaRows';
+import { IdeaStatus, ideaStatus, promotionNotice } from './ideaRows';
 import { Idea } from './ideas';
-import { onSessionRead, openMissionWindow, pageShell, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
-import { RunEndNotice } from './runs';
+import { RunEnd } from './lastRun';
+import {
+  ButtonPost,
+  FixedButtonEntry,
+  IdeaAction,
+  PostedButtonRun,
+  askValues,
+  ideaButtons,
+  onSessionRead,
+  onStartingSelection,
+  openMissionWindow,
+  pageShell,
+  postedRun,
+  rememberProjectVariant,
+  sessionRead,
+  sessionRoot,
+  startLiveRead,
+  webviewOptions,
+} from './pane';
+import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, startAction } from './runs';
+import { StartingOffer } from './startingRows';
+import { IDEA_BUTTONS } from './typedValues';
 
 /** The view type of every idea's window. */
 export const IDEA_VIEW_TYPE = 'gurita.idea';
@@ -41,8 +76,19 @@ export const OPEN_IDEA_COMMAND = 'gurita.openIdea';
 
 /** What an idea's window's page posts. */
 type IdeaPageMessage = {
-  type?: 'ready' | 'openDocument' | 'openMission';
+  type?: 'ready' | 'openDocument' | 'openMission' | 'showTerminal' | 'runButton' | 'selectVariant';
   idea?: unknown;
+  /** The button clicked, or whose dropdown was picked in, and the variant it stood on or the one picked. */
+  button?: unknown;
+  variant?: unknown;
+  /** The Short Title or the decision's identifier a button was clicked on. */
+  on?: unknown;
+};
+
+/** What each button takes from the place it is clicked on, by its placeholder, and what it has typed. */
+const ACTIONS: Readonly<Record<IdeaAction, { selected: readonly string[]; typed: readonly string[] }>> = {
+  ...IDEA_BUTTONS,
+  defineMission: { selected: [], typed: [] },
 };
 
 /** One idea as its window's page draws it. */
@@ -58,17 +104,28 @@ export interface PostedIdea {
   decisions: IdeaPart<IdeaDecision[]>;
   /** Set once the idea was handed over: the mission its mark names, left out when it names none, and whether that mission is live. */
   handover?: { mission?: string; live: boolean };
+  /** What each button runs, one whose recipe cannot be read or run left out; none at all once the idea was handed over. */
+  buttons?: Partial<Record<IdeaAction, FixedButtonEntry>>;
+  /** The line beside the promotion while open questions stand. */
+  promotionNotice?: string;
+  /** The run of the idea that goes, or, with none going, how its last one ended. */
+  run?: RunNote;
+  lastRun?: RunEnd;
 }
 
 /** What the extension posts to an idea's window's page. */
 export type IdeaMessage = { type: 'idea'; idea: PostedIdea } | { type: 'ideasFailure'; cause: string } | { type: 'ideaNotFound'; path: string };
 
-/** One open idea's window: its idea's path, its panel, and the idea its latest answer posted, undefined while it posted none. */
+/** One open idea's window: its idea's path, its panel, and the idea its latest answer posted, undefined while it posted none, with what it posted for the buttons. */
 interface IdeaWindow {
   idea: string;
   panel: vscode.WebviewPanel;
   posted?: PostedIdea;
+  posts?: IdeaButtons['posts'];
 }
+
+/** What the buttons of the ideas' windows run, as the page draws it and as their clicks are checked against. */
+type IdeaButtons = ReturnType<typeof ideaButtons>;
 
 /** Every open idea's window, by its idea's path. */
 const windows = new Map<string, IdeaWindow>();
@@ -84,8 +141,8 @@ function readIdea(idea: string): Idea | undefined {
   return read.state === 'read' && read.ideas.state === 'read' ? read.ideas.ideas.find((each) => each.path === idea) : undefined;
 }
 
-/** What the window of the idea at `idea` is answered with from the session's live read as it stands, undefined while its first read is under way. */
-export function ideaAnswer(idea: string): IdeaMessage | undefined {
+/** What the window of the idea at `idea` is answered with from the session's live read as it stands, its buttons running what `buttons` holds, undefined while its first read is under way. */
+function ideaAnswer(idea: string, buttons: IdeaButtons): IdeaMessage | undefined {
   const read = sessionRead();
   if (read.state === 'pending') {
     return undefined;
@@ -104,29 +161,43 @@ export function ideaAnswer(idea: string): IdeaMessage | undefined {
   const posted: PostedIdea = { path: idea, title: found.title, file: `${idea}${IDEA_NAME}`, status: ideaStatus(found.state), goal, questions, decisions };
   if (handover !== undefined) {
     posted.handover = { ...handover, live: read.missions.some(({ mission }) => mission.path === handover.mission) };
+  } else {
+    posted.buttons = buttons.entries;
+    posted.promotionNotice = promotionNotice(found);
+  }
+  posted.run = ideaRunNote(idea);
+  if (posted.run === undefined) {
+    posted.lastRun = ideaLastRun(idea);
   }
   return { type: 'idea', idea: posted };
 }
 
-/** Answers the window `win` from the session's live read, noting the idea posted as what its latest answer drew. */
-function answerWindow(win: IdeaWindow): void {
-  const answer = ideaAnswer(win.idea);
+/** Answers the window `win` from the session's live read, noting the idea and the buttons posted as what its latest answer drew. */
+function answerWindow(win: IdeaWindow, buttons: IdeaButtons): void {
+  const answer = ideaAnswer(win.idea, buttons);
   if (answer === undefined) {
     return;
   }
   win.posted = answer.type === 'idea' ? answer.idea : undefined;
+  win.posts = win.posted?.buttons === undefined ? undefined : buttons.posts;
   void win.panel.webview.postMessage(answer);
 }
 
-/** Re-titles every open idea's window's tab, shown or hidden, and answers those shown, after a re-read the session's live read kept. */
-function redrawWindows(): void {
+/**
+ * Re-titles every open idea's window's tab, shown or hidden, and answers those shown, the recipes read
+ * once for them all: after a re-read the session's live read kept, at a run's start and end, and once
+ * what a button runs may have changed.
+ */
+export function redrawIdeaWindows(context: vscode.ExtensionContext): void {
+  let buttons: IdeaButtons | undefined;
   for (const each of windows.values()) {
     const title = readIdea(each.idea)?.title;
     if (title !== undefined && each.panel.title !== title) {
       each.panel.title = title;
     }
     if (each.panel.visible) {
-      answerWindow(each);
+      buttons ??= ideaButtons(context);
+      answerWindow(each, buttons);
     }
   }
 }
@@ -151,6 +222,75 @@ function openHandedOver(context: vscode.ExtensionContext, win: IdeaWindow): void
   if (handover?.mission !== undefined && handover.live) {
     openMissionWindow(context, handover.mission);
   }
+}
+
+/**
+ * Starts the action `run` on the idea at `idea`, held under its path, with `values` beside that path.
+ * A run of the idea going starts nothing and has its terminal brought forward.
+ */
+async function startOnIdea(context: vscode.ExtensionContext, root: string | undefined, idea: string, run: PostedButtonRun, values: Readonly<Record<string, string>> = {}): Promise<void> {
+  await startAction(context, root, { idea }, run.name, run.lines, { 'idea path': idea, ...values }, undefined, run.variant);
+}
+
+/**
+ * Promotes the idea at `idea` from its row in the side-bar view, at once and with nothing asked, on the
+ * variant `offer`, what the row was drawn with, stands on; an offer with no variant tells why in an
+ * error notification.
+ */
+export async function promoteIdea(context: vscode.ExtensionContext, idea: string, offer: StartingOffer): Promise<void> {
+  if (offer.state !== 'offered') {
+    void vscode.window.showErrorMessage(offer.cause);
+    return;
+  }
+  const { name, lines } = offer.variants[offer.selected];
+  await startOnIdea(context, sessionRoot(), idea, { name: offer.recipe, variant: name, lines });
+}
+
+/** The names the part of the idea `posted` a button fills `placeholder` from holds: its Short Titles, or its decisions' identifiers. */
+function namesFor(posted: PostedIdea, placeholder: string): string[] {
+  if (placeholder === 'Short Title') {
+    return posted.questions.state === 'read' ? posted.questions.content.map((each) => each.title) : [];
+  }
+  return posted.decisions.state === 'read' ? posted.decisions.content.map((each) => each.identifier) : [];
+}
+
+/**
+ * Runs the button `button` of the window `win`, clicked while standing on the variant named `variant`
+ * and, for one on an open question or a decision, on the name `on`: its typed input asked for, its run
+ * started. A button, a variant, or a name the latest answer did not post, a run of the idea already
+ * going, and an input panel cancelled or closed start nothing.
+ */
+async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, button: unknown, variant: unknown, on: unknown): Promise<void> {
+  const { idea, posted, posts } = win;
+  if (posted === undefined || posts === undefined || typeof button !== 'string' || !Object.hasOwn(ACTIONS, button)) {
+    return;
+  }
+  const { selected, typed } = ACTIONS[button as IdeaAction];
+  const values: Record<string, string> = {};
+  for (const placeholder of selected) {
+    if (typeof on !== 'string' || !namesFor(posted, placeholder).includes(on)) {
+      return;
+    }
+    values[placeholder] = on;
+  }
+  if (refuseWhileRunning({ idea })) {
+    return;
+  }
+  const run = postedRun(posts[button as IdeaAction], variant);
+  if (run === undefined) {
+    return;
+  }
+  const root = sessionRoot();
+  const answers = await askValues(context, typed);
+  if (answers !== undefined) {
+    await startOnIdea(context, root, idea, run, { ...values, ...answers });
+  }
+}
+
+/** Remembers the variant picked in the dropdown beside the button `button` of the window `win`, when its latest answer posted the button offering it. */
+function selectVariant(context: vscode.ExtensionContext, win: IdeaWindow, button: unknown, variant: unknown): void {
+  const post: ButtonPost | undefined = typeof button === 'string' && Object.hasOwn(ACTIONS, button) ? win.posts?.[button as IdeaAction] : undefined;
+  void rememberProjectVariant(context, post, variant);
 }
 
 /**
@@ -184,13 +324,19 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
         return;
       }
       if (message?.type === 'ready') {
-        answerWindow(win);
+        answerWindow(win, ideaButtons(context));
       } else if (message?.idea !== idea) {
         return;
       } else if (message.type === 'openDocument') {
         void openDocument(win);
       } else if (message.type === 'openMission') {
         openHandedOver(context, win);
+      } else if (message.type === 'showTerminal') {
+        bringRunTerminal({ idea });
+      } else if (message.type === 'runButton') {
+        void runButton(context, win, message.button, message.variant, message.on);
+      } else if (message.type === 'selectVariant') {
+        selectVariant(context, win, message.button, message.variant);
       }
     },
     undefined,
@@ -207,9 +353,10 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
   );
 }
 
-/** Registers the redraw of every open idea's window after every re-read the session's live read keeps. */
+/** Registers the redraw of every open idea's window after every re-read the session's live read keeps and every change to what a button runs. */
 export function registerIdeaWindows(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(onSessionRead(redrawWindows));
+  const redraw = (): void => redrawIdeaWindows(context);
+  context.subscriptions.push(onSessionRead(redraw), onStartingSelection(redraw));
 }
 
 /**

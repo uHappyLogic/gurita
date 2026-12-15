@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Run Idea Actions From Row And Window
-
-Wire the idea window's controls to the shipped recipes by their fixed names, each with a variant dropdown beside it and the idea's path filled in so nothing but the input is typed: an **Actions** list of exactly three idea-wide actions (the review pass, an ask action taking a typed question or statement to `/discuss-in-mission-idea-context`, and the promotion), **Discuss** and **Give input** side by side on each open question's card with nothing on a sample, and a button giving typed input on the selected decision through `discuss-in-mission-idea-context-on-decision`; recipes of the project's and the user's own file only add variants to these. The promotion also stands as a control on the idea's row with its variant chosen there, starts at once with no question, and has beside its control a display-only line saying how many open questions stand and that a promotion leaves them unanswered, shown only while any stand. The page draws the idea's run running and then ended, no run is refused and no notice shown for an uncommitted `idea.md`, and a handed-over idea's row and window hold no control that starts a run; verified by page, window, and tree tests under `npm test`, with `USAGE.md` describing each control.
-
----
-
 ## Replace The Starting Rows With New Idea
 
 Rename the side-bar row **New mission** and its command's title to **New idea**, the `discuss-new-mission-idea` recipe behind it keeping its name, and remove the **Define mission** row together with its `gurita.defineMission` command, so that the one starting row left opens an idea and a promotion is started only from a listed idea. Verified by the manifest and the tree tests holding that one starting row under `npm test`, with `USAGE.md` describing it.

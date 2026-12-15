@@ -12,7 +12,25 @@
 // the extension opens the document in a native editor, which is where its free-prose sections are
 // read, none of them being on the page. Once the idea was handed over, a notice beneath says so and
 // names the mission by its path, with an Open mission control while the extension posts that mission
-// as live, whose click has its window opened; everything else is drawn as before.
+// as live, whose click has its window opened.
+//
+// Beneath them stands the status area, drawn as a mission's page draws its own: while a run of the
+// idea goes its headline says Running with the action, the variant, the time since the action started,
+// ticking each second, and Show terminal, which posts the idea so the extension brings the run's
+// terminal forward; once none goes it says how the last run ended, Finished or Stopped, the latter
+// with the recipe line it stopped on and that line's skill; and with neither its space is kept empty.
+//
+// While the idea was not handed over, an Actions list follows, the same at every moment: Review idea,
+// Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
+// dropdown of its variants beside it and a note at its right, the promotion's carrying, while open
+// questions stand, the line the extension posts saying how many there are and that a promotion leaves
+// them unanswered. A question's card carries two more such buttons side by side, Discuss and Give
+// input, nothing standing on a sample, and the selected decision one, Give input. A click posts the
+// button, the variant it stands on, and the Short Title or the identifier it was made on, and the
+// extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
+// telling why, and one whose every variant is left out for a disabled harness is drawn disabled. While
+// a run goes the buttons stay enabled, since a click on one then starts nothing and brings the run's
+// terminal forward. A handed-over idea's page draws none of these buttons.
 //
 // Below stand two panes behind one row of two headers, Open questions and Decisions to be made during
 // delivery, each carrying its count, or its bare name while its part did not read, with only the
@@ -48,6 +66,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     text: string;
   }
 
+  interface VariantChoice {
+    name: string;
+  }
+
+  type ButtonEntry =
+    | { state: 'offered'; lines: string[]; variants: VariantChoice[]; selected: number }
+    | { state: 'disabled'; cause: string };
+
+  type IdeaAction = 'reviewIdea' | 'askIdea' | 'defineMission' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'inputIdeaDecision';
+
   interface Idea {
     path: string;
     title: string;
@@ -57,6 +85,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     questions: Part<Question[]>;
     decisions: Part<Decision[]>;
     handover?: { mission?: string; live: boolean };
+    buttons?: Partial<Record<IdeaAction, ButtonEntry>>;
+    promotionNotice?: string;
+    run?: { recipe: string; variant?: string; started: number };
+    lastRun?: { outcome: 'finished' | 'stopped'; line?: number; total?: number; skill?: string };
   }
 
   type IdeaMessage = { type: 'idea'; idea: Idea } | { type: 'ideasFailure'; cause: string } | { type: 'ideaNotFound'; path: string };
@@ -81,6 +113,23 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SAMPLES_HEADING = 'Samples';
   const NO_QUESTION_LINE = 'No open question.';
   const NO_DECISION_LINE = 'No decision to be made during delivery is listed.';
+  const ACTIONS_HEADING = 'Actions';
+  /** The idea-wide actions, in order: each one's button, its label, and the note at its right. */
+  const IDEA_ACTIONS: [IdeaAction, string, string][] = [
+    ['reviewIdea', 'Review idea', 'Run a review pass that raises what only you can give as open questions, each with samples.'],
+    ['askIdea', 'Ask in idea context', 'Type a question about the idea, or something you hold about it, and open an interactive session on it.'],
+    ['defineMission', 'Promote to mission', "Create a mission from the idea's goal and mark the idea as handed over. The run starts at once."],
+  ];
+  /** The buttons on a question's card, in order: each one's button, its label, and its hover text while its recipe cannot be run. */
+  const QUESTION_ACTIONS: [IdeaAction, string, string][] = [
+    ['discussIdeaQuestion', 'Discuss', 'Open an interactive session on this question'],
+    ['inputIdeaQuestion', 'Give input', "Type your input on this question, recorded in the idea's document"],
+  ];
+  const DECISION_ACTION: [IdeaAction, string, string] = ['inputIdeaDecision', 'Give input', 'Type your input on this decision and open an interactive session on it'];
+  const RUNNING_WORD = 'Running';
+  const ENDED_WORDS = { finished: 'Finished', stopped: 'Stopped' };
+  const SHOW_TERMINAL = 'Show terminal';
+  const SHOW_TERMINAL_HOVER = "Bring this run's terminal forward";
   const PANES: [Pane, string][] = [
     ['questions', 'Open questions'],
     ['decisions', 'Decisions to be made during delivery'],
@@ -95,6 +144,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let pane: Pane = 'questions';
   /** The question shown and the decision selected, undefined until a first one is. */
   const places: Record<Pane, Place | undefined> = { questions: undefined, decisions: undefined };
+  /** The headline's clock while a run goes, set afresh each second by the interval standing as long as it does. */
+  let clock: { node: HTMLElement; started: number } | undefined;
+  let ticking: number | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -195,14 +247,130 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return box;
   }
 
-  /** One question's card: its Short Title, its text, and its samples where it has any. */
-  function drawCard(question: Question): HTMLElement {
+  /** The time since `started`, whole seconds since the Unix epoch, by the page's clock. */
+  function since(started: number): string {
+    return shownDuration(Math.floor(Date.now() / 1000) - started);
+  }
+
+  /** Stands the interval ticking the clock while the page as drawn holds one, and takes it away while it holds none. */
+  function keepTicking(): void {
+    if (clock !== undefined && ticking === undefined) {
+      ticking = window.setInterval(() => {
+        if (clock !== undefined) {
+          clock.node.textContent = since(clock.started);
+        }
+      }, 1000);
+    } else if (clock === undefined && ticking !== undefined) {
+      window.clearInterval(ticking);
+      ticking = undefined;
+    }
+  }
+
+  /** The status area: the run going, else how the last one ended, else its empty space. */
+  function drawStatus(idea: Idea): HTMLElement {
+    const { run, lastRun: last } = idea;
+    const area = element('section', undefined, 'status-area');
+    area.setAttribute('aria-label', 'Run status');
+    const headline = element('div', undefined, run !== undefined ? 'status-headline' : last !== undefined ? `status-headline ended ${last.outcome}` : 'status-headline idle');
+    headline.setAttribute('role', 'status');
+    headline.setAttribute('aria-hidden', String(run === undefined && last === undefined));
+    if (run !== undefined) {
+      headline.append(element('span', RUNNING_WORD, 'status-state'), element('span', run.recipe, 'status-recipe'));
+      if (run.variant !== undefined) {
+        headline.append(element('span', run.variant, 'status-variant'));
+      }
+      clock = { node: element('span', since(run.started), 'status-clock'), started: run.started };
+      clock.node.setAttribute('aria-label', 'Time since the action started');
+      const show = button(SHOW_TERMINAL, 'control show-terminal', 'show-terminal', () => vscode.postMessage({ type: 'showTerminal', idea: idea.path }));
+      show.title = SHOW_TERMINAL_HOVER;
+      headline.append(clock.node, show);
+    } else if (last !== undefined) {
+      headline.append(element('span', ENDED_WORDS[last.outcome], 'status-state'));
+      if (last.outcome === 'stopped' && last.line !== undefined && last.total !== undefined) {
+        headline.append(element('span', `line ${last.line} of ${last.total}`, 'status-line'));
+        if (last.skill !== undefined) {
+          headline.append(element('code', last.skill, 'status-skill'));
+        }
+      }
+    } else {
+      headline.append(element('span', RUNNING_WORD, 'status-state'));
+    }
+    area.append(headline);
+    return area;
+  }
+
+  /**
+   * The button `key` labelled `label` with the dropdown of its variants beside it: its name and the
+   * selected variant's, whose lines are its hover text; `hover`, with the cause where it is drawn
+   * disabled, while it offers none. `on` is the Short Title or the identifier it is drawn on.
+   */
+  function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string): HTMLElement {
+    const entry = idea.buttons?.[key];
+    const variant = entry?.state === 'offered' ? entry.variants[entry.selected]?.name : undefined;
+    const node = button('', 'action', `run-${key}`, () => vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on }));
+    node.append(element('span', label, 'recipe-name'));
+    const item = element('span', undefined, 'recipe-entry');
+    item.append(node);
+    if (entry?.state !== 'offered') {
+      node.disabled = entry?.state === 'disabled';
+      node.title = entry?.state === 'disabled' ? `${hover}\n${entry.cause}` : hover;
+      return item;
+    }
+    if (variant !== undefined) {
+      node.append(element('span', variant, 'recipe-variant-name'));
+    }
+    node.title = entry.lines.join('\n');
+    const choice = element('select', undefined, 'recipe-variant');
+    choice.title = `The variant of ${label}`;
+    choice.setAttribute('aria-label', choice.title);
+    choice.dataset.focus = `variant-${key}`;
+    entry.variants.forEach((each, index) => {
+      const option = element('option', each.name);
+      option.value = String(index);
+      option.selected = index === entry.selected;
+      choice.append(option);
+    });
+    choice.addEventListener('change', () => {
+      const picked = entry.variants[Number(choice.value)];
+      if (picked !== undefined) {
+        vscode.postMessage({ type: 'selectVariant', idea: idea.path, button: key, variant: picked.name });
+      }
+    });
+    item.append(choice);
+    return item;
+  }
+
+  /** The Actions list: the three idea-wide actions, each with its note, the promotion's with the line on the questions standing open. */
+  function drawActions(idea: Idea): HTMLElement {
+    const view = element('section', undefined, 'recipes');
+    const list = element('div', undefined, 'recipe-list');
+    for (const action of IDEA_ACTIONS) {
+      const row = element('div', undefined, 'recipe-row idea-action');
+      const note = element('span', undefined, 'recipe-description');
+      note.append(document.createTextNode(action[2]));
+      if (action[0] === 'defineMission' && idea.promotionNotice !== undefined) {
+        note.append(element('span', idea.promotionNotice, 'promotion-notice'));
+      }
+      row.append(actionEntry(idea, action), note);
+      list.append(row);
+    }
+    view.append(element('h3', ACTIONS_HEADING), list);
+    return view;
+  }
+
+  /** One question's card: its Short Title with its two buttons, its text, and its samples where it has any. */
+  function drawCard(idea: Idea, question: Question): HTMLElement {
     const card = element('article', undefined, 'card idea-question');
     card.setAttribute('aria-label', question.title);
     const head = element('div', undefined, 'card-head');
     const title = element('h4', question.title, 'short-title');
     title.title = question.title;
     head.append(title);
+    if (idea.handover === undefined) {
+      const actions = element('div', undefined, 'card-actions');
+      actions.append(...QUESTION_ACTIONS.map((action) => actionEntry(idea, action, question.title)));
+      head.append(actions);
+    }
     card.append(head, rendered(question.text, 'idea-text'));
     if (question.samples.length > 0) {
       const slot = element('div', undefined, 'slot');
@@ -219,7 +387,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** The content of the Open questions pane: the pager above the one card shown. */
-  function drawQuestions(questions: Question[]): HTMLElement[] {
+  function drawQuestions(idea: Idea, questions: Question[]): HTMLElement[] {
     if (questions.length === 0) {
       return [element('p', NO_QUESTION_LINE)];
     }
@@ -241,11 +409,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
       counter,
       step('Next', index + 1, 'Show the next question (Right Arrow)'),
     );
-    return [pager, drawCard(questions[index])];
+    return [pager, drawCard(idea, questions[index])];
   }
 
-  /** The content of the decisions pane: every entry behind a radio button, the selected one marked. */
-  function drawDecisions(decisions: Decision[]): HTMLElement[] {
+  /** The content of the decisions pane: every entry behind a radio button, the selected one marked and carrying the button giving input on it. */
+  function drawDecisions(idea: Idea, decisions: Decision[]): HTMLElement[] {
     if (decisions.length === 0) {
       return [element('p', NO_DECISION_LINE)];
     }
@@ -267,6 +435,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
       choice.addEventListener('change', () => moveTo('decisions', names, index));
       label.append(choice, element('span', decision.identifier, 'decision-identifier'));
       item.append(label, rendered(decision.text, 'decision-text'));
+      if (index === selected && idea.handover === undefined) {
+        const actions = element('div', undefined, 'decision-actions');
+        actions.append(actionEntry(idea, DECISION_ACTION, decision.identifier));
+        item.append(actions);
+      }
       list.append(item);
     });
     return [list];
@@ -297,7 +470,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (part.state === 'failed') {
       view.append(partNotice(idea, `The ${name.toLowerCase()}`, part.message));
     } else {
-      view.append(...(pane === 'questions' ? drawQuestions(part.content as Question[]) : drawDecisions(part.content as Decision[])));
+      view.append(...(pane === 'questions' ? drawQuestions(idea, part.content as Question[]) : drawDecisions(idea, part.content as Decision[])));
     }
     panes.append(headers, view);
     return panes;
@@ -312,15 +485,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
     const page = element('div', undefined, 'idea');
     page.setAttribute('aria-label', shown.title);
+    clock = undefined;
     page.append(drawIntroduction(shown));
     if (shown.handover !== undefined) {
       page.append(drawHandover(shown, shown.handover));
     }
+    page.append(drawStatus(shown));
+    if (shown.handover === undefined) {
+      page.append(drawActions(shown));
+    }
     page.append(drawPanes(shown));
     root.replaceChildren(page);
+    keepTicking();
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
-      const again = root.querySelector<HTMLButtonElement | HTMLInputElement>(`[data-focus="${focused}"]`);
+      const again = root.querySelector<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(`[data-focus="${focused}"]`);
       if (again !== null && !again.disabled) {
         again.focus();
       }
@@ -331,6 +510,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function replacePage(node: HTMLElement): void {
     shown = undefined;
     goalShown = false;
+    clock = undefined;
+    keepTicking();
     root.replaceChildren(node);
   }
 

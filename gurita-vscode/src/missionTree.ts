@@ -69,7 +69,12 @@
 // bell while the idea waits on the user (`stoppedIdeas`), and a steady idea icon otherwise. With no
 // idea found it holds one leaf saying so, and while `ideas/` cannot be read one leaf with the failure
 // line, the cause as its hover text. A click on an idea's row runs a hidden command of its own, which
-// opens the idea's window (`ideaWindow.ts`), or reveals it when one is open.
+// opens the idea's window (`ideaWindow.ts`), or reveals it when one is open. While the idea is not
+// handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
+// a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
+// nothing, on the variant the row was drawn with, held under the idea's path, and Choose Promotion
+// Variant offers that recipe's variants in a QuickPick as the mission-starting rows' action does. A
+// handed-over idea's row carries no control that starts a run.
 //
 // While the session's live read has read the project root, the tree holds the Finished missions row
 // at its bottom, beneath the Ideas row, a row with no mission live included: collapsed by
@@ -91,7 +96,7 @@ import * as vscode from 'vscode';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
 import { IdeaRow, ideaRow } from './ideaRows';
-import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow } from './ideaWindow';
+import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow, promoteIdea } from './ideaWindow';
 import { MissionRow, RowState, missionRow } from './missionRows';
 import {
   OPEN_MISSION_COMMAND,
@@ -99,7 +104,9 @@ import {
   onSessionRead,
   onStartingSelection,
   openMissionWindow,
+  pickPromotionVariant,
   pickStartingVariant,
+  promotionOffer,
   refreshMissions,
   runStartingRow,
   sessionRead,
@@ -110,7 +117,7 @@ import {
 import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
-import { BOOTSTRAP_ROW, STARTING_ROWS, StartingButton, StartingRow, startingRow } from './startingRows';
+import { BOOTSTRAP_ROW, STARTING_ROWS, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
@@ -195,6 +202,15 @@ export const REVEAL_MISSION_COMMAND = 'gurita.revealMission';
 /** The hidden command of a mission row's context-menu entry copying the mission's path. */
 export const COPY_MISSION_PATH_COMMAND = 'gurita.copyMissionPath';
 
+/** The `contextValue` of the row of an idea not yet handed over, which the manifest's `view/item/context` entries of the promotion match; a handed-over idea's row has none. */
+export const IDEA_ROW_CONTEXT = 'gurita.ideaRow';
+
+/** The hidden command of an idea row's action promoting the idea to a mission. */
+export const PROMOTE_IDEA_COMMAND = 'gurita.promoteIdea';
+
+/** The hidden command of an idea row's action choosing the promotion's variant. */
+export const PICK_PROMOTION_COMMAND = 'gurita.pickPromotionVariant';
+
 /** VS Code's own command selecting a resource in the Explorer, which Reveal in Explorer View runs. */
 export const REVEAL_IN_EXPLORER = 'revealInExplorer';
 
@@ -254,8 +270,8 @@ export const FINISHED_FAILURE_LABEL = 'The finished missions could not be read.'
 
 /**
  * A row of the side-bar view: the plugin notice row with its hover text, the bootstrap offer row or
- * a mission-starting row, a live mission's row, the Ideas row, an idea's row beneath it, the
- * Finished missions row, a finished mission's row beneath it, or the one note beneath either saying
+ * a mission-starting row, a live mission's row, the Ideas row, an idea's row beneath it with
+ * what its promotion's control runs, the Finished missions row, a finished mission's row beneath it, or the one note beneath either saying
  * it has none or its read failed.
  */
 export type TreeRow =
@@ -263,7 +279,7 @@ export type TreeRow =
   | { kind: 'starting'; row: StartingRow }
   | { kind: 'mission'; row: MissionRow }
   | { kind: 'ideasGroup' }
-  | { kind: 'idea'; row: IdeaRow }
+  | { kind: 'idea'; row: IdeaRow; promotion: StartingOffer }
   | { kind: 'ideasNote'; label: string; tooltip?: string }
   | { kind: 'finishedGroup' }
   | { kind: 'finished'; mission: FinishedMission }
@@ -397,20 +413,20 @@ export function missionRows(): MissionRow[] {
 /**
  * The rows of the project's ideas as the session's live read holds them: one per idea, none until it
  * reads or while `ideas/` cannot be read, each with whether a run of it is going and whether its last
- * run stopped with its terminal still open.
+ * run stopped with its terminal still open, and, `promotion` given, what its promotion's control runs.
  */
-export function ideaRows(): IdeaRow[] {
+export function ideaRows(promotion?: StartingOffer): IdeaRow[] {
   const read = sessionRead();
   if (read.state !== 'read' || read.ideas.state !== 'read') {
     return [];
   }
   const running = new Set(runningIdeas());
   const stopped = new Set(stoppedIdeas());
-  return read.ideas.ideas.map((idea) => ideaRow(idea, { running: running.has(idea.path), stopped: stopped.has(idea.path) }));
+  return read.ideas.ideas.map((idea) => ideaRow(idea, { running: running.has(idea.path), stopped: stopped.has(idea.path) }, promotion));
 }
 
 /** The children of the Ideas row: one row per idea, else the one note saying there is none, or that the read failed with its cause. */
-export function ideasChildren(): TreeRow[] {
+export function ideasChildren(context: vscode.ExtensionContext): TreeRow[] {
   const read = sessionRead();
   if (read.state !== 'read') {
     return [];
@@ -418,8 +434,9 @@ export function ideasChildren(): TreeRow[] {
   if (read.ideas.state === 'failed') {
     return [{ kind: 'ideasNote', label: IDEAS_FAILURE_LABEL, tooltip: read.ideas.cause }];
   }
-  const rows = ideaRows();
-  return rows.length === 0 ? [{ kind: 'ideasNote', label: NO_IDEA_LABEL }] : rows.map((row): TreeRow => ({ kind: 'idea', row }));
+  const promotion = promotionOffer(context);
+  const rows = ideaRows(promotion);
+  return rows.length === 0 ? [{ kind: 'ideasNote', label: NO_IDEA_LABEL }] : rows.map((row): TreeRow => ({ kind: 'idea', row, promotion }));
 }
 
 /**
@@ -528,13 +545,19 @@ export function ideasGroupItem(): vscode.TreeItem {
   return item;
 }
 
-/** The tree item drawing the idea's row `row`: a leaf whose click opens that idea's window or reveals it. */
+/**
+ * The tree item drawing the idea's row `row`: a leaf whose click opens that idea's window or reveals
+ * it, its `contextValue` offering the promotion and its variants while the idea is not handed over.
+ */
 export function ideaItem(row: IdeaRow): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
   item.id = `${IDEAS_ID}.${row.path}`;
   item.description = row.description;
   item.tooltip = row.tooltip;
   item.iconPath = stateIcon(row.state, IDEA_ICON);
+  if (row.promotable) {
+    item.contextValue = IDEA_ROW_CONTEXT;
+  }
   item.command = { command: OPEN_IDEA_COMMAND, title: 'Open Idea', arguments: [row.path] };
   return item;
 }
@@ -634,7 +657,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
     getChildren(element?: TreeRow): TreeRow[] | Promise<TreeRow[]> {
       if (element !== undefined) {
         if (element.kind === 'ideasGroup') {
-          return ideasChildren();
+          return ideasChildren(context);
         }
         return element.kind === 'finishedGroup' ? finishedRows(context, sessionRoot()) : [];
       }
@@ -701,6 +724,12 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
     vscode.commands.registerCommand(OPEN_TASKS_COMMAND, (element?: unknown) => openMissionFile(element, 'TASKS_TODO.md')),
     vscode.commands.registerCommand(REVEAL_MISSION_COMMAND, (element?: unknown) => revealMission(element)),
     vscode.commands.registerCommand(COPY_MISSION_PATH_COMMAND, (element?: unknown) => copyMissionPath(element)),
+    vscode.commands.registerCommand(PROMOTE_IDEA_COMMAND, (element?: TreeRow) =>
+      element?.kind === 'idea' && element.row.promotable ? promoteIdea(context, element.row.path, element.promotion) : undefined,
+    ),
+    vscode.commands.registerCommand(PICK_PROMOTION_COMMAND, (element?: TreeRow) =>
+      element?.kind === 'idea' && element.row.promotable ? pickPromotionVariant(context) : undefined,
+    ),
     vscode.commands.registerCommand(PICK_VARIANT_COMMAND, (element?: TreeRow) => {
       startLiveRead(context);
       return element?.kind === 'starting' ? pickStartingVariant(context, element.row.button) : undefined;

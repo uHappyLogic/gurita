@@ -10,12 +10,17 @@
 // list leaves no record. What could not be read is replaced, in its own slot, by the placeholder
 // the mission rows use, `?` for the state and `? Q` for the open questions, with the cause in the
 // tooltip; the questions' slot stands beside a state told without them, since an idea handed over
-// or with no review recorded is known as such whatever its questions read as. The status an idea's
-// window states beside its path is worded here too (`ideaStatus`), out of the same states. This module
-// imports nothing from `vscode`.
+// or with no review recorded is known as such whatever its questions read as. While the idea is not
+// handed over its row carries the promotion's control, so the tooltip then also names the variant a
+// click on it runs, or why none runs, and beneath it, while open questions stand, the line saying how
+// many there are and that a promotion leaves them unanswered (`promotionNotice`), a native row having
+// no other place for a sentence beside a control; the idea's window shows the same line beside its
+// own. The status an idea's window states beside its path is worded here too (`ideaStatus`), out of
+// the same states. This module imports nothing from `vscode`.
 
 import { Idea, IdeaState } from './ideas';
 import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD } from './missionRows';
+import { DISABLED_DESCRIPTION, REFUSED_DESCRIPTION, StartingOffer, variantValues } from './startingRows';
 
 /** What the extension's in-memory note of an idea's runs says of it. */
 export interface IdeaRowRun {
@@ -36,10 +41,12 @@ export interface IdeaRow {
   label: string;
   /** The idea's state, and the open questions' placeholder while they do not read. */
   description: string;
-  /** The title, the path, the state, the open questions, and the run spelled out, each unread one with its cause. */
+  /** The title, the path, the state, the open questions, the promotion, and the run spelled out, each unread one with its cause. */
   tooltip: string;
   /** What its icon shows: running, waiting on the user, or idle. */
   state: RowState;
+  /** Whether the row carries the promotion's control: only while the idea is not handed over. */
+  promotable: boolean;
 }
 
 /** The state as the row's description writes it. */
@@ -96,16 +103,46 @@ export function ideaStatus(state: IdeaState): IdeaStatus {
   }
 }
 
-/** The row of the idea `idea` as the session's live read holds it, `run` what is known of its runs. */
-export function ideaRow(idea: Idea, run: IdeaRowRun): IdeaRow {
+/**
+ * The line standing beside an idea's promotion while open questions stand in it, saying how many there
+ * are and that a promotion leaves them unanswered; undefined with none standing, while they do not
+ * read, and once the idea was handed over.
+ */
+export function promotionNotice(idea: Idea): string | undefined {
+  const { questions, handover } = idea.document;
+  if (handover !== undefined || questions.state === 'failed' || questions.content.length === 0) {
+    return undefined;
+  }
+  const count = questions.content.length;
+  return count === 1 ? '1 open question stands: a promotion leaves it unanswered.' : `${count} open questions stand: a promotion leaves them unanswered.`;
+}
+
+/** What the promotion's control runs, as the row's tooltip names it: the variant with its values, or why none runs. */
+function promotionLine(promotion: StartingOffer): string {
+  if (promotion.state !== 'offered') {
+    return `Promote to mission: ${promotion.state === 'disabled' ? DISABLED_DESCRIPTION : REFUSED_DESCRIPTION} (${promotion.cause})`;
+  }
+  const variant = promotion.variants[promotion.selected];
+  const values = variantValues(variant.lines);
+  return `Promote to mission: ${variant.name}${values === undefined ? '' : ` (${values})`}`;
+}
+
+/**
+ * The row of the idea `idea` as the session's live read holds it, `run` what is known of its runs and
+ * `promotion`, when given, what the promotion's control on the row runs.
+ */
+export function ideaRow(idea: Idea, run: IdeaRowRun, promotion?: StartingOffer): IdeaRow {
   const { questions } = idea.document;
+  const promotable = idea.document.handover === undefined;
+  const notice = promotionNotice(idea);
   const description = [shortState(idea.state), ...(questions.state === 'failed' ? [`${UNREAD} ${QUESTIONS_MARK}`] : [])].join(SLOT_SEPARATOR);
   const tooltip = [
     ...(idea.title === idea.path ? [] : [idea.title]),
     idea.path,
     `State: ${fullState(idea.state)}`,
     `Open questions: ${questions.state === 'read' ? questions.content.length : `not read (${questions.message})`}`,
+    ...(promotable && promotion !== undefined ? [promotionLine(promotion), ...(notice === undefined ? [] : [notice])] : []),
     `Run: ${run.running ? 'going' : 'not going'}`,
   ].join('\n');
-  return { path: idea.path, label: idea.title, description, tooltip, state: run.running ? 'running' : run.stopped ? 'waiting' : 'idle' };
+  return { path: idea.path, label: idea.title, description, tooltip, state: run.running ? 'running' : run.stopped ? 'waiting' : 'idle', promotable };
 }

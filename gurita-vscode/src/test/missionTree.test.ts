@@ -1644,3 +1644,66 @@ test('the ideas are listed in the one side-bar view, no second view being contri
   assert.deepStrictEqual(manifest.contributes.views.gurita.map((each: { id: string }) => each.id), [missionTree.MISSIONS_VIEW]);
   assert.strictEqual(treeViews.length, 1);
 });
+
+/** The row element of the idea labelled `label`, as the editor hands it to a row's action. */
+function ideaElement(label: string): unknown {
+  const group = provider.getChildren().find((each) => provider.getTreeItem(each).label === IDEAS_LABEL);
+  return provider.getChildren(group).find((row) => provider.getTreeItem(row).label === label);
+}
+
+test("an idea's row promotes the idea at once, asking nothing, on the variant chosen there, held under the idea's path", async () => {
+  const FRESH = 'ideas/a-fresh/';
+  stored.delete(selections.PROJECT_SELECTIONS_KEY);
+  const notice = '1 open question stands: a promotion leaves it unanswered.';
+  assert.ok(ideaItem('Fresh idea').tooltip?.includes(`\nPromote to mission: default (Claude Code · sonnet · medium)\n${notice}\n`), ideaItem('Fresh idea').tooltip);
+  assert.ok(!ideaItem('Reviewed idea').tooltip?.includes('unanswered'), 'with no open question no such line stands');
+
+  const [before, asked, picks] = [terminals.length, inputPrompts.length, quickPicks.length];
+  nextPick = 'quick';
+  await commands.get(missionTree.PICK_PROMOTION_COMMAND)?.(ideaElement('Fresh idea'));
+  nextPick = undefined;
+  assert.strictEqual(quickPicks.length, picks + 1);
+  assert.deepStrictEqual(quickPicks[picks].items.map((each) => each.label), ['default', 'quick']);
+  assert.strictEqual(terminals.length, before, 'a pick starts no run');
+  assert.ok(ideaItem('Fresh idea').tooltip?.includes('\nPromote to mission: quick (Antigravity · gemini-4-argon · low)\n'));
+
+  notices.length = 0;
+  await commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(ideaElement('Fresh idea'));
+  assert.strictEqual(terminals.length, before + 1);
+  const run = terminals[before];
+  assert.strictEqual(run.name, `Gurita: promote-mission-idea-to-delivery (${FRESH})`);
+  assert.strictEqual(run.options.env?.GURITA_IDEA_PATH, FRESH);
+  assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('agy -p "/gurita:promote-mission-idea-to-delivery')));
+  assert.deepStrictEqual([inputPrompts.length, quickPicks.length, notices.length], [asked, picks + 1, 0], 'no question is asked');
+  assert.strictEqual(ideaItem('Fresh idea').iconPath?.id, missionTree.RUNNING_ICON);
+  closeTerminal?.(run);
+  stored.delete(selections.PROJECT_SELECTIONS_KEY);
+});
+
+test("a handed-over idea's row holds no control that starts a run, every other idea's row the promotion inline and in its context menu", async () => {
+  assert.deepStrictEqual(
+    ideaItems().map((each) => [each.label, each.contextValue]),
+    [
+      ['Fresh idea', missionTree.IDEA_ROW_CONTEXT],
+      ['Open idea', missionTree.IDEA_ROW_CONTEXT],
+      ['Reviewed idea', missionTree.IDEA_ROW_CONTEXT],
+      ['Handed idea', undefined],
+      ['Broken idea', missionTree.IDEA_ROW_CONTEXT],
+    ],
+  );
+  const before = terminals.length;
+  await commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(ideaElement('Handed idea'));
+  await commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.();
+  assert.strictEqual(terminals.length, before);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const when = `view == ${missionTree.MISSIONS_VIEW} && viewItem == ${missionTree.IDEA_ROW_CONTEXT}`;
+  const entries: { command: string; group: string }[] = manifest.contributes.menus['view/item/context'].filter((entry: { when: string }) => entry.when === when);
+  const both = [missionTree.PROMOTE_IDEA_COMMAND, missionTree.PICK_PROMOTION_COMMAND];
+  assert.deepStrictEqual(entries.filter((each) => each.group.startsWith('inline')).map((each) => each.command), both);
+  assert.deepStrictEqual(entries.filter((each) => !each.group.startsWith('inline')).map((each) => each.command), both);
+  for (const command of both) {
+    const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === command);
+    assert.match(contributed.icon, /^\$\([a-z-]+\)$/);
+  }
+});

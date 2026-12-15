@@ -6,7 +6,8 @@
 // or renamed, is dropped, and the button falls back to the current default. Of several variants of
 // one recipe carrying the remembered name, the first is the one selected. The buttons that run a
 // recipe by its fixed name are remembered the same way: those on a mission's page per recipe on
-// that mission in the same map, and the side-bar view's two mission-starting rows, which belong to no mission,
+// that mission in the same map, and the side-bar view's two mission-starting rows, a finished
+// mission's window's button, and the actions on an existing idea, which belong to no live mission,
 // once per project, under a second key as a map from recipe name to variant name. Each answer-
 // with-alternative button on a question's card has a dropdown of its own, its selection
 // remembered per mission, question, and alternative under a third key, as a map from mission path,

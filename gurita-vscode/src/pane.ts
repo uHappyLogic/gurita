@@ -147,7 +147,9 @@
 // still offered and otherwise the first offered, and a remembered variant its recipe no longer
 // carries is dropped at the next answer. The two mission-starting controls and the bootstrap offer are the side-bar view's
 // rows, which this module serves (`startingOffers`, `runStartingRow`, `pickStartingVariant`), their
-// selection remembered once per project in `workspaceState` under a key of its own. The
+// selection remembered once per project in `workspaceState` under a key of its own, as is that of each
+// action on an existing idea (`ideaButtons`, `promotionOffer`), which the ideas' windows
+// (`ideaWindow.ts`) and their rows run. The
 // answer-with-alternative button is posted once per alternative of each question the mission's
 // question view shows, each with a dropdown and a selection of its own, remembered in
 // `workspaceState` under a third key per mission, question, and alternative, so a pick on one
@@ -491,6 +493,12 @@ type FixedButton = keyof typeof BUTTON_RECIPES;
  */
 type PageButton = Exclude<FixedButton, MissionButton | IdeaButton | 'answerWithAlternative' | 'capturePrinciples'>;
 
+/** An action that runs on an existing idea: the five of its own, and the promotion to a mission, which its row in the side-bar view offers too. */
+export type IdeaAction = IdeaButton | 'defineMission';
+
+/** The actions an idea's window posts a button for. */
+const IDEA_ACTIONS: readonly IdeaAction[] = ['reviewIdea', 'askIdea', 'defineMission', 'discussIdeaQuestion', 'inputIdeaQuestion', 'inputIdeaDecision'];
+
 /** The fixed-name buttons on a mission's page posted once with its mission, by the button. */
 const PAGE_BUTTONS: readonly PageButton[] = ['discussQuestion', 'answerQuestion', 'discussTask', 'askMission'];
 
@@ -803,9 +811,9 @@ export function onSessionRead(listener: () => void): vscode.Disposable {
 
 /**
  * Calls `listener` after every change to a variant remembered once per project, for either
- * mission-starting control, made from the side-bar view's QuickPick, or for a finished mission's
- * window's Capture principles button, made from its dropdown, and after every edit in the Settings
- * window, which may change what any of them runs, until the returned disposable is disposed.
+ * mission-starting control or an idea's promotion, made from the side-bar view's QuickPick, or for a
+ * button of a finished mission's or an idea's window, made from its dropdown, and after every edit in
+ * the Settings window, which may change what any of them runs, until the returned disposable is disposed.
  */
 export function onStartingSelection(listener: () => void): vscode.Disposable {
   startingListeners.push(listener);
@@ -819,7 +827,7 @@ export function onStartingSelection(listener: () => void): vscode.Disposable {
   };
 }
 
-/** Tells every listener that what a mission-starting control or the Capture principles button runs may have changed. */
+/** Tells every listener that what a control whose variant is remembered once per project runs may have changed. */
 function startingChanged(): void {
   for (const listener of [...startingListeners]) {
     listener();
@@ -1629,8 +1637,8 @@ function closeDefiningRun(run: DefiningRun): void {
 }
 
 /**
- * The selections of the two mission-starting rows the project's `workspaceState`
- * remembers, by recipe name, every remembered variant its recipe in the merged list `read` no
+ * The selections of the controls whose variant the project's `workspaceState` remembers once for the
+ * project, the mission-starting rows' and the ideas' among them, by recipe name, every remembered variant its recipe in the merged list `read` no
  * longer carries dropped from it. A failed read drops nothing.
  */
 function projectSelections(context: vscode.ExtensionContext, read: RecipeRead): ProjectSelections {
@@ -2687,7 +2695,7 @@ export function postedRun(post: ButtonPost | undefined, variant: unknown): Poste
  * textarea, which refuses blanks; every other in VS Code's own input box, one line, which for an
  * optional placeholder accepts an empty value and for every other asks for one.
  */
-async function askValues(context: vscode.ExtensionContext, names: readonly string[]): Promise<Record<string, string> | undefined> {
+export async function askValues(context: vscode.ExtensionContext, names: readonly string[]): Promise<Record<string, string> | undefined> {
   const values: Record<string, string> = {};
   for (const name of names) {
     const panel = PANEL_VALUES[name];
@@ -2939,10 +2947,13 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
  * nothing.
  */
 export async function pickStartingVariant(context: vscode.ExtensionContext, button: MissionButton): Promise<void> {
-  if (MISSION_BUTTONS[button] === undefined) {
-    return;
+  if (MISSION_BUTTONS[button] !== undefined) {
+    await pickOffered(context, readStartingOffers(context)[button]);
   }
-  const offer = readStartingOffers(context)[button];
+}
+
+/** Offers the variants `offer` holds in a QuickPick and remembers the one picked, as `pickStartingVariant` says. */
+async function pickOffered(context: vscode.ExtensionContext, offer: StartingOffer): Promise<void> {
   if (offer.state !== 'offered') {
     void vscode.window.showErrorMessage(offer.cause);
     return;
@@ -2963,6 +2974,32 @@ export async function pickStartingVariant(context: vscode.ExtensionContext, butt
   const stored = readProjectSelections(context.workspaceState.get(PROJECT_SELECTIONS_KEY));
   await context.workspaceState.update(PROJECT_SELECTIONS_KEY, { ...stored, [offer.recipe]: picked.variant });
   startingChanged();
+}
+
+/**
+ * What the promotion's control on an idea's row in the side-bar view runs, its recipe read afresh,
+ * on the variant the project remembers for it, the one the promotion's button in every idea's window
+ * stands on too.
+ */
+export function promotionOffer(context: vscode.ExtensionContext): StartingOffer {
+  const read = readRecipeList(context);
+  return startingOffer(read, 'defineMission', projectSelections(context, read));
+}
+
+/** Offers the promotion's variants in a QuickPick, as `pickStartingVariant` offers a mission-starting control's. */
+export async function pickPromotionVariant(context: vscode.ExtensionContext): Promise<void> {
+  await pickOffered(context, promotionOffer(context));
+}
+
+/**
+ * What the buttons of an idea's window run, their recipes read afresh, as `fixedButton` gives them,
+ * each on the variant remembered for its recipe once per project, so every idea's window and row
+ * stands on one: the entries posted to the page, a button whose recipe cannot be read or run left
+ * out, and what each button's click and dropdown are checked against.
+ */
+export function ideaButtons(context: vscode.ExtensionContext): { entries: Partial<Record<IdeaAction, FixedButtonEntry>>; posts: Partial<Record<IdeaAction, ButtonPost>> } {
+  const read = readRecipeList(context);
+  return fixedButtons(read, IDEA_ACTIONS, new Map(Object.entries(projectSelections(context, read))));
 }
 
 /**
@@ -3086,7 +3123,8 @@ function nonce(): string {
  * a textarea as wide as the page, in the editor's font and the theme's input colours, its refusal
  * line beneath it in the error colour, keeping its space while empty, and Run and Cancel beneath.
  * An idea's window takes a mission page's introduction, pane headers, pager, and card, its path and
- * status on one muted line beneath the title; a question's samples stand apart by a line down each
+ * status on one muted line beneath the title, its status area and its Actions list; the line beside
+ * the promotion saying how many questions stand open takes the warning colour; a question's samples stand apart by a line down each
  * one's left edge, and the entries of the decisions list are bordered blocks, each its radio button
  * and identifier on one line with its text beneath, the selected one's left edge in the focus colour.
  */
@@ -3316,6 +3354,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .finished-summary .summary-text p, .finished-summary .summary-text ul { margin: 0.3em 0; }
   .idea-facts { margin: 0.3em 0 0; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
   .idea .handover { margin: 0.8em 0 0; }
+  .idea .status-area { margin-top: 0.8em; }
+  .idea .promotion-notice { display: block; color: var(--vscode-editorWarning-foreground); }
+  .decision-list .decision-actions { margin-top: 0.5em; }
   .idea .handover p { margin: 0.3em 0; overflow-wrap: anywhere; }
   .idea-question .idea-text p + p, .idea-question .idea-text p + ul, .idea-question .idea-text ul + p, .idea-question .sample p + p { margin-top: 0.5em; }
   .idea-question .idea-text ul { list-style: disc; padding-left: 1.6em; }

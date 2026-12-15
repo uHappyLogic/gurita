@@ -24,7 +24,7 @@ import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
 import { missionRunReports, registerInteractions, registerMissionKeeping, tellLayoutChanged } from './discordMissions';
 import { connected, isResting, storedBridgeState, storedToken } from './discordStore';
-import { ideaRunEndNotice, registerIdeaWindows } from './ideaWindow';
+import { ideaRunEndNotice, redrawIdeaWindows, registerIdeaWindows } from './ideaWindow';
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
@@ -92,11 +92,13 @@ export function activate(context: vscode.ExtensionContext): void {
     started: () => {
       postRunning();
       postPages(context);
+      redrawIdeaWindows(context);
       tree.redraw();
     },
     ended: () => {
       postRunning();
       postPages(context);
+      redrawIdeaWindows(context);
       tree.redraw();
       refreshMissions(context);
     },

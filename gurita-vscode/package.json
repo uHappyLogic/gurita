@@ -106,6 +106,18 @@
         "category": "Gurita"
       },
       {
+        "command": "gurita.promoteIdea",
+        "title": "Promote to Mission",
+        "category": "Gurita",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "gurita.pickPromotionVariant",
+        "title": "Choose Promotion Variant",
+        "category": "Gurita",
+        "icon": "$(versions)"
+      },
+      {
         "command": "gurita.openFinishedMission",
         "title": "Open Finished Mission",
         "category": "Gurita"
@@ -181,6 +193,26 @@
           "command": "gurita.copyMissionPath",
           "when": "view == gurita.missions && viewItem == gurita.missionRow",
           "group": "3_copy@1"
+        },
+        {
+          "command": "gurita.promoteIdea",
+          "when": "view == gurita.missions && viewItem == gurita.ideaRow",
+          "group": "inline@1"
+        },
+        {
+          "command": "gurita.pickPromotionVariant",
+          "when": "view == gurita.missions && viewItem == gurita.ideaRow",
+          "group": "inline@2"
+        },
+        {
+          "command": "gurita.promoteIdea",
+          "when": "view == gurita.missions && viewItem == gurita.ideaRow",
+          "group": "1_promote@1"
+        },
+        {
+          "command": "gurita.pickPromotionVariant",
+          "when": "view == gurita.missions && viewItem == gurita.ideaRow",
+          "group": "1_promote@2"
         }
       ],
       "commandPalette": [
@@ -206,6 +238,14 @@
         },
         {
           "command": "gurita.openIdea",
+          "when": "false"
+        },
+        {
+          "command": "gurita.promoteIdea",
+          "when": "false"
+        },
+        {
+          "command": "gurita.pickPromotionVariant",
           "when": "false"
         },
         {
