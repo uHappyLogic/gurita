@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Create A Missing Scope In The Definition Tool
-
-Change `core/tools/define_mission.py` so that a scope directory that does not exist yet is created, with any missing parents, as part of defining the mission, the mission's three files being its first content, instead of being refused; `--at` stays required and the empty, absolute, and climbing refusals stay. The promotion is to take the directory the work will live in as the scope whether or not it exists, falling back to no ancestor. Verified by the tool's tests defining a mission in a missing nested scope under both pytest runs, with its `--help`, its docstring, and its rule in `core/tools/README.md` saying the same and the host trees rebuilt.
-
----
-
 ## Let The Promotion Work Out The Scope
 
 Rewrite `/promote-mission-idea-to-delivery` to the one form `/promote-mission-idea-to-delivery --idea <path>`: on every run it works the mission's scope out itself, reading the whole idea, the context file with what that file directs it to read, and the project's layout, and applying the placement rule that stands today in the closing step of `/discuss-new-mission-idea` (the one directory holding the core of the work, as deep as the core allows, the root only when the core is the project itself, whether or not that directory exists yet), then fills the definition tool's `--at` with it. Whatever follows the idea's path, an `--at <scope>` included, is not read and not remarked on, and the step that read the scope goes with its fixed line `Mission not defined — no --at scope was given.` and nothing in its place. Every statement of the old form follows in the same change (the fixed-lines file, the skill's rule in `core/skills/README.md`, the user pages, the snippets, the contributor texts, the `--at ideas` rule of `ideas/README.md`, and the extension's shipped recipe, usage reference, and scope prompt), verified by no promotion line carrying `--at` outside the tool call, the drift gate, both pytest runs, and `npm test`.

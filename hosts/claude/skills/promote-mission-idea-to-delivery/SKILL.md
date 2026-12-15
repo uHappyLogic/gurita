@@ -35,7 +35,7 @@ Read and follow `${CLAUDE_PLUGIN_ROOT}/shared/resolve-idea.md` on the invocation
 
 ### 2. Read the scope
 
-In the text step 1 left, the flag is present only when the first whitespace-separated token is exactly `--at`. Its value, `<scope>`, is the token right after it. Take `<scope>` verbatim: normalizing it, and refusing a scope that is absolute, climbs out of the workspace root, holds whitespace or a shell-syntax character, or is not an existing directory, is the tool's. Whatever follows the scope is not read. When the first token is anything else, or `--at` has no token after it, **stop without changing anything** and report the fixed line `Mission not defined — no --at scope was given.` first, then below it the form the input must take, `--idea <path> --at <scope>`, written with no skill name or invocation before it.
+In the text step 1 left, the flag is present only when the first whitespace-separated token is exactly `--at`. Its value, `<scope>`, is the token right after it. Take `<scope>` verbatim: normalizing it, and refusing a scope that is absolute, climbs out of the workspace root, holds whitespace or a shell-syntax character, or runs into something that is not a directory, is the tool's, as is creating a scope that does not exist yet. Whatever follows the scope is not read. When the first token is anything else, or `--at` has no token after it, **stop without changing anything** and report the fixed line `Mission not defined — no --at scope was given.` first, then below it the form the input must take, `--idea <path> --at <scope>`, written with no skill name or invocation before it.
 
 ### 3. Read the idea
 

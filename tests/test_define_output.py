@@ -202,7 +202,7 @@ FAILURES = {
     "empty scope": dict(layout={}, scope="", title="First", stdin=GOAL),
     "absolute scope": dict(layout={}, scope="/", title="First", stdin=GOAL),
     "climbing scope": dict(layout={}, scope="..", title="First", stdin=GOAL),
-    "missing scope": dict(layout={}, scope="missing", title="First", stdin=GOAL),
+    "scope under a file": dict(layout={"files": ("a-file",)}, scope="a-file/sub", title="First", stdin=GOAL),
     "file scope": dict(layout={"files": ("a-file",)}, scope="a-file", title="First", stdin=GOAL),
     "empty title": dict(layout={}, scope=".", title=" \n ", stdin=GOAL),
     "slugless title": dict(layout={}, scope=".", title="?!", stdin=GOAL),

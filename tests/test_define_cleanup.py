@@ -1,7 +1,8 @@
-"""define_mission.py failure cleanup: a failure after the call created the mission directory
+"""define_mission.py failure cleanup: a failure after the call created its first directory
 removes exactly what the call created, in reverse creation order, with unlink and a
-non-recursive rmdir of the mission directory, never the scope, and a removal that fails stops
-the cleanup and is named in the one Error line."""
+non-recursive rmdir of the mission directory and of each scope directory the call created,
+never one that stood before, and a removal that fails stops the cleanup and is named in the
+one Error line."""
 
 import errno
 import io
@@ -23,12 +24,11 @@ def no_space(path):
 @pytest.fixture
 def define_in_process(workspace, monkeypatch, capsys):
     """Run main() in a fresh workspace with the goal on stdin: returns (status, out, err, root).
-    A scope other than the root is created first, empty."""
+    A scope other than the root is created first, empty, or only its part named as `standing`."""
 
-    def run(title="First", scope="."):
+    def run(title="First", scope=".", standing=None):
         root = workspace()
-        if scope != ".":
-            (root / scope).mkdir(parents=True)
+        (root / (scope if standing is None else standing)).mkdir(parents=True, exist_ok=True)
         monkeypatch.chdir(root)
         monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(GOAL)))
         status = define_mission.main(["--at", scope, "--title", title])
@@ -118,6 +118,53 @@ def test_a_package_mission_is_removed_and_the_scope_kept(define_in_process, fail
     assert removals == [("rmdir", "pkg/mission_first")]
     assert [path.name for path in root.iterdir()] == ["pkg"]
     assert list((root / "pkg").iterdir()) == []
+
+
+def test_a_created_scope_is_removed_up_to_the_directory_that_stood_before(define_in_process, fail_on, removals):
+    fail_on("requirements.md")
+    status, out, err, root = define_in_process(scope="pkg/new/core", standing="pkg")
+    assert (status, out) == (1, "")
+    assert err == "Error: No space left on device: pkg/new/core/mission_first/requirements.md\n"
+    assert removals == [
+        ("unlink", "pkg/new/core/mission_first/open_questions.xml"),
+        ("rmdir", "pkg/new/core/mission_first"),
+        ("rmdir", "pkg/new/core"),
+        ("rmdir", "pkg/new"),
+    ]
+    assert [path.name for path in root.iterdir()] == ["pkg"]
+    assert list((root / "pkg").iterdir()) == []
+
+
+def test_a_scope_that_fails_part_way_is_removed(define_in_process, monkeypatch):
+    real_mkdir = os.mkdir
+
+    def mkdir(path, *args, **kwargs):
+        if os.fspath(path) == "new/core":
+            raise no_space(path)
+        return real_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    status, out, err, root = define_in_process(scope="new/core", standing=".")
+    assert (status, out) == (1, "")
+    assert err == "Error: No space left on device: new/core\n"
+    assert list(root.iterdir()) == []
+
+
+def test_a_scope_directory_raced_in_by_another_run_is_used_and_never_removed(define_in_process, fail_on, monkeypatch):
+    real_mkdir = os.mkdir
+
+    def mkdir(path, *args, **kwargs):
+        if os.fspath(path) == "new":
+            real_mkdir(path)
+        return real_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    fail_on("open_questions.xml")
+    status, out, err, root = define_in_process(scope="new/core", standing=".")
+    assert (status, out) == (1, "")
+    assert err == "Error: No space left on device: new/core/mission_first/open_questions.xml\n"
+    assert [path.name for path in root.iterdir()] == ["new"]
+    assert list((root / "new").iterdir()) == []
 
 
 def test_an_entry_already_in_the_scope_is_never_removed(define_in_process, fail_on, removals):

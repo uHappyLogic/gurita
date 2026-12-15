@@ -1,7 +1,7 @@
 """define_mission.py placement: the required --at scope, normalized lexically and printed in its
 canonical repo-relative form, the root spelled "." or "./"; an empty, absolute, or climbing scope
-and one missing from the working tree or not a directory refused on one Error line naming it as
-given; a scope holding whitespace or a shell-syntax character (~, #, and = only opening it) refused
+and one that is, or runs through, something other than a directory refused on one Error line naming
+it as given; a missing scope created with its missing parents; a scope holding whitespace or a shell-syntax character (~, #, and = only opening it) refused
 the same way before anything is created, every other character accepted; the mission directory created directly in the scope, with no container and nothing else;
 and no number, the directory named mission_ and its slug alone."""
 
@@ -205,16 +205,37 @@ def test_every_other_scope_character_is_accepted(run_define, workspace, scope):
     assert (root / path / "requirements.md").is_file()
 
 
-@pytest.mark.parametrize("scope", ["missing", "missing/", "./pkg/missing", "pkg//missing/./"])
-def test_a_scope_missing_from_the_working_tree_is_refused_naming_it_as_given(run_define, workspace, scope):
+@pytest.mark.parametrize("scope", ["../new/core", "/new/core", "new core/sub", "new/$core"])
+def test_a_refused_scope_that_is_missing_is_not_created(run_define, workspace, scope):
+    root = workspace()
+    result = run_define("--at", scope, "--title", "First", stdin=GOAL, cwd=root)
+    assert (result.returncode, result.stdout) == (1, b"")
+    assert tree(root.parent) == ["workspace/"]
+
+
+@pytest.mark.parametrize("scope", ["pkg/module.py/sub", "./pkg/module.py/sub/deep/"])
+def test_a_scope_running_through_a_file_is_refused_naming_both(run_define, workspace, scope):
     root = workspace()
     (root / "pkg").mkdir()
+    (root / "pkg" / "module.py").write_bytes(b"code")
     result = run_define("--at", scope, "--title", "First", stdin=GOAL, cwd=root)
     assert (result.returncode, result.stdout) == (1, b"")
     assert result.stderr == (
-        f"Error: the scope {scope} given as --at does not exist in the working tree; nothing was written\n".encode("utf-8")
+        f"Error: the scope {scope} given as --at runs through pkg/module.py, which is not a directory; "
+        "nothing was written\n"
+    ).encode("utf-8")
+    assert tree(root) == ["pkg/", "pkg/module.py"]
+
+
+def test_a_scope_running_through_a_dangling_symlink_is_refused(run_define, workspace, tmp_path):
+    root = workspace()
+    (root / "gone").symlink_to(tmp_path / "missing")
+    result = run_define("--at", "gone/sub", "--title", "First", stdin=GOAL, cwd=root)
+    assert (result.returncode, result.stdout) == (1, b"")
+    assert result.stderr == (
+        b"Error: the scope gone/sub given as --at runs through gone, which is not a directory; nothing was written\n"
     )
-    assert tree(root) == ["pkg/"]
+    assert not (tmp_path / "missing").exists()
 
 
 def test_a_scope_naming_a_file_is_refused_naming_it_as_given(run_define, workspace):
@@ -246,11 +267,45 @@ def test_a_scope_that_is_a_symlink_to_a_directory_is_accepted(run_define, worksp
     assert (target / "mission_linked-core" / "requirements.md").is_file()
 
 
-def test_the_scope_is_never_created(run_define, workspace):
+# --- a missing scope ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scope", ["packages/new/core", "./packages//new/core/", "packages/other/../new/core"])
+def test_a_missing_nested_scope_is_created_with_the_mission_as_its_first_content(run_define, workspace, scope):
     root = workspace()
-    result = run_define("--at", "packages/new-core", "--title", "First", stdin=GOAL, cwd=root)
-    assert result.returncode == 1
-    assert list(root.iterdir()) == []
+    subject, path = printed(run_define("--at", scope, "--title", "First", stdin=GOAL, cwd=root))
+    assert (subject, path) == (
+        "Mission-definition: packages/new/core/mission_first/",
+        "packages/new/core/mission_first/",
+    )
+    assert tree(root) == [
+        "packages/",
+        "packages/new/",
+        "packages/new/core/",
+        "packages/new/core/mission_first/",
+        "packages/new/core/mission_first/TASKS_TODO.md",
+        "packages/new/core/mission_first/open_questions.xml",
+        "packages/new/core/mission_first/requirements.md",
+    ]
+
+
+def test_a_scope_missing_under_an_existing_directory_is_created_beside_what_stands_there(run_define, workspace):
+    root = workspace()
+    (root / "pkg").mkdir()
+    (root / "pkg" / "module.py").write_bytes(b"code")
+    _, path = printed(run_define("--at", "pkg/new", "--title", "First", stdin=GOAL, cwd=root))
+    assert path == "pkg/new/mission_first/"
+    assert (root / path / "requirements.md").is_file()
+    assert sorted(entry.name for entry in (root / "pkg").iterdir()) == ["module.py", "new"]
+    assert (root / "pkg" / "module.py").read_bytes() == b"code"
+
+
+def test_a_refused_goal_or_title_creates_no_missing_scope(run_define, workspace):
+    root = workspace()
+    for title, goal in (("First", b" \n"), ("!!!", GOAL)):
+        result = run_define("--at", "new/core", "--title", title, stdin=goal, cwd=root)
+        assert (result.returncode, result.stdout) == (1, b"")
+    assert tree(root) == []
 
 
 # --- no container -----------------------------------------------------------------------

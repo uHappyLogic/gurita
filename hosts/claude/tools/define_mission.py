@@ -16,11 +16,13 @@ character a shell reads as syntax in an unquoted word, since every later command
 the mission path unquoted as one word: any of " ' ` $ \\ ( ) [ ] { } * ? ; & | < > !
 anywhere, or ~, #, or = as its first character; every other character is accepted. The
 check is made here, at definition, alone: a mission already standing under such a scope is
-read by no check of this tool. The normalized scope must then be an existing directory of
-the working tree, tested on the filesystem (the tool touches no git); a scope missing there,
-or naming something that is not a directory, is refused. Every scope refusal names the scope
-as given, and nothing is written. The tool never creates the scope, nor any directory but the
-mission's own.
+read by no check of this tool. The normalized scope is then looked up in the working tree, on
+the filesystem (the tool touches no git): a scope that names something other than a directory,
+or whose path runs through something other than a directory, is refused, while a scope that
+does not exist yet is created, with any missing parents, as part of defining the mission, the
+mission directory being its first content. Every scope refusal names the scope as given, and
+nothing is written. The tool creates no directory but the mission's own and the missing ones
+on the way to it.
 
 The title comes as --title and is folded to one line (whitespace runs and newlines
 collapsed to one space, ends trimmed); it is refused only when empty after that fold, and
@@ -58,11 +60,11 @@ Output and error contract:
   - every failure is exactly one line "Error: <reason>" on stderr with exit status 1 and
     empty stdout; a malformed invocation (no --at or no --title included) gets argparse's
     own usage message and exit status 2; no traceback ever reaches the caller
-  - a failure after the call created the mission directory removes what the call created, in
+  - a failure after the call created its first directory removes what the call created, in
     reverse creation order, with a plain unlink for each file and a non-recursive rmdir for
-    the mission directory, so nothing the call did not create is ever removed; a removal that
-    fails stops the cleanup, and the one Error line then gives the original reason followed
-    by the paths left in place
+    the mission directory and then for each scope directory the call created, so nothing the
+    call did not create is ever removed; a removal that fails stops the cleanup, and the one
+    Error line then gives the original reason followed by the paths left in place
 
 Standard library only; runs on Python 3.9 and later.
 """
@@ -190,13 +192,25 @@ def check_scope_characters(scope, value):
         )
 
 
+def scope_levels(scope):
+    """The paths of a normalized scope's directories from the topmost down to the scope itself."""
+    parts = scope.split("/")
+    return ["/".join(parts[:count]) for count in range(1, len(parts) + 1)]
+
+
 def check_scope(scope, value):
-    """Refuse a normalized scope that is not an existing directory of the working tree,
-    naming the scope as given."""
-    if not os.path.isdir(scope):
-        if os.path.lexists(scope):
+    """Refuse a normalized scope that is, or whose path runs through, something other than a
+    directory, naming the scope as given; a scope not existing yet passes, to be created."""
+    for path in scope_levels(scope):
+        if os.path.isdir(path):
+            continue
+        if not os.path.lexists(path):
+            return
+        if path == scope:
             raise ToolError(f"the scope {value} given as --at is not a directory; nothing was written")
-        raise ToolError(f"the scope {value} given as --at does not exist in the working tree; nothing was written")
+        raise ToolError(
+            f"the scope {value} given as --at runs through {path}, which is not a directory; nothing was written"
+        )
 
 
 # --- naming ---------------------------------------------------------------------------
@@ -272,6 +286,21 @@ def mission_files(title, goal):
     ]
 
 
+def create_scope(scope, created):
+    """Create the directories of the scope that are missing, topmost first, adding each one to
+    `created` as it is made; one that stands already is left as it is and not added."""
+    for path in scope_levels(scope):
+        if os.path.isdir(path):
+            continue
+        try:
+            os.mkdir(path)
+        except FileExistsError:
+            if not os.path.isdir(path):
+                raise
+        else:
+            created.append(path)
+
+
 def create_directory(directory):
     """Create the mission directory exclusively; anything already at its path is a ToolError."""
     try:
@@ -299,13 +328,15 @@ def remove_created(created):
     return []
 
 
-def create_mission(directory, files):
-    """Create the mission directory exclusively and write the files into it; on any failure
-    after the directory was created remove what was created and raise one ToolError carrying
-    the reason."""
-    create_directory(directory)
-    created = [directory]
+def create_mission(scope, directory, files):
+    """Create the scope's missing directories, then the mission directory exclusively, and
+    write the files into it; on any failure remove what was created and raise one ToolError
+    carrying the reason."""
+    created = []
     try:
+        create_scope(scope, created)
+        create_directory(directory)
+        created.append(directory)
         for name, text in files:
             path = os.path.join(directory, name)
             write_new_file(path, text)
@@ -331,7 +362,7 @@ def define(args):
     goal = read_goal()
     check_scope(scope, args.at)
     directory = mission_path(scope, slug)
-    create_mission(directory, mission_files(title, goal))
+    create_mission(scope, directory, mission_files(title, goal))
     path = path_label(directory)
     sys.stdout.write(f"{SUBJECT_MARKER}: {path}\n{path}\n")
     return 0
@@ -350,9 +381,10 @@ def build_parser():
         required=True,
         metavar="SCOPE",
         help=(
-            "the existing directory holding the core of the mission's work, relative to the workspace root, "
-            "\".\" for the root; normalized lexically, and refused when absolute, climbing out with \"..\", "
-            "or holding whitespace or a shell-syntax character"
+            "the directory holding the core of the mission's work, relative to the workspace root, "
+            "\".\" for the root, created with any missing parents when it does not exist yet; normalized "
+            "lexically, and refused when empty, absolute, climbing out with \"..\", holding whitespace or a "
+            "shell-syntax character, or running into something that is not a directory"
         ),
     )
     parser.add_argument(
