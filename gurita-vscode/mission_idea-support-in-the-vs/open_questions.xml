@@ -1235,6 +1235,36 @@
   </open-question>
   <open-question id="Idea waits in inbox">
     <question>The `needs-you` channel of the VS Code extension&apos;s Discord bridge holds one mentioning message per open wait of a mission, recommendations standing to be approved, a stopped run, or a task handed to a person, and it is the one place the bridge notifies anybody. Does an idea ever open a wait there, such as open questions standing for its author, or does the bridge notify nobody about an idea?</question>
+    <alternative id="No idea waits">
+      An idea never opens a wait in `needs-you`. The bridge mentions nobody about an idea, whether open questions stand in it or a run started for it stopped, and the channel stays the missions&apos; alone.
+      <advantage>The inbox keeps its present meaning, something stopped or ready that one act settles, and stays empty when nothing is urgent. An idea has no deadline and blocks no work, and a mission&apos;s own open questions open no wait either until they carry picks to be approved.</advantage>
+      <drawback>Someone away from the machine is never told that a review pass raised questions only they can answer, or that an idea&apos;s run stopped. They learn of it only by looking, and what an idea&apos;s Discord post shows of either rests on what that post&apos;s content and tags are to hold.</drawback>
+    </alternative>
+    <alternative id="Stopped run only">
+      An idea opens a wait in one case: a run started for it stopped and its terminal is still open. The message is the one a mission&apos;s stopped run gets, with the mention, what stopped and where, and the line it ended on, and it is removed once the terminal is closed or another run of the idea starts. Open questions standing in the idea open no wait.
+      <advantage>It notifies only of an unexpected event that a person away from the machine cannot foresee, by the same rule for ideas as for missions, and it clears itself by the same act, so the inbox does not fill with long-standing entries.</advantage>
+      <drawback>It depends on an idea&apos;s run being held under the idea&apos;s path with an end and progress report, since today a run belonging to no live mission gets neither. Idea runs are also short, few, and often interactive, so the wait would rarely open, while the thing an idea really needs from its author, an input, goes unannounced.</drawback>
+    </alternative>
+    <alternative id="Questions, one mention">
+      An idea that is not handed over opens one wait for as long as any open question stands in it. The message names the idea and how many questions stand, mentions the listed users when the first question appears, is edited silently as the count changes, and is removed once none stands or the idea is handed over. A stopped run of an idea opens no wait.
+      <advantage>Every open question of an idea asks for an input only its author holds, so this is a wait on a person in the plainest sense. It is announced once per idea, and it can be read from `idea.md` alone, with nothing needed from how idea runs are tracked.</advantage>
+      <drawback>Questions on an idea nobody is working on can stand for weeks, so the channel would seldom be empty and an urgent mission wait would sit among old entries. Questions that a later review pass adds while others still stand are not announced, and a stopped idea run is not either.</drawback>
+    </alternative>
+    <alternative id="Questions, mention on new">
+      An idea that is not handed over opens a wait while open questions stand in it, and each time a question is newly raised the message is replaced by a new one that mentions the listed users again. A count that only falls is edited in silently, and the message is removed once no question stands or the idea is handed over. A stopped run of an idea opens no wait.
+      <advantage>Reviewing an idea is repeated after each input, since one input can open another question, and this tells the author of every round that needs them rather than of the first alone.</advantage>
+      <drawback>It notifies most often when the author is least in need of it, as they are usually at the machine answering one question after another. The bridge must also remember which Short Titles it announced, so a question merely renamed would mention anew, and old questions still keep the channel from being empty.</drawback>
+    </alternative>
+    <alternative id="Questions once, stopped run">
+      An idea opens a wait in both cases, one at a time: a stopped run whose terminal is still open comes first, and otherwise the open questions standing in an idea not handed over. The questions mention the listed users once, when the first appears, and their count is edited silently after that; each stopped run mentions anew.
+      <advantage>The inbox holds everything that needs a person, ideas and missions alike, so one channel answers what is waiting, with no more than one mention for an idea&apos;s standing questions.</advantage>
+      <drawback>It carries the long-standing question entries that bury urgent waits, and it also depends on an idea&apos;s run being held under the idea&apos;s path. The bridge must keep the two apart as well: a mission&apos;s wait is removed while a run goes and posted again after it, which, copied as it is, would mention the author after every idea run that leaves a question standing.</drawback>
+    </alternative>
+    <alternative id="Questions on new, stopped run">
+      An idea opens a wait in both cases, one at a time: a stopped run whose terminal is still open comes first, and otherwise the open questions standing in an idea not handed over. The listed users are mentioned anew each time a question is newly raised and for each stopped run; a falling count is edited in silently.
+      <advantage>Nothing about an idea that turns to a person goes unannounced: every review round that raises a question and every run that fails reaches the phone, so an idea can be shaped in short visits to the machine.</advantage>
+      <drawback>It is the noisiest choice and the largest build, needing idea runs held under the idea&apos;s path and a memory of the questions announced. Frequent idea mentions, for work that blocks nothing, weaken the one channel whose mention is meant to be acted on.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Layout number for ideas">
     <question>By the rule in `CLAUDE.md` a changed Discord layout raises the VS Code extension&apos;s `LAYOUT_NUMBER`, now 2, which rests every connected project until its **Rebuild** removes every channel in the category, with all posts and what people wrote in them, and makes the new layout, while a setup creates any standing channel it finds missing. Does adding `development-ideas` count as a changed layout that raises the number, or is it made beside the three standing channels at the next setup or keeping, the number unchanged?</question>
