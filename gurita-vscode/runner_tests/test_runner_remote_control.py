@@ -55,7 +55,7 @@ CLAUDE_LINE = (
     'claude "/gurita:discuss-open-question --mission $GURITA_PATH" --dangerously-skip-permissions'
     ' --model "fable" --effort xhigh; # interactive'
 )
-AGY_LINE = 'agy -i "/gurita:discuss-mission-goal $GURITA_GOAL" --model "gemini"; # interactive'
+AGY_LINE = 'agy -i "/gurita:discuss-new-mission-idea $GURITA_IDEA_DESCRIPTION" --model "gemini"; # interactive'
 CODEX_LINE = "codex '$gurita:ask-in-mission-context --mission $GURITA_PATH' -m gpt-5; # interactive"
 HEADLESS_LINE = 'claude -p "/gurita:derive-tasks --mission $GURITA_PATH" --dangerously-skip-permissions'
 SHELL_LINE = "claude --version"
@@ -156,7 +156,7 @@ def test_the_name_and_the_id_file_reach_the_cli_as_handed_whatever_they_hold(run
 
 @pytest.mark.parametrize(
     "line",
-    [AGY_LINE, CODEX_LINE, HEADLESS_LINE, SHELL_LINE, 'claude-desktop "/gurita:discuss-mission-goal x"; # interactive'],
+    [AGY_LINE, CODEX_LINE, HEADLESS_LINE, SHELL_LINE, 'claude-desktop "/gurita:discuss-new-mission-idea x"; # interactive'],
 )
 def test_every_other_line_stands_as_written_with_the_input(runner, tmp_path, remote, line):
     assert runner.with_remote_control(line, remote) == line

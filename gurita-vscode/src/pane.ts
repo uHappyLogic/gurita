@@ -162,7 +162,7 @@
 // alternative on that card the answer-with-alternative button,
 // and on a mission's page, among its mission-wide actions in the Actions list, the new-task
 // and ask-in-mission-context buttons. The
-// Short Title and the Alternative Id come from the card clicked, the answer text, the goal, and
+// Short Title and the Alternative Id come from the card clicked, the answer text, the idea, and
 // the issue description each from the input panel (`inputPanel.ts`), an editor tab holding one
 // textarea with Run and Cancel, every other typed value from VS Code's own input box, one line per
 // value, and each value reaches its line only as its `GURITA_*` session variable. Every one of these
@@ -2856,9 +2856,9 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
 }
 
 /**
- * Runs the side-bar view's mission-starting row `button` on the variant it last drew: the goal,
- * typed into the input panel, and for Define mission then the scope, typed into an input box, and
- * for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
+ * Runs the side-bar view's mission-starting row `button` on the variant it last drew: for New mission
+ * the idea, typed into the input panel, for Define mission the path of an idea and then the scope,
+ * each typed into an input box, and for the bootstrap offer row nothing typed, the run belonging to no mission. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed or a box dismissed with
  * Escape starts nothing. A New mission or Define mission run started in a terminal while a
  * successful live read stands notes the missions that read lists, and every full re-read the session

@@ -346,9 +346,9 @@ function project(): string {
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-settings-home-'));
 process.env.HOME = home;
 fs.mkdirSync(path.join(home, '.gurita'));
-/** The line of the own variant `quick` that `define-mission-goal` gains from the own recipe file. */
-const QUICK_LINE = 'agy -p "/gurita:define-mission-goal --at <scope> <goal>" --model "gemini-4-argon" --effort low;';
-fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), '### define-mission-goal\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n');
+/** The line of the own variant `quick` that `promote-mission-idea-to-delivery` gains from the own recipe file. */
+const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "gemini-4-argon" --effort low;';
+fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), '### promote-mission-idea-to-delivery\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n');
 
 /** A stand-in for the packaged check script, printing every harness found at the packaged version and logging each run. */
 const checkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-settings-check-'));
@@ -545,10 +545,10 @@ test("an edit made in the Settings window reaches the open mission windows' page
   const window = openWindow();
   let from = window.posted.length;
   let paneFrom = pane.posted.length;
-  sendSettings({ type: 'pickDefault', recipe: 'define-mission-goal', variant: { name: 'quick', origin: 'own' } });
+  sendSettings({ type: 'pickDefault', recipe: 'promote-mission-idea-to-delivery', variant: { name: 'quick', origin: 'own' } });
   await until(() => postedOf(window, 'variants', from).length > 0 && postedOf(pane, 'page', paneFrom).length > 0, "the edit is posted to the Settings window and the mission's window");
   const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; isDefault: boolean }[] }[] }).recipes.find(
-    (each) => each.name === 'define-mission-goal',
+    (each) => each.name === 'promote-mission-idea-to-delivery',
   );
   assert.deepStrictEqual(listed?.variants.filter((each) => each.isDefault).map((each) => each.name), ['quick'], 'the window lists the default picked');
   assert.ok(redraws > 0, 'the tree is redrawn');

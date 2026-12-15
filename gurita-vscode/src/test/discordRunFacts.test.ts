@@ -207,19 +207,19 @@ test("Derive and complete tasks keeps its one name through its chain's lines, it
 
 test("a chain's interactive line has its way in held while its session is open, the direct link added once known, and taken away when the chain passes on", async () => {
   const { runs, changed } = holder();
-  const chain = run({ recipe: 'Discuss mission goal' });
+  const chain = run({ recipe: 'Discuss new mission idea' });
   await runs.started(chain);
-  runs.progressed(chain, { line: 1, total: 2, skill: 'discuss-mission-goal' });
-  const session: ReportedSession = { name: 'Alpha · Discuss mission goal' };
+  runs.progressed(chain, { line: 1, total: 2, skill: 'discuss-new-mission-idea' });
+  const session: ReportedSession = { name: 'Alpha · Discuss new mission idea' };
   runs.sessionOpened(chain, session);
   const facts = runs.facts(MISSION);
-  assert.strictEqual(facts.running, 'Discuss mission goal · line 1 of 2 (discuss-mission-goal)');
-  assert.deepStrictEqual(facts.sessions, [{ session, text: `The session **Alpha · Discuss mission goal** is open for Remote Control: ${LIST}.` }]);
+  assert.strictEqual(facts.running, 'Discuss new mission idea · line 1 of 2 (discuss-new-mission-idea)');
+  assert.deepStrictEqual(facts.sessions, [{ session, text: `The session **Alpha · Discuss new mission idea** is open for Remote Control: ${LIST}.` }]);
   assert.strictEqual(facts.handed, undefined, 'no interactive line of a chain hands anything over');
   runs.sessionLinked(chain, session, 'session_02');
   assert.deepStrictEqual(
     runs.facts(MISSION).sessions.map((each) => each.text),
-    [`The session **Alpha · Discuss mission goal** is open for Remote Control: open it at <https://claude.ai/code/session_02>, or ${LIST}.`],
+    [`The session **Alpha · Discuss new mission idea** is open for Remote Control: open it at <https://claude.ai/code/session_02>, or ${LIST}.`],
   );
   changed.length = 0;
   runs.sessionLeft(chain, session);
@@ -227,10 +227,10 @@ test("a chain's interactive line has its way in held while its session is open, 
   runs.sessionLinked(chain, session, 'session_03');
   assert.deepStrictEqual(runs.facts(MISSION).sessions, [], 'a link told once the session was left opens nothing');
 
-  const closing: ReportedSession = { name: 'Alpha · Discuss mission goal' };
+  const closing: ReportedSession = { name: 'Alpha · Discuss new mission idea' };
   runs.sessionOpened(chain, closing);
   runs.ended(chain, ending());
-  assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Discuss mission goal finished', sessions: [] }, 'an ended run holds no session');
+  assert.deepStrictEqual(runs.facts(MISSION), { last: 'Last run: Discuss new mission idea finished', sessions: [] }, 'an ended run holds no session');
 });
 
 test('the last-run line says where each kind of run stopped', () => {

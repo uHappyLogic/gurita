@@ -32,7 +32,7 @@ const LINES = [
   'codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5-mini --effort max;',
   "codex exec '$gurita:derive-tasks --mission <path>' --config model_reasoning_effort=medium;",
   'claude -p "/gurita:finish-mission --mission <path>" --model "fable" --effort medium;',
-  'claude -p "/gurita:discuss-mission-goal" --model sonnet;',
+  'claude -p "/gurita:discuss-new-mission-idea" --model sonnet;',
   'claude -p "/gurita:ask-in-mission-context" --effort max;',
   'mytool --model hidden --effort low',
 ];
@@ -80,7 +80,7 @@ test('the shipped values come first and the derived ones after, in order of firs
     'claude -p "/gurita:derive-tasks --mission <path>" --model haiku --effort low;',
     'claude -p "/gurita:derive-tasks --mission <path>" --model "sonnet" --effort high;',
     'claude -p "/gurita:finish-mission --mission <path>" --model claude-sonnet-5 --effort max;',
-    'claude "/gurita:discuss-mission-goal" --model haiku --effort low; # interactive',
+    'claude "/gurita:discuss-new-mission-idea" --model haiku --effort low; # interactive',
     'agy -p "/gurita:derive-tasks --mission <path>" --model "gemini-4-argon" --effort medium;',
     'agy -p "/gurita:finish-mission --mission <path>" --model "claude-opus-5-5" --effort high;',
     "codex exec '$gurita:derive-tasks --mission <path>' -m gpt-5.5 -c model_reasoning_effort=xhigh;",

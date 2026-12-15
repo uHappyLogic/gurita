@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Extension Starting Rows Run The Idea Skills
-
-Point the side bar's two starting rows at the new skills, changing the extension only as far as the names force: **New mission** runs the `discuss-new-mission-idea` recipe and **Define mission** the `promote-mission-idea-to-delivery` recipe, which asks for the path of an idea the user types or pastes in place of a goal's text, each line reading as its skill's Usage fence does. The two `BUTTON_RECIPES` entries, their `shipped_recipes.md` blocks and placeholders, the rows' account in `USAGE.md`, and the fixtures under `src/test/` and `runner_tests/` follow, and the extension lists no idea and gains no row or recipe for the other idea skills. Verified by `npm test` and `npm run package` under Node 22 and both pytest runs passing.
-
----
-
 ## Extension Mission Button Runs The Renamed Catch-All
 
 Point the mission page's button at `/discuss-in-mission-context`, changing the extension only as far as the name forces: its `BUTTON_RECIPES` entry, its `shipped_recipes.md` block, the button's account in `USAGE.md`, and the fixtures under `src/test/` and `runner_tests/` follow, the line reading as the skill's Usage fence does. Verified by `npm test` and `npm run package` under Node 22 and both pytest runs passing.

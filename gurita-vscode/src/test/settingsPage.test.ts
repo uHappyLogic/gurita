@@ -1663,10 +1663,10 @@ const VARIANTS = {
         hidden: [{ name: 'Claude Code', origin: 'shipped' }],
       },
       {
-        name: 'discuss-mission-goal',
+        name: 'discuss-new-mission-idea',
         group: 'shipped',
         fixed: true,
-        variants: [{ name: 'default', origin: 'shipped', lines: ['claude "/gurita:discuss-mission-goal <goal>"; # interactive'], isDefault: true }],
+        variants: [{ name: 'default', origin: 'shipped', lines: ['claude "/gurita:discuss-new-mission-idea <idea description>"; # interactive'], isDefault: true }],
         hidden: [],
       },
       { name: 'Mine everywhere', group: 'own', fixed: false, variants: [{ name: 'default', origin: 'own', lines: ['echo <path>'], isDefault: true }], hidden: [] },
@@ -1700,7 +1700,7 @@ test('the window lists every recipe the extension posts, in alphabetical order, 
   page.send(VARIANTS);
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
-    ['discuss-mission-goal', [[['default', 'shipped', 'Default'], edits]]],
+    ['discuss-new-mission-idea', [[['default', 'shipped', 'Default'], edits]]],
     ['Mine everywhere', [[['default', 'yours', 'Default'], edits]]],
     [
       'Review requirements',
@@ -3092,7 +3092,7 @@ function recipeStates(page: Page): Record<string, boolean> {
 }
 
 const ALL_SECTIONS_OPEN = Object.fromEntries(SECTIONS.map(([name]) => [name, true]));
-const ALL_RECIPES_CLOSED = { 'discuss-mission-goal': false, 'Mine everywhere': false, 'Review requirements': false };
+const ALL_RECIPES_CLOSED = { 'discuss-new-mission-idea': false, 'Mine everywhere': false, 'Review requirements': false };
 
 test('a sticky row of anchors beneath the heading leads to each of the seven sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
   const page = loadSettings();
@@ -3216,7 +3216,7 @@ test('on every load the page reads the saved state back with getState, drawing e
   const saved = {
     window: 'settings',
     sections: { harnesses: false, guideline: false, 'variant-edits': true },
-    recipes: { 'Mine everywhere': true, 'discuss-mission-goal': false, Gone: true },
+    recipes: { 'Mine everywhere': true, 'discuss-new-mission-idea': false, Gone: true },
   };
   const page = loadScript('settings.js', undefined, { state: saved });
   page.send({ type: 'workspace', folderOpen: false, desktopOffered: true });

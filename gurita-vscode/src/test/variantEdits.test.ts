@@ -537,7 +537,7 @@ test('only a claude or agy line carrying both --model and --effort gets model an
   for (const line of [
     'claude -p "x" --model "opus";',
     'agy -p "x" --effort high;',
-    'claude "/gurita:discuss-mission-goal <goal>"; # interactive',
+    'claude "/gurita:discuss-new-mission-idea <idea description>"; # interactive',
     'codex exec "x";',
     'codex exec "x" -c model_reasoning_effort=high;',
     'echo <path>',
@@ -612,12 +612,12 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'Derive and complete tasks/default/1 headless headless+interactive',
     'Finish mission/default/0 headless headless+interactive',
     'discuss-open-question/default/0 interactive headless+interactive',
-    'discuss-mission-goal/default/0 interactive headless+interactive',
+    'discuss-new-mission-idea/default/0 interactive headless+interactive',
     'discuss-new-task/default/0 interactive headless+interactive',
     'ask-in-mission-context/default/0 interactive headless+interactive',
     'answer-open-question/default/0 headless headless+interactive',
     'answer-open-question-with-alternative/default/0 headless headless+interactive',
-    'define-mission-goal/default/0 headless headless+interactive',
+    'promote-mission-idea-to-delivery/default/0 headless headless+interactive',
     'init-mission-base-workflow/default/0 headless headless+interactive',
     'capture-mission-principle-updates/default/0 interactive headless+interactive',
   ], 'the six entries on every last line, the one line of a one-line variant included, and the three headless ones on every earlier line');
@@ -709,7 +709,7 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     all,
     'a line in neither form is not offered Claude Desktop',
   );
-  assert.strictEqual(lineEditor('claude "/gurita:discuss-mission-goal <goal>"; # interactive', true), undefined, 'a line without both flags gets no dropdown');
+  assert.strictEqual(lineEditor('claude "/gurita:discuss-new-mission-idea <idea description>"; # interactive', true), undefined, 'a line without both flags gets no dropdown');
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const offered: string[] = [];
   for (const recipe of settingsRecipes(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json', [])) {
@@ -728,12 +728,12 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'Derive and complete tasks/default/1',
     'Finish mission/default/0',
     'discuss-open-question/default/0',
-    'discuss-mission-goal/default/0',
+    'discuss-new-mission-idea/default/0',
     'discuss-new-task/default/0',
     'ask-in-mission-context/default/0',
     'answer-open-question/default/0',
     'answer-open-question-with-alternative/default/0',
-    'define-mission-goal/default/0',
+    'promote-mission-idea-to-delivery/default/0',
     'init-mission-base-workflow/default/0',
     'capture-mission-principle-updates/default/0',
   ], "every variant's last line, headless or interactive, a chain's and a one-line variant's alike, is offered Claude Desktop, and no earlier line of a chain is");
@@ -878,7 +878,7 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
     const expected: [string, string][] = [
       ['answer-open-question', 'claude-desktop "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>"; # interactive'],
       ['answer-open-question-with-alternative', 'claude-desktop "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>"; # interactive'],
-      ['define-mission-goal', 'claude-desktop "/gurita:define-mission-goal --at <scope> <goal>"; # interactive'],
+      ['promote-mission-idea-to-delivery', 'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>"; # interactive'],
       ['init-mission-base-workflow', 'claude-desktop "/gurita:init-mission-base-workflow"; # interactive'],
     ];
     for (const [name] of expected) {

@@ -58,7 +58,7 @@ const NEW_TOKEN = 'MTMwMDAwMDAwMDAwMDAwMDAwMQ.Gfghij.token-two';
 /** The six keys the extension keeps in `workspaceState` beside the bridge's, each with a value of its own. */
 const PRESENT = {
   [SELECTIONS_KEY]: { 'mission_alpha/': { 'Review requirements': 'Opus' } },
-  [PROJECT_SELECTIONS_KEY]: { 'define-mission-goal': 'Opus' },
+  [PROJECT_SELECTIONS_KEY]: { 'promote-mission-idea-to-delivery': 'Opus' },
   [ALTERNATIVE_SELECTIONS_KEY]: { 'mission_alpha/': { 'Some Question': { A: 'Opus' } } },
   [SAVED_PICKS_KEY]: { 'mission_alpha/': {} },
   [KEPT_RESULTS_KEY]: { 'mission_alpha/': {} },

@@ -1,7 +1,7 @@
 // What the side-bar view's two rows that start a mission show, standing above the mission rows in
-// every state of the view: **New mission**, which runs the `discuss-mission-goal` recipe, and
-// **Define mission**, which runs the `define-mission-goal` recipe. Each row is labelled with its
-// control's name, and its description shows the model and effort of the variant remembered for its
+// every state of the view: **New mission**, which runs the `discuss-new-mission-idea` recipe, and
+// **Define mission**, which runs the `promote-mission-idea-to-delivery` recipe. Each row is
+// labelled with its control's name, and its description shows the model and effort of the variant remembered for its
 // recipe once per project, such as `sonnet · medium`, read from that variant's lines one line at a
 // time (`readLine`), each value named once in the order the lines first carry it; the harness is
 // left out so that the description fits a side bar of normal width. Its tooltip names the recipe,

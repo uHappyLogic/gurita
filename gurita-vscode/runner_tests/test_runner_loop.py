@@ -325,7 +325,7 @@ def test_the_runner_chooses_a_fresh_uuid_for_each_claude_code_session(runner):
         ),
         ('echo "it\\"s <path>" \'<path>\'', 'echo "it\\"s ${GURITA_PATH}" \'\'"${GURITA_PATH}"\'\''),
         ("echo \\'<path>", "echo \\'\"${GURITA_PATH}\""),
-        ("echo <goal>", "echo <goal>"),
+        ("echo <scope>", "echo <scope>"),
     ],
 )
 def test_placeholders_become_session_variable_references_suited_to_their_quoting(runner, line, filled):

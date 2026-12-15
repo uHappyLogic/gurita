@@ -1245,8 +1245,8 @@ test('the button recipes carry the nine fixed names, each the bare name of its s
     'discuss-open-question',
     'answer-open-question',
     'answer-open-question-with-alternative',
-    'discuss-mission-goal',
-    'define-mission-goal',
+    'discuss-new-mission-idea',
+    'promote-mission-idea-to-delivery',
     'discuss-new-task',
     'ask-in-mission-context',
     'init-mission-base-workflow',
@@ -1396,17 +1396,17 @@ test('a button finds its recipe by fixed name and runs its first variant, an own
     ['default', false],
     ['default', true],
   ]);
-  const ownOnly = buttonRecipe(mergeRecipes(shipped(), parseOwnRecipes('### discuss-mission-goal\n#### Mine\n```\necho <goal>\n```\n', OWN)), 'discuss-mission-goal', ['goal']);
+  const ownOnly = buttonRecipe(mergeRecipes(shipped(), parseOwnRecipes('### discuss-new-mission-idea\n#### Mine\n```\necho <idea description>\n```\n', OWN)), 'discuss-new-mission-idea', ['idea description']);
   assert.ok(ownOnly.state === 'found');
   assert.strictEqual(ownOnly.recipe.group, 'own');
-  assert.deepStrictEqual([ownOnly.variant.name, ownOnly.variant.own, ownOnly.variant.lines], ['Mine', true, ['echo <goal>']]);
+  assert.deepStrictEqual([ownOnly.variant.name, ownOnly.variant.own, ownOnly.variant.lines], ['Mine', true, ['echo <idea description>']]);
 });
 
 test('a button refuses a recipe it cannot run, naming the recipe and the cause', () => {
   const recipes = mergeRecipes(shipped(), own());
-  assert.deepStrictEqual(buttonRecipe(recipes, 'discuss-mission-goal', ['goal']), {
+  assert.deepStrictEqual(buttonRecipe(recipes, 'discuss-new-mission-idea', ['idea description']), {
     state: 'refused',
-    cause: 'No action is named discuss-mission-goal.',
+    cause: 'No action is named discuss-new-mission-idea.',
   });
   const short = buttonRecipe(recipes, 'answer-open-question', ['path', 'Short Title']);
   assert.ok(short.state === 'refused');

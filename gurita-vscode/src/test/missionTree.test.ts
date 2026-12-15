@@ -437,12 +437,12 @@ function checkRuns(): number {
   return fs.existsSync(CHECK_LOG) ? fs.readFileSync(CHECK_LOG, 'utf8').split('\n').filter((line) => line !== '').length : 0;
 }
 
-/** The line of the own variant `quick` that `define-mission-goal` gains from the own recipe file. */
-const QUICK_LINE = 'agy -p "/gurita:define-mission-goal --at <scope> <goal>" --model "gemini-4-argon" --effort low;';
+/** The line of the own variant `quick` that `promote-mission-idea-to-delivery` gains from the own recipe file. */
+const QUICK_LINE = 'agy -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "gemini-4-argon" --effort low;';
 fs.mkdirSync(path.join(process.env.HOME, '.gurita'));
 fs.writeFileSync(
   path.join(process.env.HOME, '.gurita', 'recipes.md'),
-  '### define-mission-goal\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n',
+  '### promote-mission-idea-to-delivery\n\n#### quick\n```\n' + QUICK_LINE + '\n```\n',
 );
 
 /** The labels of the two mission-starting rows, standing above every mission row. */
@@ -703,42 +703,44 @@ test("the two mission-starting rows are described by the remembered variant's mo
   assert.strictEqual(discuss.description, 'fable · xhigh');
   assert.strictEqual(discuss.contextValue, missionTree.STARTING_ROW_CONTEXT);
   assert.strictEqual(discuss.command?.command, 'gurita.newMission');
-  assert.ok(discuss.tooltip?.startsWith('New mission\nAction: discuss-mission-goal\nVariant: default\nClaude Code · fable · xhigh\nclaude '), discuss.tooltip);
+  assert.ok(discuss.tooltip?.startsWith('New mission\nAction: discuss-new-mission-idea\nVariant: default\nClaude Code · fable · xhigh\nclaude '), discuss.tooltip);
   const define = item('Define mission');
   assert.strictEqual(define.description, 'sonnet · medium', "the recipe's default stands with nothing remembered");
-  assert.ok(define.tooltip?.startsWith('Define mission\nAction: define-mission-goal\nVariant: default\nClaude Code · sonnet · medium\nclaude '), define.tooltip);
+  assert.ok(define.tooltip?.startsWith('Define mission\nAction: promote-mission-idea-to-delivery\nVariant: default\nClaude Code · sonnet · medium\nclaude '), define.tooltip);
   assert.strictEqual(define.command?.command, 'gurita.defineMission');
   assert.strictEqual(define.contextValue, missionTree.STARTING_ROW_CONTEXT);
   assert.notStrictEqual(item('Alpha mission').contextValue, missionTree.STARTING_ROW_CONTEXT, 'a mission row offers no variant action');
 });
 
-test('a click on Define mission asks for the goal and then the scope and runs the variant its row shows, for no mission', async () => {
+test("a click on Define mission asks for an idea's path and then the scope and runs the variant its row shows, for no mission", async () => {
   item('Define mission');
   const before = terminals.length;
+  const panelsBefore = webviewPanels.length;
   inputPrompts.length = 0;
-  inputAnswers.push('Ship the thing', 'pkg');
+  inputAnswers.push('ideas/alpha/', 'pkg');
   await commands.get('gurita.defineMission')?.();
-  assert.strictEqual(inputPrompts.length, 2, 'the goal is asked for and then the scope');
-  assert.match(inputPrompts[0], /goal/);
+  assert.strictEqual(inputPrompts.length, 2, 'the idea is asked for and then the scope');
+  assert.match(inputPrompts[0], /idea\.md/);
   assert.match(inputPrompts[1], /scope/);
-  assert.deepStrictEqual(
-    webviewPanels.slice(-1).map((each) => [each.viewType, each.title]),
-    [['gurita.input', 'Gurita: Goal']],
-    'the goal is asked for in the input panel, the scope in an input box',
-  );
+  assert.strictEqual(webviewPanels.length, panelsBefore, 'both are asked for in input boxes, no input panel opened');
   assert.strictEqual(terminals.length, before + 1, 'one run starts');
   const run = terminals[terminals.length - 1];
-  assert.strictEqual(run.name, 'Gurita: define-mission-goal', 'the run belongs to no mission');
+  assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery', 'the run belongs to no mission');
   assert.strictEqual(run.options.cwd, root, 'the run starts at the project root');
-  assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('claude -p "/gurita:define-mission-goal') && arg.includes('"sonnet"')), String(run.options.shellArgs));
-  assert.strictEqual(run.options.env?.GURITA_GOAL, 'Ship the thing');
+  assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('claude -p "/gurita:promote-mission-idea-to-delivery') && arg.includes('"sonnet"')), String(run.options.shellArgs));
+  assert.strictEqual(run.options.env?.GURITA_IDEA_PATH, 'ideas/alpha/');
   assert.strictEqual(run.options.env?.GURITA_SCOPE, 'pkg');
   closeTerminal?.(run);
 
   const again = terminals.length;
   inputAnswers.push(undefined);
   await commands.get('gurita.newMission')?.();
-  assert.strictEqual(terminals.length, again, 'a goal panel closed starts nothing');
+  assert.strictEqual(terminals.length, again, 'an idea panel closed starts nothing');
+  assert.deepStrictEqual(
+    webviewPanels.slice(panelsBefore).map((each) => [each.viewType, each.title]),
+    [['gurita.input', 'Gurita: Idea']],
+    'New mission asks for the idea in the input panel',
+  );
 });
 
 test("a QuickPick pick changes the remembered variant and the row's description without starting a run, and a dismissed one changes nothing", async () => {
@@ -757,13 +759,13 @@ test("a QuickPick pick changes the remembered variant and the row's description 
     ],
     "the QuickPick offers the recipe's variants, the one selected marked",
   );
-  assert.strictEqual(quickPicks[0].options.title, 'define-mission-goal');
+  assert.strictEqual(quickPicks[0].options.title, 'promote-mission-idea-to-delivery');
   assert.strictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), undefined, 'a dismissed QuickPick remembers nothing');
   assert.strictEqual(item('Define mission').description, 'sonnet · medium');
 
   nextPick = 'quick';
   await commands.get(missionTree.PICK_VARIANT_COMMAND)?.(defineRow);
-  assert.deepStrictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), { 'define-mission-goal': 'quick' }, 'the pick is remembered once per project');
+  assert.deepStrictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), { 'promote-mission-idea-to-delivery': 'quick' }, 'the pick is remembered once per project');
   assert.ok(redraws > redrawn, 'the pick redraws the tree');
   assert.strictEqual(item('Define mission').description, 'gemini-4-argon · low');
   assert.ok(item('Define mission').tooltip?.endsWith(`\nVariant: quick\nAntigravity · gemini-4-argon · low\n${QUICK_LINE}`), item('Define mission').tooltip);
@@ -773,11 +775,11 @@ test("a QuickPick pick changes the remembered variant and the row's description 
   await commands.get(missionTree.PICK_VARIANT_COMMAND)?.(defineRow);
   assert.deepStrictEqual(quickPicks[2].items.map((each) => each.detail), [undefined, 'Selected'], 'the next QuickPick marks the variant picked');
 
-  inputAnswers.push('Another goal', '.');
+  inputAnswers.push('ideas/beta/', '.');
   await commands.get('gurita.defineMission')?.();
   assert.strictEqual(terminals.length, before + 1);
   const run = terminals[terminals.length - 1];
-  assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('agy -p "/gurita:define-mission-goal')), 'a click then runs the variant picked');
+  assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('agy -p "/gurita:promote-mission-idea-to-delivery')), 'a click then runs the variant picked');
   closeTerminal?.(run);
 });
 

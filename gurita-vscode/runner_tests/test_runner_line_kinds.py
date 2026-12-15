@@ -9,7 +9,7 @@ import pytest
     [
         'claude "/gurita:recommend-all-open-questions --mission "$GURITA_PATH"" --model "fable"; # interactive',
         'agy -i "/gurita:complete-all-tasks --mission "$GURITA_PATH"" # interactive',
-        'claude "/gurita:discuss-mission-goal "$GURITA_GOAL"" #interactive',
+        'claude "/gurita:discuss-new-mission-idea "$GURITA_IDEA_DESCRIPTION"" #interactive',
         "claude-wait # interactive   ",
         "# interactive",
     ],

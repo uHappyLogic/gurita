@@ -478,7 +478,7 @@ function closeWindow(mission: string): void {
 }
 
 /** The terminal names of the runs the two mission-starting rows start, New mission's and Define mission's. */
-const STARTING_TERMINALS = new Set(['Gurita: discuss-mission-goal', 'Gurita: define-mission-goal']);
+const STARTING_TERMINALS = new Set(['Gurita: discuss-new-mission-idea', 'Gurita: promote-mission-idea-to-delivery']);
 
 /**
  * Closes, as the editor does, the terminal of every New mission and Define mission run started so
@@ -1324,9 +1324,9 @@ test("the Settings window's first opening runs the check once for the session, e
 
 /** The shipped file of the harness test: a recipe on both harnesses, one on Antigravity alone, one of shell steps, and a button recipe. */
 const HARNESS_SHIPPED_TEXT = `${SHIPPED_TEXT}
-### discuss-mission-goal
+### discuss-new-mission-idea
 \`\`\`
-agy "/gurita:discuss-mission-goal <goal>" --model "gemini-4-argon";
+agy "/gurita:discuss-new-mission-idea <idea description>" --model "gemini-4-argon";
 \`\`\`
 `;
 
@@ -1379,7 +1379,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     const narrowed = live.recipes.recipes;
     assert.deepStrictEqual(
       pane.startingOffers(context).discussGoal,
-      { state: 'disabled', recipe: 'discuss-mission-goal', cause: 'Every variant of discuss-mission-goal this button can run has a line on a disabled harness.' },
+      { state: 'disabled', recipe: 'discuss-new-mission-idea', cause: 'Every variant of discuss-new-mission-idea this button can run has a line on a disabled harness.' },
       'the mission-starting control whose only variant runs on Antigravity offers no variant',
     );
     assert.deepStrictEqual(shown(narrowed), [
@@ -1412,12 +1412,12 @@ test("disabling a harness is stored in the variant store's harness part and leav
     );
     assert.strictEqual(pane.startingOffers(context).discussGoal.state, 'offered', 'enabled again, the mission-starting control offers its variant');
     count = created.length;
-    typedValues.push('A goal');
+    typedValues.push('An idea');
     void pane.runStartingRow(context, 'discussGoal');
     for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), ['Gurita: discuss-mission-goal']);
+    assert.deepStrictEqual(created.slice(count).map((terminal) => terminal.name), ['Gurita: discuss-new-mission-idea']);
     assert.match(created[created.length - 1].args.join(' '), /^\S+ chain --close-when-finished -- agy /);
     closeStartingRuns();
 
@@ -1558,9 +1558,9 @@ const IOTA = 'pkg/mission_iota/';
 
 /** The own file of the variant-edit test: a variant joining a shipped chain, one joining a button recipe, and a recipe of its own. */
 const VARIANT_OWN_TEXT = `${OWN_TEXT}
-### discuss-mission-goal
+### discuss-new-mission-idea
 \`\`\`
-claude "/gurita:discuss-mission-goal <goal>" --model "opus"; # interactive
+claude "/gurita:discuss-new-mission-idea <idea description>" --model "opus"; # interactive
 \`\`\`
 `;
 
@@ -1628,10 +1628,10 @@ test('the settings view lists every recipe with its variants and carries out eac
       assert.ok(firstRun !== undefined);
       return { recipes, dropdown: firstRun.variants.map((each) => each.name), selected: selectedName(firstRun) };
     };
-    /** Runs the New mission row, on the discuss-mission-goal variant it draws, with a typed goal and returns the runner's arguments. */
+    /** Runs the New mission row, on the discuss-new-mission-idea variant it draws, with a typed goal and returns the runner's arguments. */
     const discussGoal = async () => {
       const count = created.length;
-      typedValues.push('A goal');
+      typedValues.push('An idea');
       pane.startingOffers(context);
       void pane.runStartingRow(context, 'discussGoal');
       for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
@@ -1649,7 +1649,7 @@ test('the settings view lists every recipe with its variants and carries out eac
       ['Review requirements', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)'], []],
       ['Shell steps', false, ['default (shipped) *'], []],
       ['Mixed review', false, ['default (shipped) *'], []],
-      ['discuss-mission-goal', true, ['default (shipped) *', 'default (own)'], []],
+      ['discuss-new-mission-idea', true, ['default (shipped) *', 'default (own)'], []],
       ['Mine everywhere', false, ['default (own) *'], []],
     ], 'the chains, the fixed-name button recipe, and the own items');
     assert.ok(!fs.existsSync(store), 'opening the view writes nothing');
@@ -1711,11 +1711,11 @@ test('the settings view lists every recipe with its variants and carries out eac
 
     // The fixed-name button runs the default picked in the settings view, its pages posted again with every edit.
     assert.match(await discussGoal(), / chain --close-when-finished -- agy /, 'the shipped variant runs first');
-    recipes = (await edit({ type: 'pickDefault', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'own' } })).recipes;
+    recipes = (await edit({ type: 'pickDefault', recipe: 'discuss-new-mission-idea', variant: { name: 'default', origin: 'own' } })).recipes;
     assert.deepStrictEqual(variantRows(recipes)[3][2], ['default (shipped)', 'default (own) *']);
     assert.match(await discussGoal(), / chain --close-when-finished -- claude /, 'the picked own variant runs');
-    recipes = (await edit({ type: 'deleteVariant', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'own' } })).recipes;
-    assert.deepStrictEqual(variantRows(recipes)[3], ['discuss-mission-goal', true, ['default (shipped) *'], ['default (own)']]);
+    recipes = (await edit({ type: 'deleteVariant', recipe: 'discuss-new-mission-idea', variant: { name: 'default', origin: 'own' } })).recipes;
+    assert.deepStrictEqual(variantRows(recipes)[3], ['discuss-new-mission-idea', true, ['default (shipped) *'], ['default (own)']]);
     assert.deepStrictEqual(stored().defaults, [{ recipe: 'Review requirements', name: 'Antigravity', origin: 'shipped' }], 'deleting the picked default drops its pick');
     assert.match(await discussGoal(), / chain --close-when-finished -- agy /, 'the button falls back to the first listed variant');
     closeStartingRuns();
@@ -2006,7 +2006,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'codex' });
     send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'agy' });
     send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' }, line: 0, harness: 'antigravity' });
-    send({ type: 'replaceLineHarness', recipe: 'discuss-mission-goal', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
+    send({ type: 'replaceLineHarness', recipe: 'discuss-new-mission-idea', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude' });
     send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 3, harness: 'antigravity' });
     send({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: '0', harness: 'antigravity' });
     send({ type: 'replaceLineHarness', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'antigravity' });
@@ -2031,8 +2031,8 @@ const BUTTON_LINES: Record<string, string> = {
   discussQuestion: 'claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --model "fable" --effort xhigh; # interactive',
   answerQuestion: 'claude -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --model "fable" --effort high;',
   answerWithAlternative: 'claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --model "fable" --effort medium;',
-  discussGoal: 'claude "/gurita:discuss-mission-goal <goal>" --model "fable" --effort xhigh; # interactive',
-  defineMission: 'claude -p "/gurita:define-mission-goal --at <scope> <goal>" --model "sonnet" --effort medium;',
+  discussGoal: 'claude "/gurita:discuss-new-mission-idea <idea description>" --model "fable" --effort xhigh; # interactive',
+  defineMission: 'claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model "sonnet" --effort medium;',
   discussTask: 'claude "/gurita:discuss-new-task --mission <path> <issue description>" --model "opus" --effort xhigh; # interactive',
   askMission: 'claude "/gurita:ask-in-mission-context --mission <path> <question>" --model "fable" --effort high; # interactive',
 };
@@ -2042,8 +2042,8 @@ const BUTTON_NAMES: Record<string, string> = {
   discussQuestion: 'discuss-open-question',
   answerQuestion: 'answer-open-question',
   answerWithAlternative: 'answer-open-question-with-alternative',
-  discussGoal: 'discuss-mission-goal',
-  defineMission: 'define-mission-goal',
+  discussGoal: 'discuss-new-mission-idea',
+  defineMission: 'promote-mission-idea-to-delivery',
   discussTask: 'discuss-new-task',
   askMission: 'ask-in-mission-context',
 };
@@ -2063,9 +2063,9 @@ agy -i "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --
 claude -p "/gurita:recommend-all-open-questions --mission <path>" --model "opus" --effort high;
 \`\`\`
 
-### define-mission-goal
+### promote-mission-idea-to-delivery
 \`\`\`
-echo <goal> <scope>
+echo <idea path> <scope>
 \`\`\`
 
 ### discuss-new-task
@@ -2171,7 +2171,7 @@ test("every fixed-name button on a mission's page is posted with the variants it
     send({ type: 'refresh' });
     assert.deepStrictEqual(await windowPosted(MU, 'liveFailure', from), { type: 'liveFailure', cause: 'No folder is open in this window.' });
     from = openWindow(MU).posts.length;
-    send({ type: 'pickDefault', recipe: 'define-mission-goal', variant: { name: 'default', origin: 'own' } });
+    send({ type: 'pickDefault', recipe: 'promote-mission-idea-to-delivery', variant: { name: 'default', origin: 'own' } });
     assert.deepStrictEqual(await windowPosted(MU, 'liveFailure', from), { type: 'liveFailure', cause: 'No folder is open in this window.' }, 'an edit posts the failure state again');
     workspace.folders = [{ uri: { fsPath: root } }];
     buttons = await buttonsAfter({ type: 'refresh' });
@@ -2320,16 +2320,16 @@ agy -i "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --
 claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --model "sonnet" --effort high;
 \`\`\`
 
-### discuss-mission-goal
+### discuss-new-mission-idea
 #### Opus
 \`\`\`
-claude "/gurita:discuss-mission-goal <goal>" --model "opus" --effort high; # interactive
+claude "/gurita:discuss-new-mission-idea <idea description>" --model "opus" --effort high; # interactive
 \`\`\`
 
 ### discuss-new-task
 #### Unfillable
 \`\`\`
-echo <goal>
+echo <idea path>
 \`\`\`
 `;
 
@@ -2491,7 +2491,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     assert.match((await click({ type: 'alternativeButton', mission: OMICRON, question: 'Pane Layout', alternative: 'drop', variant: 'Sonnet' })) ?? '', /--model "sonnet"/, 'each button runs the variant its own dropdown stands on');
     assert.strictEqual(await click({ type: 'alternativeButton', mission: PI, question: 'Pane Layout', alternative: 'drop', variant: 'Sonnet' }), undefined);
     assert.match((await click({ type: 'alternativeButton', mission: PI, question: 'Pane Layout', alternative: 'keep', variant: 'Sonnet' })) ?? '', /--model "sonnet"/);
-    assert.strictEqual(await click({ type: 'missionButton', button: 'discussGoal', mission: NU, variant: 'default' }, ['A goal']), undefined, 'a page runs no mission-starting button');
+    assert.strictEqual(await click({ type: 'missionButton', button: 'discussGoal', mission: NU, variant: 'default' }, ['An idea']), undefined, 'a page runs no mission-starting button');
 
     // A default picked in the settings view leaves every remembered selection standing.
     showSettings();
@@ -5301,23 +5301,24 @@ test('the answer text, the goal, and the issue description are asked for in one 
     assert.deepStrictEqual(run.boxes, []);
     assert.strictEqual(run.terminal?.env?.GURITA_ISSUE_DESCRIPTION, 'The pane jumps.\nIt should not.');
 
-    // The goal, on New mission alone and on Define mission ahead of the scope, which stays in an input box.
+    // The idea, on New mission, typed into the panel; on Define mission an idea's path ahead of the scope, each in an input box.
     const newMission = () => void pane.runStartingRow(context, 'discussGoal');
     run = await ask(newMission, [CANCEL_PANEL]);
-    assert.deepStrictEqual(run.answered, [{ title: 'Gurita: Goal', prompt: "The mission's goal" }]);
+    assert.deepStrictEqual(run.answered, [{ title: 'Gurita: Idea', prompt: 'The idea, what you want done, however rough' }]);
     assert.strictEqual(run.terminal, undefined);
     run = await ask(newMission, []);
     assert.strictEqual(run.terminal, undefined);
     run = await ask(newMission, ['Ship it.\nSoon.']);
-    assert.strictEqual(run.terminal?.env?.GURITA_GOAL, 'Ship it.\nSoon.');
+    assert.strictEqual(run.terminal?.env?.GURITA_IDEA_DESCRIPTION, 'Ship it.\nSoon.');
     const defineMission = () => void pane.runStartingRow(context, 'defineMission');
-    run = await ask(defineMission, ['Ship more.', 'pkg']);
-    assert.deepStrictEqual(run.answered.map((each) => each.title), ['Gurita: Goal']);
-    assert.deepStrictEqual(run.boxes, ['The scope, the directory holding the core of the work, as a path from the project root'], 'the scope stays in an input box');
-    assert.strictEqual(run.terminal?.env?.GURITA_GOAL, 'Ship more.');
+    run = await ask(defineMission, ['ideas/alpha/', 'pkg']);
+    assert.deepStrictEqual(run.panels, [], 'Define mission opens no panel');
+    const ideaPrompt = "The idea's directory, the one holding its idea.md, as a path from the project root, trailing slash included";
+    assert.deepStrictEqual(run.boxes, [ideaPrompt, 'The scope, the directory holding the core of the work, as a path from the project root'], "the idea's path and then the scope are asked for in input boxes");
+    assert.strictEqual(run.terminal?.env?.GURITA_IDEA_PATH, 'ideas/alpha/', 'the path reaches the line as typed');
     assert.strictEqual(run.terminal?.env?.GURITA_SCOPE, 'pkg');
-    run = await ask(defineMission, [CANCEL_PANEL, 'pkg']);
-    assert.deepStrictEqual(run.boxes, [], 'a goal panel cancelled asks for no scope');
+    run = await ask(defineMission, []);
+    assert.deepStrictEqual(run.boxes, [ideaPrompt], 'an idea box dismissed asks for no scope');
     assert.strictEqual(run.terminal, undefined);
     closeStartingRuns();
 
@@ -5396,11 +5397,11 @@ test("the window of a mission a New mission or Define mission run made opens on 
 
     /** The mission windows the extension created beyond its first `from`. */
     const missionPanelsFrom = (from: number) => panels.slice(from).filter((each) => each.viewType === pane.MISSION_VIEW_TYPE);
-    /** Runs the starting row `button`, typing the goal and, for Define mission, the scope, and returns its terminal. */
+    /** Runs the starting row `button`, typing the idea or, for Define mission, an idea's path and the scope, and returns its terminal. */
     const start = async (button: 'discussGoal' | 'defineMission'): Promise<StubTerminal> => {
       const count = created.length;
       typedValues.length = 0;
-      typedValues.push(...(button === 'defineMission' ? ['Define one more.', 'pkg'] : ['Talk one through.']));
+      typedValues.push(...(button === 'defineMission' ? ['ideas/alpha/', 'pkg'] : ['Talk one through.']));
       void pane.runStartingRow(context, button);
       for (let attempt = 0; attempt < 200 && created.length === count; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -5534,10 +5535,10 @@ claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; 
 claude-desktop "/gurita:ask-in-mission-context --mission <path> <question>"; # interactive
 \`\`\`
 
-### discuss-mission-goal
+### discuss-new-mission-idea
 #### Desktop
 \`\`\`
-claude-desktop "/gurita:discuss-mission-goal <goal>"; # interactive
+claude-desktop "/gurita:discuss-new-mission-idea <idea description>"; # interactive
 \`\`\`
 `;
 
@@ -5555,7 +5556,7 @@ test("every action of a mission's page and the New mission row whose variant is 
     fs.writeFileSync(path.join(files, 'recipes.md'), DESKTOP_OWN_TEXT);
     fs.mkdirSync(path.join(fakeHome, '.gurita'));
     // The Settings window's pick of the Desktop variant as the default of every fixed-name button recipe.
-    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-mission-goal'];
+    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-new-mission-idea'];
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
       JSON.stringify({ defaults: fixed.map((recipe) => ({ recipe, name: 'Desktop', origin: 'own' })) }),
@@ -5621,8 +5622,8 @@ test("every action of a mission's page and the New mission row whose variant is 
       'the Ask in mission context button with its question typed',
     );
     assert.deepStrictEqual(
-      await sent(() => void pane.runStartingRow(context, 'discussGoal'), ['A goal']),
-      { prompt: '/gurita:discuss-mission-goal A goal', folder: root },
+      await sent(() => void pane.runStartingRow(context, 'discussGoal'), ['An idea']),
+      { prompt: '/gurita:discuss-new-mission-idea An idea', folder: root },
       'the New mission row with its goal typed, at the project root',
     );
     assert.deepStrictEqual(notifications, [], 'a send that went out shows nothing');
@@ -5658,7 +5659,7 @@ test('outside a local macOS window no variant whose line opens with claude-deskt
     fs.writeFileSync(path.join(files, 'recipes.md'), DESKTOP_OWN_TEXT);
     fs.mkdirSync(path.join(fakeHome, '.gurita'));
     // The Desktop variant picked as the default of every fixed-name button recipe and enabled, as in a local macOS window.
-    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-mission-goal'];
+    const fixed = ['discuss-open-question', 'answer-open-question-with-alternative', 'discuss-new-task', 'ask-in-mission-context', 'discuss-new-mission-idea'];
     fs.writeFileSync(
       path.join(fakeHome, '.gurita', 'variants.json'),
       JSON.stringify({ defaults: fixed.map((recipe) => ({ recipe, name: 'Desktop', origin: 'own' })), harnesses: { 'claude-desktop': { enabled: true } } }),

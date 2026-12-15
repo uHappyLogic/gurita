@@ -112,7 +112,7 @@ test('claude and agy take no model from -m', () => {
 test('a line without --model or --effort yields its harness and whichever flag it holds', () => {
   assert.deepStrictEqual(readLine('claude -p "/gurita:finish-mission --mission <path>";'), { harness: 'claude' });
   assert.deepStrictEqual(readLine('agy -p "/gurita:finish-mission" --effort high;'), { harness: 'agy', effort: 'high' });
-  assert.deepStrictEqual(readLine('claude "/gurita:discuss-mission-goal" --model opus; # interactive'), { harness: 'claude', model: 'opus' });
+  assert.deepStrictEqual(readLine('claude "/gurita:discuss-new-mission-idea" --model opus; # interactive'), { harness: 'claude', model: 'opus' });
 });
 
 test('a shell step and an unknown command carry no value', () => {
@@ -467,7 +467,7 @@ test('a line opening with claude-desktop reads as a Claude Desktop line with its
   assert.strictEqual(readSkill(DESKTOP_LINE), 'complete-all-tasks');
   assert.ok(!isHeadless(DESKTOP_LINE), 'it stays interactive');
   assert.deepStrictEqual(
-    readLine('claude-desktop "/gurita:discuss-mission-goal <goal>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive'),
+    readLine('claude-desktop "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive'),
     { harness: 'claude-desktop' },
     'flags a Desktop line still holds carry no value',
   );
@@ -509,8 +509,8 @@ test('an interactive claude line rewritten onto Claude Desktop keeps its prompt 
 test('an interactive agy -i line rewritten onto Claude Desktop loses its -i and every value Desktop does not take', () => {
   assert.strictEqual(rewriteHarness(AGY_INTERACTIVE_LINE, 'claude-desktop', AGY_OFFER), DESKTOP_LINE);
   assert.strictEqual(
-    rewriteHarness('agy -i "/gurita:discuss-mission-goal <goal>" --model "gemini-4-argon" --effort medium; # interactive', 'claude-desktop', AGY_OFFER),
-    'claude-desktop "/gurita:discuss-mission-goal <goal>"; # interactive',
+    rewriteHarness('agy -i "/gurita:discuss-new-mission-idea <idea description>" --model "gemini-4-argon" --effort medium; # interactive', 'claude-desktop', AGY_OFFER),
+    'claude-desktop "/gurita:discuss-new-mission-idea <idea description>"; # interactive',
   );
 });
 
@@ -563,8 +563,8 @@ test('a headless line rewritten onto Claude Desktop is made interactive, its -p,
   assert.strictEqual(rewriteHarness(CODEX_EFFORT_LINE, 'claude-desktop', CODEX_OFFER), review, 'a headless codex exec line');
   assert.strictEqual(rewriteHarness(CODEX_LINE, 'claude-desktop', CODEX_OFFER), review, 'a codex exec line written with a double-quoted /gurita: prompt');
   assert.strictEqual(
-    rewriteHarness('claude --print "/gurita:define-mission-goal --at <scope> <goal>" --model=sonnet --add-dir ../x --effort=medium;', 'claude-desktop', CLAUDE_OFFER),
-    'claude-desktop "/gurita:define-mission-goal --at <scope> <goal>" --add-dir ../x; # interactive',
+    rewriteHarness('claude --print "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --model=sonnet --add-dir ../x --effort=medium;', 'claude-desktop', CLAUDE_OFFER),
+    'claude-desktop "/gurita:promote-mission-idea-to-delivery --idea <idea path> --at <scope>" --add-dir ../x; # interactive',
     'a --print line, its flags written with =, every other word kept',
   );
 });
@@ -603,7 +603,7 @@ test('only a line whose harness can be picked, in one of its two forms, is rewri
     undefined,
     'a marked line in the headless form',
   );
-  assert.strictEqual(rewriteHarness('claude "/gurita:discuss-mission-goal" --model opus; # interactive', 'claude-desktop', CLAUDE_OFFER), undefined, 'a line without both flags');
+  assert.strictEqual(rewriteHarness('claude "/gurita:discuss-new-mission-idea" --model opus; # interactive', 'claude-desktop', CLAUDE_OFFER), undefined, 'a line without both flags');
   assert.strictEqual(rewriteHarness('git pull; # interactive', 'claude-desktop', CLAUDE_OFFER), undefined);
   assert.strictEqual(rewriteHarness(DESKTOP_LINE, 'claude-desktop', CLAUDE_OFFER), DESKTOP_LINE, 'a Desktop line is given back unchanged');
   for (const [harness, offer] of [['claude', CLAUDE_OFFER], ['agy', AGY_OFFER], ['codex', CODEX_OFFER]] as const) {
@@ -742,7 +742,7 @@ test('a line whose harness cannot be picked, or in neither form, is refused a fo
     DESKTOP_LINE,
     'git pull --model x --effort y;',
     'claude -p "/gurita:finish-mission" --model opus;',
-    'claude "/gurita:discuss-mission-goal" --model opus; # interactive',
+    'claude "/gurita:discuss-new-mission-idea" --model opus; # interactive',
     "codex exec '$gurita:finish-mission' -c model_reasoning_effort=high;",
     'codex "/gurita:finish-mission" -m gpt-5.5;',
     'claude "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;',

@@ -87,32 +87,38 @@ The offer is gone once either file holds the heading: the bootstrap's commit, th
 
 ### The rows that start a mission
 
-**New mission** runs the `discuss-mission-goal` recipe and **Define mission** the
-`define-mission-goal` recipe. A **New mission** run is a conversation that defines the mission
-itself: it proposes a refined goal and a placement, asks you to approve the pair, and on your
-approval invokes `define-mission-goal` in that same session, so no **Define mission** run has to
-follow it. Declining defines nothing, and so does a headless variant of the recipe, whose run ends
-once the two proposals are printed. **Define mission** defines a mission straight from the goal
-and scope you type. Both rows stand at the top of the tree in every state of the view:
-before the first read settles, with no mission live, while the live missions cannot be read, and
-above the mission rows.
+**New mission** runs the `discuss-new-mission-idea` recipe and **Define mission** the
+`promote-mission-idea-to-delivery` recipe. Every mission starts from an idea, kept in a directory
+of its own holding an `idea.md`. A **New mission** run opens one from the description you type: it
+writes and commits `ideas/<slug>/idea.md`, holds a conversation about what you want done, then
+proposes the mission's goal and a placement, asks you to approve the pair, and on your approval
+invokes `promote-mission-idea-to-delivery` in that same session, which creates the mission, so no
+**Define mission** run has to follow it. Declining leaves the idea standing and defines nothing,
+and so does a headless variant of the recipe, whose run ends once the idea is committed and
+reported. **Define mission** creates a mission from an idea that already stands, one that a
+**New mission** run left or one you wrote by hand with its goal under `## Goal`, given the path of
+the idea's directory and the scope you type; the extension lists no idea, so you type or paste the
+path. Both rows stand at the top of the tree in every state of the view: before the first read
+settles, with no mission live, while the live missions cannot be read, and above the mission rows.
 
 - The row's label is its control's name.
 - Its description shows the model and effort of the variant remembered for its recipe, read from
-  that variant's lines, for example `sonnet · medium` for the shipped `define-mission-goal` and
-  `fable · xhigh` for the shipped `discuss-mission-goal`. The harness is left out, so that the
-  description fits a side bar of normal width. A variant whose lines carry different values
-  names each once, separated by commas, a value no line carries is left out (a Codex line
+  that variant's lines, for example `sonnet · medium` for the shipped
+  `promote-mission-idea-to-delivery` and `fable · xhigh` for the shipped
+  `discuss-new-mission-idea`. The harness is left out, so that the description fits a side bar of
+  normal width. A variant whose lines carry different values names each once, separated by commas, a value no line carries is left out (a Codex line
   written without its effort override has no effort), and a variant whose lines carry neither a
   model nor an effort is described by its name.
 - Its hover text names the recipe, as `Action: <name>`, and the variant, then the variant's
   harness, model, and effort in full on one line, for example `Claude Code · sonnet · medium`,
   with the variant's lines as written beneath it. A variant whose lines carry none of the three
   has no such line.
-- A click on the row runs that variant: it asks for the goal in the input panel and, for
-  **Define mission**, then the scope in VS Code's own input box, as a mission page's buttons ask
-  for theirs, and starts the run, which belongs to no mission, at the project root. **Cancel** or
-  closing the panel's tab, like Escape in the box, starts nothing.
+- A click on the row runs that variant: **New mission** asks for the idea, what you want done, in
+  the input panel, and **Define mission** for the path of an idea's directory, its trailing slash
+  included, such as `ideas/getting-started-guide/`, and then the scope, each in VS Code's own input
+  box, as a mission page's buttons ask for theirs. The run then starts at the project root and
+  belongs to no mission. **Cancel** or closing the panel's tab, like Escape in a box, starts
+  nothing.
 - Both rows open the window of the mission their run defines by itself, as a click on its new row
   would open it. Each run notes the live missions when it starts, and the window opens on the first
   full re-read, made while the run's terminal is still open, that lists a live mission the run did
@@ -534,18 +540,18 @@ control on each model and effort chip under **Models and efforts** keep their ow
 and each harness's toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
-The long ones, an answer, an issue description, and for the side-bar view's rows a goal, are
-typed into the input panel: a small window of its own opened as an editor tab, titled
-**Gurita: Answer**, **Gurita: Issue**, or **Gurita: Goal**, holding the value's prompt above one
+The long ones, an answer, an issue description, and for **New mission** an idea, are typed
+into the input panel: a small window of its own opened as an editor tab, titled
+**Gurita: Answer**, **Gurita: Issue**, or **Gurita: Idea**, holding the value's prompt above one
 textarea, where the text may run over several lines, with **Run** and **Cancel** beneath it.
 **Run** starts the run with the text exactly as typed, line breaks included, and closes the
 panel; a **Run** with nothing but blanks typed is refused with a line beneath the textarea and
 the panel stays open. **Cancel**, or closing the panel's tab, starts nothing, as Escape in an
 input box does. Text typed in a panel whose tab you leave and come back to is still there, but
 a panel open when VS Code restarts or the window reloads is not restored, and its run is not
-started. The other values, a question, a discussion note, and for **Define mission** a scope
-typed as a path from the project root, are typed into VS Code's own input box, one line per
-value, as are the Settings window's names and list entries. Only the discussion note may be left
+started. The other values, a question, a discussion note, and for **Define mission** an
+idea's path and a scope, each typed as a path from the project root, are typed into VS Code's own
+input box, one line per value, as are the Settings window's names and list entries. Only the discussion note may be left
 empty. A click
 on a recipe button starts its run at once in a terminal; every recipe button shows its lines,
 placeholders included, before you click, but for **Complete tasks** on its shipped variant, which
@@ -2770,11 +2776,11 @@ questions lacking alternatives or a pick, lists `Approve picks and review again`
 filling **execute tasks** lists `Complete tasks`; and one filling **finish** lists
 `Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file
 carries the nine button recipes, none of which declares a step, each one block of one `claude`
-line named by the skill it invokes: `discuss-open-question`, `discuss-mission-goal`,
+line named by the skill it invokes: `discuss-open-question`, `discuss-new-mission-idea`,
 `discuss-new-task`, `ask-in-mission-context`, `answer-open-question`,
-`answer-open-question-with-alternative`, `define-mission-goal`, `init-mission-base-workflow`, and
-`capture-mission-principle-updates`. The buttons, the side-bar view's rows, and a finished
-mission's window run the recipe of these fixed names; `discuss-new-task`'s one line is
+`answer-open-question-with-alternative`, `promote-mission-idea-to-delivery`,
+`init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons, the side-bar view's rows,
+and a finished mission's window run the recipe of these fixed names; `discuss-new-task`'s one line is
 `claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 `ask-in-mission-context`'s is
 `claude "/gurita:ask-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
@@ -2861,8 +2867,8 @@ Each line is one of three kinds, read from its text:
 - **A shell step** otherwise: it runs as written.
 
 The placeholders the extension knows are `<path>`, `<Task Title>`, `<Short Title>`,
-`<Alternative Id>`, `<goal>`, `<scope>`, `<answer text>`, `<issue description>`, `<question>`,
-and `<note>`.
+`<Alternative Id>`, `<idea description>`, `<idea path>`, `<scope>`, `<answer text>`,
+`<issue description>`, `<question>`, and `<note>`.
 `<note>`, the discussion note, is the one optional placeholder: when it is empty the line is
 built with it dropped, together with the `. ` written directly before it, so the line reads as if
 it held no note. A mission page fills `<path>`; a
@@ -2875,8 +2881,8 @@ entry naming that placeholder and the file it came from.
 Values never enter a line's text: each placeholder is written as a reference to a session
 variable set in the run's environment, named `GURITA_` followed by the placeholder upper-cased
 with spaces turned into underscores: `GURITA_PATH`, `GURITA_TASK_TITLE`, `GURITA_SHORT_TITLE`,
-`GURITA_ALTERNATIVE_ID`, `GURITA_GOAL`, `GURITA_SCOPE`, `GURITA_ANSWER_TEXT`,
-`GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, and `GURITA_NOTE`. A shell step
+`GURITA_ALTERNATIVE_ID`, `GURITA_IDEA_DESCRIPTION`, `GURITA_IDEA_PATH`, `GURITA_SCOPE`,
+`GURITA_ANSWER_TEXT`, `GURITA_ISSUE_DESCRIPTION`, `GURITA_QUESTION`, and `GURITA_NOTE`. A shell step
 in your own recipe may read them as `"$GURITA_TASK_TITLE"` and the like.
 
 ## The runner

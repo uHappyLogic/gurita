@@ -184,7 +184,7 @@ def test_the_chain_runner_fills_its_markers_from_its_own_environment(runner, mon
         ("a '${GURITA_PATH}' b", "a '${GURITA_PATH}' b"),
         ('a \\$GURITA_PATH b', 'a \\$GURITA_PATH b'),
         ('a $GURITA_PATHS b', 'a $GURITA_PATHS b'),
-        ('a ${GURITA_GOAL} $HOME $(id) `id` b', 'a ${GURITA_GOAL} $HOME $(id) `id` b'),
+        ('a ${GURITA_IDEA_DESCRIPTION} $HOME $(id) `id` b', 'a ${GURITA_IDEA_DESCRIPTION} $HOME $(id) `id` b'),
     ],
 )
 def test_only_session_variable_references_the_session_holds_are_shown_as_values(runner, line, shown):
