@@ -596,6 +596,31 @@
   </open-question>
   <open-question id="Idea rows placement">
     <question>The VS Code extension&apos;s side bar holds one view, **Missions**, a tree of the two rows that start a mission, one row per live mission, and the **Finished missions** row, and the panel that lists the missions is to list the ideas too. Where do the idea rows stand: in that same tree, as a group of their own beside the mission rows, or in a second view of their own in the same side-bar container?</question>
+    <alternative id="Flat idea rows">
+      The idea rows stand in the Missions tree as top-level leaf rows with no group row over them, directly beneath the live mission rows and above Finished missions, told from mission rows by their icon and description. The view is renamed or not as its content then calls for, and the rows that start work stay at the top.
+      <advantage>Every idea is in sight at once with no heading to expand and no second view to open, in the form the live missions already have, and it is the smallest change: one more row kind in `src/missionTree.ts`, drawn by the same provider, live read, and Refresh.</advantage>
+      <drawback>Nothing but an icon separates ideas from missions, two things with different windows and actions, and the ideas cannot be folded away, so a project with many ideas pushes Finished missions far down and blurs where the missions end.</drawback>
+    </alternative>
+    <alternative id="Ideas group below missions">
+      The Missions tree gains one collapsible Ideas row, built like the Finished missions row but expanded by default, its children the idea rows. It stands beneath the live mission rows and above Finished missions; the live mission rows stay ungrouped at the top level.
+      <advantage>Ideas are set apart under a name of their own and can be folded away, while the live missions, the work in progress, keep the place and look they have today; it extends the tree&apos;s one existing grouping pattern and keeps one view, one title bar, and one badge.</advantage>
+      <drawback>With many live missions the ideas start low in the list, away from the row at the top whose run opens an idea, and the tree becomes uneven, ideas and finished missions under group rows and live missions under none, in a view still named Missions unless it is renamed.</drawback>
+    </alternative>
+    <alternative id="Ideas group above missions">
+      The Missions tree gains one collapsible Ideas row, expanded by default, its children the idea rows. It stands directly beneath the rows that start work and above the live mission rows, which stay ungrouped at the top level.
+      <advantage>The tree reads in the order of the pipeline, ideas, live missions, finished missions, and an idea just opened appears right beneath the row that opened it, so ideas are found without scrolling past the missions.</advantage>
+      <drawback>Ideas, which may stand for a long time untouched, push the live missions and their bells down the view until the user folds the group, and ungrouped mission rows following an expanded group are easily read as more of its content.</drawback>
+    </alternative>
+    <alternative id="Group row per kind">
+      The one tree is regrouped whole: beneath the notice rows and the rows that start work stand three collapsible rows, Ideas, Missions, and Finished missions, the first two expanded by default, and the live mission rows move under Missions. The view takes a name that covers all three.
+      <advantage>Each kind has its own heading and can be folded on its own, so the tree is even and unambiguous at any number of ideas and missions, still within one view with one Refresh, one Settings action, and one badge.</advantage>
+      <drawback>It changes how live missions are shown to every present user for the sake of ideas: each mission row moves one level deeper, and a folded Missions group hides the bells, leaving only the view&apos;s badge to tell that a mission waits; the tree&apos;s tests, the documents, and the recorded screenshots change with it.</drawback>
+    </alternative>
+    <alternative id="Second Ideas view">
+      The `gurita` side-bar container gains a second contributed view, Ideas, with a tree of its own holding the idea rows, shown as a separate section by default beneath Missions. The Missions view keeps its tree, rows, and name as they are.
+      <advantage>The two kinds are separated by the editor&apos;s own means: each view has its header, its scroll area, its title-bar actions, its badge, and its own message line, so &quot;no idea&quot; or a failed read is told beside the ideas, as `No mission is live.` is for missions, and the user can resize, reorder, collapse, or hide either one, the Missions tree being left untouched.</advantage>
+      <drawback>The two sections share the side bar&apos;s height, so each shows fewer rows, and a collapsed or hidden Ideas view puts the ideas out of sight; it also needs a second tree provider that starts and follows the same session read and repeats the title-bar and context-menu entries, and the row whose run opens an idea stands in the other view unless it is moved.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea row states">
     <question>The VS Code extension&apos;s side bar is to show each idea&apos;s status, and an idea&apos;s document states only two things of it: which open questions stand, and, by the handover mark, whether it was handed over as a mission. Whether a review pass has run since the idea last changed can be read only from its `Idea-review:` commits. Which states does an idea&apos;s row tell apart?</question>
