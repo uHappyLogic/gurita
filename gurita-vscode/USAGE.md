@@ -3216,7 +3216,7 @@ Each line is one of three kinds, read from its text:
   for one line (an interim one each time the skill's background agents wake its session), and
   lines of the verdict kind, such as the review's convergence line, never count. A line that
   ended on a stop line, or whose print holds no success, no-op, or stop line, has stopped: it is
-  run once more by itself, exactly as written, and the chain stops only when that second run
+  run once more by itself, as written, and the chain stops only when that second run
   stops too (see A headless line that stopped below). One headless line is checked beyond its
   fixed line, the alternatives pass: one that ends on a success or no-op line while an open
   question of its mission still has no alternatives counts as stopped as well (see The
@@ -3264,7 +3264,8 @@ family. Before each line it prints a marker naming the line's number, the total,
 such as `Step 3 of 4: claude -p ...`.
 The marker shows every session-variable reference in the line, such as `${GURITA_PATH}` or
 `${GURITA_TASK_TITLE}`, as its value, so it names the real mission path and task title; nothing
-else in the line is expanded, and the line that runs keeps its references as written. The marker
+else in the line is expanded, and the line that runs keeps its references as written, with a session
+id added on a headless Claude Code line (see Each step's session below). The marker
 is never part of the output a headless line's check reads. When the chain ends it
 prints the line the run ended on and the recipe line it stopped at; the terminal closes, and the
 live missions are re-read, once the runner exits.
@@ -3278,9 +3279,10 @@ command, the task run, and its `assign` command, auto-assign's check, and their 
 
 A chain's headless line has stopped when its print's last success, no-op, or stop line is a stop
 line, or when its print holds none of the three, an empty print included, such as a session that
-died before its message. The runner runs such a line once more by itself, right away: exactly as
-the recipe wrote it, so in a fresh session of its own, never by resuming the stopped one. It reads
-nothing of the line's harness, flags, or session and adds nothing to it; the second run is a
+died before its message. The runner runs such a line once more by itself, right away, as the recipe
+wrote it, so in a fresh session of its own, never by resuming the stopped one. It adds nothing to
+the line but, on Claude Code, a session id of its own, another than the first run's (see Each
+step's session below); the second run is a
 second copy of the line, with its output check, inside the chain's one script, reached only when
 the first check found the line stopped. Before it the terminal shows one line naming the step
 and the line's text as the step's marker shows it:
@@ -3732,6 +3734,51 @@ changes nothing the terminal shows, and the run goes on. Auto-assign writes noth
 Without the option the end file holds its four fields alone and no progress file is written; the
 session file, the reopened session's line, and the terminal's print are the same either way.
 
+### Each step's session
+
+Each run of a headless Claude Code line of a chain, and the line the `assign` command is handed when
+it is one, runs under a session id the runner chooses, as a task of the task run does: a fresh UUID,
+added as `--session-id` right after the line's command, its first word, `claude`:
+
+```
+claude --session-id 0b7c… -p "/gurita:derive-tasks --mission pkg/mission_alpha/" --dangerously-skip-permissions --model "opus" --effort high;
+```
+
+A line that stopped and is run once more gets a new id for its second run. The id is added whether
+or not anything asks for it, and a chain's markers show the line as the recipe wrote it, without it;
+an Auto-assign run's marker shows its line with the id. These lines run exactly as written, with no
+session known for them:
+
+- a line on Antigravity or Codex, or any line whose first word is not `claude`;
+- a Claude Code line that already names its own session, by `--session-id`, `--resume` (`-r`), or
+  `--continue` (`-c`);
+- an interactive line, which opens its session in the run's terminal, and a shell step.
+
+To learn each step's session while the run goes, hand `chain` or `assign` the option
+`--session-file FILE`, as the task run takes it (see The task run above); the extension hands it to
+no chain and no Auto-assign run today. Each time a run of a line under an id the runner chose is
+about to start, the runner writes FILE whole afresh, at once, a file whose name opens
+`.gurita-sessions-` written beside it and renamed over it, so a reader that finds it standing reads
+all of it. It holds one JSON object, each entry naming the step where the task run's names a task:
+
+```
+{"sessions": [
+  {"line": 1, "total": 3, "skill": "answer-all-open-questions-with-recommendation", "harness": "claude", "session_id": "0b7c…", "started": 1795791005},
+  {"line": 2, "total": 3, "skill": "derive-tasks", "harness": "claude", "session_id": "51fe…", "started": 1795791759}
+]}
+```
+
+`line` is the number of the step's line, `total` the number of the chain's lines, and `skill` the
+skill that line invokes, as the end file names them, or `null` for a line invoking none; an
+Auto-assign run's entry is always line 1 of 1 with `skill` `null`, since its line invokes no skill,
+whatever the briefs in its prompt name. `started` is the moment that run of the line started, in
+whole seconds since the Unix epoch. The file holds one entry per step so far, in the chain's order,
+the session of a line's second run taking the place of its first's. A step with no session known
+writes nothing, so while it runs the file still ends on the last step that had one: the file does
+not say that the chain has moved on. A file that cannot be written is reported in one line before
+the line runs, `The session file <FILE> could not be written` and, on an Auto-assign run, why, and
+the run goes on. Without the option no file is written, and the progress file is the same either way.
+
 ### Remote Control on interactive lines
 
 The `chain` and `loop` commands also take the option `--remote-control NAME FILE`, through which an
@@ -3779,8 +3826,8 @@ always exits 0, so it never holds up or changes the session. A chain neither mak
 and a blank NAME or FILE is refused before anything runs.
 
 A headless line, a shell step, and an interactive line on another harness, such as `agy -i` or
-`codex`, stand as written either way, and each step marker still shows the line as the recipe wrote
-it, without the added words. Without the option every line runs exactly as written.
+`codex`, stand as they do without the option, and each step marker still shows the line as the recipe wrote
+it, without the added words. Without the option every interactive line runs exactly as written.
 
 In the task run, the same option changes only the line that reopens a stopped Claude Code task
 session for you, as The task run above describes it: `--remote-control NAME` is added before the

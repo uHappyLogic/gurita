@@ -6,9 +6,9 @@ print it checks.
 Stdlib only, Python 3.9 or later, shipped in the extension's package beside its `bundled/`
 directory and runnable by hand outside the editor.
 
-    runner.py chain [--close-when-finished] [--finished-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] -- LINE...
+    runner.py chain [--close-when-finished] [--finished-file FILE] [--session-file FILE] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] -- LINE...
     runner.py loop --mission PATH [--task TITLE HARNESS MODEL EFFORT SOURCE]... [--default HARNESS MODEL EFFORT] [--notice TEXT]... [--pause-file FILE] [--session-file FILE] [--print-dir DIR] [--end-file FILE] [--progress-file FILE] [--remote-control NAME FILE] [--end-session-file FILE] [--close-when-finished]
-    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--end-file FILE] [--progress-file FILE] [--close-when-finished]
+    runner.py assign --line LINE [--title TITLE]... [--harness HARNESS]... [--model HARNESS MODEL]... [--effort HARNESS EFFORT]... --result-file FILE [--session-file FILE] [--end-file FILE] [--progress-file FILE] [--close-when-finished]
 
 Each LINE is one argument after `--`. A line is one of three kinds, inferred from its text:
 interactive when it ends in a `# interactive` comment, headless when it otherwise holds a
@@ -22,7 +22,8 @@ and not escaped) shown as the value the session holds for it, a reference to a v
 session does not hold left as written; nothing else in the line is expanded, the marker is
 printed quoted, and the line that runs stays as written. The marker stands outside the `tee`
 below, so it never reaches the file a check step reads. Shell steps and interactive lines stand
-in the script as written, an interactive `claude` line handed `--remote-control` below aside. Each headless line's output goes through `tee` to the terminal and to a run-local
+in the script as written, an interactive `claude` line handed `--remote-control` below aside. A
+headless `claude` line runs with a session id the runner chose added, below. Each headless line's output goes through `tee` to the terminal and to a run-local
 file, and is followed by a check step, this runner started as `runner.py check`, which reads
 that line's verdict from the whole print the file holds, since a host may print several
 messages for one line (an interim message each time the skill's background agents wake its
@@ -44,9 +45,9 @@ or a document that cannot be read, makes the line count as stopped all the same,
 being the gap, such as `2 open questions still lack alternatives: "A", "B"`. The advisory the skill
 prints beneath its line is not read, and every other headless line is read by its fixed line alone.
 
-A headless line that stopped is run once more, right away, exactly as the recipe wrote it, so in a
-fresh session and never by resuming the stopped one: the runner reads nothing of the line's
-harness, flags, or session and adds nothing to it. The retry stands inside the one composed script,
+A headless line that stopped is run once more, right away, as the recipe wrote it, so in a fresh
+session and never by resuming the stopped one: the retry adds nothing to the line but, on Claude
+Code, a session id of its own, below. The retry stands inside the one composed script,
 as a second copy of the line's `tee` group and check step that runs only when the first check
 stopped: the script hands the first check the exit status its `tee` group ended with
 (`--first-run "$?"`), and that check, on a stopping print, records the line as retried and exits
@@ -71,6 +72,18 @@ early writes nothing, and a file that cannot be written is reported in one line 
 
 The values a chain's line references reach it through the environment the runner is started in,
 as `"$GURITA_*"` session variables; the command line carries none.
+
+Each run of a headless Claude Code line of a chain, its retry included, and the line `assign` is
+handed when it is one, runs under a session id the runner chooses, a fresh UUID for each run, added
+right after the line's command, its first word, `claude`:
+
+    claude --session-id UUID -p "/gurita:..." ...
+
+A line that already names its own session, by `--session-id`, `--resume` (`-r`), or `--continue`
+(`-c`) among the words of its command, is left untouched, and so is every line whose first word is
+another, an Antigravity or a Codex line among them: such a line runs exactly as written and leaves no
+session known. An interactive line and a shell step get no id either. A chain's step marker and
+retry marker show the line as the recipe wrote it, without the id.
 
 `loop` is the shipped task run, started once for the whole run; a run started by hand is given
 exactly what the extension gives it, through the same flags. Each `--task` group hands one task's
@@ -262,6 +275,21 @@ interactive resume reopen the session by the same id, so they add nothing. A ses
 written. A file that cannot be written is reported in one line once the session has ended, and the
 run goes on. With no `--session-file` nothing is written.
 
+`chain` and `assign` take `--session-file FILE` too, and write FILE in the same way and form, an
+entry naming the step in place of a task's title:
+
+    {"line": N, "total": M, "skill": SKILL or null, "harness": "claude", "session_id": ID, "started": STARTED}
+
+`line`, `total`, and `skill` are the step's as the end file below names a chain's, an assign run's
+being 1, 1, and null, since the assigning line invokes no skill, whatever the briefs in its prompt
+hold. `started` is the moment that run of the line started. FILE is written whole afresh as each run
+of a line the runner gave an id is about to start, holding one entry per step so far, in the chain's
+order, a retry's new session taking the place of its step's first. A step with no session known, a
+shell step, an interactive line, an Antigravity or Codex line, or a line naming its own session,
+writes nothing, so FILE then still ends on the last step that had one: it does not say that the
+chain has moved on. A file that cannot be written is reported in one line before the line runs, and
+the run goes on.
+
 `--print-dir DIR` hands the print directory, outside the project, in which each Antigravity task's
 headless print is kept, so that the print, Antigravity keeping its conversations in a form nothing
 else reads, outlives the session and the run. The runner makes DIR when it does not stand. Each
@@ -411,7 +439,7 @@ FILE and the shell's process id written beside it and renamed over it, so the fi
 the variable set writes the id and no later one rewrites it; it prints nothing, discards a failure
 to write, and always exits 0. Which event first sees the variable is left to the session. A
 chain neither makes nor removes FILE. A headless line, a shell step, and an interactive line on
-another harness (`agy`, `codex`, or any first word but `claude`) stand as written, the step marker
+another harness (`agy`, `codex`, or any first word but `claude`) stand as without it, the step marker
 shows every line as the recipe wrote it, and with no `--remote-control` the composed script is
 exactly the same as before the option was.
 
@@ -655,6 +683,12 @@ SESSION_ID_FIELDS = {ANTIGRAVITY: "conversation_id", CODEX: "thread_id"}
 ID_POLL_SECONDS = 0.2
 # The prefix of the file the session file is written beside before it is renamed over it.
 SESSION_FILE_PREFIX = ".gurita-sessions-"
+# The flag a Claude Code line is given the id the runner chose by, and the words by which a line
+# already names its own session, the short forms and one joined to its value included, so it is given none.
+SESSION_ID_FLAG = "--session-id"
+OWN_SESSION_FLAG = re.compile(r"--(?:session-id|resume|continue)(?:=.*)?|-p?[cr].*", re.DOTALL)
+# A shell word that ends a line's first command, the words after it being another command's.
+COMMAND_END = re.compile(r"[;|&()]+")
 # An Antigravity task's kept print, in the print directory `--print-dir` names: the name it is teed
 # to until its first event names the conversation, opening on a dot, and the ending of the name it
 # then takes, `<conversation_id>.jsonl`, an id that is not one plain file name keeping none.
@@ -910,6 +944,66 @@ def with_remote_control(line: str, remote: Optional[RemoteControl]) -> str:
     return line[: command.end()] + added + line[command.end() :]
 
 
+def command_words(line: str) -> List[str]:
+    """The shell words of the line's first command, unquoted, up to the operator or comment that ends
+    it; a line whose quoting does not close is split at its whitespace alone."""
+    reader = shlex.shlex(line, posix=True, punctuation_chars=True)
+    reader.whitespace_split = True
+    words: List[str] = []
+    try:
+        for word in reader:
+            if COMMAND_END.fullmatch(word):
+                break
+            words.append(word)
+    except ValueError:
+        return line.split()
+    return words
+
+
+def takes_session_id(line: str) -> bool:
+    """Whether the runner gives a run of this headless line a session id of its own: its first word is
+    `claude`, and it does not already name its session."""
+    if CLAUDE_COMMAND.match(line) is None:
+        return False
+    return not any(OWN_SESSION_FLAG.fullmatch(word) for word in command_words(line))
+
+
+def with_session_id(line: str, session_id: str) -> str:
+    """The Claude Code line as it runs under the id the runner chose: `--session-id` and the id added
+    right after its first word, `claude`, the rest as written."""
+    command = CLAUDE_COMMAND.match(line)
+    if command is None:
+        raise ValueError("only a line whose command is claude takes a session id")
+    return f"{line[: command.end()]} {SESSION_ID_FLAG} {shlex.quote(session_id)}{line[command.end() :]}"
+
+
+def step_session(number: int, total: int, skill: Optional[str], session_id: str) -> Dict[str, object]:
+    """A session file's entry for a step's Claude Code session, all but its `started` moment."""
+    return {"line": number, "total": total, "skill": skill, "harness": CLAUDE, "session_id": session_id}
+
+
+def session_step(path: str, written: str, run_dir: str, numbers: List[int], entry: Dict[str, object]) -> str:
+    """The script's step writing a chain's session file at `path` as a run of a line under a session id
+    is about to start, whole at once: the run's `entry`, its `started` read from the clock then, goes
+    to a run-local file of its step, a retry's in place of the first run's, and the entries of the
+    steps `numbers`, the last of them this one, are written to `written`, beside `path`, and renamed
+    over it. A file that cannot be written is reported in one line, and the chain goes on."""
+
+    def entry_file(number: object) -> str:
+        return shlex.quote(os.path.join(run_dir, f"session-{number}.json"))
+
+    target, beside = shlex.quote(os.path.abspath(path)), shlex.quote(written)
+    opening = shlex.quote(json.dumps(entry, ensure_ascii=False)[:-1])
+    entries = " && printf ', ' && ".join(f"command cat {entry_file(number)}" for number in numbers)
+    failure = shlex.quote(f"The session file {path} could not be written.")
+    return (
+        f"{{ printf '%s, \"started\": %s}}' {opening} \"$(command date +%s)\" >| {entry_file(entry['line'])}"
+        f" && {{ printf '{{\"sessions\": [' && {entries} && printf ']}}\\n'; }} >| {beside}"
+        f" && command mv -f {beside} {target}; }} 2>/dev/null"
+        f" || {{ command rm -f {beside} 2>/dev/null; printf '%s\\n' {failure}; }}"
+    )
+
+
 def compose_script(
     lines: List[str],
     run_dir: str,
@@ -919,6 +1013,7 @@ def compose_script(
     kept: Optional[str] = None,
     progress_file: Optional[str] = None,
     remote: Optional[RemoteControl] = None,
+    session_file: Optional[str] = None,
 ) -> str:
     """The one shell script a chain runs as, every run-local path written out quoted; before
     each line it prints that line's marker, its session-variable references shown as their
@@ -936,7 +1031,10 @@ def compose_script(
     `progress_file`, a chain's progress file, the script writes it as each line starts, before the
     line's marker, whole at once (see `progress_step`). With `remote`, a connected project's Remote
     Control, each interactive line whose command is `claude` runs with the flag and the id hook
-    added (see `with_remote_control`), its marker still showing the line as written."""
+    added (see `with_remote_control`), its marker still showing the line as written. Each copy of a
+    chain's headless Claude Code line naming no session of its own runs under a fresh session id (see
+    `with_session_id`), its markers still showing the line as written, and with `session_file` the
+    script writes that file before each such copy's marker (see `session_step`)."""
     progress = shlex.quote(os.path.join(run_dir, PROGRESS_FILE))
     verdicts = shlex.quote(os.path.join(run_dir, VERDICTS_FILE))
     line_status = shlex.quote(os.path.join(run_dir, LINE_STATUS_FILE))
@@ -945,16 +1043,33 @@ def compose_script(
     )
     total = len(lines)
     parts = []
-    written = progress_beside(progress_file) if progress_file is not None else None
+    written = beside(progress_file, PROGRESS_FILE_PREFIX) if progress_file is not None else None
+    sessions_written = beside(session_file, SESSION_FILE_PREFIX) if session_file is not None else None
+    identified: List[int] = []
+
+    def copy_of(number: int, line: str) -> str:
+        """The line as one copy of it runs, under a fresh session id where it takes one, the step
+        writing the session file first."""
+        if number not in identified:
+            return line
+        session_id = new_session_id()
+        if sessions_written is not None:
+            entry = step_session(number, total, line_skill(line), session_id)
+            parts.append(session_step(session_file, sessions_written, run_dir, identified, entry))
+        return with_session_id(line, session_id)
+
     for number, line in enumerate(lines, start=1):
         if written is not None:
             parts.append(progress_step(progress_file, written, number, total, line))
         parts.append(f"printf '%s\\n' {number} >| {progress}")
+        if checked and line_kind(line) == HEADLESS and takes_session_id(line):
+            identified.append(number)
+        running = copy_of(number, line)
         parts.append(f"printf '%s\\n' {shlex.quote(step_marker(number, total, line, values))}")
         if not checked or line_kind(line) == HEADLESS:
             output = shlex.quote(print_file(run_dir, number))
             parts.append("{")
-            parts.append(line)
+            parts.append(running)
             if kept is not None and not checked:
                 parts.append(f"}} | command tee -a {output} {shlex.quote(kept)}")
             else:
@@ -969,9 +1084,10 @@ def compose_script(
                     checking += f" --alternatives-of {shlex.quote(mission)}"
                 parts.append(f'{checking} --first-run "$?" || {{')
                 parts.append(f'[ "$?" -eq {RETRY_STATUS} ] || exit 1')
+                running = copy_of(number, line)
                 parts.append(f"printf '%s\\n' {shlex.quote(retry_marker(number, total, line, values))}")
                 parts.append("{")
-                parts.append(line)
+                parts.append(running)
                 parts.append(f"}} | command tee {output}")
                 parts.append(f"{checking} || exit 1")
                 parts.append("}")
@@ -990,11 +1106,11 @@ def progress_document(number: int, total: int, line: str) -> Dict[str, object]:
     return {"line": number, "total": total, "skill": line_skill(line)}
 
 
-def progress_beside(path: str) -> str:
-    """The file a chain's progress file is written as, beside it, before it is renamed over it: one
-    name for the whole run, opening with `PROGRESS_FILE_PREFIX`, which no other run shares."""
+def beside(path: str, prefix: str) -> str:
+    """The file a chain's progress or session file is written as, beside it, before it is renamed over
+    it: one name for the whole run, opening with `prefix`, which no other run shares."""
     directory = os.path.dirname(os.path.abspath(path))
-    return os.path.join(directory, f"{PROGRESS_FILE_PREFIX}{uuid.uuid4().hex}")
+    return os.path.join(directory, f"{prefix}{uuid.uuid4().hex}")
 
 
 def progress_step(path: str, written: str, number: int, total: int, line: str) -> str:
@@ -1284,20 +1400,28 @@ def run_chain(
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
     remote: Optional[RemoteControl] = None,
+    session_file: Optional[str] = None,
 ) -> int:
     """Run the chain's lines in one shell session and report how it ended. With `progress_file` the
     script writes that file as each line starts, and the end file holds, beside its four fields, the
     line a chain that stopped or ended early ended on, the text its report prints after
     `Run ended on: `; the terminal is shown the same either way. With `remote` each interactive line
     whose command is `claude` runs for Remote Control under its name, with the hook writing the remote
-    session's id into its file."""
+    session's id into its file. With `session_file` the script writes that file as each run of a line
+    under a session id the runner chose is about to start."""
     fixed_lines = FIXED_LINES_FILE
     if any(line_kind(line) == HEADLESS for line in lines):
         read_fixed_lines(fixed_lines)
     run_dir = tempfile.mkdtemp(prefix="gurita-run-")
     try:
         script = compose_script(
-            lines, run_dir, fixed_lines, dict(os.environ), progress_file=progress_file, remote=remote
+            lines,
+            run_dir,
+            fixed_lines,
+            dict(os.environ),
+            progress_file=progress_file,
+            remote=remote,
+            session_file=session_file,
         )
         process = subprocess.Popen(session_shell(dict(os.environ)) + ["-c", script])
         status = wait_for_shell(process)
@@ -1563,7 +1687,7 @@ def retry_line(chosen: Assignment, session_id: str, last_message: str) -> str:
 
 
 def new_session_id() -> str:
-    """A fresh id the runner chooses for a Claude Code task session: a random UUID."""
+    """A fresh id the runner chooses for a Claude Code session: a random UUID."""
     return str(uuid.uuid4())
 
 
@@ -2888,14 +3012,25 @@ def run_assign(
     close_when_finished: bool = False,
     end_file: Optional[str] = None,
     progress_file: Optional[str] = None,
+    session_file: Optional[str] = None,
 ) -> int:
     """Run the assigning line, check every entry of its print, and report what was taken and left.
-    With `progress_file` the end file holds `ended_on` beside its four fields, always None, since an
+    A Claude Code line naming no session of its own runs under a fresh session id, which
+    `session_file`, when given, names before the line starts, a file that cannot be written being
+    reported in one line and the run going on. With `progress_file` the end file holds `ended_on` beside its four fields, always None, since an
     assign run ends on no line read; the terminal is shown the same either way."""
     if not line.strip():
         raise RunnerError("the assigning line is blank")
     remaining = handed_titles(titles)
     lists = handed_lists(harnesses, models, efforts)
+    if takes_session_id(line):
+        session_id = new_session_id()
+        line = with_session_id(line, session_id)
+        if session_file is not None:
+            # The assigning line invokes no skill, though a brief its prompt holds may name one.
+            entry = {**step_session(1, 1, None, session_id), "started": whole_seconds(wall_clock())}
+            failure = write_whole(session_file, {"sessions": [entry]}, SESSION_FILE_PREFIX, "The session file")
+            say([] if failure is None else [failure])
     run_dir = tempfile.mkdtemp(prefix="gurita-assign-")
     try:
         left = run_assign_session(line, run_dir)
@@ -2931,6 +3066,17 @@ def add_progress_file(parser: argparse.ArgumentParser, written: str) -> None:
         help="the progress file, handed only on a connected project's runs: with it the end file "
         f"also holds ended_on, the line a stopped run ended on, or null, and {written}; the "
         "terminal is shown the same either way",
+    )
+
+
+def add_step_session_file(parser: argparse.ArgumentParser, written: str) -> None:
+    parser.add_argument(
+        "--session-file",
+        metavar="FILE",
+        help=f"the session file: written whole afresh {written}, holding each step's line, total, skill, "
+        "harness, session id, and started moment (whole seconds since the Unix epoch); a line on "
+        "another harness, or one naming its own session (--session-id, --resume, --continue), runs as "
+        "written and reports none",
     )
 
 
@@ -2972,7 +3118,8 @@ def build_parser() -> argparse.ArgumentParser:
         "a third time. The alternatives pass, a line invoking "
         "provide-alternatives-to-all-open-questions, has stopped as well when it ends on a success "
         "or no-op line while an open question of the mission its --mission names holds no "
-        "alternative.",
+        "alternative. Each run of a headless line whose command is claude, the second run included, "
+        "runs under a fresh --session-id the runner chooses, unless the line names its own session.",
     )
     add_close_when_finished(chain, "the chain ran all its lines")
     chain.add_argument(
@@ -2980,6 +3127,10 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="write FILE, empty, once the chain ran all its lines, before its report; "
         "a chain that stopped or ended early writes nothing",
+    )
+    add_step_session_file(
+        chain, "as each run of a headless line under a session id the runner chose starts, a retry's "
+        "session taking the place of its step's first"
     )
     add_end_file(chain)
     add_progress_file(chain, "FILE is written whole at once as each line starts, holding its line, total, and skill")
@@ -3158,7 +3309,8 @@ def build_parser() -> argparse.ArgumentParser:
         "lists. Take every entry that passes, leave each other task as it was with its reason (its "
         "one entry failed, more than one entry names it, or none does), refuse an entry naming no "
         "remaining task, and take nothing when the line failed. Write what was taken and left to "
-        "the result file, whole at once, then report it.",
+        "the result file, whole at once, then report it. A line whose command is claude runs under a "
+        "fresh --session-id the runner chooses, unless it names its own session.",
     )
     add_close_when_finished(assign, "every remaining task was taken")
     assign.add_argument("--line", required=True, metavar="LINE", help="the composed headless line that assigns the tasks")
@@ -3202,6 +3354,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="the file the entries taken and the tasks left are written to, once the line has ended",
     )
+    add_step_session_file(assign, "as the assigning line starts under a session id the runner chose")
     add_end_file(assign)
     add_progress_file(assign, "auto-assign's check writes nothing into FILE")
     return parser
@@ -3218,6 +3371,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.end_file,
                 args.progress_file,
                 read_remote_control(args.remote_control),
+                args.session_file,
             )
         if args.command == "loop":
             return run_loop(
@@ -3245,6 +3399,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.close_when_finished,
                 args.end_file,
                 args.progress_file,
+                args.session_file,
             )
         return run_check(
             args.fixed_lines, args.output, args.verdicts, args.line, args.first_run, args.alternatives_of

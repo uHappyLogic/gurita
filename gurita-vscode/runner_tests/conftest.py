@@ -19,8 +19,10 @@ scripted for it, and for the progress file copies that file as it stands, and it
 runner started as `runner.py check`, and, for Remote Control on a chain's interactive line, `/bin/sh`
 running the id hook's command with `CLAUDE_CODE_BRIDGE_SESSION_ID` set and unset, and one chain whose
 interactive line's `claude` is a stand-in placed first on `PATH` that records the arguments it is
-handed, and, for Remote Control on the task run's reopened session, `/bin/sh` running every hook its
-resume line's `--settings` JSON registers, as the stand-in for the session's process runs them at its
+handed, and, for the sessions a chain's steps and auto-assign's line report, `/bin/sh` running a whole
+composed chain or the assigning line, its `claude`, `agy`, and `codex` one stand-in placed first on
+`PATH` that records its arguments and the session file as it stands, and, for Remote Control on the
+task run's reopened session, `/bin/sh` running every hook its resume line's `--settings` JSON registers, as the stand-in for the session's process runs them at its
 turn, and, for the end-session request, a fresh interpreter running `runner.main` on a
 pseudo-terminal of its own, whose whole task run runs under each interactive shell of the sh, bash, zsh
 family found on the machine, its `claude` a stand-in `/bin/sh` script placed first on `PATH` that

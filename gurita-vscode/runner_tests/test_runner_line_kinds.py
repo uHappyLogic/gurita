@@ -3,6 +3,8 @@ invocation, a shell step otherwise."""
 
 import pytest
 
+from as_written import as_written
+
 
 @pytest.mark.parametrize(
     "line",
@@ -62,7 +64,7 @@ def test_only_headless_lines_get_a_tee_and_a_check_step(runner, tmp_path):
         'claude -p "/gurita:derive-tasks --mission "$GURITA_PATH""',
         'claude "/gurita:complete-all-tasks --mission "$GURITA_PATH""; # interactive',
     ]
-    script = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv")
+    script = as_written(runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv"))
     # The headless line's group stands twice, its second copy the one retry of a line that stopped.
     assert script.count("command tee") == 2
     assert script.count(" check ") == 2

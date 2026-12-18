@@ -1,14 +1,8 @@
 # TASKS TODO
 
-## Report Step Sessions From Chain And Assign
-
-Have `runner.py chain` and `runner.py assign` take `--session-file` as `runner.py loop` does, and add a fresh `--session-id` UUID of the runner's own choosing to each run of a headless Claude Code line of a chain and of the line `assign` is handed, a retry getting a new one, writing the file whole afresh, beside and renamed over, each time a step's session id is known, its entries naming the step (line, total, skill) in place of a task title. Antigravity and Codex lines run exactly as written and leave no session known, a line that already names its own session (`--session-id`, `--resume`, `--continue`) is left untouched and reports none, and `--progress-file` stays as it is; it is verified by pytest tests under `gurita-vscode/runner_tests/` and by the runner's `--help` and `gurita-vscode/USAGE.md` stating the report.
-
----
-
 ## Hand Every Chain Run A Session File
 
-Have the extension hand a session file to every chain and Auto-assign run of a mission or an idea, connected to Discord or not, made afresh outside the project and taken away when the terminal closes as `gurita-vscode/src/taskSessions.ts` already does for the task run, and keep the running step's reported session, with its line, total, and skill, under the mission's or the idea's path while the run goes, `--progress-file` still handed only on a connected project's runs. It is what lets **Show thinking** find the session of the step actually running, and is verified by run tests reading `--session-file` on a mission's chain, an idea's run, and an Auto-assign run of a project not connected, the step's session read from the file, and the file's directory gone once the terminal closes.
+Have the extension hand a session file to every chain and Auto-assign run of a mission or an idea, connected to Discord or not, made afresh outside the project and taken away when the terminal closes as `gurita-vscode/src/taskSessions.ts` already does for the task run, and keep the running step's reported session, with its line, total, and skill, under the mission's or the idea's path while the run goes, `--progress-file` still handed only on a connected project's runs. It is what lets **Show thinking** find the session of the step actually running, so the kept session must give way once the chain has moved on to a step reporting none (a shell step, an interactive, Codex, or Antigravity line), which the file `runner.py chain` writes does not tell today, still ending on the last step that had a session; it is verified by run tests reading `--session-file` on a mission's chain, an idea's run, and an Auto-assign run of a project not connected, the step's session read from the file and let go at a step reporting none, and the file's directory gone once the terminal closes.
 
 ---
 

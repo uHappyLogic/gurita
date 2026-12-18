@@ -2,7 +2,9 @@
 in the task run, the composed script prints `Step N of TOTAL: ` and the line's text with every
 session-variable reference in it shown as the value the session holds, quoted so nothing else in
 it is expanded, and outside a headless line's `{ ... } | tee` group, so it never reaches the file
-the check step reads. The line that runs keeps its references as written.
+the check step reads. The line that runs keeps its references as written;
+a Claude Code line's session id, which the runner adds and the marker does not show, is read by
+`test_runner_step_sessions.py`.
 
 No test starts a shell session: the scripts are read as text, and the task run's session is
 composed through `run_task_session` with `subprocess.Popen` replaced by a recorder."""
@@ -10,6 +12,8 @@ composed through `run_task_session` with `subprocess.Popen` replaced by a record
 import shlex
 
 import pytest
+
+from as_written import as_written
 
 SHELL_STEP = "source env.sh"
 HEADLESS = 'claude -p "/gurita:derive-tasks --mission "$GURITA_PATH""'
@@ -37,13 +41,13 @@ def test_the_marker_names_the_number_the_total_and_the_text(runner):
 
 
 def test_every_line_of_every_kind_gets_its_marker_in_order(runner, tmp_path):
-    script = runner.compose_script(LINES, str(tmp_path), "fixed_lines.tsv")
+    script = as_written(runner.compose_script(LINES, str(tmp_path), "fixed_lines.tsv"))
     printed = [text for _, text in marker_rows(script)]
     assert printed == [f"Step {number} of 4: {line}" for number, line in enumerate(LINES, start=1)]
 
 
 def test_each_marker_stands_directly_before_its_line(runner, tmp_path):
-    script = runner.compose_script(LINES, str(tmp_path), "fixed_lines.tsv")
+    script = as_written(runner.compose_script(LINES, str(tmp_path), "fixed_lines.tsv"))
     rows = script.splitlines()
     for index, text in marker_rows(script):
         number = int(text.split()[1])
@@ -139,7 +143,7 @@ SWEEP = 'claude -p "/gurita:answer-all-open-questions-with-recommendation --miss
 def test_a_chain_marker_shows_the_session_values_and_the_line_runs_as_written(runner, tmp_path):
     lines = ['echo "$GURITA_PATH"', SWEEP, "echo done"]
     values = {"GURITA_PATH": MISSION}
-    script = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv", values)
+    script = as_written(runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv", values))
     printed = [text for _, text in marker_rows(script)]
     assert printed == [
         f'Step 1 of 3: echo "{MISSION}"',
@@ -166,7 +170,7 @@ def test_the_chain_runner_fills_its_markers_from_its_own_environment(runner, mon
     monkeypatch.setattr(runner, "wait_for_key", lambda: None)
     monkeypatch.setattr(runner, "read_fixed_lines", lambda path: {})
     runner.run_chain([SWEEP])
-    (script,) = scripts
+    script = as_written(*scripts)
     (_, text), = marker_rows(script)
     assert text == (
         "Step 1 of 1: claude -p "

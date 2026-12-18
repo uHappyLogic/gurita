@@ -28,6 +28,7 @@ import shlex
 
 import pytest
 
+from as_written import as_written
 from timed_lines import untimed
 
 STOP_LINE = "No task matches the given name."
@@ -221,8 +222,8 @@ def test_the_script_writes_the_progress_file_whole_before_each_line_s_marker(run
 
 def test_without_a_progress_file_the_script_is_the_same(runner, tmp_path):
     lines = ["echo one", 'claude -p "/gurita:derive-tasks --mission m/"', 'claude "/gurita:ask"; # interactive']
-    assert runner.compose_script(lines, str(tmp_path), "f.tsv", progress_file=None) == runner.compose_script(
-        lines, str(tmp_path), "f.tsv"
+    assert as_written(runner.compose_script(lines, str(tmp_path), "f.tsv", progress_file=None)) == as_written(
+        runner.compose_script(lines, str(tmp_path), "f.tsv")
     )
     assert "progress.json" not in runner.compose_script(lines, str(tmp_path), "f.tsv")
 

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from as_written import as_written
+
 LINE = "claude -p 'Assign the tasks.' --model opus --effort high"
 TITLES = ("Add The Parser", "Write The Docs", "Port The Runner")
 ENABLED = [
@@ -127,7 +129,8 @@ def test_every_entry_that_passes_is_taken_and_written_to_the_result_file(runner,
     status, out, err, document, session = run_assign(runner, capsys, monkeypatch, tmp_path, output + "\n")
     assert status == 0
     assert err == ""
-    assert session.calls[0][0] == LINE
+    # The line runs as handed, a session id the runner chose added after its command.
+    assert as_written(session.calls[0][0]) == LINE
     assert document == {
         "taken": [
             taken("Add The Parser"),

@@ -16,6 +16,8 @@ import shlex
 
 import pytest
 
+from as_written import as_written
+
 EMBEDDED = "Alternatives embedded."
 SKIPPED = "No alternatives embedded — every dispatched question was skipped."
 NO_QUESTIONS = "No alternatives embedded — the document holds no questions."
@@ -109,7 +111,7 @@ def test_an_alternatives_pass_naming_no_mission_is_handed_an_empty_path(runner):
 
 def test_both_checks_of_the_alternatives_pass_are_handed_the_mission(runner, tmp_path):
     values = {"GURITA_PATH": "m/"}
-    script = runner.compose_script([OTHER_LINE, CLAUDE_LINE], str(tmp_path), "fixed_lines.tsv", values)
+    script = as_written(runner.compose_script([OTHER_LINE, CLAUDE_LINE], str(tmp_path), "fixed_lines.tsv", values))
     checks = [row for row in script.splitlines() if " check " in row]
     assert len(checks) == 4
     assert all("--alternatives-of" not in row for row in checks[:2])

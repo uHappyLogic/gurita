@@ -1,7 +1,7 @@
 """The chain's retry: a headless chain line that stopped, on a fixed stop line or on a print
-holding no fixed line, is run once more exactly as the recipe wrote it, inside the one composed
-script, as a second copy of the line's `tee` group and check step that runs only when the first
-check stopped. The second run's print is read as the first's, the chain goes on only when it ends
+holding no fixed line, is run once more as the recipe wrote it, a Claude Code line under a session id
+of its own (`test_runner_step_sessions.py`), inside the one composed script, as a second copy of the
+line's `tee` group and check step that runs only when the first check stopped. The second run's print is read as the first's, the chain goes on only when it ends
 on a success or no-op line, no line is run a third time, and a line an interrupt ended, its `tee`
 group ending with status 130, is not run again.
 
@@ -12,9 +12,12 @@ invocation as its argument, which counts its runs and prints the print scripted 
 command and no model session is started. The script-text tests and the check-step tests start
 nothing."""
 
+import re
 import shlex
 
 import pytest
+
+from as_written import as_written
 
 STOP_LINE = "No task matches the given name."
 SUCCESS_LINE = "Task completed."
@@ -47,7 +50,7 @@ def group_rows(script, line):
 
 
 def test_a_headless_line_stands_twice_as_written_each_in_a_tee_group_to_the_same_file(runner, tmp_path):
-    script = runner.compose_script([SHELL_STEP, HEADLESS, INTERACTIVE], str(tmp_path), "fixed_lines.tsv")
+    script = as_written(runner.compose_script([SHELL_STEP, HEADLESS, INTERACTIVE], str(tmp_path), "fixed_lines.tsv"))
     rows = script.splitlines()
     first, second = group_rows(script, HEADLESS)
     output = shlex.quote(runner.print_file(str(tmp_path), 2))
@@ -56,7 +59,7 @@ def test_a_headless_line_stands_twice_as_written_each_in_a_tee_group_to_the_same
 
 
 def test_the_second_copy_runs_only_when_the_first_check_exits_with_the_retry_status(runner, tmp_path):
-    script = runner.compose_script([HEADLESS, "echo later"], str(tmp_path), "fixed_lines.tsv")
+    script = as_written(runner.compose_script([HEADLESS, "echo later"], str(tmp_path), "fixed_lines.tsv"))
     rows = script.splitlines()
     first, second = group_rows(script, HEADLESS)
     first_check, second_check = rows[first + 2], rows[second + 2]
@@ -72,7 +75,7 @@ def test_the_second_copy_runs_only_when_the_first_check_exits_with_the_retry_sta
 
 
 def test_no_third_copy_of_a_line_stands_in_the_script(runner, tmp_path):
-    script = runner.compose_script([HEADLESS, HEADLESS.replace("derive-tasks", "finish-mission")], str(tmp_path), "f.tsv")
+    script = as_written(runner.compose_script([HEADLESS, HEADLESS.replace("derive-tasks", "finish-mission")], str(tmp_path), "f.tsv"))
     rows = script.splitlines()
     assert rows.count(HEADLESS) == 2
     assert script.count("command tee") == 4
@@ -80,17 +83,20 @@ def test_no_third_copy_of_a_line_stands_in_the_script(runner, tmp_path):
     assert script.count("--first-run") == 2
 
 
-def test_the_retry_adds_nothing_to_the_line_and_reads_nothing_of_it(runner, tmp_path):
+def test_the_retry_adds_nothing_to_the_line_but_a_claude_code_session_id_of_its_own(runner, tmp_path):
     lines = [
         'claude -p "/gurita:derive-tasks --mission "$GURITA_PATH"" --model "opus" --effort xhigh;',
         "agy -p '/gurita:derive-tasks --mission '\"$GURITA_PATH\" --output-format stream-json",
         "codex exec '$gurita:derive-tasks --mission '\"$GURITA_PATH\" --json",
     ]
-    script = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv")
+    composed = runner.compose_script(lines, str(tmp_path), "fixed_lines.tsv")
+    script = as_written(composed)
     for line in lines:
         assert len(group_rows(script, line)) == 2
     for word in ("--resume", "--conversation", "--session-id", "exec resume"):
         assert word not in script
+    ids = re.findall(r"^claude --session-id (\S+) ", composed, re.MULTILINE)
+    assert len(ids) == len(set(ids)) == composed.count("--session-id") == 2
 
 
 def test_the_retry_marker_names_the_step_and_shows_the_line_as_its_step_marker_does(runner, tmp_path):
@@ -99,7 +105,7 @@ def test_the_retry_marker_names_the_step_and_shows_the_line_as_its_step_marker_d
         "Running step 2 of 4 once more, its first run having stopped: "
         'claude -p "/gurita:derive-tasks --mission "missions/mission_sample/""'
     )
-    script = runner.compose_script([SHELL_STEP, HEADLESS], str(tmp_path), "fixed_lines.tsv", values)
+    script = as_written(runner.compose_script([SHELL_STEP, HEADLESS], str(tmp_path), "fixed_lines.tsv", values))
     rows = script.splitlines()
     first, second = group_rows(script, HEADLESS)
     marker = "printf '%s\\n' " + shlex.quote(runner.retry_marker(2, 2, HEADLESS, values))

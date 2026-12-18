@@ -33,6 +33,7 @@ import sys
 
 import pytest
 
+from as_written import as_written
 from test_runner_resume import (  # noqa: F401  (fixtures the task run's tests use)
     MISSION,
     RESUME_LINES,
@@ -93,8 +94,8 @@ def remote(runner, id_file):
 
 
 def compose(runner, tmp_path, lines, **options):
-    return runner.compose_script(
-        lines, str(tmp_path / "run"), str(tmp_path / "fixed.tsv"), {"GURITA_PATH": "m/"}, **options
+    return as_written(
+        runner.compose_script(lines, str(tmp_path / "run"), str(tmp_path / "fixed.tsv"), {"GURITA_PATH": "m/"}, **options)
     )
 
 
