@@ -64,6 +64,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A thinking window's tab takes its owner's colour and an icon of its own.** The tab carries the colour of the mission or idea its session belongs to, and its `lightbulb` codicon is replaced by a built-in codicon that neither a mission's nor an idea's window carries, such as `eye` or `comment-discussion`, drawn in that colour; which codicon it is is left to delivery.
 
+- **The palette is the theme's terminal ANSI colours.** The colours are the active theme's chromatic terminal ANSI colours, `terminal.ansiRed`, `terminal.ansiGreen`, `terminal.ansiYellow`, `terminal.ansiBlue`, `terminal.ansiMagenta`, and `terminal.ansiCyan`, each referred to as a `ThemeColor` by its id; whether their `terminal.ansiBright*` counterparts join the palette is left to delivery. The extension contributes no colour to `package.json` and holds no colour value of its own, so the theme in use decides every value, light, dark, and high-contrast alike.
+
 ### Variant names
 
 - **A one-line variant is named by its model, then its effort.** The name states those two and nothing else, neither the harness nor whether the line runs interactively or headless: `fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`.
