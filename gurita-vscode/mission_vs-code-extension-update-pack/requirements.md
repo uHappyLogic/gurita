@@ -68,6 +68,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A promoted mission shares its idea's colour.** The new mission takes the colour its idea carried, copied from the idea whose handover mark names the mission's path, and the handed-over idea keeps carrying it too, the pair counting as one carrier of the colour. The idea's still-open window and the promotion run's terminal, held under the idea's path, therefore show the same colour as the mission's row, window, and terminals until the mission's `Mission-finish:` commit removes both together.
 
+- **Every state icon carries the colour.** The side-bar row keeps swapping its icon by state, and all three icons carry the mission's or idea's colour: the rocket or light bulb while idle, the spinning icon while a run goes, and the bell with a dot while it waits on the user. The editor tab keeps the coloured idle icon whatever the state.
+
 ### Variant names
 
 - **A one-line variant is named by its model, then its effort.** The name states those two and nothing else, neither the harness nor whether the line runs interactively or headless: `fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`.
