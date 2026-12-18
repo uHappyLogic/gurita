@@ -30,6 +30,31 @@
   </open-question>
   <open-question id="Colours beyond the palette">
     <question>Each live mission and each idea is to get a distinct colour from a palette of a fixed number of colours, and a project can hold more live missions and ideas than any palette has colours. What do the missions and ideas beyond that number get: a colour another one already carries, a repeated colour told apart by a second mark, or no colour?</question>
+    <alternative id="Reuse a carried colour">
+      Once every palette colour is carried, each further live mission or idea gets a palette colour another one already carries, the reuse spread so that no colour is carried by many more than the others. Nothing else tells two carriers of one colour apart: the side-bar row, the editor tab, and the run terminals show that colour alone.
+      <advantage>Every live mission and idea stays coloured, and nothing is added beyond the palette itself: it works with any palette source, any drawing form, and any way of assigning, and a colour worked out from the path alone gives it with no extra rule.</advantage>
+      <drawback>Two missions or ideas sharing a colour cannot be told apart at a glance. That happens exactly when the most are open at once, the case the goal&apos;s colour coding is for, so the user is back to reading truncated tab titles and terminal names for those two.</drawback>
+    </alternative>
+    <alternative id="Repeat with a text mark">
+      Once every palette colour is carried, a further live mission or idea gets a colour another already carries, and the second and later carriers of a colour also get a short text mark, such as a number or letter, in the three places it shows: its row&apos;s description, its window&apos;s tab title, and its run terminals&apos; name. The first carrier stays unmarked.
+      <advantage>A repeated colour is still told apart in all three places, and with any palette source or drawing form, because the side-bar row, the tab title, and the terminal name all take text today.</advantage>
+      <drawback>The mark is text in titles VS Code truncates, the tab title and the terminal list&apos;s name, so telling a pair apart is again a matter of reading. It changes the terminal name `Gurita: &lt;recipe&gt; (&lt;path&gt;)`, and the mark must stay as stable as the colour, which rests on how the colour assignment and keeping question settles.</drawback>
+    </alternative>
+    <alternative id="Repeat with a graphic mark">
+      Once every palette colour is carried, a further live mission or idea gets a colour another already carries, and the second and later carriers of a colour are drawn differently in the icon itself, such as an outlined instead of a filled colour background or a notch in one corner, on its side-bar row, its editor tab, and its terminal entry, from icon images of the extension&apos;s own.
+      <advantage>A repeated colour is told apart at a glance with no text added, so the palette&apos;s count is multiplied by the number of marks without the glance the goal asks for being given up.</advantage>
+      <drawback>It is viable only if the extension draws its own icon images on all three components, which the colour drawing form question and the terminal entry icon question own: a terminal&apos;s `color` option takes a theme colour alone, so a mark on the terminal entry needs an image as its `iconPath`. A fill or notch at icon size is easy to miss, and the marks are a fixed number too, so the overflow only moves further out.</drawback>
+    </alternative>
+    <alternative id="Leave the excess uncoloured">
+      Once every palette colour is carried, a further live mission or idea gets no colour: its row and editor tab keep the theme&apos;s own icon colour and its terminals the default, as today. It takes the first palette colour freed afterwards, when a mission finishes or an idea leaves `ideas/`.
+      <advantage>Every colour that shows still means exactly one mission or idea, so a coloured terminal or tab is never matched to the wrong one, and nothing is added beyond the palette.</advantage>
+      <drawback>The missions and ideas beyond the count are the ones the user cannot match at a glance, and several uncoloured ones look alike just as all do today. Which ones go uncoloured, and whether picking up a freed colour later is allowed, rest on how the colour assignment and keeping question settles: a colour worked out from the path alone has no notion of a colour being free.</drawback>
+    </alternative>
+    <alternative id="Grow the palette">
+      The palette has no fixed count: beyond its base colours the extension works out further ones, such as hues spaced between those already carried at a lightness set for light and for dark themes, so every live mission and idea carries a colour no other one does.
+      <advantage>The goal&apos;s promise of a distinct colour for each live mission and idea holds for any number of them, with no shared colour and no second mark to read.</advantage>
+      <drawback>Past roughly ten to twelve, worked-out hues sit so close that distinct is nominal and the glance fails anyway, and each must be checked for contrast on both themes. It is viable only if the palette is of fixed colour values of the extension&apos;s own, which the colour palette source question owns, since theme colours and contributed colours are fixed in number, and a terminal&apos;s `color` option takes a theme colour alone, so the terminal entry shows a worked-out colour only through an icon image, which the colour drawing form and terminal entry icon questions own.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Colour across promotion">
     <question>An idea promoted to a mission stands in `ideas/` as handed over until that mission finishes, and the mission is a new live mission with a side-bar row, a window, and terminals of its own. Colours are to be kept stable across promotions. Does the new mission take the colour its idea carried, the two sharing it from then on, or get a colour of its own like any other new mission?</question>
