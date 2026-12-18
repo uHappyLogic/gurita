@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tint The Side-Bar Row Icons
-
-Draw each mission row's and each idea row's `ThemeIcon` in the side-bar view in its assigned colour as a `ThemeColor`, on all three state icons: the rocket or light bulb while idle, the spinning icon while a run goes, and the bell with a dot while it waits on the user, so a row can be matched to its tab and terminals at a glance. It is verified by the tree's tests reading the colour on each state's icon for a mission and for an idea, and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Tint The Mission And Idea Window Tabs
 
 Give a mission's window tab and an idea's window tab the same tinted `ThemeIcon` its side-bar row carries while idle, set through the existing cast with `engines.vscode` left at 1.107.0, the tab keeping the coloured idle icon whatever the run's state and no icon image made or kept. It is verified by the window tests reading the tab icon's colour for a mission and for an idea, a promoted pair showing one colour, and by `gurita-vscode/USAGE.md` stating that a host below 1.108 keeps drawing the tab with no icon and therefore no colour.

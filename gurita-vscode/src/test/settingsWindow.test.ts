@@ -154,6 +154,9 @@ const stub = {
   ThemeIcon: class {
     constructor(readonly id: string) {}
   },
+  ThemeColor: class {
+    constructor(readonly id: string) {}
+  },
   EventEmitter: StubEventEmitter,
   RelativePattern: class {
     constructor(

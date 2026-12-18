@@ -157,7 +157,8 @@ Command Palette.
 - Its icon spins while a run started for the mission is going, until the run ends at its end
   file, or its terminal closes should that come first (see When a run ends below). While no run
   of it goes and the mission waits on you, the icon is a bell with a dot (`bell-dot`), and
-  otherwise, the mission merely idle, it is a steady mission icon.
+  otherwise, the mission merely idle, it is a steady rocket. All three are drawn in the mission's
+  colour (see Each mission's and idea's colour below).
 - A mission waits on you in exactly two states. One is recommendations standing to be approved:
   every open question carries a pick, so the step is **Derive tasks** with questions still open.
   The other is a run that stopped, from the moment it stops, at its end file, until its terminal
@@ -241,7 +242,8 @@ read, with no mission live too, and not while they cannot be read.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
   open (see An idea's runs below). Otherwise it is a steady light bulb, however many open questions
-  stand. An idea that waits counts in the view's badge.
+  stand. All three are drawn in the idea's colour (see Each mission's and idea's colour below). An
+  idea that waits counts in the view's badge.
 - Its hover text gives the title, the path, the state in words, the number of open questions, and
   whether a run is going. For an idea with no review recorded it adds that a review pass that found
   nothing to raise or list leaves no record.
@@ -275,6 +277,10 @@ green, yellow, blue, magenta, and cyan (`terminal.ansiRed`, `terminal.ansiGreen`
 `terminal.ansiYellow`, `terminal.ansiBlue`, `terminal.ansiMagenta`, and `terminal.ansiCyan`). The
 theme decides how each of them looks, light, dark, and high-contrast alike; the extension adds no
 colour to the theme and holds none of its own.
+
+In the side bar the colour tints the icon of the mission's or the idea's row in every state: the
+rocket or the light bulb while idle, the spinning icon while a run goes, and the bell with a dot
+while it waits on you. The other rows' icons stay uncoloured.
 
 - A mission or an idea gets its colour when the extension first reads it: the first of the six that
   no other live mission or idea carries. Where several are first read at once, the missions are given

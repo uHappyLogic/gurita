@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { storedColours } from '../colours';
+import { COLOUR_PALETTE, storedColours } from '../colours';
 import { IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 // The side-bar view's tree, against a stub of the `vscode` module standing in for the editor: a
 // tree stand-in recording the view the extension creates and its data provider, the event
@@ -98,8 +98,15 @@ class StubTreeItem {
   ) {}
 }
 
-class StubThemeIcon {
+class StubThemeColor {
   constructor(readonly id: string) {}
+}
+
+class StubThemeIcon {
+  constructor(
+    readonly id: string,
+    readonly color?: StubThemeColor,
+  ) {}
 }
 
 class StubEventEmitter<T> {
@@ -155,6 +162,7 @@ const stub = {
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   TreeItem: StubTreeItem,
   ThemeIcon: StubThemeIcon,
+  ThemeColor: StubThemeColor,
   EventEmitter: StubEventEmitter,
   RelativePattern: class {
     constructor(
@@ -1653,6 +1661,38 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   await until(() => ideaItem('Open idea').iconPath?.id === missionTree.IDEA_ICON, 'a finished run leaves its idea idle');
   assert.strictEqual(view.badge, undefined);
   closeTerminal(finished);
+});
+
+test("a mission's and an idea's row draws its icon in the colour kept for it in all three states, idle, running, and waiting, and no other row's icon is coloured", async () => {
+  const OPEN = 'ideas/b-open/';
+  const kept = storedColours(context.workspaceState);
+  const rows = [
+    { drawn: () => item('Beta mission'), idle: missionTree.MISSION_ICON, colour: kept.missions[BETA], start: () => runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA }) },
+    { drawn: () => ideaItem('Open idea'), idle: missionTree.IDEA_ICON, colour: kept.ideas[OPEN], start: () => runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {}) },
+  ];
+  assert.notStrictEqual(rows[0].colour, rows[1].colour, 'the mission and the idea carry two colours');
+  for (const { drawn, idle, colour, start } of rows) {
+    assert.ok((COLOUR_PALETTE as readonly string[]).includes(colour), 'a palette colour is kept');
+    const shows = (icon: string, state: string) => {
+      const { iconPath, label } = drawn();
+      assert.strictEqual(iconPath?.id, icon, `${label} ${state}`);
+      assert.ok(iconPath.color instanceof StubThemeColor, `${label} ${state} is coloured through a ThemeColor`);
+      assert.strictEqual(iconPath.color.id, colour, `${label} ${state} carries its own colour`);
+    };
+    shows(idle, 'idle');
+    start();
+    const terminal = terminals[terminals.length - 1];
+    shows(missionTree.RUNNING_ICON, 'running');
+    fs.writeFileSync(endFileOf(terminal), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review"}');
+    await until(() => drawn().iconPath?.id === missionTree.WAITING_ICON, 'the stopped run makes the row wait');
+    shows(missionTree.WAITING_ICON, 'waiting');
+    closeTerminal?.(terminal);
+    shows(idle, 'idle again');
+  }
+  for (const label of [...STARTING_LABELS, ...GROUP_LABELS]) {
+    const { iconPath } = item(label);
+    assert.ok(iconPath !== undefined && iconPath.color === undefined, `${label} stays uncoloured`);
+  }
 });
 
 test('the Ideas row holds one failure note while ideas/ cannot be read, and stands not while the live read fails', async () => {
