@@ -96,5 +96,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A thinking window stays on the session it was opened on.** A window opened from the running banner behaves as every thinking window does today: its tab title and page are fixed at opening, and it keeps following that one transcript, which stops growing once the step or the stopped line ends. When the run moves on to its next step or to a retry, the window says nothing of it; a further **Show thinking** click opens the new session in a window of its own, or reveals it where one is already open, so one window per transcript holds as `openThinkingWindow` keys it today.
 
+- **Only a Claude Code step has thinking to show.** **Show thinking** covers a chain's running step only when it runs on Claude Code, from its transcript under `~/.claude/projects/`. A Codex or Antigravity step is treated as a step with no transcript to open; covering those two harnesses is left to a later mission, not ruled out for good.
+
 ## Out of Scope
 
