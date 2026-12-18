@@ -1192,7 +1192,7 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
   const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
   try {
     let from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 2, harness: 'claude-desktop' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, line: 2, harness: 'claude-desktop' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude-desktop', form: 'headless' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.strictEqual(
@@ -1224,7 +1224,7 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
       "Finish mission's headless line is stored made interactive on Claude Desktop, its -p, model, effort, and bypass flag dropped",
     );
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 3, harness: 'claude-desktop' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, line: 3, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, "the pick on Review requirements's last line is posted to the window");
     const firstRun = (JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[]).filter((each) => each.recipe === 'Review requirements');
     assert.deepStrictEqual(firstRun.map((each) => each.name), ['custom 1']);
@@ -1284,8 +1284,8 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
       'the window is posted each line with its form and the forms its dropdown offers',
     );
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 1, harness: 'antigravity', form: 'interactive' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, line: 1, harness: 'antigravity', form: 'interactive' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'sideways' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'headless' });
     await new Promise((resolve) => setTimeout(resolve, 200));

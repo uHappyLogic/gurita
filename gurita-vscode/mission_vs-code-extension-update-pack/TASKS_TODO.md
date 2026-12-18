@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Title The Shipped Chains And The Task Run
-
-Write a `####` sub-heading naming each multi-line shipped chain's variant by the steps it goes through, in order, with no model or effort (`starting state, review, alternatives, picks` on `Review requirements`, `answer, review, alternatives, picks` on `Approve picks and review again` in place of its `default`, `answer, derive` on `Derive tasks`, and `answer, derive, assign, complete` on `Derive and complete tasks`), and name the one variant of `Complete tasks` `per-task assignment`, with `isTaskRun` recognising only the shipped variant and a stored copy standing in for that new name. Records and selections naming the old `default` are left unmatched, which `gurita-vscode/USAGE.md` states; it is verified by the recipe, page, and Settings tests showing the new names beneath the buttons, in their dropdowns, in the running headline, and under **Variants**, with `Complete tasks` still starting the task run and `Derive and complete tasks` still ending in it.
-
----
-
 ## Mark The Default In Variant Dropdowns
 
 Mark the entry of a recipe's default variant with the suffix `(default)` after its name in every variant dropdown (the mission page's recipe list, the fixed-name buttons, the answer-with-alternative buttons, and the idea window's buttons), the way a project variant's entry already carries `(project)`, while every button keeps showing the selected variant's bare name. It is needed now that no shipped variant is called `default`, and is verified by the page tests reading the suffix on the default's entry alone, a default picked in the Settings window included, and by `gurita-vscode/USAGE.md` stating it.

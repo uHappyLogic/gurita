@@ -57,8 +57,9 @@
 // cannot fill, hold within that list, and the buttons that run a recipe by its fixed name are untouched by
 // it. In the shipped file every chain declares its one step and spans no other, while the button
 // recipes declare nothing. The shipped `Complete tasks`
-// (`TASK_RUN_RECIPE`) holds its `Stage:` and `Description:` lines and no block, so it reads as a
-// recipe of one variant, `default`, of no line: that shipped variant, or the stored copy a rename
+// (`TASK_RUN_RECIPE`) holds its `Stage:` and `Description:` lines and one `####` sub-heading with no
+// block beneath it, so it reads as a recipe of one variant, `per-task assignment`
+// (`TASK_RUN_VARIANT`), of no line: that shipped variant, or the stored copy a rename
 // makes stand in for it, is the task run (`isTaskRun`), which a mission page draws as an entry of
 // its own kind whose click starts the task run the extension composes from each remaining task's
 // assignment, never a chain; a project or own variant joining the recipe by its heading, or any
@@ -116,10 +117,17 @@ export const KNOWN_PLACEHOLDERS: readonly string[] = [
 export const ONE_BLOCK_VARIANT = 'default';
 
 /**
- * The shipped recipe whose button starts the task run: its shipped variant of no line, the one the
- * shipped file's heading with no block reads as, is the task run (`isTaskRun`).
+ * The shipped recipe whose button starts the task run: its shipped variant of no line
+ * (`TASK_RUN_VARIANT`) is the task run (`isTaskRun`).
  */
 export const TASK_RUN_RECIPE = 'Complete tasks';
+
+/**
+ * The name the shipped file gives the one variant of `Complete tasks`, the task run: each task runs
+ * on the harness, model, and effort its own assignment gives. A stored copy standing in for a
+ * variant of any other name, the `default` it was once shipped as included, is no task run.
+ */
+export const TASK_RUN_VARIANT = 'per-task assignment';
 
 /**
  * The shipped recipe whose chain ends in the task run: its shipped variant, its two headless lines,
@@ -202,8 +210,8 @@ export function variantOrigin(variant: Variant): VariantOrigin {
 
 /**
  * Whether `variant` of `recipe` is the task run: a variant holding no line of the shipped recipe
- * named `Complete tasks` (`TASK_RUN_RECIPE`) that is its shipped `default`, or the stored copy a
- * rename in the Settings window made to stand in for that variant. A variant of the project's
+ * named `Complete tasks` (`TASK_RUN_RECIPE`) that is its shipped variant, `per-task assignment`
+ * (`TASK_RUN_VARIANT`), or the stored copy a rename in the Settings window made to stand in for it. A variant of the project's
  * recipe file or of the person's own joining that recipe, and any other stored variant of it, a
  * duplicate included, is none, and neither is a variant of another recipe, whatever it holds.
  */
@@ -212,7 +220,10 @@ export function isTaskRun(recipe: Recipe, variant: Variant): boolean {
     return false;
   }
   const origin = variantOrigin(variant);
-  return origin === 'shipped' || (origin === 'stored' && variant.copies?.origin === 'shipped' && variant.copies.name === ONE_BLOCK_VARIANT);
+  return (
+    (origin === 'shipped' && variant.name === TASK_RUN_VARIANT) ||
+    (origin === 'stored' && variant.copies?.origin === 'shipped' && variant.copies.name === TASK_RUN_VARIANT)
+  );
 }
 
 /**

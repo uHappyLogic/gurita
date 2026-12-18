@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { FakeElement, Page, loadScript, stylesheetRules } from './fakePage';
+import { BUTTON_RECIPES, parseShippedRecipes } from '../recipes';
+import { settingsRecipes } from '../variantEdits';
+import { parseVariantStore } from '../variantStore';
 
 // The Settings window's page script, compiled as the window loads it, run against the small
 // stand-in for the DOM in `fakePage.ts`, so the drawn settings can be walked.
@@ -3425,4 +3430,23 @@ test('the filter box takes the theme input colours and its no-match line is mute
   const empty = rules.filter((rule) => rule.selectors.includes('.settings .variant-filter-empty'));
   assert.strictEqual(empty.length, 1);
   assert.strictEqual(empty[0].declarations.get('opacity'), '0.8');
+});
+
+test("the Variants section lists every shipped chain and the task run under their variants' own names, none of them called default", () => {
+  const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+  const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const file = '/home/someone/.gurita/variants.json';
+  const fixed: readonly string[] = Object.values(BUTTON_RECIPES);
+  const page = loadSettings();
+  page.send({ type: 'variants', variants: { state: 'read', recipes: settingsRecipes(shipped, parseVariantStore('{}', file), file, fixed) } });
+  const rows = variantEditRows(page).map(([name, variants]): [string, string[][]] => [name, variants.map(([shown]) => shown)]);
+  assert.deepStrictEqual(rows.filter(([name]) => !fixed.includes(name)), [
+    ['Approve picks and review again', [['answer, review, alternatives, picks', 'shipped', 'Default']]],
+    ['Complete tasks', [['per-task assignment', 'shipped', 'Default']]],
+    ['Derive and complete tasks', [['answer, derive, assign, complete', 'shipped', 'Default']]],
+    ['Derive tasks', [['answer, derive', 'shipped', 'Default']]],
+    ['Finish mission', [['opus high', 'shipped', 'Default']]],
+    ['Review requirements', [['starting state, review, alternatives, picks', 'shipped', 'Default']]],
+  ]);
+  assert.ok(rows.every(([, variants]) => variants.every(([name]) => name !== 'default')), 'no shipped variant is called default');
 });

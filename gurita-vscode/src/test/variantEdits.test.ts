@@ -559,17 +559,17 @@ test('only a claude or agy line carrying both --model and --effort gets model an
   }
 });
 
-test("the settings view lists Complete tasks with its task run, a shipped default of no line and no line editor, and a rename of it stays the task run, a duplicate not", () => {
+test("the settings view lists Complete tasks with its task run, a shipped variant of no line and no line editor, per-task assignment, and a rename of it stays the task run, a duplicate not", () => {
   withStore((file) => {
     const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
     const listed = () => settingsRecipes(shipped, readVariantStore(file), file, []).find((recipe) => recipe.name === 'Complete tasks');
     const read = () => byName(overlayVariantStore(shipped, readVariantStore(file), file), 'Complete tasks');
     assert.deepStrictEqual(
       listed()?.variants.map((variant) => [variant.name, variant.origin, variant.lines, variant.editors, variant.isDefault]),
-      [['default', 'shipped', [], [], true]],
+      [['per-task assignment', 'shipped', [], [], true]],
       'the recipe is listed as every recipe is, its one variant the task run, holding no line to edit',
     );
-    renameVariant(file, shipped, 'Complete tasks', { name: 'default', origin: 'shipped' }, 'Task run');
+    renameVariant(file, shipped, 'Complete tasks', { name: 'per-task assignment', origin: 'shipped' }, 'Task run');
     const renamed = read();
     assert.deepStrictEqual(renamed.variants.map((variant) => [variant.name, variantOrigin(variant)]), [['Task run', 'stored']]);
     assert.ok(isTaskRun(renamed, renamed.variants[0]), 'the stored copy a rename makes stand in for it is still the task run');
@@ -598,18 +598,18 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     }
   }
   assert.deepStrictEqual(offered, [
-    'Review requirements/default/0 headless headless',
-    'Review requirements/default/1 headless headless',
-    'Review requirements/default/2 headless headless',
-    'Review requirements/default/3 headless headless+interactive',
-    'Approve picks and review again/default/0 headless headless',
-    'Approve picks and review again/default/1 headless headless',
-    'Approve picks and review again/default/2 headless headless',
-    'Approve picks and review again/default/3 headless headless+interactive',
-    'Derive tasks/default/0 headless headless',
-    'Derive tasks/default/1 headless headless+interactive',
-    'Derive and complete tasks/default/0 headless headless',
-    'Derive and complete tasks/default/1 headless headless+interactive',
+    'Review requirements/starting state, review, alternatives, picks/0 headless headless',
+    'Review requirements/starting state, review, alternatives, picks/1 headless headless',
+    'Review requirements/starting state, review, alternatives, picks/2 headless headless',
+    'Review requirements/starting state, review, alternatives, picks/3 headless headless+interactive',
+    'Approve picks and review again/answer, review, alternatives, picks/0 headless headless',
+    'Approve picks and review again/answer, review, alternatives, picks/1 headless headless',
+    'Approve picks and review again/answer, review, alternatives, picks/2 headless headless',
+    'Approve picks and review again/answer, review, alternatives, picks/3 headless headless+interactive',
+    'Derive tasks/answer, derive/0 headless headless',
+    'Derive tasks/answer, derive/1 headless headless+interactive',
+    'Derive and complete tasks/answer, derive, assign, complete/0 headless headless',
+    'Derive and complete tasks/answer, derive, assign, complete/1 headless headless+interactive',
     'Finish mission/opus high/0 headless headless+interactive',
     'discuss-open-question/fable xhigh/0 interactive headless+interactive',
     'discuss-new-mission-idea/fable xhigh/0 interactive headless+interactive',
@@ -640,7 +640,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     const claude = { models: ['fable', 'opus'], efforts: ['high', 'xhigh'] };
     const agy = { models: ['claude-opus-5-5'], efforts: ['high'] };
     const codex = { models: ['gpt-6-luna'], efforts: ['high', 'xhigh'] };
-    const shippedDefault = { name: 'default', origin: 'shipped' } as const;
+    const reviewShipped = { name: 'starting state, review, alternatives, picks', origin: 'shipped' } as const;
     const finishShipped = { name: 'opus high', origin: 'shipped' } as const;
     const taskShipped = { name: 'fable high', origin: 'shipped' } as const;
     // Finish mission's one headless line made interactive on its own harness: the form alone changes.
@@ -656,7 +656,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
       'agy -p "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
     ]);
     // Review requirements's headless last line made interactive on Codex, and its headless first line moved onto Antigravity, staying headless.
-    replaceLineHarness(file, shipped, 'Review requirements', shippedDefault, 3, 'codex', codex, 'interactive');
+    replaceLineHarness(file, shipped, 'Review requirements', reviewShipped, 3, 'codex', codex, 'interactive');
     const firstRun = byName(read(), 'Review requirements').variants[1];
     assert.strictEqual(firstRun.name, 'custom 1');
     assert.strictEqual(
@@ -677,12 +677,12 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
       [['Finish mission', 'custom 1'], ['discuss-new-task', 'custom 1'], ['Review requirements', 'custom 1']],
     );
     const before = fs.readFileSync(file, 'utf8');
-    refused(() => replaceLineHarness(file, shipped, 'Review requirements', shippedDefault, 0, 'claude', claude, 'interactive'), /cannot be made interactive: only a variant's last line can/);
+    refused(() => replaceLineHarness(file, shipped, 'Review requirements', reviewShipped, 0, 'claude', claude, 'interactive'), /cannot be made interactive: only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', shippedDefault, 0, 'codex', codex, 'interactive'),
+      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', { name: 'answer, derive, assign, complete', origin: 'shipped' }, 0, 'codex', codex, 'interactive'),
       /cannot be made interactive: only a variant's last line can/,
     );
-    refused(() => replaceLineHarness(file, shipped, 'Derive tasks', shippedDefault, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
+    refused(() => replaceLineHarness(file, shipped, 'Derive tasks', { name: 'answer, derive', origin: 'shipped' }, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
     refused(
       () => replaceLineHarness(file, shipped, 'discuss-new-task', taskShipped, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
       /Claude Desktop takes the interactive form alone/,
@@ -729,10 +729,10 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     }
   }
   assert.deepStrictEqual(offered, [
-    'Review requirements/default/3',
-    'Approve picks and review again/default/3',
-    'Derive tasks/default/1',
-    'Derive and complete tasks/default/1',
+    'Review requirements/starting state, review, alternatives, picks/3',
+    'Approve picks and review again/answer, review, alternatives, picks/3',
+    'Derive tasks/answer, derive/1',
+    'Derive and complete tasks/answer, derive, assign, complete/1',
     'Finish mission/opus high/0',
     'discuss-open-question/fable xhigh/0',
     'discuss-new-mission-idea/fable xhigh/0',
@@ -823,12 +823,12 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
       'the rewritten lines are stored in the variant store',
     );
     const before = fs.readFileSync(file, 'utf8');
-    refused(() => replaceLineHarness(file, shipped, 'Review requirements', { name: 'default', origin: 'shipped' }, 2, 'claude-desktop', none), /only a variant's last line can/);
+    refused(() => replaceLineHarness(file, shipped, 'Review requirements', { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, 2, 'claude-desktop', none), /only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none),
+      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', { name: 'answer, derive, assign, complete', origin: 'shipped' }, 0, 'claude-desktop', none),
       /only a variant's last line can/,
     );
-    refused(() => replaceLineHarness(file, shipped, 'Derive tasks', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none), /only a variant's last line can/);
+    refused(() => replaceLineHarness(file, shipped, 'Derive tasks', { name: 'answer, derive', origin: 'shipped' }, 0, 'claude-desktop', none), /only a variant's last line can/);
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
     replaceLineHarness(file, base(), 'Complete task (Claude Code)', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
     assert.deepStrictEqual(
@@ -848,10 +848,10 @@ test("a Claude Desktop pick on a chain's last line stores the chain as a custom 
     const none = { models: [], efforts: [] };
     const read = (): Recipe[] => overlayVariantStore(shipped, readVariantStore(file), file);
     const firstRun = byName(shipped, 'Review requirements').variants[0].lines;
-    replaceLineHarness(file, shipped, 'Review requirements', { name: 'default', origin: 'shipped' }, 3, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'Review requirements', { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, 3, 'claude-desktop', none);
     const stored = byName(read(), 'Review requirements').variants;
     assert.deepStrictEqual(stored.map((each) => [each.name, variantOrigin(each)]), [
-      ['default', 'shipped'],
+      ['starting state, review, alternatives, picks', 'shipped'],
       ['custom 1', 'stored'],
     ], 'the shipped chain stays listed, the pick added as custom 1');
     assert.deepStrictEqual(stored[1].lines, [
@@ -859,7 +859,7 @@ test("a Claude Desktop pick on a chain's last line stores the chain as a custom 
       'claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive',
     ], "the earlier lines are kept, the last made a Desktop line, its model, effort, and bypass flag dropped");
     // A chain's headless last line is made interactive on Claude Desktop.
-    replaceLineHarness(file, shipped, 'Derive tasks', { name: 'default', origin: 'shipped' }, 1, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'Derive tasks', { name: 'answer, derive', origin: 'shipped' }, 1, 'claude-desktop', none);
     assert.deepStrictEqual(byName(read(), 'Derive tasks').variants[1].lines, [
       byName(shipped, 'Derive tasks').variants[0].lines[0],
       'claude-desktop "/gurita:derive-tasks --mission <path>"; # interactive',
@@ -867,7 +867,7 @@ test("a Claude Desktop pick on a chain's last line stores the chain as a custom 
     // A Desktop pick of a headless form is still refused on a chain's last line.
     const before = fs.readFileSync(file, 'utf8');
     refused(
-      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', { name: 'default', origin: 'shipped' }, 1, 'claude-desktop', none, 'headless'),
+      () => replaceLineHarness(file, shipped, 'Derive and complete tasks', { name: 'answer, derive, assign, complete', origin: 'shipped' }, 1, 'claude-desktop', none, 'headless'),
       /Claude Desktop takes the interactive form alone/,
     );
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');

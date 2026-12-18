@@ -1134,8 +1134,9 @@ lines (see Derive and complete tasks below).
 task run: it completes the mission's remaining tasks one at a time, each in a fresh session of its
 own under the harness, model, and effort its row in **Remaining tasks** shows, a task that stops
 being handed to you in that task's own session (see The task run below). Its button stands among
-the actions with its description to its right and reads `default` beneath its name, the one
-variant the shipped recipe holds. That variant holds no line, so the button's hover text says what
+the actions with its description to its right and reads `per-task assignment` beneath its name, the
+one variant the shipped recipe holds, named for where each task's setup comes from: its own
+assignment. That variant holds no line, so the button's hover text says what
 it starts instead of showing lines.
 
 A click resolves every remaining task's assignment there and then, exactly as its row reads it:
@@ -1173,7 +1174,7 @@ with `--close-when-finished` after `loop` while `gurita.autoCloseFinishedRuns` i
 `Complete tasks` holds no `complete-all-tasks` line any more, so it has no variant of its own to
 pick in its dropdown. A variant of the project's recipe file or of your own joining it by its
 `### Complete tasks` heading, or one stored for it holding lines, is listed in its dropdown beside
-`default` and, selected, runs its lines as a chain, as any variant does, never as the task run. The plugin's
+`per-task assignment` and, selected, runs its lines as a chain, as any variant does, never as the task run. The plugin's
 `complete-all-tasks` stays for you to run by hand or to put in such a recipe of your own. The
 Settings window lists the task run under **Variants** as the one shipped variant of `Complete tasks`,
 holding no line to edit (see Variants below).
@@ -1181,8 +1182,8 @@ holding no line to edit (see Variants below).
 ### Derive and complete tasks
 
 **Derive and complete tasks**, listed while a page's diagram fills **derive tasks**, derives the
-mission's tasks and completes them from one click. Its one variant, `default`, holds the two
-headless lines of `Derive tasks`, the answer sweep and `derive-tasks`. Once both finished, the
+mission's tasks and completes them from one click. Its one variant, `answer, derive, assign, complete`,
+holds the two headless lines of `Derive tasks`, the answer sweep and `derive-tasks`. Once both finished, the
 extension runs Auto-assign over the tasks they derived and then the task run, each as a runner
 process of its own in a terminal of its own:
 
@@ -1886,7 +1887,7 @@ variant it stands in for, with the **Deleted** entries last. A
 recipe whose one line completes one task, holding `<Task Title>`, is listed here as any recipe is,
 its line offered every harness entry a one-line variant gets, and neither a recipe's stage nor a
 disabled harness leaves anything out. The
-task run, `Complete tasks` on its shipped variant `default` (see Complete tasks and the task run above), is listed as any variant
+task run, `Complete tasks` on its shipped variant `per-task assignment` (see Complete tasks and the task run above), is listed as any variant
 is, holding no line and so no line editor. Renamed, it stays the task run under its new name; a duplicate of it holds no line,
 is no task run, and is drawn on no page; and deleting it takes the button off the pages until you reset it, as deleting any
 shipped variant takes its button off. Each
@@ -2100,7 +2101,7 @@ at the send.
 
 A pick, of any harness, is written to
 `~/.gurita/variants.json`. On a shipped variant or one of the project's or your own recipe file,
-`default` included, the variant is left untouched and listed, and a stored variant named `custom N` is
+one named `default` included, the variant is left untouched and listed, and a stored variant named `custom N` is
 added beside it, after the recipe's other variants, holding the changed lines, N the lowest number
 from 1 that no variant of the recipe carries (`custom 1`, then `custom 2`, a number freed by a
 delete taken again). The new variant is neither selected in any dropdown nor made the default, so
@@ -2733,13 +2734,15 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 
 A recipe with one fenced block and no `####` sub-heading is a recipe of one variant, named
 `default`, in the shipped file, the project's file, and your own file alike, so every such recipe opens on a variant called `default` in its dropdown and in the Settings window.
-In the shipped file every recipe of one line names its variant by a `####` sub-heading holding the
-line's model, then its effort, such as `fable xhigh` (see The shipped recipe file below). A
+In the shipped file every recipe names its variant by a `####` sub-heading: one of one line by the
+line's model, then its effort, such as `fable xhigh`, and a chain by the steps it goes through, such
+as `answer, derive` (see The shipped recipe file below), so no shipped variant is called `default`. A
 recipe of several `####` variants, such as `Complete all tasks` above, a recipe of your own running
 the plugin's `complete-all-tasks` in one interactive session, keeps the names written. A heading
 with no fenced block beneath it and no `####` sub-heading is a recipe of one variant `default` of
-no line, which a page leaves off; the shipped `Complete tasks` is written so, and its variant is the
-task run (see Complete tasks and the task run above).
+no line, which a page leaves off. The shipped `Complete tasks` writes its `####` sub-heading,
+`per-task assignment`, with no block beneath it, and that variant is the task run (see Complete
+tasks and the task run above).
 Nothing renames what you stored or selected before under such a variant's old name, the
 recipe's name: a stored copy made under it no longer stands in for the variant, which shows again
 beside it, a hiding record or a picked default naming it matches no variant, and a remembered
@@ -2860,10 +2863,10 @@ them fits the step the diagram fills. Then, under **Your actions**, come your ow
 carry no shipped or project recipe's name, in your file's order, with the recipes only your stored
 variants make up last, the heading left out when there is none. Each button shows the recipe's name and, beneath it, the
 name of the variant it runs, the one selected in its dropdown, always and exactly as the variant
-is named, so a button says which variant a click runs: a recipe of one
-variant, such as `Review requirements`, `Derive tasks`, `Derive and complete tasks`, or `Complete tasks` on
-the task run, reads `default`, and the same button standing on a variant of your own reads that
-variant's name. The button lists
+is named, so a button says which variant a click runs: `Review requirements` as shipped reads
+`starting state, review, alternatives, picks`, `Derive tasks` reads `answer, derive`, and
+`Complete tasks` on the task run reads `per-task assignment`, and the same button standing on a
+variant of your own reads that variant's name. The button lists
 no harness, model, or effort; those stay readable in its hover text, which shows the variant's
 lines as written, and in the Settings window (see Variants above); the task run's hover text says
 what it starts instead, and that of `Derive and complete tasks` on its shipped variant adds, beneath
@@ -2958,14 +2961,16 @@ section, the `## Recipes` heading, are recipes, listed in the file's order with 
 their own on the page, and the notes on running the `agy` lines stand as prose at the top of the
 recipe section. Each chain is shipped once, not once per harness: a line is moved onto the other
 harness from its harness dropdown in the Settings window (see Variants above), so no recipe is
-grouped into one copy per harness. Of the chains of several lines, one names
-its variant by a `####` sub-heading, `Approve picks and review again` (`default` alone). `Complete tasks` holds its
-`Stage:` and `Description:` lines and no block, its one variant `default` the task run. `Review requirements`, `Derive tasks`, and
-`Derive and complete tasks` are each one fenced block with no `####` sub-heading, a recipe of one
-variant `default`, that of `Derive and complete tasks` ending in the task run. Every other shipped
-recipe is one `claude` line beneath one `####` sub-heading, which names the variant by the line's
-model, then its effort, and nothing else: `fable xhigh`, `fable high`, `opus high`, or
-`sonnet medium`. A stored copy of
+grouped into one copy per harness. Every shipped recipe holds one variant,
+named by one `####` sub-heading. A chain of several lines is named by the steps it goes through, in
+order, with no model or effort: `starting state, review, alternatives, picks` on
+`Review requirements`, `answer, review, alternatives, picks` on `Approve picks and review again`,
+`answer, derive` on `Derive tasks`, and `answer, derive, assign, complete` on
+`Derive and complete tasks`, whose variant ends in the task run. `Complete tasks` holds its
+`Stage:` and `Description:` lines and no block beneath its sub-heading, its one variant
+`per-task assignment` the task run. Every other shipped recipe is one `claude` line, its variant
+named by the line's model, then its effort, and nothing else: `fable xhigh`, `fable high`,
+`opus high`, or `sonnet medium`. A stored copy of
 a variant the file no longer holds, such as an `Antigravity` variant an earlier copy of the file
 shipped, stays listed as a stored variant of its recipe, after the shipped one.
 
@@ -3010,8 +3015,13 @@ with no step and no description but those it declares itself.
   the copy a rename of the task run stored, is no task run there and is drawn on no page. Move what
   you want to keep onto the new name by hand in the Settings window.
 
-The one variant of each shipped recipe of one line was shipped as `default`, before it was named by
-its line's model and effort: `opus high` on `Finish mission`; `fable xhigh` on
+The one variant of every shipped recipe was shipped as `default`, before it was given the name it
+has now. The chains and the task run took the names of their steps or their setup:
+`starting state, review, alternatives, picks` on `Review requirements`,
+`answer, review, alternatives, picks` on `Approve picks and review again`, `answer, derive` on
+`Derive tasks`, `answer, derive, assign, complete` on `Derive and complete tasks`, and
+`per-task assignment` on `Complete tasks`. The recipes of one line took their line's model and
+effort: `opus high` on `Finish mission`; `fable xhigh` on
 `discuss-open-question`, `discuss-new-mission-idea`, `review-mission-idea`, and
 `discuss-mission-idea-open-question`; `sonnet medium` on `promote-mission-idea-to-delivery` and
 `init-mission-base-workflow`; and `fable high` on `discuss-mission-idea-open-question-with-input`,
@@ -3023,7 +3033,9 @@ removes it from `~/.gurita/variants.json`. The recipes keep their names, so what
 under its recipe:
 
 - a stored copy a rename made of `default` no longer stands in for the shipped variant, which shows
-  again beside it, the copy listed after it as a stored variant;
+  again beside it, the copy listed after it as a stored variant; such a copy of the `default` of
+  `Complete tasks` is no longer the task run and, holding no line, is drawn on no page, and one of
+  any chain runs its lines as a chain, as it did;
 - a stored copy, a duplicate, or a `custom N` made from `default` keeps its lines, but has no
   **Reset**, since the variant it was made from is no longer listed;
 - a record of the deleted `default` hides nothing, so the shipped variant shows again, while the
@@ -3062,7 +3074,7 @@ other:
 - **first review round**: `Review requirements`, one block of `claude` lines (the starting-state
   pass, a review, the alternatives pass, and the recommendation pass), each of them headless.
 - **additional review round**: `Approve picks and review again`, whose one
-  variant, `default`, is one block of `claude` lines (the answer sweep, a review, the
+  variant, `answer, review, alternatives, picks`, is one block of `claude` lines (the answer sweep, a review, the
   alternatives pass, and the recommendation pass), each of them headless.
 - **derive tasks**: `Derive tasks`, the answer sweep and `derive-tasks`, one block of `claude`
   lines; and `Derive and complete tasks`, one block of the same two lines and no interactive line,

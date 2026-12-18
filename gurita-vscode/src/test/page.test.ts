@@ -667,10 +667,10 @@ test("the button's label and hover text follow the selected variant, and a click
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'Antigravity' });
 });
 
-test('Complete tasks posted as the task run is drawn as a recipe button on default with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
+test('Complete tasks posted as the task run is drawn as a recipe button on per-task assignment with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
   const page = loadPage();
   const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
-  const taskRun = (variants: Choice[] = [{ name: 'default', own: false }], selected = 0): unknown => ({
+  const taskRun = (variants: Choice[] = [{ name: 'per-task assignment', own: false }], selected = 0): unknown => ({
     kind: 'taskRun',
     name: 'Complete tasks',
     group: 'shipped',
@@ -681,7 +681,7 @@ test('Complete tasks posted as the task run is drawn as a recipe button on defau
   const live = (entry: unknown, running: string[] = []) => pageOf(mission(ALPHA, 'Alpha', { step: 'execute', recipes: { state: 'read', recipes: [entry] } }), running);
   page.send(live(taskRun()));
   const button = named(page, 'Complete tasks');
-  assert.deepStrictEqual(recipeParts(button), ['Complete tasks', 'default'], "the button reads its name and its one variant's name, as any recipe of one variant does");
+  assert.deepStrictEqual(recipeParts(button), ['Complete tasks', 'per-task assignment'], "the button reads its name and its one variant's name, as any recipe of one variant does");
   assert.ok(button.has('recipe'), 'it takes the recipe buttons\' look');
   assert.strictEqual(
     button.title,
@@ -697,22 +697,22 @@ test('Complete tasks posted as the task run is drawn as a recipe button on defau
   );
   const [entry] = recipeEntries(page);
   assert.ok(entry.dropdown !== undefined, 'its dropdown stands beside it');
-  assert.deepStrictEqual(options(entry.dropdown), [['default', '0', true]], 'offering its one variant, no variant of its own to pick');
+  assert.deepStrictEqual(options(entry.dropdown), [['per-task assignment', '0', true]], 'offering its one variant, no variant of its own to pick');
   const before = page.posted.length;
   button.click();
-  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'default' }]);
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'per-task assignment' }]);
 
   // A variant joining it, selected, is drawn as the runnable entry the extension posts, its lines in its hover text.
   page.send(
     live({
-      ...(runnable('Complete tasks', 'shipped', ['echo project <path>'], [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }], 1) as object),
+      ...(runnable('Complete tasks', 'shipped', ['echo project <path>'], [{ name: 'per-task assignment', own: false }, { name: 'Project chain', own: false, project: true }], 1) as object),
       description,
     }),
   );
   assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Project chain', 'project']);
   assert.strictEqual(named(page, 'Complete tasks').title, 'echo project <path>');
-  page.send(live(taskRun([{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }])));
-  assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['default', '0', true], ['Project chain (project)', '1', false]]);
+  page.send(live(taskRun([{ name: 'per-task assignment', own: false }, { name: 'Project chain', own: false, project: true }])));
+  assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['per-task assignment', '0', true], ['Project chain (project)', '1', false]]);
 
   page.send(live(taskRun(), [ALPHA]));
   assert.strictEqual(named(page, 'Complete tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
@@ -731,14 +731,14 @@ test('Derive and complete tasks posted as ending in the task run is drawn as any
         step: 'derive',
         recipes: {
           state: 'read',
-          recipes: [{ ...(runnable('Derive and complete tasks', 'shipped', lines) as object), description, ...(marked ? { endsInTaskRun: true } : {}) }],
+          recipes: [{ ...(runnable('Derive and complete tasks', 'shipped', lines, [{ name: 'answer, derive, assign, complete', own: false }]) as object), description, ...(marked ? { endsInTaskRun: true } : {}) }],
         },
       }),
       running,
     );
   page.send(entry(true));
   const button = named(page, 'Derive and complete tasks');
-  assert.deepStrictEqual(recipeParts(button), ['Derive and complete tasks', 'default']);
+  assert.deepStrictEqual(recipeParts(button), ['Derive and complete tasks', 'answer, derive, assign, complete']);
   assert.ok(button.has('recipe'));
   assert.strictEqual(
     button.title,
@@ -747,7 +747,7 @@ test('Derive and complete tasks posted as ending in the task run is drawn as any
   );
   const before = page.posted.length;
   button.click();
-  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'default' }], 'a click posts its variant as any button does');
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' }], 'a click posts its variant as any button does');
   page.send(entry(false));
   assert.strictEqual(named(page, 'Derive and complete tasks').title, lines.join('\n'), 'a variant posted with no mark shows its lines alone');
   page.send(entry(true, [ALPHA]));
@@ -1592,13 +1592,13 @@ test("the status area's headline names the run's action, its variant, and the cl
 test("during a task run the headline adds the title of the task in flight, the one whose row draws the live timer", () => {
   let now = 1764251405_000;
   const page = loadScript('page.js', undefined, { now: () => now });
-  const run = { mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'default', started: 1764251405 - 3700 };
+  const run = { mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete', started: 1764251405 - 3700 };
   page.send({ ...(inFlightPage({ title: 'Second Task', started: 1764251405 - 60 }) as Record<string, unknown>), runs: [run], taskRuns: [ALPHA] });
-  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Derive and complete tasks', 'default', '1h 1m 40s', 'Task: Second Task', 'Show terminal']);
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Task: Second Task', 'Show terminal']);
   page.send({ ...(inFlightPage({ title: 'Gone Task', started: 100 }) as Record<string, unknown>), runs: [run] });
   assert.deepStrictEqual(
     headlineParts(statusArea(page).headline),
-    ['Running', 'Derive and complete tasks', 'default', '1h 1m 40s', 'Show terminal'],
+    ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Show terminal'],
     'a task in flight not among the remaining tasks is not named',
   );
 });
@@ -4293,4 +4293,37 @@ test('the progress summary and the highlighted row carry their stylesheet rules'
   const selectors = stylesheetRules().flatMap((rule) => rule.selectors);
   assert.ok(selectors.includes('.task-progress'), 'the stylesheet holds .task-progress');
   assert.ok(selectors.includes('.task-list .task.in-flight'), 'the stylesheet holds .task-list .task.in-flight');
+});
+
+test("every shipped chain and the task run show their variant's own name beneath their button, in their dropdown, and in the running headline", () => {
+  const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+  const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
+  const started = 1764251405;
+  const drawn = new Map<string, string>();
+  for (const step of WORKFLOW_STEPS) {
+    const recipes = pageRecipes(stageRecipes(shipped, step), ['path']);
+    for (const { name } of recipes) {
+      const page = loadScript('page.js', undefined, { now: () => started * 1000 });
+      page.send(pageOf(mission(ALPHA, 'Alpha', { step, recipes: { state: 'read', recipes } })));
+      const parts = recipeParts(named(page, name));
+      assert.strictEqual(parts.length, 2, `${name} reads its name and its variant's, with no mark`);
+      const entry = recipeEntries(page).find((each) => shownName(each.shown) === name);
+      assert.deepStrictEqual(options(entry?.dropdown as FakeElement), [[parts[1], '0', true]], `the dropdown of ${name} lists that name alone`);
+      named(page, name).click();
+      const clicked = page.posted[page.posted.length - 1] as { type: string; recipe: string; variant: string };
+      assert.deepStrictEqual(clicked, { type: 'runRecipe', mission: ALPHA, recipe: name, variant: parts[1] });
+      const run = { mission: ALPHA, recipe: clicked.recipe, variant: clicked.variant, started };
+      page.send({ ...(pageOf(mission(ALPHA, 'Alpha', { step, recipes: { state: 'read', recipes } }), [ALPHA]) as Record<string, unknown>), runs: [run] });
+      assert.deepStrictEqual(headlineParts(statusArea(page).headline).slice(0, 3), ['Running', name, parts[1]], `the running headline names the variant of ${name}`);
+      drawn.set(name, parts[1]);
+    }
+  }
+  assert.deepStrictEqual(Object.fromEntries(drawn), {
+    'Review requirements': 'starting state, review, alternatives, picks',
+    'Approve picks and review again': 'answer, review, alternatives, picks',
+    'Derive tasks': 'answer, derive',
+    'Derive and complete tasks': 'answer, derive, assign, complete',
+    'Complete tasks': 'per-task assignment',
+    'Finish mission': 'opus high',
+  });
 });

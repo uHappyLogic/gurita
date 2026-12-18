@@ -144,7 +144,7 @@
 // hover text, and starts that variant's chain for the page's mission when clicked, and a selected
 // variant holding a placeholder the extension does not know is shown as a non-runnable entry
 // naming it and its file. `Complete tasks` standing on its shipped variant, the task run, is drawn as
-// any recipe's button, its variant's name, `default` as shipped, beneath its name, with a hover text saying that it
+// any recipe's button, its variant's name, `per-task assignment` as shipped, beneath its name, with a hover text saying that it
 // starts the task run, every remaining task in a session of its own under the assignment its row
 // shows, since it runs no line of its own, and its click posts that variant as any button's does.
 // `Derive and complete tasks` standing on its shipped variant, posted as the one that ends in the

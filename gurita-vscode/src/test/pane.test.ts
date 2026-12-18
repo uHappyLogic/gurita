@@ -3911,7 +3911,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
     assert.deepStrictEqual(
       (page.recipes as { recipes: unknown[] }).recipes,
-      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'default', own: false }], selected: 0, primary: true }],
+      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'per-task assignment', own: false }], selected: 0, primary: true }],
       'the page filling execute tasks draws Complete tasks as the task run, with its description and no variant of its own to pick, marked as the one primary button',
     );
     const rows = [
@@ -3925,7 +3925,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
 
     const count = created.length;
     notifications.length = 0;
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     const started = created.slice(count);
     assert.strictEqual(started.length, 1, 'a click starts one runner for the mission, and no auto-assign beside it');
     const [run] = started;
@@ -3956,7 +3956,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     await windowPosted(TASK_RUN_MISSION, 'page', from);
     assert.strictEqual(created.length, count + 1, 'nothing is started for the changed pick');
     assert.deepStrictEqual(withoutPauseFile(run.args), [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     assert.strictEqual(created.length, count + 1, 'a second click while the run is going starts nothing');
     assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
     for (const listener of [...closeListeners]) {
@@ -3977,7 +3977,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
       'Changed Brief Task: unassigned',
       'Default Task: claude sonnet medium by pick',
     ]);
-    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     assert.strictEqual(created.length, count + 2);
     const second = created[created.length - 1];
     assert.deepStrictEqual(
@@ -4004,7 +4004,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     const joined = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
     assert.deepStrictEqual(
       ((joined.recipes as { recipes: { kind: string; variants: unknown[] }[] }).recipes).map((entry) => [entry.kind, entry.variants]),
-      [['taskRun', [{ name: 'default', own: false }, { name: 'Project chain', own: false, project: true }]]],
+      [['taskRun', [{ name: 'per-task assignment', own: false }, { name: 'Project chain', own: false, project: true }]]],
     );
     const selected = await pageAfter({ type: 'selectVariant', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'Project chain' }, TASK_RUN_MISSION);
     assert.strictEqual((selected.recipes as { recipes: { kind: string }[] }).recipes[0].kind, 'runnable');
@@ -4040,7 +4040,7 @@ test("a click on Complete tasks starts nothing and says why while the mission's 
     assert.strictEqual(listed?.kind, 'taskRun', 'with no step chosen the page lists every recipe, the task run among them');
     const count = created.length;
     notifications.length = 0;
-    send({ type: 'runRecipe', mission, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission, recipe: 'Complete tasks', variant: 'per-task assignment' });
     assert.strictEqual(created.length, count, 'no run starts');
     assert.deepStrictEqual(notifications, [pane.taskRunNotStarted(mission, 'its task list could not be read.')]);
   } finally {
@@ -4094,7 +4094,7 @@ test("Pause execution writes the task run's pause-request file and Cancel pause 
     assert.strictEqual(posts({ type: 'pauseExecution', mission: PAUSE_MISSION, pause: true }), false, 'a click with no run going posts nothing');
 
     // The task run Complete tasks starts is handed its pause-request file and enables the button.
-    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: PAUSE_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     const run = created[created.length - 1];
     assert.strictEqual(run.name, `Gurita: Complete tasks (${PAUSE_MISSION})`);
     withoutPauseFile(run.args);
@@ -4198,7 +4198,7 @@ test("a task run's session file is read while the run goes and at its terminal's
     /** Starts the task run as Complete tasks does and returns its terminal and the session file it was handed. */
     const start = (): { run: StubTerminal; file: string } => {
       const count = created.length;
-      send({ type: 'runRecipe', mission: SESSIONS_MISSION, recipe: 'Complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: SESSIONS_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
       assert.strictEqual(created.length, count + 1, 'the click starts one runner');
       const run = created[created.length - 1];
       assert.strictEqual(run.name, `Gurita: Complete tasks (${SESSIONS_MISSION})`);
@@ -4344,7 +4344,7 @@ test("a mission's page is posted a See thinking button for each remaining and co
     // The task run's task in flight: reported before its transcript stands, it gets its button once the transcript is written.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: THINKING_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -4450,7 +4450,7 @@ test("a mission's page is posted a See thinking button for each task with a sess
     // The task run's Codex task in flight: reported before its rollout file stands, it gets its button once the file is written.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: CODEX_THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: CODEX_THINKING_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -4549,7 +4549,7 @@ test("a mission's page is posted a See thinking button for each task with a sess
     // The task run's Antigravity task in flight: reported before its print is kept, it gets its button once the print stands in the directory the run was handed.
     const run = (() => {
       const created0 = created.length;
-      send({ type: 'runRecipe', mission: AGY_THINKING_MISSION, recipe: 'Complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: AGY_THINKING_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
       assert.strictEqual(created.length, created0 + 1, 'the click starts one runner');
       return created[created.length - 1];
     })();
@@ -4886,7 +4886,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
     const click = (): { chain: StubTerminal; file: string } => {
       const before = created.length;
       notifications.length = 0;
-      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' });
       assert.strictEqual(created.length, before + 1, 'a click starts one runner, the chain alone');
       const chain = created[before];
       assert.strictEqual(chain.name, `Gurita: Derive and complete tasks (${PREPARE_MISSION})`);
@@ -4925,7 +4925,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
     const listed = (page.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: unknown[] }[] }).recipes.find(
       (entry) => entry.name === 'Derive and complete tasks',
     );
-    assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'default', own: false }]]);
+    assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'answer, derive, assign, complete', own: false }]]);
     assert.deepStrictEqual(page.autoAssign, { guideline: false });
 
     // No guideline stands: the step is skipped and the task run starts at once, handed the notice for its end, the page saying so too.
@@ -4953,7 +4953,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
     close(chain);
     assert.ok(runs.runningMissions().includes(PREPARE_MISSION), "the chain's terminal closing later leaves the task run holding it");
     assert.ok(runs.taskRunMissions().includes(PREPARE_MISSION), 'and its pause request with it');
-    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' });
     assert.strictEqual(created.length, count + 2, 'a click while the task run goes starts nothing');
     close(loop);
     assert.ok(!runs.runningMissions().includes(PREPARE_MISSION));
@@ -5142,7 +5142,7 @@ test("on a connected project Derive and complete tasks is reported as one run, i
       git(root, 'reset', '-q', '--hard', base);
       await pageAfter({ type: 'refresh' }, PREPARE_MISSION);
       const before = created.length;
-      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+      send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' });
       const chain = created[before];
       writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
       return { chain, file: chain.args[4] };
@@ -5170,7 +5170,7 @@ test("on a connected project Derive and complete tasks is reported as one run, i
     git(root, 'reset', '-q', '--hard', guided);
     await pageAfter({ type: 'refresh' }, PREPARE_MISSION);
     count = created.length;
-    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: PREPARE_MISSION, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' });
     chain = created[count];
     file = chain.args[4];
     writeTasks(root, PREPARE_MISSION, AUTO_BRIEFS);
@@ -5784,7 +5784,7 @@ test("a mission's page is posted each completed task's time from its commit's Gu
     assert.strictEqual('inFlight' in page, false, 'no task is in flight before a run starts');
 
     const count = created.length;
-    send({ type: 'runRecipe', mission: TIMES_MISSION, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: TIMES_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     assert.strictEqual(created.length, count + 1, 'the click starts one runner');
     const run = created[created.length - 1];
     withoutPauseFile(run.args);
@@ -6036,7 +6036,7 @@ test("a click the mission page or the side-bar view refuses starts nothing and i
     fs.writeFileSync(store, JSON.stringify({}));
 
     await pageAfter({ type: 'refresh' }, REFUSED_QUESTIONS);
-    const review = { type: 'runRecipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements', variant: 'default' };
+    const review = { type: 'runRecipe', mission: REFUSED_QUESTIONS, recipe: 'Review requirements', variant: 'starting state, review, alternatives, picks' };
     const going = created.length;
     send(review);
     for (let attempt = 0; attempt < 100 && created.length === going; attempt++) {
@@ -6048,7 +6048,7 @@ test("a click the mission page or the side-bar view refuses starts nothing and i
     closeTerminal(run);
 
     await pageAfter({ type: 'refresh' }, REFUSED_UNREAD);
-    assert.deepStrictEqual(await told(() => send({ type: 'runRecipe', mission: REFUSED_UNREAD, recipe: 'Complete tasks', variant: 'default' })), [
+    assert.deepStrictEqual(await told(() => send({ type: 'runRecipe', mission: REFUSED_UNREAD, recipe: 'Complete tasks', variant: 'per-task assignment' })), [
       pane.taskRunNotStarted(REFUSED_UNREAD, 'its task list could not be read.'),
     ]);
 
@@ -6188,7 +6188,7 @@ test("a connected project's missions stand in the new layout through the extensi
     // The task run: drawn on its mission's post, then waiting once it hands its task over.
     const count = created.length;
     await pageAfter({ type: 'refresh' }, STATUS_TASKS);
-    send({ type: 'runRecipe', mission: STATUS_TASKS, recipe: 'Complete tasks', variant: 'default' });
+    send({ type: 'runRecipe', mission: STATUS_TASKS, recipe: 'Complete tasks', variant: 'per-task assignment' });
     await until(() => created.length > count, "the page's click starts the run");
     const run = created[count];
     await until(() => tag(STATUS_TASKS) === 'running' && content(STATUS_TASKS).includes('Run: Complete tasks · 0 of 3 done'), 'the run is drawn');
