@@ -56,5 +56,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A colour is the first free one, kept in workspace storage.** When a mission or an idea is first seen live it is handed the first palette colour no other live mission or idea carries, and the pick is written under its path to the project's `workspaceState`. Every later read uses the stored colour, so it holds through refreshes, window reloads, and other missions and ideas coming and going; it is kept per machine, and nothing is written into the project's files. An entry whose mission or idea no longer stands is dropped, freeing its colour.
 
+- **Beyond the palette a carried colour is reused.** Once every palette colour is carried, each further live mission or idea gets a colour another one already carries, the reuse spread so that no colour is carried by many more than the others. Nothing goes uncoloured, and no second mark tells two carriers of one colour apart: the side-bar row, the editor tab, and the run terminals show that colour alone.
+
 ## Out of Scope
 
