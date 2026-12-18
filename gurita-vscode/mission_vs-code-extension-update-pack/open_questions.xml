@@ -19,6 +19,31 @@
   </open-question>
   <open-question id="State icons under colour">
     <question>A mission&apos;s or an idea&apos;s side-bar row swaps its idle icon, a rocket or a light bulb, for a spinning one while a run of it goes and for a bell with a dot while it waits on the user, and its editor tab keeps the idle icon whatever the state. Once each mission and idea carries a colour on its icon, do the spinning icon and the bell carry that colour too, or does the colour show on the idle icon alone?</question>
+    <alternative id="Colour on every state">
+      The side-bar row keeps swapping its icon by state, and all three icons carry the mission&apos;s or idea&apos;s colour: the rocket or light bulb while idle, the spinning icon while a run goes, and the bell with a dot while it waits on the user. The editor tab keeps the coloured idle icon as today.
+      <advantage>The row stays matched to its terminal and editor tab in every state, including exactly the moments a terminal is open and most needs matching, while a run goes and while it waits on the user; `stateIcon` in `gurita-vscode/src/missionTree.ts` takes the one colour for every icon it returns.</advantage>
+      <drawback>A waiting row&apos;s bell no longer stands out in the theme&apos;s own foreground against the coloured idle rows around it, so a row waiting on the user is told apart by glyph alone; how cheaply a coloured spinning icon is drawn turns on the sibling question of the colour&apos;s drawing form, since the `~spin` animation belongs to a codicon and a coloured icon image of the extension&apos;s own would have to carry its own animation.</drawback>
+    </alternative>
+    <alternative id="Colour while running only">
+      The idle icon and the spinning icon carry the mission&apos;s or idea&apos;s colour; the bell with a dot stays in the theme&apos;s own foreground, uncoloured, while the row waits on the user. The editor tab keeps the coloured idle icon.
+      <advantage>A running row stays matched to its run&apos;s coloured terminal, while the bell, the one state asking the user to act, stays visually apart from every coloured row and reads as an alert the way it does today.</advantage>
+      <drawback>The row loses its colour exactly when the user must go to its terminal or window to answer, so matching a waiting row to its terminal falls back to its title; the coloured spinning icon carries the same dependency on the sibling question of the colour&apos;s drawing form as any coloured spinning icon.</drawback>
+    </alternative>
+    <alternative id="Colour while waiting only">
+      The idle icon and the bell with a dot carry the mission&apos;s or idea&apos;s colour; the spinning icon stays uncoloured while a run goes. The editor tab keeps the coloured idle icon.
+      <advantage>The row the user has to act on keeps the colour that leads them to its terminal and window, while a running row, which asks nothing of the user, needs no matching; a plain spinning codicon needs nothing beyond what draws today whatever drawing form is picked.</advantage>
+      <drawback>A running row drops its colour while its terminal carries it, so the one state with the most rows changing at once is the one that cannot be matched at a glance, an inconsistency a user has to learn.</drawback>
+    </alternative>
+    <alternative id="Colour on idle icon alone">
+      The colour shows on the idle rocket or light bulb only; the spinning icon and the bell stay uncoloured in the theme&apos;s own foreground, as both are today. The editor tab keeps the coloured idle icon.
+      <advantage>The state icons stay exactly as they draw now, standing out against the coloured idle rows as plain signals of activity and attention, and nothing in how a spinning icon is drawn depends on the sibling question of the colour&apos;s drawing form.</advantage>
+      <drawback>A row loses its colour in both states in which a terminal is open for it, which is when someone working across several missions and ideas most needs to match a row to its terminal, so the colour serves the side-bar only while nothing is going.</drawback>
+    </alternative>
+    <alternative id="Coloured icon in every state">
+      The row stops swapping its icon: it always shows its idle rocket or light bulb in its colour, and its state moves off the icon into the row&apos;s text, a running or waiting mark in its description beside the next step&apos;s name and the two counts, and its tooltip. The editor tab keeps the coloured idle icon, so row and tab show one icon throughout.
+      <advantage>Every row and its tab always carry the same coloured icon, so matching never depends on state, and no coloured spinning icon or coloured bell has to be drawn under whatever drawing form the sibling question picks.</advantage>
+      <drawback>It gives up the spinning icon and the bell, the at-a-glance signals that a run is going or that a row waits on the user, for text in a description that already carries the next step and two counts, so a waiting row is easier to miss in a long list, and it changes a behaviour `gurita-vscode/USAGE.md` and the tests pin.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Terminal entry icon">
     <question>Every run&apos;s terminal is created with VS Code&apos;s default terminal icon and no colour, under the name `Gurita: &lt;recipe&gt; (&lt;path&gt;)`. Once a run&apos;s terminal carries the colour of the mission or idea it belongs to, does its entry in the terminal list also take that mission&apos;s or idea&apos;s own icon, the rocket or the light bulb its side-bar row and editor tab show, or keep the default terminal icon in the new colour?</question>
