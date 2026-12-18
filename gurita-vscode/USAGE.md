@@ -842,9 +842,10 @@ Command Palette. One idea window opens by itself: that of the idea a **New idea*
 taking the keyboard focus (see The New idea row above).
 
 The windows survive a restart or a window reload: every idea window that was open comes back in the
-editor group and tab position it held, redrawn from a fresh read of the idea, on the sub tab, the open
-question, and the selected decision you left it on, with the goal hidden. Where that question or
-decision is gone, the one now at its place in the list is shown. A window that comes back for an idea
+editor group and tab position it held, redrawn from a fresh read of the idea, on the sub tab and the
+open question you left it on, with the goal hidden and the card of the decision you last clicked **Give
+input** on brought into view. Where that question or decision is gone, the one now at its place in the
+list is shown. A window that comes back for an idea
 whose window is already open, or whose saved state cannot be read, is closed, and one whose idea is no
 longer found stays open on the notice saying so.
 
@@ -877,16 +878,22 @@ longer found stays open on the notice saying so.
   your input in the input panel and records it in a headless run, the
   `discuss-mission-idea-open-question-with-input` recipe. A sample carries no control: to take one,
   give it as your input.
-- **Decisions to be made during delivery**, the sub tab beside it, lists every entry of that list, its
-  identifier and its text. Exactly one is selected, the first until you pick another by its radio
-  button. **Give input** on the selected one asks for your input in the input panel and opens an
-  interactive session on it, the `discuss-in-mission-idea-context-on-decision` recipe.
+- **Decisions to be made during delivery**, the sub tab beside it, lists every entry of that list as a
+  card of its own, its identifier and its text, each carrying its own **Give input** button. It asks for
+  your input on that decision in the input panel and opens an interactive session on it, the
+  `discuss-in-mission-idea-context-on-decision` recipe. The list opens at its top until you click one.
+  From then on the window remembers the decision you last clicked **Give input** on: when you come back
+  to its tab after another one was shown in its place, or after a restart or a window reload, that
+  card is brought into view, or, where a run has removed or renamed the entry, the one now at its place
+  in the list, the last where the list has become shorter. The card carries no mark, and while the page
+  stays shown a redraw keeps your scroll position.
 
 Each of these buttons fills in the idea's path, and the Short Title or the identifier it stands on, so
 the input is all you type. Beside each stands a dropdown of its recipe's variants, the default's entry
 marked `(default)` after its name, the button showing
 the selected one's bare name and, as its hover text, its lines. A pick is remembered once per project, for
-every idea's window and for the promotion on the ideas' rows. A recipe in the project's file or in your
+every idea's window and for the promotion on the ideas' rows, so a pick on one decision's card shows on
+every decision's card. A recipe in the project's file or in your
 own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
 every variant is on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its
 name alone, its click telling why. A run starts whether or not the idea's `idea.md` holds an
@@ -894,14 +901,13 @@ uncommitted change.
 
 While a run of the idea goes, whichever button started it, headless or interactive, the page draws
 all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
-context**, **Promote to mission**, **Discuss**, and both **Give input** buttons. They are enabled again
-the moment the run ends. Everything else stays usable meanwhile: the buttons' dropdowns, **Show goal**,
-**Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, the
-decisions' radio buttons, and **Show terminal**.
+context**, **Promote to mission**, **Discuss**, and **Give input** on the question's card and on every
+decision's. They are enabled again the moment the run ends. Everything else stays usable meanwhile:
+the buttons' dropdowns, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
+terminal**.
 
 Each sub tab's header carries its count. The window follows every re-read, keeping the question shown
-and the decision selected by their names. A goal, open questions, or decisions that depart from the
-form are replaced, where they are shown, by a notice naming the file and what departs, while the other
+by its Short Title. A goal, open questions, or decisions that depart from the form are replaced, where they are shown, by a notice naming the file and what departs, while the other
 parts are drawn as usual; that part's header then carries no count.
 
 The window of an idea already handed over says so and names the mission by its path. While that

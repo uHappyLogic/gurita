@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Draw The Delivery Decisions As Cards
-
-Replace the `radiogroup` list of the idea window's **Decisions to be made during delivery** tab (`drawDecisions` in `gurita-vscode/src/webview/idea.ts`) with a list of cards, each carrying its own **Give input** button with the arrow-only variant dropdown beside it, every dropdown standing on the one pick remembered once per project for that button, each button disabled while a run of the idea goes and none drawn on a handed-over idea's page. The identifier of the entry whose **Give input** was last clicked is saved, with its index, in the webview state when the click is posted, so a re-created page brings that card into view, falling back to its index, clamped, where a run has removed or renamed the entry, while the card carries no mark, a redraw keeps the scroll position, and before any click the list opens at its top; it is verified by the idea page's tests of these and by `gurita-vscode/USAGE.md` following.
-
----
-
 ## Update The Listing And Re-Record The Captures
 
 Bring `gurita-vscode/README.md` in line with the delivered pack wherever it describes what changed (the **Ideas** group no longer listing an idea handed over to a live mission, each decision card carrying its own **Give input**, the colour coding, and **Show thinking**), and re-record `media/demo.gif` and the three screenshots with one run of `gurita-vscode/scripts/capture_demo.js`, adjusted wherever the changed UI breaks it, since they are re-recorded whenever the UI they show changes. It is verified by the script exiting 0 and writing the four files together, the stills showing the coloured row icons and the named variants, and every description of the stills, in the listing and in `gurita-vscode/BUILDING.md`'s recording entry among them, naming what they now show.

@@ -84,12 +84,16 @@ function shownQuestion(page: Page): string {
   return text(part(page, 'short-title'));
 }
 
-/** The identifiers of the decisions marked selected, by their radio button and by their look. */
-function selected(page: Page): string[] {
-  const entries = parts(page, 'decision');
-  const checked = entries.filter((each) => each.all().some((node) => node.tagName === 'input' && node.checked));
-  assert.deepStrictEqual(checked, entries.filter((each) => each.has('selected')));
-  return checked.map((each) => text(each.all().find((node) => node.has('decision-identifier')) as FakeElement));
+/** The identifiers on the decision cards drawn, in order. */
+function decisions(page: Page): string[] {
+  return parts(page, 'decision-identifier').map(text);
+}
+
+/** The identifiers on the decision cards brought into view since they were drawn. */
+function broughtIntoView(page: Page): string[] {
+  return parts(page, 'decision')
+    .filter((each) => each.scrolledTo)
+    .map((each) => text(each.all().find((node) => node.has('decision-identifier')) as FakeElement));
 }
 
 test('the page posts ready on loading, saying the idea is being read until it is answered', () => {
@@ -156,23 +160,25 @@ test('a redraw keeps the question shown by its Short Title, else its place in th
   assert.ok(text(page.root).includes('No open question.'));
 });
 
-test('the decisions stand in a sub tab of their own, exactly one of them selected', () => {
+test('the decisions stand in a sub tab of their own, every one a card with nothing to select', () => {
   const page = load();
   const tabs = parts(page, 'pane-tab');
   assert.deepStrictEqual(tabs.map(text), ['Open questions (3)', `${DECISIONS} (2)`]);
   assert.deepStrictEqual(tabs.map((each) => each.getAttribute('aria-selected')), ['true', 'false']);
   assert.deepStrictEqual(parts(page, 'decision'), []);
   press(page, `${DECISIONS} (2)`);
-  assert.deepStrictEqual(parts(page, 'card'), [], "only the selected pane's content is drawn");
-  assert.deepStrictEqual(parts(page, 'decision').map(text), ['Page orderWhat Page order is.Give inputdefaultdefault (default)', 'File formatWhat File format is.']);
-  assert.deepStrictEqual(selected(page), ['Page order']);
-  page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
-  assert.deepStrictEqual(selected(page), ['File format']);
+  assert.deepStrictEqual(parts(page, 'idea-question'), [], "only the selected pane's content is drawn");
+  const cards = parts(page, 'card');
+  assert.deepStrictEqual(cards, parts(page, 'decision'));
+  assert.deepStrictEqual(cards.map(text), ['Page orderGive inputdefaultdefault (default)What Page order is.', 'File formatGive inputdefaultdefault (default)What File format is.']);
+  assert.ok(page.root.all().every((each) => each.tagName !== 'input' && each.getAttribute('role') !== 'radiogroup'));
   page.key('ArrowRight');
-  assert.deepStrictEqual(selected(page), ['File format'], 'the arrow keys step the questions alone');
+  press(page, 'Open questions (3)');
+  assert.strictEqual(shownQuestion(page), 'One', 'the arrow keys step the questions only while they are shown');
+  press(page, `${DECISIONS} (2)`);
 
   page.send(answer({ decisions: read([decision('File format'), decision('Page order'), decision('Tone')]) }));
-  assert.deepStrictEqual(selected(page), ['File format'], 'the selection follows its identifier through a redraw, the sub tab kept');
+  assert.deepStrictEqual(decisions(page), ['File format', 'Page order', 'Tone'], 'the sub tab is kept through a redraw');
   page.send(answer({ decisions: read([]) }));
   assert.ok(text(page.root).includes('No decision to be made during delivery is listed.'));
 });
@@ -187,7 +193,7 @@ test('a part that did not read is replaced in its pane by a notice naming the fi
   assert.strictEqual(text(part(page, 'goal')), 'Write a guide.For newcomers');
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(parts(page, 'notice'), []);
-  assert.deepStrictEqual(selected(page), ['Page order']);
+  assert.deepStrictEqual(decisions(page), ['Page order', 'File format']);
 
   page.send(answer({ decisions: failed('idea.md: no identifier'), goal: failed('idea.md: no goal') }));
   assert.deepStrictEqual(parts(page, 'notice').map(text), [
@@ -276,7 +282,7 @@ test("the default's entry alone is marked (default) in every button's dropdown, 
     press(page, `${DECISIONS} (2)`);
     return [...questions, ...read().slice(3)];
   };
-  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input', 'Give input'];
+  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input', 'Give input', 'Give input'];
   const expected = (marked: string[]) => labels.map((label) => [label, 'opus high', marked]);
   assert.deepStrictEqual(drawn(0), expected(['opus high (default)', 'quick']));
   assert.deepStrictEqual(drawn(1), expected(['opus high', 'quick (default)']), 'a default picked in the Settings window, not the variant selected');
@@ -308,14 +314,73 @@ test("a question's card carries Discuss and Give input, posting its Short Title,
   ]);
 });
 
-test('Give input stands on the selected decision alone and posts its identifier', () => {
+test("every decision's card carries Give input and its dropdown, posting its own identifier, every dropdown standing on the one pick", () => {
+  const inputs = (selected: number) => ({ buttons: { ...BUTTONS, inputIdeaDecision: offered('claude decide', ['default', 'quick'], selected) } });
+  const page = load(inputs(0));
+  press(page, `${DECISIONS} (2)`);
+  const cards = () => parts(page, 'decision');
+  /** On each card, the variant its one button shows and the entry its one dropdown stands on. */
+  const standing = () =>
+    cards().map((card) => {
+      assert.strictEqual(card.all().filter((node) => node.tagName === 'button').length, 1);
+      assert.strictEqual(selects(card).length, 1);
+      return [text(action(card, 'Give input')), ...selects(card)[0].all().filter((node) => node.selected).map(text)];
+    });
+  assert.deepStrictEqual(standing(), [['Give inputdefault', 'default (default)'], ['Give inputdefault', 'default (default)']]);
+  action(cards()[1], 'Give input').click();
+  action(cards()[0], 'Give input').click();
+  selects(cards()[1])[0].change('1');
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaDecision', variant: 'default', on: 'File format' },
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaDecision', variant: 'default', on: 'Page order' },
+    { type: 'selectVariant', idea: IDEA, button: 'inputIdeaDecision', variant: 'quick' },
+  ]);
+
+  page.activate(selects(cards()[1])[0]);
+  page.send(answer(inputs(1)));
+  assert.deepStrictEqual(standing(), [['Give inputquick', 'quick'], ['Give inputquick', 'quick']], 'a pick on one card stands on every card');
+  assert.deepStrictEqual(cards().map((card) => selects(card)[0].focused), [false, true], 'the focus returns to the dropdown of its own card');
+});
+
+test('the decision whose Give input was clicked last is saved as the click is posted, and a page re-created brings its card into view once', () => {
   const page = load();
   press(page, `${DECISIONS} (2)`);
-  page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
-  const entries = parts(page, 'decision');
-  assert.deepStrictEqual(entries.map((each) => each.all().filter((node) => node.tagName === 'button').length), [0, 1]);
-  action(entries[1], 'Give input').click();
-  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'runButton', idea: IDEA, button: 'inputIdeaDecision', variant: 'default', on: 'File format' }]);
+  const kept = (of: Page) => (of.saved[of.saved.length - 1] as { places: Record<string, unknown> }).places.decisions;
+  assert.strictEqual(kept(page), undefined, 'nothing is kept before any click');
+  selects(parts(page, 'decision')[1])[0].change('0');
+  page.send(answer());
+  assert.strictEqual(kept(page), undefined, 'a pick in a dropdown is no click on Give input');
+  const drawn = parts(page, 'decision');
+  action(drawn[1], 'Give input').click();
+  assert.deepStrictEqual(kept(page), { name: 'File format', index: 1 });
+  assert.deepStrictEqual(parts(page, 'decision'), drawn, 'the click redraws nothing');
+  const state = page.saved[page.saved.length - 1];
+
+  page.scroll(240);
+  page.send(answer());
+  assert.deepStrictEqual(broughtIntoView(page), [], 'a redraw jumps to no card');
+  assert.strictEqual(page.scrolled[page.scrolled.length - 1], 240, 'it keeps the scroll position');
+  const looks = new Set(parts(page, 'decision').map((each) => each.className));
+  assert.strictEqual(looks.size, 1, 'the card carries no mark');
+
+  const recreate = (left: unknown, listed: string[]): Page => {
+    const again = loadScript('idea.js', undefined, { state: left });
+    again.send(answer({ decisions: read(listed.map(decision)) }));
+    return again;
+  };
+  const again = recreate(state, ['Tone', 'Page order', 'File format']);
+  assert.deepStrictEqual(broughtIntoView(again), ['File format'], 'found by its identifier');
+  assert.strictEqual(new Set(parts(again, 'decision').map((each) => each.className)).size, 1);
+  again.send(answer());
+  assert.deepStrictEqual(broughtIntoView(again), [], 'the next redraw leaves the scroll position alone');
+  assert.deepStrictEqual(kept(again), { name: 'File format', index: 1 });
+  assert.deepStrictEqual(broughtIntoView(recreate(state, ['Page order', 'Tone', 'Length'])), ['Tone'], 'a gone entry falls back to its index');
+  assert.deepStrictEqual(broughtIntoView(recreate(state, ['Page order'])), ['Page order'], 'clamped to the last');
+  assert.deepStrictEqual(broughtIntoView(recreate({ ...(state as object), places: {} }, ['Page order', 'File format'])), [], 'with nothing kept the list opens at its top');
+
+  const onQuestions = recreate({ ...(state as object), pane: 'questions' }, ['Page order', 'File format']);
+  press(onQuestions, `${DECISIONS} (2)`);
+  assert.deepStrictEqual(broughtIntoView(onQuestions), ['File format'], 'a page re-created on the questions does so once the decisions are first shown');
 });
 
 test('a button with every variant on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its name alone', () => {
@@ -355,7 +420,7 @@ test('every button that starts a run is disabled while a run of the idea goes, e
   const starting = (page: Page) => parts(page, 'action').map((each) => [text(each.children[0]), each.disabled]);
   const labelled = (names: string[], disabled: boolean) => names.map((name) => [name, disabled]);
   const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input'];
-  const onDecisions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input'];
+  const onDecisions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', 'Give input'];
   const page = load();
   assert.deepStrictEqual(starting(page), labelled(onQuestions, false));
 
@@ -383,9 +448,6 @@ test('every button that starts a run is disabled while a run of the idea goes, e
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(starting(page), labelled(onDecisions, true));
   assert.deepStrictEqual(selects(page.root).map((each) => each.disabled), onDecisions.map(() => false));
-  page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
-  assert.deepStrictEqual(selected(page), ['File format']);
-  assert.deepStrictEqual(starting(page), labelled(onDecisions, true));
 
   for (const outcome of ['finished', 'stopped']) {
     page.send(answer({ run }));
@@ -441,6 +503,7 @@ test("a handed-over idea's page holds no control that starts a run", () => {
   const none = () => assert.deepStrictEqual([...parts(page, 'action'), ...selects(page.root)], []);
   none();
   press(page, `${DECISIONS} (2)`);
+  assert.deepStrictEqual(decisions(page), ['Page order', 'File format'], 'the decisions left standing are still listed');
   none();
   assert.strictEqual(text(part(page, 'status-headline')), 'Finished', "the promotion's end is still told");
 });

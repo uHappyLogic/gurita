@@ -180,6 +180,12 @@ export interface Page {
   resize(): void;
   /** Fires the document's keydown event for `key`, pressed with no modifier outside any input. */
   key(key: string): void;
+  /** Scrolls the window to `top`, as the user does. */
+  scroll(top: number): void;
+  /** Every position the page script scrolled the window to with `window.scrollTo`, in order. */
+  scrolled: number[];
+  /** Makes `element` the document's active one, as the user's click or tab does. */
+  activate(element: FakeElement): void;
   /** Fires once every interval the page script stands through `window.setInterval`, as a tick of its delay does. */
   tick(): void;
   /** How many intervals the page script stands now, set through `window.setInterval` and not yet cleared. */
@@ -213,6 +219,7 @@ export function loadScript(script: string, measure?: Measure, loaded: PageLoad =
   const windowListeners: ((event: { data: unknown }) => void)[] = [];
   const resizeListeners: (() => void)[] = [];
   const keyListeners: ((event: unknown) => void)[] = [];
+  const scrolled: number[] = [];
   const intervals = new Map<number, () => void>();
   let nextInterval = 1;
   const clock = loaded.now;
@@ -234,7 +241,7 @@ export function loadScript(script: string, measure?: Measure, loaded: PageLoad =
       setState: (state: unknown) => saved.push(JSON.parse(JSON.stringify(state))),
     }),
     document: {
-      activeElement: null,
+      activeElement: null as FakeElement | null,
       getElementById: (id: string) => (id === 'root' ? root : null),
       createElement: (tag: string) => new FakeElement(tag, measure),
       createTextNode: (text: string) => new FakeText(text),
@@ -246,7 +253,7 @@ export function loadScript(script: string, measure?: Measure, loaded: PageLoad =
     },
     window: {
       scrollY: 0,
-      scrollTo: () => undefined,
+      scrollTo: (_left: number, top: number) => scrolled.push(top),
       setInterval: (handler: () => void) => {
         const id = nextInterval++;
         intervals.set(id, handler);
@@ -286,6 +293,13 @@ export function loadScript(script: string, measure?: Measure, loaded: PageLoad =
       for (const listener of keyListeners) {
         listener({ key, target: null, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault: () => undefined });
       }
+    },
+    scroll: (top) => {
+      context.window.scrollY = top;
+    },
+    scrolled,
+    activate: (element) => {
+      context.document.activeElement = element;
     },
     tick: () => {
       for (const handler of [...intervals.values()]) {

@@ -461,7 +461,7 @@ async function answered(panel: StubPanel): Promise<Record<string, unknown>> {
   return panel.posted[panel.posted.length - 1];
 }
 
-test("a restored idea window is taken over with its page shell carrying its path and drawn from the idea's document as it stands, at the sub tab, question, and decision it was left at", async () => {
+test("a restored idea window is taken over with its page shell carrying its path and drawn from the idea's document as it stands, at the sub tab, question, and decision card it was left at", async () => {
   const before = ideaPage(GUIDE);
   assert.deepStrictEqual(lastSaved(before), { idea: GUIDE, pane: 'questions', places: {} }, 'the page saves its path on loading');
   await refresh();
@@ -469,7 +469,9 @@ test("a restored idea window is taken over with its page shell carrying its path
   before.send(await answered(opened));
   before.key('ArrowRight');
   pickTab(before, 1);
-  before.root.all().filter((each) => each.tagName === 'input')[1].change('1');
+  const inputs = before.root.all().filter((each) => each.tagName === 'button' && each.dataset.focus?.startsWith('run-inputIdeaDecision'));
+  assert.strictEqual(inputs.length, 2, 'every decision carries its button');
+  inputs[1].click();
   const left = lastSaved(before);
   assert.deepStrictEqual(left, {
     idea: GUIDE,
@@ -494,8 +496,8 @@ test("a restored idea window is taken over with its page shell carrying its path
   assert.deepStrictEqual(lastSaved(page), left, 'a restored page saves the place it was given back before anything is drawn');
   page.send(await answered(restored));
   assert.strictEqual(drawnText(page, 'idea-title'), 'A better guide');
-  const selected = page.root.all().filter((each) => each.tagName === 'input' && each.checked);
-  assert.deepStrictEqual(selected.map((each) => each.value), ['1'], 'the decisions stand with the second selected');
+  const cards = page.root.all().filter((each) => each.has('decision'));
+  assert.deepStrictEqual(cards.map((each) => each.scrolledTo), [false, true], 'the card last acted on is brought into view');
   pickTab(page, 0);
   assert.strictEqual(drawnText(page, 'short-title'), 'How long it is', 'the question is found again by its name');
   assert.strictEqual(drawnText(page, 'counter'), '3 / 3');

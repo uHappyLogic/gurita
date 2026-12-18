@@ -27,7 +27,7 @@
 // The ideas' windows open before a restart or a window reload come back in the editor group and tab
 // position they held, through a `WebviewPanelSerializer` for their view type, as the mission windows
 // do: each page keeps its idea's path, which the page shell carries, in the webview state it saves,
-// beside the sub tab, the open question, and the decision it shows, and a restored window is taken
+// beside the sub tab and the open question it shows and the decision last acted on, and a restored window is taken
 // over as one opened afresh, its restore starting the session's live read and its page drawn from that
 // read at the saved place; a path no idea stands at any longer gets the notice. One whose saved state is
 // missing or names no path, or that is first shown while its idea already has a window, is closed.

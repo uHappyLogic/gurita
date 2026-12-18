@@ -3348,8 +3348,9 @@ function nonce(): string {
  * An idea's window takes a mission page's introduction, pane headers, pager, and card, its path and
  * status on one muted line beneath the title, its status area and its Actions list; the line beside
  * the promotion saying how many questions stand open takes the warning colour; a question's samples stand apart by a line down each
- * one's left edge, and the entries of the decisions list are bordered blocks, each its radio button
- * and identifier on one line with its text beneath, the selected one's left edge in the focus colour.
+ * one's left edge, and the entries of the decisions list are cards one beneath the other, each its
+ * identifier, wrapping where it is long, with its button at the right, and its text beneath, a card
+ * brought into view stopping clear of the sticky status area.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
@@ -3576,16 +3577,15 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .idea .handover { margin: 0.8em 0 0; }
   .idea .status-area { margin-top: 0.8em; }
   .idea .promotion-notice { display: block; color: var(--vscode-editorWarning-foreground); }
-  .decision-list .decision-actions { margin-top: 0.5em; }
   .idea .handover p { margin: 0.3em 0; overflow-wrap: anywhere; }
   .idea-question .idea-text p + p, .idea-question .idea-text p + ul, .idea-question .idea-text ul + p, .idea-question .sample p + p { margin-top: 0.5em; }
   .idea-question .idea-text ul { list-style: disc; padding-left: 1.6em; }
   .idea-question .samples .sample { margin: 0.5em 0 0; padding-left: 0.6em; border-left: 3px solid var(--vscode-descriptionForeground); }
   .decision-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
-  .decision-list .decision { border: 1px solid var(--vscode-panel-border); border-left-width: 3px; padding: 0.4em 0.8em; }
-  .decision-list .decision.selected { border-left-color: var(--vscode-focusBorder); }
-  .decision-list .decision-name { display: flex; align-items: baseline; gap: 0.4em; font-weight: 600; cursor: pointer; }
+  .decision-list .decision { scroll-margin-top: 4em; }
+  .decision-list .decision-identifier { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .decision-list .decision-text p, .decision-list .decision-text ul { margin: 0.3em 0 0; }
+  .decision-list .decision-text ul { list-style: disc; padding-left: 1.6em; }
   .thinking-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
   .thinking-facts { margin: 0 0 1em; opacity: 0.85; overflow-wrap: anywhere; }
   .thinking-note { margin: -0.6em 0 1em; font-style: italic; opacity: 0.85; }

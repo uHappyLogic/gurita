@@ -29,7 +29,8 @@
 // dropdown of its variants beside it, the default's entry marked `(default)`, and a note at its right, the promotion's carrying, while open
 // questions stand, the line the extension posts saying how many there are and that a promotion leaves
 // them unanswered. A question's card carries two more such buttons side by side, Discuss and Give
-// input, nothing standing on a sample, and the selected decision one, Give input. A click posts the
+// input, nothing standing on a sample, and every decision's card one, Give input, the dropdowns of them
+// all standing on the one variant the extension posts for that button. A click posts the
 // button, the variant it stands on, and the Short Title or the identifier it was made on, and the
 // extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
 // telling why, and one whose every variant is left out for a disabled harness is drawn disabled. While
@@ -42,17 +43,20 @@
 // selected pane's content beneath them. The page opens on Open questions. That pane draws one card at
 // a time, the question's Short Title, its text, and its samples, beneath a position counter and its
 // First, Previous, and Next controls; the left and right arrow keys step it too while the pane is
-// shown, except while typing or choosing. The decisions pane lists every entry, its identifier and
-// its text, each behind a radio button, so that exactly one is selected, the first until another is
-// picked. Through a redraw the question shown and the decision selected stay by their names, and where
-// the name is gone the place in the list is kept, clamped to the last.
+// shown, except while typing or choosing. Through a redraw the question shown stays by its name, and
+// where the name is gone the place in the list is kept, clamped to the last. The decisions pane lists
+// every entry as a card, its identifier and its text. The entry whose Give input was clicked last is
+// the place kept in that list, noted at the click and marked on no card: a page re-created brings that
+// card, or the one at its index, clamped, where the name is gone, into view once, as it first draws the
+// list, while every other redraw keeps the scroll position. Before any click no place is kept, and the
+// list opens at its top.
 //
 // The page saves its idea's path, which the page shell carries on its root element, with `setState`,
-// beside the pane shown and the places in both lists, once on every load before anything is posted and
-// again with every redraw, and reads the pane and the places back with `getState`. So a page re-created,
-// its tab hidden and shown again or its window restored after a restart or a window reload, opens at the
-// place it was left at, and a restored window hands the extension its idea's path. A saved pane or
-// place that cannot be read counts as none.
+// beside the pane shown and the places in both lists, once on every load before anything is posted,
+// again with every redraw, and as a decision's Give input is clicked, and reads the pane and the places
+// back with `getState`. So a page re-created, its tab hidden and shown again or its window restored
+// after a restart or a window reload, opens at the place it was left at, and a restored window hands the
+// extension its idea's path. A saved pane or place that cannot be read counts as none.
 //
 // A part the extension posts as failed, the goal, the open questions, or the decisions, is replaced
 // where it is drawn by a notice naming the file and the departure, the other two drawn as usual. Every
@@ -114,7 +118,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   type Pane = 'questions' | 'decisions';
 
-  /** The place in a list: the name shown or selected there, and its index, kept where the name is gone. */
+  /** The place in a list: the name of the question shown or the decision last acted on there, and its index, kept where the name is gone. */
   interface Place {
     name: string;
     index: number;
@@ -173,8 +177,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let goalShown = false;
   const saved = (vscode.getState() ?? {}) as { pane?: unknown; places?: Partial<Record<Pane, unknown>> };
   let pane: Pane = saved.pane === 'decisions' ? 'decisions' : 'questions';
-  /** The question shown and the decision selected, undefined until a first one is. */
+  /** The question shown and the decision whose Give input was clicked last, undefined until a first one is. */
   const places: Record<Pane, Place | undefined> = { questions: savedPlace(saved.places?.questions), decisions: savedPlace(saved.places?.decisions) };
+  /** Whether the card of the decision last acted on before this page was created is still to be brought into view. */
+  let returning = places.decisions !== undefined;
+  /** That card, while the draw that brings it into view is under way. */
+  let returnedTo: HTMLElement | undefined;
   /** The headline's clock while a run goes, set afresh each second by the interval standing as long as it does. */
   let clock: { node: HTMLElement; started: number } | undefined;
   let ticking: number | undefined;
@@ -236,12 +244,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return found !== -1 ? found : Math.max(0, Math.min(place.index, names.length - 1));
   }
 
-  /** Moves the pane's place to `index` of `names`, an index outside them moving nothing, and redraws. */
-  function moveTo(which: Pane, names: string[], index: number): void {
+  /** Moves the question shown to `index` of the Short Titles `names`, an index outside them moving nothing, and redraws. */
+  function moveTo(names: string[], index: number): void {
     if (index < 0 || index >= names.length) {
       return;
     }
-    places[which] = { name: names[index], index };
+    places.questions = { name: names[index], index };
     draw();
   }
 
@@ -351,11 +359,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
    * too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
    * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
+   * A button drawn on several cards at once is given `repeated`, what its click does before it is
+   * posted, and takes `on` into the keys the focus is kept under, so a redraw returns it to its own card.
    */
-  function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string): HTMLElement {
+  function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string, repeated?: () => void): HTMLElement {
     const entry = idea.buttons?.[key];
     const variant = entry?.state === 'offered' ? entry.variants[entry.selected]?.name : undefined;
-    const node = button('', 'action', `run-${key}`, () => vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on }));
+    const focus = repeated === undefined ? key : `${key}-${on}`;
+    const node = button('', 'action', `run-${focus}`, () => {
+      repeated?.();
+      vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on });
+    });
     node.disabled = idea.run !== undefined || entry?.state === 'disabled';
     node.append(element('span', label, 'recipe-name'));
     const item = element('span', undefined, 'recipe-entry');
@@ -371,7 +385,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const choice = element('select', undefined, 'recipe-variant');
     choice.title = `The variant of ${label}`;
     choice.setAttribute('aria-label', choice.title);
-    choice.dataset.focus = `variant-${key}`;
+    choice.dataset.focus = `variant-${focus}`;
     entry.variants.forEach((each, index) => {
       const option = element('option', each.isDefault ? `${each.name} (default)` : each.name);
       option.value = String(index);
@@ -444,7 +458,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     places.questions = { name: names[index], index };
     const pager = element('div', undefined, 'pager');
     const step = (label: string, to: number, hover: string): HTMLButtonElement => {
-      const node = button(label, 'control', label.toLowerCase(), () => moveTo('questions', names, to));
+      const node = button(label, 'control', label.toLowerCase(), () => moveTo(names, to));
       node.title = hover;
       node.disabled = to < 0 || to >= names.length || to === index;
       return node;
@@ -460,36 +474,34 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return [pager, drawCard(idea, questions[index])];
   }
 
-  /** The content of the decisions pane: every entry behind a radio button, the selected one marked and carrying the button giving input on it. */
+  /** The content of the decisions pane: every entry as a card, its identifier with the button giving input on it, and its text. */
   function drawDecisions(idea: Idea, decisions: Decision[]): HTMLElement[] {
     if (decisions.length === 0) {
       return [element('p', NO_DECISION_LINE)];
     }
-    const names = decisions.map((decision) => decision.identifier);
-    const selected = placeIn('decisions', names);
-    places.decisions = { name: names[selected], index: selected };
     const list = element('ul', undefined, 'decision-list');
-    list.setAttribute('role', 'radiogroup');
     list.setAttribute('aria-label', PANES[1][1]);
-    decisions.forEach((decision, index) => {
-      const item = element('li', undefined, index === selected ? 'decision selected' : 'decision');
-      const label = element('label', undefined, 'decision-name');
-      const choice = element('input');
-      choice.type = 'radio';
-      choice.name = 'decision';
-      choice.value = String(index);
-      choice.checked = index === selected;
-      choice.dataset.focus = `decision-${index}`;
-      choice.addEventListener('change', () => moveTo('decisions', names, index));
-      label.append(choice, element('span', decision.identifier, 'decision-identifier'));
-      item.append(label, rendered(decision.text, 'decision-text'));
-      if (index === selected && idea.handover === undefined) {
-        const actions = element('div', undefined, 'decision-actions');
-        actions.append(actionEntry(idea, DECISION_ACTION, decision.identifier));
-        item.append(actions);
+    const cards = decisions.map(({ identifier, text }, index) => {
+      const card = element('li', undefined, 'card decision');
+      const head = element('div', undefined, 'card-head');
+      head.append(element('h4', identifier, 'decision-identifier'));
+      if (idea.handover === undefined) {
+        const actions = element('div', undefined, 'card-actions');
+        const keep = (): void => {
+          places.decisions = { name: identifier, index };
+          save();
+        };
+        actions.append(actionEntry(idea, DECISION_ACTION, identifier, keep));
+        head.append(actions);
       }
-      list.append(item);
+      card.append(head, rendered(text, 'decision-text'));
+      return card;
     });
+    list.append(...cards);
+    if (returning) {
+      returning = false;
+      returnedTo = cards[placeIn('decisions', decisions.map((decision) => decision.identifier))];
+    }
     return [list];
   }
 
@@ -524,7 +536,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return panes;
   }
 
-  /** Redraws the idea in place, saving the place it stands at and keeping the scroll position and the focus on the control that held it. */
+  /**
+   * Redraws the idea in place, saving the place it stands at and keeping the scroll position and the
+   * focus on the control that held it; the draw that first lists the decisions on a page re-created
+   * after a click on one brings that one's card into view instead.
+   */
   function draw(): void {
     if (shown === undefined) {
       return;
@@ -548,11 +564,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
     keepTicking();
     window.scrollTo(0, scrolled);
     if (focused !== undefined) {
-      const again = root.querySelector<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(`[data-focus="${focused}"]`);
+      // A decision's identifier, which the key may hold, can hold a quote or a backslash.
+      const again = root.querySelector<HTMLButtonElement | HTMLSelectElement>(`[data-focus="${focused.replace(/["\\]/g, '\\$&')}"]`);
       if (again !== null && !again.disabled) {
-        again.focus();
+        again.focus({ preventScroll: true });
       }
     }
+    returnedTo?.scrollIntoView({ block: 'start' });
+    returnedTo = undefined;
   }
 
   /** Draws the box `node` in place of the whole page, the goal hidden again for the idea's next answer. */
@@ -600,7 +619,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     event.preventDefault();
     const names = shown.questions.content.map((question) => question.title);
-    moveTo('questions', names, placeIn('questions', names) + (event.key === 'ArrowLeft' ? -1 : 1));
+    moveTo(names, placeIn('questions', names) + (event.key === 'ArrowLeft' ? -1 : 1));
   });
 
   vscode.postMessage({ type: 'ready' });
