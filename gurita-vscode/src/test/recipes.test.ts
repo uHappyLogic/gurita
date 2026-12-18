@@ -35,6 +35,7 @@ import {
   markPrimary,
   variantOrigin,
 } from '../recipes';
+import { readLine } from '../lineValues';
 import { IDEA_BUTTONS, IdeaButton, PANEL_VALUES, PROMPTS } from '../typedValues';
 import { parseVariantStore } from '../variantStore';
 import { settingsRecipes } from '../variantEdits';
@@ -812,7 +813,7 @@ test('only the shipped Derive and complete tasks variant ends in the task run, n
   assert.ok(!endsInTaskRun(empty[0], empty[0].variants[0]), 'nor a shipped variant of no line');
 });
 
-test('Review requirements, Derive tasks, and Finish mission are each one block with no `####`, Approve picks and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped variant holds a line run on Antigravity or Codex', () => {
+test('Review requirements and Derive tasks are each one block with no `####`, Finish mission and every button recipe hold one variant, Approve picks and review again holds default alone, the mixed-agent chain shipped nowhere, and no shipped variant holds a line run on Antigravity or Codex', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const variants = (name: string) =>
     byName(recipes, name).variants.map((variant) => [variant.name, variant.lines.map((line) => line.split(' ')[0])]);
@@ -830,7 +831,7 @@ test('Review requirements, Derive tasks, and Finish mission are each one block w
     'the mixed-agent chain is shipped as no recipe and no variant',
   );
   assert.deepStrictEqual(variants('Derive tasks'), [['default', ['claude', 'claude']]]);
-  assert.deepStrictEqual(variants('Finish mission'), [['default', ['claude']]]);
+  assert.deepStrictEqual(variants('Finish mission'), [['opus high', ['claude']]]);
   for (const recipe of recipes) {
     for (const variant of recipe.variants) {
       assert.ok(!variant.lines.some((line) => line.startsWith('agy ')), `${recipe.name} / ${variant.name} ships no Antigravity line`);
@@ -841,8 +842,54 @@ test('Review requirements, Derive tasks, and Finish mission are each one block w
   const named = recipes.filter((recipe) => /\((Claude Code|Antigravity|Codex)\)$/.test(recipe.name)).map((recipe) => recipe.name);
   assert.deepStrictEqual(named, [], 'no shipped heading names its harness');
   for (const name of Object.values(BUTTON_RECIPES)) {
-    assert.deepStrictEqual(byName(recipes, name).variants.map((variant) => variant.name), ['default'], name);
+    assert.strictEqual(byName(recipes, name).variants.length, 1, name);
   }
+});
+
+/** Each one-line variant of `recipes`, as `recipe: name`, whose name is not its line's model, then its effort. */
+function misnamedOneLiners(recipes: Recipe[]): string[] {
+  return recipes.flatMap((recipe) =>
+    recipe.variants
+      .filter((variant) => {
+        const values = variant.lines.length === 1 ? readLine(variant.lines[0]) : undefined;
+        return variant.lines.length === 1 && variant.name !== `${values?.model} ${values?.effort}`;
+      })
+      .map((variant) => `${recipe.name}: ${variant.name}`),
+  );
+}
+
+test("every one-line shipped variant is named by its line's model, then its effort, a line changed without its heading caught", () => {
+  const text = fs.readFileSync(SHIPPED_RECIPES, 'utf8');
+  const recipes = parseShippedRecipes(text, SHIPPED_RECIPES);
+  assert.deepStrictEqual(misnamedOneLiners(recipes), [], "a one-line variant's #### heading is its line's model, then its effort");
+  assert.deepStrictEqual(
+    recipes.flatMap((recipe) => recipe.variants.filter((variant) => variant.lines.length === 1).map((variant) => [recipe.name, variant.name])),
+    [
+      ['Finish mission', 'opus high'],
+      ['discuss-open-question', 'fable xhigh'],
+      ['discuss-new-mission-idea', 'fable xhigh'],
+      ['review-mission-idea', 'fable xhigh'],
+      ['discuss-mission-idea-open-question', 'fable xhigh'],
+      ['discuss-mission-idea-open-question-with-input', 'fable high'],
+      ['discuss-in-mission-idea-context', 'fable high'],
+      ['discuss-in-mission-idea-context-on-decision', 'fable high'],
+      ['discuss-new-task', 'fable high'],
+      ['discuss-in-mission-context', 'fable high'],
+      ['answer-open-question', 'fable high'],
+      ['answer-open-question-with-alternative', 'fable high'],
+      ['promote-mission-idea-to-delivery', 'sonnet medium'],
+      ['init-mission-base-workflow', 'sonnet medium'],
+      ['capture-mission-principle-updates', 'fable high'],
+    ],
+  );
+  const changed = (from: string, to: string): string[] => {
+    assert.ok(text.includes(from), from);
+    return misnamedOneLiners(parseShippedRecipes(text.replace(from, to), SHIPPED_RECIPES));
+  };
+  const finish = 'claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions';
+  assert.deepStrictEqual(changed(`${finish} --model "opus" --effort high;`, `${finish} --model "opus" --effort xhigh;`), ['Finish mission: opus high']);
+  assert.deepStrictEqual(changed(`${finish} --model "opus"`, `${finish} --model "sonnet"`), ['Finish mission: opus high']);
+  assert.deepStrictEqual(changed(`#### opus high\n\`\`\`\n${finish}`, `\`\`\`\n${finish}`), ['Finish mission: default'], 'nor may the heading be left out');
 });
 
 test('a stored copy of a shipped variant the file no longer holds stays listed as a stored variant of its recipe', () => {
@@ -860,7 +907,7 @@ test('a stored copy of a shipped variant the file no longer holds stays listed a
   assert.deepStrictEqual(
     byName(overlaid, 'Finish mission').variants.map((variant) => [variant.name, variant.own, variant.stored === true, variant.lines]),
     [
-      ['default', false, false, byName(recipes, 'Finish mission').variants[0].lines],
+      ['opus high', false, false, byName(recipes, 'Finish mission').variants[0].lines],
       ['Antigravity', true, true, lines],
     ],
   );

@@ -301,7 +301,7 @@ test("the page's ready message is answered with the mission's summary and its co
   );
   assert.deepStrictEqual(
     posted.mission.capture,
-    { state: 'offered', lines: [CAPTURE_LINE], variants: [{ name: 'default', own: false }], selected: 0 },
+    { state: 'offered', lines: [CAPTURE_LINE], variants: [{ name: 'fable high', own: false }], selected: 0 },
     'the Capture principles button runs the shipped capture-mission-principle-updates recipe, standing on its default',
   );
 });
@@ -320,12 +320,12 @@ test('a click on a posted commit link opens that commit as a document of the com
 
 test("a click on Capture principles starts the posted variant's run at the project root, held under the finished mission's path, its path filling <path> with no --mission, and nothing else starts one", async () => {
   const [panel] = panels;
-  panel.receive?.({ type: 'capturePrinciples', mission: 'pkg/mission_other/', variant: 'default' });
+  panel.receive?.({ type: 'capturePrinciples', mission: 'pkg/mission_other/', variant: 'fable high' });
   panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'Opus' });
   panel.receive?.({ type: 'capturePrinciples', mission: MISSION });
   assert.strictEqual(terminals.length, 0, 'another mission, a variant not posted, or none starts nothing');
 
-  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'default' });
+  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'fable high' });
   assert.strictEqual(terminals.length, 1);
   const [run] = terminals;
   assert.strictEqual(run.name, `Gurita: capture-mission-principle-updates (${MISSION})`, "the run is held under the finished mission's path");
@@ -341,7 +341,7 @@ test("a click on Capture principles starts the posted variant's run at the proje
   assert.deepStrictEqual(run.env, { GURITA_PATH: MISSION }, "the mission's path is its one value, nothing typed");
   assert.deepStrictEqual(run.shows, [undefined], 'its terminal is shown');
 
-  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'default' });
+  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'fable high' });
   assert.strictEqual(terminals.length, 1, 'a second click while it is going starts nothing');
   assert.deepStrictEqual(notices, ['A chain is already running for this mission.']);
   assert.deepStrictEqual(run.shows, [undefined, undefined], 'and reveals its terminal');
@@ -361,7 +361,7 @@ test("an own recipe's variant of capture-mission-principle-updates is offered be
     state: 'offered',
     lines: [CAPTURE_LINE],
     variants: [
-      { name: 'default', own: false },
+      { name: 'fable high', own: false },
       { name: 'Opus', own: true },
     ],
     selected: 0,

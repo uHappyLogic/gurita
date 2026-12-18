@@ -1193,7 +1193,7 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
   try {
     let from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 2, harness: 'claude-desktop' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop', form: 'headless' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude-desktop', form: 'headless' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.strictEqual(
       fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined,
@@ -1202,7 +1202,7 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
     );
     assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'fable high', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, 'the pick is posted to the window');
     const stored = JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[];
     assert.deepStrictEqual(
@@ -1213,9 +1213,9 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
     const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; lines: string[] }[] }[] }).recipes.find(
       (each) => each.name === 'discuss-new-task',
     );
-    assert.deepStrictEqual(listed?.variants.map((each) => each.name), ['default', 'custom 1'], 'the shipped variant stays listed beside its custom');
+    assert.deepStrictEqual(listed?.variants.map((each) => each.name), ['fable high', 'custom 1'], 'the shipped variant stays listed beside its custom');
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, "the pick on Finish mission's headless line is posted to the window");
     const finish = (JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[]).filter((each) => each.recipe === 'Finish mission');
     assert.deepStrictEqual(
@@ -1251,7 +1251,7 @@ test('the window edits no line apart from the variants of its recipe: a duplicat
   const from = window.posted.length;
   const asked = prompts.length;
   const told = notifications.length;
-  const shipped = { name: 'default', origin: 'shipped' };
+  const shipped = { name: 'opus high', origin: 'shipped' };
   for (const type of ['duplicateLine', 'renameLine', 'deleteLine']) {
     sendSettings({ type, line: 'Finish mission', variant: shipped });
   }
@@ -1286,8 +1286,8 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
     sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'default', origin: 'shipped' }, line: 1, harness: 'antigravity', form: 'interactive' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'sideways' });
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'headless' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'sideways' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'headless' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.strictEqual(
       fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined,
@@ -1296,7 +1296,7 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
     );
     assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');
     from = window.posted.length;
-    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
+    sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
     await until(() => postedOf(window, 'variants', from).length > 0, 'the pick is posted to the window');
     const stored = JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[];
     assert.deepStrictEqual(
@@ -1305,7 +1305,7 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
       'the line rewritten into the interactive form is stored as custom 1 in the variant store',
     );
     const finish = (postedOf(window, 'variants', from)[0].variants as Listed).recipes.find((each) => each.name === 'Finish mission');
-    assert.deepStrictEqual(finish?.variants.map((each) => [each.name, each.editors[0]?.form]), [['default', 'headless'], ['custom 1', 'interactive']], 'the shipped variant stays listed beside its custom');
+    assert.deepStrictEqual(finish?.variants.map((each) => [each.name, each.editors[0]?.form]), [['opus high', 'headless'], ['custom 1', 'interactive']], 'the shipped variant stays listed beside its custom');
   } finally {
     if (kept === undefined) {
       fs.rmSync(store, { force: true });
@@ -1329,7 +1329,7 @@ test('outside a local macOS window the window is told Claude Desktop is not offe
     sendSettings({ type: 'ready' });
     await until(() => postedOf(window, 'workspace', from).length > 0 && postedOf(window, 'variants', from).length > 0, 'the ready message is answered');
     assert.strictEqual(postedOf(window, 'workspace', from)[0].desktopOffered, true, 'a local macOS window is told it is offered');
-    assert.ok(desktopEditors(from).includes('discuss-new-task/default'), 'and its line editors offer it');
+    assert.ok(desktopEditors(from).includes('discuss-new-task/fable high'), 'and its line editors offer it');
     for (const [platform, remoteName] of [
       ['linux', undefined],
       ['linux', 'wsl'],
@@ -1344,7 +1344,7 @@ test('outside a local macOS window the window is told Claude Desktop is not offe
       assert.deepStrictEqual(postedOf(window, 'workspace', from), [{ type: 'workspace', folderOpen: true, desktopOffered: false }], `${where} the window is told it is not offered`);
       assert.deepStrictEqual(desktopEditors(from), [], `${where} no line editor offers it`);
       from = window.posted.length;
-      sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'default', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
+      sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'fable high', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
       await new Promise((resolve) => setTimeout(resolve, 200));
       assert.strictEqual(fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined, kept, `${where} a pick of it writes nothing`);
       assert.deepStrictEqual(postedOf(window, 'variants', from), [], 'and posts nothing');

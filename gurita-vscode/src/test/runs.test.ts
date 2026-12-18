@@ -2353,7 +2353,7 @@ test("a run started on an existing idea, the promotion included, is held under t
   useIdeaEditor({});
   events.length = 0;
   const idea = { idea: 'ideas/alpha/' };
-  assert.strictEqual(await runs.startAction(context, '/project', idea, 'promote-mission-idea-to-delivery', shippedLines('promote-mission-idea-to-delivery'), { 'idea path': 'ideas/alpha/' }, undefined, 'default'), true);
+  assert.strictEqual(await runs.startAction(context, '/project', idea, 'promote-mission-idea-to-delivery', shippedLines('promote-mission-idea-to-delivery'), { 'idea path': 'ideas/alpha/' }, undefined, 'sonnet medium'), true);
   const run = created[created.length - 1];
   assert.strictEqual(run.name, 'Gurita: promote-mission-idea-to-delivery (ideas/alpha/)');
   assert.ok(run.endFile !== undefined, 'it is handed an end file');
@@ -2363,7 +2363,7 @@ test("a run started on an existing idea, the promotion included, is held under t
   assert.deepStrictEqual(runs.runNotes(), [], 'and is posted to no mission page');
   assert.deepStrictEqual(events, ['started '], 'its start is told');
   const note = runs.ideaRunNote('ideas/alpha/');
-  assert.deepStrictEqual([note?.recipe, note?.variant, typeof note?.started], ['promote-mission-idea-to-delivery', 'default', 'number']);
+  assert.deepStrictEqual([note?.recipe, note?.variant, typeof note?.started], ['promote-mission-idea-to-delivery', 'sonnet medium', 'number']);
 
   const count = created.length;
   const sent = opened.length;

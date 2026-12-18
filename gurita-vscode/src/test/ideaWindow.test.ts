@@ -579,10 +579,20 @@ async function end(terminal: StubTerminal, idea: string, outcome: 'finished' | '
   await until(() => !runs.runningIdeas().includes(idea), 'the run ends');
 }
 
+/** The name of the one variant each idea button's shipped recipe holds, which a click on it posts. */
+const SHIPPED_VARIANTS: Record<string, string> = {
+  reviewIdea: 'fable xhigh',
+  askIdea: 'fable high',
+  discussIdeaQuestion: 'fable xhigh',
+  inputIdeaQuestion: 'fable high',
+  inputIdeaDecision: 'fable high',
+  promoteIdea: 'sonnet medium',
+};
+
 /** Clicks the button of the window `panel` and answers the terminal its run starts in. */
 async function clicked(panel: StubPanel, message: Record<string, unknown>): Promise<StubTerminal> {
   const before = terminals.length;
-  panel.receive({ type: 'runButton', idea: GUIDE, variant: 'default', ...message });
+  panel.receive({ type: 'runButton', idea: GUIDE, variant: SHIPPED_VARIANTS[String(message.button)], ...message });
   await until(() => terminals.length > before, `${String(message.button)} starts a run`);
   assert.strictEqual(terminals.length, before + 1);
   return terminals[before];
@@ -651,11 +661,11 @@ test('a click naming a question, a decision, a variant, or a button not posted s
     { button: 'toString' },
     { button: 'reviewIdea', idea: PLAIN },
   ]) {
-    panel.receive({ type: 'runButton', idea: GUIDE, variant: 'default', ...message });
+    panel.receive({ type: 'runButton', idea: GUIDE, variant: SHIPPED_VARIANTS[String(message.button)], ...message });
   }
   await settle();
   assert.deepStrictEqual(inputTitles, []);
-  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: 'default' });
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: SHIPPED_VARIANTS.askIdea });
   await until(() => inputTitles.length === 1, 'the input panel opens');
   await settle();
   assert.strictEqual(terminals.length, before);
@@ -665,7 +675,7 @@ test('the window is posted its run as it starts and how it ended, a second click
   const panel = ofIdea('A guide');
   const terminal = await clicked(panel, { button: 'reviewIdea' });
   const { run } = postedIdea(panel);
-  assert.deepStrictEqual([run?.recipe, run?.variant], ['review-mission-idea', 'default']);
+  assert.deepStrictEqual([run?.recipe, run?.variant], ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea]);
   const tab = { id: 'lightbulb', color: { id: storedColours(context.workspaceState).ideas[GUIDE] } };
   const drawnTab = () => JSON.parse(JSON.stringify(panel.iconPath));
   assert.deepStrictEqual(drawnTab(), tab, 'the tab keeps its coloured idle icon while the run goes');
@@ -674,7 +684,7 @@ test('the window is posted its run as it starts and how it ended, a second click
   const [before, shown] = [terminals.length, terminal.shown];
   notices.length = 0;
   inputTitles.length = 0;
-  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: 'default' });
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'askIdea', variant: SHIPPED_VARIANTS.askIdea });
   await settle();
   assert.deepStrictEqual([terminals.length, terminal.shown, inputTitles.length], [before, shown + 1, 0]);
   assert.deepStrictEqual(notices.map((each) => each.message), ['A run is already going for this idea.']);
@@ -701,7 +711,7 @@ test("a recipe of the user's own file only adds a variant, and one picked is rem
     return [entry.variants.map((each) => each.name), entry.selected];
   };
   guide.receive({ type: 'ready' });
-  assert.deepStrictEqual(choices(guide), [['default', 'quick'], 0]);
+  assert.deepStrictEqual(choices(guide), [[SHIPPED_VARIANTS.reviewIdea, 'quick'], 0]);
   assert.strictEqual(Object.keys(postedIdea(guide).buttons ?? {}).length, 6, 'the own action is no action of its own');
   guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'absent' });
   guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'quick' });
@@ -716,8 +726,8 @@ test("a handed-over idea's window starts no run whatever its page posts", async 
   const panel = ofIdea('Handed');
   panel.receive({ type: 'ready' });
   const before = terminals.length;
-  panel.receive({ type: 'runButton', idea: HANDED, button: 'reviewIdea', variant: 'default' });
-  panel.receive({ type: 'runButton', idea: HANDED, button: 'discussIdeaQuestion', variant: 'default', on: 'Left standing' });
+  panel.receive({ type: 'runButton', idea: HANDED, button: 'reviewIdea', variant: SHIPPED_VARIANTS.reviewIdea });
+  panel.receive({ type: 'runButton', idea: HANDED, button: 'discussIdeaQuestion', variant: SHIPPED_VARIANTS.discussIdeaQuestion, on: 'Left standing' });
   await settle();
   assert.strictEqual(terminals.length, before);
 });
@@ -829,7 +839,7 @@ test("a promotion from the idea's row and one from its window alike open the new
   guide.receive({ type: 'ready' });
   const starts: [string, () => unknown][] = [
     ['row', () => commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(missionTree.ideasChildren(context).find((each) => each.kind === 'idea' && each.row.path === GUIDE))],
-    ['window', () => guide.receive({ type: 'runButton', idea: GUIDE, button: 'promoteIdea', variant: 'default' })],
+    ['window', () => guide.receive({ type: 'runButton', idea: GUIDE, button: 'promoteIdea', variant: SHIPPED_VARIANTS.promoteIdea })],
   ];
   for (const [place, start] of starts) {
     const terminal = await started(start);

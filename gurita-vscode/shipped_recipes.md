@@ -18,7 +18,7 @@ A `Description:` line beside it, once for the whole recipe, gives the one line o
 
 ## Recipes
 
-Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant. `Complete tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment. `Derive and complete tasks` holds its two headless lines alone: once they all finished, the extension runs Auto-assign, skipped while no `task_assignment_guideline.md` stands, and then the task run.
+Each `###` heading is one recipe, its name the button's. A recipe of several variants holds one `####` sub-heading per variant, naming it above its own fenced block, and a recipe of one block and no `####` is a recipe of one variant, named `default`. A variant of one line is named by its line's model, then its effort, and nothing else (`fable xhigh`), so a change to either on the line changes its `####` sub-heading with it, which a test checks. `Complete tasks` holds no block: its button starts the task run, which the extension composes itself from each remaining task's assignment. `Derive and complete tasks` holds its two headless lines alone: once they all finished, the extension runs Auto-assign, skipped while no `task_assignment_guideline.md` stands, and then the task run.
 
 On Antigravity:
 Run every line from the project root: `agy` uses the working directory as its workspace, so no `--add-dir` is needed.
@@ -72,76 +72,106 @@ Description: Complete every remaining task one by one, each in a session of its 
 ### Finish mission
 Stage: finish
 Description: Remove the mission's directory in one commit whose body summarizes what it accomplished.
+
+#### opus high
 ```
 claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;
 ```
 
 ### discuss-open-question
+
+#### fable xhigh
 ```
 claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
 ### discuss-new-mission-idea
+
+#### fable xhigh
 ```
 claude "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
 ### review-mission-idea
+
+#### fable xhigh
 ```
 claude -p "/gurita:review-mission-idea --idea <idea path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
 ```
 
 ### discuss-mission-idea-open-question
+
+#### fable xhigh
 ```
 claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
 ```
 
 ### discuss-mission-idea-open-question-with-input
+
+#### fable high
 ```
 claude -p "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>. <idea input>" --dangerously-skip-permissions --model "fable" --effort high;
 ```
 
 ### discuss-in-mission-idea-context
+
+#### fable high
 ```
 claude "/gurita:discuss-in-mission-idea-context --idea <idea path> <idea question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### discuss-in-mission-idea-context-on-decision
+
+#### fable high
 ```
 claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### discuss-new-task
+
+#### fable high
 ```
 claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### discuss-in-mission-context
+
+#### fable high
 ```
 claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```
 
 ### answer-open-question
+
+#### fable high
 ```
 claude -p "/gurita:answer-open-question --mission <path> <Short Title>. <answer text>" --dangerously-skip-permissions --model "fable" --effort high;
 ```
 
 ### answer-open-question-with-alternative
+
+#### fable high
 ```
 claude -p "/gurita:answer-open-question-with-alternative --mission <path> <Short Title>. <Alternative Id>" --dangerously-skip-permissions --model "fable" --effort high;
 ```
 
 ### promote-mission-idea-to-delivery
+
+#### sonnet medium
 ```
 claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --dangerously-skip-permissions --model "sonnet" --effort medium;
 ```
 
 ### init-mission-base-workflow
+
+#### sonnet medium
 ```
 claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;
 ```
 
 ### capture-mission-principle-updates
+
+#### fable high
 ```
 claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
 ```

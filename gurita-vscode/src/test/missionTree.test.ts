@@ -804,7 +804,7 @@ test("the one starting row, New idea, is described by the remembered variant's m
   assert.strictEqual(row.collapsibleState, stub.TreeItemCollapsibleState.None);
   assert.strictEqual(row.description, 'fable · xhigh', "the recipe's default stands with nothing remembered");
   assert.strictEqual(row.command?.command, 'gurita.newMission');
-  assert.ok(row.tooltip?.startsWith('New idea\nAction: discuss-new-mission-idea\nVariant: default\nClaude Code · fable · xhigh\nclaude '), row.tooltip);
+  assert.ok(row.tooltip?.startsWith('New idea\nAction: discuss-new-mission-idea\nVariant: fable xhigh\nClaude Code · fable · xhigh\nclaude '), row.tooltip);
   assert.notStrictEqual(item('Alpha mission').contextValue, missionTree.STARTING_ROW_CONTEXT, 'a mission row offers no variant action');
 });
 
@@ -846,7 +846,7 @@ test("a QuickPick pick changes the remembered variant and the row's description 
   assert.deepStrictEqual(
     quickPicks[0].items.map((each) => [each.label, each.description, each.detail]),
     [
-      ['default', 'Claude Code · fable · xhigh', 'Selected'],
+      ['fable xhigh', 'Claude Code · fable · xhigh', 'Selected'],
       ['quick', 'Antigravity · gemini-4-argon · low', undefined],
     ],
     "the QuickPick offers the recipe's variants, the one selected marked",
@@ -1397,7 +1397,7 @@ test("the bootstrap offer row is drawn as the starting row is, from the shipped 
       BOOTSTRAP_LABEL,
       bootstrapOffer.BOOTSTRAP_REASON,
       'Action: init-mission-base-workflow',
-      'Variant: default',
+      'Variant: sonnet medium',
       'Claude Code · sonnet · medium',
       'claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;',
     ].join('\n'),
@@ -1730,7 +1730,7 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
   const FRESH = 'ideas/a-fresh/';
   stored.delete(selections.PROJECT_SELECTIONS_KEY);
   const notice = '1 open question stands: a promotion leaves it unanswered.';
-  assert.ok(ideaItem('Fresh idea').tooltip?.includes(`\nPromote to mission: default (Claude Code · sonnet · medium)\n${notice}\n`), ideaItem('Fresh idea').tooltip);
+  assert.ok(ideaItem('Fresh idea').tooltip?.includes(`\nPromote to mission: sonnet medium (Claude Code · sonnet · medium)\n${notice}\n`), ideaItem('Fresh idea').tooltip);
   assert.ok(!ideaItem('Reviewed idea').tooltip?.includes('unanswered'), 'with no open question no such line stands');
 
   const [before, asked, picks] = [terminals.length, inputPrompts.length, quickPicks.length];
@@ -1738,7 +1738,7 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
   await commands.get(missionTree.PICK_PROMOTION_COMMAND)?.(ideaElement('Fresh idea'));
   nextPick = undefined;
   assert.strictEqual(quickPicks.length, picks + 1);
-  assert.deepStrictEqual(quickPicks[picks].items.map((each) => each.label), ['default', 'quick']);
+  assert.deepStrictEqual(quickPicks[picks].items.map((each) => each.label), ['sonnet medium', 'quick']);
   assert.strictEqual(terminals.length, before, 'a pick starts no run');
   assert.ok(ideaItem('Fresh idea').tooltip?.includes('\nPromote to mission: quick (Antigravity · gemini-4-argon · low)\n'));
 

@@ -258,7 +258,7 @@ read, with no mission live too, and not while they cannot be read.
   Promotion Variant** opens a QuickPick of that recipe's variants, as **Choose Variant** does on the
   **New idea** row, and starts no run; the pick is remembered once per project, so every
   idea's row and window stands on it. The row's hover text names the variant a click runs, such as
-  `Promote to mission: default (Claude Code · sonnet · medium)`, or why none runs, and beneath it, only
+  `Promote to mission: sonnet medium (Claude Code · sonnet · medium)`, or why none runs, and beneath it, only
   while open questions stand, how many there are and that a promotion leaves them unanswered, such as
   `3 open questions stand: a promotion leaves them unanswered.` A handed-over idea's row offers neither.
 - With no idea found the row holds one line, `No idea stands in ideas/.`, and while `ideas/` cannot be
@@ -2732,7 +2732,9 @@ claude "/gurita:complete-all-tasks --mission <path>" --dangerously-skip-permissi
 ````
 
 A recipe with one fenced block and no `####` sub-heading is a recipe of one variant, named
-`default`, in the shipped file, the project's file, and your own file alike, so every such recipe opens on a variant called `default` in its dropdown and in the Settings window; a
+`default`, in the shipped file, the project's file, and your own file alike, so every such recipe opens on a variant called `default` in its dropdown and in the Settings window.
+In the shipped file every recipe of one line names its variant by a `####` sub-heading holding the
+line's model, then its effort, such as `fable xhigh` (see The shipped recipe file below). A
 recipe of several `####` variants, such as `Complete all tasks` above, a recipe of your own running
 the plugin's `complete-all-tasks` in one interactive session, keeps the names written. A heading
 with no fenced block beneath it and no `####` sub-heading is a recipe of one variant `default` of
@@ -2914,7 +2916,7 @@ all follow it. Each button, every **Answer with this alternative** button includ
 its own dropdown's variant, shows its name and, beneath it, the name of the variant selected, always and exactly as the variant is
 named, in the recipe buttons' form, with that variant's lines as written in its hover text, so
 **New task** on the shipped `discuss-new-task` and **Ask in mission context** on the shipped
-`discuss-in-mission-context` each read `default` beneath their names; an **Answer
+`discuss-in-mission-context` each read `fable high` beneath their names; an **Answer
 with this alternative** button, on its alternative's row of its own, reads the variant's name
 after its name on the same line instead. A click runs the
 variant the dropdown shows, and only when the window's last post of the button stood on that
@@ -2956,12 +2958,14 @@ section, the `## Recipes` heading, are recipes, listed in the file's order with 
 their own on the page, and the notes on running the `agy` lines stand as prose at the top of the
 recipe section. Each chain is shipped once, not once per harness: a line is moved onto the other
 harness from its harness dropdown in the Settings window (see Variants above), so no recipe is
-grouped into one copy per harness. One shipped recipe holds `####` variants:
-`Approve picks and review again` (`default` alone). `Complete tasks` holds its
-`Stage:` and `Description:` lines and no block, its one variant `default` the task run, and every
-other shipped recipe is one fenced block with no `####` sub-heading, a
-recipe of one variant named by its heading, `Derive and complete tasks` among them, whose one
-variant `default` ends in the task run. A stored copy of
+grouped into one copy per harness. Of the chains of several lines, one names
+its variant by a `####` sub-heading, `Approve picks and review again` (`default` alone). `Complete tasks` holds its
+`Stage:` and `Description:` lines and no block, its one variant `default` the task run. `Review requirements`, `Derive tasks`, and
+`Derive and complete tasks` are each one fenced block with no `####` sub-heading, a recipe of one
+variant `default`, that of `Derive and complete tasks` ending in the task run. Every other shipped
+recipe is one `claude` line beneath one `####` sub-heading, which names the variant by the line's
+model, then its effort, and nothing else: `fable xhigh`, `fable high`, `opus high`, or
+`sonnet medium`. A stored copy of
 a variant the file no longer holds, such as an `Antigravity` variant an earlier copy of the file
 shipped, stays listed as a stored variant of its recipe, after the shipped one.
 
@@ -3006,6 +3010,32 @@ with no step and no description but those it declares itself.
   the copy a rename of the task run stored, is no task run there and is drawn on no page. Move what
   you want to keep onto the new name by hand in the Settings window.
 
+The one variant of each shipped recipe of one line was shipped as `default`, before it was named by
+its line's model and effort: `opus high` on `Finish mission`; `fable xhigh` on
+`discuss-open-question`, `discuss-new-mission-idea`, `review-mission-idea`, and
+`discuss-mission-idea-open-question`; `sonnet medium` on `promote-mission-idea-to-delivery` and
+`init-mission-base-workflow`; and `fable high` on `discuss-mission-idea-open-question-with-input`,
+`discuss-in-mission-idea-context`, `discuss-in-mission-idea-context-on-decision`,
+`discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`,
+`answer-open-question-with-alternative`, and `capture-mission-principle-updates`. Nothing you stored
+or selected under the shipped `default` of one of them is carried over to the new name, and nothing
+removes it from `~/.gurita/variants.json`. The recipes keep their names, so what you stored stays
+under its recipe:
+
+- a stored copy a rename made of `default` no longer stands in for the shipped variant, which shows
+  again beside it, the copy listed after it as a stored variant;
+- a stored copy, a duplicate, or a `custom N` made from `default` keeps its lines, but has no
+  **Reset**, since the variant it was made from is no longer listed;
+- a record of the deleted `default` hides nothing, so the shipped variant shows again, while the
+  Settings window still lists `default` as **Deleted**, its **Reset** removing the record;
+- a default picked as `default` matches no variant, so the recipe falls back to its first listed
+  one, unless a stored copy a rename made of `default` still stands, which the pick then means; and
+- a selection naming `default` is dropped, and the button falls back to the recipe's default, unless
+  a variant of that name from the project's recipe file or your own joins the recipe, which the
+  selection then stands on.
+
+Delete, rename, or pick again by hand in the Settings window and the dropdowns what you want to keep.
+
 The file also shipped a button recipe `answer-open-question-with-recommendation`, run by an
 **Answer with recommendation** button the question card no longer carries; accepting a
 question's recommendation is left to `Approve picks and review again`,
@@ -3042,7 +3072,7 @@ other:
   Complete tasks and the task run above). It holds no answer sweep and no `derive-tasks` line: a
   mission's tasks are derived by `Derive tasks`, or by the lines of `Derive and complete tasks`,
   before the task run completes them.
-- **finish**: `Finish mission`, one `claude` line.
+- **finish**: `Finish mission`, one `claude` line, its variant `opus high`.
 
 A page filling **derive tasks** thus lists
 `Approve picks and review again`, `Derive tasks`, and

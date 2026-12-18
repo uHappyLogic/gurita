@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Name One-Line Shipped Variants By Model And Effort
-
-Write a `####` sub-heading above the block of every one-line recipe in `gurita-vscode/shipped_recipes.md`, naming its variant by its line's model, then its effort, and nothing else (`fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`), with the reader's parsing left as it is, so a one-block recipe with no `####` sub-heading in the project's `gurita_recipes.md` or a user's own recipe file still reads as `default`, and with nothing carried over for a record of `~/.gurita/variants.json` or a `workspaceState` selection naming a shipped `default`, a loss `gurita-vscode/USAGE.md` states the way it already does for the five renamed chains. It is verified by a new test in the extension's suite that checks every one-line shipped variant's heading against the name its line's model and effort call for, failing when a line changes and its heading does not, and by `npm test` passing with the assertions that named these variants `default` brought to the new names.
-
----
-
 ## Title The Shipped Chains And The Task Run
 
 Write a `####` sub-heading naming each multi-line shipped chain's variant by the steps it goes through, in order, with no model or effort (`starting state, review, alternatives, picks` on `Review requirements`, `answer, review, alternatives, picks` on `Approve picks and review again` in place of its `default`, `answer, derive` on `Derive tasks`, and `answer, derive, assign, complete` on `Derive and complete tasks`), and name the one variant of `Complete tasks` `per-task assignment`, with `isTaskRun` recognising only the shipped variant and a stored copy standing in for that new name. Records and selections naming the old `default` are left unmatched, which `gurita-vscode/USAGE.md` states; it is verified by the recipe, page, and Settings tests showing the new names beneath the buttons, in their dropdowns, in the running headline, and under **Variants**, with `Complete tasks` still starting the task run and `Derive and complete tasks` still ending in it.

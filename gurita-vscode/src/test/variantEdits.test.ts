@@ -610,21 +610,21 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'Derive tasks/default/1 headless headless+interactive',
     'Derive and complete tasks/default/0 headless headless',
     'Derive and complete tasks/default/1 headless headless+interactive',
-    'Finish mission/default/0 headless headless+interactive',
-    'discuss-open-question/default/0 interactive headless+interactive',
-    'discuss-new-mission-idea/default/0 interactive headless+interactive',
-    'review-mission-idea/default/0 headless headless+interactive',
-    'discuss-mission-idea-open-question/default/0 interactive headless+interactive',
-    'discuss-mission-idea-open-question-with-input/default/0 headless headless+interactive',
-    'discuss-in-mission-idea-context/default/0 interactive headless+interactive',
-    'discuss-in-mission-idea-context-on-decision/default/0 interactive headless+interactive',
-    'discuss-new-task/default/0 interactive headless+interactive',
-    'discuss-in-mission-context/default/0 interactive headless+interactive',
-    'answer-open-question/default/0 headless headless+interactive',
-    'answer-open-question-with-alternative/default/0 headless headless+interactive',
-    'promote-mission-idea-to-delivery/default/0 headless headless+interactive',
-    'init-mission-base-workflow/default/0 headless headless+interactive',
-    'capture-mission-principle-updates/default/0 interactive headless+interactive',
+    'Finish mission/opus high/0 headless headless+interactive',
+    'discuss-open-question/fable xhigh/0 interactive headless+interactive',
+    'discuss-new-mission-idea/fable xhigh/0 interactive headless+interactive',
+    'review-mission-idea/fable xhigh/0 headless headless+interactive',
+    'discuss-mission-idea-open-question/fable xhigh/0 interactive headless+interactive',
+    'discuss-mission-idea-open-question-with-input/fable high/0 headless headless+interactive',
+    'discuss-in-mission-idea-context/fable high/0 interactive headless+interactive',
+    'discuss-in-mission-idea-context-on-decision/fable high/0 interactive headless+interactive',
+    'discuss-new-task/fable high/0 interactive headless+interactive',
+    'discuss-in-mission-context/fable high/0 interactive headless+interactive',
+    'answer-open-question/fable high/0 headless headless+interactive',
+    'answer-open-question-with-alternative/fable high/0 headless headless+interactive',
+    'promote-mission-idea-to-delivery/sonnet medium/0 headless headless+interactive',
+    'init-mission-base-workflow/sonnet medium/0 headless headless+interactive',
+    'capture-mission-principle-updates/fable high/0 interactive headless+interactive',
   ], 'the six entries on every last line, the one line of a one-line variant included, and the three headless ones on every earlier line');
   assert.deepStrictEqual(
     lineEditor('claude "/gurita:x --mission <path>" --model "opus" --effort high;', false, 'last'),
@@ -641,15 +641,17 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     const agy = { models: ['claude-opus-5-5'], efforts: ['high'] };
     const codex = { models: ['gpt-6-luna'], efforts: ['high', 'xhigh'] };
     const shippedDefault = { name: 'default', origin: 'shipped' } as const;
+    const finishShipped = { name: 'opus high', origin: 'shipped' } as const;
+    const taskShipped = { name: 'fable high', origin: 'shipped' } as const;
     // Finish mission's one headless line made interactive on its own harness: the form alone changes.
-    replaceLineHarness(file, shipped, 'Finish mission', shippedDefault, 0, 'claude', claude, 'interactive');
+    replaceLineHarness(file, shipped, 'Finish mission', finishShipped, 0, 'claude', claude, 'interactive');
     assert.deepStrictEqual(byName(read(), 'Finish mission').variants.map((each) => [each.name, variantOrigin(each), each.lines]), [
-      ['default', 'shipped', ['claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;']],
+      ['opus high', 'shipped', ['claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;']],
       ['custom 1', 'stored', ['claude "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']],
     ], 'the shipped variant stays listed, the interactive line stored as custom 1');
     assert.strictEqual(byName(read(), 'Finish mission').variants[1].lines.length, 1, 'custom 1 is still a variant of one line');
     // discuss-new-task's interactive line made headless on Antigravity.
-    replaceLineHarness(file, shipped, 'discuss-new-task', shippedDefault, 0, 'agy', agy, 'headless');
+    replaceLineHarness(file, shipped, 'discuss-new-task', taskShipped, 0, 'agy', agy, 'headless');
     assert.deepStrictEqual(byName(read(), 'discuss-new-task').variants[1].lines, [
       'agy -p "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "claude-opus-5-5" --effort high;',
     ]);
@@ -682,7 +684,7 @@ test("a harness pick with a form stores the line rewritten onto that harness in 
     );
     refused(() => replaceLineHarness(file, shipped, 'Derive tasks', shippedDefault, 0, 'agy', agy, 'interactive'), /only a variant's last line can/);
     refused(
-      () => replaceLineHarness(file, shipped, 'discuss-new-task', shippedDefault, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
+      () => replaceLineHarness(file, shipped, 'discuss-new-task', taskShipped, 0, 'claude-desktop', { models: [], efforts: [] }, 'headless'),
       /Claude Desktop takes the interactive form alone/,
     );
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a refused pick writes nothing');
@@ -731,21 +733,21 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'Approve picks and review again/default/3',
     'Derive tasks/default/1',
     'Derive and complete tasks/default/1',
-    'Finish mission/default/0',
-    'discuss-open-question/default/0',
-    'discuss-new-mission-idea/default/0',
-    'review-mission-idea/default/0',
-    'discuss-mission-idea-open-question/default/0',
-    'discuss-mission-idea-open-question-with-input/default/0',
-    'discuss-in-mission-idea-context/default/0',
-    'discuss-in-mission-idea-context-on-decision/default/0',
-    'discuss-new-task/default/0',
-    'discuss-in-mission-context/default/0',
-    'answer-open-question/default/0',
-    'answer-open-question-with-alternative/default/0',
-    'promote-mission-idea-to-delivery/default/0',
-    'init-mission-base-workflow/default/0',
-    'capture-mission-principle-updates/default/0',
+    'Finish mission/opus high/0',
+    'discuss-open-question/fable xhigh/0',
+    'discuss-new-mission-idea/fable xhigh/0',
+    'review-mission-idea/fable xhigh/0',
+    'discuss-mission-idea-open-question/fable xhigh/0',
+    'discuss-mission-idea-open-question-with-input/fable high/0',
+    'discuss-in-mission-idea-context/fable high/0',
+    'discuss-in-mission-idea-context-on-decision/fable high/0',
+    'discuss-new-task/fable high/0',
+    'discuss-in-mission-context/fable high/0',
+    'answer-open-question/fable high/0',
+    'answer-open-question-with-alternative/fable high/0',
+    'promote-mission-idea-to-delivery/sonnet medium/0',
+    'init-mission-base-workflow/sonnet medium/0',
+    'capture-mission-principle-updates/fable high/0',
   ], "every variant's last line, headless or interactive, a chain's and a one-line variant's alike, is offered Claude Desktop, and no earlier line of a chain is");
   const firstRun = settingsRecipes(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json', []).find((recipe) => recipe.name === 'Review requirements');
   assert.deepStrictEqual(
@@ -771,7 +773,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
   const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const desktop = 'claude-desktop "/gurita:finish-mission --mission <path>"; # interactive';
   const store = parseVariantStore(
-    JSON.stringify({ variants: [{ recipe: 'Finish mission', name: 'custom 1', from: { name: 'default', origin: 'shipped' }, lines: [desktop] }] }),
+    JSON.stringify({ variants: [{ recipe: 'Finish mission', name: 'custom 1', from: { name: 'opus high', origin: 'shipped' }, lines: [desktop] }] }),
     '/home/x/.gurita/variants.json',
   );
   const offered = (desktopOffered: boolean) =>
@@ -786,7 +788,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
   assert.deepStrictEqual(
     finish?.variants.map((variant) => [variant.name, variant.editors[0]?.harnesses ?? null]),
     [
-      ['default', ['claude', 'antigravity', 'codex']],
+      ['opus high', ['claude', 'antigravity', 'codex']],
       ['custom 1', null],
     ],
     'the three CLIs are still offered, and a stored Desktop line is shown as its text',
@@ -798,18 +800,18 @@ test("a Claude Desktop pick stores the line rewritten onto claude-desktop as a c
     const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
     const none = { models: [], efforts: [] };
     const read = (): Recipe[] => overlayVariantStore(shipped, readVariantStore(file), file);
-    replaceLineHarness(file, shipped, 'discuss-new-task', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
-    replaceLineHarness(file, shipped, 'discuss-open-question', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'discuss-new-task', { name: 'fable high', origin: 'shipped' }, 0, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'discuss-open-question', { name: 'fable xhigh', origin: 'shipped' }, 0, 'claude-desktop', none);
     const task = byName(read(), 'discuss-new-task').variants;
     assert.deepStrictEqual(task.map((each) => [each.name, variantOrigin(each)]), [
-      ['default', 'shipped'],
+      ['fable high', 'shipped'],
       ['custom 1', 'stored'],
     ], 'the shipped variant stays listed, the pick added as custom 1');
     assert.deepStrictEqual(task[1].lines, ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']);
-    assert.deepStrictEqual(task[1].from, { name: 'default', origin: 'shipped' });
+    assert.deepStrictEqual(task[1].from, { name: 'fable high', origin: 'shipped' });
     assert.strictEqual(task[1].lines.length, 1, 'the custom variant is still a variant of one line');
     assert.deepStrictEqual(byName(read(), 'discuss-open-question').variants.map((each) => [each.name, each.lines]), [
-      ['default', ['claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive']],
+      ['fable xhigh', ['claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive']],
       ['custom 1', ['claude-desktop "/gurita:discuss-open-question --mission <path> <Short Title>. <note>"; # interactive']],
     ]);
     assert.deepStrictEqual(
@@ -877,13 +879,13 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
     const shipped = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
     const none = { models: [], efforts: [] };
     const read = (): Recipe[] => overlayVariantStore(shipped, readVariantStore(file), file);
-    replaceLineHarness(file, shipped, 'Finish mission', { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
+    replaceLineHarness(file, shipped, 'Finish mission', { name: 'opus high', origin: 'shipped' }, 0, 'claude-desktop', none);
     const finish = byName(read(), 'Finish mission').variants;
     assert.deepStrictEqual(finish.map((each) => [each.name, variantOrigin(each), each.lines]), [
-      ['default', 'shipped', ['claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;']],
+      ['opus high', 'shipped', ['claude -p "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high;']],
       ['custom 1', 'stored', ['claude-desktop "/gurita:finish-mission --mission <path>"; # interactive']],
     ], 'the shipped variant stays listed, the Desktop line stored as custom 1');
-    assert.deepStrictEqual(finish[1].from, { name: 'default', origin: 'shipped' });
+    assert.deepStrictEqual(finish[1].from, { name: 'opus high', origin: 'shipped' });
     assert.strictEqual(finish[1].lines.length, 1, 'custom 1 is a variant of one line');
     const expected: [string, string][] = [
       ['review-mission-idea', 'claude-desktop "/gurita:review-mission-idea --idea <idea path>"; # interactive'],
@@ -894,7 +896,7 @@ test("a Claude Desktop pick on a shipped one-line headless recipe stores its lin
       ['init-mission-base-workflow', 'claude-desktop "/gurita:init-mission-base-workflow"; # interactive'],
     ];
     for (const [name] of expected) {
-      replaceLineHarness(file, shipped, name, { name: 'default', origin: 'shipped' }, 0, 'claude-desktop', none);
+      replaceLineHarness(file, shipped, name, { name: byName(shipped, name).variants[0].name, origin: 'shipped' }, 0, 'claude-desktop', none);
     }
     assert.deepStrictEqual(
       readVariantStore(file).variants.map((each) => [each.recipe, each.name, each.lines]),
