@@ -72,6 +72,26 @@
   </open-question>
   <open-question id="Terminal entry icon">
     <question>Every run&apos;s terminal is created with VS Code&apos;s default terminal icon and no colour, under the name `Gurita: &lt;recipe&gt; (&lt;path&gt;)`. Once a run&apos;s terminal carries the colour of the mission or idea it belongs to, does its entry in the terminal list also take that mission&apos;s or idea&apos;s own icon, the rocket or the light bulb its side-bar row and editor tab show, or keep the default terminal icon in the new colour?</question>
+    <alternative id="Mission or idea icon">
+      Every run&apos;s terminal is created by `launch` in `gurita-vscode/src/runs.ts` with the idle codicon of what it runs under as its `iconPath`, the rocket for a mission&apos;s run and the light bulb for an idea&apos;s run, a promotion run included since it is held under its idea&apos;s path, drawn in that mission&apos;s or idea&apos;s colour. A run under no path keeps the default terminal icon.
+      <advantage>The terminal list shows the same glyph in the same colour as the side-bar row and the editor tab, so a terminal is matched to its mission or idea by one mark across all three places, and a mission&apos;s terminal is told from an idea&apos;s even when two colours look alike.</advantage>
+      <drawback>A terminal&apos;s icon is fixed when the terminal is created, so it stays the idle rocket or light bulb while its own run spins on the side-bar row and stays so when the run waits on the user; and how the coloured glyph is drawn rests on the axis the drawing-form question owns, since a terminal&apos;s `color` tints a codicon but an icon image of the extension&apos;s own would have to carry the colour itself.</drawback>
+    </alternative>
+    <alternative id="Default icon in colour">
+      Every run&apos;s terminal keeps VS Code&apos;s default terminal icon, setting no `iconPath`, and takes only the mission&apos;s or idea&apos;s colour through the terminal&apos;s `color` option.
+      <advantage>The smallest change, one option on the one `createTerminal` call, with no icon to keep in step with the row&apos;s and the tab&apos;s, and a run&apos;s terminal still looks like a terminal in the list beside the user&apos;s own shells.</advantage>
+      <drawback>Colour alone carries the match, so two missions or ideas whose colours look alike, or a colour-blind reader, get no second cue from the icon, and a Gurita run&apos;s terminal is told from the user&apos;s own terminals only by its colour and its truncated name.</drawback>
+    </alternative>
+    <alternative id="Gurita mark in colour">
+      Every run&apos;s terminal carries one icon of the extension&apos;s own, the same for every run, such as the monochrome Gurita mark of `gurita-vscode/media/activity-bar.svg`, drawn in the mission&apos;s or idea&apos;s colour, the icon saying that the terminal is Gurita&apos;s and the colour saying whose it is.
+      <advantage>Gurita&apos;s run terminals stand apart at once from every other terminal in the list, the user&apos;s shells and other extensions&apos; terminals included, while the colour still matches each one to its mission or idea.</advantage>
+      <drawback>The mark is an image rather than a built-in codicon, so it needs a coloured image per palette colour, or an icon font contributed under `contributes.icons`, since a terminal&apos;s `color` tints a codicon and not an image; and it tells nothing about whether the run belongs to a mission or an idea, leaving that to the colour and the name.</drawback>
+    </alternative>
+    <alternative id="Action icon in colour">
+      Every run&apos;s terminal carries a codicon chosen by the action it runs, one per shipped recipe or kind of run, such as a task-list glyph for the task run and a comment glyph for a discussion, with a fixed fallback for a user&apos;s own recipe, drawn in the mission&apos;s or idea&apos;s colour, so the colour says whose run it is and the icon what it does.
+      <advantage>Among several terminals of one mission in one colour, the icon tells the runs apart, a task run from a discussion, without reading the truncated name.</advantage>
+      <drawback>The icon no longer matches the side-bar row or the editor tab, so the terminal carries a mark seen nowhere else, and a map from every shipped recipe to an icon has to be written and kept in step as recipes are added, renamed, or removed, with a user&apos;s own recipes all falling to one fallback icon.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Thinking window tab colour">
     <question>A See thinking window opens in the editor area on a session of one mission, and its tab carries a light-bulb icon, the icon an idea&apos;s window carries too. Once every live mission&apos;s and idea&apos;s window tab carries its colour, does a thinking window&apos;s tab carry the colour of the mission or idea its session belongs to, or stay uncoloured?</question>
