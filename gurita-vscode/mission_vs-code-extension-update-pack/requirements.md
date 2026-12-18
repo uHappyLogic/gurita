@@ -112,5 +112,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **An open idea window stays open after the handover.** Whether it stood open through the promotion or was restored after a reload, an idea's window stays on the handed-over idea as today: it keeps drawing the notice naming the mission, **Open mission** while that mission is live, **Open idea.md**, and the idea's parts with no run button, until the user closes it. Nothing in `ideaWindow.ts` changes for this.
 
+- **A handed-over idea's row stays until its promotion run waits no longer.** The row stays listed while the promotion run goes and while that run, stopped, holds its terminal open, keeping its spinner, then its bell, and its place in the badge's count. It leaves at the first redraw after the run has ended and its waiting terminal has closed, which the re-read at that close already brings. A handed-over idea is hidden only while neither `runningIdeas` nor `stoppedIdeas` holds its path.
+
 ## Out of Scope
 
