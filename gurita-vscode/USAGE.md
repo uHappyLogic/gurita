@@ -267,6 +267,33 @@ click on an idea's row opens that idea's own window (see The idea windows below)
 the two actions (`gurita.promoteIdea` and `gurita.pickPromotionVariant`) are hidden from the Command
 Palette.
 
+### Each mission's and idea's colour
+
+Every live mission and every idea is given a colour of its own by the extension, with nothing to
+pick or set. The colours are six of the active theme's terminal colours, taken in this order: red,
+green, yellow, blue, magenta, and cyan (`terminal.ansiRed`, `terminal.ansiGreen`,
+`terminal.ansiYellow`, `terminal.ansiBlue`, `terminal.ansiMagenta`, and `terminal.ansiCyan`). The
+theme decides how each of them looks, light, dark, and high-contrast alike; the extension adds no
+colour to the theme and holds none of its own.
+
+- A mission or an idea gets its colour when the extension first reads it: the first of the six that
+  no other live mission or idea carries. Where several are first read at once, the missions are given
+  theirs first, in the order the view lists them, and then the ideas.
+- Once all six are taken, a colour already carried is given again, always one the fewest carry, so
+  none is carried by many more than the others. Nothing goes without a colour, and nothing more tells
+  two carriers of one colour apart.
+- The colour stays the same through every re-read, a window reload, and other missions and ideas
+  coming and going.
+- A mission promoted from an idea takes that idea's colour, told by the handover mark in the idea's
+  `idea.md` that names the mission's path. The handed-over idea keeps it too, and the two count as
+  one carrier.
+- Once a mission or an idea no longer stands, its colour is forgotten and free to be given again. A
+  read of the live missions or of `ideas/` that fails forgets nothing.
+
+The colours are kept per project on your machine, in VS Code's storage for the open workspace (the
+extension's `workspaceState`), by the mission's or the idea's path. Nothing is written into the
+project's files, so the same mission may carry another colour on another machine.
+
 ### The Finished missions row
 
 Beneath the **Ideas** row stands one more row, **Finished missions**, collapsed by default, which

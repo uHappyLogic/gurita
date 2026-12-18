@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Assign Each Mission And Idea A Colour
-
-Give every live mission and every idea a colour picked automatically when it is first seen live and kept per machine under its path in the project's `workspaceState`, with nothing written into the project's files: the first of the theme colours `terminal.ansiRed`, `terminal.ansiGreen`, `terminal.ansiYellow`, `terminal.ansiBlue`, `terminal.ansiMagenta`, and `terminal.ansiCyan` that no other live mission or idea carries (no `terminal.ansiBright*` colour joins the palette, `package.json` contributes no colour, and the extension holds no colour value of its own), a carried colour reused once all six are taken with the reuse spread so that none is carried by many more than the others, a promoted mission taking the colour of the idea whose handover mark names its path with the pair counting as one carrier, and an entry dropped once its mission or idea no longer stands. This is the assignment the pack's colour coding of rows, tabs, and terminals reads; it is verified by unit tests of the first free pick, the spread reuse beyond the palette, the stored colour holding through re-reads and reloads, the idea's colour copied to its mission, and the freed colour, with `gurita-vscode/USAGE.md` stating the rule.
-
----
-
 ## Tint The Side-Bar Row Icons
 
 Draw each mission row's and each idea row's `ThemeIcon` in the side-bar view in its assigned colour as a `ThemeColor`, on all three state icons: the rocket or light bulb while idle, the spinning icon while a run goes, and the bell with a dot while it waits on the user, so a row can be matched to its tab and terminals at a glance. It is verified by the tree's tests reading the colour on each state's icon for a mission and for an idea, and by `gurita-vscode/USAGE.md` stating it.

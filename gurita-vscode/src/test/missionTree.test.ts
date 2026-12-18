@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { storedColours } from '../colours';
 import { IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 // The side-bar view's tree, against a stub of the `vscode` module standing in for the editor: a
 // tree stand-in recording the view the extension creates and its data provider, the event
@@ -721,6 +722,47 @@ test("the session's read holds the project's ideas, and an idea made, changed, o
   await fire('delete', 'ideas/guide', 'an idea removed redraws the tree');
   assert.deepStrictEqual(ideas(), []);
   commit(root, 'Remove the idea', {});
+});
+
+test("every re-read keeps each live mission's and idea's colour in the project's storage, an idea's own re-read too, dropping it once the idea is gone and leaving all as they stand while the read fails", async () => {
+  const colours = () => storedColours(context.workspaceState);
+  const read = pane.sessionRead();
+  assert.ok(read.state === 'read');
+  const live = read.missions.map((each) => each.mission.path);
+  const before = colours();
+  assert.deepStrictEqual(Object.keys(before.missions).sort(), [...live].sort(), 'every live mission carries a colour');
+  assert.strictEqual(new Set(Object.values(before.missions)).size, live.length, 'and no two the same while one is free');
+  assert.deepStrictEqual(before.ideas, {});
+
+  const fire = async (kind: keyof StubWatcher['listeners'], file: string) => {
+    const drawn = redraws;
+    const ideaWatchers = watchers.filter((each) => each.pattern === IDEAS_WATCHED_PATTERN);
+    for (const listener of ideaWatchers[ideaWatchers.length - 1].listeners[kind]) {
+      listener({ fsPath: path.join(root, file) });
+    }
+    await until(() => redraws > drawn, `the ${kind} event redraws the tree`);
+  };
+  fs.mkdirSync(path.join(root, 'ideas', 'tint'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'ideas', 'tint', 'idea.md'), '# Tint\n\n## Goal\n\nA goal.\n');
+  await fire('create', 'ideas/tint/idea.md');
+  const made = colours();
+  assert.deepStrictEqual(made.missions, before.missions, "the missions' colours hold");
+  assert.ok(!Object.values(before.missions).includes(made.ideas['ideas/tint/']), 'the idea gets a colour no mission carries');
+
+  workspace.folders = undefined;
+  let drawn = redraws;
+  commands.get(missionTree.REFRESH_COMMAND)?.();
+  await until(() => redraws > drawn, 'the failed read redraws the tree');
+  assert.deepStrictEqual(colours(), made, 'a failed read drops nothing');
+  workspace.folders = [{ uri: { fsPath: root } }];
+  drawn = redraws;
+  commands.get(missionTree.REFRESH_COMMAND)?.();
+  await until(() => redraws > drawn && pane.sessionRead().state === 'read', 'the next read redraws the tree');
+  assert.deepStrictEqual(colours(), made);
+
+  fs.rmSync(path.join(root, 'ideas'), { recursive: true });
+  await fire('delete', 'ideas/tint');
+  assert.deepStrictEqual(colours(), before);
 });
 
 test('the view shows no mission live and a failed read through its message with no row, and a read with missions clears it', async () => {

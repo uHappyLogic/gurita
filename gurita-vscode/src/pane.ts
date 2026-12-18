@@ -386,6 +386,7 @@ import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignme
 import { TaskInFlight, TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
 import { sessionTranscriptFile } from './sessionTranscript';
 import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
+import { keepColours, standingOf } from './colours';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
@@ -1365,6 +1366,7 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
   if (ideas !== undefined) {
     made = madeIdeas(ideas, opening.filter((run) => openingRuns.has(run)));
     shown.ideas = ideas;
+    void keepColours(context.workspaceState, standingOf(shown.live, ideas));
   }
   readKept();
   tellIdeasMade(made);
@@ -1624,6 +1626,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
         settings: readAssignmentSettings(context, read.root),
       };
       failure = undefined;
+      void keepColours(context.workspaceState, standingOf(read.missions, ideas));
       retitleWindows(read.missions);
     } else {
       dropClosedRuns();
