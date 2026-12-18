@@ -86,6 +86,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The default is marked in the dropdowns too.** Besides the Settings window's **Default**, every variant dropdown (the mission page's recipe list, the fixed-name buttons, the answer-with-alternative buttons, and the idea window's buttons) marks the default's entry with the suffix `(default)` after its name, the way a project variant's entry already carries `(project)`. Buttons keep showing the selected variant's bare name.
 
+- **An unnamed block outside the shipped file still reads as `default`.** A one-block recipe with no `####` sub-heading in the project's `gurita_recipes.md` or a user's own recipe file keeps reading as one variant named `default` (`ONE_BLOCK_VARIANT` in `gurita-vscode/src/recipes.ts`), exactly as today, whatever the shipped variants come to be called.
+
 ### Recipe cleanup
 
 - **Retired variants stay in the store, unlisted.** `~/.gurita/variants.json` is left as it stands: the reader passes over the stored variants of a retired recipe name, so they form no recipe of their own and no Settings list or page lists or draws them. Hiding records and picked defaults under that name stay in the store too, matching no variant as they already do. If a recipe file comes to hold the name again, its records join that recipe once more. Nothing is deleted from the store or moved onto a recipe's current name.
