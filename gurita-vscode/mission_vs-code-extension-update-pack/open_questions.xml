@@ -914,6 +914,26 @@
   </open-question>
   <open-question id="Idea window block form">
     <question>While a mission&apos;s run goes, the mission&apos;s page draws every action button disabled and leaves its pane headers, its goal control, its See thinking buttons, and **Show terminal** usable. The idea window is to be blocked while a run of the idea goes. Is it blocked in that same way, its run-starting buttons drawn disabled while **Show goal**, **Open idea.md**, the two sub tabs, the question paging, and **Show terminal** stay usable, or is the whole window made unusable until the run ends?</question>
+    <alternative id="Mirror the mission page">
+      While a run of the idea goes, the idea window draws its run-starting buttons disabled, the way a mission&apos;s page does through its busy flag: Review idea, Ask in idea context, and Promote to mission in the Actions list, Discuss and Give input on the question card, and Give input on the decision. Their variant dropdowns stay usable, as the dropdowns beside a mission page&apos;s fixed-name buttons do, and Show goal, Open idea.md, the two sub tabs, the question paging and arrow keys, and Show terminal stay usable. The extension keeps its `A run is already going for this idea.` guard behind the disabled buttons.
+      <advantage>One blocking behaviour across both kinds of window, reusing the mission page&apos;s existing busy pattern in `gurita-vscode/src/webview/page.ts`, and the user can still read the idea&apos;s questions, decisions, and goal, and bring the terminal forward, while the run goes, which matters most while an interactive Discuss or Ask in idea context session needs the question in view.</advantage>
+      <drawback>The window still looks live apart from the greyed buttons, and the redraws a run like Review idea causes as it rewrites `idea.md` keep changing the content under the user; a dropdown pick made mid-run is shared per project by every idea window and takes effect only on the next run.</drawback>
+    </alternative>
+    <alternative id="Disable buttons and dropdowns">
+      As the mission page form, with the variant dropdown beside every run-starting button drawn disabled too, so nothing on the Actions list, the question card, or the decision entry responds during the run; Show goal, Open idea.md, the two sub tabs, the question paging, and Show terminal stay usable.
+      <advantage>Every control tied to starting a run is visibly inert, so no pick can be made during the run that looks like it changes what is running.</advantage>
+      <drawback>Departs from the mission page, whose dropdowns stay usable during a run, so the two windows block in subtly different ways, and the extra disabled state needs its own handling and tests in `gurita-vscode/src/webview/idea.ts`.</drawback>
+    </alternative>
+    <alternative id="Hide run buttons during run">
+      While a run of the idea goes, the run-starting buttons and their dropdowns are not drawn at all, as a handed-over idea&apos;s page already draws none of them, and reappear when the run ends; Show goal, Open idea.md, the two sub tabs, the question paging, and Show terminal stay usable.
+      <advantage>Nothing on the window offers an action that cannot be taken, reusing the page&apos;s existing no-button drawing for a handed-over idea.</advantage>
+      <drawback>The Actions list and the cards change shape at a run&apos;s start and end, shifting the layout under the user, and the window no longer blocks the way the mission page does, so the two windows read differently during a run.</drawback>
+    </alternative>
+    <alternative id="Whole window unusable">
+      While a run of the idea goes, the whole window is made unusable: an overlay or an inert state covers the Actions list, both panes, their headers, the paging, Show goal, and Open idea.md, leaving only the running status headline with its Show terminal control usable until the run ends, when the window returns as it was.
+      <advantage>The block is unmistakable, nothing the run is about to rewrite can be acted on or navigated mid-run, and the rule is one simple state rather than a per-control list.</advantage>
+      <drawback>The user cannot read the idea&apos;s questions, decisions, or goal for the length of the run, which bites hardest during an interactive Discuss, Ask in idea context, or Give input session that wants the idea in view, so its cost depends on which runs the sibling Idea run blocking reach makes block the window; it also departs from the mission page&apos;s partial block.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Decision card variant dropdown">
     <question>In the idea window&apos;s **Decisions to be made during delivery** tab only the selected entry carries **Give input**, with one variant dropdown beside it, and the variant picked there is remembered once per project, for every idea&apos;s window. Once every entry is a card with its own **Give input** button, where does the variant dropdown stand: beside every card&apos;s button, all showing the one shared pick, or once for the whole tab?</question>
