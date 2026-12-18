@@ -74,5 +74,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The names are `####` sub-headings, pinned by a test.** Each shipped variant's name is written as a `####` sub-heading above its recipe's block in `gurita-vscode/shipped_recipes.md`, and the reader's parsing stays as it is. A test in the extension's suite checks every one-line shipped variant's heading against the name its line's setup calls for under the agreed naming form, so CI fails when a line changes and its heading does not. Chain and task-run headings are written by hand and left unchecked.
 
+- **Records naming a shipped `default` are left unmatched.** Nothing carries records over: every record in `~/.gurita/variants.json` naming a shipped `default` (a stored copy's `copies`, a `custom N` or duplicate's `from`, a hiding record, a picked default) and every selection in `workspaceState` naming it stays as written and matches no variant, as after the five chain renames. `isTaskRun` recognises only a copy standing in for the task run's new name. `gurita-vscode/USAGE.md` states the loss for the renamed variants the way it already does for those chains.
+
 ## Out of Scope
 
