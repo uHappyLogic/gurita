@@ -810,6 +810,36 @@
   </open-question>
   <open-question id="Idea control placement">
     <question>A mission promoted from an idea is to offer opening that idea&apos;s document through the mission&apos;s window, which holds no such control today. Where does the control stand: on the mission page&apos;s introduction beside its goal control, among the rows of its **Actions** list, or also in the context menu of the mission&apos;s side-bar row, which today opens `requirements.md` and `TASKS_TODO.md`?</question>
+    <alternative id="Introduction only">
+      The control stands in the mission page&apos;s introduction, in its title row after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), drawn only on a mission whose idea is found. Like the goal control it stays enabled while a run goes. The side-bar row&apos;s context menu stays as it is, opening `requirements.md` and `TASKS_TODO.md` alone.
+      <advantage>The idea is what the mission came from, and it sits beside the goal that names it, in the one part of the page that already holds controls that only open things and stay usable during a run. The Actions list keeps its fixed rows of run-starting buttons, and `package.json` and the tree are not touched.</advantage>
+      <drawback>The title row already holds the title, Show goal, and the Discord connection mark, which is clipped to one line, so a further control makes the row tighter in a narrow window. The idea can only be reached by opening the mission&apos;s window first.</drawback>
+    </alternative>
+    <alternative id="Introduction and row menu">
+      The control stands in the introduction&apos;s title row after Show goal, as in the introduction-only option. In addition, the mission&apos;s side-bar row gets a context-menu entry that opens the idea, in the `1_open` group beside Open requirements.md and Open TASKS_TODO.md. It is shown only on rows of missions with an idea, through a second row `contextValue` that the existing `viewItem == gurita.missionRow` clauses would also have to match.
+      <advantage>The idea can be reached both from the window, as the goal requires, and from the side bar without opening the window. That second path matters because handed-over ideas leave the Ideas list, and the row menu is already where a mission&apos;s own documents are opened.</advantage>
+      <drawback>The tree has to work out, for every mission row on every refresh, whether that mission has an idea, and every `when` clause in `package.json` keyed on the row&apos;s `contextValue` has to change. How much that costs depends on how a mission&apos;s idea is identified, which a sibling question decides.</drawback>
+    </alternative>
+    <alternative id="Actions list row only">
+      The control is a row of its own among the mission-wide actions in the **Actions** list (`missionActionRows`), with its note to its right like the other rows, drawn only on a mission whose idea is found. The side-bar row&apos;s context menu stays as it is.
+      <advantage>Every control the page offers beyond the introduction already lives in the Actions list, each with a note saying what it does. A row there is found where a user looks for something to do and explains itself as the other rows do.</advantage>
+      <drawback>Every Actions row today starts or steers a run, and the page draws action buttons disabled for the whole length of a run. A row that only opens a document would either be the one exception kept enabled or be blocked for no reason. Its appearing only on some missions also breaks a list that is otherwise the same on every mission page at every step.</drawback>
+    </alternative>
+    <alternative id="Actions list row and row menu">
+      The control is a row of its own among the Actions list&apos;s mission-wide actions, as in the Actions-list-only option. In addition, the mission&apos;s side-bar row gets a context-menu entry opening the idea in the `1_open` group, shown only on rows of missions with an idea through a second row `contextValue`.
+      <advantage>The idea can be reached from the window&apos;s list of things to do and from the side bar without opening the window, each in the place where its surface already keeps such controls.</advantage>
+      <drawback>It carries the Actions list&apos;s problems with run blocking and with a row that appears only on some missions. It also carries the menu&apos;s costs: deciding per row whether there is an idea, and rewriting the `contextValue` `when` clauses. That per-row cost depends on how a mission&apos;s idea is identified, which a sibling question decides.</drawback>
+    </alternative>
+    <alternative id="Editor title action">
+      The control is an icon action in the mission window&apos;s editor title bar, the `editor/title` menu that already holds the Settings gear while `activeWebviewPanelId == gurita.mission`. It is shown only while the active mission window&apos;s mission has an idea, through a context key the extension sets whenever the active panel changes. The page and the side-bar row&apos;s context menu stay as they are.
+      <advantage>The page&apos;s layout is not touched at all, and the action sits on the window&apos;s own tab bar, next to the one other window-level control the mission window already has there. It also stays clear of run blocking.</advantage>
+      <drawback>An icon-only action shows its label only on hover and is easy to miss beside the gear. It also needs a new context key, kept in step with which mission window is active and whether that mission has an idea, which the extension maintains nowhere today.</drawback>
+    </alternative>
+    <alternative id="Editor title action and row menu">
+      The control is an icon action in the mission window&apos;s `editor/title` menu beside the Settings gear, shown only while the active mission window&apos;s mission has an idea, through a context key. In addition, the mission&apos;s side-bar row gets a context-menu entry opening the idea in the `1_open` group, shown only on rows of missions with an idea through a second row `contextValue`.
+      <advantage>The idea can be reached from the window and from the side bar, both through VS Code&apos;s own menus, with no change to the page&apos;s drawing.</advantage>
+      <drawback>Two different conditions have to be kept up to date, a context key per active panel and a `contextValue` per row, and the window&apos;s control is still a hover-labelled icon that is easy to miss. The per-row and per-panel cost depends on how a mission&apos;s idea is identified, which a sibling question decides.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Mission idea identification">
     <question>A mission&apos;s window is to offer opening the idea the mission was promoted from. Two things link the two today: the handover mark in the idea&apos;s `idea.md`, the line opening `Handed over as` that names the mission&apos;s path, and the mission&apos;s goal text, which names `ideas/&lt;slug&gt;/idea.md` where the idea&apos;s own goal did and can be reworded later. By which does the extension tell a mission&apos;s idea: the handover marks of the ideas standing in `ideas/`, or the idea path the mission&apos;s goal names?</question>
