@@ -70,5 +70,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A chain variant's title names its steps.** The title is a short phrase telling the steps the chain goes through, in order, and naming no model or effort, such as `starting state, review, alternatives, picks` for `Review requirements`, `answer, review, alternatives, picks` for `Approve picks and review again`, `answer, derive` for `Derive tasks`, and `answer, derive, assign, complete` for `Derive and complete tasks`.
 
+- **The task run's variant is named after where its setup comes from.** The one variant of `Complete tasks` carries a short name saying that each task runs on the harness, model, and effort its own assignment gives (its pick, its kept Auto-assign result, or the default assignment), such as `per-task assignment` or `as assigned`, the exact wording left to delivery. The name shows beneath the `Complete tasks` button, in its dropdown, in the running headline, and under **Variants** in the Settings window.
+
 ## Out of Scope
 
