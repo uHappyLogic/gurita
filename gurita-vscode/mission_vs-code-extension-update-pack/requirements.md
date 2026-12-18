@@ -62,5 +62,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A run's terminal carries its mission's or idea's icon.** `launch` in `gurita-vscode/src/runs.ts` creates every run's terminal with the idle codicon of what it runs under as its `iconPath`, the rocket for a mission's run and the light bulb for an idea's run, a promotion run included since it is held under its idea's path, drawn in that mission's or idea's colour. A run under no path keeps the default terminal icon.
 
+- **A thinking window's tab takes its owner's colour and an icon of its own.** The tab carries the colour of the mission or idea its session belongs to, and its `lightbulb` codicon is replaced by a built-in codicon that neither a mission's nor an idea's window carries, such as `eye` or `comment-discussion`, drawn in that colour; which codicon it is is left to delivery.
+
 ## Out of Scope
 

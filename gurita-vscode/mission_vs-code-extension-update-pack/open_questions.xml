@@ -1,33 +1,4 @@
 <open-questions>
-  <open-question id="Thinking window tab colour">
-    <question>A See thinking window opens in the editor area on a session of one mission, and its tab carries a light-bulb icon, the icon an idea&apos;s window carries too. Once every live mission&apos;s and idea&apos;s window tab carries its colour, does a thinking window&apos;s tab carry the colour of the mission or idea its session belongs to, or stay uncoloured?</question>
-    <recommendation option="Owner colour, own thinking icon">The colour says whose session the tab shows, which is what the colour coding is for, and an icon of its own says the tab is a thinking window, where a light bulb in an owner&apos;s colour reads as an idea&apos;s window; the cost is one codicon constant and the few test and reference lines naming the light bulb.</recommendation>
-    <alternative id="Owner colour, own thinking icon">
-      A thinking window&apos;s tab takes the colour of the mission or idea its session belongs to, and its `lightbulb` codicon is replaced by a built-in codicon of the thinking window&apos;s own that neither a mission&apos;s nor an idea&apos;s window carries (one such as `eye` or `comment-discussion`), drawn in that colour.
-      <advantage>The tab says both things at a glance: the colour says whose session it is, and the icon says it is a thinking window and not the mission&apos;s or an idea&apos;s own window, ending the clash with the idea windows&apos; light bulb.</advantage>
-      <drawback>It changes an icon users already know and touches the tests and `gurita-vscode/USAGE.md` text naming the light bulb, beyond the colour work itself; like any coloured option it depends on how the colour is drawn (the drawing-form question).</drawback>
-    </alternative>
-    <alternative id="Owner colour, light bulb kept">
-      A thinking window&apos;s tab takes the colour of the mission or idea its session belongs to, looked up from the path its session source already carries (`ThinkingSource.mission`) when the window opens, and keeps its fixed `lightbulb` codicon (`THINKING_WINDOW_ICON` in `gurita-vscode/src/thinkingWindow.ts`), drawn in that colour the same way the mission and idea windows&apos; tabs draw theirs.
-      <advantage>A thinking tab matches its own mission&apos;s window and terminals at a glance, which is what the colour coding is for, with the smallest change: one colour lookup beside the existing icon assignment, and the icon a user already knows for a thinking window stays.</advantage>
-      <drawback>A light bulb in a mission&apos;s colour reads like an idea&apos;s window tab, which carries the same light bulb in a colour of its own, so a user can take a mission&apos;s thinking tab for an idea&apos;s window, the more so wherever two colours look alike or one repeats beyond the palette; it also depends on how the colour is drawn (the drawing-form question), since a tinted `ThemeIcon` on a webview tab draws as no icon at the 1.107 engine floor.</drawback>
-    </alternative>
-    <alternative id="Owner colour and owner icon">
-      A thinking window&apos;s tab takes both the colour and the idle icon of the mission or idea its session belongs to, a rocket for a mission and a light bulb for an idea, so it looks like that mission&apos;s or idea&apos;s own window tab and is told apart from it only by its `Thinking: ` title.
-      <advantage>Every tab belonging to one mission or idea, its window and its thinking windows, carries one identical mark, so grouping tabs by what they belong to is as direct as it can be.</advantage>
-      <drawback>The icon no longer says what kind of window the tab is: a mission&apos;s window and its thinking windows differ only in title text, which a narrow or crowded tab bar truncates, and the light-bulb clash is resolved only for missions, an idea&apos;s thinking tab still matching its idea window exactly.</drawback>
-    </alternative>
-    <alternative id="Uncoloured, light bulb kept">
-      A thinking window&apos;s tab stays as it is today: the `lightbulb` codicon in the theme&apos;s own foreground and no colour, whatever mission or idea its session belongs to; only mission and idea windows, side-bar rows, and terminals carry colours.
-      <advantage>Nothing changes in `thinkingWindow.ts`, and a thinking window, a transient view of one session rather than a mission&apos;s or idea&apos;s own surface, adds no further tab to the coloured set a user scans.</advantage>
-      <drawback>A thinking tab cannot be matched to its mission at a glance, the exact need the colour coding answers once several missions are open; and an uncoloured light bulb beside coloured idea light bulbs is told apart only by the absence of a colour, which is ambiguous wherever an idea itself carries no colour beyond the palette (the colours-beyond-the-palette question).</drawback>
-    </alternative>
-    <alternative id="Uncoloured, own thinking icon">
-      A thinking window&apos;s tab stays uncoloured, and its `lightbulb` codicon is replaced by a built-in codicon of the thinking window&apos;s own that neither a mission&apos;s nor an idea&apos;s window carries.
-      <advantage>A thinking tab is never mistaken for an idea&apos;s window, coloured or not, while the coloured set stays limited to the missions&apos; and ideas&apos; own surfaces and the colour lookup stays out of the thinking window.</advantage>
-      <drawback>It still leaves a thinking tab unmatched to its mission at a glance, and it changes a known icon and the tests and reference text naming it for a gain that is about kind, not ownership.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Single-line variant name form">
     <question>Every shipped recipe of one line is to name its variant after its execution setup in place of `default`, in the manner of `fable high` or `interactive claude opus`. A line&apos;s setup is its harness, whether it runs interactively or headless, its model, and its effort. Which of those four does a one-line variant&apos;s name state, and in which order?</question>
     <applied-principle>Name by distinctive function</applied-principle>
@@ -987,7 +958,6 @@
   <open-question id="Step thinking window title">
     <question>A thinking window&apos;s tab is titled `Thinking: &lt;Task Title&gt;`, and its page opens with the task&apos;s title, the harness, the session id, and the transcript&apos;s path. A chain&apos;s step, an Auto-assign run, and a run on an idea have no task title. What names such a session on the window&apos;s tab and in its page: the skill the step runs, the recipe with the step&apos;s number, or both?</question>
     <applied-principle>Name by distinctive function</applied-principle>
-    <depends-on question="Thinking window tab colour" option="Owner colour, own thinking icon"/>
     <recommendation option="Skill tab full page">The skill is what a session does and what sets one step&apos;s window apart from the next step&apos;s, standing where the task title stands today and read from what a chain already reports for the line reached, short enough for a tab; the page, which has room, adds the recipe and the step&apos;s place in its chain above the harness, session id, and transcript path, and which mission or idea the session belongs to is left to the tab&apos;s colour.</recommendation>
     <alternative id="Skill tab full page">
       The tab carries the skill alone, `Thinking: &lt;skill&gt;`, or the run&apos;s fixed name for a line invoking no skill, while the page&apos;s heading carries the recipe, the step&apos;s place in the chain, and the skill, above the harness, session id, and transcript path.
