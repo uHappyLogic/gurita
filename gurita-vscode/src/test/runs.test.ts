@@ -6,6 +6,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { COLOURS_KEY } from '../colours';
 import { rewriteHarness } from '../lineValues';
 import { isHeadless, parseShippedRecipes } from '../recipes';
 import { FakeServer, SERVER_ID } from './fakeServer';
@@ -30,6 +31,19 @@ interface StubTerminal {
   endSessionFile?: string;
   /** How many times the terminal was disposed of. */
   disposed?: number;
+  /** The icon options the terminal was created with, each left out where none was given. */
+  icon: { iconPath?: StubThemeIcon; color?: StubThemeColor };
+}
+
+class StubThemeColor {
+  constructor(readonly id: string) {}
+}
+
+class StubThemeIcon {
+  constructor(
+    readonly id: string,
+    readonly color?: StubThemeColor,
+  ) {}
 }
 
 /**
@@ -117,10 +131,12 @@ const childProcess = {
 let closeListener: ((terminal: StubTerminal) => void) | undefined;
 
 const stub = {
+  ThemeIcon: StubThemeIcon,
+  ThemeColor: StubThemeColor,
   window: {
-    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
+    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string>; iconPath?: StubThemeIcon; color?: StubThemeColor }): StubTerminal {
       const handed = takeEndFile(options.shellArgs ?? []);
-      const terminal = { name: options.name, shown: 0, args: handed.args, endFile: handed.endFile, progressFile: handed.progressFile, remoteControl: handed.remoteControl, endSessionFile: handed.endSessionFile, env: { ...(options.env ?? {}) }, disposed: 0, show(): void {}, dispose(): void {} };
+      const terminal = { name: options.name, shown: 0, args: handed.args, endFile: handed.endFile, progressFile: handed.progressFile, remoteControl: handed.remoteControl, endSessionFile: handed.endSessionFile, env: { ...(options.env ?? {}) }, icon: { ...('iconPath' in options ? { iconPath: options.iconPath } : {}), ...('color' in options ? { color: options.color } : {}) }, disposed: 0, show(): void {}, dispose(): void {} };
       terminal.show = () => {
         terminal.shown += 1;
       };
@@ -166,8 +182,15 @@ const runs = require('../runs') as typeof import('../runs');
 Module._load = load;
 const { FINISHED_POLL_MS } = require('../desktop') as typeof import('../desktop');
 
+/** The project's `workspaceState`, by key, read by every run for the colour kept for what it runs under. */
+const storage = new Map<string, unknown>();
+
 const context = {
   subscriptions: [] as unknown[],
+  workspaceState: {
+    get: (key: string) => storage.get(key),
+    update: (key: string, value: unknown) => (storage.set(key, value), Promise.resolve()),
+  },
   asAbsolutePath: (file: string) => `/extension/${file}`,
 } as unknown as import('vscode').ExtensionContext;
 
@@ -382,7 +405,7 @@ test("a starting row's run holds no mission and is still posted", () => {
 
 test("a closed terminal the extension never started is not the end of a run", () => {
   events.length = 0;
-  close({ name: 'another', shown: 0 });
+  close({ name: 'another', shown: 0, icon: {} });
   assert.deepStrictEqual(events, []);
 });
 
@@ -2592,5 +2615,47 @@ test("a connected idea's interactive session stands with its way in on the idea'
   } finally {
     useIdeaEditor({});
     disconnectLayout();
+  }
+});
+
+test("a run's terminal carries the idle codicon of the mission or the idea it runs under in the colour kept for it, a promotion run its idea's and a run following another its mission's, and a run under no path the default icon", async () => {
+  const mission = 'lib/mission_tinted/';
+  const idea = 'ideas/tinted/';
+  const rocket = { iconPath: new StubThemeIcon('rocket'), color: new StubThemeColor('terminal.ansiBlue') };
+  const bulb = { iconPath: new StubThemeIcon('lightbulb'), color: new StubThemeColor('terminal.ansiCyan') };
+  const last = (): StubTerminal => created[created.length - 1];
+  const promote = shippedLines('promote-mission-idea-to-delivery');
+  storage.set(COLOURS_KEY, { missions: { [mission]: 'terminal.ansiBlue' }, ideas: { [idea]: 'terminal.ansiCyan' } });
+  try {
+    assert.strictEqual(runs.startChain(context, '/project', mission, 'review', ['echo review'], {}), true);
+    const chain = last();
+    assert.deepStrictEqual(chain.icon, rocket, "a mission's chain");
+    const assign = runs.startAssignRun(context, '/project', mission, 'Auto-assign', ['assign'], () => false, () => undefined, chain as never);
+    assert.ok(assign !== undefined);
+    assert.notStrictEqual(last(), chain);
+    assert.deepStrictEqual(last().icon, rocket, 'the Auto-assign run following it');
+    const assigned = last();
+    assert.strictEqual(runs.startTaskRun(context, '/project', mission, 'Complete tasks', ['loop'], assigned as never), true);
+    assert.notStrictEqual(last(), assigned);
+    assert.deepStrictEqual(last().icon, rocket, 'and the task run following that');
+    const tasks = last();
+    [chain, assigned, tasks].forEach(close);
+
+    for (const name of ['review-mission-idea', 'promote-mission-idea-to-delivery']) {
+      assert.strictEqual(await runs.startAction(context, '/project', { idea }, name, name === 'review-mission-idea' ? shippedLines(name) : promote, { 'idea path': idea }), true);
+      assert.deepStrictEqual(last().icon, bulb, `${name} on an idea`);
+      close(last());
+    }
+
+    assert.strictEqual(runs.startChain(context, '/project', undefined, 'discuss-new-mission-idea', ['echo idea'], {}), true);
+    assert.deepStrictEqual(last().icon, {}, 'a run under no path is given neither option');
+    close(last());
+
+    storage.clear();
+    assert.strictEqual(runs.startChain(context, '/project', mission, 'review', ['echo review'], {}), true);
+    assert.deepStrictEqual(last().icon, { iconPath: rocket.iconPath }, 'with no colour kept the icon stands uncoloured');
+    close(last());
+  } finally {
+    storage.clear();
   }
 });

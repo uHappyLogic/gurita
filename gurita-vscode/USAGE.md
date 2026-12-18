@@ -288,6 +288,11 @@ the rocket or the light bulb, kept whatever the state of the run. It needs an ed
 no icon and therefore no colour. A window that stays open after its mission or idea is gone keeps its
 tab's colour until you close it.
 
+In the terminal panel every run's terminal carries the icon of what it runs for in that one's colour:
+the rocket for a mission's run and the light bulb for an idea's run, its promotion to a mission
+included. The terminal of a run that belongs to neither, such as one opening a new idea, keeps the
+editor's default terminal icon. A terminal keeps the icon and colour it was created with.
+
 - A mission or an idea gets its colour when the extension first reads it: the first of the six that
   no other live mission or idea carries. Where several are first read at once, the missions are given
   theirs first, in the order the view lists them, and then the ideas.

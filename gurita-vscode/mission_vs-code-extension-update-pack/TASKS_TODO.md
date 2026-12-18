@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Give Each Run Terminal Its Icon And Colour
-
-Have `launch` in `gurita-vscode/src/runs.ts` create every run's terminal with the idle codicon of what it runs under as its `iconPath`, the rocket for a mission's run and the light bulb for an idea's run, a promotion run included since it is held under its idea's path, and that mission's or idea's colour as its `color` option, a run under no path keeping the default terminal icon. It is verified by the run tests reading the terminal's options for a mission's run, an idea's run, a promotion run, and a run under no path, and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Name One-Line Shipped Variants By Model And Effort
 
 Write a `####` sub-heading above the block of every one-line recipe in `gurita-vscode/shipped_recipes.md`, naming its variant by its line's model, then its effort, and nothing else (`fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`), with the reader's parsing left as it is, so a one-block recipe with no `####` sub-heading in the project's `gurita_recipes.md` or a user's own recipe file still reads as `default`, and with nothing carried over for a record of `~/.gurita/variants.json` or a `workspaceState` selection naming a shipped `default`, a loss `gurita-vscode/USAGE.md` states the way it already does for the five renamed chains. It is verified by a new test in the extension's suite that checks every one-line shipped variant's heading against the name its line's model and effort call for, failing when a line changes and its heading does not, and by `npm test` passing with the assertions that named these variants `default` brought to the new names.

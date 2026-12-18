@@ -1,7 +1,9 @@
 // The runs the extension starts. Each run is the bundled runner started as a terminal's own
 // process, created with `shellPath` `python3`, `shellArgs` the runner file's path and its
 // arguments, and `isTransient`, at the project root, the values its lines reference set only in
-// the terminal's environment as their `GURITA_*` session variables. The only state held is an
+// the terminal's environment as their `GURITA_*` session variables. The terminal of a run started on
+// a mission or an idea carries that one's idle codicon in the colour the project keeps for it
+// (`terminalIcon`), and any other run's the default icon. The only state held is an
 // in-memory note of which mission has a running runner, held from the run's start until its end,
 // with beside its terminal the workflow step the recipe the run was started as
 // declares by its `Stage:` line (`runningStage`), looked up by the action's name when the run
@@ -184,6 +186,7 @@ import {
   openDesktopLink,
   tooLongForDesktop,
 } from './desktop';
+import { ideaColour, missionColour, storedColours } from './colours';
 import { Answered, ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { isHeadless, isRemoteControlLine } from './recipes';
@@ -193,6 +196,7 @@ import type { WorkflowStep } from './workflow';
 import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile } from './sessionTranscript';
 import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
+import { IDEA_IDLE_ICON, MISSION_IDLE_ICON } from './tints';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -1067,7 +1071,7 @@ function launchChain(
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
-  return launch(root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
+  return launch(context, root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
     ...(reported === 'chained'
@@ -1282,7 +1286,7 @@ export function startAssignRun(
   if (refuseWhileRunning(mission, follows)) {
     return undefined;
   }
-  const terminal = launch(root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows, headless: true, ...(follows === undefined ? { report: { assign: true } } : {}) });
+  const terminal = launch(context, root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows, headless: true, ...(follows === undefined ? { report: { assign: true } } : {}) });
   watchFile(terminal, stands, settle);
   return terminal;
 }
@@ -1331,7 +1335,7 @@ export function startTaskRun(
     throw error;
   }
   const handed = withPauseFile(withSessionFile(withPrintDirectory(args, antigravityPrintsDirectory()), report.file), pause.file);
-  launch(root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
+  launch(context, root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
     sessionReads.set(terminal, readSessions(context, mission, report, reports.get(terminal)));
   }, { variant, follows, headless: true, report: { tasks: true } });
@@ -1425,7 +1429,25 @@ export function runnerFile(context: vscode.ExtensionContext): string {
 }
 
 /**
- * Creates the run's terminal, the runner its own process, holds it as the run of `subject`, noted
+ * The icon options of the terminal of a run of `subject`: the codicon its side-bar row shows while
+ * idle, a mission's or an idea's, and as the terminal's `color` the colour the project keeps for it,
+ * left out while none is kept. A run of neither gets no option, so its terminal keeps the default icon.
+ */
+function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | undefined): Pick<vscode.TerminalOptions, 'iconPath' | 'color'> {
+  if (subject === undefined) {
+    return {};
+  }
+  const colours = storedColours(context.workspaceState);
+  const colour = typeof subject === 'string' ? missionColour(colours, subject) : ideaColour(colours, subject.idea);
+  return {
+    iconPath: new vscode.ThemeIcon(typeof subject === 'string' ? MISSION_IDLE_ICON : IDEA_IDLE_ICON),
+    ...(colour === undefined ? {} : { color: new vscode.ThemeColor(colour) }),
+  };
+}
+
+/**
+ * Creates the run's terminal, the runner its own process and its icon and colour those of `subject`
+ * (`terminalIcon`), holds it as the run of `subject`, noted
  * with the step the `stage` listener gives for the action `recipe` and, beside it, the run's note:
  * the note of the run of `follows`, when given and noted, and otherwise the action `recipe`, the
  * variant named `variant` when given, and the moment now. Calls `held` with it, when given, before
@@ -1442,6 +1464,7 @@ export function runnerFile(context: vscode.ExtensionContext): string {
  * no one, its end being its terminal's close.
  */
 function launch(
+  context: vscode.ExtensionContext,
   root: string | undefined,
   subject: RunSubject | undefined,
   recipe: string,
@@ -1491,6 +1514,7 @@ function launch(
     cwd: root,
     env,
     isTransient: true,
+    ...terminalIcon(context, subject),
   });
   if (holding === ideaHolding) {
     ideaTerminals.add(terminal);

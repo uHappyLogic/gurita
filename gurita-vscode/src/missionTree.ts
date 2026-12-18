@@ -122,7 +122,7 @@ import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
-import { tintedIcon } from './tints';
+import { MISSION_IDLE_ICON, tintedIcon } from './tints';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
@@ -148,7 +148,7 @@ export const MISSIONS_VIEW = 'gurita.missions';
 export const RUNNING_ICON = 'loading~spin';
 
 /** The icon of a mission row while the mission is idle: no run of it going and nothing waiting on the user. */
-export const MISSION_ICON = 'rocket';
+export const MISSION_ICON = MISSION_IDLE_ICON;
 
 /** The icon of a mission row while the mission waits on the user. */
 export const WAITING_ICON = 'bell-dot';

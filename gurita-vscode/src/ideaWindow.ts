@@ -80,14 +80,14 @@ import {
 } from './pane';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, startAction } from './runs';
 import { StartingOffer } from './startingRows';
-import { tintTab } from './tints';
+import { IDEA_IDLE_ICON, tintTab } from './tints';
 import { IDEA_BUTTONS } from './typedValues';
 
 /** The view type of every idea's window. */
 export const IDEA_VIEW_TYPE = 'gurita.idea';
 
 /** The built-in codicon every idea's window's editor tab carries, the one its row shows while idle. */
-export const IDEA_WINDOW_ICON = 'lightbulb';
+export const IDEA_WINDOW_ICON = IDEA_IDLE_ICON;
 
 /** The hidden command a click on an idea's row runs with the idea's path, opening or revealing its window. */
 export const OPEN_IDEA_COMMAND = 'gurita.openIdea';

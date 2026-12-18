@@ -4,6 +4,12 @@
 import * as vscode from 'vscode';
 import type { Colour } from './colours';
 
+/** The codicon of a mission: its side-bar row's while idle, its window's tab's, and its runs' terminals'. */
+export const MISSION_IDLE_ICON = 'rocket';
+
+/** The codicon of an idea, at the same places. */
+export const IDEA_IDLE_ICON = 'lightbulb';
+
 /** The built-in codicon `icon` drawn in the colour `colour`, or uncoloured while none is kept. */
 export function tintedIcon(icon: string, colour: Colour | undefined): vscode.ThemeIcon {
   return new vscode.ThemeIcon(icon, colour === undefined ? undefined : new vscode.ThemeColor(colour));

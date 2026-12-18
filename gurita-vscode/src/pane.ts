@@ -389,13 +389,13 @@ import { TaskInFlight, TaskSessions, storedTaskSessions, taskSession } from './t
 import { sessionTranscriptFile } from './sessionTranscript';
 import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
 import { keepColours, missionColour, standingOf, storedColours } from './colours';
-import { tintTab } from './tints';
+import { MISSION_IDLE_ICON, tintTab } from './tints';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
 
 /** The built-in codicon every mission window's editor tab carries, through a `ThemeIcon`, so no image file is made for it. */
-export const MISSION_WINDOW_ICON = 'rocket';
+export const MISSION_WINDOW_ICON = MISSION_IDLE_ICON;
 
 /** What stands between a colliding mission window's title and its mission's scope on its editor tab. */
 export const TAB_SCOPE_SEPARATOR = ' — ';
