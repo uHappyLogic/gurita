@@ -104,5 +104,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The task rows' button is relabelled Show thinking.** The Tasks pane's **See thinking** takes the banner's label, so one label opens a thinking window wherever it stands. The label constant, its hover text beside it, the test assertions, and `gurita-vscode/USAGE.md` (its mentions of the button, its name for the window, `See thinking window`, and its `Seeing a task's thinking` section) follow, and `gurita-vscode/CHANGELOG.md` notes the change.
 
+### Promoted ideas
+
+- **The idea control stands in the mission page's introduction.** It sits in the title row after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), drawn only on a mission whose idea is found, and like the goal control it stays enabled while a run goes. The **Actions** list gains no row for it, and the side-bar row's context menu stays as it is, opening `requirements.md` and `TASKS_TODO.md` alone.
+
 ## Out of Scope
 
