@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Audit The Shipped Recipes And Their Reference
-
-Make one pass over `gurita-vscode/shipped_recipes.md` and the recipe sections of `gurita-vscode/USAGE.md` for further mechanical inconsistencies, such as a placeholder used in a line but not defined in the file's preamble, stale or mismatched recipe names, or the reference's account disagreeing with the shipped file, and fix what it finds in wording and form only, leaving out anything that would change behaviour and auditing nothing outside the two documents. It is verified by every placeholder a shipped line uses being defined in the preamble, every recipe and variant name the reference's recipe sections cite standing in the shipped file, and `npm test` passing with no shipped line's command changed.
-
----
-
 ## Relabel See Thinking As Show Thinking
 
 Relabel the Tasks pane's **See thinking** button **Show thinking**, so one label opens a thinking window wherever it stands: the label constant and its hover text beside it, the test assertions, and `gurita-vscode/USAGE.md` (its mentions of the button, its name for the window, `See thinking window`, and its `Seeing a task's thinking` section) follow, and `gurita-vscode/CHANGELOG.md` notes the change. It is verified by `npm test` passing with the page tests reading the new label, and by no `See thinking` remaining in the extension's sources, its tests, or `gurita-vscode/USAGE.md`.

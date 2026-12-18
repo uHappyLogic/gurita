@@ -609,7 +609,7 @@ shipped file's order, then the project's recipes, then your own), that declares 
 workflow diagram fills. With the shipped recipes that is **Review requirements** at first review
 round, **Approve picks and review again** at additional review round, **Derive tasks** at derive
 tasks, **Complete tasks** at execute tasks, and **Finish mission** at finish. No button is primary
-when no listed recipe declares the step, as at first review round once a First run is made, or
+when no listed recipe declares the step, as at first review round once the mission's first run is made, or
 when the diagram fills no block and the page lists every recipe. Every other push button that is
 not destructive is secondary, drawn in the theme's secondary button colour: the other recipe
 buttons, among them **Derive and complete tasks** at derive tasks, the recipes listed beside the
@@ -2748,8 +2748,8 @@ with no fenced block beneath it and no `####` sub-heading is a recipe of one var
 no line, which a page leaves off. The shipped `Complete tasks` writes its `####` sub-heading,
 `per-task assignment`, with no block beneath it, and that variant is the task run (see Complete
 tasks and the task run above).
-Nothing renames what you stored or selected before under such a variant's old name, the
-recipe's name: a stored copy made under it no longer stands in for the variant, which shows again
+The variant of a one-block recipe once carried the recipe's name in place of `default`, and nothing
+renames what you stored or selected under that old name: a stored copy made under it no longer stands in for the variant, which shows again
 beside it, a hiding record or a picked default naming it matches no variant, and a remembered
 selection naming it is dropped as one naming a variant gone from the recipe. Once a recipe holds
 a `####` sub-heading, only the blocks beneath its sub-headings are read, a block standing above
@@ -2770,6 +2770,8 @@ fence, once for the whole recipe:
 ````
 ### Derive tasks
 Stage: derive tasks
+
+#### answer, derive
 ```
 claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
 claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
@@ -2798,6 +2800,8 @@ the fence, once for the whole recipe, before or after its `Stage:` line:
 ### Derive tasks
 Stage: derive tasks
 Description: Record every standing recommendation as its question's answer first, then derive the mission's task list from the requirements.
+
+#### answer, derive
 ```
 claude -p "/gurita:answer-all-open-questions-with-recommendation --mission <path>" --dangerously-skip-permissions --model "fable" --effort high;
 claude -p "/gurita:derive-tasks --mission <path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
@@ -2813,7 +2817,8 @@ ordinary line of the recipe, and one after the first fence or beneath a `####` s
 read. The same rule reads the shipped file, the project's file, and your own file, and a recipe
 that joins one of an earlier file keeps that recipe's description, its own `Description:` line not
 read. Every
-chain the shipped file holds carries one, and so does `Complete tasks`; its button recipes carry none.
+chain the shipped file holds carries one, and so does `Complete tasks`; its button recipes and its
+recipes on an existing idea carry none.
 
 ### The recipes a page lists
 
@@ -2912,7 +2917,8 @@ and **Answer** on the question card, **Answer with this alternative** on each of
 alternatives, and **New task** and **Ask in mission context** among the mission-wide actions in
 the **Actions** list. The **New idea**
 row and the bootstrap offer row run theirs from the side-bar view (see The New idea
-row and The bootstrap offer row above), and **Capture principles** on a finished
+row and The bootstrap offer row above), the buttons of an idea's window and the promotion on an
+idea's row run theirs (see The idea windows and The Ideas row above), and **Capture principles** on a finished
 mission's window runs its own (see The Finished missions row above). The five, and **Capture
 principles** too, pick a variant as the recipe buttons do. Beside each stands a dropdown of its
 recipe's variants, drawn as its arrow alone and listing, opened, the variants in the recipe's
@@ -2964,11 +2970,11 @@ in an error notification.
 
 The shipped recipes are the extension's own file, which the package carries as
 `bundled/shipped_recipes.md`, read at run time. The extension does not read the Gurita
-repository's `snippets/GURITA_USAGE.md`: that file is a document for running the chains by hand,
-holding the same recipes beside its `## Manual use` blocks. Only the `###` blocks under the shipped file's one recipe
+repository's `snippets/GURITA_USAGE.md`: that file is a document for running chains by hand, its recipes kept
+apart from the shipped ones and not matching them in every name and line. Only the `###` blocks under the shipped file's one recipe
 section, the `## Recipes` heading, are recipes, listed in the file's order with no heading of
-their own on the page, and the notes on running the `agy` lines stand as prose at the top of the
-recipe section. Each chain is shipped once, not once per harness: a line is moved onto the other
+their own on the page, and the notes on running a line on Antigravity stand as prose at the top of the
+recipe section. Each chain is shipped once, not once per harness: a line is moved onto another
 harness from its harness dropdown in the Settings window (see Variants above), so no recipe is
 grouped into one copy per harness. Every shipped recipe holds one variant,
 named by one `####` sub-heading. A chain of several lines is named by the steps it goes through, in
@@ -3104,8 +3110,8 @@ carries the nine button recipes, none of which declares a step, each one block o
 line named by the skill it invokes: `discuss-open-question`, `discuss-new-mission-idea`,
 `discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`,
 `answer-open-question-with-alternative`, `promote-mission-idea-to-delivery`,
-`init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons, the side-bar view's rows,
-and a finished mission's window run the recipe of these fixed names; `discuss-new-task`'s one line is
+`init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons on a mission's page and in
+an idea's window, the side-bar view's rows, and a finished mission's window run the recipes of these fixed names; `discuss-new-task`'s one line is
 `claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 `discuss-in-mission-context`'s is
 `claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
