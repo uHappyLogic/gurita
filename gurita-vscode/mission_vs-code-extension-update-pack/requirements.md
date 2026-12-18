@@ -122,5 +122,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The answered list goes after every run.** The `Answered: <Short Title> → <answer>` list is drawn after no mission run, a single **Answer** or **Answer with this alternative** click included: `drawAnswered` and its list leave `gurita-vscode/src/webview/page.ts`, and the status headline alone reports `Finished` or `Stopped` with `answered N questions`. The git read in `gurita-vscode/src/lastRun.ts` keeps counting the answer commits since the run's start and no longer works out each answer's short form from its commit body.
 
+### Idea window
+
+- **The idea window is blocked as the mission page is.** While a run of the idea goes, the window draws its run-starting buttons disabled, the way a mission's page does through its busy flag: **Review idea**, **Ask in idea context**, and **Promote to mission** in the Actions list, **Discuss** and **Give input** on the question card, and **Give input** on a decision. Their variant dropdowns stay usable, as do **Show goal**, **Open idea.md**, the two sub tabs, the question paging and arrow keys, and **Show terminal**. The extension keeps its `A run is already going for this idea.` guard behind the disabled buttons.
+
 ## Out of Scope
 
