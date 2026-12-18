@@ -2,7 +2,7 @@
 
 ## Goal
 
-Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`, starting with automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance, together with the further extension improvements collected in that pack.
+Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; and cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`, together with the further extension improvements collected in that pack.
 
 ## Automatic mission and idea color coding
 
@@ -10,9 +10,17 @@ When several live missions and ideas are open at once in VS Code, three componen
 
 Each live mission and each idea receives a distinct icon or icon-background color across those three components — the side-bar row, the editor tab, and its open terminals. Color coding is purely automatic, with no manual color-picking actions, menus, or settings to configure. Further extension improvements belong in this same update pack as they are added to this document.
 
+## Descriptive recipe variant names and mechanical recipe cleanup
+
+The bare variant name `default` tells the user nothing about what a recipe's default actually runs under the hood. Each recipe keeps its default variant — still serving and marked as the recipe's default — and every variant, the default variant included, carries a proper descriptive name representing what runs under the hood: for a single-action recipe a name reflecting its execution setup (such as `fable high` on `discuss-new-task` or `interactive claude opus`), and for a multi-step recipe a short title that tells the story of the chain.
+
+Mechanical recipe issues in those categories are cleaned up across the extension as well, including removing unused duplicate or retired recipe entries from Gurita Settings — such as `ask-in-mission-context` appearing alongside `discuss-in-mission-context` while nothing uses it — and fixing mechanical inconsistencies in the recipe definitions and documentation.
+
 ## Decisions to be made during delivery
 
 This idea captures what improvements belong in the update pack and how they should feel to the user, while leaving technical and visual mechanics to be weighed and decided in the mission.
 
 - **Mission color assignment** How colors are chosen from a palette, assigned automatically across live missions and ideas, and kept stable across refreshes, promotions, or window reloads
 - **Component icon rendering** How colored icons or icon-background badges are rendered across terminal list entries, mission and idea editor tabs, and side-bar rows, including running, waiting, and handed-over states and light or dark themes
+- **Variant naming mechanics** Exact descriptive names for each shipped single-action and multi-step variant, how unnamed single-block recipes and the zero-line task-run variant are named, and how stored variant records and selections interact with the new names
+- **Mechanical recipe cleanup** How unused duplicate or retired recipe entries lingering in Gurita Settings and mechanical inconsistencies across recipe definitions and documentation are cleaned up
