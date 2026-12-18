@@ -4323,7 +4323,15 @@ test("a mission's page is posted a Show thinking button for each remaining and c
     const opened = panels[panels.length - 1];
     assert.strictEqual(opened.viewType, 'gurita.thinking');
     assert.strictEqual(opened.title, 'Thinking: Claude Task');
-    assert.strictEqual((opened.iconPath as StubThemeIcon).id, 'lightbulb');
+    const tab = (): (string | undefined)[] => [(opened.iconPath as StubThemeIcon).id, (opened.iconPath as StubThemeIcon).color?.id];
+    const missionColour = storedColours(context.workspaceState).missions[THINKING_MISSION];
+    assert.ok(missionColour !== undefined, 'the mission carries a colour');
+    assert.deepStrictEqual(tab(), ['eye', missionColour], "its tab carries the eye in the mission's colour");
+    const stored = storedColours(context.workspaceState);
+    const other = missionColour === 'terminal.ansiCyan' ? 'terminal.ansiBlue' : 'terminal.ansiCyan';
+    await context.workspaceState.update(COLOURS_KEY, { ...stored, missions: { ...stored.missions, [THINKING_MISSION]: other } });
+    await pageAfter({ type: 'refresh' }, THINKING_MISSION);
+    assert.deepStrictEqual(tab(), ['eye', other], 'and follows a colour the next read finds changed');
     opened.receive?.({ type: 'ready' });
     const answered = opened.posts.find((message) => message.type === 'thinking') as { session: Record<string, unknown>; read: { state: string; entries: unknown[] } };
     assert.deepStrictEqual(answered.session, {

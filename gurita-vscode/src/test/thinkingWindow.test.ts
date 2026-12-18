@@ -3,12 +3,13 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { COLOURS_KEY } from '../colours';
 import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
 // A Show thinking window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens for a task's session, the session its page's ready message is answered
 // with, read from a sample transcript in Claude Code's real form, from a sample rollout file in
 // Codex's real form, and from a sample kept print in Antigravity's real `stream-json` form, its redraw by itself whenever the transcript changes, its reveal, and the end of
-// its watch once it closes; and the same window on the session of a running step, the runs started as
+// its watch once it closes; its tab's icon and colour; and the same window on the session of a running step, the runs started as
 // the extension starts them and their session files written as the runner writes them.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
@@ -20,7 +21,7 @@ const disposable = { dispose(): void {} };
 interface StubPanel {
   viewType: string;
   title: string;
-  iconPath?: { id: string };
+  iconPath?: { id: string; color?: { id: string } };
   html: string;
   reveals: number;
   posted: Record<string, unknown>[];
@@ -44,7 +45,10 @@ const stub = {
   },
   ViewColumn: { Active: -1 },
   ThemeIcon: class {
-    constructor(readonly id: string) {}
+    constructor(
+      readonly id: string,
+      readonly color?: { id: string },
+    ) {}
   },
   ThemeColor: class {
     constructor(readonly id: string) {}
@@ -78,7 +82,10 @@ const stub = {
       };
       panels.push(record);
       return {
-        set iconPath(icon: { id: string }) {
+        get iconPath(): { id: string; color?: { id: string } } | undefined {
+          return record.iconPath;
+        },
+        set iconPath(icon: { id: string; color?: { id: string } } | undefined) {
           record.iconPath = icon;
         },
         reveal(): void {
@@ -112,13 +119,17 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const thinkingWindow = require('../thinkingWindow') as typeof import('../thinkingWindow');
 const runs = require('../runs') as typeof import('../runs');
+const { IDEA_IDLE_ICON, MISSION_IDLE_ICON } = require('../tints') as typeof import('../tints');
 Module._load = load;
+
+/** What the stub's `workspaceState` holds, by key. */
+const workspaceState = new Map<string, unknown>();
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { path: '/extension' },
   asAbsolutePath: (file: string) => `/extension/${file}`,
-  workspaceState: { get: () => undefined, update: () => Promise.resolve() },
+  workspaceState: { get: (key: string) => workspaceState.get(key), update: () => Promise.resolve() },
 } as unknown as import('vscode').ExtensionContext;
 
 /** The sample transcript in Claude Code's real form. */
@@ -166,6 +177,52 @@ test("a Show thinking window opens in the editor area for a task's session, is a
   assert.strictEqual(panel.posted.length, 1, 'the page posts nothing else the window answers');
   panel.dispose();
   assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
+});
+
+/** The codicon and the colour of the editor tab of `panel`. */
+function tabOf(panel: StubPanel): (string | undefined)[] {
+  return [panel.iconPath?.id, panel.iconPath?.color?.id];
+}
+
+test("a Show thinking window's tab carries the eye, neither a mission's window's codicon nor an idea's, in the colour kept for the mission or the idea its session belongs to, following that colour and keeping it once its owner is gone", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-tint-'));
+  const mission = 'pkg/mission_alpha/';
+  const idea = 'ideas/alpha/';
+  const open = (owner: { mission: string } | { idea: string }, title: string, step?: import('../thinkingWindow').ThinkingStep): StubPanel => {
+    const file = path.join(directory, `${title}.jsonl`);
+    fs.copyFileSync(SAMPLE, file);
+    thinkingWindow.openThinkingWindow(context, { ...owner, title, ...(step === undefined ? {} : { step }), harness: 'claude', sessionId: title, file });
+    return panels[panels.length - 1];
+  };
+  const opened: StubPanel[] = [];
+  try {
+    assert.strictEqual(thinkingWindow.THINKING_WINDOW_ICON, 'eye');
+    assert.ok(![MISSION_IDLE_ICON, IDEA_IDLE_ICON].includes(thinkingWindow.THINKING_WINDOW_ICON));
+    const early = open({ mission }, 'early');
+    opened.push(early);
+    assert.deepStrictEqual(tabOf(early), ['eye', undefined], 'uncoloured while no colour is kept');
+
+    workspaceState.set(COLOURS_KEY, { missions: { [mission]: 'terminal.ansiBlue' }, ideas: { [idea]: 'terminal.ansiCyan' } });
+    const task = open({ mission }, 'Parse The Input');
+    const missionStep = open({ mission }, 'derive-tasks', { recipe: 'Derive tasks', line: 2, total: 2, skill: 'derive-tasks' });
+    const ideaStep = open({ idea }, 'review-mission-idea', { recipe: 'Review idea', line: 1, total: 1, skill: 'review-mission-idea' });
+    opened.push(task, missionStep, ideaStep);
+    assert.deepStrictEqual(tabOf(task), ['eye', 'terminal.ansiBlue'], "a task's session");
+    assert.deepStrictEqual(tabOf(missionStep), ['eye', 'terminal.ansiBlue'], "a mission step's");
+    assert.deepStrictEqual(tabOf(ideaStep), ['eye', 'terminal.ansiCyan'], "an idea step's");
+
+    workspaceState.set(COLOURS_KEY, { missions: { [mission]: 'terminal.ansiRed' }, ideas: { [idea]: 'terminal.ansiGreen' } });
+    thinkingWindow.tintThinkingWindows(context);
+    const changed = ['terminal.ansiRed', 'terminal.ansiRed', 'terminal.ansiRed', 'terminal.ansiGreen'].map((colour) => ['eye', colour]);
+    assert.deepStrictEqual(opened.map(tabOf), changed, 'each follows the colour kept, the one opened before any was kept included');
+    workspaceState.set(COLOURS_KEY, { missions: {}, ideas: {} });
+    thinkingWindow.tintThinkingWindows(context);
+    assert.deepStrictEqual(opened.map(tabOf), changed, 'and keeps it once its mission or idea is gone');
+  } finally {
+    workspaceState.clear();
+    opened.forEach((panel) => panel.dispose());
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('a Show thinking window redraws by itself whenever its transcript changes, so a running session is followed live, until it closes', async () => {

@@ -396,6 +396,7 @@ import {
   RunThinking,
   ThinkingSource,
   openThinkingWindow,
+  tintThinkingWindows,
   postedRunThinking,
   runningStepThinking,
   sameRunThinking,
@@ -1076,12 +1077,14 @@ function retitleWindows(live: readonly LiveMission[]): void {
  * Draws the codicon of every open mission window's editor tab, shown or hidden, in the colour kept
  * for its mission, so a window opened before its mission had a colour takes it, and one whose
  * mission's colour changed follows; a window whose mission is no longer live keeps the colour it has.
+ * The open Show thinking windows' tabs, of missions and ideas alike, are tinted with them.
  */
 function tintWindows(context: vscode.ExtensionContext): void {
   const colours = storedColours(context.workspaceState);
   for (const each of windows.values()) {
     tintTab(each.panel, MISSION_WINDOW_ICON, missionColour(colours, each.mission));
   }
+  tintThinkingWindows(context);
 }
 
 /**

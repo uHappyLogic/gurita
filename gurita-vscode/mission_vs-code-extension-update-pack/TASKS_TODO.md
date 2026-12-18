@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Colour And Mark The Thinking Window Tabs
-
-Give every thinking window's tab the colour of the mission or idea its session belongs to, and replace its `lightbulb` codicon with `eye`, a built-in codicon that neither a mission's nor an idea's window carries, drawn in that colour. It is verified by the thinking window's tests reading the tab's icon and colour for a task's session, a mission step's, and an idea step's, and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Hide Handed-Over Ideas From The Ideas Row
 
 Leave out of the side-bar's **Ideas** list every handed-over idea whose mark names a mission standing among the live missions, but only while neither `runningIdeas` nor `stoppedIdeas` holds its path, so that its row keeps its spinner, then its bell, and its place in the badge's count until the promotion run has ended and its waiting terminal has closed; an idea whose mark names a path with no live mission there, or names no path, stays listed as today, described `Handed over` with no promotion control. The empty row's line `No idea stands in ideas/.` becomes `No idea waits for promotion.`, serving `ideas/` holding no idea or only hidden ones, in the label, its test, and `gurita-vscode/USAGE.md`; it is verified by the tree's and the idea rows' tests of each of these cases.

@@ -286,7 +286,9 @@ In the editor area the same colour tints the icon on the tab of the mission's or
 the rocket or the light bulb, kept whatever the state of the run. It needs an editor built on VS Code
 1.108.0 or later: one below 1.108, which the extension still runs on from 1.107.0, draws the tab with
 no icon and therefore no colour. A window that stays open after its mission or idea is gone keeps its
-tab's colour until you close it.
+tab's colour until you close it. The tab of every thinking window (see Showing a task's thinking below)
+takes the colour of the mission or the idea its session belongs to in the same way, on an eye, an icon
+of its own that tells it from the mission's and the idea's window.
 
 In the terminal panel every run's terminal carries the icon of what it runs for in that one's colour:
 the rocket for a mission's run and the light bulb for an idea's run, its promotion to a mission
@@ -1355,9 +1357,10 @@ and did in it, while it runs or after it ended.
   at again every second, so the task in flight gets its button as soon as its session is reported
   and its harness has written its transcript, which happens shortly after the session starts.
 - **The window.** A click opens the session in a window of its own in the editor area, its tab
-  titled `Thinking: <Task Title>` with a light-bulb icon; a second click on the same session brings
-  that window forward rather than opening another. The window shows the task's title, the harness,
-  the session id, and the transcript's path, and then the whole session in order, one entry beneath
+  titled `Thinking: <Task Title>` with an eye icon in the mission's colour, on the same editors a
+  mission window's tab draws its icon on (see Each mission's and idea's colour above); a second click
+  on the same session brings that window forward rather than opening another. The window shows the
+  task's title, the harness, the session id, and the transcript's path, and then the whole session in order, one entry beneath
   the other, each under its label: **Prompt**, the line the session was started with, a slash
   command shown as typed; **Context**, what Claude Code added on its own, such as the skill's text;
   **Thinking**, the model's thinking, muted, or the line `Its text is not kept in the transcript.`
@@ -1437,7 +1440,8 @@ of an ended run carries no button.
   run that is the running task's window, the one its row's button opens (see Showing a task's
   thinking above). For any other step it is a window of the same kind, its tab titled `Thinking:`
   and the skill the step's line invokes, such as `Thinking: derive-tasks`, or, for a line invoking no
-  skill, the name of the run, such as `Thinking: Auto-assign`. The heading on its page names the
+  skill, the name of the run, such as `Thinking: Auto-assign`, with the same eye icon in the colour of
+  the mission or the idea the run is of. The heading on its page names the
   recipe, the step's place in the chain, and the skill, such as
   `Derive tasks · line 2 of 2 · derive-tasks`, the skill left out where the line invokes none, and
   beneath it stand the harness, the session id, and the transcript's path, then the session, drawn

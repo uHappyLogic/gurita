@@ -6,7 +6,9 @@
 // cause in its hover text, is told here too (`runningStepThinking`). Each window's
 // editor tab is titled, after `Thinking: `, with the task's title or, for a step, with the skill its
 // line invokes, or the run's own name where it invokes none, and carries one fixed built-in codicon
-// through a `ThemeIcon`. The title and the session are fixed at opening: once the run has moved on to
+// of its own through a `ThemeIcon`, drawn in the colour the project keeps for the mission or the idea
+// the session belongs to (`colours.ts`) and tinted again on every re-read that keeps the colours
+// (`tintThinkingWindows`). The title and the session are fixed at opening: once the run has moved on to
 // its next step or to a retry, the window stays on the session it was opened on, and that step's
 // session opens in a window of its own. Its `webview.html` is set once, to the page shell every window shares, loading the
 // text renderer and then its page script (`src/webview/thinking.ts`), which posts a ready message on
@@ -23,18 +25,20 @@
 
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
+import { Colour, Colours, ideaColour, missionColour, storedColours } from './colours';
 import { CLI_HARNESSES, CliHarnessKey } from './harnessCheck';
 import { readLine } from './lineValues';
 import { pageShell, webviewOptions } from './pane';
 import { isHeadless, isInteractive } from './recipes';
 import { IdeaSubject, RunSubject, runningRunName, runningStepLine, runningStepSession } from './runs';
 import { JsonLinesReader, SessionRead, claudeTranscriptFile, sessionEntries, sessionJoin } from './sessionTranscript';
+import { tintTab } from './tints';
 
 /** The view type of every Show thinking window. */
 export const THINKING_VIEW_TYPE = 'gurita.thinking';
 
-/** The built-in codicon every Show thinking window's editor tab carries. */
-export const THINKING_WINDOW_ICON = 'lightbulb';
+/** The built-in codicon every Show thinking window's editor tab carries, neither a mission's window's nor an idea's. */
+export const THINKING_WINDOW_ICON = 'eye';
 
 /** The words before the task's title, or the step's skill, on a Show thinking window's editor tab. */
 export const THINKING_TITLE_PREFIX = 'Thinking: ';
@@ -186,6 +190,23 @@ export function runningStepThinking(root: string, subject: RunSubject): RunThink
   return { state: 'none', cause: line === undefined || harness !== undefined || isHeadless(line) ? sessionNotReported('step') : SHELL_STEP_CAUSE };
 }
 
+/** The colour `colours` keeps for the mission or the idea the session `source` belongs to, if any. */
+function ownerColour(colours: Colours, source: ThinkingSource): Colour | undefined {
+  return 'idea' in source ? ideaColour(colours, source.idea) : missionColour(colours, source.mission);
+}
+
+/**
+ * Draws the codicon of every open Show thinking window's editor tab in the colour kept for the
+ * mission or the idea its session belongs to, as the mission windows' tabs are: one whose owner's
+ * colour changed follows, and one whose owner no longer stands keeps the colour it has.
+ */
+export function tintThinkingWindows(context: vscode.ExtensionContext): void {
+  const colours = storedColours(context.workspaceState);
+  for (const { panel, source } of windows.values()) {
+    tintTab(panel, THINKING_WINDOW_ICON, ownerColour(colours, source));
+  }
+}
+
 /** Posts the window `win` its session's entries as its transcript now stands. */
 function answer(win: ThinkingWindow): void {
   const message: ThinkingMessage = { type: 'thinking', session: win.source, read: win.reader.read() };
@@ -207,9 +228,7 @@ export function openThinkingWindow(context: vscode.ExtensionContext, source: Thi
   const panel = vscode.window.createWebviewPanel(THINKING_VIEW_TYPE, title, vscode.ViewColumn.Active, webviewOptions(context));
   const win: ThinkingWindow = { panel, source: { ...source }, reader: new JsonLinesReader(source.file, sessionEntries(source.harness), sessionJoin(source.harness)) };
   windows.set(source.file, win);
-  // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor, as
-  // the mission windows' is.
-  (panel as { iconPath?: vscode.IconPath }).iconPath = new vscode.ThemeIcon(THINKING_WINDOW_ICON);
+  tintTab(panel, THINKING_WINDOW_ICON, ownerColour(storedColours(context.workspaceState), source));
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
   panel.webview.html = pageShell(panel.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'thinking.js')], title);
   const changed = (now: fs.Stats, before: fs.Stats): void => {

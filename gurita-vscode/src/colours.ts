@@ -1,5 +1,5 @@
-// The colour of each live mission and each idea, which its side-bar row, its window's tab, and its
-// runs' terminals are drawn in. A colour is a theme colour id, one of the active theme's six
+// The colour of each live mission and each idea, which its side-bar row, its window's tab, its
+// sessions' Show thinking windows' tabs, and its runs' terminals are drawn in. A colour is a theme colour id, one of the active theme's six
 // chromatic terminal ANSI colours (`COLOUR_PALETTE`), referred to by its id as a `ThemeColor`, so
 // the theme in use decides every value: the extension contributes no colour to `package.json`,
 // holds no colour value of its own, and none of the six bright counterparts joins the palette.
