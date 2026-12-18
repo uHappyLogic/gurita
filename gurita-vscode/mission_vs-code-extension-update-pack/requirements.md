@@ -88,5 +88,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The cleanup stays within `gurita-vscode/`.** `snippets/GURITA_USAGE.md` and its node `snippets/README.md` are left as they stand. Bringing the hand-use document in line with the shipped file is not this mission's work; it is left to later work of its own, or to nobody.
 
+- **Delivery includes one audit of two documents.** One pass over `gurita-vscode/shipped_recipes.md` and the recipe sections of `gurita-vscode/USAGE.md` looks for further mechanical inconsistencies, such as a placeholder used in a line but not defined in the file's preamble, stale or mismatched recipe names, or a document's account disagreeing with the shipped file, and fixes what it finds. The pass fixes wording and form only: anything that would change behaviour is left out of it, and nothing outside the two documents is audited.
+
 ## Out of Scope
 
