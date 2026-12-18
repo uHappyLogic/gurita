@@ -741,6 +741,21 @@
   </open-question>
   <open-question id="Thinking button labels">
     <question>A task&apos;s row in the Tasks pane carries a **See thinking** button, and the running banner is to carry a **Show thinking** button opening the same kind of window on the running step, which during a task run is the task in flight. Do the two buttons keep their different labels, or does the task rows&apos; button take the banner&apos;s label?</question>
+    <alternative id="Keep both labels">
+      The task rows&apos; button stays **See thinking**, as `SEE_THINKING` in `gurita-vscode/src/webview/page.ts` draws it today, and the running banner&apos;s new button is labelled **Show thinking**, as the goal names it, so the page carries two labels for buttons that open the same kind of window.
+      <advantage>Nothing already shipped changes: the published 0.5.x label, the three mentions and the `Seeing a task&apos;s thinking` section of `gurita-vscode/USAGE.md`, the test assertions naming `See thinking`, and the captures all stand, and the mission&apos;s work stays with the new banner button.</advantage>
+      <drawback>During a task run the banner&apos;s **Show thinking** and the in-flight task&apos;s row&apos;s **See thinking** open the same session on the same page under two wordings, which reads as two different things, and **See** stays the one verb among the page&apos;s **Show terminal**, **Show goal**, and **Show completed tasks**.</drawback>
+    </alternative>
+    <alternative id="Rows take Show thinking">
+      The task rows&apos; button is relabelled **Show thinking**, the banner&apos;s label, so one label opens a thinking window wherever it stands; the label constant, its hover text&apos;s place beside it, the test assertions, and `gurita-vscode/USAGE.md` (its mentions of the button and its name for the window, `See thinking window`, and its `Seeing a task&apos;s thinking` section) follow, and the change is noted in `gurita-vscode/CHANGELOG.md`.
+      <advantage>One action carries one label across the page, and it takes the same **Show** verb as **Show terminal** beside it and the page&apos;s other show controls, so the banner&apos;s button and a row&apos;s read plainly as the same window opened on different sessions.</advantage>
+      <drawback>A label users of the published extension already know changes, and the rename spreads past the button into the reference&apos;s naming of the window, the tests asserting the label, and any screenshot showing a task row, which must be re-recorded.</drawback>
+    </alternative>
+    <alternative id="Banner takes See thinking">
+      The task rows keep **See thinking**, and the running banner&apos;s new button is labelled **See thinking** too, departing from the `Show thinking` label the goal names, which the goal would be revised to drop.
+      <advantage>One label for one window while the published label, its documentation, its tests, and the captures stay as they are, so only the new button is new.</advantage>
+      <drawback>It contradicts the label the mission&apos;s goal and its idea name outright, needing a goal revision first, and puts **See thinking** directly beside **Show terminal** on the banner with a different verb for the same kind of control.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Step thinking window title">
     <question>A thinking window&apos;s tab is titled `Thinking: &lt;Task Title&gt;`, and its page opens with the task&apos;s title, the harness, the session id, and the transcript&apos;s path. A chain&apos;s step, an Auto-assign run, and a run on an idea have no task title. What names such a session on the window&apos;s tab and in its page: the skill the step runs, the recipe with the step&apos;s number, or both?</question>
