@@ -86,5 +86,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The two Ask buttons keep their labels.** The mission page keeps **Ask in mission context** (`MISSION_ACTIONS` in `gurita-vscode/src/webview/page.ts`) and the idea window keeps **Ask in idea context** (`IDEA_ACTIONS` in `gurita-vscode/src/webview/idea.ts`), running `discuss-in-mission-context` and `discuss-in-mission-idea-context` as today. The cleanup of mechanical recipe issues leaves button labels out of its reach.
 
+- **The cleanup stays within `gurita-vscode/`.** `snippets/GURITA_USAGE.md` and its node `snippets/README.md` are left as they stand. Bringing the hand-use document in line with the shipped file is not this mission's work; it is left to later work of its own, or to nobody.
+
 ## Out of Scope
 
