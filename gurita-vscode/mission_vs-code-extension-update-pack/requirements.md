@@ -100,5 +100,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The idea window's banner carries the button too.** **Show thinking** stands beside **Show terminal** on the idea window's running banner exactly as on the mission page's, for every run of the idea: **Review idea**, **Give input** and **Discuss** on an open question, **Give input** on a decision, **Ask in idea context**, and **Promote to mission**. An idea's run reports its running step's session the way a mission chain's does, both going through `runner.py chain`, and the extension keeps that session under the idea's path. `drawStatus` in `gurita-vscode/src/webview/idea.ts` gains the button and `gurita-vscode/src/ideaWindow.ts` the message that opens a thinking window on it.
 
+- **The button goes with the run.** **Show thinking** leaves the status area with **Show terminal** the moment the run ends: the ended headline (`drawEnded` in `gurita-vscode/src/webview/page.ts`) stays as it is, `Finished` or `Stopped` with its line, skill, and answered count, and carries no button. A thinking window already open stays open on its session, and the session of a chain's or Auto-assign run's step needs to be known only while the run goes.
+
 ## Out of Scope
 
