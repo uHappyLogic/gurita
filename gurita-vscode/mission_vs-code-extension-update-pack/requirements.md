@@ -102,5 +102,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The button goes with the run.** **Show thinking** leaves the status area with **Show terminal** the moment the run ends: the ended headline (`drawEnded` in `gurita-vscode/src/webview/page.ts`) stays as it is, `Finished` or `Stopped` with its line, skill, and answered count, and carries no button. A thinking window already open stays open on its session, and the session of a chain's or Auto-assign run's step needs to be known only while the run goes.
 
+- **The task rows' button is relabelled Show thinking.** The Tasks pane's **See thinking** takes the banner's label, so one label opens a thinking window wherever it stands. The label constant, its hover text beside it, the test assertions, and `gurita-vscode/USAGE.md` (its mentions of the button, its name for the window, `See thinking window`, and its `Seeing a task's thinking` section) follow, and `gurita-vscode/CHANGELOG.md` notes the change.
+
 ## Out of Scope
 
