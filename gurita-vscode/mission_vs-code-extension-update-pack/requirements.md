@@ -146,6 +146,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The decisions tab keeps the card last acted on.** The identifier of the entry whose **Give input** was last clicked is saved, with its index, in the webview state when the click is posted. A re-created page brings that card into view, falling back to its index, clamped, where a run has removed or renamed the entry. The card carries no mark, a redraw keeps the scroll position as today rather than jumping to the card, and before any click nothing is kept and the list opens at its top.
 
+- **The block holds during every run of the idea.** The idea window is blocked for the length of every run of the idea, whichever of its six buttons started it: the headless **Review idea**, **Give input** on an open question, and **Promote to mission**, and the interactive **Ask in idea context**, **Discuss**, and **Give input** on a decision. The run-starting buttons no longer answer a click with `A run is already going for this idea.`, since none can be clicked while a run goes.
+
 ### Opening skill's promotion offer
 
 - **Nothing further is done for the opening skill.** The goal's clause that `/gurita:discuss-new-mission-idea` never asks to promote the idea is recorded as already met by the text of `core/skills/discuss-new-mission-idea/SKILL.md` as the 2026-12-15 task `End The Opening Skill On Its Report` left it: no wrap-up slot, no offer, and a closing message holding only the `Idea opened.` report. The mission does no work for this part of its goal: no task is derived for it, and nothing outside `gurita-vscode/` is touched.
