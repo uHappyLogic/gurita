@@ -34,6 +34,26 @@
   </open-question>
   <open-question id="Task run variant name">
     <question>The shipped `Complete tasks` recipe holds no line: its one variant, named `default`, is the task run, which the extension composes from each remaining task&apos;s own assignment, so no harness, model, or effort belongs to the variant itself. Once no shipped variant is named `default`, what is that variant called?</question>
+    <alternative id="Name its setup source">
+      The variant is named after where its execution setup comes from, since it has no setup of its own: a short name such as `per-task assignment` or `as assigned`, saying that each task runs on the harness, model, and effort its own assignment gives (its pick, its kept Auto-assign result, or the default assignment). The name shows beneath the `Complete tasks` button, in its dropdown, in the running headline, and under **Variants** in the Settings window.
+      <advantage>It keeps the goal&apos;s rule that a variant&apos;s name states what runs under the hood, the same thing a one-line variant&apos;s name states, and points a user at the place to change what runs: the task rows&apos; pick controls and Auto-assign, not the variant.</advantage>
+      <drawback>It says nothing of how the run proceeds, one fresh session per task, which sets it apart from a recipe line running `complete-all-tasks`; and beneath a button it reads as a setting rather than a name, so a user may look for an assignment to edit on the variant itself, which holds no line.</drawback>
+    </alternative>
+    <alternative id="Name it the task run">
+      The variant is named `task run`, the term the extension already uses for it everywhere: `isTaskRun` and `TASK_RUN_RECIPE` in `gurita-vscode/src/recipes.ts`, the `Complete tasks and the task run` section of `gurita-vscode/USAGE.md`, the `Pausing the task run` controls, and the error notification `The task run of &lt;path&gt; was not started: &lt;cause&gt;`.
+      <advantage>One word for one thing: the name on the button, in the headline, and in the Settings window matches every notification, hover text, and reference section that speaks of this run, so nothing new is coined and nothing must be explained.</advantage>
+      <drawback>It states neither what runs under the hood nor the story of the run, the two things the goal asks a variant&apos;s name to tell, and beneath a button labelled `Complete tasks` it reads close to a restatement of the button&apos;s own label.</drawback>
+    </alternative>
+    <alternative id="Name its course">
+      The variant is named after how the run proceeds, in the manner of a chain&apos;s title: a short name such as `one session per task` or `each task in its own session`, saying that it completes the remaining tasks one at a time, each in a fresh session, rather than after where any session&apos;s setup comes from.
+      <advantage>It tells the story that sets this variant apart from a project&apos;s or user&apos;s own variant joining `Complete tasks` with a `complete-all-tasks` line, which runs every task in one session, so a user picking between them in the dropdown sees the real difference.</advantage>
+      <drawback>It repeats what the recipe&apos;s `Description:` line beside the button already says and leaves out what runs under the hood, the harness, model, and effort each task gets, so the per-task assignment the run depends on is named nowhere on the button.</drawback>
+    </alternative>
+    <alternative id="Name course and setup source">
+      The variant&apos;s name tells both how the run proceeds and where its setup comes from, such as `session per task, as assigned`: one fresh session for each remaining task, each on its own assignment.
+      <advantage>It is the one name that carries both things the goal asks of a variant&apos;s name, what runs under the hood and the story of the run, so a user reading only the button, the dropdown, or the headline learns everything the variant does.</advantage>
+      <drawback>It is the longest name on the page and the only shipped name joining two clauses, so it crowds the space beneath the button and the running headline and may read unlike every other shipped variant&apos;s name, depending on the forms the single-line and chain naming questions settle.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Variant name source">
     <question>Every shipped variant is to carry a descriptive name in place of `default`. Today the recipe reader gives the name `default` to the variant of any recipe written as one block with no `####` sub-heading, which is how 18 of the 20 shipped recipes are written. Where do the new names come from: a `####` sub-heading written above each shipped recipe&apos;s block in `gurita-vscode/shipped_recipes.md`, or the reader working a name out of the variant&apos;s lines?</question>
