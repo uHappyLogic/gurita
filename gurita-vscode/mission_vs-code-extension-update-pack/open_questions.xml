@@ -589,6 +589,41 @@
   </open-question>
   <open-question id="Thinking window across steps">
     <question>A thinking window draws one session and follows its transcript live, while a chain runs several sessions one after another and retries a stopped headless line once in a fresh session. When a thinking window was opened from the running banner and the run moves on to its next step or to a retry, does that window switch to the new session by itself, or stay on the session it was opened on until **Show thinking** is clicked again?</question>
+    <alternative id="Stay on its session">
+      A thinking window opened from the running banner behaves as every See thinking window does today: it stays on the session it was opened on, its tab title and page fixed at opening, and keeps following that one transcript, which stops growing once the step or the stopped line ends. When the run moves on to its next step or to a retry, the window says nothing of it; a further **Show thinking** click opens the new session in a window of its own, or reveals it where one is already open, so one window per transcript holds as `openThinkingWindow` keys it today.
+      <advantage>Needs no new behaviour in `gurita-vscode/src/thinkingWindow.ts`: the window keeps its one-session, one-transcript identity, the banner&apos;s window and a task row&apos;s window work alike, and nothing a user is reading is ever swapped out from under them, the finished step&apos;s reasoning included.</advantage>
+      <drawback>A user watching the run sees a window that has gone quiet with no sign the run moved on, and a chain of four steps or a retry asks for a click each time, leaving one stale tab per step behind; a stopped headless line&apos;s retry, a fresh session, is easy to miss entirely.</drawback>
+    </alternative>
+    <alternative id="Stay with a moved-on notice">
+      The window stays on the session it was opened on, as today, but once the run has moved on to a later step or to a retry it shows a notice naming what now runs, such as the step&apos;s number and skill or that the line is being run once more, with a control that opens or reveals the thinking window of that new session; the window never switches by itself.
+      <advantage>Keeps every window on one session, so nothing read is swapped away, while telling the user the run went on and making the jump one click from where they are already looking, retries included.</advantage>
+      <drawback>Adds a notice and a control to a page that today posts only its ready message, and the window must learn the run&apos;s current step, so the extension has to feed each open banner-opened window the running step&apos;s session as it is reported; each step still ends up in its own tab.</drawback>
+    </alternative>
+    <alternative id="Follow the run in place">
+      A window opened from the running banner is bound to the run rather than to a session: when the run moves on to its next step or retries a stopped line, the same window switches to the new session by itself, its tab title and page heading changing to name it and its watcher moving to the new transcript, and the earlier session is no longer drawn there. A window opened from a task row&apos;s **See thinking** stays on its session as today. During a task run the banner&apos;s window moves on from one task&apos;s session to the next task&apos;s.
+      <advantage>Matches what the banner offers, the thinking of the step that is running: one tab keeps showing live reasoning for the whole run with no further clicks, a fresh-session retry included.</advantage>
+      <drawback>The reasoning a user was reading is swapped out the moment a step ends, so a finished step&apos;s last messages can vanish mid-read; and the window, keyed today by its transcript&apos;s path, must be re-keyed on each switch, with a rule for a new session whose transcript another window, such as a task row&apos;s, already shows.</drawback>
+    </alternative>
+    <alternative id="Follow by opening new windows">
+      The window stays on the session it was opened on, but when the run moves on to its next step or retries a stopped line while that window is open, the extension opens the new session&apos;s thinking window by itself, beside the earlier one and without taking the keyboard focus, so each step and each retry gets its own tab as the run goes.
+      <advantage>The user never has to click again to see the running step, and nothing already drawn is swapped away: every session of the run stays readable in its own tab.</advantage>
+      <drawback>Tabs open by themselves for the length of the run, one per step and retry, cluttering the editor area of a user who may be working elsewhere, and the extension must decide when such a chain of opening ends, such as when the user closes the latest window.</drawback>
+    </alternative>
+    <alternative id="Follow retries only">
+      The window switches in place to the new session when the run retries the stopped line it was showing, since a retry is the same step run once more in a fresh session, but stays on its session when the run moves on to its next step, a further **Show thinking** click opening that step.
+      <advantage>Keeps the window on the step it was opened for, which a retry continues and a next step does not, so the user sees the line&apos;s second run without a click while no window wanders on to work it was not opened for.</advantage>
+      <drawback>Two rules for one window, which a user must learn to tell apart, and it still carries the in-place switch&apos;s costs, the stopped session&apos;s transcript leaving the window and the re-keying by transcript path, for the rarer of the two moves.</drawback>
+    </alternative>
+    <alternative id="Follow with a pin toggle">
+      A window opened from the running banner follows the run in place, switching to each new step&apos;s and each retry&apos;s session by itself, and carries a control that pins it to the session it shows, after which it stays there as a task row&apos;s window does; a pinned window can be unpinned to follow the run again.
+      <advantage>Serves both ways of watching: the default keeps showing the running step with no clicks, and a user who wants to finish reading a step pins it before it is swapped away.</advantage>
+      <drawback>The largest change: a control and a pinned state per window on a page that today posts nothing but its ready message, on top of every cost of the in-place switch, and a pin made too late does not bring back a session already switched away from.</drawback>
+    </alternative>
+    <alternative id="Draw the whole run">
+      The window opened from the running banner draws the run rather than one session: each step&apos;s session, and a retry&apos;s fresh session after the stopped one, is appended beneath the earlier ones under a heading naming the step, and the window follows the newest one live, so it moves on by itself while keeping what came before.
+      <advantage>The user follows the run in one tab with no clicks and loses nothing: a finished step&apos;s reasoning and a stopped line&apos;s first session stay readable above the running one.</advantage>
+      <drawback>Gives up the one-window, one-transcript design: the window needs a reader per session it holds and a list of the run&apos;s sessions in order, its page and heading built for several sessions at once, and a chain&apos;s page grows long, while the task rows&apos; windows keep the single-session form beside it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Thinking on other harnesses">
     <question>The thinking window reads a Claude Code session from its transcript under `~/.claude/projects/`, a Codex session from its rollout file, and an Antigravity session from a print the task run tees to `~/.gurita/antigravity-prints/`, Antigravity keeping no transcript another program can read. A chain&apos;s lines can run on any of the three. Does **Show thinking** on a chain&apos;s running step cover all three harnesses, a chain keeping an Antigravity step&apos;s print as the task run does, or Claude Code steps alone?</question>
