@@ -58,5 +58,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Beyond the palette a carried colour is reused.** Once every palette colour is carried, each further live mission or idea gets a colour another one already carries, the reuse spread so that no colour is carried by many more than the others. Nothing goes uncoloured, and no second mark tells two carriers of one colour apart: the side-bar row, the editor tab, and the run terminals show that colour alone.
 
+- **The colour is a tint of the built-in codicon on every surface.** A side-bar row's `ThemeIcon` is given a `ThemeColor`, a mission's or idea's window tab gets that same tinted `ThemeIcon` through the existing cast, and a run's terminal takes a `ThemeIcon` as its `iconPath` with the colour as its `color` option. No icon image is made or kept. `engines.vscode` stays at 1.107.0, so a host below 1.108 keeps drawing the tab with no icon and therefore no colour.
+
 ## Out of Scope
 
