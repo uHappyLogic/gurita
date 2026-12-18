@@ -132,6 +132,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **An idea whose mark names no live mission stays listed.** An idea is hidden only while the mission its mark names stands among the live missions. Where the mark names a path with no live mission there, or names no path, the idea stays under **Ideas** as it is listed today, described `Handed over` with no promotion control, and its window opens as it does now, showing the handover notice with no **Open mission** control and no run button.
 
+- **The mission's idea control opens the idea's window.** It opens the idea's own window through the existing `openIdeaWindow` (the `gurita.openIdea` command a side-bar idea row runs today), which for a handed-over idea shows the notice naming the mission, **Open mission**, and the goal, open questions, and decisions with no run button, and carries **Open idea.md** for the raw document.
+
 ### Ended-run report
 
 - **The answered list goes after every run.** The `Answered: <Short Title> → <answer>` list is drawn after no mission run, a single **Answer** or **Answer with this alternative** click included: `drawAnswered` and its list leave `gurita-vscode/src/webview/page.ts`, and the status headline alone reports `Finished` or `Stopped` with `answered N questions`. The git read in `gurita-vscode/src/lastRun.ts` keeps counting the answer commits since the run's start and no longer works out each answer's short form from its commit body.
