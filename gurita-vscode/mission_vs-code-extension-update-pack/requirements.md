@@ -84,5 +84,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Retired variants stay in the store, unlisted.** `~/.gurita/variants.json` is left as it stands: the reader passes over the stored variants of a retired recipe name, so they form no recipe of their own and no Settings list or page lists or draws them. Hiding records and picked defaults under that name stay in the store too, matching no variant as they already do. If a recipe file comes to hold the name again, its records join that recipe once more. Nothing is deleted from the store or moved onto a recipe's current name.
 
+- **The two Ask buttons keep their labels.** The mission page keeps **Ask in mission context** (`MISSION_ACTIONS` in `gurita-vscode/src/webview/page.ts`) and the idea window keeps **Ask in idea context** (`IDEA_ACTIONS` in `gurita-vscode/src/webview/idea.ts`), running `discuss-in-mission-context` and `discuss-in-mission-idea-context` as today. The cleanup of mechanical recipe issues leaves button labels out of its reach.
+
 ## Out of Scope
 
