@@ -116,5 +116,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The empty Ideas row holds one reworded line.** One line serves both states, `ideas/` holding no idea or only handed-over ones, worded so that it is true of either, such as `No idea waits for promotion.` or `No idea is open.`, the exact wording left to delivery. It replaces `No idea stands in ideas/.` in the label, its test, and `gurita-vscode/USAGE.md`.
 
+- **An idea whose mark names no live mission stays listed.** An idea is hidden only while the mission its mark names stands among the live missions. Where the mark names a path with no live mission there, or names no path, the idea stays under **Ideas** as it is listed today, described `Handed over` with no promotion control, and its window opens as it does now, showing the handover notice with no **Open mission** control and no run button.
+
 ## Out of Scope
 
