@@ -16,9 +16,13 @@
 //
 // Beneath them stands the status area, drawn as a mission's page draws its own: while a run of the
 // idea goes its headline says Running with the action, the variant, the time since the action started,
-// ticking each second, and Show terminal, which posts the idea so the extension brings the run's
-// terminal forward; once none goes it says how the last run ended, Finished or Stopped, the latter
-// with the recipe line it stopped on and that line's skill; and with neither its space is kept empty.
+// ticking each second, Show terminal, which posts the idea so the extension brings the run's
+// terminal forward, and beside it Show thinking, enabled once the extension posts that the transcript
+// of the running step stands, whose click posts the idea so the extension opens the session running
+// then in its Show thinking window, and until then disabled, its hover text the cause the extension
+// posts; both leave with the run. Once none goes it says how the last run ended, Finished or Stopped,
+// the latter with the recipe line it stopped on and that line's skill; and with neither its space is
+// kept empty.
 //
 // While the idea was not handed over, an Actions list follows, the same at every moment: Review idea,
 // Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
@@ -99,7 +103,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     promotionNotice?: string;
     run?: { recipe: string; variant?: string; started: number };
     lastRun?: { outcome: 'finished' | 'stopped'; line?: number; total?: number; skill?: string };
+    runThinking?: RunThinking;
   }
+
+  /** What the Show thinking button does while a run of the idea goes: opens the running session, or stands disabled for `cause`. */
+  type RunThinking = { state: 'ready' } | { state: 'none'; cause: string };
 
   type IdeaMessage = { type: 'idea'; idea: Idea } | { type: 'ideasFailure'; cause: string } | { type: 'ideaNotFound'; path: string };
 
@@ -147,6 +155,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const ENDED_WORDS = { finished: 'Finished', stopped: 'Stopped' };
   const SHOW_TERMINAL = 'Show terminal';
   const SHOW_TERMINAL_HOVER = "Bring this run's terminal forward";
+  const SHOW_THINKING = 'Show thinking';
+  /** The hover text of Show thinking while it opens a session, and while it is drawn disabled with no cause posted. */
+  const SHOW_THINKING_HOVER = "Open the session now running in a window of its own: the model's thinking, its messages, and its tool calls, following the session live";
+  const NO_THINKING_HOVER = 'No session of this run has been reported.';
   const PANES: [Pane, string][] = [
     ['questions', 'Open questions'],
     ['decisions', 'Decisions to be made during delivery'],
@@ -298,7 +310,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** The status area: the run going, else how the last one ended, else its empty space. */
   function drawStatus(idea: Idea): HTMLElement {
-    const { run, lastRun: last } = idea;
+    const { run, lastRun: last, runThinking } = idea;
     const area = element('section', undefined, 'status-area');
     area.setAttribute('aria-label', 'Run status');
     const headline = element('div', undefined, run !== undefined ? 'status-headline' : last !== undefined ? `status-headline ended ${last.outcome}` : 'status-headline idle');
@@ -313,7 +325,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
       clock.node.setAttribute('aria-label', 'Time since the action started');
       const show = button(SHOW_TERMINAL, 'control show-terminal', 'show-terminal', () => vscode.postMessage({ type: 'showTerminal', idea: idea.path }));
       show.title = SHOW_TERMINAL_HOVER;
-      headline.append(clock.node, show);
+      const thinking = button(SHOW_THINKING, 'control show-thinking', 'show-thinking', () => vscode.postMessage({ type: 'showThinking', idea: idea.path }));
+      thinking.disabled = runThinking?.state !== 'ready';
+      thinking.title = runThinking?.state === 'ready' ? SHOW_THINKING_HOVER : runThinking?.cause ?? NO_THINKING_HOVER;
+      headline.append(clock.node, show, thinking);
     } else if (last !== undefined) {
       headline.append(element('span', ENDED_WORDS[last.outcome], 'status-state'));
       if (last.outcome === 'stopped' && last.line !== undefined && last.total !== undefined) {

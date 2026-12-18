@@ -843,8 +843,11 @@ longer found stays open on the notice saying so.
 - **Open idea.md** opens the idea's document in an ordinary editor tab. The window shows none of the
   document's free-prose sections, so that tab is where you read them, and where you edit the document.
 - **The status area** names the run of the idea while one goes, `Running` with the action, its variant,
-  and the time since it started, with **Show terminal**, which brings the run's terminal forward. Once
-  the run ends it says how: `Finished`, or `Stopped` with the recipe line it stopped on and that line's
+  and the time since it started, with **Show terminal**, which brings the run's terminal forward, and
+  beside it **Show thinking**, which opens the session of the step running in a window of its own and is
+  disabled, its hover text saying why, while that step has none to open (see Showing the running step's
+  thinking below). Both stand there for every run of the idea, whichever button started it, and leave
+  the moment it ends. Once the run ends the status area says how: `Finished`, or `Stopped` with the recipe line it stopped on and that line's
   skill.
 - **Actions** lists three actions on the whole idea, the same at every moment:
   - **Review idea** runs one headless review pass, the `review-mission-idea` recipe.
@@ -1402,14 +1405,15 @@ and did in it, while it runs or after it ended.
 
 ### Showing the running step's thinking
 
-While a run of a mission goes, the status area on its page carries a **Show thinking** button beside
-**Show terminal**, so you can read what the model thinks and does in the step running now, such as
-deriving the tasks or recommending answers, without looking for its session yourself. It stands
-there for the length of every run, a chain, an **Auto-assign** run, and the task run alike, and
-leaves with **Show terminal** the moment the run ends, so the headline of an ended run carries no
-button.
+While a run of a mission or of an idea goes, the status area on its page carries a **Show thinking**
+button beside **Show terminal**, so you can read what the model thinks and does in the step running
+now, such as deriving the tasks or recommending answers, without looking for its session yourself. It
+stands there for the length of every run, a mission's chain, its **Auto-assign** run, and its task run
+alike, and every run of an idea, whichever of its window's six buttons started it, a promotion started
+from the idea's row included. It leaves with **Show terminal** the moment the run ends, so the headline
+of an ended run carries no button.
 
-- **When it is enabled.** For a chain and an **Auto-assign** run, once the step running is a Claude
+- **When it is enabled.** For a chain, an idea's run, and an **Auto-assign** run, once the step running is a Claude
   Code step whose session the runner has reported (see Each step's session below) and whose
   transcript stands under `~/.claude/projects/`, which happens shortly after the step starts. During
   the task run, once the running task has a transcript here, on Claude Code, Codex, or Antigravity,
@@ -1425,7 +1429,10 @@ button.
   | is a headless line on Codex or Antigravity | `The running step runs on Codex; only a Claude Code step's thinking can be shown here.`, or the same with `Antigravity` |
   | is an interactive line of a chain, on any harness | `The running step's session is open in the run's terminal.` |
 
-  During the task run the first two speak of the running task in place of the step.
+  During the task run the first two speak of the running task in place of the step. On an idea,
+  **Discuss**, **Ask in idea context**, and **Give input** on a decision run one interactive line as
+  shipped, so the button stands disabled through them with the last text, the session being the one in
+  the run's terminal.
 - **What a click opens.** The session of the step running at the moment of the click. During the task
   run that is the running task's window, the one its row's button opens (see Showing a task's
   thinking above). For any other step it is a window of the same kind, its tab titled `Thinking:`

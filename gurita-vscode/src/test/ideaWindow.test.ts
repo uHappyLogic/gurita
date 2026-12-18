@@ -228,6 +228,7 @@ const missionTree = require('../missionTree') as typeof import('../missionTree')
 const { IDEAS_WATCHED_PATTERN } = require('../refresh') as typeof import('../refresh');
 const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
+const thinkingWindow = require('../thinkingWindow') as typeof import('../thinkingWindow');
 Module._load = load;
 
 process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-idea-home-'));
@@ -697,6 +698,93 @@ test('the window is posted its run as it starts and how it ended, a second click
   assert.deepStrictEqual(drawnTab(), tab, 'and once it stopped');
 });
 
+const SAMPLE_TRANSCRIPT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
+
+/** Reports `id` as the session of the one step of the idea run of `terminal`, as the runner writes its session file. */
+function reportStep(terminal: StubTerminal, id: string): void {
+  const file = terminal.args[terminal.args.indexOf('--session-file') + 1];
+  const entry = { line: 1, total: 1, skill: 'review-mission-idea', harness: 'claude', session_id: id, started: 1795791005 };
+  fs.writeFileSync(`${file}.writing`, JSON.stringify({ line: 1, sessions: [entry] }));
+  fs.renameSync(`${file}.writing`, file);
+}
+
+test("Show thinking is posted disabled with its cause until the running step's transcript stands, and then a click opens the session running in a window of its own, until the run ends", async () => {
+  const transcripts = path.join(process.env.HOME as string, '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+  fs.mkdirSync(transcripts, { recursive: true });
+  const transcribe = (id: string): void => fs.copyFileSync(SAMPLE_TRANSCRIPT, path.join(transcripts, `${id}.jsonl`));
+  const opened = () => panels.filter((each) => each.viewType === thinkingWindow.THINKING_VIEW_TYPE);
+  const none = (cause: string) => ({ state: 'none', cause });
+  const panel = ofIdea('A guide');
+  panel.receive({ type: 'ready' });
+  const show = (idea: unknown = GUIDE): void => panel.receive({ type: 'showThinking', idea });
+  assert.strictEqual(postedIdea(panel).runThinking, undefined, 'nothing is posted for it while no run goes');
+  show();
+  assert.deepStrictEqual(opened(), []);
+
+  const terminal = await clicked(panel, { button: 'reviewIdea' });
+  assert.deepStrictEqual(postedIdea(panel).runThinking, none(thinkingWindow.sessionNotReported('step')), 'posted as the run starts');
+  reportStep(terminal, 'idea-step');
+  await until(() => JSON.stringify(postedIdea(panel).runThinking) === JSON.stringify(none(thinkingWindow.transcriptNotWritten('step'))), 'the session is reported, its transcript not written');
+  show();
+  assert.deepStrictEqual(opened(), [], 'a click reaching the extension opens nothing then');
+  transcribe('idea-step');
+  await until(() => postedIdea(panel).runThinking?.state === 'ready', 'the transcript stands');
+  assert.deepStrictEqual(postedIdea(panel).runThinking, { state: 'ready' });
+  const answers = panel.posted.length;
+  await new Promise((resolve) => setTimeout(resolve, pane.THINKING_POLL_MS * 1.5));
+  assert.strictEqual(panel.posted.length, answers, 'a look that finds nothing new posts nothing');
+
+  show(PLAIN);
+  assert.deepStrictEqual(opened(), [], "a click naming another idea's path opens nothing");
+  show();
+  assert.deepStrictEqual(opened().map((each) => each.title), ['Thinking: review-mission-idea']);
+  opened()[0].receive({ type: 'ready' });
+  const { session } = last(opened()[0]) as unknown as import('../thinkingWindow').ThinkingMessage;
+  assert.deepStrictEqual(['idea' in session && session.idea, session.sessionId], [GUIDE, 'idea-step'], "the session is kept under the idea's path");
+  show();
+  assert.deepStrictEqual([opened().length, opened()[0].reveals], [1, 1], 'a second click reveals it');
+
+  // The step is run once more, in a session of its own.
+  transcribe('idea-retry');
+  reportStep(terminal, 'idea-retry');
+  await until(() => runs.runningStepSession({ idea: GUIDE })?.sessionId === 'idea-retry', "the retry's session is reported");
+  show();
+  assert.strictEqual(opened().length, 2, 'the click opens the session running as it arrives');
+
+  await end(terminal, GUIDE, 'finished');
+  await until(() => postedIdea(panel).run === undefined, 'the end is posted');
+  assert.strictEqual(postedIdea(panel).runThinking, undefined, 'the button leaves with the run');
+  show();
+  assert.deepStrictEqual(opened().map((each) => each.reveals), [1, 0], 'and a click then opens and reveals nothing');
+  for (const each of opened()) {
+    each.dispose();
+    panels.splice(panels.indexOf(each), 1);
+  }
+});
+
+test("every button's run is posted what Show thinking does, an interactive one saying its session is open in the terminal", async () => {
+  const panel = ofIdea('A guide');
+  const headless = thinkingWindow.sessionNotReported('step');
+  const cases: [Record<string, unknown>, string][] = [
+    [{ button: 'reviewIdea' }, headless],
+    [{ button: 'inputIdeaQuestion', on: 'How long it is' }, headless],
+    [{ button: 'promoteIdea' }, headless],
+    [{ button: 'discussIdeaQuestion', on: 'Who it is for' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
+    [{ button: 'inputIdeaDecision', on: 'File format' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
+    [{ button: 'askIdea' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
+  ];
+  for (const [message, cause] of cases) {
+    if (['inputIdeaQuestion', 'inputIdeaDecision', 'askIdea'].includes(String(message.button))) {
+      typed.push('Something.');
+    }
+    const terminal = await clicked(panel, message);
+    assert.deepStrictEqual(postedIdea(panel).runThinking, { state: 'none', cause }, String(message.button));
+    await end(terminal, GUIDE, 'finished');
+    await until(() => postedIdea(panel).run === undefined, 'the end is posted');
+    assert.strictEqual(postedIdea(panel).runThinking, undefined);
+  }
+});
+
 test("a recipe of the user's own file only adds a variant, and one picked is remembered for every idea's window", async () => {
   const own = path.join(process.env.HOME as string, '.gurita', 'recipes.md');
   fs.mkdirSync(path.dirname(own), { recursive: true });
@@ -770,6 +858,9 @@ function makeIdea(name: string): string {
 const openedFrom = (from: number, viewType: string) => panels.slice(from).filter((each) => each.viewType === viewType).map((each) => each.title);
 
 test("a New idea run's idea opens its window once, without the focus, on the first re-read listing it, and an idea made any other way gets its row alone", async () => {
+  // The re-reads the runs ended before asked for settle first: one still under way as the run starts
+  // would stand in for the ideas' own re-read.
+  await refresh();
   // The ideas' own re-read, the one their watcher asks for, opens it.
   let terminal = await newIdea();
   let from = panels.length;

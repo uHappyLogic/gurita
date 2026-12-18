@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Show Thinking To The Idea Banner
-
-Draw the same **Show thinking** button beside **Show terminal** on the idea window's running banner for every run of the idea (**Review idea**, **Give input** and **Discuss** on an open question, **Give input** on a decision, **Ask in idea context**, and **Promote to mission**), with the mission banner's disabled and enabled states and hover texts and the running step's session kept under the idea's path: `drawStatus` in `gurita-vscode/src/webview/idea.ts` gains the button and `gurita-vscode/src/ideaWindow.ts` the message that opens a thinking window on it. It is verified by the idea page's and the idea window's tests of the disabled and enabled states, the window a click opens, and the button leaving with the run, with `gurita-vscode/USAGE.md` describing it.
-
----
-
 ## Colour And Mark The Thinking Window Tabs
 
 Give every thinking window's tab the colour of the mission or idea its session belongs to, and replace its `lightbulb` codicon with `eye`, a built-in codicon that neither a mission's nor an idea's window carries, drawn in that colour. It is verified by the thinking window's tests reading the tab's icon and colour for a task's session, a mission step's, and an idea step's, and by `gurita-vscode/USAGE.md` stating it.

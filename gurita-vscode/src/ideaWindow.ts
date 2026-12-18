@@ -17,9 +17,9 @@
 // failed on its own with the message naming the file and the departure, and, once it was handed over,
 // the mission its handover mark names with whether that mission is live, or, while it was not, what
 // each of its buttons runs and the line standing beside the promotion while questions stand open; and
-// the run of the idea that goes or, with none going, how its last one ended; the cause the ideas, or the
-// live missions read before them, could not be read; or the notice that no idea stands at the
-// window's path, the window staying open and drawn again by the next read that lists it. While the
+// the run of the idea that goes, with what its Show thinking button does, or, with none going, how its
+// last one ended; the cause the ideas, or the live missions read before them, could not be read; or the
+// notice that no idea stands at the window's path, the window staying open and drawn again by the next read that lists it. While the
 // first read is under way nothing is answered, the page saying it is being read. The free-prose
 // sections of the document are never posted.
 //
@@ -34,7 +34,14 @@
 // Every click the page posts back is taken only for the window's own idea and only as the latest
 // answer drew it: the one opening the idea's `idea.md` in a native editor, the one opening a
 // handed-over idea's mission's window, taken while that mission is live, the one bringing the terminal
-// of the run going forward, a pick in a button's dropdown, and a button's.
+// of the run going forward, the one opening the session of the step that run is running in its Show
+// thinking window, a pick in a button's dropdown, and a button's.
+//
+// The Show thinking button of the status area stands for the length of every run of the idea, opening
+// the running step's session once its transcript stands or disabled for the cause posted, as
+// `runningStepThinking` in `thinkingWindow.ts` tells it for the idea's path. While a run goes it is
+// looked at afresh every `THINKING_POLL_MS`, a shown window whose button does something else now being
+// answered again (`watchThinking`), and a click opens the session running as it arrives.
 //
 // The buttons are six, each running a shipped recipe by its fixed name (`ideaButtons` in `pane.ts`), so
 // a recipe of the project's or the user's own file only adds variants to them: the review pass, the
@@ -62,6 +69,7 @@ import {
   FixedButtonEntry,
   IdeaAction,
   PostedButtonRun,
+  THINKING_POLL_MS,
   askValues,
   ideaButtons,
   onIdeaMade,
@@ -78,8 +86,9 @@ import {
   startOpeningRun,
   webviewOptions,
 } from './pane';
-import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, startAction } from './runs';
+import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
+import { PostedRunThinking, RunThinking, openThinkingWindow, postedRunThinking, runningStepThinking, sameRunThinking } from './thinkingWindow';
 import { IDEA_IDLE_ICON, tintTab } from './tints';
 import { IDEA_BUTTONS } from './typedValues';
 
@@ -94,7 +103,7 @@ export const OPEN_IDEA_COMMAND = 'gurita.openIdea';
 
 /** What an idea's window's page posts. */
 type IdeaPageMessage = {
-  type?: 'ready' | 'openDocument' | 'openMission' | 'showTerminal' | 'runButton' | 'selectVariant';
+  type?: 'ready' | 'openDocument' | 'openMission' | 'showTerminal' | 'showThinking' | 'runButton' | 'selectVariant';
   idea?: unknown;
   /** The button clicked, or whose dropdown was picked in, and the variant it stood on or the one picked. */
   button?: unknown;
@@ -129,17 +138,20 @@ export interface PostedIdea {
   /** The run of the idea that goes, or, with none going, how its last one ended. */
   run?: RunNote;
   lastRun?: RunEnd;
+  /** What the status area's Show thinking button does while a run of the idea goes; left out while none does. */
+  runThinking?: PostedRunThinking;
 }
 
 /** What the extension posts to an idea's window's page. */
 export type IdeaMessage = { type: 'idea'; idea: PostedIdea } | { type: 'ideasFailure'; cause: string } | { type: 'ideaNotFound'; path: string };
 
-/** One open idea's window: its idea's path, its panel, and the idea its latest answer posted, undefined while it posted none, with what it posted for the buttons. */
+/** One open idea's window: its idea's path, its panel, and the idea its latest answer posted, undefined while it posted none, with what it posted for the buttons and for Show thinking. */
 interface IdeaWindow {
   idea: string;
   panel: vscode.WebviewPanel;
   posted?: PostedIdea;
   posts?: IdeaButtons['posts'];
+  runThinking?: RunThinking;
 }
 
 /** What the buttons of the ideas' windows run, as the page draws it and as their clicks are checked against. */
@@ -159,8 +171,18 @@ function readIdea(idea: string): Idea | undefined {
   return read.state === 'read' && read.ideas.state === 'read' ? read.ideas.ideas.find((each) => each.path === idea) : undefined;
 }
 
-/** What the window of the idea at `idea` is answered with from the session's live read as it stands, its buttons running what `buttons` holds, undefined while its first read is under way. */
-function ideaAnswer(idea: string, buttons: IdeaButtons): IdeaMessage | undefined {
+/** What the Show thinking button of the window of the idea at `idea` does now: undefined while no run of the idea goes, and else what `runningStepThinking` gives for it. */
+function ideaRunThinking(idea: string): RunThinking | undefined {
+  const root = sessionRoot();
+  return root === undefined || !runningIdeas().includes(idea) ? undefined : runningStepThinking(root, { idea });
+}
+
+/**
+ * What the window of the idea at `idea` is answered with from the session's live read as it stands, its
+ * buttons running what `buttons` holds and its Show thinking button doing `thinking`, undefined while
+ * its first read is under way.
+ */
+function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | undefined): IdeaMessage | undefined {
   const read = sessionRead();
   if (read.state === 'pending') {
     return undefined;
@@ -187,18 +209,75 @@ function ideaAnswer(idea: string, buttons: IdeaButtons): IdeaMessage | undefined
   if (posted.run === undefined) {
     posted.lastRun = ideaLastRun(idea);
   }
+  if (thinking !== undefined) {
+    posted.runThinking = postedRunThinking(thinking);
+  }
   return { type: 'idea', idea: posted };
 }
 
-/** Answers the window `win` from the session's live read, noting the idea and the buttons posted as what its latest answer drew. */
-function answerWindow(win: IdeaWindow, buttons: IdeaButtons): void {
-  const answer = ideaAnswer(win.idea, buttons);
+/** Answers the window `win` from the session's live read, noting the idea, the buttons, and what Show thinking does as what its latest answer drew. */
+function answerWindow(context: vscode.ExtensionContext, win: IdeaWindow, buttons: IdeaButtons): void {
+  const thinking = ideaRunThinking(win.idea);
+  const answer = ideaAnswer(win.idea, buttons, thinking);
   if (answer === undefined) {
     return;
   }
   win.posted = answer.type === 'idea' ? answer.idea : undefined;
   win.posts = win.posted?.buttons === undefined ? undefined : buttons.posts;
+  win.runThinking = win.posted === undefined ? undefined : thinking;
   void win.panel.webview.postMessage(answer);
+  watchThinking(context);
+}
+
+/** The timer of the look at the Show thinking buttons, standing while an idea with an open window has a run going. */
+let thinkingTimer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * Starts, while a run of an idea with an open window goes and none is going, the look at the Show
+ * thinking buttons: every `THINKING_POLL_MS`, each shown window of such an idea whose button now opens
+ * another session, opens none, or stands disabled for another cause than its latest answer posted is
+ * answered again. The look stops once no such run goes; the run's end answers every window afresh.
+ */
+function watchThinking(context: vscode.ExtensionContext): void {
+  const running = (): IdeaWindow[] => {
+    const ideas = runningIdeas();
+    return [...windows.values()].filter((win) => ideas.includes(win.idea));
+  };
+  if (thinkingTimer !== undefined || running().length === 0) {
+    return;
+  }
+  thinkingTimer = setInterval(() => {
+    const going = running();
+    if (going.length === 0) {
+      clearInterval(thinkingTimer);
+      thinkingTimer = undefined;
+      return;
+    }
+    const changed = going.filter((win) => win.panel.visible && win.posted !== undefined && !sameRunThinking(ideaRunThinking(win.idea), win.runThinking));
+    if (changed.length > 0) {
+      const buttons = ideaButtons(context);
+      changed.forEach((win) => answerWindow(context, win, buttons));
+    }
+  }, THINKING_POLL_MS);
+  thinkingTimer.unref?.();
+}
+
+/**
+ * A click on the Show thinking button of the window `win`: opens the Show thinking window of the
+ * session running now, not the one the button was drawn for, or reveals it, so a click after the run
+ * moved on to its next step or a retry opens the new one. With none to open now the window is answered
+ * afresh, its button following.
+ */
+function openRunThinking(context: vscode.ExtensionContext, win: IdeaWindow): void {
+  if (win.posted === undefined) {
+    return;
+  }
+  const now = ideaRunThinking(win.idea);
+  if (now?.state === 'ready') {
+    openThinkingWindow(context, now.source);
+  } else {
+    answerWindow(context, win, ideaButtons(context));
+  }
 }
 
 /**
@@ -217,7 +296,7 @@ export function redrawIdeaWindows(context: vscode.ExtensionContext): void {
     tintTab(each.panel, IDEA_WINDOW_ICON, ideaColour(colours, each.idea));
     if (each.panel.visible) {
       buttons ??= ideaButtons(context);
-      answerWindow(each, buttons);
+      answerWindow(context, each, buttons);
     }
   }
 }
@@ -376,7 +455,7 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
         return;
       }
       if (message?.type === 'ready') {
-        answerWindow(win, ideaButtons(context));
+        answerWindow(context, win, ideaButtons(context));
       } else if (message?.idea !== idea) {
         return;
       } else if (message.type === 'openDocument') {
@@ -385,6 +464,8 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
         openHandedOver(context, win);
       } else if (message.type === 'showTerminal') {
         bringRunTerminal({ idea });
+      } else if (message.type === 'showThinking') {
+        openRunThinking(context, win);
       } else if (message.type === 'runButton') {
         void runButton(context, win, message.button, message.variant, message.on);
       } else if (message.type === 'selectVariant') {

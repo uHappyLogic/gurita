@@ -336,7 +336,7 @@ test("the page draws the idea's run running, its clock ticking, and then how it 
   assert.ok(part(page, 'status-headline').has('idle'));
   assert.strictEqual(page.intervals(), 0);
   page.send(answer({ run: { recipe: 'review-mission-idea', variant: 'default', started: 988 } }));
-  assert.strictEqual(text(part(page, 'status-headline')), 'Runningreview-mission-ideadefault12sShow terminal');
+  assert.strictEqual(text(part(page, 'status-headline')), 'Runningreview-mission-ideadefault12sShow terminalShow thinking');
   now += 60_000;
   page.tick();
   assert.strictEqual(text(part(page, 'status-clock')), '1m 12s');
@@ -349,6 +349,39 @@ test("the page draws the idea's run running, its clock ticking, and then how it 
   assert.strictEqual(page.intervals(), 0, 'the clock stops');
   page.send(answer({ lastRun: { outcome: 'finished' } }));
   assert.strictEqual(text(part(page, 'status-headline')), 'Finished');
+});
+
+test("Show thinking stands beside Show terminal while a run of the idea goes, disabled with the posted cause until the extension posts a session to open, posts the idea when clicked, and leaves with the run", () => {
+  const page = load();
+  const run = { recipe: 'review-mission-idea', variant: 'default', started: 988 };
+  const thinking = () => parts(page, 'show-thinking')[0];
+  const controls = () => part(page, 'status-headline').all().filter((each) => each.tagName === 'button').map(text);
+  assert.deepStrictEqual(controls(), [], 'an idle headline draws neither');
+
+  for (const cause of ['No session yet.', "The session is open in the run's terminal."]) {
+    page.send(answer({ run, runThinking: { state: 'none', cause } }));
+    assert.deepStrictEqual(controls(), ['Show terminal', 'Show thinking']);
+    assert.deepStrictEqual([thinking().disabled, thinking().title], [true, cause]);
+  }
+  page.send(answer({ run, runThinking: { state: 'ready' } }));
+  assert.match(thinking().title, /session now running/);
+  press(page, 'Show thinking');
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'showThinking', idea: IDEA }]);
+
+  page.send(answer({ run }));
+  assert.strictEqual(thinking().disabled, true, 'an answer posting no state draws it disabled');
+  assert.notStrictEqual(thinking().title, '');
+
+  for (const outcome of ['finished', 'stopped']) {
+    page.send(answer({ run, runThinking: { state: 'ready' } }));
+    assert.strictEqual(thinking().disabled, false);
+    page.send(answer({ lastRun: { outcome } }));
+    assert.deepStrictEqual(controls(), [], `a run ${outcome} leaves no control on the headline`);
+  }
+
+  // A promotion marks the idea as handed over before its run ends.
+  page.send(answer({ handover: { mission: 'docs/mission_guide/', live: true }, run, runThinking: { state: 'ready' } }));
+  assert.deepStrictEqual(controls(), ['Show terminal', 'Show thinking']);
 });
 
 test("a handed-over idea's page holds no control that starts a run", () => {
