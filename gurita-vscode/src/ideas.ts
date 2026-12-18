@@ -148,6 +148,15 @@ export function ideaState(ideaPath: string, document: IdeaDocument, reviewed: Re
 }
 
 /**
+ * The idea the mission at `mission` was promoted from, out of the read `read`: the one whose handover
+ * mark names the mission's path exactly, the first where several do, as the colours pair them, and
+ * none where no mark does or the ideas could not be read. What the mission's own files say is not read.
+ */
+export function missionIdea(read: IdeasRead, mission: string): Idea | undefined {
+  return read.state === 'read' ? read.ideas.find((idea) => idea.document.handover?.mission === mission) : undefined;
+}
+
+/**
  * The ideas of the project at `root`, each with its document's parts, its title, and its state, or
  * the cause `ideas/` could not be read. Git is read first, so the documents are those standing when
  * the read ends.

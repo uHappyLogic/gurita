@@ -252,8 +252,10 @@
 // `requirements.md`, or changing a `TASKS_TODO.md`, also re-runs `missions.py live`. The project's
 // ideas (`ideas.ts`), each with its document's parts, its title, and its state, are held in the same
 // read: every full re-read reads them, and an idea made, changed, or removed re-reads them alone.
+// The idea whose handover mark names a live mission is what that mission's page draws its Open idea
+// control for (`missionIdea`), a click on it having the idea's window opened (`onIdeaAsked`).
 // A re-read posts to a window only while it is shown, a burst's only to the windows of the missions
-// it touched; a hidden window's page is drawn from the current read by the ready message it posts
+// it touched and of those whose idea it found or lost; a hidden window's page is drawn from the current read by the ready message it posts
 // when shown, so no stale flag is kept. A further watcher covers the repository's git state, the
 // files that move `HEAD` in the git directory `git rev-parse --absolute-git-dir` gives and, for a
 // linked worktree, the branch refs in its `--git-common-dir`, lock files, the index, objects, and
@@ -324,7 +326,7 @@ import {
   gitWatches,
   ideaEventEffect,
 } from './refresh';
-import { IdeasRead, readIdeas } from './ideas';
+import { IdeasRead, missionIdea, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
 import { bridgeState, onBridgeState } from './discordBridge';
@@ -437,6 +439,7 @@ type PageMessage =
   | { type: 'taskButton'; mission: string; variant: string }
   | { type: 'askButton'; mission: string; variant: string }
   | { type: 'openCommit'; mission: string; hash: string }
+  | { type: 'openIdea'; mission: string }
   | { type: 'selectButtonVariant'; button: FixedButton; mission: string; variant: string }
   | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
   | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
@@ -569,7 +572,8 @@ interface AlternativeButtonEntry {
  * its completed tasks, its remaining tasks' assignments, left out while its task list does not
  * read, its Auto-assign button's state and its last run's outcome, its recipe list, its
  * fixed-name buttons, the titles of the remaining and completed tasks whose rows draw a Show
- * thinking button, and the remaining task in flight of its task run, left out while none is.
+ * thinking button, the remaining task in flight of its task run, left out while none is, and the
+ * path of the idea it was promoted from, left out where none is found (`missionIdea`).
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
   MissionWorkflow & {
@@ -584,6 +588,7 @@ type PageMission = { path: string; state: string; title: string } & MissionDocum
     alternativeButtons: AlternativeButtonEntry[];
     thinking: string[];
     inFlight?: TaskInFlight;
+    idea?: string;
   };
 
 /** A message the extension posts to a mission window's page. */
@@ -653,8 +658,9 @@ type WindowMessage =
  * control, those of the tasks among them carrying a pick, whose rows drew its remove control,
  * whether its Auto-assign button was drawn enabled, the guideline standing, the session each
  * task whose row drew a Show thinking button opens, by the task's title, the task in flight it
- * posted, none when it posted none, and what its status area's Show thinking button was last posted
- * to do, by this answer or with the running missions since, none while no run goes.
+ * posted, none when it posted none, what its status area's Show thinking button was last posted
+ * to do, by this answer or with the running missions since, none while no run goes, and the path of
+ * the idea its title row's Open idea control opens, none when it drew none.
  */
 interface Posted {
   root: string;
@@ -670,6 +676,7 @@ interface Posted {
   thinking: Map<string, ThinkingSource>;
   inFlight?: TaskInFlight;
   runThinking?: RunThinking;
+  idea?: string;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -744,6 +751,9 @@ let ideaReads = 0;
 
 /** What is called with the path of each idea a New idea run made, as the first re-read lists it. */
 const ideaMadeListeners: ((idea: string) => void)[] = [];
+
+/** What is called with the path of the idea a mission page's Open idea control was clicked for. */
+const ideaAskedListeners: ((idea: string) => void)[] = [];
 
 /**
  * One run whose subject's window opens by itself, a promotion of an idea or a New idea run, whose
@@ -880,6 +890,19 @@ export function onIdeaMade(listener: (idea: string) => void): vscode.Disposable 
       const index = ideaMadeListeners.indexOf(listener);
       if (index >= 0) {
         ideaMadeListeners.splice(index, 1);
+      }
+    },
+  };
+}
+
+/** Calls `listener` with the path of a mission's idea at each click on its page's Open idea control, until the returned disposable is disposed. */
+export function onIdeaAsked(listener: (idea: string) => void): vscode.Disposable {
+  ideaAskedListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = ideaAskedListeners.indexOf(listener);
+      if (index >= 0) {
+        ideaAskedListeners.splice(index, 1);
       }
     },
   };
@@ -1203,6 +1226,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         void runMissionAction(context, win, 'askMission', message.mission, message.variant);
       } else if (message?.type === 'openCommit') {
         openPostedCommit(win, message.mission, message.hash);
+      } else if (message?.type === 'openIdea') {
+        openPostedIdea(win, message.mission);
       } else if (message?.type === 'selectButtonVariant') {
         void selectButtonVariant(context, win, message.button, message.mission, message.variant);
       } else if (message?.type === 'selectAlternativeVariant') {
@@ -1369,7 +1394,8 @@ function readCompletions(root: string, mission: LiveMission): Promise<TaskComple
  * default pane afresh, reads what would stop a run of it, its completed tasks, and its task commits afresh, keeps it in the session's live
  * read, and posts the fresh parse to the window of each mission it touched while that window is shown.
  * The project's ideas are re-read beside them when the burst touched one, and alone when it touched
- * no mission, the window of an idea a New idea run made then opening.
+ * no mission, the window of an idea a New idea run made then opening, and each shown window whose
+ * mission's idea is found now and was not before, or the other way round, is posted its page too.
  */
 async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch): Promise<void> {
   if (queue === undefined) {
@@ -1417,7 +1443,8 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
   readKept();
   tellIdeasMade(made);
   const paths = new Set(touched.map((mission) => mission.path));
-  await Promise.all(shownWindows().filter((each) => paths.has(each.mission)).map((each) => post(each.panel, publish(context, shown, each))));
+  const moved = (each: MissionWindow): boolean => each.posted !== undefined && each.posted.idea !== missionIdea(shown.ideas, each.mission)?.path;
+  await Promise.all(shownWindows().filter((each) => paths.has(each.mission) || moved(each)).map((each) => post(each.panel, publish(context, shown, each))));
 }
 
 /** The open mission windows that are shown; a hidden window's page holds nothing to post to. */
@@ -1997,6 +2024,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   const thinking = thinkingSources(storedTaskSessions(context.workspaceState), shown.root, mission.path, documents.tasks, completed);
   const inFlight = remainingInFlight(missionTaskInFlight(mission.path), documents.tasks);
   const runThinking = missionRunThinking(context, shown, mission.path);
+  const idea = missionIdea(shown.ideas, mission.path)?.path;
   const page: PageMission = {
     ...mission,
     ...documents,
@@ -2011,6 +2039,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     alternativeButtons: perAlternative.entries,
     thinking: [...thinking.keys()],
     ...(inFlight === undefined ? {} : { inFlight }),
+    ...(idea === undefined ? {} : { idea }),
   };
   const questions = new Map<string, Set<string>>();
   if (page.questions.state === 'read') {
@@ -2032,6 +2061,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     thinking,
     ...(inFlight === undefined ? {} : { inFlight }),
     ...(runThinking === undefined ? {} : { runThinking }),
+    ...(idea === undefined ? {} : { idea }),
   };
   thinkingContext = context;
   watchThinking();
@@ -2084,6 +2114,21 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
     return;
   }
   void openCommit(posted.root, hash);
+}
+
+/**
+ * A click on the Open idea control of the page of the mission window `win`, for the mission at
+ * `mission`: has the window of the idea the latest answer drew it for opened or revealed, whether or
+ * not a run is going, since it starts nothing. A mission the window does not show, or a page posted
+ * with no idea, opens nothing.
+ */
+function openPostedIdea(win: MissionWindow, mission: unknown): void {
+  const idea = postedFor(win, mission)?.idea;
+  if (idea !== undefined) {
+    for (const listener of [...ideaAskedListeners]) {
+      listener(idea);
+    }
+  }
 }
 
 /**
@@ -3269,7 +3314,7 @@ function nonce(): string {
  * under Variants, a deleted one included, is a card of its own: its list indented under the
  * recipe's heading, a vertical line down the card's left edge, and a gap between one card and the
  * next. A mission page's introduction sets its title as a heading
- * with its goal control beside it on one line, the line stating the directory the mission holds
+ * with its goal control and its Open idea control beside it on one line, the line stating the directory the mission holds
  * beneath them, in the body's colour and bold for a started mission and muted and in italics for a
  * defined one, and the goal's paragraphs and lists beneath that; the Discord connection mark after
  * the goal control is a muted tag, a refused connection's in the warning colour, taking no width

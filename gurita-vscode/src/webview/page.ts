@@ -6,11 +6,13 @@
 // notice that the mission is no longer live, drawing no diagram, recipe, pane, or action button. A
 // later answer that carries the mission's page draws it again. A page opens on its introduction:
 // the mission's title, read from its `requirements.md` as the extension posts it, else the live
-// read's title, with one Show goal control beside it, and always beneath them one line stating the
+// read's title, with one Show goal control beside it, and after that, only while the extension posts
+// the idea the mission was promoted from, one Open idea control, which opens that idea's window and
+// stays enabled while a run goes, and always beneath them one line stating the
 // directory the mission holds, the parent of its path as the extension posts it: `Holds <dir>` for a
 // started mission, the hold in force, and `Will hold <dir> once started` for a defined one, muted
 // and in italics, a future hold, switching when the live read first reads the mission started. The
-// title row also holds, after the Show goal control, the project's Discord connection mark while the
+// title row also holds, after those controls, the project's Discord connection mark while the
 // extension posts a state of the project's bridge, and nothing while it posts none, as for a project
 // never connected: the muted tag `Connected to Discord` while the bridge holds its Gateway
 // connection, and in its place the words of a connection that is down, `Discord: reconnecting` while
@@ -219,7 +221,7 @@
 // completes tasks, and one while `requirements.md` or `open_questions.xml` holds an uncommitted
 // change, the `git status --porcelain` lines beneath it, which stops the answer sweep. The recipe dropdowns and the fixed-name buttons' dropdowns, the question view's
 // first, previous, and next buttons and dependency links, the
-// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, every Show thinking button, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
+// introduction's goal control and its Open idea control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, every Show thinking button, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
 // pane is shown. The page draws no Settings control and nothing from the harness check: the
 // settings live in the Settings window of their own, drawn by its own script (`settings.ts`), and a
 // disabled harness reaches the page only as the recipe lists and fixed-name buttons the extension
@@ -369,6 +371,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     thinking?: string[];
     /** The remaining task in flight of the mission's task run, whose row draws the live timer; none draws one when absent. */
     inFlight?: TaskInFlight;
+    /** The path of the idea it was promoted from, whose window the title row's Open idea control opens; no control is drawn when absent. */
+    idea?: string;
   }
 
   /** One task the last Auto-assign run left as it was, with the reason. */
@@ -520,6 +524,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The labels of the introduction's control while the goal is hidden and while it is shown. */
   const SHOW_GOAL = 'Show goal';
   const HIDE_GOAL = 'Hide goal';
+  /** The title row's control opening the window of the idea the mission was promoted from, and its hover text. */
+  const OPEN_IDEA = 'Open idea';
+  const OPEN_IDEA_HOVER = 'Open the window of the idea this mission was promoted from';
   /** The words of the title row's Discord connection mark in each state of the bridge, and its hover text. */
   const DISCORD_MARKS: Record<DiscordState, [string, string]> = {
     up: ['Connected to Discord', "This project's Discord bridge holds its connection: the bot is online"],
@@ -985,11 +992,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The mission's introduction: its title alone, the one in `requirements.md`, else the live read's,
-   * with the control beside it, always beneath them the line stating the directory the mission holds
+   * with the goal control beside it and, only where the mission's idea is posted, the control
+   * opening that idea's window after it, always beneath them the line stating the directory the mission holds
    * as the extension posts it, in a look of its own for a started and for a defined mission, and
-   * the control showing or hiding the goal beneath them, the goal drawn by the text
+   * the goal control showing or hiding the goal beneath them, the goal drawn by the text
    * renderer while shown, or the requirements file's notice in its place when that file did not
-   * read. The control is drawn whatever the goal's length and stays enabled while a chain runs.
+   * read. The goal control is drawn whatever the goal's length, and both stay enabled while a run goes.
    */
   function drawIntroduction(mission: Mission): HTMLElement {
     const section = element('section', undefined, 'introduction');
@@ -1002,6 +1010,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     toggle.setAttribute('aria-expanded', String(shown));
     toggle.dataset.focus = 'goal-toggle';
     head.append(element('h2', title, 'mission-title'), toggle);
+    if (mission.idea !== undefined) {
+      const open = button(OPEN_IDEA, 'control open-idea', () => vscode.postMessage({ type: 'openIdea', mission: mission.path }));
+      open.title = OPEN_IDEA_HOVER;
+      open.dataset.focus = 'open-idea';
+      head.append(open);
+    }
     const mark = drawDiscordMark();
     if (mark !== undefined) {
       head.append(mark);
@@ -1048,7 +1062,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * Draws the state last posted into the title row in place: the mark standing is replaced by the
-   * new one, or removed, or the new one appended after the goal control, and nothing else on the
+   * new one, or removed, or the new one appended last in the row, and nothing else on the
    * page is touched. A window showing no page draws nothing now, and its next page carries the state.
    */
   function redrawDiscordMark(): void {

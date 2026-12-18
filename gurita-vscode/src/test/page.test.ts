@@ -4030,6 +4030,38 @@ test("the introduction falls back to the live title, and draws a missing goal's 
   assert.deepStrictEqual(notice.all().filter((each) => each.tagName === 'p').map((each) => each.textContent), [`${ALPHA}requirements.md is missing.`]);
 });
 
+test("the title row draws Open idea after Show goal only on a mission whose idea is posted, its click posting the page's mission, enabled while a run goes", () => {
+  const posted = (idea?: string, running: string[] = []) => ({
+    ...(pageOf({ ...(mission(ALPHA, 'Alpha') as Record<string, unknown>), introduction: { state: 'read', title: 'Alpha mission', goal: GOAL }, ...(idea === undefined ? {} : { idea }) }, running) as Record<string, unknown>),
+    discord: 'up',
+  });
+  const head = (page: Page): string[] => ((introduction(page).children[0] as FakeElement).children as FakeElement[]).map(renderedText);
+  const drawn = (page: Page): FakeElement[] => page.root.all().filter((each) => each.tagName === 'button' && each.textContent === 'Open idea');
+  const page = loadPage();
+  page.send(posted());
+  assert.deepStrictEqual(head(page), ['Alpha mission', 'Show goal', 'Connected to Discord']);
+  assert.deepStrictEqual(drawn(page), [], 'a mission with no idea found draws no control');
+
+  page.send(posted('ideas/alpha/'));
+  assert.deepStrictEqual(head(page), ['Alpha mission', 'Show goal', 'Open idea', 'Connected to Discord']);
+  assert.strictEqual(drawn(page).length, 1, 'it stands in the title row alone, the Actions list gaining no row');
+  assert.match(drawn(page)[0].title, /idea this mission was promoted from/);
+  drawn(page)[0].click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'openIdea', mission: ALPHA });
+
+  page.send({ type: 'running', missions: [ALPHA] });
+  assert.strictEqual(named(page, 'New task').disabled, true, 'the run blocks the page');
+  assert.strictEqual(drawn(page)[0].disabled, false, 'the control stays enabled');
+  page.send(posted('ideas/alpha/', [ALPHA]));
+  assert.strictEqual(drawn(page)[0].disabled, false, 'also on a page posted while the run goes');
+  const before = page.posted.length;
+  drawn(page)[0].click();
+  assert.deepStrictEqual(page.posted.slice(before), [{ type: 'openIdea', mission: ALPHA }]);
+
+  page.send(posted());
+  assert.deepStrictEqual(drawn(page), [], 'it leaves once the idea is no longer found');
+});
+
 /** The title row's Discord connection mark, or undefined while none is drawn. */
 function discordMark(page: Page): FakeElement | undefined {
   const head = introduction(page).children[0] as FakeElement;

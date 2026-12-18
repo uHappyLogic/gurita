@@ -484,6 +484,27 @@ test("a handed-over idea's window names its mission, lists what is left standing
   await refresh();
 });
 
+test("the Open idea control of a mission's page reveals its idea's window, and opens it afresh once closed", async () => {
+  const [mission] = missionPanels();
+  mission.receive({ type: 'ready' });
+  assert.strictEqual((last(mission).mission as { idea?: string }).idea, HANDED);
+  const open = ofIdea('Handed');
+  const reveals = open.reveals;
+  mission.receive({ type: 'openIdea', mission: MISSION });
+  assert.deepStrictEqual([ofIdea('Handed'), open.reveals], [open, reveals + 1], 'the open window is revealed');
+
+  open.dispose();
+  panels.splice(panels.indexOf(open), 1);
+  assert.ok(!ideaWindow.openIdeaWindows().includes(HANDED));
+  mission.receive({ type: 'openIdea', mission: MISSION });
+  const afresh = ofIdea('Handed');
+  assert.notStrictEqual(afresh, open);
+  assert.ok(ideaWindow.openIdeaWindows().includes(HANDED));
+  afresh.receive({ type: 'ready' });
+  assert.deepStrictEqual(postedIdea(afresh).handover, { mission: MISSION, live: true });
+  assert.strictEqual(postedIdea(afresh).buttons, undefined, 'with no run button');
+});
+
 test('every re-read re-titles the open windows and answers those shown, a part that departs failing alone', async () => {
   const [guide, plain] = [ofIdea('A guide'), ofIdea(PLAIN)];
   plain.visible = false;

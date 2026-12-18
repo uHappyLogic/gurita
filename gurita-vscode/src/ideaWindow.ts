@@ -1,7 +1,8 @@
 // The ideas' windows: one webview panel in the editor area per idea, of a view type of its own,
 // opened by a click on the idea's row beneath the side-bar view's Ideas row (`missionTree.ts`)
-// through a hidden command, or by the button of an idea run's end notification
-// (`ideaRunEndNotice`), either of which reveals the idea's window when one is already open, never two
+// through a hidden command, by the Open idea control of the page of the mission the idea was handed
+// over as (`onIdeaAsked` in `pane.ts`), or by the button of an idea run's end notification
+// (`ideaRunEndNotice`), each of which reveals the idea's window when one is already open, never two
 // for one idea. The window of the idea a New idea run makes opens by itself, once, without taking the
 // keyboard focus, on the first re-read that lists it while that run's terminal is open (`onIdeaMade`
 // in `pane.ts`). Each window's editor tab is titled with the idea's title, its path where it has
@@ -72,6 +73,7 @@ import {
   THINKING_POLL_MS,
   askValues,
   ideaButtons,
+  onIdeaAsked,
   onIdeaMade,
   onSessionRead,
   onStartingSelection,
@@ -489,7 +491,8 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
 /**
  * Registers the redraw of every open idea's window after every re-read the session's live read keeps
  * and every change to what a button runs, the opening of the window of each idea a New idea run
- * makes, and the serializer that restores the ideas' windows (`restoreIdeaWindow`).
+ * makes, the opening or reveal of a mission's idea's window from its page's Open idea control, and
+ * the serializer that restores the ideas' windows (`restoreIdeaWindow`).
  */
 export function registerIdeaWindows(context: vscode.ExtensionContext): void {
   const redraw = (): void => redrawIdeaWindows(context);
@@ -497,6 +500,7 @@ export function registerIdeaWindows(context: vscode.ExtensionContext): void {
     onSessionRead(redraw),
     onStartingSelection(redraw),
     onIdeaMade((idea) => openIdeaWindow(context, idea, true)),
+    onIdeaAsked((idea) => openIdeaWindow(context, idea)),
     vscode.window.registerWebviewPanelSerializer(IDEA_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreIdeaWindow(context, panel, state),
     }),

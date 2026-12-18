@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { FakeServer, SERVER_ID } from './fakeServer';
 import { takeStepSessionFile } from './stepSessionFile';
 import { COLOURS_KEY, storedColours } from '../colours';
-import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
+import { GIT_WATCHED_PATTERN, IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
 import { AUTO_ASSIGN_SKIPPED, NO_RESULT_FILE, autoAssignArguments, autoAssignLine } from '../autoAssign';
@@ -3126,6 +3126,74 @@ test("what a mission's last run did is posted with every page and with the runni
     closeTerminal(second);
   } finally {
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    process.env.HOME = home;
+  }
+});
+
+/** Two missions of the idea test, the first of which an idea is handed over as. */
+const PROMOTED = 'pkg/mission_promoted/';
+const UNPROMOTED = 'mission_unpromoted/';
+
+test("a mission's page is posted the idea whose handover mark names its path, following the mark alone, and its Open idea click asks for that idea's window, a run going or not", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  const asked: string[] = [];
+  const listening = pane.onIdeaAsked((idea) => asked.push(idea));
+  try {
+    const root = project(PROMOTED, UNPROMOTED);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    const file = path.join(root, 'ideas', 'spark', 'idea.md');
+    const writeIdea = (questions: string): void => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\n${questions}\n`);
+    };
+    // A goal naming the idea makes no link.
+    fs.writeFileSync(path.join(root, UNPROMOTED, 'requirements.md'), '# A mission\n\n## Goal\n\nDeliver `ideas/spark/idea.md`.\n');
+    writeIdea('### Where It Lives\n\nWhere?');
+    assert.ok(!('idea' in (await pageAfter({ type: 'refresh' }, PROMOTED))), 'an idea not handed over is no mission\'s');
+    assert.ok(!('idea' in (await pageAfter({ type: 'refresh' }, UNPROMOTED))));
+    sendFrom(PROMOTED, { type: 'openIdea', mission: PROMOTED });
+    assert.deepStrictEqual(asked, [], 'a click on a page posted no idea opens nothing');
+
+    // The mark written, then taken out, is read with the ideas alone, and only its mission's page is posted.
+    const ideaChanged = (): void => {
+      const watcher = [...watchers].reverse().find((each) => each.pattern === IDEAS_WATCHED_PATTERN);
+      assert.ok(watcher !== undefined, 'the ideas are watched');
+      for (const listener of watcher.listeners.change) {
+        listener({ fsPath: file });
+      }
+    };
+    const other = openWindow(UNPROMOTED).posts.length;
+    let from = openWindow(PROMOTED).posts.length;
+    writeIdea(`Handed over as \`${PROMOTED}\`. Every further decision is made there.`);
+    ideaChanged();
+    assert.strictEqual(((await windowPosted(PROMOTED, 'page', from)).mission as { idea?: string }).idea, 'ideas/spark/');
+    assert.deepStrictEqual(openWindow(UNPROMOTED).posts.slice(other), [], "another mission's page is not posted");
+
+    sendFrom(PROMOTED, { type: 'openIdea', mission: UNPROMOTED });
+    assert.deepStrictEqual(asked, [], 'a click naming another mission opens nothing');
+    sendFrom(PROMOTED, { type: 'openIdea', mission: PROMOTED });
+    assert.deepStrictEqual(asked, ['ideas/spark/']);
+
+    send({ type: 'runRecipe', mission: PROMOTED, recipe: 'Review requirements', variant: 'Claude Code' });
+    const run = created[created.length - 1];
+    assert.ok(runs.runningMissions().includes(PROMOTED), 'a run of the mission goes');
+    sendFrom(PROMOTED, { type: 'openIdea', mission: PROMOTED });
+    assert.deepStrictEqual(asked, ['ideas/spark/', 'ideas/spark/'], 'the click opens it while a run goes');
+    closeTerminal(run);
+
+    await pageAfter({ type: 'refresh' }, PROMOTED);
+    from = openWindow(PROMOTED).posts.length;
+    writeIdea('### Where It Lives\n\nWhere?');
+    ideaChanged();
+    await windowPosted(PROMOTED, 'page', from, (message) => !('idea' in (message.mission as object)));
+  } finally {
+    listening.dispose();
     process.env.HOME = home;
   }
 });

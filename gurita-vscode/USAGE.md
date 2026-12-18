@@ -236,7 +236,8 @@ that is live, as the first point below says. The row stands whenever the live mi
 read, with no mission live too, and not while they cannot be read.
 
 - An idea promoted to a mission leaves the list while the mission its handover mark names is live,
-  that mission's own row standing for it. Its row stays, with its icon and its place in the view's
+  that mission's own row standing for it and **Open idea** on that mission's page opening the idea's
+  window. Its row stays, with its icon and its place in the view's
   badge, until the promotion's run has ended and, where the run stopped, its terminal is closed. An
   idea whose mark names a path with no live mission there, or names no path, stays listed.
 - An idea's row is labelled with the idea's title, or its path where its `idea.md` opens with none.
@@ -485,8 +486,14 @@ consecutive `- ` lines as a bulleted list, and text between two backticks as cod
 links, headings, and numbered lists show as plain text. The goal is hidden every time the page
 loads: it stays shown through every redraw while the page stays shown, but whether it is shown is
 not saved, so opening the window again, showing it again after it was hidden, or the failure
-state or the notice below standing in between, hides it afresh. On a project connected to Discord
-(see Discord under The Settings window), the title row also carries, after **Show goal**, the
+state or the notice below standing in between, hides it afresh. On a mission promoted from an idea
+the title row also carries, after **Show goal**, an **Open idea** button, which opens that idea's
+window, or brings it to the front when it is already open, whether or not a run goes (see The idea
+windows); it is how you reach an idea whose row left the **Ideas** list at its handover. The
+mission's idea is the one directly under `ideas/` whose handover mark names the mission's path
+exactly; what the mission's goal says is not read for it, and where no mark names the mission the
+button is not drawn. On a project connected to Discord
+(see Discord under The Settings window), the title row also carries, after those buttons, the
 connection's mark, the same on every open mission page: the muted tag `Connected to Discord` while
 the bridge holds its Gateway connection, the bot online. While the connection is down the tag says
 which of two states it is in instead: `Discord: reconnecting` while the network is gone or Discord
@@ -495,7 +502,7 @@ closed the connection and the bridge retries by itself, so it comes back without
 rejected the bot's token or its access, which needs you in the Settings window's Discord section;
 each tag's hover text says what it means. The mark changes the moment the connection's events show
 the change, not at the next re-read, and only the mark is redrawn: it takes no room of its own in
-the row, growing into what the title and the button leave and cut short with an ellipsis where that
+the row, growing into what the title and the buttons leave and cut short with an ellipsis where that
 is too little, so nothing else on the page moves. It is words alone, with no icon. A project never
 connected, one whose connection was closed by **Disconnect**, and one at rest until its rebuild,
 for which no connection is opened, draw no mark, and while the
@@ -662,7 +669,7 @@ status area names the run, as described below. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
 task run below). The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, **Open idea**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
@@ -832,7 +839,8 @@ A click on an idea's row under **Ideas** opens that idea's own window in the edi
 forward when it is already open, so an idea never has two windows while several ideas' windows can
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
 none, and the light bulb codicon in the idea's colour, whatever the state of its run, on the same
-editors a mission window's tab draws its icon on. The command behind the click (`gurita.openIdea`) is hidden from the
+editors a mission window's tab draws its icon on. **Open idea** on the page of the mission an idea was
+handed over as does the same as a click on the idea's row. The command behind the click (`gurita.openIdea`) is hidden from the
 Command Palette. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).
 
@@ -2300,7 +2308,7 @@ mission and opening no connection until the side-bar view is first shown or a Gu
 runs, and in a native Windows window it does nothing at all.
 
 Once the connection is opened, every open mission page shows its state in the title row, after
-**Show goal**: connected, reconnecting, or refused (see The mission windows).
+its buttons: connected, reconnecting, or refused (see The mission windows).
 
 **The four channels.** While the project is connected, its category holds four channels,
 whatever its missions and its ideas, and nothing else of the bridge's:

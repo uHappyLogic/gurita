@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open The Mission Idea From Its Page
-
-Draw a control in the mission page's title row, after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), only on a mission whose idea is found, the idea being the one `idea.md` standing directly under `ideas/` whose handover mark names the mission's path exactly, with the mission's goal text not read; it opens the idea's own window through the existing `openIdeaWindow` and, like the goal control, stays enabled while a run goes. The **Actions** list gains no row for it and the side-bar row's context menu stays as it is; it is verified by page and pane tests of the control drawn and left out, its click opening the idea's window, and its staying enabled during a run, with `gurita-vscode/USAGE.md` describing it.
-
----
-
 ## Drop The Answered List From The Ended Report
 
 Take `drawAnswered` and its `Answered: <Short Title> → <answer>` list out of `gurita-vscode/src/webview/page.ts`, so the list is drawn after no mission run, a single **Answer** or **Answer with this alternative** click included, and the status headline alone reports `Finished` or `Stopped` with `answered N questions`; the git read in `gurita-vscode/src/lastRun.ts` keeps counting the answer commits since the run's start and no longer works out each answer's short form from its commit body. It is verified by page tests showing the count and no list after an answer sweep and after a single answer, by the last-run tests of the count, and by `gurita-vscode/USAGE.md` following.

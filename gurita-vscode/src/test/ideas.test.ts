@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Idea, findIdeas, parseReviewed, readIdeas, readReviewed } from '../ideas';
+import { Idea, findIdeas, missionIdea, parseReviewed, readIdeas, readReviewed } from '../ideas';
 
 const GUIDE = 'ideas/getting-started-guide/';
 
@@ -71,6 +71,24 @@ test('a project with no ideas directory holds no idea', async () => {
   const root = project();
   assert.deepStrictEqual(findIdeas(root), []);
   assert.deepStrictEqual(await readIdeas(root), { state: 'read', ideas: [] });
+});
+
+test("a mission's idea is the one directly under ideas/ whose handover mark names the mission's path exactly", async () => {
+  const handed = (title: string, mission: string) => idea(title, `Handed over as \`${mission}\`. Every further decision is made there.\n`);
+  const root = project({
+    'ideas/alpha/idea.md': handed('# Alpha', 'lib/mission_guide/'),
+    'ideas/beta/idea.md': handed('# Beta', 'lib/mission_guide-two/'),
+    'ideas/gamma/idea.md': idea('# Gamma', TWO_QUESTIONS),
+    'ideas/group/nested/idea.md': handed('# Nested', 'lib/mission_nested/'),
+    'lib/mission_gamma/requirements.md': '# Gamma\n\n## Goal\n\nDeliver `ideas/gamma/idea.md`.\n',
+  });
+  const read = await readIdeas(root);
+  assert.strictEqual(missionIdea(read, 'lib/mission_guide/')?.path, 'ideas/alpha/');
+  assert.strictEqual(missionIdea(read, 'lib/mission_guide-two/')?.path, 'ideas/beta/');
+  for (const none of ['lib/mission_guide', 'mission_guide/', 'lib/mission_gamma/', 'lib/mission_nested/']) {
+    assert.strictEqual(missionIdea(read, none), undefined, `${none} has none, a goal's text naming an idea counting for nothing`);
+  }
+  assert.strictEqual(missionIdea({ state: 'failed', cause: 'EACCES' }, 'lib/mission_guide/'), undefined);
 });
 
 test('an ideas directory that cannot be read fails the read with its cause, and never reads as holding no idea', async (t) => {
