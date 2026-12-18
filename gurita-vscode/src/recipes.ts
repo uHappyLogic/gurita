@@ -25,9 +25,10 @@
 // keeps its place in the recipe's order, a hidden variant is left out, and the further stored
 // variants are listed after the recipe's other variants, in the store's order, of a stored
 // variant repeated within one recipe, the same name standing in for the same variant or for none,
-// the first kept; stored variants of a recipe the files do not hold form a recipe of their own,
-// listed after every other in the own group, and a recipe every variant of which is left out is
-// dropped. A recipe's default is its picked variant, the store's
+// the first kept; the store's records under a recipe name none of the three files holds, a retired
+// name, are passed over, stored variants, hiding records, and picks alike, so they form no recipe,
+// stand in the store untouched, and join the recipe again once a file holds the name; and a recipe
+// every variant of which is left out is dropped. A recipe's default is its picked variant, the store's
 // pick standing for it when it names a listed variant, a pick of a copied variant meaning the copy
 // standing in for it, and, while no picked default stands, its first variant in order, worked out
 // afresh at each read and never written: the mission page's recipe buttons and the buttons that
@@ -548,12 +549,11 @@ export function sameCopies(one: ReadVariantRef | undefined, other: ReadVariantRe
  * variant of the recipe follows, in the store's order. Of stored variants of one recipe carrying
  * one name and standing in for the same variant, or for none, the first is kept, so a copy of a
  * shipped variant and a copy of an own variant of that name stand side by side as the two do.
- * Stored variants of a recipe the list does not hold form a recipe of that name in the own group,
- * listed after every other in the order the store first names them, and a recipe left with no
- * variant is dropped. The first pick the store holds for a recipe is carried as its `picked`.
+ * Records under a recipe name the list does not hold, a retired one, are passed over and form no
+ * recipe, and a recipe left with no variant is dropped. The first pick the store holds for a
+ * recipe is carried as its `picked`.
  */
 export function overlayVariantStore(recipes: readonly Recipe[], store: VariantStore, file: string): Recipe[] {
-  const held = new Set(recipes.map((recipe) => recipe.name));
   const storedBy = new Map<string, StoredVariant[]>();
   for (const each of store.variants) {
     const list = storedBy.get(each.recipe) ?? [];
@@ -568,10 +568,6 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
       picks.set(pick.recipe, { name: pick.name, origin: pick.origin });
     }
   }
-  const withPick = (recipe: Recipe): Recipe => {
-    const pick = picks.get(recipe.name);
-    return pick === undefined ? recipe : { ...recipe, picked: { ...pick } };
-  };
   const overlaid: Recipe[] = [];
   for (const recipe of recipes) {
     const stored = storedBy.get(recipe.name) ?? [];
@@ -594,18 +590,8 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
     }
     variants.push(...stored.filter((record) => !placed.has(record)).map((record) => storedVariant(record, file)));
     if (variants.length > 0) {
-      overlaid.push(withPick({ ...recipe, variants }));
-    }
-  }
-  const taken = new Set<string>();
-  for (const name of store.variants.map((each) => each.recipe)) {
-    if (held.has(name) || taken.has(name)) {
-      continue;
-    }
-    taken.add(name);
-    const variants = (storedBy.get(name) ?? []).map((record) => storedVariant(record, file));
-    if (variants.length > 0) {
-      overlaid.push(withPick({ name, group: 'own', variants }));
+      const pick = picks.get(recipe.name);
+      overlaid.push({ ...recipe, variants, ...(pick === undefined ? {} : { picked: { ...pick } }) });
     }
   }
   return overlaid;

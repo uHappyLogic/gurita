@@ -348,8 +348,8 @@ export interface SettingsRecipe {
 
 /**
  * The recipes the settings view lists, out of `base`, the list the three Markdown files yield, with
- * the store `store`, read from `file`, laid over it: every recipe in the merged order, the ones only
- * the store holds after them, each with its listed variants, its default marked, each stored one
+ * the store `store`, read from `file`, laid over it: every recipe in the merged order, none for a
+ * retired name only the store holds, each with its listed variants, its default marked, each stored one
  * with the variant it was made from while that variant's lines can still be read, and the variants
  * hidden by a record. A line's harness control picks a form too, given its place in the variant
  * (`lineEditor`), the last line both forms and every earlier line the headless one alone.
@@ -367,21 +367,11 @@ export function settingsRecipes(
   desktopOffered = true,
 ): SettingsRecipe[] {
   const overlaid = overlayVariantStore(base, store, file);
-  const names = [...base.map((recipe) => recipe.name), ...overlaid.map((recipe) => recipe.name)].filter(
-    (name, index, all) => all.indexOf(name) === index,
-  );
-  const listed: SettingsRecipe[] = [];
-  for (const name of names) {
+  return base.map(({ name, group }) => {
     const recipe = overlaid.find((each) => each.name === name);
-    const original = base.find((each) => each.name === name);
-    const shown = recipe ?? original;
-    if (shown === undefined) {
-      continue;
-    }
     const variants = settingsVariants(base, store, name, recipe, recipe?.variants ?? [], desktopOffered);
-    listed.push({ name, group: shown.group, fixed: fixed.includes(name), variants, hidden: hiddenVariants(store, name, variants) });
-  }
-  return listed;
+    return { name, group, fixed: fixed.includes(name), variants, hidden: hiddenVariants(store, name, variants) };
+  });
 }
 
 /**

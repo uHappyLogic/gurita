@@ -1679,7 +1679,8 @@ window opens in three layers, and the extension queries no harness for any of th
   stand whatever the recipe files hold, so no list shrinks when a line leaves the shipped file:
   Antigravity's and Codex's lists keep their values though no shipped line carries them any more.
 - **The values the lines carry.** The values the lines of the shipped recipes, the project's
-  recipe file, your own recipes, and your stored variants carry are still read and merged in after
+  recipe file, your own recipes, and your stored variants (those under a recipe name no recipe file
+  holds included) carry are still read and merged in after
   the shipped ones, in the order they first appear, a value the shipped list already holds not
   listed twice: `--model` and `--effort` on a `claude` or `agy` line, and on a `codex` line `-m`
   for the model and the config override `-c model_reasoning_effort=<level>` for the effort. The
@@ -1877,14 +1878,17 @@ and starts nothing.
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
 opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names, the five that work on an existing idea,
-and the recipes and variants of the project's recipe file and of your own recipe file, and the
-recipes only your stored variants make up. They stand in one flat alphabetical list, sorted by name
-with a capital and its small letter counting as one, whatever file or store a recipe comes from and
+and the recipes and variants of the project's recipe file and of your own recipe file. They stand in one flat alphabetical list, sorted by name
+with a capital and its small letter counting as one, whatever file a recipe comes from and
 with no grouping by source, so `discuss-new-task` stands between `Derive tasks` and
 `Finish mission`; the mission pages keep their own order, the shipped file's, then the project's
 recipes, then your own. Within a recipe the variants are not sorted: they keep their order, the
 shipped ones, the project's, your own, then the stored ones, a stored copy in the place of the
-variant it stands in for, with the **Deleted** entries last. A
+variant it stands in for, with the **Deleted** entries last. Variants stored under a recipe name
+that none of the shipped file, the project's recipe file, and your own recipe file holds, such as a
+name the shipped file no longer ships, are listed neither here nor on any page; `~/.gurita/variants.json`
+keeps them, with any record of a deleted variant or a picked default under that name, and they join
+the recipe again once a recipe file holds the name. A
 recipe whose one line completes one task, holding `<Task Title>`, is listed here as any recipe is,
 its line offered every harness entry a one-line variant gets, and neither a recipe's stage nor a
 disabled harness leaves anything out. The
@@ -2861,8 +2865,7 @@ Beneath them, still under no heading of their own, stand the four mission-wide a
 (see The mission windows above). Directly below those, under **Project actions**, come the recipes of the project's recipe file that
 carry no shipped recipe's name, in that file's order, the heading drawn only when at least one of
 them fits the step the diagram fills. Then, under **Your actions**, come your own recipes that
-carry no shipped or project recipe's name, in your file's order, with the recipes only your stored
-variants make up last, the heading left out when there is none. Each button shows the recipe's name and, beneath it, the
+carry no shipped or project recipe's name, in your file's order, the heading left out when there is none. Each button shows the recipe's name and, beneath it, the
 name of the variant it runs, the one selected in its dropdown, always and exactly as the variant
 is named, so a button says which variant a click runs: `Review requirements` as shipped reads
 `starting state, review, alternatives, picks`, `Derive tasks` reads `answer, derive`, and
@@ -2983,43 +2986,39 @@ shipped, stays listed as a stored variant of its recipe, after the shipped one.
 Five of the shipped chains were shipped under other names, and nothing carries what you stored or
 selected under an old name over to the new one, as nothing renames what you stored under a
 one-block recipe's old variant name. For each of the five below: the variants you stored under the
-old name, stored copies of its shipped variants included, form a recipe of your own called by the
-old name, listed last under **Your actions** and, declaring no step, on every page; a hiding record
+old name, stored copies of its shipped variants included, stay in `~/.gurita/variants.json` but are
+listed neither in the Settings window nor on any page; a hiding record
 or a picked default under the old name matches no variant, so the renamed recipe shows its shipped
 variant and opens on it; a selection remembered under the old name is never read for the renamed
-recipe, and stands only for that recipe of your own while it still lists the variant it names; and
+recipe; and
 a `### <old name>` heading in the project's `gurita_recipes.md` or in your own recipe file no
 longer joins the shipped recipe, so the recipe beneath it is one of the project's or of your own,
-with no step and no description but those it declares itself.
+with no step and no description but those it declares itself, and what you stored under the old name
+joins it. To keep a variant stored under an old name, make it again on the renamed recipe in the
+Settings window, or copy its lines from `~/.gurita/variants.json` into your own recipe file as a
+variant beneath a `### <new name>` heading.
 
 - `Review requirements` was shipped as `First run`. Nothing you stored or selected under
-  `First run` is carried over to `Review requirements`: move what you want to keep onto the new
-  name by hand in the Settings window.
+  `First run` is carried over to `Review requirements`.
 - `Approve picks and review again` was shipped as
   `Approve all standing recommendations and review again`, and before that as
   `Requirements iteration`, which also held a second variant,
   `Mixed-agent (Gemini reviews, Claude annotates)`, that the file no longer ships. Nothing you
   stored or selected under either old name, stored copies of the `default` or mixed-agent variant
-  included, is carried over to `Approve picks and review again`: move what you want to keep onto
-  the new name by hand in the Settings window.
+  included, is carried over to `Approve picks and review again`.
 - `Derive tasks` was shipped as `Prepare tasks`. Nothing you stored or selected under
-  `Prepare tasks` is carried over to `Derive tasks`: move what you want to keep onto the new name
-  by hand in the Settings window.
+  `Prepare tasks` is carried over to `Derive tasks`.
 - `Derive and complete tasks` was shipped as `Prepare and Execute tasks`, which once held two
   variants, `Normal difficulty` and `Critical tasks`, each its two headless lines followed by one
   interactive `complete-all-tasks` line, before its chain ended in the Auto-assign step and the
   task run. Nothing you stored or selected under `Prepare and Execute tasks` is carried over to
-  `Derive and complete tasks`: a stored copy of any of its variants, or a `custom N` made from
-  one, stands in the recipe of your own called `Prepare and Execute tasks` and runs its lines as
-  a chain when selected, with nothing after them. Move what you want to keep onto the new name by
-  hand in the Settings window.
+  `Derive and complete tasks`. Lines you bring back from there as a variant of your own run as a
+  chain, with nothing after them.
 - `Complete tasks` was shipped as `Execute tasks`, which once held two variants,
   `Normal difficulty` and `Critical tasks`, each one interactive `complete-all-tasks` line, before
   its button started the task run. Nothing you stored or selected under `Execute tasks` is carried
-  over to `Complete tasks`: a stored variant holding lines stands in the recipe of your own called
-  `Execute tasks` and runs its lines as a chain when selected, while one holding no line, such as
-  the copy a rename of the task run stored, is no task run there and is drawn on no page. Move what
-  you want to keep onto the new name by hand in the Settings window.
+  over to `Complete tasks`. Lines you bring back from there as a variant of your own run as a
+  chain, never as the task run.
 
 The one variant of every shipped recipe was shipped as `default`, before it was given the name it
 has now. The chains and the task run took the names of their steps or their setup:
@@ -3057,22 +3056,21 @@ Delete, rename, or pick again by hand in the Settings window and the dropdowns w
 The file also shipped a button recipe `answer-open-question-with-recommendation`, run by an
 **Answer with recommendation** button the question card no longer carries; accepting a
 question's recommendation is left to `Approve picks and review again`,
-which accepts every standing one together. Nothing removes what you stored under that name:
-variants stored under it, or a recipe of that name in your own recipe file, form a recipe of your
-own called `answer-open-question-with-recommendation`, which the Settings window lists as an
-ordinary recipe you can edit or delete, and which no mission page draws, since each of its
+which accepts every standing one together. Nothing removes what you stored under that name, but
+variants stored under it alone are listed nowhere. A recipe of that name in your own recipe file is
+a recipe of your own, joined by the variants stored under the name, which the Settings window lists
+as an ordinary recipe, and which no mission page draws, since each of its
 variants holds `<Short Title>`, a value the page's action list cannot fill.
 
 The file also shipped four recipes of one headless `complete-task` line each,
 `Single task with Opus xHigh (Claude Code)`, `Single task with Opus High (Claude Code)`,
 `Single task with Opus High (Antigravity)`, and `Single task with GPT-6-Luna High (Codex)`, which the
 Settings window listed and edited in a part of their own, before the task run composed each
-task's line from its assignment. Nothing removes what you stored under their names: variants
-stored under one, a `custom N` among them, form a recipe of your own of that name, and a copy the
-window stored when you renamed or duplicated one stands as a recipe of your own under the name you
-gave it. The Settings window lists each under **Variants** as an ordinary recipe you can edit or
-delete, and no mission page draws it, since its line holds `<Task Title>`, a value no page fills;
-a hiding record or a picked default under one of the four names matches no variant.
+task's line from its assignment. Nothing removes what you stored under their names, but the
+variants stored under one, a `custom N` among them, and a copy the window stored under a name you
+gave it when you renamed or duplicated one, are listed nowhere, neither in the Settings window nor
+on a page, unless a recipe file holds a recipe of that name; a hiding record or a picked default
+under one of the four names matches no variant.
 
 Every chain in the file declares the one step it runs, once for the whole recipe, and spans no
 other:

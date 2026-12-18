@@ -481,12 +481,14 @@ test('the settings list holds every recipe, one of one headless <Task Title> lin
   store.hidden.push({ recipe: 'Chain', name: 'default', origin: 'shipped' }, { recipe: 'Chain', name: 'default', origin: 'own' });
   store.variants.push({ recipe: 'Variants', name: 'Faster', lines: ['echo faster'], copies: { name: 'On Antigravity', origin: 'shipped' } });
   store.variants.push({ recipe: 'Stored only', name: 'Mine', lines: ['echo mine'] });
+  store.hidden.push({ recipe: 'Stored only', name: 'default', origin: 'shipped' });
+  store.defaults.push({ recipe: 'Stored only', name: 'Mine', origin: 'stored' });
   store.defaults.push({ recipe: 'Variants', name: 'On Antigravity', origin: 'shipped' });
   const listed = settingsRecipes(base(), store, '/home/x/.gurita/variants.json', ['answer-open-question']);
   const names = listed.map((recipe) => recipe.name);
   assert.ok(names.includes('Complete task (Claude Code)') && names.includes('Complete task (Antigravity)'), 'a recipe of one headless <Task Title> line is listed as any recipe is');
   assert.ok(names.includes('Interactive task line'));
-  assert.strictEqual(names[names.length - 1], 'Stored only', 'a recipe only the store holds comes last');
+  assert.deepStrictEqual(names, base().map((recipe) => recipe.name), 'a recipe name only the store holds, its stored variant, hiding record, and pick alike, is not listed');
   const chain = listed.find((recipe) => recipe.name === 'Chain');
   assert.deepStrictEqual(chain && [chain.variants, chain.hidden], [[], [{ name: 'default', origin: 'shipped' }, { name: 'default', origin: 'own' }]]);
   const variants = listed.find((recipe) => recipe.name === 'Variants');

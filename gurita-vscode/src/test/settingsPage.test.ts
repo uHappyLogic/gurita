@@ -2517,7 +2517,7 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
         postedRecipe('Ask the team', 'project'),
         postedRecipe('my own chain', 'own'),
         postedRecipe('Derive tasks', 'own'),
-        postedRecipe('Batch of stored variants', 'own', [['kept', 'stored']]),
+        postedRecipe('Batch of checks', 'own'),
         postedRecipe('answer-open-question', 'shipped'),
       ],
     },
@@ -2527,7 +2527,7 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
     [
       'answer-open-question',
       'Ask the team',
-      'Batch of stored variants',
+      'Batch of checks',
       'Derive tasks',
       'discuss-new-task',
       'Finish mission',
@@ -2535,7 +2535,7 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
       'Review requirements',
       'zebra checks',
     ],
-    'shipped, project, own, and stored-only recipes stand in one list by name, a capital and its small letter sorting together',
+    'shipped, project, and own recipes stand in one list by name, a capital and its small letter sorting together',
   );
   const view = settingsView(page);
   assert.ok(view !== undefined);
@@ -2560,7 +2560,7 @@ test('under Variants every recipe stands in one flat alphabetical list sorted ca
   );
   assert.deepStrictEqual(
     part[0].all().filter((each) => ['h4', 'h5'].includes(each.tagName)).map((each) => each.textContent),
-    ['Variants', 'answer-open-question', 'Ask the team', 'Batch of stored variants', 'Derive tasks', 'discuss-new-task', 'Finish mission', 'my own chain', 'Review requirements', 'zebra checks'],
+    ['Variants', 'answer-open-question', 'Ask the team', 'Batch of checks', 'Derive tasks', 'discuss-new-task', 'Finish mission', 'my own chain', 'Review requirements', 'zebra checks'],
     'no heading names a source',
   );
   assert.deepStrictEqual(

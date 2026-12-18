@@ -151,7 +151,7 @@ test('the store names a project variant by the origin project in its copy, from,
   assert.deepStrictEqual(parseVariantStore(serializeVariantStore(store), STORE), store, 'the store is written back as read');
 });
 
-test("the store is laid over the three sources: a project variant is copied, hidden, and picked by its own origin, and the stored-only recipes stay last in the own group", () => {
+test("the store is laid over the three sources: a project variant is copied, hidden, and picked by its own origin, and a recipe name only the store holds forms no recipe", () => {
   const project = '/work/project/gurita_recipes.md';
   const merged = mergeRecipes(
     parseShippedRecipes('## Recipes\n\n### Chain\n```\necho shipped\n```\n', SHIPPED),
@@ -174,7 +174,6 @@ test("the store is laid over the three sources: a project variant is copied, hid
     ['shipped', 'Chain', [['default', 'shipped'], ['Team renamed', 'stored'], ['team', 'own']]],
     ['project', 'Ours', [['b', 'project']]],
     ['own', 'Mine', [['default', 'own']]],
-    ['own', 'Only stored', [['kept', 'stored']]],
   ]);
   assert.deepStrictEqual(byName(overlaid, 'Chain').variants[1].copies, { name: 'team', origin: 'project' }, "the copy stands in for the project's variant in its place");
   assert.strictEqual(defaultVariant(byName(overlaid, 'Chain')).lines[0], 'echo own team', 'a pick names its variant by origin, the own one beside the project one');
@@ -202,7 +201,6 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
     ['own', 'My first own recipe', [['default', 'own']]],
     ['own', 'My second own recipe', [['default', 'own']]],
     ['own', 'My variant recipe', [['First', 'own'], ['Second', 'own']]],
-    ['own', 'Complete task (Sonnet)', [['Complete task (Sonnet)', 'stored']]],
   ]);
   const variants = byName(recipes, 'Variants').variants;
   assert.deepStrictEqual(variants[1].lines, ['agy -p "/gurita:complete-all-tasks --mission <path>" --model "claude-opus-5-5" --effort xhigh;']);
@@ -218,14 +216,56 @@ test('the store is laid over the merged list: copies stand in place, hidden vari
   );
   assert.ok(!recipes.some((recipe) => recipe.name === 'Two fences'), 'a recipe every variant of which is hidden is dropped');
   assert.ok(!recipes.some((recipe) => recipe.name === 'No such recipe'), 'a hiding record naming nothing adds nothing');
-  assert.strictEqual(byName(recipes, 'Complete task (Sonnet)').stage, undefined);
+  assert.ok(!recipes.some((recipe) => recipe.name === 'Complete task (Sonnet)'), 'a stored variant of a recipe no file holds forms no recipe');
   assert.strictEqual(byName(recipes, 'Chain').stage, 'additional-review', 'a recipe keeps its stage');
+});
+
+test('the records of a retired recipe name are passed over, the store left as it stands, and join the recipe once a recipe file holds the name', () => {
+  const RETIRED = 'ask-in-mission-context';
+  const { dir, file } = tempStore(
+    JSON.stringify({
+      variants: [
+        { recipe: RETIRED, name: 'Renamed', lines: ['echo renamed <path>'], copies: { name: 'default', origin: 'own' } },
+        { recipe: RETIRED, name: 'custom 1', lines: ['echo custom <path>'] },
+      ],
+      hidden: [{ recipe: RETIRED, name: 'Dropped', origin: 'own' }],
+      defaults: [{ recipe: RETIRED, name: 'custom 1', origin: 'stored' }],
+    }),
+  );
+  try {
+    const before = fs.readFileSync(file, 'utf8');
+    const recipes = readRecipes(SHIPPED, OWN, file);
+    assert.deepStrictEqual(recipes, merged(), 'the list reads as without a store');
+    assert.ok(!pageRecipes(recipes, ['path']).some((entry) => entry.name === RETIRED), 'no page draws the retired name');
+    assert.strictEqual(buttonRecipe(recipes, RETIRED, ['path']).state, 'refused');
+    const own = path.join(dir, 'own.md');
+    fs.writeFileSync(own, `### ${RETIRED}\n\`\`\`\necho own <path>\n\`\`\`\n`);
+    const held = byName(readRecipes(SHIPPED, own, file), RETIRED);
+    assert.deepStrictEqual(outline([held]), [['own', RETIRED, [['Renamed', 'stored'], ['custom 1', 'stored']]]]);
+    assert.strictEqual(defaultVariant(held).name, 'custom 1', 'the pick stands again');
+    fs.writeFileSync(own, `### ${RETIRED}\n#### Dropped\n\`\`\`\necho dropped\n\`\`\`\n#### Kept\n\`\`\`\necho kept\n\`\`\`\n`);
+    assert.deepStrictEqual(
+      outline([byName(readRecipes(SHIPPED, own, file), RETIRED)]),
+      [['own', RETIRED, [['Kept', 'own'], ['Renamed', 'stored'], ['custom 1', 'stored']]]],
+      'and so does the hiding record',
+    );
+    const project = path.join(dir, 'gurita_recipes.md');
+    fs.writeFileSync(project, `### ${RETIRED}\n\`\`\`\necho project <path>\n\`\`\`\n`);
+    assert.deepStrictEqual(
+      outline([byName(readRecipes(SHIPPED, OWN, file, project), RETIRED)]),
+      [['project', RETIRED, [['default', 'project'], ['Renamed', 'stored'], ['custom 1', 'stored']]]],
+      "the project's recipe file holds the name as well as the own one does",
+    );
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'nothing is deleted from the store or moved');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a stored variant is classified by its lines as any variant is', () => {
   const recipes = readRecipes(SHIPPED, OWN, STORE);
-  const stored = byName(recipes, 'Complete task (Sonnet)').variants[0];
-  assert.deepStrictEqual(stored.knownPlaceholders, ['path', 'Task Title']);
+  const stored = byName(recipes, 'answer-open-question').variants[1];
+  assert.deepStrictEqual(stored.knownPlaceholders, ['path', 'Short Title', 'answer text']);
   assert.deepStrictEqual(stored.unknownPlaceholders, []);
 });
 

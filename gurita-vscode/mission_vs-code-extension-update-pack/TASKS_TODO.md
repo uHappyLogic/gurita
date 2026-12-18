@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Leave Retired Stored Recipes Unlisted
-
-Make the recipe reader pass over the stored variants of a recipe name that none of the shipped file, the project's `gurita_recipes.md`, or the user's own recipe file holds, so that such a stored-only recipe, `ask-in-mission-context` among them, forms no recipe of its own and no Settings list or page lists or draws it, while `~/.gurita/variants.json` is left as it stands, nothing deleted or moved, and its records join the recipe once more if a recipe file comes to hold the name again. It is verified by reader and Settings tests over a store holding stored variants, a hiding record, and a picked default under a retired name, and by `gurita-vscode/USAGE.md` no longer saying that stored variants of a recipe the files do not hold form a recipe of their own.
-
----
-
 ## Audit The Shipped Recipes And Their Reference
 
 Make one pass over `gurita-vscode/shipped_recipes.md` and the recipe sections of `gurita-vscode/USAGE.md` for further mechanical inconsistencies, such as a placeholder used in a line but not defined in the file's preamble, stale or mismatched recipe names, or the reference's account disagreeing with the shipped file, and fix what it finds in wording and form only, leaving out anything that would change behaviour and auditing nothing outside the two documents. It is verified by every placeholder a shipped line uses being defined in the preamble, every recipe and variant name the reference's recipe sections cite standing in the shipped file, and `npm test` passing with no shipped line's command changed.

@@ -947,7 +947,7 @@ test('a stored copy of a shipped variant the file no longer holds stays listed a
   );
 });
 
-test('stored variants under the old name Requirements iteration form an own recipe of that name, and nothing under it reaches the renamed recipe', () => {
+test('stored variants under the old name Requirements iteration form no recipe, and nothing under it reaches the renamed recipe', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const RENAMED = 'Approve picks and review again';
   const OLD = 'Requirements iteration';
@@ -977,25 +977,14 @@ test('stored variants under the old name Requirements iteration form an own reci
   );
   assert.strictEqual(renamed.picked, undefined, 'a picked default under the old name is no pick of the renamed recipe');
   assert.strictEqual(defaultVariant(renamed).name, 'answer, review, alternatives, picks', 'the renamed recipe opens on its first variant');
-  const orphan = byName(overlaid, OLD);
-  assert.strictEqual(orphan.group, 'own');
-  assert.strictEqual(orphan.stage, undefined, 'the orphan recipe declares no step');
   assert.deepStrictEqual(
-    orphan.variants.map((variant) => [variant.name, variant.own, variant.stored === true, variant.lines]),
-    [
-      ['default', true, true, copied],
-      [MIXED, true, true, mixed],
-      ['Mine', true, true, mine],
-    ],
-    'every variant stored under the old name, stored copies of its default and mixed-agent variant included, stands in the orphan recipe',
+    overlaid.map((recipe) => recipe.name),
+    recipes.map((recipe) => recipe.name),
+    'the old name forms no recipe, so no page lists it',
   );
-  assert.strictEqual(overlaid[overlaid.length - 1], orphan, 'the orphan recipe is listed last');
-  for (const step of WORKFLOW_STEPS) {
-    assert.ok(stageRecipes(overlaid, step).includes(orphan), `the orphan recipe is listed on a page filling ${step}`);
-  }
 });
 
-test('state stored under the removed answer-open-question-with-recommendation forms an ordinary own recipe the Settings window lists and no mission page draws', () => {
+test('state stored under the removed answer-open-question-with-recommendation joins an own file recipe of that name, which the Settings window lists and no mission page draws, and forms none without it', () => {
   const REMOVED = 'answer-open-question-with-recommendation';
   const shippedRecipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   assert.ok(!shippedRecipes.some((recipe) => recipe.name === REMOVED), 'the shipped file holds no recipe of the removed name');
@@ -1046,6 +1035,8 @@ test('state stored under the removed answer-open-question-with-recommendation fo
     settings.filter((each) => each.fixed).every((each) => each.name !== REMOVED),
     'it stands among no fixed-name button recipes',
   );
+  assert.ok(!overlayVariantStore(shippedRecipes, store, file).some((recipe) => recipe.name === REMOVED), 'with no own block of the name, the stored variants form no recipe');
+  assert.ok(!settingsRecipes(shippedRecipes, store, file, Object.values(BUTTON_RECIPES)).some((recipe) => recipe.name === REMOVED), 'and the Settings window lists none');
 });
 
 test('no shipped recipe completes one task: none holds a complete-task line or <Task Title>, the task run composing each task\'s line itself', () => {

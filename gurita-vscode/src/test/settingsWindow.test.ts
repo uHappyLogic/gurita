@@ -606,6 +606,32 @@ test('the refresh command re-reads the open Settings window, its lists posted af
   assert.strictEqual(checkRuns(), runs, 'and runs none');
 });
 
+test('the window lists no recipe for a retired name only the store holds, and leaves the store as it stands', async () => {
+  const window = openWindow();
+  const store = path.join(home, '.gurita', 'variants.json');
+  const kept = fs.readFileSync(store, 'utf8');
+  const RETIRED = 'ask-in-mission-context';
+  try {
+    const written = JSON.parse(kept);
+    written.variants = [...(written.variants ?? []), { recipe: RETIRED, name: 'custom 1', lines: ['echo retired'], from: { name: 'default', origin: 'shipped' } }];
+    written.hidden = [...(written.hidden ?? []), { recipe: RETIRED, name: 'default', origin: 'shipped' }];
+    written.defaults = [...(written.defaults ?? []), { recipe: RETIRED, name: 'custom 1', origin: 'stored' }];
+    const text = JSON.stringify(written);
+    fs.writeFileSync(store, text);
+    const from = window.posted.length;
+    commands.get(missionTree.REFRESH_COMMAND)?.();
+    await until(() => postedOf(window, 'variants', from).length > 0, 'the refresh posts the variants afresh');
+    const listed = postedOf(window, 'variants', from)[0].variants as { state: string; recipes: { name: string }[] };
+    assert.strictEqual(listed.state, 'read');
+    const names = listed.recipes.map((recipe) => recipe.name);
+    assert.ok(names.includes('discuss-in-mission-context'), 'the recipe of the current name is listed');
+    assert.ok(!names.includes(RETIRED), 'the retired name is not');
+    assert.strictEqual(fs.readFileSync(store, 'utf8'), text, 'the store is left byte for byte as it stood');
+  } finally {
+    fs.writeFileSync(store, kept);
+  }
+});
+
 /** The default task assignment posted to `panel` beyond the first `from`, once the extension has posted it. */
 async function postedDefault(panel: StubPanel, from: number): Promise<Record<string, unknown>> {
   await until(() => postedOf(panel, 'defaultAssignment', from).length > 0, 'the default task assignment is posted');
