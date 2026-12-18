@@ -68,5 +68,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A one-line variant is named by its model, then its effort.** The name states those two and nothing else, neither the harness nor whether the line runs interactively or headless: `fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`.
 
+- **A chain variant's title names its steps.** The title is a short phrase telling the steps the chain goes through, in order, and naming no model or effort, such as `starting state, review, alternatives, picks` for `Review requirements`, `answer, review, alternatives, picks` for `Approve picks and review again`, `answer, derive` for `Derive tasks`, and `answer, derive, assign, complete` for `Derive and complete tasks`.
+
 ## Out of Scope
 
