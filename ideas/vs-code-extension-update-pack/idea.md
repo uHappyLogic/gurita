@@ -64,3 +64,7 @@ This idea captures what improvements belong in the update pack and how they shou
 - **Idea window blocking during runs** How the idea window blocks actions while Review idea runs, including whether every run on an idea disables the window's action buttons in the same way as a mission window, which non-run controls (such as Show terminal, Show thinking, Show goal, Open idea.md, variant dropdowns, sub-tab headers, and question paging) stay enabled, and how focus behaves across run start and end
 - **Idea decision cards layout** How the Decisions to be made during delivery tab renders its entries as a list of cards each carrying its own Give input button without radio buttons, including variant-dropdown synchronization across cards, handed-over idea rendering, and webview state, focus, and scroll preservation across redraws and reloads
 - **New idea promotion prompt** What changes ensure discuss-new-mission-idea never asks to promote the idea to a mission
+
+## Open questions
+
+Handed over as `gurita-vscode/mission_vs-code-extension-update-pack/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_vs-code-extension-update-pack/requirements.md`, and none is promised.
