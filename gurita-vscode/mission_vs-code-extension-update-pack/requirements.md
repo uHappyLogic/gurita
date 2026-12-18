@@ -94,5 +94,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **With no transcript the button stands disabled, saying why.** **Show thinking** is drawn disabled on the running banner while no transcript of the running step stands on this machine, whatever the cause, its hover text naming it: the session not reported or its transcript not written yet, a shell step, or a harness keeping no transcript here. It is enabled once the extension posts that the step's transcript stands, and a click then opens the thinking window on it.
 
+- **A thinking window stays on the session it was opened on.** A window opened from the running banner behaves as every thinking window does today: its tab title and page are fixed at opening, and it keeps following that one transcript, which stops growing once the step or the stopped line ends. When the run moves on to its next step or to a retry, the window says nothing of it; a further **Show thinking** click opens the new session in a window of its own, or reveals it where one is already open, so one window per transcript holds as `openThinkingWindow` keys it today.
+
 ## Out of Scope
 
