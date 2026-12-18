@@ -2,8 +2,10 @@
 runs under a fresh `--session-id` the runner chose, a retry under a new one, and with
 `--session-file FILE` the runner writes FILE whole afresh as each such run is about to start, its
 `sessions` holding one entry per step so far, named by line, total, and skill, a retry's session in
-place of its step's first. A line on Antigravity or Codex and a line naming its own session run
-exactly as written and report nothing, as a shell step and an interactive line do.
+place of its step's first, and its `line` the number of the step running. A line on Antigravity or
+Codex and a line naming its own session run exactly as written and add no entry, as a shell step and
+an interactive line do, but a chain writes FILE as each of them starts too, its `line` naming it, so
+the session of an earlier step no longer stands for the chain.
 
 The chains and the assigning line here run for real through `runner.main`: the session shell is
 `/bin/sh`, `SHELL` being unset, and `claude`, `agy`, and `codex` are one stand-in `/bin/sh` script
@@ -77,10 +79,20 @@ class Run:
         return sessions_of(path) if path.exists() else None
 
 
-def sessions_of(path):
+def document_of(path):
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert list(document) == ["sessions"], "the file holds one JSON object of one field, as the task run's"
-    return document["sessions"]
+    assert list(document) == ["line", "sessions"]
+    return document
+
+
+def sessions_of(path):
+    return document_of(path)["sessions"]
+
+
+def running_of(path):
+    """The entry of the step running as the file tells it, None where that step has no session known."""
+    document = document_of(path)
+    return next((each for each in document["sessions"][-1:] if each["line"] == document["line"]), None)
 
 
 def id_of(words):
@@ -166,17 +178,34 @@ def test_every_other_line_runs_as_written_and_reports_none(run, runner, tmp_path
     script = runner.compose_script([line], str(tmp_path), "f.tsv", session_file=str(run.file))
     copies = 2 if runner.line_kind(line) == runner.HEADLESS else 1
     assert script.splitlines().count(line) == copies
-    assert str(run.file) not in script
     status, out = run.chain([line])
     assert status == 0, out
-    assert not run.file.exists()
+    assert document_of(run.file) == {"line": 1, "sessions": []}
+    assert [path.name for path in run.file.parent.iterdir()] == ["sessions.json"], "nothing left beside"
 
 
-def test_a_step_with_no_session_leaves_the_file_on_the_last_step_that_had_one(run):
-    status, out = run.chain([DERIVE, CODEX])
+@pytest.mark.parametrize("line", [AGY, CODEX, INTERACTIVE, DERIVE.replace("claude", "claude --resume 0b7c", 1)])
+def test_the_file_names_a_step_with_no_session_as_it_starts_and_keeps_the_earlier_entries(run, line):
+    status, out = run.chain([DERIVE, line])
     assert status == 0, out
-    assert run.words(2)[0] == "codex"
-    assert run.seen(1) == run.seen(2) == sessions_of(run.file)
+    assert running_of(run.dir / "seen-1")["skill"] == "derive-tasks"
+    assert document_of(run.dir / "seen-2") == {"line": 2, "sessions": run.seen(1)}
+    assert running_of(run.dir / "seen-2") is None
+
+
+def test_a_shell_step_is_named_too_and_the_next_session_stands_again(run):
+    copy = run.dir / "shell-step"
+    status, out = run.chain([DERIVE, f"cp {run.file} {copy}", REVIEW])
+    assert status == 0, out
+    assert document_of(copy) == {"line": 2, "sessions": run.seen(1)}
+    assert running_of(run.dir / "seen-2")["skill"] == "review-mission-requirements"
+
+
+def test_a_retry_with_no_session_leaves_the_file_as_it_stands(run):
+    status, out = run.chain([CODEX], [STOP_LINE, SUCCESS_LINE])
+    assert status == 0, out
+    assert run.count() == 2
+    assert document_of(run.dir / "seen-1") == document_of(run.dir / "seen-2") == {"line": 1, "sessions": []}
 
 
 def test_without_the_option_the_ids_are_added_and_no_file_is_written(run):
@@ -284,3 +313,4 @@ def test_the_help_and_the_docstring_state_the_report(runner, capsys, command):
     usage = next(row for row in runner.__doc__.splitlines() if row.startswith(f"    runner.py {command} "))
     assert "[--session-file FILE]" in usage
     assert '{"line": N, "total": M, "skill": SKILL or null, "harness": "claude", "session_id": ID' in runner.__doc__
+    assert '{"line": N, "sessions": [...]}' in runner.__doc__

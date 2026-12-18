@@ -117,6 +117,12 @@
 // the session is told left once the chain names another line, the reopened task ends, or the run
 // ends, before the run's end is told. The page reads neither the progress file nor
 // `ended_on`: the mission's last run is noted exactly as for a run handed no progress file.
+// Every chain and every Auto-assign run of a mission or an idea, on a project connected to Discord or
+// not, is handed `--session-file` after those, naming a session file of its own (`stepSessions.ts`),
+// made afresh outside the project and taken away once the run ends or its terminal closes, as a task
+// run's is. The extension reads it every `FINISHED_POLL_MS` while the run goes and holds in memory the
+// session of the step running, with its line, total, and skill, given by the path the run is held
+// under (`runningStepSession`) and let go at a step reporting none; a run of neither is handed none.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -194,6 +200,7 @@ import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
 import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile } from './sessionTranscript';
+import { StepSession, readStepSession, runsSteps, withStepSessionFile } from './stepSessions';
 import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 import { IDEA_IDLE_ICON, MISSION_IDLE_ICON } from './tints';
@@ -517,7 +524,7 @@ interface ReportedEntry {
 /** The line each run handed a progress file ended on, as its end file's `ended_on` says, by its terminal, read as the file is found standing. */
 const endedOns = new WeakMap<vscode.Terminal, string>();
 
-/** What stops the reading of each task run's session file, by its terminal, after a last read, called when the run ends. */
+/** What stops the reading of each run's session file, a task run's after a last read, and takes it away, by the run's terminal, called when the run ends. */
 const sessionReads = new Map<vscode.Terminal, () => void>();
 
 /**
@@ -530,6 +537,24 @@ const inFlight = new Map<string, TaskInFlight>();
 /** The task in flight of the task run the mission at `mission` holds, as its session file last reported it, or undefined while it holds none or none is reported. */
 export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
   return inFlight.get(mission);
+}
+
+/**
+ * The session of the step running of each chain and Auto-assign run, by its terminal, as its session
+ * file last told it, held in memory only: none while that step reports none, and none once the run
+ * ended.
+ */
+const stepSessions = new Map<vscode.Terminal, StepSession>();
+
+/**
+ * The session of the step the chain or the Auto-assign run going for the mission or the idea `subject`
+ * is running, with the step's line, total, and skill, or undefined while none goes, a task run goes, or
+ * the step running has reported none.
+ */
+export function runningStepSession(subject: RunSubject): StepSession | undefined {
+  const { holding, path: held } = heldUnder(subject);
+  const terminal = holding.runs.terminal(held);
+  return terminal === undefined ? undefined : stepSessions.get(terminal);
 }
 
 /** What the extension does when a run starts and when one ends, and the step a run's recipe declares. */
@@ -710,7 +735,7 @@ function closeRun(terminal: vscode.Terminal): void {
   const closed = closers.get(terminal);
   closers.delete(terminal);
   notePauseAtEnd(terminal);
-  stopTaskRun(terminal);
+  releaseRunFiles(terminal);
   if (holding.runs.close(terminal)) {
     closed?.();
     if (held !== undefined) {
@@ -811,8 +836,8 @@ function reportClosed(held: string, terminal: vscode.Terminal, end: RunEnd): voi
   });
 }
 
-/** Lets go the pause request and, after a last read, the session file of the task run of `terminal`, when it is one. */
-function stopTaskRun(terminal: vscode.Terminal): void {
+/** Lets go the pause request of the run of `terminal`, when it is a task run, and its session file, when it was handed one. */
+function releaseRunFiles(terminal: vscode.Terminal): void {
   pauses.get(terminal)?.remove();
   pauses.delete(terminal);
   sessionReads.get(terminal)?.();
@@ -826,8 +851,8 @@ function stopTaskRun(terminal: vscode.Terminal): void {
  * released (`RunningRuns.release`), its terminal noted as waiting, the run noted as its last run,
  * ended as its end file says, with those questions, the run's pause request and session file are let
  * go, and `ended` is called. An idea's run is released, noted, and told the same way, with no
- * questions. A run that holds neither's run by then, taken over or closed, changes nothing, its
- * close having reported it.
+ * questions. A run that holds neither's run by then, taken over or closed, only has its session file
+ * let go, the run following it or its close having the rest.
  */
 async function endRun(terminal: vscode.Terminal): Promise<void> {
   const end = endings.get(terminal) ?? { outcome: 'stopped' };
@@ -835,6 +860,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   const holding = holdingOf(terminal);
   const held = holding.runs.mission(terminal);
   if (held === undefined) {
+    releaseRunFiles(terminal);
     return;
   }
   const answered = await answeredSince(terminal, held);
@@ -843,7 +869,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   }
   endings.delete(terminal);
   holding.lastRuns.set(held, answered === undefined ? { ...end } : { ...end, answered });
-  stopTaskRun(terminal);
+  releaseRunFiles(terminal);
   listeners?.ended();
   notifyEnd(held, terminal, end);
   reportEnd(terminal, end);
@@ -1420,6 +1446,46 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
   };
 }
 
+/**
+ * A fresh session file for the chain or the Auto-assign run `args` starts, undefined for another
+ * command and where its directory cannot be made, the run then starting without one, its steps'
+ * sessions unknown.
+ */
+function stepReport(args: readonly string[]): SessionReport | undefined {
+  if (!runsSteps(args)) {
+    return undefined;
+  }
+  try {
+    return sessionReport();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads the session file of `report` every `FINISHED_POLL_MS` while the chain or the Auto-assign run
+ * of `terminal` goes, holding the session of the step running as it tells it (`stepSessions`) and
+ * letting it go at a step reporting none; the function given back stops the reading, lets the session
+ * go, and takes the file's directory away.
+ */
+function readStepSessions(terminal: vscode.Terminal, report: SessionReport): () => void {
+  const timer = setInterval(() => {
+    const text = report.read();
+    const session = text === undefined ? undefined : readStepSession(text);
+    if (session === undefined) {
+      stepSessions.delete(terminal);
+    } else {
+      stepSessions.set(terminal, session);
+    }
+  }, FINISHED_POLL_MS);
+  timer.unref?.();
+  return () => {
+    clearInterval(timer);
+    stepSessions.delete(terminal);
+    report.remove();
+  };
+}
+
 /** The harness a task's session is reopened for Remote Control on, a task run's progress file naming it so. */
 const CLAUDE_HARNESS = 'claude';
 
@@ -1457,11 +1523,14 @@ function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | un
  * for as a chain's finished file is (`watchFile`), the run ended at once when it stands (`endRun`)
  * and the signal's directory taken away once it was looked for the last time; a directory that
  * cannot be made starts the run without the option, its end then being its terminal's close.
+ * A chain and an Auto-assign run of a mission are handed `--session-file` too, directly after the
+ * options handed with the end file, naming a session file made afresh (`stepReport`), read until the
+ * run ends (`readStepSessions`).
  * A run of a mission `about.headless` says holds a headless line is noted to notify its end
  * (`notifying`) when the `notice` listener reads a live mission at its path. A run started on an
  * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
- * no step and no HEAD. A run of neither is handed no end file and no progress file and is reported to
- * no one, its end being its terminal's close.
+ * no step and no HEAD. A run of neither is handed no end file, no progress file, and no session file
+ * and is reported to no one, its end being its terminal's close.
  */
 function launch(
   context: vscode.ExtensionContext,
@@ -1507,10 +1576,12 @@ function launch(
       ? { name: remoteSessionName(holding.notice()?.title(under.path) ?? under.path, followedNote?.recipe ?? recipe), file: end.remoteId }
       : undefined;
   const endSession = remote !== undefined && end !== undefined && args[1] === 'loop' ? end.endSession : undefined;
+  const steps = under === undefined ? undefined : stepReport(args);
+  const handed = steps === undefined ? args : withStepSessionFile(args, steps.file);
   const terminal = vscode.window.createTerminal({
     name: under === undefined ? `Gurita: ${recipe}` : `Gurita: ${recipe} (${under.path})`,
     shellPath: PYTHON,
-    shellArgs: runnerArguments(end === undefined ? args : withEndFile(args, end.file, reporting === undefined ? undefined : end.progress, remote, endSession), autoCloseFinishedRuns()),
+    shellArgs: runnerArguments(end === undefined ? handed : withEndFile(handed, end.file, reporting === undefined ? undefined : end.progress, remote, endSession), autoCloseFinishedRuns()),
     cwd: root,
     env,
     isTransient: true,
@@ -1581,6 +1652,9 @@ function launch(
         return ended ? endRun(terminal) : undefined;
       },
     );
+  }
+  if (steps !== undefined) {
+    sessionReads.set(terminal, readStepSessions(terminal, steps));
   }
   held?.(terminal);
   terminal.show();

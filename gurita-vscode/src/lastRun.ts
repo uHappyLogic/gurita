@@ -178,10 +178,15 @@ export function parseChainProgress(text: string): ChainProgress | undefined {
   } catch {
     return undefined;
   }
-  if (typeof document !== 'object' || document === null) {
+  return chainStep(document);
+}
+
+/** The step `value`, parsed JSON, names by its `line`, `total`, and `skill`, whatever else it holds; undefined when it names none in form. */
+export function chainStep(value: unknown): ChainProgress | undefined {
+  if (typeof value !== 'object' || value === null) {
     return undefined;
   }
-  const fields = document as Record<string, unknown>;
+  const fields = value as Record<string, unknown>;
   if (!isCount(fields.line) || !isCount(fields.total) || fields.line > fields.total) {
     return undefined;
   }

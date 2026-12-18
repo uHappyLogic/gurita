@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { FakeServer, SERVER_ID } from './fakeServer';
+import { takeStepSessionFile } from './stepSessionFile';
 import { COLOURS_KEY, storedColours } from '../colours';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
@@ -351,7 +352,7 @@ const stub = {
       const handed = takeEndFile(options.shellArgs ?? []);
       const terminal = {
         name: options.name,
-        args: handed.args,
+        args: takeStepSessionFile(handed.args, handed.endFile !== undefined).args,
         endFile: handed.endFile,
         env: options.env === undefined ? undefined : { ...options.env },
         cwd: options.cwd,

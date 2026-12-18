@@ -3755,14 +3755,14 @@ session known for them:
 - an interactive line, which opens its session in the run's terminal, and a shell step.
 
 To learn each step's session while the run goes, hand `chain` or `assign` the option
-`--session-file FILE`, as the task run takes it (see The task run above); the extension hands it to
-no chain and no Auto-assign run today. Each time a run of a line under an id the runner chose is
-about to start, the runner writes FILE whole afresh, at once, a file whose name opens
-`.gurita-sessions-` written beside it and renamed over it, so a reader that finds it standing reads
-all of it. It holds one JSON object, each entry naming the step where the task run's names a task:
+`--session-file FILE`, as the task run takes it (see The task run above). Each time a run of a line
+under an id the runner chose is about to start, the runner writes FILE whole afresh, at once, a file
+whose name opens `.gurita-sessions-` written beside it and renamed over it, so a reader that finds it
+standing reads all of it. It holds one JSON object, each entry naming the step where the task run's
+names a task, and, ahead of them, the number of the line running as `line`:
 
 ```
-{"sessions": [
+{"line": 2, "sessions": [
   {"line": 1, "total": 3, "skill": "answer-all-open-questions-with-recommendation", "harness": "claude", "session_id": "0b7c…", "started": 1795791005},
   {"line": 2, "total": 3, "skill": "derive-tasks", "harness": "claude", "session_id": "51fe…", "started": 1795791759}
 ]}
@@ -3773,11 +3773,22 @@ skill that line invokes, as the end file names them, or `null` for a line invoki
 Auto-assign run's entry is always line 1 of 1 with `skill` `null`, since its line invokes no skill,
 whatever the briefs in its prompt name. `started` is the moment that run of the line started, in
 whole seconds since the Unix epoch. The file holds one entry per step so far, in the chain's order,
-the session of a line's second run taking the place of its first's. A step with no session known
-writes nothing, so while it runs the file still ends on the last step that had one: the file does
-not say that the chain has moved on. A file that cannot be written is reported in one line before
-the line runs, `The session file <FILE> could not be written` and, on an Auto-assign run, why, and
+the session of a line's second run taking the place of its first's. As a chain's step with no session
+known starts, the runner writes the file too, its `line` naming that step and no entry added: the step
+running has a session known only while the last entry names the same line, so an earlier step's
+session no longer stands once the chain has moved on. An Auto-assign run with no session known writes
+nothing. A file that cannot be written is reported in one line before a line under an id runs,
+`The session file <FILE> could not be written` and, on an Auto-assign run, why, and
 the run goes on. Without the option no file is written, and the progress file is the same either way.
+
+The extension hands the option to every chain and every Auto-assign run of a mission or an idea, on a
+project connected to Discord or not, FILE being `sessions.json` in a fresh directory opening
+`gurita-sessions-` under the system's temporary directory, outside the project, as a task run's is. It
+reads the file five times a second while the run goes and holds the session of the step running, with
+its line, total, and skill, in memory only, under the mission's or the idea's path; it lets it go at a
+step reporting none and when the run ends, and takes the directory away then, or at the terminal's
+close should that come first. Nothing of it is stored. A run that belongs to neither is handed none,
+and neither is a run whose directory cannot be made, which runs all the same.
 
 ### Remote Control on interactive lines
 

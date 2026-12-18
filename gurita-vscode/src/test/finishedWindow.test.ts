@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { takeStepSessionFile } from './stepSessionFile';
 // A finished mission's window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens, the answer its page's ready message gets, read from a git fixture through
 // the plugin's own missions tool, the commit documents a click on a commit link opens, and the run its
@@ -168,7 +169,7 @@ const stub = {
       const terminal: StubTerminal = {
         name: options.name,
         cwd: options.cwd,
-        args: handed.args,
+        args: takeStepSessionFile(handed.args, handed.endFile !== undefined).args,
         endFile: handed.endFile,
         env: options.env === undefined ? undefined : { ...options.env },
         shows: [],

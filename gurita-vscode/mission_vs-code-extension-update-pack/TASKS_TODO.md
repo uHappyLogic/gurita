@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Hand Every Chain Run A Session File
-
-Have the extension hand a session file to every chain and Auto-assign run of a mission or an idea, connected to Discord or not, made afresh outside the project and taken away when the terminal closes as `gurita-vscode/src/taskSessions.ts` already does for the task run, and keep the running step's reported session, with its line, total, and skill, under the mission's or the idea's path while the run goes, `--progress-file` still handed only on a connected project's runs. It is what lets **Show thinking** find the session of the step actually running, so the kept session must give way once the chain has moved on to a step reporting none (a shell step, an interactive, Codex, or Antigravity line), which the file `runner.py chain` writes does not tell today, still ending on the last step that had a session; it is verified by run tests reading `--session-file` on a mission's chain, an idea's run, and an Auto-assign run of a project not connected, the step's session read from the file and let go at a step reporting none, and the file's directory gone once the terminal closes.
-
----
-
 ## Open A Thinking Window On A Step
 
 Let a thinking window be opened on the session of a chain's step, an Auto-assign run, or a run on an idea: its tab carries the skill alone, `Thinking: <skill>`, or the run's fixed name for a line invoking no skill, and its page's heading carries the recipe, the step's place in the chain, and the skill, above the harness, session id, and transcript path. The window behaves as every thinking window does today, its tab title and page fixed at opening, following that one transcript, one window per transcript as `openThinkingWindow` keys it; it is verified by the thinking window's and its page's tests drawing a step's session beside a task's.
