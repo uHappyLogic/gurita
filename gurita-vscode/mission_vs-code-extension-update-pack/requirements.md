@@ -48,5 +48,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 ## Decisions
 
+### Scope of the pack
+
+- **The pack is the nine improvements as handed over.** The mission covers the nine improvements the goal names and nothing more, read as the sections of `ideas/vs-code-extension-update-pack/idea.md` stood at the handover, their details included. The goal's closing phrase, "together with the further improvements collected in that pack", stays as written and names nothing beyond them. A further improvement joins the mission only through a revision of the mission's own goal.
+
 ## Out of Scope
 
