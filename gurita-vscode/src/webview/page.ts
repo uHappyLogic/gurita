@@ -208,12 +208,11 @@
 // extension posts what the mission's last run did, until its next run starts, the headline says it:
 // `Finished` or `Stopped`, for a chain that stopped the recipe line it stopped on of all its lines
 // and that line's skill, and how many questions it answered, such as
-// `Finished · answered 12 questions`, with every `Answered: <Short Title> → <answer>` line in full
-// beneath the status area, in the page's normal flow. The headline sticks to the
+// `Finished · answered 12 questions`, which questions those were drawn nowhere. The headline sticks to the
 // top edge of the window once the page is scrolled past it, over an opaque background, and is drawn
 // on every page, kept out of sight while no run is going and no last run is posted, so its space is
-// reserved whether or not it shows and a run starting or ending moves none of the page's content;
-// the list of answers does not stick and scrolls away with the content. Beneath the status area stand
+// reserved whether or not it shows and a run starting or ending moves none of the page's content.
+// Beneath the status area stand
 // the notices of what would stop a run before it is started, as the extension posts them with the
 // mission, each drawn only while its condition holds and nothing drawn while neither does: one while
 // the scope gate is not free, another started mission holding the scope or the gate not checked, the
@@ -488,9 +487,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * What the last run of a mission did, as the extension posts it once the run has ended and until
    * the mission's next run starts: whether it finished or stopped, for a chain that stopped the
-   * recipe line it stopped on, the number of its lines, and that line's skill, and the questions it
-   * answered, oldest first, each its Short Title and the short form of its answer, left out when git
-   * could not be read.
+   * recipe line it stopped on, the number of its lines, and that line's skill, and how many
+   * questions it answered, left out when git could not be read.
    */
   interface LastRun {
     mission: string;
@@ -498,7 +496,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     line?: number;
     total?: number;
     skill?: string;
-    answered?: { title: string; answer: string }[];
+    answered?: number;
   }
 
   /** What the status area's Show thinking button does while the mission's run goes: opens the running session, or stands disabled for `cause`. */
@@ -549,8 +547,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const TASK_WORD = 'Task:';
   /** The word opening the status area's headline once the last run ended, by how it ended. */
   const ENDED_WORDS: Record<LastRun['outcome'], string> = { finished: 'Finished', stopped: 'Stopped' };
-  /** The word opening each line of the list of what the last run answered. */
-  const ANSWERED_WORD = 'Answered:';
   /** The name the headline gives a run the extension posted no note for. */
   const UNNAMED_RUN = 'A run';
   /** The heading of the notices of what would stop a run, drawn only while at least one holds. */
@@ -1236,8 +1232,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * Fills `headline` with what the mission's last run `last` did, its parts set apart by a `·` drawn
    * out of the accessibility tree: `Finished` or `Stopped`; for a chain that stopped, the recipe
-   * line it stopped on as `line N of M` and that line's skill, where it invokes one; and, when the
-   * answers could be read, the count of the questions it answered, such as `answered 12 questions`.
+   * line it stopped on as `line N of M` and that line's skill, where it invokes one; and, when git
+   * could be read, the count of the questions it answered, such as `answered 12 questions`.
    */
   function drawEnded(headline: HTMLElement, last: LastRun): void {
     const parts: HTMLElement[] = [element('span', ENDED_WORDS[last.outcome] ?? ENDED_WORDS.stopped, 'status-state')];
@@ -1251,8 +1247,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
         parts.push(skill);
       }
     }
-    if (Array.isArray(last.answered)) {
-      parts.push(element('span', `answered ${questionCount(last.answered.length)}`, 'status-answered'));
+    if (typeof last.answered === 'number') {
+      parts.push(element('span', `answered ${questionCount(last.answered)}`, 'status-answered'));
     }
     parts.forEach((part, index) => {
       if (index > 0) {
@@ -1267,26 +1263,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Whether `value` is a whole number of at least 1. */
   function isCount(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 1;
-  }
-
-  /**
-   * The list of what the mission's last run `last` answered, drawn directly beneath the status area
-   * in the page's normal flow, so it scrolls away with the content while the headline sticks: one
-   * line per question, oldest first, `Answered: <Short Title> → <answer>`, each in full. Undefined
-   * while the run answered nothing or its answers could not be read.
-   */
-  function drawAnswered(last: LastRun): HTMLElement | undefined {
-    if (!Array.isArray(last.answered) || last.answered.length === 0) {
-      return undefined;
-    }
-    const list = element('ul', undefined, 'status-answers');
-    list.setAttribute('aria-label', 'Questions the last run answered');
-    for (const each of last.answered) {
-      const item = element('li', undefined, 'status-answer');
-      item.append(element('span', ANSWERED_WORD, 'answered-word'), document.createTextNode(` ${each.title} → ${each.answer}`));
-      list.append(item);
-    }
-    return list;
   }
 
   /**
@@ -2201,10 +2177,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const busy = running.has(mission.path);
     const last = busy ? undefined : lastRuns.get(mission.path);
     page.append(drawIntroduction(mission), drawWorkflow(mission.step, mission.additionalRounds, busy), drawStatusArea(mission, busy, runs.get(mission.path), last));
-    const answered = last === undefined ? undefined : drawAnswered(last);
-    if (answered !== undefined) {
-      page.append(answered);
-    }
     const stops = drawStops(mission.stops);
     if (stops !== undefined) {
       page.append(stops);

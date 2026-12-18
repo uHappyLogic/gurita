@@ -754,20 +754,17 @@ of the questions the run answered, the parts set apart by `·`, such as
 `Stopped · line 3 of 4 · provide-alternatives-to-all-open-questions · answered 2 questions`. A
 stopped run is drawn with its word and the headline's border in the theme's warning colour. A
 stopped task run or Auto-assign run, and a run whose terminal was closed before its end file
-stood, names no line. Directly beneath the headline, in the page's normal flow, stands every
-question the run answered, oldest first, one line each in full, such as
-`Answered: Data file format → CSV`; unlike the headline this list does not stick, and scrolls away
-with the rest of the page. How the run ended is read from its end file (see The end file below).
-What it answered is read from git: when a run of the mission starts, the extension notes the
-commit `HEAD` names, and once it has ended it reads the commits made since that changed the
-mission's `open_questions.xml` and whose subject opens with `Recommendation-answer:`,
-`Alternative-answer:`, or `Manual-answer:`. The question's title is the rest of the subject; the
-answer shown is the text the commit's body opens with before its first ` — `, the alternative's id
-or the recommended option, and for a typed answer the body's first sentence, cut to 80 characters
-with an ellipsis where it is longer. Nothing else the run changed is reported, and the question
-document is not compared before and after. **Derive and complete tasks** gets one report, at its
+stood, names no line. The count is all the page says of the answers, after an answer sweep and
+after a single **Answer** or **Answer with this alternative** click alike: which questions were
+answered, and how, stands in the mission's `requirements.md` and its answer commits. How the run
+ended is read from its end file (see The end file below). How many questions it answered is read
+from git: when a run of the mission starts, the extension notes the commit `HEAD` names, and once
+it has ended it counts the commits made since that changed the mission's `open_questions.xml` and
+whose subject opens with `Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`.
+Nothing else the run changed is reported, and the question document is not compared before and
+after. **Derive and complete tasks** gets one report, at its
 task run's end, covering everything since its chain started. When git cannot be read the headline
-leaves the count out and no answers are listed. The report is kept in memory by mission path for
+leaves the count out. The report is kept in memory by mission path for
 the editor's session and sent with every page, so it is still there when you close the mission's
 window and open it again, and after its terminal closes; it is cleared when the mission's next run
 starts, and a restart of the editor drops it. Nothing is written to disk.

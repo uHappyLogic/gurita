@@ -1714,29 +1714,20 @@ function endedParts(headline: FakeElement): string[] {
     .map((child) => child.textContent);
 }
 
-/** The drawn list of what the last run answered, its lines' texts, and its place among the page's parts. */
-function answeredList(page: Page): { lines: string[]; place: number; parts: string[] } | undefined {
-  const lists = page.root.all().filter((each) => each.has('status-answers'));
-  if (lists.length === 0) {
-    return undefined;
-  }
-  assert.strictEqual(lists.length, 1, 'the page draws at most one list of answers');
-  const drawn = page.root.all().find((each) => each.has('page'));
-  assert.ok(drawn !== undefined);
-  const parts = drawn.children.filter((child): child is FakeElement => child instanceof FakeElement);
-  return {
-    lines: lists[0].children.filter((child): child is FakeElement => child instanceof FakeElement).map((item) => renderedText(item)),
-    place: parts.indexOf(lists[0]),
-    parts: parts.map((each) => each.className),
-  };
+/** Asserts that the page lists no answer of the last run: none of its text opens an `Answered:` line, and the status area holds its headline alone. */
+function assertNoAnswerList(page: Page): void {
+  assert.ok(!renderedText(page.root).includes('Answered:'), 'no Answered: line is drawn');
+  const area = page.root.all().find((each) => each.has('status-area'));
+  assert.ok(area !== undefined);
+  assert.strictEqual(area.children.filter((child) => child instanceof FakeElement).length, 1, 'the status area holds its headline alone');
 }
 
-const TWELVE = Array.from({ length: 12 }, (_, index) => ({ title: `Question ${index + 1}`, answer: `answer ${index + 1}` }));
-
-test("once a run has ended the status area's headline says whether it finished or stopped and counts the questions it answered, every Answered: line in full beneath it", () => {
+test("once a run has ended the status area's headline says whether it finished or stopped and counts the questions it answered, after an answer sweep and after a single answer alike, no list of them drawn", () => {
   const page = loadPage();
-  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'finished', answered: TWELVE })] });
-  const { headline, place, parts } = statusArea(page);
+  page.send(alphaPage([]));
+  const { parts: idle } = statusArea(page);
+  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'finished', answered: 12 })] });
+  const { headline, parts } = statusArea(page);
   assert.strictEqual(headline.has('idle'), false, 'the headline shows');
   assert.strictEqual(headline.has('ended'), true);
   assert.strictEqual(headline.getAttribute('aria-hidden'), 'false');
@@ -1744,41 +1735,38 @@ test("once a run has ended the status area's headline says whether it finished o
   assert.deepStrictEqual(endedParts(headline), ['Finished', 'answered 12 questions']);
   assert.strictEqual(renderedText(headline), 'Finished·answered 12 questions', 'set apart by a separator');
   assert.ok(!headline.all().some((each) => each.tagName === 'button'), 'an ended headline draws no control');
-  const list = answeredList(page);
-  assert.ok(list !== undefined, 'the answers are listed');
-  assert.deepStrictEqual(list.lines, TWELVE.map((each) => `Answered: ${each.title} → ${each.answer}`), 'every answer in full, in order');
-  assert.strictEqual(list.place, place + 1, 'directly beneath the status area');
-  assert.ok(!parts[list.place].split(' ').includes('status-area'), 'outside the sticky status area, in the normal flow');
+  assert.deepStrictEqual(parts, idle, 'an answer sweep adds no part to the page');
+  assertNoAnswerList(page);
 
-  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'finished', answered: [{ title: 'Data file format', answer: 'CSV' }] })] });
-  assert.deepStrictEqual(endedParts(statusArea(page).headline), ['Finished', 'answered 1 question']);
-  assert.deepStrictEqual(answeredList(page)?.lines, ['Answered: Data file format → CSV']);
+  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'finished', answered: 1 })] });
+  const single = statusArea(page);
+  assert.deepStrictEqual(endedParts(single.headline), ['Finished', 'answered 1 question']);
+  assert.deepStrictEqual(single.parts, idle, 'nor does a single answer');
+  assertNoAnswerList(page);
 });
 
 test("a stopped chain's headline names the recipe line it stopped on of the total and that line's skill, a run that answered nothing says so, and one whose answers were not read counts none", () => {
   const page = loadPage();
   page.send({
     ...(alphaPage([]) as Record<string, unknown>),
-    lastRuns: [alphaLast({ outcome: 'stopped', line: 3, total: 5, skill: 'provide-alternatives-to-all-open-questions', answered: [{ title: 'Pane Layout', answer: 'split' }] })],
+    lastRuns: [alphaLast({ outcome: 'stopped', line: 3, total: 5, skill: 'provide-alternatives-to-all-open-questions', answered: 1 })],
   });
   const { headline } = statusArea(page);
   assert.strictEqual(headline.has('stopped'), true, 'drawn as stopped');
   assert.deepStrictEqual(endedParts(headline), ['Stopped', 'line 3 of 5', 'provide-alternatives-to-all-open-questions', 'answered 1 question']);
-  assert.deepStrictEqual(answeredList(page)?.lines, ['Answered: Pane Layout → split']);
+  assertNoAnswerList(page);
 
-  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'stopped', line: 2, total: 2, answered: [] })] });
+  page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'stopped', line: 2, total: 2, answered: 0 })] });
   assert.deepStrictEqual(endedParts(statusArea(page).headline), ['Stopped', 'line 2 of 2', 'answered no questions'], 'a line invoking no skill names none');
-  assert.strictEqual(answeredList(page), undefined, 'a run that answered nothing lists nothing');
 
   page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [alphaLast({ outcome: 'stopped' })] });
   assert.deepStrictEqual(endedParts(statusArea(page).headline), ['Stopped'], 'a stopped task run names no line, and answers git could not read are not counted');
-  assert.strictEqual(answeredList(page), undefined);
   assert.strictEqual(statusArea(page).headline.has('finished'), false);
 });
 
 test("the last run's report stands on every page posted until the next run starts, is replaced by the running headline while that run goes, and shows only on its own mission's page", () => {
   const page = loadPage();
-  const report = alphaLast({ outcome: 'finished', answered: [{ title: 'Data file format', answer: 'CSV' }] });
+  const report = alphaLast({ outcome: 'finished', answered: 1 });
   page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [report] });
   const before = statusArea(page);
   page.send({ type: 'running', missions: [], lastRuns: [report] });
@@ -1787,28 +1775,21 @@ test("the last run's report stands on every page posted until the next run start
   const running = statusArea(page);
   assert.strictEqual(running.headline.has('ended'), false, 'the next run shows its running headline');
   assert.strictEqual(headlineParts(running.headline)[0], 'Running');
-  assert.strictEqual(answeredList(page), undefined, 'and no answers');
+  assert.ok(!renderedText(running.headline).includes('answered'), 'and no count');
   assert.strictEqual(running.place, before.place, 'the status area keeps its place');
   page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [alphaRun(1764251405)], lastRuns: [report] });
   assert.strictEqual(headlineParts(statusArea(page).headline)[0], 'Running', 'a run going is shown over any report');
-  assert.strictEqual(answeredList(page), undefined);
   page.send({ ...(alphaPage([]) as Record<string, unknown>), lastRuns: [] });
   assert.strictEqual(statusArea(page).headline.has('idle'), true, 'a page posted with no report draws the idle headline');
   page.send({ ...(pageOf(mission(BETA, 'Beta'), []) as Record<string, unknown>), lastRuns: [report] });
   assert.strictEqual(statusArea(page).headline.has('idle'), true, "another mission's report shows nothing on this page");
-  assert.strictEqual(answeredList(page), undefined);
 });
 
-test("the stylesheet draws a stopped headline in the warning colour and leaves the answers list unpinned", () => {
+test("the stylesheet draws a stopped headline in the warning colour", () => {
   const rules = stylesheetRules();
   const stopped = rules.find((rule) => rule.selectors.includes('.status-headline.ended.stopped .status-state'));
   assert.ok(stopped !== undefined);
   assert.strictEqual(stopped.declarations.get('color'), 'var(--vscode-editorWarning-foreground)', 'a warning colour, never the error colour');
-  const answers = rules.filter((rule) => rule.selectors.some((selector) => selector.startsWith('.status-answers')));
-  assert.ok(answers.length > 0, 'the stylesheet holds a rule for the answers list');
-  for (const rule of answers) {
-    assert.ok(rule.declarations.get('position') !== 'sticky', `${rule.selectors.join(', ')} does not stick`);
-  }
 });
 
 const GATE_NOTICE_LINE = 'The scope is held by another started mission or could not be checked, so a run that derives, adds, or completes tasks would stop.';

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ANSWER_LENGTH, parseAnswers, parseRemoteSessionId, parseRunEnd, readAnswers, readHead, readRemoteSessionId, readRunEnd, shortAnswer } from '../lastRun';
+import { countAnswers, countAnswerSubjects, parseRemoteSessionId, parseRunEnd, readHead, readRemoteSessionId, readRunEnd } from '../lastRun';
 
 const MISSION = 'lib/mission_alpha/';
 const OTHER = 'lib/mission_beta/';
@@ -55,64 +55,45 @@ test("the end file's text reads as the runner's outcome, with a stopped chain's 
   assert.deepStrictEqual(readRunEnd(path.join(os.tmpdir(), 'gurita-no-such-end-file')), { outcome: 'stopped' }, 'a file that cannot be read reads as stopped');
 });
 
-test("an embedded answer's short form is the body's text before its first spaced em dash, a typed one the body's first sentence cut to a fixed length", () => {
-  assert.strictEqual(shortAnswer('Alternative-answer', 'csv — CSV, read with the standard library — and nothing else'), 'csv');
-  assert.strictEqual(shortAnswer('Recommendation-answer', 'Only the headline sticks — A run that records every standing recommendation answers a dozen questions.\n'), 'Only the headline sticks');
-  assert.strictEqual(shortAnswer('Recommendation-answer', 'CSV'), 'CSV', 'a body with no separator is the answer whole');
-  assert.strictEqual(shortAnswer('Manual-answer', 'Use CSV. JSON was considered and set aside.\n\nCo-Authored-By: Someone <x@example.com>'), 'Use CSV.');
-  assert.strictEqual(shortAnswer('Manual-answer', 'Use CSV\nfor every file'), 'Use CSV for every file', 'a body of no full sentence is its opening paragraph, its lines joined');
-  const long = 'Scripted capture as an ordinary agent task, chosen over the standing pick (On-list maintainer task) and matching none of the alternatives';
-  const cut = shortAnswer('Manual-answer', `${long}. More.`);
-  assert.strictEqual(cut.length, ANSWER_LENGTH);
-  assert.ok(cut.endsWith('…'), 'a cut opening ends in an ellipsis');
-  assert.ok(long.startsWith(cut.slice(0, -1)));
-  assert.strictEqual(shortAnswer('Manual-answer', 'version 1.2 stays. Then more.'), 'version 1.2 stays.', 'a full stop inside a number ends no sentence');
-  assert.strictEqual(shortAnswer('Manual-answer', ''), '');
-});
-
-test("a log's print reads as the answered questions in its order, every other subject passed over", () => {
+test("a log's print counts its answer subjects, every other subject passed over", () => {
   const print = [
-    '\x1eRecommendation-answer: Data file format\x1fcsv — CSV is read with the standard library\n\n',
-    '\x1eRequirements-review: lib/mission_alpha/\x1f\n',
-    '\x1eAlternative-answer: Cache size\x1fsmall — 64 entries\n',
-    '\x1eManual-answer: Naming\x1fCall it gurita. It is short.\n\nCo-Authored-By: A <a@example.com>\n',
-  ].join('');
-  assert.deepStrictEqual(parseAnswers(print), [
-    { title: 'Data file format', answer: 'csv' },
-    { title: 'Cache size', answer: 'small' },
-    { title: 'Naming', answer: 'Call it gurita.' },
-  ]);
-  assert.deepStrictEqual(parseAnswers(''), []);
+    'Recommendation-answer: Data file format',
+    'Requirements-review: lib/mission_alpha/',
+    'Alternative-answer: Cache size',
+    'Manual-answer: Naming',
+    'Manual-answer: ',
+    'Undo Manual-answer: Naming',
+    '',
+  ].join('\n');
+  assert.strictEqual(countAnswerSubjects(print), 3);
+  assert.strictEqual(countAnswerSubjects(''), 0);
 });
 
-test("the answers read since a noted HEAD are the mission's answer commits made after it, oldest first, and nothing else", async () => {
+test("the answers counted since a noted HEAD are the mission's answer commits made after it, and nothing else", async () => {
   const root = repository();
   commit(root, MISSION, 'Recommendation-answer: Made before the run\n\nold — before');
   const head = await readHead(root);
   assert.ok(head !== undefined && /^[0-9a-f]{40}$/.test(head), 'HEAD reads as its commit');
-  assert.deepStrictEqual(await readAnswers(root, MISSION, head), [], 'no commit made since answers nothing');
+  assert.strictEqual(await countAnswers(root, MISSION, head), 0, 'no commit made since answers nothing');
 
   commit(root, MISSION, 'Recommendation-answer: Data file format\n\ncsv — CSV is read with the standard library');
-  commit(root, MISSION, 'Requirements-review: lib/mission_alpha/\n');
+  assert.strictEqual(await countAnswers(root, MISSION, head), 1, 'a single answer counts one');
+  commit(root, MISSION, 'Requirements-review: lib/mission_alpha/\n\nManual-answer: a line of a body is no answer');
   commit(root, OTHER, "Alternative-answer: Another mission's question\n\nx — y");
   commit(root, MISSION, 'Alternative-answer: Cache size\n\nsmall — 64 entries');
   commit(root, MISSION, 'Manual-answer: Naming\n\nCall it gurita. It is short.\n\nCo-Authored-By: A <a@example.com>');
-  assert.deepStrictEqual(await readAnswers(root, MISSION, head), [
-    { title: 'Data file format', answer: 'csv' },
-    { title: 'Cache size', answer: 'small' },
-    { title: 'Naming', answer: 'Call it gurita.' },
-  ]);
-  assert.deepStrictEqual(await readAnswers(root, OTHER, head), [{ title: "Another mission's question", answer: 'x' }], "another mission's answers are its own");
+  assert.strictEqual(await countAnswers(root, MISSION, head), 3);
+  assert.strictEqual(await countAnswers(root, OTHER, head), 1, "another mission's answers are its own");
 });
 
-test('a git read that fails reads as undefined, never as an empty list', async () => {
+test('a git read that fails reads as undefined, never as a count of none', async () => {
   const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-last-run-none-')));
   assert.strictEqual(await readHead(bare), undefined, 'a directory holding no repository has no HEAD');
   git(bare, 'init', '-q');
   assert.strictEqual(await readHead(bare), undefined, 'nor has a repository holding no commit');
   const root = repository();
-  assert.strictEqual(await readAnswers(root, MISSION, 'not-a-commit'), undefined);
-  assert.strictEqual(await readAnswers(root, MISSION, 'deadbeefdeadbeef'), undefined, 'a commit git does not hold reads as failed');
+  assert.strictEqual(await countAnswers(root, MISSION, 'not-a-commit'), undefined);
+  assert.strictEqual(await countAnswers(root, MISSION, 'deadbeefdeadbeef'), undefined, 'a commit git does not hold reads as failed');
   assert.strictEqual(await readHead(root, path.join(os.tmpdir(), 'gurita-no-such-git')), undefined, 'a git that cannot be started reads as failed');
 });
 

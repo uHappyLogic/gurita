@@ -1,16 +1,14 @@
 // What the last run of a mission did, as the mission page's status area reports it once the run has
-// ended: how it ended, read from the end file the runner writes (`--end-file`), and the questions it
-// answered, read from git. The extension notes the repository's HEAD when a run starts
-// (`readHead`, `git rev-parse HEAD`) and, once the run has ended, reads the commits made since that
+// ended: how it ended, read from the end file the runner writes (`--end-file`), and how many questions
+// it answered, read from git. The extension notes the repository's HEAD when a run starts
+// (`readHead`, `git rev-parse HEAD`) and, once the run has ended, counts the commits made since that
 // changed the mission's `open_questions.xml` whose subject opens with `Recommendation-answer:`,
-// `Alternative-answer:`, or `Manual-answer:` (`readAnswers`, one `git log`), oldest first, as it
-// already reads `Task-completion:` subjects. The Short Title is the rest of the subject; the short
-// form of the answer is, for the first two, the body's text before its first ` — ` (the
-// alternative id, or the recommended option), and for a typed answer the opening of the free-text
-// body cut to its first sentence and to `ANSWER_LENGTH` characters (`shortAnswer`). The question
-// document is not compared before and after the run, and nothing else the run changed is
-// reported. Every git read runs `git` through `execFile` from the project root, a read that fails
-// giving undefined, so the report then carries no answered questions rather than a wrong count.
+// `Alternative-answer:`, or `Manual-answer:` (`countAnswers`, one `git log`), as it already reads
+// `Task-completion:` subjects. Which questions those were and what was answered is not worked out:
+// the report is the count alone, and no commit's body is read. The question document is not
+// compared before and after the run, and nothing else the run changed is reported. Every git read
+// runs `git` through `execFile` from the project root, a read that fails giving undefined, so the
+// report then carries no count rather than a wrong one.
 // Beside them stand the four reads of what the runner writes only on a connected project's runs and
 // Discord alone reads (`discordRunFacts.ts`): the end file's `ended_on`, the line a stopped run
 // ended on (`readEndedOn`), a chain's progress file, the line it has reached (`readChainProgress`),
@@ -37,50 +35,31 @@ export interface RunEnd {
   skill?: string;
 }
 
-/** One question a run answered: its Short Title and the short form of its answer. */
-export interface Answered {
-  title: string;
-  answer: string;
-}
-
 /**
  * What the last run of a mission did, as the extension keeps it in memory by the mission's path:
- * how it ended and, when git could be read, the questions it answered, oldest first; `answered` is
- * left out when they could not be read.
+ * how it ended and, when git could be read, how many questions it answered; `answered` is left out
+ * when they could not be read.
  */
 export interface LastRun extends RunEnd {
-  answered?: Answered[];
+  answered?: number;
 }
 
-/** The reads of git a run's report takes: HEAD as a run starts, and the answers committed since as it ends. */
+/** The reads of git a run's report takes: HEAD as a run starts, and the count of the answers committed since as it ends. */
 export interface RunHistory {
   /** The commit HEAD names in the project at `root`, undefined when git could not be read. */
   head(root: string): Promise<string | undefined>;
-  /** The questions of the mission at `mission` answered by the commits made since `since`, oldest first, undefined when git could not be read. */
-  answers(root: string, mission: string, since: string): Promise<Answered[] | undefined>;
+  /** How many questions of the mission at `mission` the commits made since `since` answered, undefined when git could not be read. */
+  answers(root: string, mission: string, since: string): Promise<number | undefined>;
 }
 
 /** The three subject markers of an answer commit, each followed by `: ` and the question's Short Title. */
 export const ANSWER_MARKERS = ['Recommendation-answer', 'Alternative-answer', 'Manual-answer'] as const;
 
-/** The longest short form of a typed answer, in characters, an ellipsis ending one cut there. */
-export const ANSWER_LENGTH = 80;
-
-/** The separator between an embedded answer's option and its rationale or description. */
-const ANSWER_SEPARATOR = ' — ';
-
-/** The characters marking the start of each commit's record, and the end of its subject, in the log's print. */
-const RECORD = '\x1e';
-const FIELD = '\x1f';
-
 /** An answer commit's subject: its marker, then `: ` and the Short Title. */
-const ANSWER_SUBJECT = /^(Recommendation-answer|Alternative-answer|Manual-answer): (.*\S.*)$/;
+const ANSWER_SUBJECT = new RegExp(`^(${ANSWER_MARKERS.join('|')}): .*\\S`);
 
 /** A commit name as `git rev-parse HEAD` prints it. */
 const COMMIT = /^[0-9a-f]{4,64}$/;
-
-/** The end of a body's first sentence: a full stop, question mark, or exclamation mark followed by whitespace or the end. */
-const SENTENCE_END = /[.!?](?=\s|$)/;
 
 /** Whether `value` is a whole number of at least 1. */
 function isCount(value: unknown): value is number {
@@ -273,44 +252,11 @@ export function readReopenedTask(file: string): ReopenedTask | undefined {
 }
 
 /**
- * The short form of the answer an answer commit with the subject marker `marker` recorded, from its
- * body: for a `Recommendation-answer:` or an `Alternative-answer:` the body's text before its first
- * ` — `, the option or the alternative id, and for a `Manual-answer:` the opening of the typed body,
- * its whitespace collapsed, cut to its first sentence and then to `ANSWER_LENGTH` characters, an
- * ellipsis ending a cut one. An empty string when the body holds nothing.
+ * How many of the subjects `print` holds, one commit's a line as `countAnswers` asks `git log` for
+ * them, are an answer commit's, every other subject passed over.
  */
-export function shortAnswer(marker: string, body: string): string {
-  const text = body.trim();
-  if (marker !== 'Manual-answer') {
-    const firstLine = text.split('\n')[0];
-    const at = firstLine.indexOf(ANSWER_SEPARATOR);
-    return (at < 0 ? firstLine : firstLine.slice(0, at)).trim();
-  }
-  const opening = text.split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim();
-  const end = SENTENCE_END.exec(opening);
-  const sentence = end === null ? opening : opening.slice(0, end.index + 1);
-  return sentence.length <= ANSWER_LENGTH ? sentence : `${sentence.slice(0, ANSWER_LENGTH - 1).trimEnd()}…`;
-}
-
-/**
- * The questions answered by the commits of a `git log` print in the form `readAnswers` asks for,
- * each commit's record opened by `\x1e` and its subject ended by `\x1f`, in the print's order: one
- * per commit whose subject is an answer subject, its Short Title the rest of the subject and its
- * answer the short form of its body (`shortAnswer`). A commit with any other subject is passed over.
- */
-export function parseAnswers(print: string): Answered[] {
-  const answered: Answered[] = [];
-  for (const record of print.split(RECORD).slice(1)) {
-    const at = record.indexOf(FIELD);
-    const subject = (at < 0 ? record : record.slice(0, at)).trim();
-    const body = at < 0 ? '' : record.slice(at + 1);
-    const matched = ANSWER_SUBJECT.exec(subject);
-    if (matched === null) {
-      continue;
-    }
-    answered.push({ title: matched[2].trim(), answer: shortAnswer(matched[1], body) });
-  }
-  return answered;
+export function countAnswerSubjects(print: string): number {
+  return print.split('\n').filter((subject) => ANSWER_SUBJECT.test(subject)).length;
 }
 
 /** Runs `git` with `args` from `root`, giving its standard output, or undefined when it failed or could not be started. */
@@ -329,31 +275,30 @@ export async function readHead(root: string, git = 'git'): Promise<string | unde
 }
 
 /**
- * The questions of the mission at `mission`, its path as `missions.py live` prints it, answered by
- * the commits made in the project at `root` since the commit `since`, oldest first: the commits of
+ * How many questions of the mission at `mission`, its path as `missions.py live` prints it, were
+ * answered by the commits made in the project at `root` since the commit `since`: the commits of
  * `since..HEAD` that changed the mission's `open_questions.xml` and whose subject opens with an
- * answer marker, read with one `git log`. Undefined when git could not be read or `since` names no
- * commit.
+ * answer marker, counted from one `git log`, whose `--grep` matches a body's line too, so each
+ * subject is looked at again. Undefined when git could not be read or `since` names no commit.
  */
-export async function readAnswers(root: string, mission: string, since: string, git = 'git'): Promise<Answered[] | undefined> {
+export async function countAnswers(root: string, mission: string, since: string, git = 'git'): Promise<number | undefined> {
   if (!COMMIT.test(since)) {
     return undefined;
   }
   const printed = await runGit(git, root, [
     'log',
-    '--reverse',
-    `--format=${RECORD}%s${FIELD}%b`,
+    '--format=%s',
     '-E',
     `--grep=^(${ANSWER_MARKERS.join('|')}): `,
     `${since}..HEAD`,
     '--',
     `:(literal)${mission}open_questions.xml`,
   ]);
-  return printed === undefined ? undefined : parseAnswers(printed);
+  return printed === undefined ? undefined : countAnswerSubjects(printed);
 }
 
 /** The reads of git a run's report takes, run with `git` from the project root. */
 export const gitRunHistory: RunHistory = {
   head: (root) => readHead(root),
-  answers: (root, mission, since) => readAnswers(root, mission, since),
+  answers: (root, mission, since) => countAnswers(root, mission, since),
 };

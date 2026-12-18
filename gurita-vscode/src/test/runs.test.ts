@@ -208,13 +208,13 @@ const STAGES: Record<string, import('../workflow').WorkflowStep> = {
 };
 /**
  * The git the stubbed history reads: the HEAD it names as a run starts, undefined, as for every test
- * not about a run's report, reading as git not read, and the questions each read of the answers
- * since a HEAD gives, with every read of it noted.
+ * not about a run's report, reading as git not read, and how many questions each read of the
+ * answers since a HEAD counts, with every read of it noted.
  */
 const history: {
   head: string | undefined;
   heads: string[];
-  answered: import('../lastRun').Answered[] | undefined;
+  answered: number | undefined;
   reads: { root: string; mission: string; since: string }[];
 } = { head: undefined, heads: [], answered: undefined, reads: [] };
 /**
@@ -959,8 +959,8 @@ function signalEnd(terminal: StubTerminal, document: { outcome: string; line?: n
   fs.writeFileSync(terminal.endFile, JSON.stringify({ line: null, total: null, skill: null, ...document }, null, 2));
 }
 
-/** Notes the stubbed history's HEAD as `head` and the questions it gives as `answered`, its reads cleared. */
-function useHistory(head: string | undefined, answered: import('../lastRun').Answered[] | undefined): void {
+/** Notes the stubbed history's HEAD as `head` and the count it gives as `answered`, its reads cleared. */
+function useHistory(head: string | undefined, answered: number | undefined): void {
   history.head = head;
   history.heads.length = 0;
   history.answered = answered;
@@ -972,12 +972,10 @@ function reportsOf(...missions: string[]): import('../runs').PostedLastRun[] {
   return runs.lastRunReports().filter((report) => missions.includes(report.mission));
 }
 
-const ANSWERED = [
-  { title: 'Data file format', answer: 'csv' },
-  { title: 'Naming', answer: 'Call it gurita.' },
-];
+/** How many questions the stubbed history counts in the tests of a run's report. */
+const ANSWERED = 2;
 
-test("a run ended at its end file is noted as its mission's last run, as its end file says, with the questions answered since the HEAD noted at its start, until the mission's next run starts", async () => {
+test("a run ended at its end file is noted as its mission's last run, as its end file says, with the count of the questions answered since the HEAD noted at its start, until the mission's next run starts", async () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   try {
     useHistory('1111111111111111111111111111111111111111', ANSWERED);
@@ -1000,7 +998,7 @@ test("a run ended at its end file is noted as its mission's last run, as its end
     await pollsPass();
     assert.deepStrictEqual(history.reads.length, 1, 'and the answers are not read again');
 
-    useHistory('3333333333333333333333333333333333333333', []);
+    useHistory('3333333333333333333333333333333333333333', 0);
     runs.startChain(context, '/project', 'mission_xi/', 'Review requirements', ['echo review'], { path: 'mission_xi/' });
     const other = created[created.length - 1];
     signalEnd(other, { outcome: 'finished' });
@@ -1009,9 +1007,9 @@ test("a run ended at its end file is noted as its mission's last run, as its end
       reportsOf('mission_nu/', 'mission_xi/').map((report) => [report.mission, report.outcome, report.answered]),
       [
         ['mission_nu/', 'stopped', ANSWERED],
-        ['mission_xi/', 'finished', []],
+        ['mission_xi/', 'finished', 0],
       ],
-      'each mission keeps its own, a run that answered nothing noting none',
+      'each mission keeps its own, a run that answered nothing counting none',
     );
     runs.startChain(context, '/project', 'mission_nu/', 'Review requirements', ['echo again'], { path: 'mission_nu/' });
     const again = created[created.length - 1];
@@ -1023,8 +1021,8 @@ test("a run ended at its end file is noted as its mission's last run, as its end
   }
 });
 
-test("a run whose terminal closed before its end file was seen is noted as its file says, and one closed with none standing as stopped, its answers added once read", async () => {
-  useHistory('4444444444444444444444444444444444444444', [ANSWERED[0]]);
+test("a run whose terminal closed before its end file was seen is noted as its file says, and one closed with none standing as stopped, the count of its answers added once read", async () => {
+  useHistory('4444444444444444444444444444444444444444', 1);
   runs.startChain(context, '/project', 'mission_omicron/', 'Review requirements', ['echo review'], { path: 'mission_omicron/' });
   const finished = created[created.length - 1];
   events.length = 0;
@@ -1033,7 +1031,7 @@ test("a run whose terminal closed before its end file was seen is noted as its f
   close(finished);
   assert.deepStrictEqual(reportsOf('mission_omicron/'), [{ mission: 'mission_omicron/', outcome: 'finished' }], 'noted at the close as its end file says');
   await until(() => reportsOf('mission_omicron/')[0]?.answered !== undefined, 'its answers are added once read');
-  assert.deepStrictEqual(reportsOf('mission_omicron/'), [{ mission: 'mission_omicron/', outcome: 'finished', answered: [ANSWERED[0]] }]);
+  assert.deepStrictEqual(reportsOf('mission_omicron/'), [{ mission: 'mission_omicron/', outcome: 'finished', answered: 1 }]);
   assert.deepStrictEqual(events, ['ended ', 'ended '], 'the close is told, then the answers read');
   await pollsPass();
   assert.deepStrictEqual(events, ['ended ', 'ended '], 'and nothing more, the end file not reporting it twice');
@@ -1057,7 +1055,7 @@ test("a run whose terminal closed before its end file was seen is noted as its f
   useHistory(undefined, undefined);
 });
 
-test("the report of Derive and complete tasks is noted once, at the task run's end, with the answers read since the HEAD noted at its chain's start", async () => {
+test("the report of Derive and complete tasks is noted once, at the task run's end, with the answers counted since the HEAD noted at its chain's start", async () => {
   settings[runs.AUTO_CLOSE_SETTING] = false;
   try {
     useHistory('5555555555555555555555555555555555555555', ANSWERED);
@@ -1448,7 +1446,7 @@ test("a connected project's chain is reported as it starts, as each line its pro
 
     // A stopped chain fired from a question's control: the line it ended on is told, the page's report holding none of it.
     reporting.told.length = 0;
-    useHistory('abc1234', []);
+    useHistory('abc1234', 0);
     await runs.startAction(context, '/project', stoppedMission, 'answer-open-question', ['echo answer'], { path: stoppedMission, 'Short Title': 'Data file format', 'answer text': 'csv' });
     const stopped = created[created.length - 1];
     assert.deepStrictEqual(JSON.parse(reporting.told[0].slice('started '.length)), {
@@ -1467,7 +1465,7 @@ test("a connected project's chain is reported as it starts, as each line its pro
         endedOn: '(the line printed nothing)',
       })}`,
     );
-    assert.deepStrictEqual(reportsOf(stoppedMission), [{ mission: stoppedMission, outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', answered: [] }], "the page's last run holds no line it ended on");
+    assert.deepStrictEqual(reportsOf(stoppedMission), [{ mission: stoppedMission, outcome: 'stopped', line: 1, total: 1, skill: 'answer-open-question', answered: 0 }], "the page's last run holds no line it ended on");
     close(stopped);
 
     // A chain whose terminal closed before its end file stood is reported stopped at the close.
@@ -1652,7 +1650,7 @@ test("a connected chain driven through scripted progress and end files is drawn 
     const layout = await connectLayout(mission, 'Threaded');
     const { server, state, runLine } = layout;
     assert.deepStrictEqual([state(), runLine()], ['idle', undefined], 'before any run');
-    useHistory('abc1234', ANSWERED.slice(0, 1));
+    useHistory('abc1234', 1);
 
     await runs.startAction(context, '/project', mission, 'Review requirements', ['echo one', 'echo two'], { path: mission }, undefined, 'Opus deep');
     const finished = created[created.length - 1];
@@ -1670,7 +1668,7 @@ test("a connected chain driven through scripted progress and end files is drawn 
     assert.deepStrictEqual(layout.posted(), [], 'and nothing is posted in needs-you');
 
     // A chain started from a question's control, stopped at its end signal with its terminal left open.
-    useHistory('abc1234', []);
+    useHistory('abc1234', 0);
     await runs.startAction(context, '/project', mission, 'answer-open-question', ['echo one', 'false', 'echo three'], { path: mission, 'Short Title': 'Data file format', 'answer text': 'csv' });
     const stopped = created[created.length - 1];
     writeProgress(stopped, 2, 3, null);
@@ -2048,7 +2046,7 @@ test("a connected chain reaching its closing interactive claude line shows the s
     const layout = await connectLayout(mission, 'Reached');
     const { server, state, runLine } = layout;
     const session = (): string | undefined => layout.lines().find((line) => line.startsWith('The session '));
-    useHistory('abc1234', []);
+    useHistory('abc1234', 0);
 
     await runs.startAction(context, '/project', mission, 'Review requirements', [HEADLESS_LINE, INTERACTIVE_LINE], { path: mission });
     const linked = created[created.length - 1];
@@ -2157,7 +2155,7 @@ test("on a connected project a task reopened on Claude Code waits in needs-you w
       );
       return { outcome, answer: server.sent.slice(before).find((each) => each.route.startsWith('/interactions/'))?.body.data?.content };
     };
-    useHistory('abc1234', []);
+    useHistory('abc1234', 0);
 
     list('Add The Parser', 'Write The Docs');
     runs.startTaskRun(taskContext, root, mission, 'Complete tasks', ['loop', '--mission', mission, '--default', 'claude', 'opus', 'high']);
@@ -2446,7 +2444,7 @@ test("an idea is released the moment its run's end file stands, its terminal sti
 
 test("an idea's last run is reported by how it ended alone, with a stopped chain's recipe line and skill, no commit read, until its next run starts, and on a connected project it is reported as the idea's run", async () => {
   useIdeaEditor({});
-  useHistory('1111111111111111111111111111111111111111', [{ title: 'Naming', answer: 'csv' }]);
+  useHistory('1111111111111111111111111111111111111111', 1);
   reporting.connected = true;
   reporting.told.length = 0;
   try {

@@ -191,8 +191,8 @@
 // whose click brings the run's terminal forward and gives it the focus (`bringRunTerminal`), the
 // headline's space reserved while no run is going, so its showing moves nothing on the page; once
 // the run has ended, the headline says what it did, finished or stopped, for a stopped chain its
-// recipe line and that line's skill, and how many questions it answered, every `Answered:` line in
-// full beneath it, out of the mission's last run posted with the running missions and with every
+// recipe line and that line's skill, and how many questions it answered, out
+// of the mission's last run posted with the running missions and with every
 // page (`lastRunReports` in `runs.ts`) until its next run starts, while
 // its two pane headers and every other mission's window stay enabled. A run's start, its end at its end file, and its terminal's close post every shown window its page afresh from the
 // session's live read (`postPages`), so the block the running recipe declares is filled, and its
@@ -3408,9 +3408,6 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .status-headline.ended.stopped { border-color: var(--vscode-editorWarning-foreground); }
   .status-headline.ended.stopped .status-state { color: var(--vscode-editorWarning-foreground); }
   .status-headline .status-separator, .status-headline .status-line { color: var(--vscode-descriptionForeground); }
-  .status-answers { list-style: none; margin: 0 0 0.5em; padding: 0.2em 0.8em; }
-  .status-answers .status-answer { margin: 0.15em 0; overflow-wrap: anywhere; }
-  .status-answers .answered-word { font-weight: bold; }
   .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }

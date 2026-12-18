@@ -48,8 +48,8 @@
 // (`lastRunReports`), kept in memory by the mission's path for the extension's session, posted with
 // the running missions and with every page, and cleared when the mission's next run starts: how it
 // ended, as its end file says (`readRunEnd` in `lastRun.ts`), finished or stopped and, for a chain
-// that stopped, its recipe line, its number of lines, and that line's skill, and the questions its
-// action answered, read from the answer commits made since the HEAD noted at the action's start
+// that stopped, its recipe line, its number of lines, and that line's skill, and how many questions
+// its action answered, counted from the answer commits made since the HEAD noted at the action's start
 // (the `history` listener), a run following another keeping the HEAD of the run it follows. A run
 // whose terminal closed while it still held its mission, its end file not yet seen, is noted the
 // same way at the close, as stopped when no end file stood. A run of a live mission holding a
@@ -196,7 +196,7 @@ import {
   tooLongForDesktop,
 } from './desktop';
 import { ideaColour, missionColour, storedColours } from './colours';
-import { Answered, ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
+import { ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { isHeadless, isRemoteControlLine } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
@@ -607,8 +607,8 @@ export interface RunListeners {
    */
   stage?: (recipe: string) => WorkflowStep | undefined;
   /**
-   * The reads of git the report of a mission's last run takes: HEAD as its run starts, and the
-   * questions answered since as it ends. Left out, a run's report carries no answered questions.
+   * The reads of git the report of a mission's last run takes: HEAD as its run starts, and how
+   * many questions were answered since as it ends. Left out, a run's report carries no such count.
    */
   history?: RunHistory;
   /** What a run's end notification reads and opens (`notifyEnd`). Left out, no run's end is notified. */
@@ -832,11 +832,11 @@ function notePauseAtEnd(terminal: vscode.Terminal): void {
 }
 
 /**
- * The questions the action the run of `terminal` belongs to answered for the mission at `mission`,
- * read through the `history` listener from the HEAD noted at the action's start, undefined when no
- * history is listened to, no HEAD was noted, or a read failed.
+ * How many questions the action the run of `terminal` belongs to answered for the mission at
+ * `mission`, read through the `history` listener from the HEAD noted at the action's start,
+ * undefined when no history is listened to, no HEAD was noted, or a read failed.
  */
-async function answeredSince(terminal: vscode.Terminal, mission: string): Promise<Answered[] | undefined> {
+async function answeredSince(terminal: vscode.Terminal, mission: string): Promise<number | undefined> {
   const since = heads.get(terminal);
   const history = listeners?.history;
   if (since === undefined || history === undefined) {
@@ -852,8 +852,8 @@ async function answeredSince(terminal: vscode.Terminal, mission: string): Promis
 
 /**
  * Notes the run of `terminal`, closed while it still held the mission or the idea at `held`, as its
- * last run, ended as `end` says, at once with no answered questions, and, for a mission, once they
- * are read, adds them and tells `ended` again, unless the mission's next run started meanwhile.
+ * last run, ended as `end` says, at once with no count of answered questions, and, for a mission, once
+ * it is read, adds it and tells `ended` again, unless the mission's next run started meanwhile.
  */
 function reportClosed(held: string, terminal: vscode.Terminal, end: RunEnd): void {
   const report: LastRun = { ...end };
@@ -881,11 +881,11 @@ function releaseRunFiles(terminal: vscode.Terminal): void {
 /**
  * Ends the run of `terminal` at its end signal: once every other file watch of the run looked at its
  * file and did what it stood for, a run following it taking the mission's note over, the mission
- * whose run it still holds has the questions its action answered read (`answeredSince`), and is then
+ * whose run it still holds has the questions its action answered counted (`answeredSince`), and is then
  * released (`RunningRuns.release`), its terminal noted as waiting, the run noted as its last run,
- * ended as its end file says, with those questions, the run's pause request and session file are let
+ * ended as its end file says, with that count, the run's pause request and session file are let
  * go, and `ended` is called. An idea's run is released, noted, and told the same way, with no
- * questions. A run that holds neither's run by then, taken over or closed, only has its session file
+ * count. A run that holds neither's run by then, taken over or closed, only has its session file
  * let go, the run following it or its close having the rest.
  */
 async function endRun(terminal: vscode.Terminal): Promise<void> {

@@ -3027,7 +3027,7 @@ test("a mission run's end is notified with the live mission's title while its wi
 /** The mission of the last-run test, whose runs answer its questions. */
 const REPORTED = 'pkg/mission_reported/';
 
-test("what a mission's last run did is posted with every page and with the running missions once the run ended, its answers read from the commits made since its start, still posted after its window is closed and opened again and its terminal closed, and gone once the mission's next run starts", async () => {
+test("what a mission's last run did is posted with every page and with the running missions once the run ended, its answers counted from the commits made since its start, still posted after its window is closed and opened again and its terminal closed, and gone once the mission's next run starts", async () => {
   const home = process.env.HOME;
   process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   // As the extension's activation registers them, git read for the runs' reports.
@@ -3062,7 +3062,7 @@ test("what a mission's last run did is posted with every page and with the runni
     packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
     workspace.folders = [{ uri: { fsPath: root } }];
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md'), autoCloseFinishedRuns: false };
-    type Report = { mission: string; outcome: string; line?: number; total?: number; skill?: string; answered?: { title: string; answer: string }[] };
+    type Report = { mission: string; outcome: string; line?: number; total?: number; skill?: string; answered?: number };
     type Posted = { running: string[]; lastRuns: Report[] };
     const reportIn = (posted: { lastRuns?: Report[] }) => (posted.lastRuns ?? []).filter((report) => report.mission === REPORTED);
     await pageAfter({ type: 'refresh' }, REPORTED);
@@ -3100,14 +3100,11 @@ test("what a mission's last run did is posted with every page and with the runni
         line: 2,
         total: 3,
         skill: 'provide-alternatives-to-all-open-questions',
-        answered: [
-          { title: 'Pane Layout', answer: 'split' },
-          { title: 'Data file format', answer: 'Use CSV.' },
-        ],
+        answered: 2,
       },
     ];
     assert.ok(!ended.running.includes(REPORTED));
-    assert.deepStrictEqual(reportIn(ended), expected, "the page is posted how the run ended and the questions it answered, the one answered before it left out");
+    assert.deepStrictEqual(reportIn(ended), expected, "the page is posted how the run ended and how many questions it answered, the one answered before it not counted");
     const running = (openWindow(REPORTED).posts.slice(at) as { type: string; lastRuns?: Report[] }[]).find((message) => message.type === 'running');
     assert.ok(running !== undefined, 'the running missions are posted at the end');
     assert.deepStrictEqual(reportIn(running), expected, 'with the report beside them');
@@ -3122,7 +3119,7 @@ test("what a mission's last run did is posted with every page and with the runni
     assert.deepStrictEqual(reportIn(again), [], "the mission's next run clears it");
     const second = created[created.length - 1];
     const finished = await next(() => fs.writeFileSync(second.endFile as string, JSON.stringify({ outcome: 'finished', line: null, total: null, skill: null })), released);
-    assert.deepStrictEqual(reportIn(finished), [{ mission: REPORTED, outcome: 'finished', answered: [] }], 'a run that answered nothing reports none');
+    assert.deepStrictEqual(reportIn(finished), [{ mission: REPORTED, outcome: 'finished', answered: 0 }], 'a run that answered nothing counts none');
     closeTerminal(second);
   } finally {
     runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
