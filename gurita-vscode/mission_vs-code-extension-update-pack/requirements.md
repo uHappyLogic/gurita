@@ -72,5 +72,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The task run's variant is named after where its setup comes from.** The one variant of `Complete tasks` carries a short name saying that each task runs on the harness, model, and effort its own assignment gives (its pick, its kept Auto-assign result, or the default assignment), such as `per-task assignment` or `as assigned`, the exact wording left to delivery. The name shows beneath the `Complete tasks` button, in its dropdown, in the running headline, and under **Variants** in the Settings window.
 
+- **The names are `####` sub-headings, pinned by a test.** Each shipped variant's name is written as a `####` sub-heading above its recipe's block in `gurita-vscode/shipped_recipes.md`, and the reader's parsing stays as it is. A test in the extension's suite checks every one-line shipped variant's heading against the name its line's setup calls for under the agreed naming form, so CI fails when a line changes and its heading does not. Chain and task-run headings are written by hand and left unchecked.
+
 ## Out of Scope
 
