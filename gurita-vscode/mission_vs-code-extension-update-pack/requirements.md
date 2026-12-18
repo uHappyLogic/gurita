@@ -64,5 +64,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A thinking window's tab takes its owner's colour and an icon of its own.** The tab carries the colour of the mission or idea its session belongs to, and its `lightbulb` codicon is replaced by a built-in codicon that neither a mission's nor an idea's window carries, such as `eye` or `comment-discussion`, drawn in that colour; which codicon it is is left to delivery.
 
+### Variant names
+
+- **A one-line variant is named by its model, then its effort.** The name states those two and nothing else, neither the harness nor whether the line runs interactively or headless: `fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`.
+
 ## Out of Scope
 
