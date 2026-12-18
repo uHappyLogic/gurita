@@ -60,5 +60,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The colour is a tint of the built-in codicon on every surface.** A side-bar row's `ThemeIcon` is given a `ThemeColor`, a mission's or idea's window tab gets that same tinted `ThemeIcon` through the existing cast, and a run's terminal takes a `ThemeIcon` as its `iconPath` with the colour as its `color` option. No icon image is made or kept. `engines.vscode` stays at 1.107.0, so a host below 1.108 keeps drawing the tab with no icon and therefore no colour.
 
+- **A run's terminal carries its mission's or idea's icon.** `launch` in `gurita-vscode/src/runs.ts` creates every run's terminal with the idle codicon of what it runs under as its `iconPath`, the rocket for a mission's run and the light bulb for an idea's run, a promotion run included since it is held under its idea's path, drawn in that mission's or idea's colour. A run under no path keeps the default terminal icon.
+
 ## Out of Scope
 
