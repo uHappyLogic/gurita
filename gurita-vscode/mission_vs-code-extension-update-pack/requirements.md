@@ -128,5 +128,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Every decision card carries its own dropdown.** Each card in the **Decisions to be made during delivery** tab has its own **Give input** button with the arrow-only variant dropdown beside it, as the selected entry has today. All the dropdowns stand on the one pick remembered once per project for that button, so a pick on any card is remembered and every card, in this and every idea's window, shows it after the redraw.
 
+- **The decisions tab keeps the card last acted on.** The identifier of the entry whose **Give input** was last clicked is saved, with its index, in the webview state when the click is posted. A re-created page brings that card into view, falling back to its index, clamped, where a run has removed or renamed the entry. The card carries no mark, a redraw keeps the scroll position as today rather than jumping to the card, and before any click nothing is kept and the list opens at its top.
+
 ## Out of Scope
 
