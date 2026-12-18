@@ -342,13 +342,65 @@ test("the page draws the idea's run running, its clock ticking, and then how it 
   assert.strictEqual(text(part(page, 'status-clock')), '1m 12s');
   press(page, 'Show terminal');
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'showTerminal', idea: IDEA }]);
-  assert.strictEqual(action(page.root, 'Review idea').disabled, false, 'a click while it goes brings its terminal forward');
   page.send(answer({ lastRun: { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' } }));
   assert.ok(part(page, 'status-headline').has('stopped'));
   assert.strictEqual(text(part(page, 'status-headline')), 'Stoppedline 1 of 1review-mission-idea');
   assert.strictEqual(page.intervals(), 0, 'the clock stops');
   page.send(answer({ lastRun: { outcome: 'finished' } }));
   assert.strictEqual(text(part(page, 'status-headline')), 'Finished');
+});
+
+test('every button that starts a run is disabled while a run of the idea goes, every other control staying usable, and enabled again once it ends', () => {
+  const run = { recipe: 'discuss-in-mission-idea-context', variant: 'default', started: 988 };
+  const starting = (page: Page) => parts(page, 'action').map((each) => [text(each.children[0]), each.disabled]);
+  const labelled = (names: string[], disabled: boolean) => names.map((name) => [name, disabled]);
+  const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input'];
+  const onDecisions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input'];
+  const page = load();
+  assert.deepStrictEqual(starting(page), labelled(onQuestions, false));
+
+  page.send(answer({ run }));
+  assert.deepStrictEqual(starting(page), labelled(onQuestions, true));
+  assert.deepStrictEqual(selects(page.root).map((each) => each.disabled), onQuestions.map(() => false), 'the dropdowns stay usable');
+  selects(page.root)[0].change('0');
+  press(page, 'Show goal');
+  part(page, 'goal');
+  press(page, 'Hide goal');
+  press(page, 'Open idea.md');
+  press(page, 'Show terminal');
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'selectVariant', idea: IDEA, button: 'reviewIdea', variant: 'default' },
+    { type: 'openDocument', idea: IDEA },
+    { type: 'showTerminal', idea: IDEA },
+  ]);
+  press(page, 'Next');
+  assert.strictEqual(shownQuestion(page), 'Two');
+  press(page, 'Previous');
+  page.key('ArrowRight');
+  assert.strictEqual(shownQuestion(page), 'Two');
+  assert.deepStrictEqual(starting(page), labelled(onQuestions, true), 'another card is drawn disabled too');
+
+  press(page, `${DECISIONS} (2)`);
+  assert.deepStrictEqual(starting(page), labelled(onDecisions, true));
+  assert.deepStrictEqual(selects(page.root).map((each) => each.disabled), onDecisions.map(() => false));
+  page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
+  assert.deepStrictEqual(selected(page), ['File format']);
+  assert.deepStrictEqual(starting(page), labelled(onDecisions, true));
+
+  for (const outcome of ['finished', 'stopped']) {
+    page.send(answer({ run }));
+    page.send(answer({ lastRun: { outcome } }));
+    assert.deepStrictEqual(starting(page), labelled(onDecisions, false), `enabled again once the run ${outcome}`);
+  }
+  press(page, 'Open questions (3)');
+  assert.deepStrictEqual(starting(page), labelled(onQuestions, false));
+
+  // A button that offers no variant, and one whose recipe cannot be run, are disabled by a run as well.
+  const buttons = { ...BUTTONS, reviewIdea: { state: 'disabled', cause: 'All are off.' }, askIdea: undefined };
+  page.send(answer({ buttons, run }));
+  assert.deepStrictEqual(starting(page), labelled(onQuestions, true));
+  page.send(answer({ buttons }));
+  assert.deepStrictEqual(starting(page), onQuestions.map((name) => [name, name === 'Review idea']));
 });
 
 test("Show thinking stands beside Show terminal while a run of the idea goes, disabled with the posted cause until the extension posts a session to open, posts the idea when clicked, and leaves with the run", () => {

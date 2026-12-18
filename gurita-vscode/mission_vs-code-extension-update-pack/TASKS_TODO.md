@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Block The Idea Window During Its Runs
-
-While any run of an idea goes, whichever of its six buttons started it, headless or interactive, draw the idea window's run-starting buttons disabled the way a mission's page does through its busy flag: **Review idea**, **Ask in idea context**, and **Promote to mission** in the Actions list, **Discuss** and **Give input** on the question card, and **Give input** on a decision, while their variant dropdowns, **Show goal**, **Open idea.md**, the two sub tabs, the question paging and arrow keys, and **Show terminal** stay usable. The extension keeps its `A run is already going for this idea.` guard behind the disabled buttons; it is verified by the idea page's tests of every run-starting button disabled and every other control usable during a run and the buttons enabled again at its end, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Draw The Delivery Decisions As Cards
 
 Replace the `radiogroup` list of the idea window's **Decisions to be made during delivery** tab (`drawDecisions` in `gurita-vscode/src/webview/idea.ts`) with a list of cards, each carrying its own **Give input** button with the arrow-only variant dropdown beside it, every dropdown standing on the one pick remembered once per project for that button, each button disabled while a run of the idea goes and none drawn on a handed-over idea's page. The identifier of the entry whose **Give input** was last clicked is saved, with its index, in the webview state when the click is posted, so a re-created page brings that card into view, falling back to its index, clamped, where a run has removed or renamed the entry, while the card carries no mark, a redraw keeps the scroll position, and before any click the list opens at its top; it is verified by the idea page's tests of these and by `gurita-vscode/USAGE.md` following.

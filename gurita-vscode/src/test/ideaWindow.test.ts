@@ -784,7 +784,7 @@ test("Show thinking is posted disabled with its cause until the running step's t
   }
 });
 
-test("every button's run is posted what Show thinking does, an interactive one saying its session is open in the terminal", async () => {
+test("every button's run is posted as going, which disables the page's buttons, with what Show thinking does, an interactive one saying its session is open in the terminal", async () => {
   const panel = ofIdea('A guide');
   const headless = thinkingWindow.sessionNotReported('step');
   const cases: [Record<string, unknown>, string][] = [
@@ -800,6 +800,7 @@ test("every button's run is posted what Show thinking does, an interactive one s
       typed.push('Something.');
     }
     const terminal = await clicked(panel, message);
+    assert.notStrictEqual(postedIdea(panel).run, undefined, String(message.button));
     assert.deepStrictEqual(postedIdea(panel).runThinking, { state: 'none', cause }, String(message.button));
     await end(terminal, GUIDE, 'finished');
     await until(() => postedIdea(panel).run === undefined, 'the end is posted');

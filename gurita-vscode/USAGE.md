@@ -890,8 +890,14 @@ every idea's window and for the promotion on the ideas' rows. A recipe in the pr
 own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
 every variant is on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its
 name alone, its click telling why. A run starts whether or not the idea's `idea.md` holds an
-uncommitted change. While a run of the idea goes the buttons stay enabled, but a click asks and starts
-nothing and brings the going run's terminal forward.
+uncommitted change.
+
+While a run of the idea goes, whichever button started it, headless or interactive, the page draws
+all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
+context**, **Promote to mission**, **Discuss**, and both **Give input** buttons. They are enabled again
+the moment the run ends. Everything else stays usable meanwhile: the buttons' dropdowns, **Show goal**,
+**Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, the
+decisions' radio buttons, and **Show terminal**.
 
 Each sub tab's header carries its count. The window follows every re-read, keeping the question shown
 and the decision selected by their names. A goal, open questions, or decisions that depart from the

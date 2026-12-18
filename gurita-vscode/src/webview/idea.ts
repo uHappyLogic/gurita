@@ -33,8 +33,9 @@
 // button, the variant it stands on, and the Short Title or the identifier it was made on, and the
 // extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
 // telling why, and one whose every variant is left out for a disabled harness is drawn disabled. While
-// a run goes the buttons stay enabled, since a click on one then starts nothing and brings the run's
-// terminal forward. A handed-over idea's page draws none of these buttons.
+// a run of the idea goes, whichever button started it, every one of these buttons is drawn disabled, as
+// a mission's page draws its own, while their dropdowns and every other control of the page stay
+// usable. A handed-over idea's page draws none of these buttons.
 //
 // Below stand two panes behind one row of two headers, Open questions and Decisions to be made during
 // delivery, each carrying its count, or its bare name while its part did not read, with only the
@@ -347,18 +348,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The button `key` labelled `label` with the dropdown of its variants beside it: its name and the
    * selected variant's, whose lines are its hover text; `hover`, with the cause where it is drawn
-   * disabled, while it offers none. The default's entry in the dropdown is marked `(default)` after its
+   * disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
+   * too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
    * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
    */
   function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string): HTMLElement {
     const entry = idea.buttons?.[key];
     const variant = entry?.state === 'offered' ? entry.variants[entry.selected]?.name : undefined;
     const node = button('', 'action', `run-${key}`, () => vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on }));
+    node.disabled = idea.run !== undefined || entry?.state === 'disabled';
     node.append(element('span', label, 'recipe-name'));
     const item = element('span', undefined, 'recipe-entry');
     item.append(node);
     if (entry?.state !== 'offered') {
-      node.disabled = entry?.state === 'disabled';
       node.title = entry?.state === 'disabled' ? `${hover}\n${entry.cause}` : hover;
       return item;
     }

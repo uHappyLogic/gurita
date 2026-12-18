@@ -54,7 +54,8 @@
 // held under the idea's path, whether or not `idea.md` holds an uncommitted change. A promotion, from
 // the window or from the idea's row alike, has the window of the mission it makes open by itself as
 // the active editor while its terminal is open (`startOpeningRun` in `pane.ts`). While a run of the
-// idea goes a click asks nothing and starts nothing, and brings that run's terminal forward. A
+// idea goes the page draws every button disabled, its dropdown staying usable, and a click that reaches
+// the extension all the same asks nothing and starts nothing, and brings that run's terminal forward. A
 // handed-over idea is posted no button, so no click on its window starts a run. Every open window is
 // answered again at each run's start and end and whenever what a button runs may have changed.
 
