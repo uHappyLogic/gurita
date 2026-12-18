@@ -784,6 +784,41 @@
   </open-question>
   <open-question id="Step thinking window title">
     <question>A thinking window&apos;s tab is titled `Thinking: &lt;Task Title&gt;`, and its page opens with the task&apos;s title, the harness, the session id, and the transcript&apos;s path. A chain&apos;s step, an Auto-assign run, and a run on an idea have no task title. What names such a session on the window&apos;s tab and in its page: the skill the step runs, the recipe with the step&apos;s number, or both?</question>
+    <alternative id="Skill alone">
+      The skill the step&apos;s line invokes stands where the task title stands today, on the tab as `Thinking: derive-tasks` and as the page&apos;s heading above the harness, session id, and transcript path; a line invoking no skill, as Auto-assign&apos;s prompt line does, is named by a fixed word of its own such as `Auto-assign`. No recipe name and no step number are shown.
+      <advantage>Says what the session is actually doing, in the same word whichever recipe runs it, and is exactly the `skill` field a chain&apos;s progress file already reports for the line reached, so no new value has to be carried to the window.</advantage>
+      <drawback>Nothing tells which run or which place in the chain the session belongs to: two missions&apos; windows on one skill, or a step and its fresh-session retry, read the same on their tabs, and Auto-assign, whose line names no skill, needs a name the rule does not give it.</drawback>
+    </alternative>
+    <alternative id="Recipe with step number">
+      The recipe the run started from, with the step&apos;s place in its chain, names the session on the tab and as the page&apos;s heading, such as `Thinking: Review requirements, step 2 of 4`; a recipe of one line, every run on an idea and Auto-assign included, shows its name alone, and the skill is not shown.
+      <advantage>Matches the running status headline, which names the run by its recipe, so the window opened from that banner reads as the run the user started, and the number places the step within the chain from the line and total the progress file already reports.</advantage>
+      <drawback>The user learns where the step stands, not what it does: telling that step 2 is the alternatives pass means knowing the chain&apos;s lines, and a long recipe name with its step suffix crowds a narrow editor tab.</drawback>
+    </alternative>
+    <alternative id="Recipe alone">
+      The run&apos;s recipe names the session on the tab and the page, as the running headline names the run, such as `Thinking: Review requirements`, with neither the step&apos;s number nor its skill.
+      <advantage>The simplest name, identical to the headline&apos;s and needing no step data at all, so it holds for every run, a one-line recipe, an idea&apos;s run, and Auto-assign alike.</advantage>
+      <drawback>Every step of a chain, and its retry, carries the same tab title, so two windows opened on successive steps of one run cannot be told apart by their tabs, nor can the page say which step it draws.</drawback>
+    </alternative>
+    <alternative id="Recipe step and skill">
+      The tab and the page both carry the recipe, the step&apos;s place in the chain, and the skill, such as `Thinking: Review requirements 2/4 · provide-alternatives-to-all-open-questions`; a one-line recipe drops the step, and a line invoking no skill drops the skill.
+      <advantage>The fullest name, telling the run, the place in the chain, and what the session does, on whichever of the tab or the page the user looks at.</advantage>
+      <drawback>The tab title runs long, many skill names alone exceeding a tab&apos;s width, so VS Code truncates it and the part that would tell two windows apart is often the part cut off.</drawback>
+    </alternative>
+    <alternative id="Skill tab full page">
+      The tab carries the skill alone, `Thinking: &lt;skill&gt;`, or the run&apos;s fixed name for a line invoking no skill, while the page&apos;s heading carries the recipe, the step&apos;s place in the chain, and the skill, above the harness, session id, and transcript path.
+      <advantage>Keeps the tab short and telling what the session does, while the page, which has room, gives the whole place of the step in its run.</advantage>
+      <drawback>The tab and the page name the session differently, and tabs alone still cannot tell two missions&apos; windows on one skill, or a step and its retry, apart until each window is opened.</drawback>
+    </alternative>
+    <alternative id="Recipe step tab full page">
+      The tab carries the recipe with the step&apos;s place in the chain, such as `Thinking: Review requirements 2/4`, the step dropped for a one-line recipe, while the page&apos;s heading adds the skill beneath it.
+      <advantage>The tab reads like the running headline the window was opened from and tells successive steps apart, and the page says what the step does without lengthening the tab.</advantage>
+      <drawback>What a step does shows only once the window is opened, and a recipe name with its step suffix is still long on a narrow tab.</drawback>
+    </alternative>
+    <alternative id="Mission or idea with skill">
+      The tab names the mission or idea the session belongs to beside the step&apos;s skill, such as `Thinking: &lt;mission or idea name&gt; · derive-tasks`, the run&apos;s fixed name standing in for a line invoking no skill, and the page&apos;s heading carries the recipe, the step&apos;s place in the chain, and the skill, beneath it the mission or idea, the harness, session id, and transcript path.
+      <advantage>Tells which of several open missions and ideas a thinking window belongs to from its tab alone, the very confusion the mission&apos;s colour coding addresses, at a time a chain&apos;s windows on several missions can stand open together.</advantage>
+      <drawback>The longest tab of all and a departure from the task window&apos;s `Thinking: &lt;Task Title&gt;`, which names no mission; how much it adds depends on the sibling question of whether a thinking window&apos;s tab carries its mission&apos;s or idea&apos;s colour.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea opening from mission">
     <question>A mission made from an idea is to let its window open that idea&apos;s document, since handed-over ideas leave the side-bar&apos;s **Ideas** list; today a mission&apos;s page holds no control that opens an idea. What does that control open: the idea&apos;s `idea.md` in an ordinary editor tab, or the idea&apos;s own window, which shows a handed-over idea&apos;s goal, open questions, and decisions with no run button and carries **Open idea.md** itself?</question>
