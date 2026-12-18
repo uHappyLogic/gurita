@@ -116,6 +116,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The runner gives a headless Claude Code step a session id of its own.** `runner.py` adds a fresh `--session-id` UUID of its own choosing to each run of a headless Claude Code line of a chain and of the line `runner.py assign` is handed, a retry getting a new one, as `loop` does for a task. Antigravity and Codex lines run exactly as written and leave no session known. A line that already names its own session (`--session-id`, `--resume`, `--continue`) is left untouched and reports none.
 
+- **A step's thinking window is titled by its skill.** The tab of a thinking window on a chain's step, an Auto-assign run, or a run on an idea carries the skill alone, `Thinking: <skill>`, or the run's fixed name for a line invoking no skill. The page's heading carries the recipe, the step's place in the chain, and the skill, above the harness, session id, and transcript path.
+
 ### Promoted ideas
 
 - **The idea control stands in the mission page's introduction.** It sits in the title row after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), drawn only on a mission whose idea is found, and like the goal control it stays enabled while a run goes. The **Actions** list gains no row for it, and the side-bar row's context menu stays as it is, opening `requirements.md` and `TASKS_TODO.md` alone.
