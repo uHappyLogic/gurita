@@ -2,7 +2,7 @@
 
 ## Goal
 
-Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; and cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`, together with the further extension improvements collected in that pack.
+Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`; and a `Show thinking` button always shown alongside `Show terminal` on the right side of the running status banner so the thinking window already available for task completions can be opened on the actual running step — such as deriving tasks, approving recommendations, or generating recommendations — together with the further extension improvements collected in that pack.
 
 ## Automatic mission and idea color coding
 
@@ -16,6 +16,12 @@ The bare variant name `default` tells the user nothing about what a recipe's def
 
 Mechanical recipe issues in those categories are cleaned up across the extension as well, including removing unused duplicate or retired recipe entries from Gurita Settings — such as `ask-in-mission-context` appearing alongside `discuss-in-mission-context` while nothing uses it — and fixing mechanical inconsistencies in the recipe definitions and documentation.
 
+## Show thinking on the running banner
+
+While an action is running — for example `Derive tasks`, approving recommendations, or generating recommendations — the status banner shows what is running and for how long, with the **Show terminal** button on its right side. Today the extension offers a thinking button (labelled **See thinking** in the Tasks pane) only for task sessions, leaving no way from the running banner to inspect the model's thinking on the step currently running.
+
+The running banner always carries a **Show thinking** button alongside **Show terminal** on its right side as well. Clicking **Show thinking** opens the thinking window on the actual step currently running, reusing the session-thinking view already provided for task completions so the user can inspect the model's thinking while steps such as deriving tasks, approving recommendations, or generating recommendations run.
+
 ## Decisions to be made during delivery
 
 This idea captures what improvements belong in the update pack and how they should feel to the user, while leaving technical and visual mechanics to be weighed and decided in the mission.
@@ -24,3 +30,4 @@ This idea captures what improvements belong in the update pack and how they shou
 - **Component icon rendering** How colored icons or icon-background badges are rendered across terminal list entries, mission and idea editor tabs, and side-bar rows, including running, waiting, and handed-over states and light or dark themes
 - **Variant naming mechanics** Exact descriptive names for each shipped single-action and multi-step variant, how unnamed single-block recipes and the zero-line task-run variant are named, and how stored variant records and selections interact with the new names
 - **Mechanical recipe cleanup** How unused duplicate or retired recipe entries lingering in Gurita Settings and mechanical inconsistencies across recipe definitions and documentation are cleaned up
+- **Step thinking in the running banner** How the runner captures and reports each active step's session and transcript across recipe chains and other runs, how the Show thinking button on the running banner behaves across surfaces, harnesses, and step states (such as before a transcript stands on disk, on steps with no model transcript, or as a multi-step run moves between steps and retries), and how the step's thinking window and existing task thinking labels align
