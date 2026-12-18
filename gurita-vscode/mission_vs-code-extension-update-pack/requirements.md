@@ -110,5 +110,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A mission's idea is found by the handover mark.** The extension finds it from the ideas side alone: it reads the handover mark of every `idea.md` standing directly under `ideas/`, which `gurita-vscode/src/ideaDocument.ts` already parses and `gurita-vscode/src/ideas.ts` already reads for each listed idea, and the mission's idea is the one whose mark names the mission's path exactly. The mission's goal text is not read.
 
+- **An open idea window stays open after the handover.** Whether it stood open through the promotion or was restored after a reload, an idea's window stays on the handed-over idea as today: it keeps drawing the notice naming the mission, **Open mission** while that mission is live, **Open idea.md**, and the idea's parts with no run button, until the user closes it. Nothing in `ideaWindow.ts` changes for this.
+
 ## Out of Scope
 
