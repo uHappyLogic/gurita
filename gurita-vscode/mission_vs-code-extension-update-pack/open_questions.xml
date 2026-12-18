@@ -927,6 +927,36 @@
   </open-question>
   <open-question id="Ideas row empty line">
     <question>The **Ideas** row holds the one line `No idea stands in ideas/.` while no directory under `ideas/` holds an `idea.md`. Once handed-over ideas are no longer listed, the row can list nothing while ideas still stand in `ideas/`, every one handed over. What does the row hold then: that same line, a line of its own saying the ideas standing are handed over, or nothing?</question>
+    <alternative id="Same line as today">
+      The row holds the existing one line, `No idea stands in ideas/.` (`NO_IDEA_LABEL` in `gurita-vscode/src/missionTree.ts`), whenever it lists no idea, whether `ideas/` holds no `idea.md` or every idea standing there is handed over; `ideasChildren` keeps drawing that note on an empty list, so neither the label, its test in `src/test/missionTree.test.ts`, nor the line in `gurita-vscode/USAGE.md` changes.
+      <advantage>No new wording, state, or test: the empty-list check already in `ideasChildren` covers the new case as it stands, and the row reads the same whatever the reason it is empty.</advantage>
+      <drawback>The line becomes literally untrue in the new state: an idea does stand in `ideas/` (today this mission&apos;s own), so a user who knows the idea is there is told it is not, and nothing says the handed-over ideas are reached from their missions now.</drawback>
+    </alternative>
+    <alternative id="One reworded line">
+      The row holds one line for both states, reworded so that it holds true whether `ideas/` holds no idea or only handed-over ones, such as `No idea waits for promotion.` or `No idea is open.`, replacing `No idea stands in ideas/.` in the label, its test, and `gurita-vscode/USAGE.md`.
+      <advantage>Keeps a single empty state, one label and one branch, while saying nothing false in either case.</advantage>
+      <drawback>Changes a line users already see on a project with no ideas, and still does not tell a user who looks for a handed-over idea why it is missing or where to open it.</drawback>
+    </alternative>
+    <alternative id="Own handed-over line">
+      The row tells the two states apart: `No idea stands in ideas/.` stays while no directory under `ideas/` holds an `idea.md`, and a second line of its own, such as `Every idea in ideas/ is handed over.`, stands while ideas stand and all are handed over, its hover text saying a handed-over idea is opened from its mission&apos;s window; `ideasChildren` checks whether the read held any idea before filtering, and the new label gets its test and a line in `gurita-vscode/USAGE.md`.
+      <advantage>The row stays truthful and explains itself: a user who sees no idea listed learns the ideas were promoted and where to find them, rather than wondering whether the read failed or the idea was lost.</advantage>
+      <drawback>One more label, branch, test, and documented line for a state that lasts only from a promotion&apos;s end to its mission&apos;s finish; how often it shows depends on which handed-over ideas the sibling questions keep listed, such as one whose promotion run still goes or whose handover names no live mission.</drawback>
+    </alternative>
+    <alternative id="Nothing when handed over">
+      While ideas stand in `ideas/` and every one is handed over, the row holds no child at all and draws as an empty expanded row; `No idea stands in ideas/.` stays for the case of no `idea.md` under `ideas/`.
+      <advantage>Matches the goal&apos;s intent of hiding promoted ideas most literally: nothing about a handed-over idea shows in the Ideas list, and no line claims anything about `ideas/`.</advantage>
+      <drawback>The two empty states look different for no reason a user can see, and an empty row is indistinguishable from a read still pending, which today also leaves the row with no child.</drawback>
+    </alternative>
+    <alternative id="No empty note at all">
+      The row holds no child whenever it lists no idea, in both states: the `No idea stands in ideas/.` note is retired along with `NO_IDEA_LABEL`, its test, and its line in `gurita-vscode/USAGE.md`, the failure line `The ideas could not be read.` staying.
+      <advantage>One consistent rule, the row lists exactly the ideas open to work and nothing else, with no wording to keep true across states.</advantage>
+      <drawback>Removes an empty-state cue users have today, beyond what the question needs, and an empty Ideas row reads the same as one not yet read.</drawback>
+    </alternative>
+    <alternative id="Row hidden when empty">
+      The Ideas row itself is left out of the tree whenever it would list no idea, in both states, and stands again once an idea not handed over is read; the failure line still stands under it while `ideas/` cannot be read.
+      <advantage>No empty row or note takes space in the side bar of a project with nothing to act on, and nothing needs wording at all.</advantage>
+      <drawback>Breaks the tree&apos;s fixed layout, where the Ideas row stands beneath the mission rows on every read project and is expanded by default, so the side bar shifts as ideas are promoted, and a user loses the place where ideas are expected to appear.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea with no live mission">
     <question>A handed-over idea is to leave the side-bar&apos;s **Ideas** list and be opened through its mission&apos;s window instead. An idea&apos;s handover mark can name a path where no live mission stands, for instance after the mission&apos;s directory was removed by hand rather than by `/finish-mission`, and then no mission window exists to open the idea from. Is such an idea hidden like every other handed-over idea, or still listed under **Ideas**?</question>
