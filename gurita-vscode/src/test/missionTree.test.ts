@@ -1588,7 +1588,7 @@ test('the Ideas row stands expanded between the mission rows and Finished missio
     [[missionTree.NO_IDEA_LABEL, 0, undefined]],
     'with no idea it holds one note',
   );
-  assert.strictEqual(missionTree.NO_IDEA_LABEL, 'No idea stands in ideas/.');
+  assert.strictEqual(missionTree.NO_IDEA_LABEL, 'No idea waits for promotion.');
 
   const question = '### Who it is for\n\nWho reads it?\n';
   const document = (title: string, questions: string) => `# ${title}\n\n## Goal\n\nA goal.\n\n## Open questions\n\n${questions}`;
@@ -1596,7 +1596,7 @@ test('the Ideas row stands expanded between the mission rows and Finished missio
     'ideas/a-fresh/idea.md': document('Fresh idea', question),
     'ideas/b-open/idea.md': document('Open idea', question),
     'ideas/c-reviewed/idea.md': document('Reviewed idea', ''),
-    'ideas/d-handed/idea.md': document('Handed idea', 'Handed over as `lib/mission_alpha/`.\n'),
+    'ideas/d-handed/idea.md': document('Handed idea', 'Handed over as `lib/mission_gone/`.\n'),
     'ideas/e-broken/idea.md': document('Broken idea', question + '\n' + question),
     'lib/ideas/elsewhere/idea.md': document('Elsewhere', ''),
   });
@@ -1661,6 +1661,52 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   await until(() => ideaItem('Open idea').iconPath?.id === missionTree.IDEA_ICON, 'a finished run leaves its idea idle');
   assert.strictEqual(view.badge, undefined);
   closeTerminal(finished);
+});
+
+test('a handed-over idea has no row while its mission is live, but for the length of its run and of the wait on a stopped one, and is listed while its mark names no live mission', async () => {
+  const HANDED = 'ideas/d-handed/';
+  const file = path.join(root, HANDED, 'idea.md');
+  const before = fs.readFileSync(file, 'utf8');
+  const listed = () => ideaItems().some((each) => each.label === 'Handed idea');
+  assert.ok(closeTerminal !== undefined);
+  assert.ok(listed(), 'its mark names a path with no live mission');
+
+  fs.writeFileSync(file, before.replace('Handed over as `lib/mission_gone/`.', 'Handed over as a mission.'));
+  await refreshUntil(() => missionTree.ideaRows().length === 5, 'the pathless mark is read');
+  assert.deepStrictEqual([ideaItem('Handed idea').description, ideaItem('Handed idea').contextValue], ['Handed over', undefined], 'a mark naming no path hides nothing');
+
+  // The promotion marks its idea while its run goes.
+  runs.startChain(context, root, { idea: HANDED }, 'promote-mission-idea-to-delivery', ['echo promote'], {});
+  const stopped = terminals[terminals.length - 1];
+  fs.writeFileSync(file, before.replace('lib/mission_gone/', ALPHA));
+  const marked = () => {
+    const read = pane.sessionRead();
+    return read.state === 'read' && read.ideas.state === 'read' && read.ideas.ideas.some((idea) => idea.document.handover?.mission === ALPHA);
+  };
+  await refreshUntil(marked, 'the mark naming the live mission is read');
+  assert.strictEqual(ideaItem('Handed idea').iconPath?.id, missionTree.RUNNING_ICON, 'the row stays while the run goes');
+  fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "promote-mission-idea-to-delivery"}');
+  await until(() => runs.stoppedIdeas().includes(HANDED), 'the stopped run waits');
+  assert.strictEqual(ideaItem('Handed idea').iconPath?.id, missionTree.WAITING_ICON, 'and while its stopped run waits');
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 idea waits on you' });
+  closeTerminal(stopped);
+  assert.ok(!listed(), "the terminal's close takes the row away");
+  assert.strictEqual(view.badge, undefined);
+  assert.deepStrictEqual(ideaItems().map((each) => each.label), ['Fresh idea', 'Open idea', 'Reviewed idea', 'Broken idea'], 'every other idea stays');
+
+  // With nothing but the hidden idea in ideas/, the row holds the one line it holds with none.
+  const aside = path.join(root, 'ideas-aside');
+  fs.renameSync(path.join(root, 'ideas'), aside);
+  fs.mkdirSync(path.join(root, 'ideas'));
+  fs.cpSync(path.join(aside, 'd-handed'), path.join(root, HANDED), { recursive: true });
+  await refreshUntil(() => ideaItems()[0].label === missionTree.NO_IDEA_LABEL, 'only the hidden idea stands');
+  assert.ok(marked(), 'the hidden idea is still read');
+  assert.strictEqual(ideaItems().length, 1);
+  fs.rmSync(path.join(root, 'ideas'), { recursive: true });
+  fs.renameSync(aside, path.join(root, 'ideas'));
+
+  fs.writeFileSync(file, before);
+  await refreshUntil(() => ideaItems().length === 5 && listed(), 'the idea is listed again');
 });
 
 test("a mission's and an idea's row draws its icon in the colour kept for it in all three states, idle, running, and waiting, and no other row's icon is coloured", async () => {

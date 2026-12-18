@@ -16,7 +16,9 @@
 // many there are and that a promotion leaves them unanswered (`promotionNotice`), a native row having
 // no other place for a sentence beside a control; the idea's window shows the same line beside its
 // own. The status an idea's window states beside its path is worded here too (`ideaStatus`), out of
-// the same states. This module imports nothing from `vscode`.
+// the same states. Which ideas have no row is decided here as well (`ideaHidden`): one handed over as
+// a mission that is live, once no run of it goes and none that stopped holds its terminal open. This
+// module imports nothing from `vscode`.
 
 import { Idea, IdeaState } from './ideas';
 import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD } from './missionRows';
@@ -47,6 +49,17 @@ export interface IdeaRow {
   state: RowState;
   /** Whether the row carries the promotion's control: only while the idea is not handed over. */
   promotable: boolean;
+}
+
+/**
+ * Whether the idea `idea` has no row: its handover mark names one of the live missions, whose paths
+ * are `live`, and `run` tells neither a run of it going nor a stopped one whose terminal is still
+ * open, so that a promotion's row stays until its run waits on no one. A mark naming no live mission,
+ * or no path, hides nothing.
+ */
+export function ideaHidden(idea: Idea, live: ReadonlySet<string>, run: IdeaRowRun): boolean {
+  const mission = idea.document.handover?.mission;
+  return mission !== undefined && live.has(mission) && !run.running && !run.stopped;
 }
 
 /** The state as the row's description writes it. */

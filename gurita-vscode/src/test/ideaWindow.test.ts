@@ -454,7 +454,8 @@ test("Open idea.md opens the document in a native editor, for the window's own i
 });
 
 test("a handed-over idea's window names its mission, lists what is left standing, and opens that mission's window only while it is live", async () => {
-  click(HANDED);
+  assert.ok(!missionTree.ideaRows().some((each) => each.path === HANDED), 'handed over to a live mission, it has no row to click');
+  commands.get(ideaWindow.OPEN_IDEA_COMMAND)?.(HANDED);
   const panel = ofIdea('Handed');
   panel.receive({ type: 'ready' });
   const posted = last(panel).idea as import('../ideaWindow').PostedIdea;

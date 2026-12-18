@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Hide Handed-Over Ideas From The Ideas Row
-
-Leave out of the side-bar's **Ideas** list every handed-over idea whose mark names a mission standing among the live missions, but only while neither `runningIdeas` nor `stoppedIdeas` holds its path, so that its row keeps its spinner, then its bell, and its place in the badge's count until the promotion run has ended and its waiting terminal has closed; an idea whose mark names a path with no live mission there, or names no path, stays listed as today, described `Handed over` with no promotion control. The empty row's line `No idea stands in ideas/.` becomes `No idea waits for promotion.`, serving `ideas/` holding no idea or only hidden ones, in the label, its test, and `gurita-vscode/USAGE.md`; it is verified by the tree's and the idea rows' tests of each of these cases.
-
----
-
 ## Open The Mission Idea From Its Page
 
 Draw a control in the mission page's title row, after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), only on a mission whose idea is found, the idea being the one `idea.md` standing directly under `ideas/` whose handover mark names the mission's path exactly, with the mission's goal text not read; it opens the idea's own window through the existing `openIdeaWindow` and, like the goal control, stays enabled while a run goes. The **Actions** list gains no row for it and the side-bar row's context menu stays as it is; it is verified by page and pane tests of the control drawn and left out, its click opening the idea's window, and its staying enabled during a run, with `gurita-vscode/USAGE.md` describing it.

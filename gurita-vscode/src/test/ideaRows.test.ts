@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseIdeaDocument } from '../ideaDocument';
-import { IdeaRow, NO_REVIEW_HINT, ideaRow, ideaStatus, promotionNotice } from '../ideaRows';
+import { IdeaRow, NO_REVIEW_HINT, ideaHidden, ideaRow, ideaStatus, promotionNotice } from '../ideaRows';
 import { Idea, ReviewedRead, ideaState } from '../ideas';
 
 const GUIDE = 'ideas/guide/';
@@ -48,6 +48,17 @@ test("an idea's row tells its four states apart in its description, the hover te
   const handed = ideaRow(idea(MARK + TWO_QUESTIONS, REVIEWED), IDLE);
   assert.strictEqual(handed.description, 'Handed over');
   assert.deepStrictEqual(hover(handed), ['A guide', GUIDE, 'State: handed over', 'Open questions: 2', 'Run: not going']);
+});
+
+test('an idea is hidden only while the mission its mark names is live, with no run of it going and none stopped with its terminal open', () => {
+  const live = new Set(['docs/mission_guide/', 'mission_other/']);
+  const handed = idea(MARK + TWO_QUESTIONS, REVIEWED);
+  assert.strictEqual(ideaHidden(handed, live, IDLE), true);
+  assert.strictEqual(ideaHidden(handed, live, { running: true, stopped: false }), false, 'its promotion still goes');
+  assert.strictEqual(ideaHidden(handed, live, { running: false, stopped: true }), false, 'its stopped promotion waits');
+  assert.strictEqual(ideaHidden(handed, new Set(['mission_other/']), IDLE), false, 'no live mission stands at the path');
+  assert.strictEqual(ideaHidden(idea('Handed over as a mission.\n', REVIEWED), live, IDLE), false, 'the mark names no path');
+  assert.strictEqual(ideaHidden(idea(TWO_QUESTIONS, REVIEWED), live, IDLE), false, 'not handed over');
 });
 
 test('what did not read stands as the placeholder in its own slot, its cause in the hover text', () => {

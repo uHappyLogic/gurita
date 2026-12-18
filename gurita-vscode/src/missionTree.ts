@@ -66,11 +66,13 @@
 // While the session's live read has read the project root, the tree holds the Ideas row beneath the
 // mission rows and above the Finished missions row, a row with no mission live included: expanded by
 // default, its children are one row per idea the read holds (`ideas.ts`), in the order it holds them,
-// each a leaf drawn as `ideaRows.ts` lays it out, its icon a spinner while a run of the idea goes, a
-// bell while the idea waits on the user (`stoppedIdeas`), and a steady idea icon otherwise, each drawn
-// in the idea's kept colour as a mission row's icon is. With no
-// idea found it holds one leaf saying so, and while `ideas/` cannot be read one leaf with the failure
-// line, the cause as its hover text. A click on an idea's row runs a hidden command of its own, which
+// but for one handed over as a live mission, which has no row once no run of it goes and none that
+// stopped holds its terminal open (`ideaHidden` in `ideaRows.ts`), each a leaf drawn as `ideaRows.ts`
+// lays it out, its icon a spinner while a run of the idea goes, a bell while the idea waits on the
+// user (`stoppedIdeas`), and a steady idea icon otherwise, each drawn in the idea's kept colour as a
+// mission row's icon is. With no idea to list, none found or every one hidden, it holds one leaf
+// saying so, and while `ideas/` cannot be read one leaf with the failure line, the cause as its hover
+// text. A click on an idea's row runs a hidden command of its own, which
 // opens the idea's window (`ideaWindow.ts`), or reveals it when one is open. While the idea is not
 // handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
 // a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
@@ -99,7 +101,7 @@ import * as vscode from 'vscode';
 import { Colour, Colours, ideaColour, missionColour, storedColours } from './colours';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
-import { IdeaRow, ideaRow } from './ideaRows';
+import { IdeaRow, ideaHidden, ideaRow } from './ideaRows';
 import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow, promoteIdea } from './ideaWindow';
 import { MissionRow, RowState, missionRow } from './missionRows';
 import {
@@ -244,8 +246,8 @@ export const IDEAS_ID = 'gurita.ideas';
 /** The icon of the Ideas row. */
 export const IDEAS_GROUP_ICON = 'library';
 
-/** The label of the one child the Ideas row holds while the project has no idea. */
-export const NO_IDEA_LABEL = 'No idea stands in ideas/.';
+/** The label of the one child the Ideas row holds while it lists no idea, the project having none or only hidden ones. */
+export const NO_IDEA_LABEL = 'No idea waits for promotion.';
 
 /** The label of the one child the Ideas row holds while the ideas cannot be read. */
 export const IDEAS_FAILURE_LABEL = 'The ideas could not be read.';
@@ -414,9 +416,10 @@ export function missionRows(): MissionRow[] {
 }
 
 /**
- * The rows of the project's ideas as the session's live read holds them: one per idea, none until it
- * reads or while `ideas/` cannot be read, each with whether a run of it is going and whether its last
- * run stopped with its terminal still open, and, `promotion` given, what its promotion's control runs.
+ * The rows of the project's ideas as the session's live read holds them: one per idea that is not
+ * hidden, as `ideaHidden` decides, none until it reads or while `ideas/` cannot be read, each with
+ * whether a run of it is going and whether its last run stopped with its terminal still open, and,
+ * `promotion` given, what its promotion's control runs.
  */
 export function ideaRows(promotion?: StartingOffer): IdeaRow[] {
   const read = sessionRead();
@@ -425,10 +428,14 @@ export function ideaRows(promotion?: StartingOffer): IdeaRow[] {
   }
   const running = new Set(runningIdeas());
   const stopped = new Set(stoppedIdeas());
-  return read.ideas.ideas.map((idea) => ideaRow(idea, { running: running.has(idea.path), stopped: stopped.has(idea.path) }, promotion));
+  const live = new Set(read.missions.map(({ mission }) => mission.path));
+  return read.ideas.ideas.flatMap((idea) => {
+    const run = { running: running.has(idea.path), stopped: stopped.has(idea.path) };
+    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion)];
+  });
 }
 
-/** The children of the Ideas row: one row per idea, else the one note saying there is none, or that the read failed with its cause. */
+/** The children of the Ideas row: one row per idea listed, else the one note saying there is none, or that the read failed with its cause. */
 export function ideasChildren(context: vscode.ExtensionContext): TreeRow[] {
   const read = sessionRead();
   if (read.state !== 'read') {

@@ -12,8 +12,9 @@ The extension contributes an activity-bar entry, **Gurita**, its icon three octo
 holding one side-bar view, **Missions**: a native tree of rows, the one starting row,
 **New idea**, standing above one row per live mission, in the
 order `missions.py live` prints them, and beneath them all the two rows with child rows: **Ideas**,
-which lists the project's ideas (see The Ideas row below), and under it **Finished missions**, which
-expands to the missions already finished (see The Finished missions row below). While the
+which lists the project's ideas but those already handed over to a live mission (see The Ideas row
+below), and under it **Finished missions**, which expands to the missions already finished (see The
+Finished missions row below). While the
 Gurita plugin is missing or outdated on a harness you use, a plugin notice row stands above them
 all (see The plugin notice row below), and while the project has not been bootstrapped for the
 mission workflow, a bootstrap offer row stands above the starting row (see The
@@ -228,17 +229,22 @@ state.
 ### The Ideas row
 
 Beneath the mission rows and above **Finished missions** stands the **Ideas** row, expanded by
-default, its children one row per idea of the project, in the order of their directories' names:
-exactly the directories directly under `ideas/` at the top of the git work tree that hold an
-`idea.md` (see What is read of an idea below). The row stands whenever the live missions have been
+default, its children one row per idea of the project, in the order of their directories' names. The
+ideas are exactly the directories directly under `ideas/` at the top of the git work tree that hold an
+`idea.md` (see What is read of an idea below), and each has a row but one handed over to a mission
+that is live, as the first point below says. The row stands whenever the live missions have been
 read, with no mission live too, and not while they cannot be read.
 
+- An idea promoted to a mission leaves the list while the mission its handover mark names is live,
+  that mission's own row standing for it. Its row stays, with its icon and its place in the view's
+  badge, until the promotion's run has ended and, where the run stopped, its terminal is closed. An
+  idea whose mark names a path with no live mission there, or names no path, stays listed.
 - An idea's row is labelled with the idea's title, or its path where its `idea.md` opens with none.
 - Its description tells the idea's state: `No review recorded` while git holds no `Idea-review:`
   commit naming the idea, whatever questions stand in it; the count of its open questions, such as
   `3 Q`, once it was reviewed and while any stand; `Reviewed` once it was reviewed and none stands;
-  and `Handed over` once it was promoted to a mission. Whether the idea changed after its last review
-  is not told.
+  and `Handed over` on an idea promoted to a mission, for as long as its row stays. Whether the idea
+  changed after its last review is not told.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
   open (see An idea's runs below). Otherwise it is a steady light bulb, however many open questions
@@ -261,8 +267,9 @@ read, with no mission live too, and not while they cannot be read.
   `Promote to mission: sonnet medium (Claude Code · sonnet · medium)`, or why none runs, and beneath it, only
   while open questions stand, how many there are and that a promotion leaves them unanswered, such as
   `3 open questions stand: a promotion leaves them unanswered.` A handed-over idea's row offers neither.
-- With no idea found the row holds one line, `No idea stands in ideas/.`, and while `ideas/` cannot be
-  read `The ideas could not be read.`, with the cause as its hover text.
+- With no idea to list, `ideas/` holding none or only ones left out as above, the row holds one line,
+  `No idea waits for promotion.`, and while `ideas/` cannot be read `The ideas could not be read.`,
+  with the cause as its hover text.
 
 The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
 click on an idea's row opens that idea's own window (see The idea windows below). The commands behind
