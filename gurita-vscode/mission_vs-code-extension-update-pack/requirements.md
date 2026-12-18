@@ -66,6 +66,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The palette is the theme's terminal ANSI colours.** The colours are the active theme's chromatic terminal ANSI colours, `terminal.ansiRed`, `terminal.ansiGreen`, `terminal.ansiYellow`, `terminal.ansiBlue`, `terminal.ansiMagenta`, and `terminal.ansiCyan`, each referred to as a `ThemeColor` by its id; whether their `terminal.ansiBright*` counterparts join the palette is left to delivery. The extension contributes no colour to `package.json` and holds no colour value of its own, so the theme in use decides every value, light, dark, and high-contrast alike.
 
+- **A promoted mission shares its idea's colour.** The new mission takes the colour its idea carried, copied from the idea whose handover mark names the mission's path, and the handed-over idea keeps carrying it too, the pair counting as one carrier of the colour. The idea's still-open window and the promotion run's terminal, held under the idea's path, therefore show the same colour as the mission's row, window, and terminals until the mission's `Mission-finish:` commit removes both together.
+
 ### Variant names
 
 - **A one-line variant is named by its model, then its effort.** The name states those two and nothing else, neither the harness nor whether the line runs interactively or headless: `fable xhigh` on `discuss-open-question`, `fable high` on `discuss-new-task`, `opus high` on `Finish mission`, `sonnet medium` on `init-mission-base-workflow`.
