@@ -14,7 +14,7 @@
 // saying so. Before the first answer the page draws one line saying it is being read. Between the
 // heading and the Summary the page draws its one action, the Capture principles button, in the form
 // a mission page's fixed-name buttons take: its name, then the name of the variant selected in the
-// arrow-only dropdown beside it, with that variant's lines as its hover text, a click posting the
+// arrow-only dropdown beside it, which marks the default's entry `(default)`, with that variant's lines as its hover text, a click posting the
 // mission and the variant so the extension runs it; its name alone when the extension posts nothing
 // for it, its recipe not read or not one it can run, a click then posting no variant, and drawn
 // disabled, with the cause in its hover text, when every variant it could run has a line on a
@@ -43,6 +43,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   interface VariantChoice {
     name: string;
     own: boolean;
+    isDefault?: true;
   }
 
   type ButtonEntry =
@@ -135,7 +136,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       choice.setAttribute('aria-label', label);
       choice.title = label;
       entry.variants.forEach((each, index) => {
-        const option = element('option', each.name);
+        const option = element('option', each.isDefault ? `${each.name} (default)` : each.name);
         option.value = String(index);
         option.selected = index === entry.selected;
         choice.append(option);

@@ -696,7 +696,8 @@ export const PROJECT_GROUP_HEADING = 'Project actions';
 
 /**
  * One variant a page recipe's dropdown offers: its name, which the dropdown and the button beside
- * it show, whether it is the person's own, and whether it is the project's, which the page marks.
+ * it show, whether it is the person's own, whether it is the project's, which the page marks, and
+ * whether it is the recipe's default, which the dropdown alone marks.
  */
 export interface PageVariantChoice {
   name: string;
@@ -704,11 +705,23 @@ export interface PageVariantChoice {
   own: boolean;
   /** Set for a variant of the project's recipe file. */
   project?: true;
+  /** Set for the recipe's default (`defaultVariant`), whichever variant is selected. */
+  isDefault?: true;
 }
 
-/** The dropdown choice a variant gives: its name, whether it is the person's own, and whether it is the project's. */
-export function variantChoice(variant: Variant): PageVariantChoice {
-  return { name: variant.name, own: variant.own, ...(variant.project ? { project: true as const } : {}) };
+/**
+ * The dropdown choices `variants`, those of `recipe` a dropdown offers, give, in order: each one's
+ * name, whether it is the person's own, whether it is the project's, and whether it is the recipe's
+ * default. None is marked the default when the default is not among those offered.
+ */
+export function variantChoices(recipe: Recipe, variants: readonly Variant[]): PageVariantChoice[] {
+  const standing = defaultVariant(recipe);
+  return variants.map((variant) => ({
+    name: variant.name,
+    own: variant.own,
+    ...(variant.project ? { project: true as const } : {}),
+    ...(variant === standing ? { isDefault: true as const } : {}),
+  }));
 }
 
 /** The dropdown beside a page recipe: the variants it offers, in the recipe's order, and the one selected. */
@@ -849,7 +862,7 @@ export function pageRecipes(
     }
     listed.push({
       ...drawn[selected].entry,
-      variants: drawn.map((each) => variantChoice(each.variant)),
+      variants: variantChoices(recipe, drawn.map((each) => each.variant)),
       selected,
     });
   }

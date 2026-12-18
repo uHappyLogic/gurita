@@ -340,8 +340,8 @@ test("a page entry marks a project variant as the project's in its dropdown, and
   assert.deepStrictEqual(
     listed.map((entry) => [entry.name, entry.group, entry.variants]),
     [
-      ['Chain', 'shipped', [{ name: 'default', own: false }, { name: 'team', own: false, project: true }, { name: 'mine', own: true }]],
-      ['Ours', 'project', [{ name: 'default', own: false, project: true }]],
+      ['Chain', 'shipped', [{ name: 'default', own: false, isDefault: true }, { name: 'team', own: false, project: true }, { name: 'mine', own: true }]],
+      ['Ours', 'project', [{ name: 'default', own: false, project: true, isDefault: true }]],
     ],
   );
   const staged = mergeRecipes(
@@ -685,7 +685,7 @@ test('a mission page draws the task run as an entry of its own kind, its dropdow
   const description = byName(recipes, 'Complete tasks').description;
   assert.deepStrictEqual(
     pageRecipes(stageRecipes(recipes, 'execute'), ['path']),
-    [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'per-task assignment', own: false }], selected: 0 }],
+    [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'per-task assignment', own: false, isDefault: true }], selected: 0 }],
     'a page filling execute tasks lists Complete tasks alone, as the task run, holding no line, on its one variant, per-task assignment',
   );
   const project = parseProjectRecipes('### Complete tasks\n#### Project chain\n```\necho project <path>\n```\n', '/p/gurita_recipes.md');
@@ -694,7 +694,7 @@ test('a mission page draws the task run as an entry of its own kind, its dropdow
   const page = (remembered?: string) =>
     pageRecipes(stageRecipes(merged, 'execute'), ['path'], new Map(remembered === undefined ? [] : [['Complete tasks', remembered]]));
   const choices = [
-    { name: 'per-task assignment', own: false },
+    { name: 'per-task assignment', own: false, isDefault: true },
     { name: 'Project chain', own: false, project: true },
     { name: 'Mine', own: true },
   ];
@@ -721,7 +721,7 @@ test('a mission page draws the task run as an entry of its own kind, its dropdow
   assert.strictEqual(page('Project chain')[0].kind, 'runnable', "and so is the project's");
   assert.deepStrictEqual(
     pageRecipes(stageRecipes(recipes, 'execute'), ['path'], new Map([['Complete tasks', 'Normal difficulty']]))[0].variants,
-    [{ name: 'per-task assignment', own: false }],
+    [{ name: 'per-task assignment', own: false, isDefault: true }],
     'a selection remembered under a retired variant name stands on the task run',
   );
 });
@@ -771,12 +771,12 @@ test('Derive and complete tasks declares derive tasks and holds one variant, ans
     description: recipe.description,
     lines: prepare,
     endsInTaskRun: true,
-    variants: [{ name: 'answer, derive, assign, complete', own: false }],
+    variants: [{ name: 'answer, derive, assign, complete', own: false, isDefault: true }],
     selected: 0,
   });
   assert.deepStrictEqual(
     pageRecipes(stageRecipes(recipes, 'derive'), ['path'], new Map([[PREPARE_AND_EXECUTE_RECIPE, 'Critical tasks']]))[2].variants,
-    [{ name: 'answer, derive, assign, complete', own: false }],
+    [{ name: 'answer, derive, assign, complete', own: false, isDefault: true }],
     'a selection remembered under a retired variant name stands on the shipped variant',
   );
 });
@@ -1220,7 +1220,7 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
       'claude "/gurita:recommend-all-open-questions --mission <path>" --model "fable"; # interactive',
     ],
     variants: [
-      { name: 'default', own: false },
+      { name: 'default', own: false, isDefault: true },
       { name: 'default', own: true },
     ],
     selected: 0,
@@ -1231,7 +1231,7 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
     group: 'shipped',
     lines: ['claude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;'],
     variants: [
-      { name: 'On Claude Code', own: false },
+      { name: 'On Claude Code', own: false, isDefault: true },
       { name: 'On Antigravity', own: false },
       { name: 'On Claude Code', own: true },
       { name: 'Own variant', own: true },
@@ -1243,7 +1243,7 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
     name: 'My variant recipe',
     group: 'own',
     lines: ['echo first <path>'],
-    variants: [{ name: 'First', own: true }],
+    variants: [{ name: 'First', own: true, isDefault: true }],
     selected: 0,
   });
   assert.deepStrictEqual(listed[1], {
@@ -1251,7 +1251,7 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
     name: 'Shell steps',
     group: 'shipped',
     lines: ['source .env_fixture', 'echo done'],
-    variants: [{ name: 'default', own: false }],
+    variants: [{ name: 'default', own: false, isDefault: true }],
     selected: 0,
   });
   const fenced = listed[2];
@@ -1288,8 +1288,8 @@ test("a page entry's dropdown offers the variants the page can draw and stands o
     assert.ok(found !== undefined && found.kind === 'runnable');
     return { variant: found.variants[found.selected], lines: found.lines };
   };
-  const antigravity = { name: 'On Antigravity', own: false };
-  assert.deepStrictEqual(entry([]).variant, { name: 'On Claude Code', own: false }, 'nothing remembered and no pick: the first variant');
+  const antigravity = { name: 'On Antigravity', own: false, isDefault: true };
+  assert.deepStrictEqual(entry([]).variant, { name: 'On Claude Code', own: false, isDefault: true }, 'nothing remembered and no pick: the first variant');
   assert.deepStrictEqual(entry([['Variants', 'Own variant']]), {
     variant: { name: 'Own variant', own: true },
     lines: ["codex exec '$gurita:complete-all-tasks --mission <path>';"],

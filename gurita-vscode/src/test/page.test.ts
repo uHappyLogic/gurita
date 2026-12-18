@@ -258,6 +258,7 @@ interface Choice {
   name: string;
   own: boolean;
   project?: true;
+  isDefault?: true;
 }
 
 /**
@@ -426,6 +427,38 @@ test("a project variant is marked as the project's on its button and in its drop
   assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'default'], 'a shipped variant carries no mark');
   send(2);
   assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'default'], 'an own variant carries no project mark');
+});
+
+test("a recipe's default is marked (default) in its dropdown alone, whichever variant is selected, the button reading the bare name", () => {
+  const page = loadPage();
+  /** Alpha's page, its recipe offering three variants, the one at `standing` the default, its button on the one at `selected`. */
+  const send = (standing: number | undefined, selected: number) => {
+    const names: Choice[] = [
+      { name: 'answer, derive', own: false },
+      { name: 'team', own: false, project: true },
+      { name: 'custom 1', own: true },
+    ];
+    const variants = names.map((each, index): Choice => (index === standing ? { ...each, isDefault: true } : each));
+    const recipe = runnable('Derive tasks', 'shipped', ['echo <path>'], variants, selected);
+    page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [recipe] } })));
+  };
+  const listed = () => options(page.root.querySelector('[data-focus="variant-Derive tasks"]') as FakeElement).map(([text]) => text);
+  send(0, 0);
+  assert.deepStrictEqual(listed(), ['answer, derive (default)', 'team (project)', 'custom 1']);
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'answer, derive'], 'the button shows the bare name');
+  send(0, 2);
+  assert.deepStrictEqual(listed(), ['answer, derive (default)', 'team (project)', 'custom 1'], 'a selection moves no mark');
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'custom 1']);
+  send(2, 2);
+  assert.deepStrictEqual(listed(), ['answer, derive', 'team (project)', 'custom 1 (default)'], 'a default picked in the Settings window');
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'custom 1']);
+  send(1, 1);
+  assert.deepStrictEqual(listed(), ['answer, derive', 'team (project) (default)', 'custom 1'], "the project's default carries both marks");
+  assert.deepStrictEqual(recipeParts(named(page, 'Derive tasks')), ['Derive tasks', 'team', 'project']);
+  send(undefined, 0);
+  assert.deepStrictEqual(listed(), ['answer, derive', 'team (project)', 'custom 1'], 'none is marked while the default is not offered');
+  (page.root.querySelector('[data-focus="variant-Derive tasks"]') as FakeElement).change('2');
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'selectVariant', mission: ALPHA, recipe: 'Derive tasks', variant: 'custom 1' });
 });
 
 test("a page with no own recipe draws no Your actions heading, and one with only own recipes no shipped list", () => {
@@ -1305,7 +1338,7 @@ test('with a pick naming no alternative of the question the slot holds the stray
 test('a dropdown beside each fixed-name button offers its variants and stands on the one selected, its pick, the label, and a click following it', () => {
   const page = loadPage();
   const models = ['fable', 'opus'];
-  /** Each button offering a shipped Fable and an own Opus variant, standing on the one at `selected`. */
+  /** Each button offering a shipped Fable, the default, and an own Opus variant, standing on the one at `selected`. */
   const offered = (selected: number) =>
     Object.fromEntries(
       FIXED_BUTTONS.map(([, key]) => [
@@ -1314,7 +1347,7 @@ test('a dropdown beside each fixed-name button offers its variants and stands on
           state: 'offered',
           lines: [`claude -p "/gurita:${key}" --model "${models[selected]}" --effort high;`],
           variants: [
-            { name: 'Fable', own: false },
+            { name: 'Fable', own: false, isDefault: true },
             { name: 'Opus', own: true },
           ],
           selected,
@@ -1337,7 +1370,7 @@ test('a dropdown beside each fixed-name button offers its variants and stands on
     }
   });
   const selectedOpus: [string, string, boolean][] = [
-    ['Fable', '0', false],
+    ['Fable (default)', '0', false],
     ['Opus', '1', true],
   ];
   assert.deepStrictEqual(besides, Object.fromEntries(FIXED_BUTTONS.map(([label]) => [label, selectedOpus])));
@@ -4308,7 +4341,7 @@ test("every shipped chain and the task run show their variant's own name beneath
       const parts = recipeParts(named(page, name));
       assert.strictEqual(parts.length, 2, `${name} reads its name and its variant's, with no mark`);
       const entry = recipeEntries(page).find((each) => shownName(each.shown) === name);
-      assert.deepStrictEqual(options(entry?.dropdown as FakeElement), [[parts[1], '0', true]], `the dropdown of ${name} lists that name alone`);
+      assert.deepStrictEqual(options(entry?.dropdown as FakeElement), [[`${parts[1]} (default)`, '0', true]], `the dropdown of ${name} lists that name alone, marked as the default`);
       named(page, name).click();
       const clicked = page.posted[page.posted.length - 1] as { type: string; recipe: string; variant: string };
       assert.deepStrictEqual(clicked, { type: 'runRecipe', mission: ALPHA, recipe: name, variant: parts[1] });

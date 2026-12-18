@@ -284,7 +284,7 @@ import {
   readRecipes,
   selectedChoice,
   stageRecipes,
-  variantChoice,
+  variantChoices,
 } from './recipes';
 import {
   ALTERNATIVE_SELECTIONS_KEY,
@@ -1853,7 +1853,7 @@ function fixedButton(read: RecipeRead, key: FixedButton, remembered: string | un
       entry: {
         state: 'offered',
         lines,
-        variants: found.variants.map(variantChoice),
+        variants: variantChoices(found.recipe, found.variants),
         selected: found.selected,
       },
       post: { state: 'offered', recipe: found.recipe.name, lines, variants: found.variants.map((variant) => variant.name), selected: found.selected },

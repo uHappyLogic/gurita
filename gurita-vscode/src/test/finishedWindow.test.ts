@@ -301,7 +301,7 @@ test("the page's ready message is answered with the mission's summary and its co
   );
   assert.deepStrictEqual(
     posted.mission.capture,
-    { state: 'offered', lines: [CAPTURE_LINE], variants: [{ name: 'fable high', own: false }], selected: 0 },
+    { state: 'offered', lines: [CAPTURE_LINE], variants: [{ name: 'fable high', own: false, isDefault: true }], selected: 0 },
     'the Capture principles button runs the shipped capture-mission-principle-updates recipe, standing on its default',
   );
 });
@@ -361,7 +361,7 @@ test("an own recipe's variant of capture-mission-principle-updates is offered be
     state: 'offered',
     lines: [CAPTURE_LINE],
     variants: [
-      { name: 'fable high', own: false },
+      { name: 'fable high', own: false, isDefault: true },
       { name: 'Opus', own: true },
     ],
     selected: 0,

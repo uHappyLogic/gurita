@@ -738,7 +738,7 @@ test("a mission window is posted its page's recipes in the shipped file's order,
           'claude -p "/gurita:recommend-all-open-questions --mission <path>" --model "fable" --effort xhigh;',
         ],
         variants: [
-          { name: 'Claude Code', own: false },
+          { name: 'Claude Code', own: false, isDefault: true },
           { name: 'Antigravity', own: false },
           { name: 'default', own: true },
         ],
@@ -749,7 +749,7 @@ test("a mission window is posted its page's recipes in the shipped file's order,
         name: 'Shell steps',
         group: 'shipped',
         lines: ['echo done'],
-        variants: [{ name: 'default', own: false }],
+        variants: [{ name: 'default', own: false, isDefault: true }],
         selected: 0,
       },
       {
@@ -757,7 +757,7 @@ test("a mission window is posted its page's recipes in the shipped file's order,
         name: 'Mixed review',
         group: 'shipped',
         lines: ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;'],
-        variants: [{ name: 'default', own: false }],
+        variants: [{ name: 'default', own: false, isDefault: true }],
         selected: 0,
       },
       {
@@ -765,7 +765,7 @@ test("a mission window is posted its page's recipes in the shipped file's order,
         name: 'Mine everywhere',
         group: 'own',
         lines: ['echo <path>'],
-        variants: [{ name: 'default', own: true }],
+        variants: [{ name: 'default', own: true, isDefault: true }],
         selected: 0,
       },
     ]);
@@ -798,7 +798,7 @@ function project(...missions: string[]): string {
 interface PostedEntry {
   name: string;
   lines: string[];
-  variants: { name: string; own: boolean }[];
+  variants: { name: string; own: boolean; isDefault?: true }[];
   selected: number;
 }
 
@@ -840,13 +840,14 @@ test('a selected variant is remembered per recipe on one mission in workspaceSta
     assert.strictEqual(selectedName(entry), 'Antigravity', 'with nothing remembered the dropdown stands on the default');
     assert.deepStrictEqual(entry.variants, [
       { name: 'Claude Code', own: false },
-      { name: 'Antigravity', own: false },
+      { name: 'Antigravity', own: false, isDefault: true },
       { name: 'default', own: true },
     ]);
 
     entry = await entryAfter({ type: 'selectVariant', mission: DELTA, recipe: 'Review requirements', variant: 'default' }, DELTA, 'Review requirements');
     assert.deepStrictEqual(workspaceState.get('gurita.variantSelections'), { [DELTA]: { 'Review requirements': 'default' } });
     assert.strictEqual(selectedName(entry), 'default', 'a remembered selection wins over the default');
+    assert.deepStrictEqual(entry.variants.map((each) => each.isDefault), [undefined, true, undefined], 'and leaves the mark on the default');
     assert.deepStrictEqual(entry.lines, ['claude -p "/gurita:review-mission-requirements --mission <path>" --model "sonnet";']);
 
     entry = await entryAfter({ type: 'refresh' }, DELTA, 'Review requirements');
@@ -2112,7 +2113,7 @@ type PostedButton =
   | {
       state: 'offered';
       lines: string[];
-      variants: { name: string; own: boolean }[];
+      variants: { name: string; own: boolean; isDefault?: true }[];
       selected: number;
     }
   | { state: 'disabled'; cause: string };
@@ -2147,7 +2148,7 @@ test("every fixed-name button on a mission's page is posted with the variants it
     const shipped = (key: string, own?: string): PostedButton => ({
       state: 'offered',
       lines: [BUTTON_LINES[key]],
-      variants: own !== undefined ? [{ name: 'default', own: false }, { name: own, own: true }] : [{ name: 'default', own: false }],
+      variants: own !== undefined ? [{ name: 'default', own: false, isDefault: true }, { name: own, own: true }] : [{ name: 'default', own: false, isDefault: true }],
       selected: 0,
     });
     const initial: Record<string, PostedButton> = {
@@ -2172,18 +2173,20 @@ test("every fixed-name button on a mission's page is posted with the variants it
     assert.deepStrictEqual(buttons.discussQuestion, {
       ...(initial.discussQuestion as object),
       lines: BUTTON_OWN_TEXT.split('\n').slice(2, 4),
+      variants: [{ name: 'default', own: false }, { name: 'default', own: true, isDefault: true }],
       selected: 1,
-    });
+    }, 'the pick alone is marked the default');
     assert.deepStrictEqual({ ...buttons, discussQuestion: undefined }, { ...initial, discussQuestion: undefined }, 'the other buttons stay as they were');
 
     // A pick of a variant the button cannot run: it stays out of the dropdown, which stands on the first variant offered.
     buttons = await buttonsAfter({ type: 'pickDefault', recipe: 'discuss-new-task', variant: { name: 'default', origin: 'own' } });
-    assert.deepStrictEqual(buttons.discussTask, initial.discussTask);
+    const unmarked = { ...(initial.discussTask as object), variants: [{ name: 'default', own: false }] };
+    assert.deepStrictEqual(buttons.discussTask, unmarked, 'no variant offered is marked while the default is none of them');
     assert.deepStrictEqual(buttons.discussQuestion.state === 'offered' && buttons.discussQuestion.selected, 1, 'every earlier pick still stands');
 
     // Disabling a harness leaves its variants out of the buttons' dropdowns, the default giving way to the first offered.
     buttons = await buttonsAfter({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: false });
-    assert.deepStrictEqual(buttons.discussQuestion, shipped('discussQuestion'));
+    assert.deepStrictEqual(buttons.discussQuestion, { ...(shipped('discussQuestion') as object), variants: [{ name: 'default', own: false }] });
     buttons = await buttonsAfter({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: true });
     assert.deepStrictEqual(buttons.discussQuestion.state === 'offered' && buttons.discussQuestion.selected, 1, 'enabled again, the default comes back');
 
@@ -2197,7 +2200,7 @@ test("every fixed-name button on a mission's page is posted with the variants it
     assert.deepStrictEqual(await windowPosted(MU, 'liveFailure', from), { type: 'liveFailure', cause: 'No folder is open in this window.' }, 'an edit posts the failure state again');
     workspace.folders = [{ uri: { fsPath: root } }];
     buttons = await buttonsAfter({ type: 'refresh' });
-    assert.deepStrictEqual(buttons.discussTask, initial.discussTask);
+    assert.deepStrictEqual(buttons.discussTask, unmarked);
 
     // A click runs the variant the label shows.
     const count = created.length;
@@ -2260,7 +2263,7 @@ test('the Ask in mission context button asks for a required question, refusing a
       {
         state: 'offered',
         lines: [BUTTON_LINES.askMission],
-        variants: [{ name: 'default', own: false }, { name: 'Sonnet', own: true }],
+        variants: [{ name: 'default', own: false, isDefault: true }, { name: 'Sonnet', own: true }],
         selected: 0,
       },
       'the button is posted with its dropdown offering the shipped and the own variant, standing on the shipped default',
@@ -3911,7 +3914,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
     assert.deepStrictEqual(
       (page.recipes as { recipes: unknown[] }).recipes,
-      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'per-task assignment', own: false }], selected: 0, primary: true }],
+      [{ kind: 'taskRun', name: 'Complete tasks', group: 'shipped', description, variants: [{ name: 'per-task assignment', own: false, isDefault: true }], selected: 0, primary: true }],
       'the page filling execute tasks draws Complete tasks as the task run, with its description and no variant of its own to pick, marked as the one primary button',
     );
     const rows = [
@@ -4004,7 +4007,7 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     const joined = await pageAfter({ type: 'refresh' }, TASK_RUN_MISSION);
     assert.deepStrictEqual(
       ((joined.recipes as { recipes: { kind: string; variants: unknown[] }[] }).recipes).map((entry) => [entry.kind, entry.variants]),
-      [['taskRun', [{ name: 'per-task assignment', own: false }, { name: 'Project chain', own: false, project: true }]]],
+      [['taskRun', [{ name: 'per-task assignment', own: false, isDefault: true }, { name: 'Project chain', own: false, project: true }]]],
     );
     const selected = await pageAfter({ type: 'selectVariant', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'Project chain' }, TASK_RUN_MISSION);
     assert.strictEqual((selected.recipes as { recipes: { kind: string }[] }).recipes[0].kind, 'runnable');
@@ -4925,7 +4928,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
     const listed = (page.recipes as { recipes: { name: string; kind: string; endsInTaskRun?: boolean; variants: unknown[] }[] }).recipes.find(
       (entry) => entry.name === 'Derive and complete tasks',
     );
-    assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'answer, derive, assign, complete', own: false }]]);
+    assert.deepStrictEqual([listed?.kind, listed?.endsInTaskRun, listed?.variants], ['runnable', true, [{ name: 'answer, derive, assign, complete', own: false, isDefault: true }]]);
     assert.deepStrictEqual(page.autoAssign, { guideline: false });
 
     // No guideline stands: the step is skipped and the task run starts at once, handed the notice for its end, the page saying so too.

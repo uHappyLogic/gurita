@@ -22,7 +22,7 @@
 //
 // While the idea was not handed over, an Actions list follows, the same at every moment: Review idea,
 // Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
-// dropdown of its variants beside it and a note at its right, the promotion's carrying, while open
+// dropdown of its variants beside it, the default's entry marked `(default)`, and a note at its right, the promotion's carrying, while open
 // questions stand, the line the extension posts saying how many there are and that a promotion leaves
 // them unanswered. A question's card carries two more such buttons side by side, Discuss and Give
 // input, nothing standing on a sample, and the selected decision one, Give input. A click posts the
@@ -77,6 +77,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   interface VariantChoice {
     name: string;
+    isDefault?: true;
   }
 
   type ButtonEntry =
@@ -331,7 +332,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The button `key` labelled `label` with the dropdown of its variants beside it: its name and the
    * selected variant's, whose lines are its hover text; `hover`, with the cause where it is drawn
-   * disabled, while it offers none. `on` is the Short Title or the identifier it is drawn on.
+   * disabled, while it offers none. The default's entry in the dropdown is marked `(default)` after its
+   * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
    */
   function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string): HTMLElement {
     const entry = idea.buttons?.[key];
@@ -354,7 +356,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     choice.setAttribute('aria-label', choice.title);
     choice.dataset.focus = `variant-${key}`;
     entry.variants.forEach((each, index) => {
-      const option = element('option', each.name);
+      const option = element('option', each.isDefault ? `${each.name} (default)` : each.name);
       option.value = String(index);
       option.selected = index === entry.selected;
       choice.append(option);

@@ -37,7 +37,7 @@ const CAPTURE = {
   state: 'offered',
   lines: [CAPTURE_LINE],
   variants: [
-    { name: 'default', own: false },
+    { name: 'fable high', own: false, isDefault: true },
     { name: 'Opus', own: true },
   ],
   selected: 0,
@@ -114,7 +114,7 @@ test("the page draws the mission's title, its path and finish date, its summary 
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'openCommit', mission: MISSION, hash: 'def5678' }], "a link posts its hash with the page's mission");
   assert.deepStrictEqual(
     page.root.all().filter((each) => each.tagName === 'button' && !each.has('commit-link')).map(text),
-    ['Capture principlesdefault'],
+    ['Capture principlesfable high'],
     'the one action button beside the commit links is Capture principles',
   );
 });
@@ -130,15 +130,15 @@ test('the Capture principles button stands between the heading and the Summary, 
   const capture = part(page, 'captureButton');
   assert.strictEqual(capture.tagName, 'button');
   assert.strictEqual(capture.type, 'button');
-  assert.deepStrictEqual(capture.children.map(text), ['Capture principles', 'default'], 'its name, then the selected variant');
+  assert.deepStrictEqual(capture.children.map(text), ['Capture principles', 'fable high'], 'its name, then the selected variant, by its bare name');
   assert.strictEqual(capture.title, CAPTURE_LINE, "the selected variant's lines as its hover text");
   assert.strictEqual(capture.disabled, false);
   const choice = part(page, 'recipe-variant');
   assert.strictEqual(choice.tagName, 'select');
   assert.strictEqual(choice.getAttribute('aria-label'), 'The variant of Capture principles');
-  assert.deepStrictEqual(choice.children.map(text), ['default', 'Opus'], 'each variant by its bare name');
+  assert.deepStrictEqual(choice.children.map(text), ['fable high (default)', 'Opus'], "the default's entry alone is marked");
   capture.click();
-  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'capturePrinciples', mission: MISSION, variant: 'default' }], "a click posts the page's mission and the variant it stands on");
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'capturePrinciples', mission: MISSION, variant: 'fable high' }], "a click posts the page's mission and the variant it stands on");
   choice.change('1');
   assert.deepStrictEqual(page.posted.slice(2), [{ type: 'selectCaptureVariant', mission: MISSION, variant: 'Opus' }], 'a pick posts the variant picked');
   page.send(answer({ capture: { ...CAPTURE, selected: 1 } }));

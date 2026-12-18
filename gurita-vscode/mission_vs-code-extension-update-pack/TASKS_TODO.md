@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Mark The Default In Variant Dropdowns
-
-Mark the entry of a recipe's default variant with the suffix `(default)` after its name in every variant dropdown (the mission page's recipe list, the fixed-name buttons, the answer-with-alternative buttons, and the idea window's buttons), the way a project variant's entry already carries `(project)`, while every button keeps showing the selected variant's bare name. It is needed now that no shipped variant is called `default`, and is verified by the page tests reading the suffix on the default's entry alone, a default picked in the Settings window included, and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Leave Retired Stored Recipes Unlisted
 
 Make the recipe reader pass over the stored variants of a recipe name that none of the shipped file, the project's `gurita_recipes.md`, or the user's own recipe file holds, so that such a stored-only recipe, `ask-in-mission-context` among them, forms no recipe of its own and no Settings list or page lists or draws it, while `~/.gurita/variants.json` is left as it stands, nothing deleted or moved, and its records join the recipe once more if a recipe file comes to hold the name again. It is verified by reader and Settings tests over a store holding stored variants, a hiding record, and a picked default under a retired name, and by `gurita-vscode/USAGE.md` no longer saying that stored variants of a recipe the files do not hold form a recipe of their own.

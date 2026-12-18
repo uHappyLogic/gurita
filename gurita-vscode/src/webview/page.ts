@@ -134,8 +134,8 @@
 // file's order, each button on a row of its own with the recipe's one line of description, as the
 // extension posts it from the recipe's `Description:` line, to its right, a recipe posted with none
 // drawing no text there, and each with a dropdown beside it drawn as its arrow alone, its opened list offering
-// the recipe's variants by their bare names, a variant of the project's recipe file marked
-// `(project)` after its name, and standing on the variant selected, as the
+// the recipe's variants by their names, a variant of the project's recipe file marked
+// `(project)` after its name and the recipe's default `(default)`, and standing on the variant selected, as the
 // extension posts it: the one remembered for the recipe on this mission, else the recipe's
 // default. Picking another variant posts it to the extension, which remembers it and posts the
 // page again with it selected. Each button shows its recipe's name with the selected variant's
@@ -153,7 +153,7 @@
 // The five buttons on a mission's page outside the recipe list, which run a
 // recipe by its fixed name, take the recipe list's pick mechanics, as the extension posts them with
 // the mission: a dropdown beside each, drawn as its arrow alone, offers the variants the
-// button can run by their bare names and stands on the one selected, the one remembered for the
+// button can run, marked the same way, and stands on the one selected, the one remembered for the
 // recipe on the mission, else the recipe's default. Each answer-with-alternative button on a
 // question card has a dropdown of its own beside it, standing on the variant remembered for that
 // alternative of that question on the mission, else the default, so a pick on one alternative
@@ -409,11 +409,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One variant a recipe's dropdown offers, by its name and, set for a variant of the project's
-   * recipe file, its mark as the project's, the parts of what the extension posts for it the page draws.
+   * recipe file, its mark as the project's, and, set for the recipe's default, its mark as the
+   * default, the parts of what the extension posts for it the page draws.
    */
   interface PageVariantChoice {
     name: string;
     project?: true;
+    isDefault?: true;
   }
 
   /** The dropdown beside a recipe: the variants it offers and the index of the selected one, which the entry describes. */
@@ -627,6 +629,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const PROJECT_GROUP_HEADING = 'Project actions';
   /** The mark a variant of the project's recipe file carries beside its name, on a button and in a dropdown. */
   const PROJECT_VARIANT_MARK = 'project';
+  /** The mark a recipe's default variant carries after its name in a dropdown, never on a button. */
+  const DEFAULT_VARIANT_MARK = 'default';
   /** The hover text of the task run's button, `Complete tasks` on its shipped variant, which runs no line of its own. */
   const TASK_RUN_HOVER =
     'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now';
@@ -2044,7 +2048,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The dropdown beside a recipe's entry, drawn as its arrow alone: one option per variant offered,
-   * in order, by its bare name, standing on the selected one. Picking another posts it to the
+   * in order, marked as `variantOptions` marks it, standing on the selected one. Picking another posts it to the
    * extension, which remembers it for the recipe on this mission and posts the page again.
    */
   function variantDropdown(mission: Mission, recipe: PageRecipe): HTMLSelectElement {
@@ -2073,12 +2077,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * Appends to `choice` one option per variant of `variants`, in order, each by its bare name, a
-   * variant of the project's recipe file marked as the project's after it, the one at `selected` selected.
+   * Appends to `choice` one option per variant of `variants`, in order, each by its name, a variant
+   * of the project's recipe file marked as the project's after it and the recipe's default marked as
+   * the default last, the one at `selected` selected.
    */
   function variantOptions(choice: HTMLSelectElement, variants: PageVariantChoice[], selected: number): void {
     variants.forEach((variant, index) => {
-      const option = element('option', variant.project ? `${variant.name} (${PROJECT_VARIANT_MARK})` : variant.name);
+      const marks = [...(variant.project ? [PROJECT_VARIANT_MARK] : []), ...(variant.isDefault ? [DEFAULT_VARIANT_MARK] : [])];
+      const option = element('option', [variant.name, ...marks.map((mark) => `(${mark})`)].join(' '));
       option.value = String(index);
       option.selected = index === selected;
       choice.append(option);

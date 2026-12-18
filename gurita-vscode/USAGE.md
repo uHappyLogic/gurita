@@ -864,8 +864,9 @@ longer found stays open on the notice saying so.
   interactive session on it, the `discuss-in-mission-idea-context-on-decision` recipe.
 
 Each of these buttons fills in the idea's path, and the Short Title or the identifier it stands on, so
-the input is all you type. Beside each stands a dropdown of its recipe's variants, the button showing
-the selected one's name and, as its hover text, its lines. A pick is remembered once per project, for
+the input is all you type. Beside each stands a dropdown of its recipe's variants, the default's entry
+marked `(default)` after its name, the button showing
+the selected one's bare name and, as its hover text, its lines. A pick is remembered once per project, for
 every idea's window and for the promotion on the ideas' rows. A recipe in the project's file or in your
 own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
 every variant is on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its
@@ -1932,7 +1933,7 @@ recipe file:
   variant.
 - **Make default**, on every variant but the default, picks it as the recipe's default, the
   variant a mission page's dropdown, or the dropdown beside a fixed-name button, stands on while no
-  selection is remembered for the recipe.
+  selection is remembered for the recipe, and the one every such dropdown marks `(default)` after its name.
 - **Reset**, on a stored variant, a duplicate, a `custom N`, or a stored copy alike, returns its
   lines to those of the variant it was made from, as that variant's file or the store holds them
   now, and keeps its name, its place, and its entry in the store; a stored variant whose source is
@@ -2875,10 +2876,14 @@ its lines, the Auto-assign step and the task run that follow them.
 Beside each recipe's button, or its non-runnable entry, stands a dropdown of the recipe's
 variants, drawn as its arrow alone, since the button beside it already names the variant
 selected. Opened, it lists the variants in the recipe's order, the shipped ones first, then the
-project's, then your own, each by its bare name, a variant of the project's recipe file marked
+project's, then your own, each by its name, a variant of the project's recipe file marked
 `(project)` after it, those of your own recipe file and your variant store carrying no mark of their
-own; the Settings window says where each comes from. A button whose selected variant is the
-project's shows `project` beneath the variant's name. It offers only the variants the page can draw: a
+own; the Settings window says where each comes from. The entry of the recipe's default is marked
+`(default)` after its name, and after `(project)` where it is the project's: the variant picked with
+**Make default** in the Settings window, or the first listed while none is picked (see Variants
+above). The mark stays on the default whichever variant you select, no entry carries it while the
+default is left out of the dropdown, and the button never shows it. A button whose selected variant is the
+project's shows `project` beneath the variant's name. The dropdown offers only the variants the page can draw: a
 variant holding a placeholder the page cannot fill, or no line, is left out of it, the task run
 alone excepted, and a recipe none of whose variants the page can draw
 is not listed. The dropdown stands on the variant selected, and the button's label, its hover
@@ -2908,7 +2913,8 @@ row and The bootstrap offer row above), and **Capture principles** on a finished
 mission's window runs its own (see The Finished missions row above). The five, and **Capture
 principles** too, pick a variant as the recipe buttons do. Beside each stands a dropdown of its
 recipe's variants, drawn as its arrow alone and listing, opened, the variants in the recipe's
-order, each by its bare name with no mark for your own. Every **Answer with this alternative**
+order, marked as the recipe buttons' dropdowns mark them, the default's entry with `(default)` after
+its name and your own with no mark, while the button shows the bare name. Every **Answer with this alternative**
 button has such a dropdown of its own beside it, one per alternative on the card, so each
 alternative's button carries its own variant choice and no dropdown is shared between them. The
 dropdown offers only the variants the button can run: a variant holding a placeholder the button has no value for,

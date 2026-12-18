@@ -14,8 +14,13 @@ const decision = (identifier: string) => ({ identifier, text: `What ${identifier
 const read = (content: unknown) => ({ state: 'read', content });
 const failed = (message: string) => ({ state: 'failed', message });
 
-const offered = (line: string, variants: string[] = ['default'], selected = 0) => ({ state: 'offered', lines: [line], variants: variants.map((name) => ({ name, own: false })), selected });
-/** What the extension posts for the six buttons, the review pass offering two variants and standing on the second. */
+const offered = (line: string, variants: string[] = ['default'], selected = 0) => ({
+  state: 'offered',
+  lines: [line],
+  variants: variants.map((name, index) => ({ name, own: false, ...(index === 0 ? { isDefault: true } : {}) })),
+  selected,
+});
+/** What the extension posts for the six buttons, each one's first variant its default, the review pass offering two variants and standing on the second. */
 const BUTTONS = {
   reviewIdea: offered('claude review', ['default', 'quick'], 1),
   askIdea: offered('claude ask'),
@@ -159,7 +164,7 @@ test('the decisions stand in a sub tab of their own, exactly one of them selecte
   assert.deepStrictEqual(parts(page, 'decision'), []);
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(parts(page, 'card'), [], "only the selected pane's content is drawn");
-  assert.deepStrictEqual(parts(page, 'decision').map(text), ['Page orderWhat Page order is.Give inputdefaultdefault', 'File formatWhat File format is.']);
+  assert.deepStrictEqual(parts(page, 'decision').map(text), ['Page orderWhat Page order is.Give inputdefaultdefault (default)', 'File formatWhat File format is.']);
   assert.deepStrictEqual(selected(page), ['Page order']);
   page.root.all().filter((each) => each.tagName === 'input')[1].change('1');
   assert.deepStrictEqual(selected(page), ['File format']);
@@ -253,6 +258,29 @@ test('the Actions list holds exactly the three idea-wide actions, each with its 
     { type: 'runButton', idea: IDEA, button: 'promoteIdea', variant: 'default' },
     { type: 'selectVariant', idea: IDEA, button: 'reviewIdea', variant: 'default' },
   ]);
+});
+
+test("the default's entry alone is marked (default) in every button's dropdown, the button showing the bare name", () => {
+  /** An entry standing on its first variant, the one at `standing` the recipe's default, none when undefined. */
+  const entry = (standing?: number) => ({
+    ...offered('claude run'),
+    variants: ['opus high', 'quick'].map((name, index) => ({ name, own: false, ...(index === standing ? { isDefault: true } : {}) })),
+  });
+  const drawn = (standing?: number) => {
+    const page = load({ buttons: Object.fromEntries(Object.keys(BUTTONS).map((key) => [key, entry(standing)])) });
+    const read = () => page.root.all().filter((each) => each.has('recipe-entry')).map((each) => [
+      ...each.all().filter((node) => node.has('recipe-name') || node.has('recipe-variant-name')).map(text),
+      selects(each)[0].children.map(text),
+    ]);
+    const questions = read();
+    press(page, `${DECISIONS} (2)`);
+    return [...questions, ...read().slice(3)];
+  };
+  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input', 'Give input'];
+  const expected = (marked: string[]) => labels.map((label) => [label, 'opus high', marked]);
+  assert.deepStrictEqual(drawn(0), expected(['opus high (default)', 'quick']));
+  assert.deepStrictEqual(drawn(1), expected(['opus high', 'quick (default)']), 'a default picked in the Settings window, not the variant selected');
+  assert.deepStrictEqual(drawn(), expected(['opus high', 'quick']), 'none while the default is not offered');
 });
 
 test('the line on the questions a promotion leaves unanswered stands beside the promotion alone, only while the extension posts it', () => {
