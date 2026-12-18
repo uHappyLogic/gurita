@@ -120,6 +120,8 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Every chain and Auto-assign run reports its sessions through a session file.** `runner.py chain` and `runner.py assign` take `--session-file` as `runner.py loop` does, and the extension hands one to every chain and Auto-assign run of a mission or an idea, connected to Discord or not, made afresh outside the project and taken away when the terminal closes as `taskSessions.ts` already does for the task run. The runner writes it whole afresh, beside and renamed over, each time a step's session id is known, its entries naming the step (line, total, skill) in place of a task title. `--progress-file` stays as it is, handed only on a connected project's runs and read by the bridge alone.
 
+- **An interactive step with no known session leaves the button disabled.** While a chain's interactive line runs, **Show thinking** stands disabled, its hover saying the session is open in the run's terminal. While a task the task run reopens interactively runs, the button opens that task's session in a thinking window, as the task's own row button does, since the run already reports that session's id.
+
 ### Promoted ideas
 
 - **The idea control stands in the mission page's introduction.** It sits in the title row after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), drawn only on a mission whose idea is found, and like the goal control it stays enabled while a run goes. The **Actions** list gains no row for it, and the side-bar row's context menu stays as it is, opening `requirements.md` and `TASKS_TODO.md` alone.
