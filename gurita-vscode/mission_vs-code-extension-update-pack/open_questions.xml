@@ -637,6 +637,26 @@
   </open-question>
   <open-question id="Idea opening from mission">
     <question>A mission made from an idea is to let its window open that idea&apos;s document, since handed-over ideas leave the side-bar&apos;s **Ideas** list; today a mission&apos;s page holds no control that opens an idea. What does that control open: the idea&apos;s `idea.md` in an ordinary editor tab, or the idea&apos;s own window, which shows a handed-over idea&apos;s goal, open questions, and decisions with no run button and carries **Open idea.md** itself?</question>
+    <alternative id="Open idea.md in editor">
+      The control opens the idea&apos;s `idea.md` as an ordinary text document in an editor tab, through `vscode.window.showTextDocument`, the way a mission row&apos;s context menu opens `requirements.md` and `TASKS_TODO.md`; the idea&apos;s own window is not opened from the mission.
+      <advantage>One click reaches the very document the goal names, editable in place, with nothing between the mission and the file and no dependence on how a handed-over idea&apos;s window behaves; it reuses the same plain file-opening the extension already does for a mission&apos;s own files.</advantage>
+      <drawback>The user reads raw Markdown, handover mark included, instead of the structured goal, open questions, and decision cards the extension draws for an idea, so the mission side offers a plainer view of the idea than the idea side ever did, and the idea window&apos;s notice with **Open mission** is no longer reached from anywhere once handed-over ideas leave the **Ideas** list.</drawback>
+    </alternative>
+    <alternative id="Open the idea window">
+      The control opens the idea&apos;s own window through the existing `openIdeaWindow` (the `gurita.openIdea` command a side-bar idea row runs today), which for a handed-over idea shows the notice naming the mission, **Open mission**, the goal, open questions, and decisions with no run button, and carries **Open idea.md** for the raw document.
+      <advantage>The idea opens exactly as it did from its side-bar row before it was hidden, in the structured view this mission is itself improving (the decision cards), with a round trip between mission and idea through **Open mission**, and the raw file stays one further click away.</advantage>
+      <drawback>Reaching the document itself takes two clicks, and the option rests on the handed-over idea&apos;s window remaining something that opens and stays open, which the sibling question on a handed-over idea&apos;s window owns: if that window is to close on handover, this control would open a window that has no settled place.</drawback>
+    </alternative>
+    <alternative id="Open idea.md preview">
+      The control opens the idea&apos;s `idea.md` in VS Code&apos;s built-in Markdown preview (`markdown.showPreview`), a rendered, read-only view of the file, rather than as source text or in the extension&apos;s own idea window.
+      <advantage>The user gets the whole document rendered and readable at once, exactly as written, with no view of the extension&apos;s own to keep correct for handed-over ideas and no raw Markdown to read through.</advantage>
+      <drawback>The extension calls the Markdown preview nowhere today and would rely on VS Code&apos;s built-in Markdown extension being enabled; the preview neither edits the file nor carries the idea window&apos;s structure or its **Open mission** link, so it sits between the other two options without the main strength of either.</drawback>
+    </alternative>
+    <alternative id="Both window and idea.md">
+      The mission offers two controls for its idea, one opening the idea&apos;s own window through `openIdeaWindow` and one opening `idea.md` as an ordinary text document in an editor tab, so each target is a single click from the mission.
+      <advantage>Neither reader pays an extra click: whoever wants the structured view of goal, questions, and decisions gets it directly, and whoever wants to read or edit the raw document gets that directly too.</advantage>
+      <drawback>Two controls stand where the goal asks for one way to open the idea&apos;s document, adding surface to a mission page that already carries many controls and duplicating the **Open idea.md** the idea window itself carries; it also carries the same dependence as the window option on the sibling question deciding whether a handed-over idea&apos;s window stays open.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea control placement">
     <question>A mission promoted from an idea is to offer opening that idea&apos;s document through the mission&apos;s window, which holds no such control today. Where does the control stand: on the mission page&apos;s introduction beside its goal control, among the rows of its **Actions** list, or also in the context menu of the mission&apos;s side-bar row, which today opens `requirements.md` and `TASKS_TODO.md`?</question>
