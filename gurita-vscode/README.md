@@ -8,7 +8,7 @@ Gurita plugin installed in them; it does not replace the plugin.
 
 ## The side-bar view
 
-![The Gurita side-bar view: Bootstrap the workflow and New idea, each described by its variant's model and effort, above a live mission's row with its short step name and its question and task counts, the Ideas group holding one idea with its count of open questions, and the Finished missions row](media/sidebar-view.png)
+![The Gurita side-bar view: Bootstrap the workflow and New idea, each described by its variant's model and effort, above a live mission's row, its rocket icon in red, with its short step name and its question and task counts, the Ideas group holding one idea, its light bulb icon in green, with its count of open questions, and the Finished missions row](media/sidebar-view.png)
 
 The **Missions** view, behind the Gurita entry in the activity bar, is where you start: it lists
 every live mission with its next workflow step and its counts of open questions and remaining
@@ -16,8 +16,14 @@ tasks, offers the workflow bootstrap while the project lacks it, and keeps the f
 row away. Every mission starts from an idea, a document under `ideas/` saying what you want done:
 **New idea** opens one from the description you type, in a conversation about it, and the **Ideas**
 group lists the project's ideas, each with where it stands: no review recorded, its count of open
-questions, reviewed, or handed over. **Promote to Mission** on an idea's row turns the idea into a
-mission, working out by itself where in the project that mission belongs.
+questions, or reviewed. **Promote to Mission** on an idea's row turns the idea into a mission, working
+out by itself where in the project that mission belongs; an idea handed over to a live mission leaves
+the group, the mission's own row standing for it.
+
+Every live mission and every idea has a colour of its own, taken from your theme's terminal colours,
+so you can match what belongs together at a glance: it tints the icon of the row in the side bar, of
+the window's editor tab (in VS Code 1.108 or later), and of every terminal a run of it opens. A mission
+keeps the colour of the idea it was promoted from.
 
 ## An idea's window
 
@@ -26,19 +32,24 @@ shows the idea's goal on request and opens its `idea.md` in an ordinary editor t
 actions review the idea for what only you can give, ask a question about it or tell it something new,
 and promote it to a mission. Its open questions stand one card at a time, each with its samples and
 the buttons **Discuss** and **Give input**, and a tab beside them lists the decisions to be made
-during delivery, where you can give input on the one you select. Once the idea is handed over, its
-window stays to read and names the mission it became.
+during delivery as cards, each with its own **Give input**. While a run of the idea goes, the window
+names it, with **Show terminal** and **Show thinking** beside it, and holds back the buttons that would
+start another. Once the idea is handed over, its window stays to read, names the mission it became,
+and opens from that mission's page with **Open idea**.
 
 ## A mission page
 
-![A mission's page: the directory it will hold beneath its title, its workflow diagram with derive tasks filled, the status area saying how the last run ended, the Actions list with the step's one primary button and the mission-wide actions, each with its note, and the question view on its first open question with its recommended alternative first](media/mission-page.png)
+![A mission's page, the rocket icon on its tab in the mission's red: the directory it will hold beneath its title, its workflow diagram with derive tasks filled, the status area saying how the last run ended, the Actions list with the step's one primary button and the mission-wide actions, each with its note and each recipe's button with its variant's name, the steps of a chain such as answer, derive or a model and effort such as fable high, and the question view on its first open question with its recommended alternative first](media/mission-page.png)
 
 A click on a mission's row opens its page, where the work on that mission is done: the workflow
 diagram fills the step to run next, the actions that fit that step run their recipes in a
 terminal with one click, and the question view walks the open questions one card at a time, each
 with its pick, its alternatives, and the buttons that discuss or answer it, beside the mission's
-remaining and completed tasks. Each remaining task shows the harness, model, and effort it runs
-under, picked by you, else assigned by **Auto-assign** following the project's assignment
+remaining and completed tasks. Beneath its name each shipped recipe's button says what a click runs, such
+as the steps of a chain or the model and effort of a single line. While a run goes, the status area
+names it and carries **Show terminal** and **Show thinking**, which opens the session of the running
+task, or of the running Claude Code step, in a window that follows what the model thinks and does.
+Each remaining task shows the harness, model, and effort it runs under, picked by you, else assigned by **Auto-assign** following the project's assignment
 guideline, or else your default, and **Complete tasks** starts the task run: one terminal
 that completes the remaining tasks one at a time, each in a session of its own under that
 assignment, and hands a task that stops to you in that task's own session. **Derive and complete
@@ -47,7 +58,7 @@ guideline, and then starts that same task run.
 
 ## The Settings window
 
-![The Gurita Settings window: the links to its collapsible sections, the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, and each harness's models and efforts as chips, the blocks of the harnesses that cannot run dimmed](media/settings-window.png)
+![The Gurita Settings window: the links to its collapsible sections, the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, and each harness's models and efforts as chips, the blocks of the harnesses that cannot run dimmed, beside the side-bar view and the mission's tab with their coloured icons](media/settings-window.png)
 
 The Settings window, behind the gear in the view's title bar, is where you set up how runs are
 made: it checks that each harness has the Gurita plugin installed and up to date and installs or
@@ -70,7 +81,7 @@ the live missions and the ideas alone.
 
 ## See it run
 
-![A sample mission opened from the Gurita side-bar view, and its Review requirements recipe running in a terminal while the mission's status area follows it, until the page reports the run finished and fills derive tasks](media/demo.gif)
+![A sample mission opened from its row in the Gurita side-bar view, and its Review requirements recipe running in a terminal that carries the mission's red rocket icon, as its row and its tab do, while the mission's status area names the recipe and its steps, until the page reports the run finished and fills derive tasks](media/demo.gif)
 
 The extension runs only on macOS, Linux, or through Remote-WSL. On native Windows it shows one
 message saying so and leaves its view, windows, and runner inert; in a Remote-WSL window it runs

@@ -29,7 +29,9 @@
 //    open and, the run finished, to close by itself, as `gurita.autoCloseFinishedRuns` closes it,
 //    so the page redraws on the run's outcome, and closes the notification the run's end raised;
 // 6. captures a frame of the window throughout and assembles the frames, each held as long as it
-//    stood on screen, into one looping GIF with `ffmpeg`, refusing a result over MAX_BYTES;
+//    stood on screen, into one looping GIF with `ffmpeg`, its palette the full 256 colours weighed
+//    over whole frames so the small coloured icons keep their colours, refusing a result over
+//    MAX_BYTES;
 // 7. saves three full-resolution stills of the window, the drawn pointer hidden: the side-bar
 //    view once the mission row and the idea's row show, the mission's page once it has filled `derive tasks` with the
 //    questions' alternatives and picks drawn, and, in one more step after the recording, the
@@ -669,7 +671,12 @@ async function drive(dirs, port, mission) {
   }
 }
 
-/** Assembles the frames into one looping GIF, each frame held until the next was taken. */
+/**
+ * Assembles the frames into one looping GIF, each frame held until the next was taken. The palette
+ * is the full 256 colours, weighed over whole frames (`stats_mode=full`): with 128 colours, or weighed
+ * over the changed pixels alone, the few pixels of the mission's and the idea's tinted icons get no
+ * colour of their own and come out grey.
+ */
 function assemble(frames, dirs) {
   const lines = ['ffconcat version 1.0'];
   for (let index = 0; index < frames.length - 1; index += 1) {
@@ -683,7 +690,7 @@ function assemble(frames, dirs) {
   run('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'concat', '-safe', '0', '-i', list,
-    '-vf', `scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
+    '-vf', `scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
     '-fps_mode', 'vfr', '-loop', '0',
     gif,
   ]);

@@ -128,7 +128,9 @@ build writes is committed.
   It builds and installs the package into a throwaway VS Code profile, its window 1440 by 900 and
   its side bar widened so every row's description shows whole, the run failing when it does not reach
   that width, seeds a sample project from `tests/fixtures/host_project/` with the sample idea
-  `scripts/demo_idea.md` committed in it as a reviewed idea, so the **Ideas** row has a row beneath it, opens its mission from the side-bar view, and runs the
+  `scripts/demo_idea.md` committed in it as a reviewed idea, so the **Ideas** row has a row beneath it and
+  the stills show two colours, the mission's red and the idea's green, opens its mission from the
+  side-bar view, and runs the
   `Review requirements` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
   `PATH`, so no model session starts and the harness check finds Claude Code's Gurita copy up to
   date; the stand-in commits each line's work under the subject the real skill uses, the
@@ -136,8 +138,13 @@ build writes is committed.
   the side-bar still once the mission row and the idea's row show and, once the run's notification is closed, the
   mission-page still once the page has filled `derive tasks` with the questions' alternatives and
   picks drawn, the status area saying the run finished, and after the recording opens the Settings
-  window and saves its still once the harness check has finished. The four files are written
-  together, only when every step succeeded. The GIF and the stills are kept
+  window and saves its still once the harness check has finished. The side-bar still shows the mission's
+  rocket and the idea's light bulb in their colours, the mission-page still the same colour on the
+  mission's tab and each recipe's button with its variant's name, `answer, derive` or `fable high`, and
+  the Settings still the coloured tab beside the Settings window's own; the mission's row is selected
+  in the last two, where VS Code draws a selected row's icon in the row's text colour. The GIF's palette
+  is the full 256 colours weighed over whole frames, since a smaller one draws the coloured icons grey.
+  The four files are written together, only when every step succeeded. The GIF and the stills are kept
   out of the VSIX: `npm run package` passes `--baseImagesUrl`, so the packaged README points at the
   copies on GitHub.
 - A change to the shipped recipes is made in `gurita-vscode/shipped_recipes.md`, the file
