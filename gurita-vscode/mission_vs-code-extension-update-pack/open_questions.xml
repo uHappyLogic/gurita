@@ -1,1 +1,137 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Further improvements reach">
+    <question>The mission&apos;s goal closes on delivering its named improvements &quot;together with the further improvements collected in that pack&quot;. The idea it points at, `ideas/vs-code-extension-update-pack/idea.md`, holds nine improvements, each already named in the goal, says that further improvements belong in the pack as they are added to the document, and is now handed over. Does the mission cover those nine improvements alone, or also improvements added to the idea&apos;s document after the handover?</question>
+  </open-question>
+  <open-question id="Colour palette source">
+    <question>Each live mission and each idea is to get a distinct colour, assigned automatically, on its side-bar row, its editor tab, and its run terminals, on light and dark themes alike. The extension contributes no colour today, and a terminal&apos;s `color` option takes a theme colour, for which VS Code recommends its `terminal.ansi*` colours. Which palette do the colours come from: the theme&apos;s terminal ANSI colours, a set of theme colours the extension contributes itself with light and dark values, or fixed colour values of the extension&apos;s own?</question>
+  </open-question>
+  <open-question id="Colour assignment and keeping">
+    <question>Each live mission and each idea is to get its colour automatically, with no picking, and keep it across refreshes and window reloads; nothing stored per mission or idea could hold a colour today. Two choices constrain each other here. How is a mission&apos;s or an idea&apos;s colour picked: worked out from its path alone, or handed out as the first colour no other live mission or idea carries? And where is the pick kept: nowhere, being worked out afresh on every read, in the workspace&apos;s storage on each user&apos;s machine, or in the project&apos;s own files?</question>
+  </open-question>
+  <open-question id="Colours beyond the palette">
+    <question>Each live mission and each idea is to get a distinct colour from a palette of a fixed number of colours, and a project can hold more live missions and ideas than any palette has colours. What do the missions and ideas beyond that number get: a colour another one already carries, a repeated colour told apart by a second mark, or no colour?</question>
+  </open-question>
+  <open-question id="Colour across promotion">
+    <question>An idea promoted to a mission stands in `ideas/` as handed over until that mission finishes, and the mission is a new live mission with a side-bar row, a window, and terminals of its own. Colours are to be kept stable across promotions. Does the new mission take the colour its idea carried, the two sharing it from then on, or get a colour of its own like any other new mission?</question>
+  </open-question>
+  <open-question id="Colour drawing form">
+    <question>A mission&apos;s or an idea&apos;s colour is to show as a distinct icon or icon-background colour on its side-bar row, its editor tab, and its terminal&apos;s entry. Today a row carries a built-in codicon in the theme&apos;s own foreground, and so does an editor tab, set through a `ThemeIcon` that a VS Code host at the engine floor, 1.107, draws as no icon at all. How is the colour drawn: as a tint of the codicon&apos;s glyph, or through icon images of the extension&apos;s own carrying the colour as their background?</question>
+  </open-question>
+  <open-question id="State icons under colour">
+    <question>A mission&apos;s or an idea&apos;s side-bar row swaps its idle icon, a rocket or a light bulb, for a spinning one while a run of it goes and for a bell with a dot while it waits on the user, and its editor tab keeps the idle icon whatever the state. Once each mission and idea carries a colour on its icon, do the spinning icon and the bell carry that colour too, or does the colour show on the idle icon alone?</question>
+  </open-question>
+  <open-question id="Terminal entry icon">
+    <question>Every run&apos;s terminal is created with VS Code&apos;s default terminal icon and no colour, under the name `Gurita: &lt;recipe&gt; (&lt;path&gt;)`. Once a run&apos;s terminal carries the colour of the mission or idea it belongs to, does its entry in the terminal list also take that mission&apos;s or idea&apos;s own icon, the rocket or the light bulb its side-bar row and editor tab show, or keep the default terminal icon in the new colour?</question>
+  </open-question>
+  <open-question id="Thinking window tab colour">
+    <question>A See thinking window opens in the editor area on a session of one mission, and its tab carries a light-bulb icon, the icon an idea&apos;s window carries too. Once every live mission&apos;s and idea&apos;s window tab carries its colour, does a thinking window&apos;s tab carry the colour of the mission or idea its session belongs to, or stay uncoloured?</question>
+  </open-question>
+  <open-question id="Single-line variant name form">
+    <question>Every shipped recipe of one line is to name its variant after its execution setup in place of `default`, in the manner of `fable high` or `interactive claude opus`. A line&apos;s setup is its harness, whether it runs interactively or headless, its model, and its effort. Which of those four does a one-line variant&apos;s name state, and in which order?</question>
+  </open-question>
+  <open-question id="Chain variant name form">
+    <question>A shipped recipe of several lines is to name its variant with a short title telling the story of its chain, in place of `default`. Each such chain already carries a `Description:` line saying what its steps do, shown beside its button, and its lines run under different models and efforts, `Review requirements` for one on `fable` at `xhigh` for three steps and `opus` at `high` for the fourth. What does a chain variant&apos;s title tell: the models and efforts its steps run under, the steps the chain goes through, or both?</question>
+  </open-question>
+  <open-question id="Task run variant name">
+    <question>The shipped `Complete tasks` recipe holds no line: its one variant, named `default`, is the task run, which the extension composes from each remaining task&apos;s own assignment, so no harness, model, or effort belongs to the variant itself. Once no shipped variant is named `default`, what is that variant called?</question>
+  </open-question>
+  <open-question id="Variant name source">
+    <question>Every shipped variant is to carry a descriptive name in place of `default`. Today the recipe reader gives the name `default` to the variant of any recipe written as one block with no `####` sub-heading, which is how 18 of the 20 shipped recipes are written. Where do the new names come from: a `####` sub-heading written above each shipped recipe&apos;s block in `gurita-vscode/shipped_recipes.md`, or the reader working a name out of the variant&apos;s lines?</question>
+  </open-question>
+  <open-question id="Unnamed block name">
+    <question>The recipe reader names the variant of a one-block recipe with no `####` sub-heading `default`, in the shipped file, the project&apos;s `gurita_recipes.md`, and a user&apos;s own recipe file alike. Once every shipped variant carries a descriptive name, what does such an unnamed one-block recipe in the project&apos;s file or in a user&apos;s own file read as: `default` as today, or a name the reader works out of its lines?</question>
+  </open-question>
+  <open-question id="Stored records under default">
+    <question>The per-user store `~/.gurita/variants.json` and the selections remembered per workspace refer to a variant by its recipe&apos;s name and its own name, so every stored copy, hiding record, picked default, and selection made of a shipped variant so far names `default`, and a stored copy standing in for the `default` of `Complete tasks` is what the extension recognises as the task run. Nothing carries such records over when a shipped name changes today. Once the shipped variants take descriptive names, are the records naming `default` carried over to the new names, or left to match no variant, as after earlier renames?</question>
+  </open-question>
+  <open-question id="Name after a line pick">
+    <question>A harness, model, or effort pick in the Settings window on a shipped variant stores the changed lines beside it as a variant named `custom N`, and the same pick on a stored variant changes its lines and keeps its name. Once variants are named after what they run, such as `fable high`, a pick can leave a stored variant whose name no longer says what its lines run. Does a variant&apos;s name follow its lines after such a pick, or stay as it stands, `custom N` included?</question>
+  </open-question>
+  <open-question id="Default variant mark">
+    <question>Each recipe&apos;s default variant is to stay marked as the recipe&apos;s default once it carries a descriptive name. Today only the Settings window marks it, as **Default**: a button shows the selected variant&apos;s bare name beneath its own and a dropdown lists bare names, so on a page the name `default` is what tells a user they stand on the shipped default. Is the default marked in the Settings window alone, as today, or also in the variant dropdowns and on the buttons?</question>
+  </open-question>
+  <open-question id="Retired recipe store handling">
+    <question>Stored variants under a recipe name no recipe file holds form a recipe of their own in the Settings window&apos;s **Variants** list, which is how `ask-in-mission-context` still shows beside `discuss-in-mission-context` after the shipped recipe was renamed. Such retired entries are to leave the Settings window. What becomes of the variants stored under a retired name in `~/.gurita/variants.json`: are they deleted from the store, left in it and no longer listed, or moved onto the recipe&apos;s current name?</question>
+  </open-question>
+  <open-question id="Retired name coverage">
+    <question>Recipes made up only of stored variants are to leave the Settings window where they are retired leftovers, such as `ask-in-mission-context`. The shipped file has dropped names several times, three button recipes renamed by the ideation stage, five chains renamed before that, and five recipes removed outright, and a stored-only recipe is also what remains of a recipe taken out of the project&apos;s or a user&apos;s own recipe file. Which stored-only recipes count as retired: those under the three latest renamed names, those under every name the shipped file has dropped, or every recipe no recipe file holds?</question>
+  </open-question>
+  <open-question id="Ask button labels">
+    <question>The mission page&apos;s button that runs the `discuss-in-mission-context` recipe is labelled **Ask in mission context**, after the name the recipe carried before its rename, and the idea window&apos;s **Ask in idea context** runs `discuss-in-mission-idea-context`. Does the cleanup of mechanical recipe issues relabel the two buttons after their recipes&apos; names, or do the labels stay?</question>
+  </open-question>
+  <open-question id="Snippets document cleanup">
+    <question>`snippets/GURITA_USAGE.md` holds the recipes for hand use, outside this mission&apos;s scope `gurita-vscode/`, with nothing checking it against `gurita-vscode/shipped_recipes.md`: it still lists chains as `First run`, `Prepare tasks`, and `Execute tasks` and recipes the shipped file removed, and lacks most of the idea recipes. Does the cleanup of mechanical inconsistencies in the recipe definitions and documentation bring that document in line with the shipped file, or stay within `gurita-vscode/`?</question>
+  </open-question>
+  <open-question id="Cleanup audit reach">
+    <question>The mission is to clean up mechanical recipe issues: retired entries in the Settings window, named outright, and mechanical inconsistencies in the recipe definitions and their documentation, of which none is named. Does the cleanup fix only the inconsistencies the requirements come to name one by one, or does it include a pass over `gurita-vscode/shipped_recipes.md` and the recipe sections of `gurita-vscode/USAGE.md` that looks for further ones and fixes what it finds?</question>
+  </open-question>
+  <open-question id="Chain step session capture">
+    <question>The task run knows each task&apos;s session because it chooses the session id itself, putting `--session-id` on every Claude Code line, and reads a Codex or Antigravity id from the session&apos;s print. `runner.py chain` runs each recipe line as written, adds no session id, and reports none, so no session is known for the step a chain is on, and none for an Auto-assign run. How does such a run come to know the session of the headless step it is running: by adding an id of its own to the line, as the task run does, or by finding the session another way while the line runs as written?</question>
+  </open-question>
+  <open-question id="Step session report channel">
+    <question>The task run reports each session to the extension through a session file handed to it as `--session-file`, which `runner.py chain` and `runner.py assign` do not take. Both take `--progress-file`, naming the line reached and its skill, but by a standing rule of the extension only the runs of a project connected to Discord are handed one. Through which file does the extension learn the session of a chain&apos;s or an Auto-assign run&apos;s running step: a session file handed to every such run, or the progress file, handed to every run from then on?</question>
+  </open-question>
+  <open-question id="Thinking on interactive steps">
+    <question>The running status banner is always to carry **Show thinking**, opening the thinking window on the step that is running. Many shipped recipes are one interactive line, such as `discuss-open-question`, whose session the user works in directly in the run&apos;s terminal, and no session is reported for an interactive line today. While an interactive step runs, does **Show thinking** open that session&apos;s transcript in a thinking window, as for a headless step, or stand disabled?</question>
+  </open-question>
+  <open-question id="Show thinking without transcript">
+    <question>The running status banner is always to carry **Show thinking**, yet the step running can have no transcript to open: in the moments before its session is reported and its transcript written, on a shell step of a user&apos;s own recipe, or where the step&apos;s harness leaves no transcript on this machine. What does the button do then: stand disabled with the reason as its hover text, or open a thinking window that says no transcript stands yet and draws the session once it appears?</question>
+  </open-question>
+  <open-question id="Thinking window across steps">
+    <question>A thinking window draws one session and follows its transcript live, while a chain runs several sessions one after another and retries a stopped headless line once in a fresh session. When a thinking window was opened from the running banner and the run moves on to its next step or to a retry, does that window switch to the new session by itself, or stay on the session it was opened on until **Show thinking** is clicked again?</question>
+  </open-question>
+  <open-question id="Thinking on other harnesses">
+    <question>The thinking window reads a Claude Code session from its transcript under `~/.claude/projects/`, a Codex session from its rollout file, and an Antigravity session from a print the task run tees to `~/.gurita/antigravity-prints/`, Antigravity keeping no transcript another program can read. A chain&apos;s lines can run on any of the three. Does **Show thinking** on a chain&apos;s running step cover all three harnesses, a chain keeping an Antigravity step&apos;s print as the task run does, or Claude Code steps alone?</question>
+  </open-question>
+  <open-question id="Show thinking on idea runs">
+    <question>An idea&apos;s window draws the same running status headline as a mission&apos;s page, with **Show terminal** at its right edge, and no session is known today for any run on an idea, the headless **Review idea** pass included. Does the idea window&apos;s running banner carry **Show thinking** too, or is the button the mission page&apos;s alone?</question>
+  </open-question>
+  <open-question id="Show thinking after the run">
+    <question>**Show terminal** stands in the mission page&apos;s status area only while a run goes; once the run has ended the area says `Finished` or `Stopped`, for a stopped chain with the line it stopped on. **Show thinking** is to stand beside **Show terminal** on the running banner. Once the run has ended, does the status area still offer **Show thinking** on the last step&apos;s session, or does the button go with the run?</question>
+  </open-question>
+  <open-question id="Thinking button labels">
+    <question>A task&apos;s row in the Tasks pane carries a **See thinking** button, and the running banner is to carry a **Show thinking** button opening the same kind of window on the running step, which during a task run is the task in flight. Do the two buttons keep their different labels, or does the task rows&apos; button take the banner&apos;s label?</question>
+  </open-question>
+  <open-question id="Step thinking window title">
+    <question>A thinking window&apos;s tab is titled `Thinking: &lt;Task Title&gt;`, and its page opens with the task&apos;s title, the harness, the session id, and the transcript&apos;s path. A chain&apos;s step, an Auto-assign run, and a run on an idea have no task title. What names such a session on the window&apos;s tab and in its page: the skill the step runs, the recipe with the step&apos;s number, or both?</question>
+  </open-question>
+  <open-question id="Idea opening from mission">
+    <question>A mission made from an idea is to let its window open that idea&apos;s document, since handed-over ideas leave the side-bar&apos;s **Ideas** list; today a mission&apos;s page holds no control that opens an idea. What does that control open: the idea&apos;s `idea.md` in an ordinary editor tab, or the idea&apos;s own window, which shows a handed-over idea&apos;s goal, open questions, and decisions with no run button and carries **Open idea.md** itself?</question>
+  </open-question>
+  <open-question id="Idea control placement">
+    <question>A mission promoted from an idea is to offer opening that idea&apos;s document through the mission&apos;s window, which holds no such control today. Where does the control stand: on the mission page&apos;s introduction beside its goal control, among the rows of its **Actions** list, or also in the context menu of the mission&apos;s side-bar row, which today opens `requirements.md` and `TASKS_TODO.md`?</question>
+  </open-question>
+  <open-question id="Mission idea identification">
+    <question>A mission&apos;s window is to offer opening the idea the mission was promoted from. Two things link the two today: the handover mark in the idea&apos;s `idea.md`, the line opening `Handed over as` that names the mission&apos;s path, and the mission&apos;s goal text, which names `ideas/&lt;slug&gt;/idea.md` where the idea&apos;s own goal did and can be reworded later. By which does the extension tell a mission&apos;s idea: the handover marks of the ideas standing in `ideas/`, or the idea path the mission&apos;s goal names?</question>
+  </open-question>
+  <open-question id="Handed-over idea window">
+    <question>An idea&apos;s window can stand open when the idea is handed over, since **Promote to mission** runs from that window too, and a window restored after a reload can be a handed-over idea&apos;s; it then shows a notice naming the mission, **Open mission**, and the idea&apos;s parts with no run button. Once handed-over ideas leave the **Ideas** list, no row opens such a window any more. Does an idea&apos;s open window stay open on the handed-over idea, as today, or close once the idea is handed over?</question>
+  </open-question>
+  <open-question id="Row during promotion run">
+    <question>A promotion&apos;s run is held under its idea&apos;s path: the idea&apos;s row under **Ideas** spins while the run goes and shows a bell, counted in the view&apos;s badge, while the run stopped with its terminal still open. The promotion writes the handover mark before its run ends. Once handed-over ideas are no longer listed, does a handed-over idea&apos;s row stay listed until its promotion run has ended and waits no longer, or leave the list as soon as the mark is read?</question>
+  </open-question>
+  <open-question id="Ideas row empty line">
+    <question>The **Ideas** row holds the one line `No idea stands in ideas/.` while no directory under `ideas/` holds an `idea.md`. Once handed-over ideas are no longer listed, the row can list nothing while ideas still stand in `ideas/`, every one handed over. What does the row hold then: that same line, a line of its own saying the ideas standing are handed over, or nothing?</question>
+  </open-question>
+  <open-question id="Idea with no live mission">
+    <question>A handed-over idea is to leave the side-bar&apos;s **Ideas** list and be opened through its mission&apos;s window instead. An idea&apos;s handover mark can name a path where no live mission stands, for instance after the mission&apos;s directory was removed by hand rather than by `/finish-mission`, and then no mission window exists to open the idea from. Is such an idea hidden like every other handed-over idea, or still listed under **Ideas**?</question>
+  </open-question>
+  <open-question id="Answered list reach">
+    <question>Once a mission&apos;s run has ended, the mission page lists one `Answered: &lt;Short Title&gt; → &lt;answer&gt;` line per question the run answered, beneath a status headline already saying `answered N questions`. That list is to go after a run that applies recommendations, the headline keeping its count. The same list is drawn after every run that records an answer, a single **Answer** or **Answer with this alternative** click included, where it is one line long. Is the list dropped after every run, or only after the runs that open with the answer sweep?</question>
+  </open-question>
+  <open-question id="Idea run blocking reach">
+    <question>The idea window is to be blocked while the **Review idea** recipe runs. Six buttons of that window start a run of the idea: **Review idea**, **Give input** on an open question, and **Promote to mission**, which are headless, and **Ask in idea context**, **Discuss**, and **Give input** on a decision, which open interactive sessions. Today all six stay enabled during any of those runs, a click only saying that a run is already going. Is the window blocked during every run of the idea, as a mission&apos;s page is during every run of its mission, or during **Review idea** alone?</question>
+  </open-question>
+  <open-question id="Idea window block form">
+    <question>While a mission&apos;s run goes, the mission&apos;s page draws every action button disabled and leaves its pane headers, its goal control, its See thinking buttons, and **Show terminal** usable. The idea window is to be blocked while a run of the idea goes. Is it blocked in that same way, its run-starting buttons drawn disabled while **Show goal**, **Open idea.md**, the two sub tabs, the question paging, and **Show terminal** stay usable, or is the whole window made unusable until the run ends?</question>
+  </open-question>
+  <open-question id="Decision card variant dropdown">
+    <question>In the idea window&apos;s **Decisions to be made during delivery** tab only the selected entry carries **Give input**, with one variant dropdown beside it, and the variant picked there is remembered once per project, for every idea&apos;s window. Once every entry is a card with its own **Give input** button, where does the variant dropdown stand: beside every card&apos;s button, all showing the one shared pick, or once for the whole tab?</question>
+  </open-question>
+  <open-question id="Decision tab kept state">
+    <question>The idea window keeps the selected decision by its identifier in its webview state, so a redraw or a reload returns to the entry the user was on. Once the **Decisions to be made during delivery** tab is a list of cards with no entry selected, what does the window keep of that tab across redraws and reloads: the place the list was scrolled to, the card last acted on, or nothing?</question>
+  </open-question>
+  <open-question id="Promotion prompt remaining work">
+    <question>`/gurita:discuss-new-mission-idea` is to never ask whether to promote the idea to a mission. Since a task of 2026-12-15 the skill&apos;s text, `core/skills/discuss-new-mission-idea/SKILL.md`, already says it neither makes a mission of the idea nor asks whether to and ends on its opening report, proposing nothing to do next; no test exercises its conversation, and the skill lies outside this mission&apos;s scope `gurita-vscode/`. What does this mission still do for that part of its goal: nothing, the text standing as written, a firmer wording of the skill, or a check that pins the offer&apos;s absence?</question>
+  </open-question>
+</open-questions>
