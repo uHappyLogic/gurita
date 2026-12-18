@@ -79,7 +79,9 @@
 // that lists the path. Each window's editor tab is titled with its mission's title alone, every
 // colliding tab gaining its mission's scope after a separator while another live mission carries
 // the same title, re-titled on every successful live read, and carries one fixed built-in codicon
-// through a `ThemeIcon`, with no image file. The mission windows open before a restart or a window
+// through a `ThemeIcon`, with no image file, whatever the state of the mission's run, drawn in the
+// colour the project keeps for the mission (`colours.ts`) and tinted again on every re-read that
+// keeps the colours. The mission windows open before a restart or a window
 // reload come back in the editor group and tab position they held, through a
 // `WebviewPanelSerializer` for their view type: each page keeps its mission's path in the webview
 // state it saves, and a restored window is taken over as one opened afresh, its restore starting the
@@ -386,7 +388,8 @@ import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignme
 import { TaskInFlight, TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
 import { sessionTranscriptFile } from './sessionTranscript';
 import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
-import { keepColours, standingOf } from './colours';
+import { keepColours, missionColour, standingOf, storedColours } from './colours';
+import { tintTab } from './tints';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
@@ -1044,11 +1047,23 @@ function retitleWindows(live: readonly LiveMission[]): void {
 }
 
 /**
+ * Draws the codicon of every open mission window's editor tab, shown or hidden, in the colour kept
+ * for its mission, so a window opened before its mission had a colour takes it, and one whose
+ * mission's colour changed follows; a window whose mission is no longer live keeps the colour it has.
+ */
+function tintWindows(context: vscode.ExtensionContext): void {
+  const colours = storedColours(context.workspaceState);
+  for (const each of windows.values()) {
+    tintTab(each.panel, MISSION_WINDOW_ICON, missionColour(colours, each.mission));
+  }
+}
+
+/**
  * Opens the window of the mission at `mission`, or reveals it when one is already open, starting the
  * session's live read when nothing has started it yet: a webview panel of its own in the active
  * editor column, its tab titled as `tabTitles` titles the mission from the session's read, else with
- * its path, and carrying the one fixed mission codicon, beside every other mission's window. Every
- * successful live read re-titles the open windows' tabs. A window created afresh is the active editor at once, and
+ * its path, and carrying the one fixed mission codicon in the mission's colour, beside every other
+ * mission's window. Every successful live read re-titles and re-tints the open windows' tabs. A window created afresh is the active editor at once, and
  * any window becoming the active editor later raises a view-state change, so each brings the
  * mission's run terminal forward, without taking the focus, while that run is going; a reveal of
  * the window already active changes nothing.
@@ -1125,15 +1140,14 @@ function restoreMissionWindow(context: vscode.ExtensionContext, panel: vscode.We
 }
 
 /**
- * Takes the panel `created` over as the window of the mission at `mission`: its tab's codicon, its
- * page shell titled `title` and carrying the mission's path, and its listeners, the page's
- * messages, its view-state changes, and its disposal.
+ * Takes the panel `created` over as the window of the mission at `mission`: its tab's codicon in the
+ * mission's colour, uncoloured until a read gives the mission one, its page shell titled `title` and
+ * carrying the mission's path, and its listeners, the page's messages, its view-state changes, and
+ * its disposal.
  */
 function hookMissionWindow(context: vscode.ExtensionContext, mission: string, created: vscode.WebviewPanel, title: string): void {
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
-  // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor; a
-  // host below it reads no image from the ThemeIcon and draws the tab with no icon.
-  (created as { iconPath?: vscode.IconPath }).iconPath = new vscode.ThemeIcon(MISSION_WINDOW_ICON);
+  tintTab(created, MISSION_WINDOW_ICON, missionColour(storedColours(context.workspaceState), mission));
   const win: MissionWindow = { mission, panel: created };
   windows.set(mission, win);
   created.webview.html = pageShell(created.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'page.js')], title, { mission });
@@ -1367,6 +1381,7 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
     made = madeIdeas(ideas, opening.filter((run) => openingRuns.has(run)));
     shown.ideas = ideas;
     void keepColours(context.workspaceState, standingOf(shown.live, ideas));
+    tintWindows(context);
   }
   readKept();
   tellIdeasMade(made);
@@ -1628,6 +1643,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       failure = undefined;
       void keepColours(context.workspaceState, standingOf(read.missions, ideas));
       retitleWindows(read.missions);
+      tintWindows(context);
     } else {
       dropClosedRuns();
       current = undefined;

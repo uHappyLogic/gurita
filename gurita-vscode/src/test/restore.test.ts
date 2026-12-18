@@ -54,8 +54,15 @@ class StubTreeItem {
   ) {}
 }
 
-class StubThemeIcon {
+class StubThemeColor {
   constructor(readonly id: string) {}
+}
+
+class StubThemeIcon {
+  constructor(
+    readonly id: string,
+    readonly color?: StubThemeColor,
+  ) {}
 }
 
 class StubEventEmitter<T> {
@@ -142,6 +149,7 @@ const stub = {
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   TreeItem: StubTreeItem,
   ThemeIcon: StubThemeIcon,
+  ThemeColor: StubThemeColor,
   EventEmitter: StubEventEmitter,
   RelativePattern: class {
     constructor(

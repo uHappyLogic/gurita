@@ -63,6 +63,9 @@ const stub = {
   ThemeIcon: class {
     constructor(readonly id: string) {}
   },
+  ThemeColor: class {
+    constructor(readonly id: string) {}
+  },
   EventEmitter: class {
     readonly event = () => disposable;
     fire(): void {}

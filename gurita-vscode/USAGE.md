@@ -282,6 +282,12 @@ In the side bar the colour tints the icon of the mission's or the idea's row in 
 rocket or the light bulb while idle, the spinning icon while a run goes, and the bell with a dot
 while it waits on you. The other rows' icons stay uncoloured.
 
+In the editor area the same colour tints the icon on the tab of the mission's or the idea's window:
+the rocket or the light bulb, kept whatever the state of the run. It needs an editor built on VS Code
+1.108.0 or later: one below 1.108, which the extension still runs on from 1.107.0, draws the tab with
+no icon and therefore no colour. A window that stays open after its mission or idea is gone keeps its
+tab's colour until you close it.
+
 - A mission or an idea gets its colour when the extension first reads it: the first of the six that
   no other live mission or idea carries. Where several are first read at once, the missions are given
   theirs first, in the order the view lists them, and then the ideas.
@@ -360,8 +366,9 @@ A click on a mission's row in the side-bar view opens that mission's own window 
 area, titled with the mission's title, or brings it forward when it is already open, so a mission
 never has two windows. Several missions' windows stand open at once, each showing that one
 mission's page with no tab row, and you close one as you close any editor tab. Each window's
-editor tab shows the mission's title alone and the rocket codicon (on an editor built on VS Code
-1.108.0 or later; on an older one the tab draws no icon); while another live mission
+editor tab shows the mission's title alone and the rocket codicon in the mission's colour, whatever
+the state of its run (on an editor built on VS Code 1.108.0 or later; on an older one the tab draws
+no icon and therefore no colour; see Each mission's and idea's colour above); while another live mission
 carries the same title, each of those tabs adds its mission's scope after a dash, such as
 `Shared title — lib`, and the tabs are re-titled on every re-read. Beside the
 side-bar view, the Command Palette's **Gurita: Open Mission…** (`gurita.openMission`) opens a
@@ -808,7 +815,8 @@ drawn from it is replaced by a notice naming the file.
 A click on an idea's row under **Ideas** opens that idea's own window in the editor area, or brings it
 forward when it is already open, so an idea never has two windows while several ideas' windows can
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
-none, and the light bulb codicon. The command behind the click (`gurita.openIdea`) is hidden from the
+none, and the light bulb codicon in the idea's colour, whatever the state of its run, on the same
+editors a mission window's tab draws its icon on. The command behind the click (`gurita.openIdea`) is hidden from the
 Command Palette. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).
 

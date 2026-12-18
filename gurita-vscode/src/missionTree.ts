@@ -122,6 +122,7 @@ import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
+import { tintedIcon } from './tints';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
@@ -481,7 +482,7 @@ export function startingItem(row: StartingRow): vscode.TreeItem {
  */
 function stateIcon(state: RowState, idle: string, colour: Colour | undefined): vscode.ThemeIcon {
   const id = state === 'running' ? RUNNING_ICON : state === 'waiting' ? WAITING_ICON : idle;
-  return new vscode.ThemeIcon(id, colour === undefined ? undefined : new vscode.ThemeColor(colour));
+  return tintedIcon(id, colour);
 }
 
 /**

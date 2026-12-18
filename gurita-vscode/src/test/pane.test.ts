@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { FakeServer, SERVER_ID } from './fakeServer';
+import { COLOURS_KEY, storedColours } from '../colours';
 import { GIT_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
@@ -165,9 +166,17 @@ function notify(message: string, ...items: unknown[]): Promise<string | undefine
 
 const disposable = { dispose(): void {} };
 
-/** A built-in codicon as the stub's editor takes it, by its id. */
-class StubThemeIcon {
+/** A theme colour as the stub's editor takes it, by its id. */
+class StubThemeColor {
   constructor(readonly id: string) {}
+}
+
+/** A built-in codicon as the stub's editor takes it, by its id, with the colour it is drawn in. */
+class StubThemeIcon {
+  constructor(
+    readonly id: string,
+    readonly color?: StubThemeColor,
+  ) {}
 }
 
 /**
@@ -231,6 +240,7 @@ const stub = {
   },
   ViewColumn: { Active: -1 },
   ThemeIcon: StubThemeIcon,
+  ThemeColor: StubThemeColor,
   languages: {
     setTextDocumentLanguage: (document: StubDocument, languageId: string) => Promise.resolve({ ...document, languageId }),
   },
@@ -1028,6 +1038,17 @@ test("a mission window's tab is titled with its mission's title alone, every col
       assert.strictEqual((each.iconPath as StubThemeIcon).id, pane.MISSION_WINDOW_ICON);
     }
     assert.strictEqual(pane.MISSION_WINDOW_ICON, 'rocket');
+
+    // Each is drawn in its mission's kept colour, the one opened before the first read included, and
+    // follows a colour the next read finds changed.
+    const drawn = (): (string | undefined)[] => [chi, chiRoot, psi].map((each) => (each.iconPath as StubThemeIcon).color?.id);
+    const kept = (): (string | undefined)[] => [CHI, CHI_ROOT, PSI].map((mission) => storedColours(context.workspaceState).missions[mission]);
+    assert.deepStrictEqual(drawn(), kept());
+    assert.strictEqual(new Set(drawn()).size, 3, 'three missions, three colours');
+    assert.ok(chi.iconPath instanceof StubThemeIcon && chi.iconPath.color instanceof StubThemeColor, 'through a ThemeColor');
+    workspaceState.set(COLOURS_KEY, { missions: { [CHI]: 'terminal.ansiCyan', [CHI_ROOT]: 'terminal.ansiBlue', [PSI]: 'terminal.ansiMagenta' }, ideas: {} });
+    await refreshed(CHI, CHI_ROOT, PSI);
+    assert.deepStrictEqual(drawn(), ['terminal.ansiCyan', 'terminal.ansiBlue', 'terminal.ansiMagenta']);
 
     // Two live missions sharing one title: both colliding tabs gain their scope, the lone one does not.
     retitle(CHI_ROOT, 'Shared title');

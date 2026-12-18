@@ -5,7 +5,8 @@
 // for one idea. The window of the idea a New idea run makes opens by itself, once, without taking the
 // keyboard focus, on the first re-read that lists it while that run's terminal is open (`onIdeaMade`
 // in `pane.ts`). Each window's editor tab is titled with the idea's title, its path where it has
-// none, re-titled on every re-read, and carries the codicon its row does through a `ThemeIcon`.
+// none, re-titled on every re-read, and carries the codicon its idle row does through a `ThemeIcon`,
+// whatever the state of the idea's run, in the colour the project keeps for the idea (`colours.ts`).
 //
 // Its `webview.html` is set once, to the page shell every window shares, loading the text renderer
 // and then its page script (`src/webview/idea.ts`), which posts a ready message on every load. Each
@@ -51,6 +52,7 @@
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { ideaColour, storedColours } from './colours';
 import { IDEA_NAME, IdeaDecision, IdeaPart, IdeaQuestion } from './ideaDocument';
 import { IdeaStatus, ideaStatus, promotionNotice } from './ideaRows';
 import { Idea } from './ideas';
@@ -78,6 +80,7 @@ import {
 } from './pane';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, startAction } from './runs';
 import { StartingOffer } from './startingRows';
+import { tintTab } from './tints';
 import { IDEA_BUTTONS } from './typedValues';
 
 /** The view type of every idea's window. */
@@ -199,17 +202,19 @@ function answerWindow(win: IdeaWindow, buttons: IdeaButtons): void {
 }
 
 /**
- * Re-titles every open idea's window's tab, shown or hidden, and answers those shown, the recipes read
- * once for them all: after a re-read the session's live read kept, at a run's start and end, and once
+ * Re-titles every open idea's window's tab, shown or hidden, draws its codicon in the idea's kept
+ * colour, and answers those shown, the recipes read once for them all: after a re-read the session's live read kept, at a run's start and end, and once
  * what a button runs may have changed.
  */
 export function redrawIdeaWindows(context: vscode.ExtensionContext): void {
   let buttons: IdeaButtons | undefined;
+  const colours = storedColours(context.workspaceState);
   for (const each of windows.values()) {
     const title = readIdea(each.idea)?.title;
     if (title !== undefined && each.panel.title !== title) {
       each.panel.title = title;
     }
+    tintTab(each.panel, IDEA_WINDOW_ICON, ideaColour(colours, each.idea));
     if (each.panel.visible) {
       buttons ??= ideaButtons(context);
       answerWindow(each, buttons);
@@ -358,11 +363,9 @@ function restoreIdeaWindow(context: vscode.ExtensionContext, panel: vscode.Webvi
   hookIdeaWindow(context, idea, panel);
 }
 
-/** Takes the panel `panel` over as the window of the idea at `idea`: its tab's codicon, its page shell carrying the idea's path, its page's messages, and its disposal. */
+/** Takes the panel `panel` over as the window of the idea at `idea`: its tab's codicon in the idea's colour, its page shell carrying the idea's path, its page's messages, and its disposal. */
 function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: vscode.WebviewPanel): void {
-  // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor, as
-  // the mission windows' is.
-  (panel as { iconPath?: vscode.IconPath }).iconPath = new vscode.ThemeIcon(IDEA_WINDOW_ICON);
+  tintTab(panel, IDEA_WINDOW_ICON, ideaColour(storedColours(context.workspaceState), idea));
   const win: IdeaWindow = { idea, panel };
   windows.set(idea, win);
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');

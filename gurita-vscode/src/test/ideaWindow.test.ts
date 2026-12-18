@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { COLOUR_PALETTE, storedColours } from '../colours';
 // The ideas' windows, against a stub of the `vscode` module standing in for the editor, the
 // extension activated whole: the panel a click on an idea's row opens or reveals, the answer its
 // page's ready message gets and every kept re-read posts afresh, drawn from a git fixture, the two
@@ -20,7 +21,7 @@ interface StubPanel {
   title: string;
   /** Where the panel was asked to be shown, and whether without taking the keyboard focus. */
   show: unknown;
-  iconPath?: { id: string };
+  iconPath?: { id: string; color?: { id: string } };
   visible: boolean;
   active: boolean;
   html: string;
@@ -75,6 +76,12 @@ const stub = {
     ) {}
   },
   ThemeIcon: class {
+    constructor(
+      readonly id: string,
+      readonly color?: unknown,
+    ) {}
+  },
+  ThemeColor: class {
     constructor(readonly id: string) {}
   },
   EventEmitter: class {
@@ -371,10 +378,13 @@ test("a window restored or opened before the first read settles is answered once
   const panel = ofIdea(GUIDE);
   panel.receive({ type: 'ready' });
   assert.deepStrictEqual([restored.posted, panel.posted], [[], []], 'nothing is answered while the first read is under way');
+  assert.deepStrictEqual([restored.iconPath, panel.iconPath].map((icon) => [icon?.id, icon?.color]), [['lightbulb', undefined], ['lightbulb', undefined]], 'no colour is kept yet');
   await until(() => panel.posted.length > 0, 'the read is posted');
   assert.strictEqual(panel.title, 'A guide');
   assert.strictEqual(last(restored).type, 'idea');
   assert.strictEqual(restored.title, 'Handed');
+  const kept = storedColours(context.workspaceState).ideas;
+  assert.deepStrictEqual([restored.iconPath?.color?.id, panel.iconPath?.color?.id], [kept[HANDED], kept[GUIDE]], 'the first read tints the open tabs');
   restored.dispose();
   panel.dispose();
   panels.length = 0;
@@ -457,8 +467,14 @@ test("a handed-over idea's window names its mission, lists what is left standing
   ofIdea('A guide').receive({ type: 'openMission', idea: GUIDE });
   assert.strictEqual(missionPanels().length, 1, 'an idea not handed over opens no mission');
 
+  const colours = [panel, missionPanels()[0]].map((each) => each.iconPath?.color?.id);
+  assert.ok((COLOUR_PALETTE as readonly (string | undefined)[]).includes(colours[0]), "the idea's tab is coloured");
+  assert.strictEqual(colours[0], colours[1], "a promoted mission's tab shows its idea's colour");
+  assert.notStrictEqual(ofIdea('A guide').iconPath?.color?.id, colours[0], "another idea's tab shows another");
+
   fs.renameSync(path.join(root, MISSION), path.join(root, 'aside'));
   await refresh();
+  assert.strictEqual(missionPanels()[0].iconPath?.color?.id, colours[1], "a window whose mission is no longer live keeps its tab's colour");
   assert.deepStrictEqual((last(panel).idea as import('../ideaWindow').PostedIdea).handover, { mission: MISSION, live: false });
   panel.receive({ type: 'openMission', idea: HANDED });
   assert.strictEqual(missionPanels()[0].reveals, 0, 'a mission no longer live is not opened');
@@ -650,6 +666,9 @@ test('the window is posted its run as it starts and how it ended, a second click
   const terminal = await clicked(panel, { button: 'reviewIdea' });
   const { run } = postedIdea(panel);
   assert.deepStrictEqual([run?.recipe, run?.variant], ['review-mission-idea', 'default']);
+  const tab = { id: 'lightbulb', color: { id: storedColours(context.workspaceState).ideas[GUIDE] } };
+  const drawnTab = () => JSON.parse(JSON.stringify(panel.iconPath));
+  assert.deepStrictEqual(drawnTab(), tab, 'the tab keeps its coloured idle icon while the run goes');
   assert.strictEqual(postedIdea(panel).lastRun, undefined);
 
   const [before, shown] = [terminals.length, terminal.shown];
@@ -665,6 +684,7 @@ test('the window is posted its run as it starts and how it ended, a second click
   await end(terminal, GUIDE, 'stopped');
   await until(() => postedIdea(panel).run === undefined, 'the end is posted');
   assert.deepStrictEqual(postedIdea(panel).lastRun, { outcome: 'stopped', line: 1, total: 1, skill: 'review-mission-idea' });
+  assert.deepStrictEqual(drawnTab(), tab, 'and once it stopped');
 });
 
 test("a recipe of the user's own file only adds a variant, and one picked is remembered for every idea's window", async () => {

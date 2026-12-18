@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tint The Mission And Idea Window Tabs
-
-Give a mission's window tab and an idea's window tab the same tinted `ThemeIcon` its side-bar row carries while idle, set through the existing cast with `engines.vscode` left at 1.107.0, the tab keeping the coloured idle icon whatever the run's state and no icon image made or kept. It is verified by the window tests reading the tab icon's colour for a mission and for an idea, a promoted pair showing one colour, and by `gurita-vscode/USAGE.md` stating that a host below 1.108 keeps drawing the tab with no icon and therefore no colour.
-
----
-
 ## Give Each Run Terminal Its Icon And Colour
 
 Have `launch` in `gurita-vscode/src/runs.ts` create every run's terminal with the idle codicon of what it runs under as its `iconPath`, the rocket for a mission's run and the light bulb for an idea's run, a promotion run included since it is held under its idea's path, and that mission's or idea's colour as its `color` option, a run under no path keeping the default terminal icon. It is verified by the run tests reading the terminal's options for a mission's run, an idea's run, a promotion run, and a run under no path, and by `gurita-vscode/USAGE.md` stating it.
