@@ -2,7 +2,7 @@
 
 ## Goal
 
-Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`; a `Show thinking` button always shown alongside `Show terminal` on the right side of the running status banner so the thinking window already available for task completions can be opened on the actual running step — such as deriving tasks, approving recommendations, or generating recommendations; and hiding ideas already promoted to mission delivery from the side-bar Ideas subsection while keeping it possible to open a promoted idea's document from the mission window, together with the further extension improvements collected in that pack.
+Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`; a `Show thinking` button always shown alongside `Show terminal` on the right side of the running status banner so the thinking window already available for task completions can be opened on the actual running step — such as deriving tasks, approving recommendations, or generating recommendations; hiding ideas already promoted to mission delivery from the side-bar Ideas subsection while keeping it possible to open a promoted idea's document from the mission window; and omitting the long list of answered questions printed after applying recommendations to questions finishes, since the status card showing that the run finished and how many questions were answered is enough, together with the further extension improvements collected in that pack.
 
 ## Automatic mission and idea color coding
 
@@ -28,6 +28,12 @@ Today the expandable **Ideas** subsection in the Gurita side-bar view lists ever
 
 The **Ideas** subsection in the side-bar view no longer lists ideas that were promoted to mission delivery, while it remains possible to open that idea's document through the mission window.
 
+## Omitting the answered-questions list after applying recommendations
+
+Today, when the step of applying recommendations to open questions finishes, the mission window prints a long per-question list of what questions were answered beneath the status card, even though the status card itself already says `Finished` and how many questions were answered.
+
+That long list of answered questions is no longer printed when applying recommendations finishes; the status card showing `Finished` and the count of answered questions is kept on its own.
+
 ## Decisions to be made during delivery
 
 This idea captures what improvements belong in the update pack and how they should feel to the user, while leaving technical and visual mechanics to be weighed and decided in the mission.
@@ -38,3 +44,4 @@ This idea captures what improvements belong in the update pack and how they shou
 - **Mechanical recipe cleanup** How unused duplicate or retired recipe entries lingering in Gurita Settings and mechanical inconsistencies across recipe definitions and documentation are cleaned up
 - **Step thinking in the running banner** How the runner captures and reports each active step's session and transcript across recipe chains and other runs, how the Show thinking button on the running banner behaves across surfaces, harnesses, and step states (such as before a transcript stands on disk, on steps with no model transcript, or as a multi-step run moves between steps and retries), and how the step's thinking window and existing task thinking labels align
 - **Promoted idea listing and access** How handed-over ideas are excluded from the side-bar Ideas list (including empty or unread states and any open idea window or badge state) and how a mission window identifies a promoted idea and exposes opening its document
+- **Answered-questions report display** How the mission window's ended-run report omits the per-question list of answered questions while keeping the status card's answered-question count, including whether other ended runs that record answers share the same summary-only report and what git answer history is still read
