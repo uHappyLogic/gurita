@@ -26,7 +26,7 @@ The release notes of Gurita for VS Code, one entry per version published to the 
 - A guideline run writes or updates `task_assignment_guideline.md` from completed tasks, and Auto-assign's output is checked entry by entry before it is used.
 - Execute tasks and Prepare and Execute tasks end in the shipped task run, which runs each task under its assignment. A stopped task is retried headless, then resumed interactively for the person, and the run can pause between tasks.
 - Every commit made in a task's session carries `Gurita-Harness`, `Gurita-Model`, `Gurita-Effort`, `Gurita-Source`, `Gurita-Resume`, and `Gurita-Duration` trailers.
-- The mission window shows each task's time, reports each task's session, and opens a See thinking window for Claude Code, Codex, and Antigravity sessions.
+- The mission window shows each task's time, reports each task's session, and opens a See thinking window for Claude Code, Codex, and Antigravity sessions. Versions after 0.5.1 label its button **Show thinking** in place of **See thinking**.
 - The looped recipes and the named single-task lines are gone, replaced by the task run.
 
 ## 0.4.0 — 2026-11-26

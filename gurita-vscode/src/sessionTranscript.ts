@@ -1,4 +1,4 @@
-// The read of a task's session for its See thinking window (`thinkingWindow.ts`): where a remembered
+// The read of a task's session for its Show thinking window (`thinkingWindow.ts`): where a remembered
 // session's transcript stands on this machine, and what the window draws from it, in the window's
 // one common form, a list of entries in the order the session made them (`SessionEntry`), for the
 // three harnesses whose sessions it reads, Claude Code, Codex, and Antigravity (`sessionTranscriptFile`,
@@ -71,7 +71,7 @@ export const SHORTENED_LINES = 12;
 export const SHORTENED_CHARACTERS = 1200;
 
 /**
- * One entry of a session as its See thinking window draws it, in the window's one common form: a
+ * One entry of a session as its Show thinking window draws it, in the window's one common form: a
  * prompt the session was given, context the harness added on its own, the model's thinking, a message
  * of the model's, a tool call by its tool's name, or a tool's result. The text of context, a tool
  * call, and a result is shortened, `omitted` counting the characters left out of it.

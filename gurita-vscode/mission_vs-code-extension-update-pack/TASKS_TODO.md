@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Relabel See Thinking As Show Thinking
-
-Relabel the Tasks pane's **See thinking** button **Show thinking**, so one label opens a thinking window wherever it stands: the label constant and its hover text beside it, the test assertions, and `gurita-vscode/USAGE.md` (its mentions of the button, its name for the window, `See thinking window`, and its `Seeing a task's thinking` section) follow, and `gurita-vscode/CHANGELOG.md` notes the change. It is verified by `npm test` passing with the page tests reading the new label, and by no `See thinking` remaining in the extension's sources, its tests, or `gurita-vscode/USAGE.md`.
-
----
-
 ## Report Step Sessions From Chain And Assign
 
 Have `runner.py chain` and `runner.py assign` take `--session-file` as `runner.py loop` does, and add a fresh `--session-id` UUID of the runner's own choosing to each run of a headless Claude Code line of a chain and of the line `assign` is handed, a retry getting a new one, writing the file whole afresh, beside and renamed over, each time a step's session id is known, its entries naming the step (line, total, skill) in place of a task title. Antigravity and Codex lines run exactly as written and leave no session known, a line that already names its own session (`--session-id`, `--resume`, `--continue`) is left untouched and reports none, and `--progress-file` stays as it is; it is verified by pytest tests under `gurita-vscode/runner_tests/` and by the runner's `--help` and `gurita-vscode/USAGE.md` stating the report.

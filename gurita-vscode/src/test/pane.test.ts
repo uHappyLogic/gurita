@@ -4259,7 +4259,7 @@ const THINKING_MISSION = 'pkg/mission_thinking/';
 /** The sample transcript in Claude Code's real form. */
 const SAMPLE_TRANSCRIPT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
 
-test("a mission's page is posted a See thinking button for each remaining and completed task with a session remembered on Claude Code whose transcript stands on this machine and for no other task, a click opening the session's own window in the editor area, and the task in flight of a running task run getting its button once its transcript is written", async () => {
+test("a mission's page is posted a Show thinking button for each remaining and completed task with a session remembered on Claude Code whose transcript stands on this machine and for no other task, a click opening the session's own window in the editor area, and the task in flight of a running task run getting its button once its transcript is written", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -4383,7 +4383,7 @@ const CODEX_THINKING_MISSION = 'pkg/mission_thinking_codex/';
 const SAMPLE_THREAD = '01a21cf5-84a8-7a40-b6fe-c840488f7b36';
 const SAMPLE_ROLLOUT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'codex', `rollout-2026-11-27T13-23-02-${SAMPLE_THREAD}.jsonl`);
 
-test("a mission's page is posted a See thinking button for each task with a session remembered on Codex whose rollout file stands on this machine, a click opening the session's window read from the rollout file in Codex's form, and the Codex task in flight of a running task run getting its button once its rollout file is written", async () => {
+test("a mission's page is posted a Show thinking button for each task with a session remembered on Codex whose rollout file stands on this machine, a click opening the session's window read from the rollout file in Codex's form, and the Codex task in flight of a running task run getting its button once its rollout file is written", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -4488,7 +4488,7 @@ const AGY_THINKING_MISSION = 'pkg/mission_thinking_antigravity/';
 const SAMPLE_CONVERSATION = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
 const SAMPLE_AGY_PRINT = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${SAMPLE_CONVERSATION}.jsonl`);
 
-test("a mission's page is posted a See thinking button for each task with a session remembered on Antigravity whose print the task run kept stands on this machine, a click opening the session's window read from that print in Antigravity's form, and the Antigravity task in flight getting its button once its print is kept in the directory the run was handed", async () => {
+test("a mission's page is posted a Show thinking button for each task with a session remembered on Antigravity whose print the task run kept stands on this machine, a click opening the session's window read from that print in Antigravity's form, and the Antigravity task in flight getting its button once its print is kept in the directory the run was handed", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;

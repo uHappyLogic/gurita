@@ -25,7 +25,7 @@ import {
   sessionTranscriptFile,
   shorten,
 } from '../sessionTranscript';
-// The read of a task's session for its See thinking window: where a Claude Code session's transcript,
+// The read of a task's session for its Show thinking window: where a Claude Code session's transcript,
 // a Codex session's rollout file, and the print the task run kept of an Antigravity session stand, and
 // the entries a transcript in Claude Code's real form, a rollout file in Codex's real form, and a kept
 // print in Antigravity's real `stream-json` form give, read whole and as they grow; and the remote

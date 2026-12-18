@@ -26,16 +26,16 @@
 // `git show <hash>` prints it, as a read-only text document with the diff language in an editor tab
 // of its own through the extension's commit documents (`commitDocuments.ts`), a hash the latest
 // answer did not post for the window's mission opening nothing; the titles of the remaining and
-// completed tasks whose rows draw a See thinking button, each a task with a session remembered for
+// completed tasks whose rows draw a Show thinking button, each a task with a session remembered for
 // its title on the mission (`taskSessions.ts`) whose transcript, a Codex session's its rollout file
-// and an Antigravity session's the print the task run kept, stands on this machine (`thinkingSources`), a click opening that session's See thinking window
+// and an Antigravity session's the print the task run kept, stands on this machine (`thinkingSources`), a click opening that session's Show thinking window
 // (`thinkingWindow.ts`) whether or not a run is going, a title the latest answer drew no button for
 // opening nothing, and, while the mission's run is going, the buttons looked at afresh every
 // `THINKING_POLL_MS`, so the task in flight gets its button once its session is reported and its
 // transcript written; the task in flight of the mission's task run, while one goes, the task its
 // session file reported last when it is among the remaining tasks, with the moment the run reached
 // it (`missionTaskInFlight` in `runs.ts`), from which its row's live timer ticks, looked at afresh
-// with the See thinking buttons and posted no longer once the run ends; each remaining task's assignment,
+// with the Show thinking buttons and posted no longer once the run ends; each remaining task's assignment,
 // which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
 // `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
 // that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
@@ -552,7 +552,7 @@ interface AlternativeButtonEntry {
  * A mission as a window's page draws it: its documents, its diagram, what would stop a run of it,
  * its completed tasks, its remaining tasks' assignments, left out while its task list does not
  * read, its Auto-assign button's state and its last run's outcome, its recipe list, its
- * fixed-name buttons, the titles of the remaining and completed tasks whose rows draw a See
+ * fixed-name buttons, the titles of the remaining and completed tasks whose rows draw a Show
  * thinking button, and the remaining task in flight of its task run, left out while none is.
  */
 type PageMission = { path: string; state: string; title: string } & MissionDocuments &
@@ -632,7 +632,7 @@ type WindowMessage =
  * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
  * control, those of the tasks among them carrying a pick, whose rows drew its remove control,
  * whether its Auto-assign button was drawn enabled, the guideline standing, the session each
- * task whose row drew a See thinking button opens, by the task's title, and the task in flight it
+ * task whose row drew a Show thinking button opens, by the task's title, and the task in flight it
  * posted, none when it posted none.
  */
 interface Posted {
@@ -2053,7 +2053,7 @@ function openPostedCommit(win: MissionWindow, mission: string, hash: unknown): v
 }
 
 /**
- * The session each task of the mission at `mission`, in the project at `root`, opens from its See
+ * The session each task of the mission at `mission`, in the project at `root`, opens from its Show
  * thinking button, by the task's title, the remaining tasks `tasks` holds in the task list's order
  * and then the completed tasks `completed` holds, each title once: a task whose title has a session
  * remembered in `sessions` on the mission whose transcript, a Codex session's its rollout file and an
@@ -2098,7 +2098,7 @@ function sameInFlight(one: TaskInFlight | undefined, other: TaskInFlight | undef
 }
 
 /**
- * Opens the See thinking window of the task titled `title` the latest answer drew a See thinking
+ * Opens the Show thinking window of the task titled `title` the latest answer drew a Show thinking
  * button for on the page of the mission window `win`, for the mission at `mission`, or reveals it,
  * whether or not a run is going, since it starts nothing. A mission the window does not show, or a
  * title the latest answer drew no button for, opens nothing.
@@ -2110,17 +2110,17 @@ function openPostedThinking(context: vscode.ExtensionContext, win: MissionWindow
   }
 }
 
-/** How often, in milliseconds, the See thinking buttons of a running mission's shown window are looked at afresh. */
+/** How often, in milliseconds, the Show thinking buttons of a running mission's shown window are looked at afresh. */
 export const THINKING_POLL_MS = 1000;
 
-/** The extension's context as the latest answer was posted with, which the look at the See thinking buttons posts with. */
+/** The extension's context as the latest answer was posted with, which the look at the Show thinking buttons posts with. */
 let thinkingContext: vscode.ExtensionContext | undefined;
 
-/** The timer of the look at the See thinking buttons, standing while a mission has a running runner. */
+/** The timer of the look at the Show thinking buttons, standing while a mission has a running runner. */
 let thinkingTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
- * Starts, while any mission has a running runner and none is going, the look at the See thinking
+ * Starts, while any mission has a running runner and none is going, the look at the Show thinking
  * buttons and the task in flight: every `THINKING_POLL_MS`, each shown window of a mission with a
  * running runner whose latest answer drew its buttons for other tasks or other sessions than
  * `thinkingSources` gives now, a session reported or a transcript written since, or posted another
@@ -3143,7 +3143,7 @@ function nonce(): string {
 /**
  * The page shell `webview.html` is set to once, titled `title`: the stylesheet the mission windows,
  * the Settings window, and the input panel share and the page's scripts, `scripts`, loaded in
- * order: a mission window's, a finished mission's window's, an idea's window's, and a See thinking window's the text renderer (`text.js`) and then its page script, the Settings
+ * order: a mission window's, a finished mission's window's, an idea's window's, and a Show thinking window's the text renderer (`text.js`) and then its page script, the Settings
  * window's and the input panel's their page script alone; a mission window's root element carrying its mission's path `mission` as a data
  * attribute, which its page keeps in its saved state. The stylesheet centers the workflow diagram's row of blocks horizontally in the window,
  * as wide as the row itself and never wrapping or scrolling sideways, and under the `vertical` class
@@ -3207,14 +3207,14 @@ function nonce(): string {
  * parts one beneath the other with a gap between them, each completed task drawn as the Tasks pane
  * draws one. A task's time, a completed task's and the live timer of the task in flight alike,
  * stands in its heading beside its title, muted, in the body's weight, with figures of one width. A
- * task's See thinking button stands on a line of its own beneath its heading. A See
+ * task's Show thinking button stands on a line of its own beneath its heading. A Show
  * thinking window sets the task's title as a heading with the session's harness, id, and transcript
  * path beneath it, an Antigravity session's line saying its interactive resume does not appear muted and in italics beneath
  * that, and the session's entries one beneath the other, each with a line down its left
  * edge, its label above it, the thinking muted and in italics, a message's line in the link colour,
  * an error's in the error colour, and context, a tool call, or a result as wrapping preformatted text
  * in the editor's font, the line saying what was left out of it muted beneath it. On a question card,
- * in the goal, in a task's brief or bar, on a finished mission's window, and on a See thinking
+ * in the goal, in a task's brief or bar, on a finished mission's window, and on a Show thinking
  * window a stretch of text the text renderer draws as code is set
  * in the editor's font on the theme's code-block background. The input panel sets its prompt above
  * a textarea as wide as the page, in the editor's font and the theme's input colours, its refusal

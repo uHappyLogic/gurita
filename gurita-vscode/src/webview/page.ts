@@ -98,10 +98,10 @@
 // posts the mission and the task's title, and the extension deletes that task's pick and posts the
 // page again; nothing removes the picks of a whole mission. Neither control starts a run, so both
 // stay enabled while one is going. A remaining task the extension posts among the tasks whose rows
-// draw a See thinking button, a task with a session the extension remembers on Claude Code whose
+// draw a Show thinking button, a task with a session the extension remembers on Claude Code whose
 // transcript stands on this machine, has that button on a line of its own beneath its pick control,
 // a completed task so posted beneath its commit link, and every other task none; a click posts the
-// mission and the task's title, and the extension opens the task's session in a See thinking window
+// mission and the task's title, and the extension opens the task's session in a Show thinking window
 // of its own, so the button, starting no run, stays enabled while one is going. The remaining task
 // the extension posts as its task run's task in flight shows a live timer beside its title, the
 // time since the moment the run reached it, in the task run's form (`12m 34s`), ticking each second
@@ -215,7 +215,7 @@
 // completes tasks, and one while `requirements.md` or `open_questions.xml` holds an uncommitted
 // change, the `git status --porcelain` lines beneath it, which stops the answer sweep. The recipe dropdowns and the fixed-name buttons' dropdowns, the question view's
 // first, previous, and next buttons and dependency links, the
-// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, every See thinking button, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
+// introduction's goal control, the completed tasks' control and their commit links, each remaining task's pick control and its Remove pick control, every Show thinking button, and the two pane headers stay enabled, and the left and right arrow keys move the question view only while its
 // pane is shown. The page draws no Settings control and nothing from the harness check: the
 // settings live in the Settings window of their own, drawn by its own script (`settings.ts`), and a
 // disabled harness reaches the page only as the recipe lists and fixed-name buttons the extension
@@ -361,7 +361,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     alternativeButtons?: AlternativeButtonEntry[];
     /** Whether its Auto-assign button is enabled, the guideline standing, and its last run's outcome; the button is drawn disabled when absent. */
     autoAssign?: AutoAssignPart;
-    /** The titles of the remaining and completed tasks whose rows draw a See thinking button; none draws one when absent. */
+    /** The titles of the remaining and completed tasks whose rows draw a Show thinking button; none draws one when absent. */
     thinking?: string[];
     /** The remaining task in flight of the mission's task run, whose row draws the live timer; none draws one when absent. */
     inFlight?: TaskInFlight;
@@ -620,9 +620,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The words before a completed task's commit hash on its commit link, and the link's hover text. */
   const COMMIT_LINK_PREFIX = 'Open commit ';
   const COMMIT_LINK_HOVER = "Open this task's commit, its verified bar and its whole patch, in an editor tab";
-  /** The label of a task's See thinking button, and its hover text. */
-  const SEE_THINKING = 'See thinking';
-  const SEE_THINKING_HOVER = "Open this task's session in a window of its own: the model's thinking, its messages, and its tool calls, following the session live while it runs";
+  /** The label of a task's Show thinking button, and its hover text. */
+  const SHOW_THINKING = 'Show thinking';
+  const SHOW_THINKING_HOVER = "Open this task's session in a window of its own: the model's thinking, its messages, and its tool calls, following the session live while it runs";
   /** The heading of the page's group of own recipes, drawn below the shipped recipes, which have none, and the project's. */
   const OWN_GROUP_HEADING = 'Your actions';
   /** The heading of the page's group of project recipes, drawn directly below the shipped recipes and above the own group. */
@@ -1955,7 +1955,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The See thinking button of the task titled `title` on `mission`'s page, on a line of its own, when
+   * The Show thinking button of the task titled `title` on `mission`'s page, on a line of its own, when
    * the extension posts the title among those whose rows draw one, and none otherwise: a click posts
    * the mission and the title, and the extension opens that task's session in a window of its own.
    * It stays enabled while a run is going, since it starts nothing.
@@ -1965,8 +1965,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       return undefined;
     }
     const line = element('p', undefined, 'task-thinking');
-    const node = button(SEE_THINKING, 'control see-thinking', () => vscode.postMessage({ type: 'seeThinking', mission: mission.path, title }));
-    node.title = SEE_THINKING_HOVER;
+    const node = button(SHOW_THINKING, 'control see-thinking', () => vscode.postMessage({ type: 'seeThinking', mission: mission.path, title }));
+    node.title = SHOW_THINKING_HOVER;
     node.dataset.focus = focus;
     line.append(node);
     return line;

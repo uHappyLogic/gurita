@@ -2708,7 +2708,7 @@ test("the completed task's commit line carries its stylesheet rule", () => {
   assert.ok(selectors.includes('button.link'), "the link takes the page's link looks");
 });
 
-/** Alpha's page with two remaining tasks and the completed tasks `COMPLETED`, the titles `thinking` posted as those whose rows draw a See thinking button, left out when undefined. */
+/** Alpha's page with two remaining tasks and the completed tasks `COMPLETED`, the titles `thinking` posted as those whose rows draw a Show thinking button, left out when undefined. */
 function thinkingPage(thinking: string[] | undefined, running: string[] = []): unknown {
   return pageOf(
     {
@@ -2721,7 +2721,7 @@ function thinkingPage(thinking: string[] | undefined, running: string[] = []): u
   );
 }
 
-/** The titles of the tasks of the Tasks pane whose rows draw a See thinking button, remaining and completed, in the order drawn. */
+/** The titles of the tasks of the Tasks pane whose rows draw a Show thinking button, remaining and completed, in the order drawn. */
 function thinkingRows(page: Page): string[] {
   return page.root
     .all()
@@ -2730,7 +2730,7 @@ function thinkingRows(page: Page): string[] {
     .map((item) => (item.children[0] as FakeElement).textContent);
 }
 
-test('a remaining or a completed task the extension posts among the titles with a session gets a See thinking button, every other task none, and a page posted none draws none', () => {
+test('a remaining or a completed task the extension posts among the titles with a session gets a Show thinking button, every other task none, and a page posted none draws none', () => {
   for (const [thinking, expected] of [
     [['Second Task', 'Done Task'], ['Second Task', 'Done Task']],
     [['First Task'], ['First Task']],
@@ -2761,15 +2761,15 @@ test('a remaining or a completed task the extension posts among the titles with 
   );
 });
 
-test('a See thinking button posts the page\'s mission and its task\'s title when clicked, and stays enabled while a run is going', () => {
+test('a Show thinking button posts the page\'s mission and its task\'s title when clicked, and stays enabled while a run is going', () => {
   const page = loadPage();
   page.send(thinkingPage(['Second Task', 'Done Task'], [ALPHA]));
   paneHeader(page, 'tasks').click();
   completedToggle(page).click();
   const seen = page.root.all().filter((each) => each.has('see-thinking'));
   assert.deepStrictEqual(seen.map((each) => [each.tagName, each.textContent, each.disabled]), [
-    ['button', 'See thinking', false],
-    ['button', 'See thinking', false],
+    ['button', 'Show thinking', false],
+    ['button', 'Show thinking', false],
   ]);
   assert.match(seen[0].title, /thinking/);
   seen[1].click();

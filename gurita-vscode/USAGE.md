@@ -455,8 +455,8 @@ beneath it. No task completed
 yet shows "No task is completed.", and a read that fails shows "The completed tasks could not be
 read." with the tool's error line beneath it. They are read again with the mission's other facts,
 so a task completed while the window is open appears once its commit lands. A remaining or a
-completed task whose session the extension remembers also carries a **See thinking**
-button, which opens that session in a window of its own (see Seeing a task's thinking below). Like the goal, they
+completed task whose session the extension remembers also carries a **Show thinking**
+button, which opens that session in a window of its own (see Showing a task's thinking below). Like the goal, they
 are hidden every time the page loads: they stay shown through every redraw while the page stays
 shown, but whether they are shown is not saved. The introduction shows the mission's title, the first `# ` heading of its
 `requirements.md`, with one **Show goal** button beside it. Beneath them stands, always, one line
@@ -617,7 +617,7 @@ step for an optional one, and every undeclared recipe; the question card's **Dis
 **Answer**; every **Answer with this alternative**, the recommended one included; **New task**,
 **Ask in mission context**, **Auto-assign**, **Pause execution** and **Cancel pause**; **Show
 goal** and **Hide goal**; **Show completed tasks** and **Hide completed tasks**, every **Remove
-pick**, and every **See thinking**; **First**, **Previous**, and **Next**; and in the Settings
+pick**, and every **Show thinking**; **First**, **Previous**, and **Next**; and in the Settings
 window, which has no primary button at all, **Add model**, **Add effort**, **Duplicate**,
 **Rename**, **Make default**, **Install** or **Install at another scope…**, **Update**, **Check
 again**, and **Write the guideline** or **Update the guideline**. The Settings window's
@@ -653,7 +653,7 @@ status area names the run, as described below. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
 task run below). The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **See thinking** button (see Seeing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **Show thinking** button (see Showing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
@@ -1288,7 +1288,7 @@ the id the session can be reopened by. Every task run the extension starts is ha
 opening `gurita-sessions-` under the system's temporary directory, outside the project, just before
 its `--pause-file`. The file does not stand when the run starts. Just before the session file, the
 run is handed `--print-dir ~/.gurita/antigravity-prints`, the folder in which the runner keeps each
-Antigravity task's headless print (see Seeing a task's thinking below).
+Antigravity task's headless print (see Showing a task's thinking below).
 
 - **When a session is reported.** The runner writes the file each time a task's session id is known
   (see The task run below): on Claude Code as soon as it has chosen the UUID, before the session
@@ -1319,9 +1319,9 @@ The session file's directory is taken away once the run ends. A session the runn
 could not write into its file is told in one line in the run's terminal and is not remembered; the
 run goes on.
 
-### Seeing a task's thinking
+### Showing a task's thinking
 
-A task whose session the extension remembers (see Each task's session above) gets a **See
+A task whose session the extension remembers (see Each task's session above) gets a **Show
 thinking** button in the mission window's **Tasks** pane, so you can read what the model thought
 and did in it, while it runs or after it ended.
 
@@ -2474,7 +2474,7 @@ questions. The conversation of a **New idea** run is not, since no idea stands y
 - **Once its id is known.** The session's hook writes the remote session's id into the run's id
   file, which the extension reads five times a second while the run goes. For a task reopened on
   Claude Code it reads that session's own transcript as often (see Where the transcript is found
-  under Seeing a task's thinking), where Claude Code writes the same id as Remote Control connects,
+  under Showing a task's thinking), where Claude Code writes the same id as Remote Control connects,
   and takes whichever gives it first. The line is then edited to carry the link composed from it
   beside the name and the list link, as `open it at <https://claude.ai/code/session_01AbC>, or find
   it under its name in the session list`. Where neither ever gives the id, as on a Claude Code too
@@ -3550,7 +3550,7 @@ A file that cannot be written is told in one line once the session has ended, an
 A run handed no `--session-file` writes nothing.
 
 To keep each Antigravity task's print beyond its session, hand `--print-dir` a folder outside the
-project, as the extension hands `~/.gurita/antigravity-prints` (see Seeing a task's thinking above);
+project, as the extension hands `~/.gurita/antigravity-prints` (see Showing a task's thinking above);
 the runner makes the folder when it does not stand. Each Antigravity task session's print is
 appended there as the session goes, through the same `tee` that shows it in the terminal, to a
 fresh file opening `.gurita-print-`, renamed to `<conversation_id>.jsonl` as soon as the print's

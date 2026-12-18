@@ -1,4 +1,4 @@
-// A See thinking window's page script. On every load it posts a ready message and draws what the
+// A Show thinking window's page script. On every load it posts a ready message and draws what the
 // extension answers for the window's one task session, again from every later answer, each posted
 // whenever the session's transcript changes: the task's title as the page's heading, beneath it the
 // harness the session ran on, its session id, and its transcript's path, for an Antigravity session,

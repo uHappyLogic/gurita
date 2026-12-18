@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
 
-// A See thinking window's page script, compiled as the window loads it after the text renderer, run
+// A Show thinking window's page script, compiled as the window loads it after the text renderer, run
 // against the small stand-in for the DOM in `fakePage.ts`, drawing the session read from a sample
 // transcript in Claude Code's real form, from a sample rollout file in Codex's real form, and from a
 // sample kept print in Antigravity's real `stream-json` form, so the drawn page can be walked.
@@ -148,7 +148,7 @@ test('every value is drawn as text, never as markup', () => {
   assert.ok(!page.root.all().some((each) => each.tagName === 'img' || each.tagName === 'b'));
 });
 
-test("the stylesheet sets a See thinking window's entries, its thinking muted and its preformatted text wrapping, and its code as the other windows' code", () => {
+test("the stylesheet sets a Show thinking window's entries, its thinking muted and its preformatted text wrapping, and its code as the other windows' code", () => {
   const rules = stylesheetRules();
   const rule = (selector: string) => rules.find((each) => each.selectors.includes(selector))?.declarations;
   assert.strictEqual(rule('.entries pre.entry-text')?.get('white-space'), 'pre-wrap');

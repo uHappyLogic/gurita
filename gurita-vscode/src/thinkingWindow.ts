@@ -1,5 +1,5 @@
-// The See thinking windows: one webview panel in the editor area per task session, opened by a click
-// on a task's See thinking button in a mission window's Tasks pane (`pane.ts`), which reveals the
+// The Show thinking windows: one webview panel in the editor area per task session, opened by a click
+// on a task's Show thinking button in a mission window's Tasks pane (`pane.ts`), which reveals the
 // session's window when one is already open, never two for one transcript. Each window's editor tab
 // is titled with the task's title after `Thinking: ` and carries one fixed built-in codicon through a
 // `ThemeIcon`. Its `webview.html` is set once, to the page shell every window shares, loading the
@@ -21,19 +21,19 @@ import type { CliHarnessKey } from './harnessCheck';
 import { pageShell, webviewOptions } from './pane';
 import { JsonLinesReader, SessionRead, sessionEntries, sessionJoin } from './sessionTranscript';
 
-/** The view type of every See thinking window. */
+/** The view type of every Show thinking window. */
 export const THINKING_VIEW_TYPE = 'gurita.thinking';
 
-/** The built-in codicon every See thinking window's editor tab carries. */
+/** The built-in codicon every Show thinking window's editor tab carries. */
 export const THINKING_WINDOW_ICON = 'lightbulb';
 
-/** The words before the task's title on a See thinking window's editor tab. */
+/** The words before the task's title on a Show thinking window's editor tab. */
 export const THINKING_TITLE_PREFIX = 'Thinking: ';
 
 /** How often, in milliseconds, an open window's transcript is looked at for a change. */
 export const TRANSCRIPT_WATCH_MS = 300;
 
-/** The session one See thinking window draws: its task's mission and title, its harness and id, and its transcript's path. */
+/** The session one Show thinking window draws: its task's mission and title, its harness and id, and its transcript's path. */
 export interface ThinkingSource {
   mission: string;
   title: string;
@@ -42,24 +42,24 @@ export interface ThinkingSource {
   file: string;
 }
 
-/** What the extension posts to a See thinking window's page: the session it draws and the session's entries as its transcript stands. */
+/** What the extension posts to a Show thinking window's page: the session it draws and the session's entries as its transcript stands. */
 export interface ThinkingMessage {
   type: 'thinking';
   session: ThinkingSource;
   read: SessionRead;
 }
 
-/** One open See thinking window: its panel, the session it draws, and the reader of its transcript. */
+/** One open Show thinking window: its panel, the session it draws, and the reader of its transcript. */
 interface ThinkingWindow {
   panel: vscode.WebviewPanel;
   source: ThinkingSource;
   reader: JsonLinesReader;
 }
 
-/** Every open See thinking window, by its transcript's path. */
+/** Every open Show thinking window, by its transcript's path. */
 const windows = new Map<string, ThinkingWindow>();
 
-/** The transcripts whose See thinking window is open, in the order the windows were opened. */
+/** The transcripts whose Show thinking window is open, in the order the windows were opened. */
 export function openThinkingWindows(): string[] {
   return [...windows.keys()];
 }
@@ -71,7 +71,7 @@ function answer(win: ThinkingWindow): void {
 }
 
 /**
- * Opens the See thinking window of the session `source` names, or reveals it when one is already
+ * Opens the Show thinking window of the session `source` names, or reveals it when one is already
  * open for its transcript, and watches the transcript, posting the session afresh on every change,
  * until the window closes.
  */

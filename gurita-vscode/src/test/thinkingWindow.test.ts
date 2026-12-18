@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
-// A See thinking window, against a stub of the `vscode` module standing in for the editor: the
+// A Show thinking window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens for a task's session, the session its page's ready message is answered
 // with, read from a sample transcript in Claude Code's real form, from a sample rollout file in
 // Codex's real form, and from a sample kept print in Antigravity's real `stream-json` form, its redraw by itself whenever the transcript changes, its reveal, and the end of
@@ -119,7 +119,7 @@ async function postedBeyond(panel: StubPanel, count: number): Promise<Record<str
   return panel.posted[panel.posted.length - 1];
 }
 
-test("a See thinking window opens in the editor area for a task's session, is answered on its page's ready message with the whole session as its transcript stands, and is revealed rather than opened twice", () => {
+test("a Show thinking window opens in the editor area for a task's session, is answered on its page's ready message with the whole session as its transcript stands, and is revealed rather than opened twice", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-'));
   const file = path.join(directory, '3f6c2a1e-8b4d-4c2f-9a7e-5d1b0c9e8f21.jsonl');
   fs.copyFileSync(SAMPLE, file);
@@ -143,7 +143,7 @@ test("a See thinking window opens in the editor area for a task's session, is an
   assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
 });
 
-test('a See thinking window redraws by itself whenever its transcript changes, so a running session is followed live, until it closes', async () => {
+test('a Show thinking window redraws by itself whenever its transcript changes, so a running session is followed live, until it closes', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-'));
   const file = path.join(directory, 'session-live.jsonl');
   const lines = fs.readFileSync(SAMPLE, 'utf8').split('\n').filter((line) => line !== '');
@@ -178,7 +178,7 @@ test('a See thinking window redraws by itself whenever its transcript changes, s
   assert.strictEqual(panel.posted.length, count, 'a closed window is watched no longer');
 });
 
-test("a Codex session's See thinking window is answered with the session read from its rollout file in Codex's form, and redraws by itself as the rollout file grows", async () => {
+test("a Codex session's Show thinking window is answered with the session read from its rollout file in Codex's form, and redraws by itself as the rollout file grows", async () => {
   const thread = '01a21cf5-84a8-7a40-b6fe-c840488f7b36';
   const sample = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'codex', `rollout-2026-11-27T13-23-02-${thread}.jsonl`);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-codex-'));
@@ -204,7 +204,7 @@ test("a Codex session's See thinking window is answered with the session read fr
   assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
 });
 
-test("an Antigravity session's See thinking window is answered with the session read from the print the task run kept in Antigravity's form, and redraws by itself as the print grows, its deltas joined", async () => {
+test("an Antigravity session's Show thinking window is answered with the session read from the print the task run kept in Antigravity's form, and redraws by itself as the print grows, its deltas joined", async () => {
   const conversation = '59ffce63-7bf6-4432-8e83-d7c9797d1430';
   const sample = path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'sessions', 'antigravity', `${conversation}.jsonl`);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-agy-'));
