@@ -78,5 +78,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A line pick leaves names as they are today.** A harness, model, or effort pick on a shipped variant, or on one of the project's or a user's own recipe file, adds a stored variant named `custom N` beside it, and a pick on a stored variant changes its lines in the store and leaves its name, whatever that name is. Only the shipped variants carry names saying what they run.
 
+- **The default is marked in the dropdowns too.** Besides the Settings window's **Default**, every variant dropdown (the mission page's recipe list, the fixed-name buttons, the answer-with-alternative buttons, and the idea window's buttons) marks the default's entry with the suffix `(default)` after its name, the way a project variant's entry already carries `(project)`. Buttons keep showing the selected variant's bare name.
+
 ## Out of Scope
 
