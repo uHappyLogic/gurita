@@ -114,5 +114,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **A handed-over idea's row stays until its promotion run waits no longer.** The row stays listed while the promotion run goes and while that run, stopped, holds its terminal open, keeping its spinner, then its bell, and its place in the badge's count. It leaves at the first redraw after the run has ended and its waiting terminal has closed, which the re-read at that close already brings. A handed-over idea is hidden only while neither `runningIdeas` nor `stoppedIdeas` holds its path.
 
+- **The empty Ideas row holds one reworded line.** One line serves both states, `ideas/` holding no idea or only handed-over ones, worded so that it is true of either, such as `No idea waits for promotion.` or `No idea is open.`, the exact wording left to delivery. It replaces `No idea stands in ideas/.` in the label, its test, and `gurita-vscode/USAGE.md`.
+
 ## Out of Scope
 
