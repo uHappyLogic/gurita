@@ -52,5 +52,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The pack is the nine improvements as handed over.** The mission covers the nine improvements the goal names and nothing more, read as the sections of `ideas/vs-code-extension-update-pack/idea.md` stood at the handover, their details included. The goal's closing phrase, "together with the further improvements collected in that pack", stays as written and names nothing beyond them. A further improvement joins the mission only through a revision of the mission's own goal.
 
+### Colour coding
+
+- **A colour is the first free one, kept in workspace storage.** When a mission or an idea is first seen live it is handed the first palette colour no other live mission or idea carries, and the pick is written under its path to the project's `workspaceState`. Every later read uses the stored colour, so it holds through refreshes, window reloads, and other missions and ideas coming and going; it is kept per machine, and nothing is written into the project's files. An entry whose mission or idea no longer stands is dropped, freeing its colour.
+
 ## Out of Scope
 
