@@ -2,7 +2,7 @@
 
 ## Goal
 
-Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`; a `Show thinking` button always shown alongside `Show terminal` on the right side of the running status banner so the thinking window already available for task completions can be opened on the actual running step — such as deriving tasks, approving recommendations, or generating recommendations; hiding ideas already promoted to mission delivery from the side-bar Ideas subsection while keeping it possible to open a promoted idea's document from the mission window; and omitting the long list of answered questions printed after applying recommendations to questions finishes, since the status card showing that the run finished and how many questions were answered is enough, together with the further extension improvements collected in that pack.
+Deliver the pack of updates to Gurita for VS Code (`gurita-vscode/`) described in `ideas/vs-code-extension-update-pack/idea.md`: automatic color coding for each live mission and each idea across its side-bar entry, open terminal entries, and editor window tab so someone working across several open missions and ideas at once can match every terminal and editor tab at a glance; proper descriptive names on every recipe variant, the default variant included, in place of the bare `default` name so each variant states what runs under the hood or tells the story of its multi-step chain; cleanup of mechanical recipe issues, including removing unused duplicate or retired recipes such as `ask-in-mission-context` appearing in Gurita Settings alongside `discuss-in-mission-context`; a `Show thinking` button always shown alongside `Show terminal` on the right side of the running status banner so the thinking window already available for task completions can be opened on the actual running step — such as deriving tasks, approving recommendations, or generating recommendations; hiding ideas already promoted to mission delivery from the side-bar Ideas subsection while keeping it possible to open a promoted idea's document from the mission window; omitting the long list of answered questions printed after applying recommendations to questions finishes, since the status card showing that the run finished and how many questions were answered is enough; blocking the idea window while the `Review idea` recipe is running instead of leaving the window unblocked; and replacing the radio-button list in the idea window's `Decisions to be made during delivery` tab with a list of cards where each card carries its own `Give input` button, together with the further extension improvements collected in that pack.
 
 ## Automatic mission and idea color coding
 
@@ -34,6 +34,18 @@ Today, when the step of applying recommendations to open questions finishes, the
 
 That long list of answered questions is no longer printed when applying recommendations finishes; the status card showing `Finished` and the count of answered questions is kept on its own.
 
+## Blocking the idea window while Review idea is running
+
+Today, while the **Review idea** recipe (`review-mission-idea`) is running on an idea, the idea window is not blocked: its action buttons stay enabled while the run goes, unlike a mission window during a run.
+
+The idea window is blocked while the **Review idea** recipe is running instead of remaining unblocked.
+
+## Cards in the Decisions to be made during delivery tab
+
+Today, the **Decisions to be made during delivery** sub-tab in an idea window renders its entries behind radio buttons, so one entry is selected at a time and only the selected entry carries a **Give input** button.
+
+The **Decisions to be made during delivery** tab no longer uses radio buttons. Instead, it renders the entries as a list of cards, and each card carries its own **Give input** button.
+
 ## Decisions to be made during delivery
 
 This idea captures what improvements belong in the update pack and how they should feel to the user, while leaving technical and visual mechanics to be weighed and decided in the mission.
@@ -45,3 +57,5 @@ This idea captures what improvements belong in the update pack and how they shou
 - **Step thinking in the running banner** How the runner captures and reports each active step's session and transcript across recipe chains and other runs, how the Show thinking button on the running banner behaves across surfaces, harnesses, and step states (such as before a transcript stands on disk, on steps with no model transcript, or as a multi-step run moves between steps and retries), and how the step's thinking window and existing task thinking labels align
 - **Promoted idea listing and access** How handed-over ideas are excluded from the side-bar Ideas list (including empty or unread states and any open idea window or badge state) and how a mission window identifies a promoted idea and exposes opening its document
 - **Answered-questions report display** How the mission window's ended-run report omits the per-question list of answered questions while keeping the status card's answered-question count, including whether other ended runs that record answers share the same summary-only report and what git answer history is still read
+- **Idea window blocking during runs** How the idea window blocks actions while Review idea runs, including whether every run on an idea disables the window's action buttons in the same way as a mission window, which non-run controls (such as Show terminal, Show thinking, Show goal, Open idea.md, variant dropdowns, sub-tab headers, and question paging) stay enabled, and how focus behaves across run start and end
+- **Idea decision cards layout** How the Decisions to be made during delivery tab renders its entries as a list of cards each carrying its own Give input button without radio buttons, including variant-dropdown synchronization across cards, handed-over idea rendering, and webview state, focus, and scroll preservation across redraws and reloads
