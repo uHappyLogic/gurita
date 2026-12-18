@@ -90,5 +90,9 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Delivery includes one audit of two documents.** One pass over `gurita-vscode/shipped_recipes.md` and the recipe sections of `gurita-vscode/USAGE.md` looks for further mechanical inconsistencies, such as a placeholder used in a line but not defined in the file's preamble, stale or mismatched recipe names, or a document's account disagreeing with the shipped file, and fixes what it finds. The pass fixes wording and form only: anything that would change behaviour is left out of it, and nothing outside the two documents is audited.
 
+### Show thinking
+
+- **With no transcript the button stands disabled, saying why.** **Show thinking** is drawn disabled on the running banner while no transcript of the running step stands on this machine, whatever the cause, its hover text naming it: the session not reported or its transcript not written yet, a shell step, or a harness keeping no transcript here. It is enabled once the extension posts that the step's transcript stands, and a click then opens the thinking window on it.
+
 ## Out of Scope
 
