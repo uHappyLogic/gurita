@@ -76,5 +76,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Records naming a shipped `default` are left unmatched.** Nothing carries records over: every record in `~/.gurita/variants.json` naming a shipped `default` (a stored copy's `copies`, a `custom N` or duplicate's `from`, a hiding record, a picked default) and every selection in `workspaceState` naming it stays as written and matches no variant, as after the five chain renames. `isTaskRun` recognises only a copy standing in for the task run's new name. `gurita-vscode/USAGE.md` states the loss for the renamed variants the way it already does for those chains.
 
+- **A line pick leaves names as they are today.** A harness, model, or effort pick on a shipped variant, or on one of the project's or a user's own recipe file, adds a stored variant named `custom N` beside it, and a pick on a stored variant changes its lines in the store and leaves its name, whatever that name is. Only the shipped variants carry names saying what they run.
+
 ## Out of Scope
 
