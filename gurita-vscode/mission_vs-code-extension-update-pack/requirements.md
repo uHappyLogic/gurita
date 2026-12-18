@@ -126,5 +126,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The idea window is blocked as the mission page is.** While a run of the idea goes, the window draws its run-starting buttons disabled, the way a mission's page does through its busy flag: **Review idea**, **Ask in idea context**, and **Promote to mission** in the Actions list, **Discuss** and **Give input** on the question card, and **Give input** on a decision. Their variant dropdowns stay usable, as do **Show goal**, **Open idea.md**, the two sub tabs, the question paging and arrow keys, and **Show terminal**. The extension keeps its `A run is already going for this idea.` guard behind the disabled buttons.
 
+- **Every decision card carries its own dropdown.** Each card in the **Decisions to be made during delivery** tab has its own **Give input** button with the arrow-only variant dropdown beside it, as the selected entry has today. All the dropdowns stand on the one pick remembered once per project for that button, so a pick on any card is remembered and every card, in this and every idea's window, shows it after the redraw.
+
 ## Out of Scope
 
