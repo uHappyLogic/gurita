@@ -108,5 +108,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **The idea control stands in the mission page's introduction.** It sits in the title row after the Show goal control (`drawIntroduction` in `gurita-vscode/src/webview/page.ts`), drawn only on a mission whose idea is found, and like the goal control it stays enabled while a run goes. The **Actions** list gains no row for it, and the side-bar row's context menu stays as it is, opening `requirements.md` and `TASKS_TODO.md` alone.
 
+- **A mission's idea is found by the handover mark.** The extension finds it from the ideas side alone: it reads the handover mark of every `idea.md` standing directly under `ideas/`, which `gurita-vscode/src/ideaDocument.ts` already parses and `gurita-vscode/src/ideas.ts` already reads for each listed idea, and the mission's idea is the one whose mark names the mission's path exactly. The mission's goal text is not read.
+
 ## Out of Scope
 
