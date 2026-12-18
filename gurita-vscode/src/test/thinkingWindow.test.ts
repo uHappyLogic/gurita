@@ -8,7 +8,8 @@ import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from 
 // webview panel it opens for a task's session, the session its page's ready message is answered
 // with, read from a sample transcript in Claude Code's real form, from a sample rollout file in
 // Codex's real form, and from a sample kept print in Antigravity's real `stream-json` form, its redraw by itself whenever the transcript changes, its reveal, and the end of
-// its watch once it closes.
+// its watch once it closes; and the same window on the session of a running step, the runs started as
+// the extension starts them and their session files written as the runner writes them.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -28,6 +29,15 @@ interface StubPanel {
 }
 const panels: StubPanel[] = [];
 
+/** A terminal a run of the stub's editor was created as: the runner's arguments. */
+interface StubTerminal {
+  name: string;
+  shellArgs: string[];
+  show(): void;
+}
+const terminals: StubTerminal[] = [];
+let terminalClosed: ((terminal: StubTerminal) => void) | undefined;
+
 const stub = {
   Uri: {
     joinPath: (base: { path: string }, ...segments: string[]) => ({ path: [base.path, ...segments].join('/') }),
@@ -36,10 +46,22 @@ const stub = {
   ThemeIcon: class {
     constructor(readonly id: string) {}
   },
+  ThemeColor: class {
+    constructor(readonly id: string) {}
+  },
   workspace: {
     getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }),
   },
   window: {
+    createTerminal(options: { name: string; shellArgs: string[] }): StubTerminal {
+      const terminal = { name: options.name, shellArgs: options.shellArgs, show: () => undefined };
+      terminals.push(terminal);
+      return terminal;
+    },
+    onDidCloseTerminal: (listener: (terminal: StubTerminal) => void) => {
+      terminalClosed = listener;
+      return disposable;
+    },
     createWebviewPanel(viewType: string, title: string): unknown {
       let disposed: (() => void) | undefined;
       const record: StubPanel = {
@@ -89,11 +111,14 @@ const stub = {
 const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const thinkingWindow = require('../thinkingWindow') as typeof import('../thinkingWindow');
+const runs = require('../runs') as typeof import('../runs');
 Module._load = load;
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { path: '/extension' },
+  asAbsolutePath: (file: string) => `/extension/${file}`,
+  workspaceState: { get: () => undefined, update: () => Promise.resolve() },
 } as unknown as import('vscode').ExtensionContext;
 
 /** The sample transcript in Claude Code's real form. */
@@ -230,4 +255,133 @@ test("an Antigravity session's Show thinking window is answered with the session
   assert.deepStrictEqual(whole.read.entries[whole.read.entries.length - 1], { kind: 'message', text: 'Task completed.\n' });
   panel.dispose();
   assert.deepStrictEqual(thinkingWindow.openThinkingWindows(), []);
+});
+
+/** Writes the session file the run of `terminal` was handed as the runner does as its line `line` starts. */
+function writeStep(terminal: StubTerminal, line: number, ...sessions: Record<string, unknown>[]): void {
+  const file = terminal.shellArgs[terminal.shellArgs.indexOf('--session-file') + 1];
+  fs.writeFileSync(`${file}.writing`, JSON.stringify({ line, sessions }));
+  fs.renameSync(`${file}.writing`, file);
+}
+
+/** Waits until `holds` gives true; fails after five seconds. */
+async function until(holds: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (!holds()) {
+    assert.ok(Date.now() < deadline, what);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+test("a Show thinking window opens on the session of a chain's running step, an Auto-assign run, and a run on an idea, titled by the step's skill or the run's name, one per transcript, each staying on its session beside a task's", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-thinking-steps-'));
+  const projects = path.join(home, '.claude', 'projects', '-project');
+  fs.mkdirSync(projects, { recursive: true });
+  const transcript = (id: string): string => path.join(projects, `${id}.jsonl`);
+  const entry = (line: number, total: number, skill: string | null, id: string, harness = 'claude'): Record<string, unknown> => ({ line, total, skill, harness, session_id: id, started: 1795791005 });
+  const before = process.env.HOME;
+  process.env.HOME = home;
+  const openedHere: StubPanel[] = [];
+  const open = (source: import('../thinkingWindow').ThinkingSource): StubPanel => {
+    thinkingWindow.openThinkingWindow(context, source);
+    const panel = panels[panels.length - 1];
+    openedHere.push(panel);
+    return panel;
+  };
+  const close = (terminal: StubTerminal): void => terminalClosed?.(terminal);
+  const last = (): StubTerminal => terminals[terminals.length - 1];
+  const mission = 'pkg/mission_alpha/';
+  const source = (): import('../thinkingWindow').ThinkingSource | undefined => thinkingWindow.runningStepSource('/project', mission);
+  /** Waits until the source of the running step is the session `id`. */
+  const reported = (id: string): Promise<void> => until(() => source()?.sessionId === id, `the session ${id} is the running step's`);
+  try {
+    runs.registerRuns(context, { started: () => undefined, ended: () => undefined });
+    fs.copyFileSync(SAMPLE, transcript('task-1'));
+    const task = open({ mission, title: 'Parse The Input', harness: 'claude', sessionId: 'task-1', file: transcript('task-1') });
+
+    // A chain's step: no source before its session is reported, nor before its transcript stands.
+    assert.strictEqual(source(), undefined);
+    let assign: StubTerminal | undefined;
+    runs.startChainThen(context, '/project', mission, 'Derive and complete tasks', ['echo one', 'echo two'], {}, (chain) => {
+      assign = runs.startAssignRun(context, '/project', mission, 'Auto-assign', ['assign', '--line', 'x'], () => false, () => undefined, chain) as unknown as StubTerminal;
+    });
+    const chain = last();
+    const first = entry(1, 2, 'derive-tasks', 'step-1');
+    writeStep(chain, 1, first);
+    await until(() => runs.runningStepSession(mission) !== undefined, 'the first step is reported');
+    assert.strictEqual(source(), undefined, 'none while its transcript does not stand');
+    fs.copyFileSync(SAMPLE, transcript('step-1'));
+    const step = source();
+    assert.deepStrictEqual(step, {
+      mission,
+      title: 'derive-tasks',
+      step: { recipe: 'Derive and complete tasks', line: 1, total: 2, skill: 'derive-tasks' },
+      harness: 'claude',
+      sessionId: 'step-1',
+      file: transcript('step-1'),
+    });
+    const opened = open(step as import('../thinkingWindow').ThinkingSource);
+    assert.notStrictEqual(opened, task, "a window of its own beside the task's");
+    assert.deepStrictEqual([task.title, opened.title], ['Thinking: Parse The Input', 'Thinking: derive-tasks']);
+    opened.receive?.({ type: 'ready' });
+    assert.deepStrictEqual(opened.posted, [{ type: 'thinking', session: step, read: { state: 'read', entries: linesEntries(fs.readFileSync(SAMPLE, 'utf8')) } }]);
+    assert.strictEqual(open(step as import('../thinkingWindow').ThinkingSource), opened, 'a second open opens no second window');
+    assert.strictEqual(opened.reveals, 1);
+
+    // A retry's session opens in a window of its own; the window opened before stays on its session.
+    fs.copyFileSync(SAMPLE, transcript('step-1-retry'));
+    writeStep(chain, 1, entry(1, 2, 'derive-tasks', 'step-1-retry'));
+    await reported('step-1-retry');
+    const retry = open(source() as import('../thinkingWindow').ThinkingSource);
+    assert.notStrictEqual(retry, opened);
+    opened.receive?.({ type: 'ready' });
+    assert.strictEqual((opened.posted[opened.posted.length - 1].session as { sessionId: string }).sessionId, 'step-1');
+
+    // A step on another harness has none, even once a transcript of its id stands.
+    fs.copyFileSync(SAMPLE, transcript('step-2'));
+    writeStep(chain, 2, first, entry(2, 2, 'complete-task', 'step-2', 'codex'));
+    await until(() => runs.runningStepSession(mission)?.sessionId === 'step-2', 'the Codex step is reported');
+    assert.strictEqual(source(), undefined);
+
+    // The Auto-assign run following the chain goes by its own name, its line invoking no skill.
+    fs.writeFileSync(chain.shellArgs[chain.shellArgs.indexOf('--finished-file') + 1], '');
+    await until(() => assign !== undefined, 'the Auto-assign run starts');
+    fs.copyFileSync(SAMPLE, transcript('assign-1'));
+    writeStep(assign as StubTerminal, 1, entry(1, 1, null, 'assign-1'));
+    await reported('assign-1');
+    const assigning = source();
+    assert.deepStrictEqual([assigning?.title, assigning?.step], ['Auto-assign', { recipe: 'Auto-assign', line: 1, total: 1 }]);
+    assert.strictEqual(open(assigning as import('../thinkingWindow').ThinkingSource).title, 'Thinking: Auto-assign');
+    close(chain);
+    close(assign as StubTerminal);
+    assert.strictEqual(source(), undefined, 'none once the run ended');
+
+    // A run on an idea, under the idea.
+    const idea = { idea: 'ideas/alpha/' };
+    runs.startChain(context, '/project', idea, 'review-mission-idea', ['echo review'], {});
+    fs.copyFileSync(SAMPLE, transcript('idea-1'));
+    writeStep(last(), 1, entry(1, 1, 'review-mission-idea', 'idea-1'));
+    await until(() => thinkingWindow.runningStepSource('/project', idea) !== undefined, "the idea's step is reported");
+    const review = thinkingWindow.runningStepSource('/project', idea);
+    assert.deepStrictEqual(review, {
+      idea: idea.idea,
+      title: 'review-mission-idea',
+      step: { recipe: 'review-mission-idea', line: 1, total: 1, skill: 'review-mission-idea' },
+      harness: 'claude',
+      sessionId: 'idea-1',
+      file: transcript('idea-1'),
+    });
+    assert.strictEqual(thinkingWindow.runningStepSource('/project', idea.idea), undefined, 'and no mission');
+    assert.strictEqual(open(review as import('../thinkingWindow').ThinkingSource).title, 'Thinking: review-mission-idea');
+    close(last());
+    assert.deepStrictEqual(
+      thinkingWindow.openThinkingWindows().map((file) => path.basename(file, '.jsonl')),
+      ['task-1', 'step-1', 'step-1-retry', 'assign-1', 'idea-1'],
+      'every window stays open past its step and its run',
+    );
+  } finally {
+    process.env.HOME = before;
+    openedHere.forEach((panel) => panel.dispose());
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });

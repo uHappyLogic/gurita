@@ -1,14 +1,18 @@
-// The Show thinking windows: one webview panel in the editor area per task session, opened by a click
-// on a task's Show thinking button in a mission window's Tasks pane (`pane.ts`), which reveals the
-// session's window when one is already open, never two for one transcript. Each window's editor tab
-// is titled with the task's title after `Thinking: ` and carries one fixed built-in codicon through a
-// `ThemeIcon`. Its `webview.html` is set once, to the page shell every window shares, loading the
+// The Show thinking windows: one webview panel in the editor area per session, opened by a click
+// on a task's Show thinking button in a mission window's Tasks pane (`pane.ts`), or on the session of
+// the step a chain, an Auto-assign run, or a run on an idea is running (`runningStepSource`), which
+// reveals the session's window when one is already open, never two for one transcript. Each window's
+// editor tab is titled, after `Thinking: `, with the task's title or, for a step, with the skill its
+// line invokes, or the run's own name where it invokes none, and carries one fixed built-in codicon
+// through a `ThemeIcon`. The title and the session are fixed at opening: once the run has moved on to
+// its next step or to a retry, the window stays on the session it was opened on, and that step's
+// session opens in a window of its own. Its `webview.html` is set once, to the page shell every window shares, loading the
 // text renderer and then its page script (`src/webview/thinking.ts`), which posts a ready message on
 // every load; the extension answers each one with the whole session as its transcript stands, read
 // through the window's own incremental reader (`JsonLinesReader` in `sessionTranscript.ts`), which
 // reads the transcript in its harness's form, a Claude Code transcript, a Codex rollout file, or
-// the print the task run kept of an Antigravity session (`sessionEntries`, `sessionJoin`), in the window's one common form, with the task's title, its mission, the session's harness and id, and
-// the transcript's path. The window redraws by itself whenever the transcript changes: the file is
+// the print the task run kept of an Antigravity session (`sessionEntries`, `sessionJoin`), in the window's one common form, with the task's title, or the step with the run it belongs to, the
+// mission or the idea, the session's harness and id, and the transcript's path. The window redraws by itself whenever the transcript changes: the file is
 // watched by its size and modification time every `TRANSCRIPT_WATCH_MS` from the window's opening
 // until it closes, and each change posts the session afresh, so the window of a task still running
 // follows its session live. A transcript that cannot be read posts the cause. The page posts nothing
@@ -19,7 +23,8 @@ import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import type { CliHarnessKey } from './harnessCheck';
 import { pageShell, webviewOptions } from './pane';
-import { JsonLinesReader, SessionRead, sessionEntries, sessionJoin } from './sessionTranscript';
+import { IdeaSubject, RunSubject, runningRunName, runningStepSession } from './runs';
+import { JsonLinesReader, SessionRead, claudeTranscriptFile, sessionEntries, sessionJoin } from './sessionTranscript';
 
 /** The view type of every Show thinking window. */
 export const THINKING_VIEW_TYPE = 'gurita.thinking';
@@ -27,20 +32,36 @@ export const THINKING_VIEW_TYPE = 'gurita.thinking';
 /** The built-in codicon every Show thinking window's editor tab carries. */
 export const THINKING_WINDOW_ICON = 'lightbulb';
 
-/** The words before the task's title on a Show thinking window's editor tab. */
+/** The words before the task's title, or the step's skill, on a Show thinking window's editor tab. */
 export const THINKING_TITLE_PREFIX = 'Thinking: ';
 
 /** How often, in milliseconds, an open window's transcript is looked at for a change. */
 export const TRANSCRIPT_WATCH_MS = 300;
 
-/** The session one Show thinking window draws: its task's mission and title, its harness and id, and its transcript's path. */
-export interface ThinkingSource {
-  mission: string;
+/**
+ * The step a session ran, as its window's heading names it: the name of the run, its recipe's or
+ * `Auto-assign`, the step's line and the number of the run's lines, and the skill that line invokes,
+ * left out where it invokes none.
+ */
+export interface ThinkingStep {
+  recipe: string;
+  line: number;
+  total: number;
+  skill?: string;
+}
+
+/**
+ * The session one Show thinking window draws: the mission or the idea it belongs to, by its path, what
+ * its tab is titled with, a task's title or, where `step` is set, the step's skill or the run's name,
+ * its harness and id, and its transcript's path.
+ */
+export type ThinkingSource = ({ mission: string } | IdeaSubject) & {
   title: string;
+  step?: ThinkingStep;
   harness: CliHarnessKey;
   sessionId: string;
   file: string;
-}
+};
 
 /** What the extension posts to a Show thinking window's page: the session it draws and the session's entries as its transcript stands. */
 export interface ThinkingMessage {
@@ -62,6 +83,33 @@ const windows = new Map<string, ThinkingWindow>();
 /** The transcripts whose Show thinking window is open, in the order the windows were opened. */
 export function openThinkingWindows(): string[] {
   return [...windows.keys()];
+}
+
+/**
+ * The session of the step the chain or the Auto-assign run going for the mission or the idea
+ * `subject`, in the project at `root`, is running, as its Show thinking window draws it: undefined
+ * while no step's session is known (`runningStepSession`), for a step on a harness other than Claude
+ * Code, and until the session's transcript stands on this machine.
+ */
+export function runningStepSource(root: string, subject: RunSubject): ThinkingSource | undefined {
+  const session = runningStepSession(subject);
+  const recipe = runningRunName(subject);
+  if (session === undefined || recipe === undefined || session.harness !== 'claude') {
+    return undefined;
+  }
+  const { line, total, skill, harness, sessionId } = session;
+  const file = claudeTranscriptFile(root, sessionId);
+  if (file === undefined) {
+    return undefined;
+  }
+  return {
+    ...(typeof subject === 'string' ? { mission: subject } : { idea: subject.idea }),
+    title: skill ?? recipe,
+    step: { recipe, line, total, ...(skill === undefined ? {} : { skill }) },
+    harness,
+    sessionId,
+    file,
+  };
 }
 
 /** Posts the window `win` its session's entries as its transcript now stands. */

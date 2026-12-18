@@ -1,6 +1,8 @@
 // A Show thinking window's page script. On every load it posts a ready message and draws what the
-// extension answers for the window's one task session, again from every later answer, each posted
-// whenever the session's transcript changes: the task's title as the page's heading, beneath it the
+// extension answers for the window's one session, again from every later answer, each posted
+// whenever the session's transcript changes: the page's heading, the task's title or, for the session
+// of a chain's step, an Auto-assign run, or a run on an idea, the run's recipe, the step's place among
+// its lines, and the skill the line invokes, where it invokes one, beneath it the
 // harness the session ran on, its session id, and its transcript's path, for an Antigravity session,
 // whose transcript is the headless print the task run kept, the line saying that an interactive
 // resume of the task is not teed and so does not appear, and then the whole session
@@ -35,16 +37,23 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   type SessionRead = { state: 'read'; entries: SessionEntry[] } | { state: 'failed'; cause: string };
 
+  interface ThinkingStep {
+    recipe: string;
+    line: number;
+    total: number;
+    skill?: string;
+  }
+
   interface ThinkingSession {
-    mission: string;
     title: string;
+    step?: ThinkingStep;
     harness: string;
     sessionId: string;
     file: string;
   }
 
   /** The line the page draws until the extension's first answer. */
-  const READING_LINE = "Reading the task's session…";
+  const READING_LINE = 'Reading the session…';
   const EMPTY_LINE = 'The session holds nothing yet.';
   const FAILURE_LINE = "The session's transcript could not be read.";
   /** The line a thinking block whose text the transcript does not keep draws. */
@@ -129,10 +138,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return item;
   }
 
-  /** The page's heading: the task's title, beneath it the session's harness, its id, and its transcript's path, and for an Antigravity session the line saying an interactive resume does not appear. */
+  /** What the page's heading says: the task's title, or a step's recipe, its place among the run's lines, and its skill, where its line invokes one. */
+  function headingOf(session: ThinkingSession): string {
+    const step = session.step;
+    return step === undefined ? session.title : [step.recipe, `line ${step.line} of ${step.total}`, ...(step.skill === undefined ? [] : [step.skill])].join(' · ');
+  }
+
+  /** The page's heading (`headingOf`), beneath it the session's harness, its id, and its transcript's path, and for an Antigravity session the line saying an interactive resume does not appear. */
   function drawHead(session: ThinkingSession): HTMLElement {
     const head = element('section', undefined, 'thinking-head');
-    head.append(element('h2', session.title));
+    head.append(element('h2', headingOf(session)));
     const facts = element('p', undefined, 'thinking-facts');
     facts.append(
       document.createTextNode(`${HARNESS_NAMES[session.harness] ?? session.harness} · session `),
@@ -156,7 +171,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function draw(session: ThinkingSession, read: SessionRead): void {
     const following = atEnd();
     const page = element('div', undefined, 'thinking');
-    page.setAttribute('aria-label', session.title);
+    page.setAttribute('aria-label', headingOf(session));
     page.append(drawHead(session));
     if (read.state === 'failed') {
       const box = element('div', undefined, 'notice');

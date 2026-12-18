@@ -39,10 +39,10 @@ function text(node: FakeElement | FakeText): string {
 test('the page posts ready on loading and draws one reading line until the first answer, ignoring any other message', () => {
   const page = loadScript('thinking.js');
   assert.deepStrictEqual(page.posted, [{ type: 'ready' }]);
-  assert.deepStrictEqual(page.root.children.map(text), ["Reading the task's session…"]);
+  assert.deepStrictEqual(page.root.children.map(text), ['Reading the session…']);
   page.send({ type: 'other' });
   page.send({ type: 'thinking', session: null, read: null });
-  assert.deepStrictEqual(page.root.children.map(text), ["Reading the task's session…"]);
+  assert.deepStrictEqual(page.root.children.map(text), ['Reading the session…']);
 });
 
 test("the page draws the task's title, the session's harness, id, and transcript, then the whole session in order, each entry under its label, the prompt, thinking, and messages through the text renderer, and context, tool calls, and results as shortened preformatted text", () => {
@@ -78,6 +78,24 @@ test("the page draws the task's title, the session's harness, id, and transcript
   assert.match(text(entries[1].children[2]), /more characters not shown/, 'the context the harness added is shortened too');
   assert.ok(entries[8].has('entry-error'));
   assert.strictEqual(entries[7].children.length, 2, 'a text kept whole tells nothing left out');
+});
+
+test("a step's page is headed by its run's recipe, its place among the run's lines, and its skill, a line invoking no skill by the first two, above the facts and the session drawn as a task's are", () => {
+  const page = loadScript('thinking.js');
+  page.send(answer());
+  const task = { facts: text(parts(page, 'thinking-facts')[0]), entries: parts(page, 'entry').map(text) };
+  const { mission, ...session } = SESSION;
+  const step = { recipe: 'Derive tasks', line: 2, total: 2, skill: 'derive-tasks' };
+  const read = { state: 'read', entries: linesEntries(fs.readFileSync(SAMPLE, 'utf8')) };
+  const heading = (): string[] => page.root.all().filter((each) => each.tagName === 'h2').map(text);
+  const send = (over: Record<string, unknown>): void => page.send({ type: 'thinking', session: { ...session, ...over }, read });
+  send({ mission, title: 'derive-tasks', step });
+  assert.deepStrictEqual(heading(), ['Derive tasks · line 2 of 2 · derive-tasks']);
+  assert.deepStrictEqual({ facts: text(parts(page, 'thinking-facts')[0]), entries: parts(page, 'entry').map(text) }, task);
+  send({ mission, title: 'Auto-assign', step: { recipe: 'Auto-assign', line: 1, total: 1 } });
+  assert.deepStrictEqual(heading(), ['Auto-assign · line 1 of 1']);
+  send({ idea: 'ideas/alpha/', title: 'review-mission-idea', step: { recipe: 'review-mission-idea', line: 1, total: 1, skill: 'review-mission-idea' } });
+  assert.deepStrictEqual(heading(), ['review-mission-idea · line 1 of 1 · review-mission-idea']);
 });
 
 test("a Codex session's page draws the harness's name and the rollout file, then its session in the window's one common form: the context, the prompt, the reasoning summaries as thinking, the messages, and each tool call with its output", () => {

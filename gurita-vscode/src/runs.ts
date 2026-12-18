@@ -123,6 +123,8 @@
 // run's is. The extension reads it every `FINISHED_POLL_MS` while the run goes and holds in memory the
 // session of the step running, with its line, total, and skill, given by the path the run is held
 // under (`runningStepSession`) and let go at a step reporting none; a run of neither is handed none.
+// Beside it is held the name the run was itself started under (`runningRunName`), `Auto-assign` for the
+// run of that step of `Derive and complete tasks` too, which the step's Show thinking window names.
 // The runner delays that close until the person dismisses it, except that while the setting
 // `gurita.autoCloseFinishedRuns` is on, read when each run starts, every run is started with the
 // runner's `--close-when-finished`, so a chain that ran all its lines, and a task run that ended
@@ -555,6 +557,20 @@ export function runningStepSession(subject: RunSubject): StepSession | undefined
   const { holding, path: held } = heldUnder(subject);
   const terminal = holding.runs.terminal(held);
   return terminal === undefined ? undefined : stepSessions.get(terminal);
+}
+
+/**
+ * The name each mission's and idea's run was itself started under, by its terminal: its recipe's name,
+ * or `Auto-assign`, where a run following another has its own and not that of the run it follows, whose
+ * note it keeps (`notes`).
+ */
+const runNames = new WeakMap<vscode.Terminal, string>();
+
+/** The name the run going for the mission or the idea `subject` was itself started under (`runNames`), or undefined while none goes. */
+export function runningRunName(subject: RunSubject): string | undefined {
+  const { holding, path: held } = heldUnder(subject);
+  const terminal = holding.runs.terminal(held);
+  return terminal === undefined ? undefined : runNames.get(terminal);
 }
 
 /** What the extension does when a run starts and when one ends, and the step a run's recipe declares. */
@@ -1599,6 +1615,7 @@ function launch(
     if (title !== undefined) {
       notifying.set(terminal, title);
     }
+    runNames.set(terminal, recipe);
     notes.set(terminal, followedNote ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
   }
   let reported: ReportedRun | undefined;

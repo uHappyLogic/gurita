@@ -3208,7 +3208,7 @@ function nonce(): string {
  * draws one. A task's time, a completed task's and the live timer of the task in flight alike,
  * stands in its heading beside its title, muted, in the body's weight, with figures of one width. A
  * task's Show thinking button stands on a line of its own beneath its heading. A Show
- * thinking window sets the task's title as a heading with the session's harness, id, and transcript
+ * thinking window sets the task's title, or a step's recipe, place, and skill, as a heading with the session's harness, id, and transcript
  * path beneath it, an Antigravity session's line saying its interactive resume does not appear muted and in italics beneath
  * that, and the session's entries one beneath the other, each with a line down its left
  * edge, its label above it, the thinking muted and in italics, a message's line in the link colour,
