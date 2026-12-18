@@ -98,5 +98,7 @@ No other mission is live, so nothing in flight overlaps this scope. Everything a
 
 - **Only a Claude Code step has thinking to show.** **Show thinking** covers a chain's running step only when it runs on Claude Code, from its transcript under `~/.claude/projects/`. A Codex or Antigravity step is treated as a step with no transcript to open; covering those two harnesses is left to a later mission, not ruled out for good.
 
+- **The idea window's banner carries the button too.** **Show thinking** stands beside **Show terminal** on the idea window's running banner exactly as on the mission page's, for every run of the idea: **Review idea**, **Give input** and **Discuss** on an open question, **Give input** on a decision, **Ask in idea context**, and **Promote to mission**. An idea's run reports its running step's session the way a mission chain's does, both going through `runner.py chain`, and the extension keeps that session under the idea's path. `drawStatus` in `gurita-vscode/src/webview/idea.ts` gains the button and `gurita-vscode/src/ideaWindow.ts` the message that opens a thinking window on it.
+
 ## Out of Scope
 
