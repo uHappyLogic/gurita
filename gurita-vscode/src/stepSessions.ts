@@ -8,8 +8,9 @@
 // running. The step running has a session known only while the last entry names that same line, so an
 // earlier step's session gives way once the chain has moved on to a step reporting none, a shell step or
 // an interactive, Codex, or Antigravity line. The extension holds that session in memory only, while
-// the run goes (`runningStepSession` in `runs.ts`), and never stores it. This module imports nothing
-// from `vscode`.
+// the run goes (`runningStepSession` in `runs.ts`), and never stores it. Beside it is held the line the
+// file says is running (`readRunningLine`), which tells, out of the run's own lines (`stepLines`), what a
+// step with no session is (`runningStepLine` in `runs.ts`). This module imports nothing from `vscode`.
 
 import { isCliHarnessKey } from './harnessCheck';
 import { ChainProgress, chainStep } from './lastRun';
@@ -26,9 +27,29 @@ export function runsSteps(args: readonly string[]): boolean {
   return STEP_COMMANDS.includes(args[1]);
 }
 
+/** The lines the chain or the Auto-assign run the runner's argument list `args` starts runs, in order: a chain's after its `--`, an Auto-assign run's the one its `--line` hands. */
+export function stepLines(args: readonly string[]): readonly string[] {
+  if (args[1] === 'assign') {
+    const at = args.indexOf('--line');
+    return at < 0 ? [] : args.slice(at + 1, at + 2);
+  }
+  const at = args.indexOf('--');
+  return at < 0 ? [] : args.slice(at + 1);
+}
+
 /** The runner's argument list `args` (its file, its command, then the command's arguments) with `--session-file` naming `file` written directly after the command, the rest unchanged. */
 export function withStepSessionFile(args: readonly string[], file: string): string[] {
   return [...args.slice(0, 2), SESSION_FILE_OPTION, file, ...args.slice(2)];
+}
+
+/** The number of the line running, as the text of a chain's or an Auto-assign run's session file says, or undefined for a text that names none. */
+export function readRunningLine(text: string): number | undefined {
+  try {
+    const line: unknown = (JSON.parse(text) as { line?: unknown } | null)?.line;
+    return typeof line === 'number' && Number.isInteger(line) && line >= 1 ? line : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

@@ -198,7 +198,11 @@
 // each second, out of the run's note the extension posts with the running missions, during a task
 // run the title of the task in flight, as the extension posts it for the row's live timer, and a
 // `Show terminal` control, enabled while the run goes, whose click posts the mission and the
-// extension brings the run's terminal forward and gives it the focus. Once no run goes and the
+// extension brings the run's terminal forward and gives it the focus, and beside it a
+// `Show thinking` button, enabled once the extension posts that the transcript of the running step,
+// or of the task run's running task, stands, whose click posts the mission and the extension opens the
+// session running then in its Show thinking window, and until then disabled, its hover text the cause
+// the extension posts. Both leave with the run. Once no run goes and the
 // extension posts what the mission's last run did, until its next run starts, the headline says it:
 // `Finished` or `Stopped`, for a chain that stopped the recipe line it stopped on of all its lines
 // and that line's skill, and how many questions it answered, such as
@@ -460,10 +464,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; discord?: DiscordState }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; runThinking?: RunThinking; discord?: DiscordState }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
-    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[] }
+    | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; runThinking?: RunThinking }
     | { type: 'discord'; state?: DiscordState };
 
   /** The state of the project's Discord bridge as the extension posts it, which the title row's mark draws. */
@@ -492,6 +496,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     skill?: string;
     answered?: { title: string; answer: string }[];
   }
+
+  /** What the status area's Show thinking button does while the mission's run goes: opens the running session, or stands disabled for `cause`. */
+  type RunThinking = { state: 'ready' } | { state: 'none'; cause: string };
 
   /** Where a mission's question view stands: the Short Title shown and its place in the list. */
   interface Position {
@@ -620,9 +627,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The words before a completed task's commit hash on its commit link, and the link's hover text. */
   const COMMIT_LINK_PREFIX = 'Open commit ';
   const COMMIT_LINK_HOVER = "Open this task's commit, its verified bar and its whole patch, in an editor tab";
-  /** The label of a task's Show thinking button, and its hover text. */
+  /** The label of a Show thinking button, a task's and the status area's, and the hover text of a task's. */
   const SHOW_THINKING = 'Show thinking';
   const SHOW_THINKING_HOVER = "Open this task's session in a window of its own: the model's thinking, its messages, and its tool calls, following the session live while it runs";
+  /** The hover text of the status area's Show thinking button while it opens a session, and while it is drawn disabled with no cause posted. */
+  const SHOW_RUN_THINKING_HOVER = "Open the session now running in a window of its own: the model's thinking, its messages, and its tool calls, following the session live";
+  const NO_RUN_THINKING_HOVER = 'No session of this run has been reported.';
   /** The heading of the page's group of own recipes, drawn below the shipped recipes, which have none, and the project's. */
   const OWN_GROUP_HEADING = 'Your actions';
   /** The heading of the page's group of project recipes, drawn directly below the shipped recipes and above the own group. */
@@ -688,6 +698,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let runs = new Map<string, RunNote>();
   /** What the last run of each mission did, by the mission's path, which its status area reports once no run goes. */
   let lastRuns = new Map<string, LastRun>();
+  /** What the status area's Show thinking button does, as last posted; undefined while no run of the window's mission goes. */
+  let runThinking: RunThinking | undefined;
   /** The state of the project's Discord bridge the extension last posted, none while it posts none. */
   let discord: DiscordState | undefined;
   /** The title row of the page as last drawn and the connection mark standing in it, so a posted state is drawn there in place. */
@@ -1149,7 +1161,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * timer, the title of the task in flight while the mission's task run has one among its remaining
    * tasks, the one whose row draws the live timer (`taskInFlight`), and the
    * `Show terminal` control, whose click posts the mission so the extension brings the run's
-   * terminal forward. Once no run goes and `last` tells what the mission's last run did, the
+   * terminal forward, and beside it the `Show thinking` button (`runThinkingButton`). Once no run goes and `last` tells what the mission's last run did, the
    * headline says it under the `ended` class (`drawEnded`). The headline is drawn on every page
    * whether or not a run is going, so its space is always reserved, kept out of sight and out of the
    * accessibility tree under the `idle` class while no run goes and no last run is posted, a run
@@ -1179,7 +1191,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const show = button(SHOW_TERMINAL, 'control show-terminal', () => vscode.postMessage({ type: 'showTerminal', mission: mission.path }));
       show.title = "Bring this run's terminal forward";
       show.dataset.focus = 'show-terminal';
-      headline.append(show);
+      headline.append(show, runThinkingButton(mission));
     } else if (ended) {
       drawEnded(headline, last);
     } else {
@@ -1187,6 +1199,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     area.append(headline);
     return area;
+  }
+
+  /**
+   * The status area's Show thinking button for the run going for `mission`, as the extension posted
+   * it last (`runThinking`): enabled while the running step or task has a session to open, its click
+   * posting the mission, and otherwise disabled with the cause in its hover text.
+   */
+  function runThinkingButton(mission: Mission): HTMLElement {
+    const node = button(SHOW_THINKING, 'control show-thinking', () => vscode.postMessage({ type: 'showThinking', mission: mission.path }));
+    node.disabled = runThinking?.state !== 'ready';
+    node.title = runThinking?.state === 'ready' ? SHOW_RUN_THINKING_HOVER : runThinking?.cause ?? NO_RUN_THINKING_HOVER;
+    node.dataset.focus = 'show-thinking';
+    return node;
   }
 
   /** `count` questions, in words, as the headline counts what a run answered. */
@@ -2255,6 +2280,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       pausing = new Set(message.pausing ?? []);
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
+      runThinking = message.runThinking;
       discord = message.discord;
       drawn = 'page';
       draw();
@@ -2276,6 +2302,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       pausing = new Set(message.pausing ?? []);
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
+      runThinking = message.runThinking;
       draw();
     } else if (message.type === 'discord') {
       discord = message.state;

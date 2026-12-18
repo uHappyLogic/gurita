@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { FakeServer, SERVER_ID } from './fakeServer';
 import { takeStepSessionFile } from './stepSessionFile';
 import { COLOURS_KEY, storedColours } from '../colours';
@@ -40,6 +41,8 @@ interface StubTerminal {
   cwd?: string;
   /** The end file the runner was handed, taken out of `args`, for a run of a mission. */
   endFile?: string;
+  /** The session file a chain or an Auto-assign run was handed, taken out of `args`, for a run of a mission. */
+  stepSessionFile?: string;
   /** How many times the terminal was disposed of. */
   disposed?: number;
 }
@@ -350,9 +353,11 @@ const stub = {
     },
     createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string>; cwd?: string }): StubTerminal & { show(preserveFocus?: boolean): void } {
       const handed = takeEndFile(options.shellArgs ?? []);
+      const { args, stepSessionFile } = takeStepSessionFile(handed.args, handed.endFile !== undefined);
       const terminal = {
         name: options.name,
-        args: takeStepSessionFile(handed.args, handed.endFile !== undefined).args,
+        args,
+        stepSessionFile,
         endFile: handed.endFile,
         env: options.env === undefined ? undefined : { ...options.env },
         cwd: options.cwd,
@@ -4374,6 +4379,161 @@ test("a mission's page is posted a Show thinking button for each remaining and c
     }
     assert.strictEqual(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
   } finally {
+    process.env.HOME = home;
+  }
+});
+
+const BANNER_MISSION = 'pkg/mission_thinking_banner/';
+
+/** A chain of every kind of line the status area's Show thinking button tells apart. */
+const BANNER_OWN_TEXT = `### Banner chain
+\`\`\`
+claude -p "/gurita:derive-tasks --mission <path>" --model "opus";
+echo checked
+claude "/gurita:discuss-in-mission-context --mission <path>" --model "opus"; # interactive
+codex exec '$gurita:review-mission-requirements --mission <path>' -m "gpt-5.5";
+agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon";
+claude -p "/gurita:finish-mission --mission <path>" --model "opus";
+\`\`\`
+`;
+
+test("the status area's Show thinking button is posted disabled with its cause while the running step has no transcript here, and once it has one a click opens the step's window, a later click the next step's or a retry's, the task run's its running task's, and none is posted once the run ended", async () => {
+  const home = process.env.HOME;
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  process.env.HOME = fakeHome;
+  const firstPanel = panels.length;
+  try {
+    const root = project(BANNER_MISSION);
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(__dirname, '..', '..', 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: root } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    fs.writeFileSync(path.join(files, 'recipes.md'), BANNER_OWN_TEXT);
+    workspaceState.clear();
+    if (closeListeners.length === 0) {
+      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
+    }
+    const store = path.join(fakeHome, '.gurita', 'variants.json');
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, JSON.stringify({}));
+    writeTasks(root, BANNER_MISSION, { 'First Task': 'One.', 'Second Task': 'Two.' });
+    const transcripts = path.join(fakeHome, '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+    fs.mkdirSync(transcripts, { recursive: true });
+    const write = (id: string): void => fs.copyFileSync(SAMPLE_TRANSCRIPT, path.join(transcripts, `${id}.jsonl`));
+    const posts = (): Record<string, unknown>[] => windowOf.get(BANNER_MISSION)?.posts ?? [];
+    /** The state the button was last posted in, with a page or with the running missions. */
+    const button = (): unknown => posts().filter((message) => message.type === 'page' || message.type === 'running').pop()?.runThinking;
+    const none = (cause: string): unknown => ({ state: 'none', cause });
+    const ready = { state: 'ready' };
+    /** Waits until the button was last posted as `expected`. */
+    const follows = async (expected: unknown, what: string): Promise<void> => {
+      for (let attempt = 0; attempt < 400 && !isDeepStrictEqual(button(), expected); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.deepStrictEqual(button(), expected, what);
+    };
+    const click = (mission: unknown = BANNER_MISSION): void => sendFrom(BANNER_MISSION, { type: 'showThinking', mission });
+    const thinkingTabs = (): string[] => panels.slice(firstPanel).filter((each) => each.viewType === 'gurita.thinking').map((each) => each.title);
+    const closeRun = (terminal: StubTerminal): void => {
+      for (const listener of [...closeListeners]) {
+        listener(terminal);
+      }
+    };
+    await pageAfter({ type: 'refresh' }, BANNER_MISSION);
+    assert.strictEqual(button(), undefined, 'no button is posted while no run goes');
+    click();
+    assert.deepStrictEqual(thinkingTabs(), []);
+
+    // A chain, its session file written as the runner writes it as each line starts.
+    const count = created.length;
+    send({ type: 'runRecipe', mission: BANNER_MISSION, recipe: 'Banner chain', variant: 'default' });
+    assert.strictEqual(created.length, count + 1, 'the click starts the chain');
+    const chain = created[count];
+    pane.postRunning();
+    assert.deepStrictEqual(button(), none('No session of the running step has been reported.'), 'posted with the running missions as the run starts');
+    const entries: Record<string, unknown>[] = [];
+    const step = (line: number, skill?: string, id?: string): void => {
+      if (id !== undefined) {
+        const at = entries.findIndex((each) => each.line === line);
+        entries.splice(at < 0 ? entries.length : at, 1, { line, total: 6, skill, harness: 'claude', session_id: id, started: 1795791005 });
+      }
+      fs.writeFileSync(`${chain.stepSessionFile}.writing`, JSON.stringify({ line, sessions: entries }));
+      fs.renameSync(`${chain.stepSessionFile}.writing`, chain.stepSessionFile as string);
+    };
+    step(1, 'derive-tasks', 'step-1');
+    await follows(none("The transcript of the running step's session has not been written on this machine yet."), 'reported, its transcript not written');
+    click();
+    assert.deepStrictEqual(thinkingTabs(), [], 'a click reaching the extension opens nothing then');
+    write('step-1');
+    await follows(ready, 'enabled once the transcript stands');
+    click('pkg/mission_other/');
+    assert.deepStrictEqual(thinkingTabs(), [], 'a click naming another mission opens nothing');
+    click();
+    assert.deepStrictEqual(thinkingTabs(), ['Thinking: derive-tasks']);
+    click();
+    assert.deepStrictEqual(thinkingTabs(), ['Thinking: derive-tasks'], 'a second click reveals it');
+
+    // The step is run once more: a window of its own.
+    write('step-1-retry');
+    step(1, 'derive-tasks', 'step-1-retry');
+    await untilStored(() => runs.runningStepSession(BANNER_MISSION)?.sessionId === 'step-1-retry', "the retry's session is reported");
+    click();
+    assert.deepStrictEqual(thinkingTabs(), ['Thinking: derive-tasks', 'Thinking: derive-tasks'], 'the click opens the session running as it arrives');
+
+    step(2);
+    await follows(none('The running step is a shell step, which has no thinking to show.'), 'a shell step');
+    step(3);
+    await follows(none("The running step's session is open in the run's terminal."), 'an interactive line');
+    step(4);
+    await follows(none("The running step runs on Codex; only a Claude Code step's thinking can be shown here."), 'a Codex step');
+    step(5);
+    await follows(none("The running step runs on Antigravity; only a Claude Code step's thinking can be shown here."), 'an Antigravity step');
+    write('step-6');
+    step(6, 'finish-mission', 'step-6');
+    await follows(ready, 'the next Claude Code step');
+    click();
+    assert.deepStrictEqual(thinkingTabs(), ['Thinking: derive-tasks', 'Thinking: derive-tasks', 'Thinking: finish-mission']);
+    closeRun(chain);
+    pane.postRunning();
+    assert.strictEqual(button(), undefined, 'no button is posted once the run ended');
+    click();
+    assert.strictEqual(thinkingTabs().length, 3, 'and a click then opens nothing');
+
+    // The task run: the running task's session, as its row's own button opens it.
+    send({ type: 'runRecipe', mission: BANNER_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
+    assert.strictEqual(created.length, count + 2, 'the click starts the task run');
+    const run = created[count + 1];
+    withoutPauseFile(run.args);
+    const sessions = run.args[run.args.length - 3];
+    const report = (...reported: [string, string, string][]): void =>
+      fs.writeFileSync(sessions, JSON.stringify({ sessions: reported.map(([title, harness, id], index) => ({ title, harness, session_id: id, started: 1795791005 + index })) }));
+    pane.postRunning();
+    assert.deepStrictEqual(button(), none('No session of the running task has been reported.'));
+    report(['First Task', 'claude', 'task-1']);
+    await follows(none("The transcript of the running task's session has not been written on this machine yet."), 'the task is reported, its transcript not written');
+    write('task-1');
+    await follows(ready, 'the running task has one');
+    click();
+    assert.strictEqual(thinkingTabs().pop(), 'Thinking: First Task');
+    sendFrom(BANNER_MISSION, { type: 'seeThinking', mission: BANNER_MISSION, title: 'First Task' });
+    assert.strictEqual(thinkingTabs().length, 4, "the task row's own button reveals the same window");
+    // A task reopened interactively keeps the session id the run reported, so its button stays.
+    report(['First Task', 'claude', 'task-1']);
+    await new Promise((resolve) => setTimeout(resolve, pane.THINKING_POLL_MS * 1.5));
+    assert.deepStrictEqual(button(), ready);
+    write('task-2');
+    report(['First Task', 'claude', 'task-1'], ['Second Task', 'claude', 'task-2']);
+    await untilStored(() => runs.missionTaskInFlight(BANNER_MISSION)?.title === 'Second Task', 'the run moves on to the second task');
+    click();
+    assert.strictEqual(thinkingTabs().pop(), 'Thinking: Second Task');
+    closeRun(run);
+    pane.postRunning();
+    assert.strictEqual(button(), undefined);
+  } finally {
+    for (const each of panels.slice(firstPanel).filter((panel) => panel.viewType === 'gurita.thinking')) {
+      each.dispose?.();
+    }
     process.env.HOME = home;
   }
 });

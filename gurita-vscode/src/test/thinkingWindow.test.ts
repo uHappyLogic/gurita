@@ -359,6 +359,7 @@ test("a Show thinking window opens on the session of a chain's running step, an 
     // A run on an idea, under the idea.
     const idea = { idea: 'ideas/alpha/' };
     runs.startChain(context, '/project', idea, 'review-mission-idea', ['echo review'], {});
+    assert.deepStrictEqual(thinkingWindow.runningStepThinking('/project', idea), { state: 'none', cause: thinkingWindow.SHELL_STEP_CAUSE }, "a one-line run's line is known from its start");
     fs.copyFileSync(SAMPLE, transcript('idea-1'));
     writeStep(last(), 1, entry(1, 1, 'review-mission-idea', 'idea-1'));
     await until(() => thinkingWindow.runningStepSource('/project', idea) !== undefined, "the idea's step is reported");
@@ -373,7 +374,17 @@ test("a Show thinking window opens on the session of a chain's running step, an 
     });
     assert.strictEqual(thinkingWindow.runningStepSource('/project', idea.idea), undefined, 'and no mission');
     assert.strictEqual(open(review as import('../thinkingWindow').ThinkingSource).title, 'Thinking: review-mission-idea');
+    assert.deepStrictEqual(thinkingWindow.runningStepThinking('/project', idea), { state: 'ready', source: review });
     close(last());
+    for (const [line, cause] of [
+      ['claude -p "Assign the tasks" --model "opus"', thinkingWindow.sessionNotReported('step')],
+      ['codex exec "Assign the tasks"', thinkingWindow.otherHarnessCause('Codex')],
+      ['agy -p "Assign the tasks"', thinkingWindow.otherHarnessCause('Antigravity')],
+    ]) {
+      runs.startAssignRun(context, '/project', mission, 'Auto-assign', ['assign', '--line', line], () => false, () => undefined);
+      assert.deepStrictEqual(thinkingWindow.runningStepThinking('/project', mission), { state: 'none', cause }, line);
+      close(last());
+    }
     assert.deepStrictEqual(
       thinkingWindow.openThinkingWindows().map((file) => path.basename(file, '.jsonl')),
       ['task-1', 'step-1', 'step-1-retry', 'assign-1', 'idea-1'],

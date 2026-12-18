@@ -35,7 +35,11 @@
 // transcript written; the task in flight of the mission's task run, while one goes, the task its
 // session file reported last when it is among the remaining tasks, with the moment the run reached
 // it (`missionTaskInFlight` in `runs.ts`), from which its row's live timer ticks, looked at afresh
-// with the Show thinking buttons and posted no longer once the run ends; each remaining task's assignment,
+// with the Show thinking buttons and posted no longer once the run ends; what the Show thinking button
+// of its status area does while its run goes, posted with the running missions too, opening the
+// running step's session (`runningStepThinking` in `thinkingWindow.ts`) or, during a task run, the
+// running task's as that task's row does, or standing disabled for the cause posted, looked at afresh
+// with the others, a click opening the session running as it arrives; each remaining task's assignment,
 // which its Tasks pane's Remaining tasks list shows beside the task before anything runs, read by
 // `taskAssignments` (`taskAssignments.ts`) at every answer: the harness, the model, and the effort
 // that apply now, with the source that gave them, its saved pick, else its kept auto-assign result,
@@ -387,7 +391,17 @@ import {
 import { PickKind, PickOffer, carriesPick, isPickKind, pickOffer, pickedAssignment, replacedBy, standingValues } from './taskPicks';
 import { TaskInFlight, TaskSessions, storedTaskSessions, taskSession } from './taskSessions';
 import { sessionTranscriptFile } from './sessionTranscript';
-import { ThinkingSource, openThinkingWindow } from './thinkingWindow';
+import {
+  PostedRunThinking,
+  RunThinking,
+  ThinkingSource,
+  openThinkingWindow,
+  postedRunThinking,
+  runningStepThinking,
+  sameRunThinking,
+  sessionNotReported,
+  transcriptNotWritten,
+} from './thinkingWindow';
 import { keepColours, missionColour, standingOf, storedColours } from './colours';
 import { MISSION_IDLE_ICON, tintTab } from './tints';
 
@@ -429,7 +443,8 @@ type PageMessage =
   | { type: 'autoAssign'; mission: string }
   | { type: 'pauseExecution'; mission: string; pause: boolean }
   | { type: 'seeThinking'; mission: string; title: string }
-  | { type: 'showTerminal'; mission: string };
+  | { type: 'showTerminal'; mission: string }
+  | { type: 'showThinking'; mission: string };
 
 /**
  * The merged recipe list as read from the three recipe files, with the commands of the harnesses the
@@ -592,6 +607,8 @@ type WindowMessage =
       runs: PostedRun[];
       /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
       lastRuns: PostedLastRun[];
+      /** What the status area's Show thinking button does while the mission's run goes; left out while none does. */
+      runThinking?: PostedRunThinking;
       /** The state of the project's Discord bridge, which the title row's connection mark draws; left out while no bridge stands or it has told nothing yet. */
       discord?: GatewayState;
     }
@@ -617,6 +634,8 @@ type WindowMessage =
       runs: PostedRun[];
       /** What the last run of every mission whose next run has not started did, which its status area reports once no run goes. */
       lastRuns: PostedLastRun[];
+      /** What the status area's Show thinking button does while the run of the window's mission goes; left out while none does. */
+      runThinking?: PostedRunThinking;
     }
   | {
       /** A change of the project's Discord bridge's state, which the page draws in its title row's mark in place; left out once no bridge stands. */
@@ -632,8 +651,9 @@ type WindowMessage =
  * tasks' commits its Tasks pane listed, the titles of the remaining tasks whose rows drew a pick
  * control, those of the tasks among them carrying a pick, whose rows drew its remove control,
  * whether its Auto-assign button was drawn enabled, the guideline standing, the session each
- * task whose row drew a Show thinking button opens, by the task's title, and the task in flight it
- * posted, none when it posted none.
+ * task whose row drew a Show thinking button opens, by the task's title, the task in flight it
+ * posted, none when it posted none, and what its status area's Show thinking button was last posted
+ * to do, by this answer or with the running missions since, none while no run goes.
  */
 interface Posted {
   root: string;
@@ -648,6 +668,7 @@ interface Posted {
   autoAssign: boolean;
   thinking: Map<string, ThinkingSource>;
   inFlight?: TaskInFlight;
+  runThinking?: RunThinking;
 }
 
 /** One open mission window: its mission's path, its panel, and what the latest answer posted to it, none while it shows no page. */
@@ -940,7 +961,8 @@ function endSession(): void {
  * Posts the paths of the missions with a running runner to every open mission window, so the page
  * of a mission among them is drawn as running, with those of the missions whose run is a task run
  * and those whose task run has a pause pending, so its Pause execution button follows, and the note
- * of each running run, which the page's status area names (`runNotes`). A hidden
+ * of each running run, which the page's status area names (`runNotes`), and, to the window of a
+ * mission among them, what its Show thinking button does (`missionRunThinking`). A hidden
  * window holds no page, and the next redraw, answering the ready message its page posts when shown
  * again, carries them instead.
  */
@@ -951,7 +973,11 @@ export function postRunning(): void {
   const runs = runNotes();
   const lastRuns = lastRunReports();
   for (const each of windows.values()) {
-    void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs, lastRuns });
+    const runThinking = thinkingContext === undefined || current === undefined ? undefined : missionRunThinking(thinkingContext, current, each.mission);
+    if (each.posted !== undefined) {
+      each.posted.runThinking = runThinking;
+    }
+    void post(each.panel, { type: 'running', missions, taskRuns, pausing, runs, lastRuns, ...(runThinking === undefined ? {} : { runThinking: postedRunThinking(runThinking) }) });
   }
   watchThinking();
   for (const listener of [...runningListeners]) {
@@ -1190,6 +1216,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         openPostedThinking(context, win, message.mission, message.title);
       } else if (message?.type === 'showTerminal') {
         showPostedTerminal(win, message.mission);
+      } else if (message?.type === 'showThinking') {
+        openRunThinking(context, win, message.mission);
       }
     },
     undefined,
@@ -1965,6 +1993,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   const completed = shown.completed.get(mission.path) as CompletedRead;
   const thinking = thinkingSources(storedTaskSessions(context.workspaceState), shown.root, mission.path, documents.tasks, completed);
   const inFlight = remainingInFlight(missionTaskInFlight(mission.path), documents.tasks);
+  const runThinking = missionRunThinking(context, shown, mission.path);
   const page: PageMission = {
     ...mission,
     ...documents,
@@ -1999,6 +2028,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     autoAssign: page.autoAssign.guideline,
     thinking,
     ...(inFlight === undefined ? {} : { inFlight }),
+    ...(runThinking === undefined ? {} : { runThinking }),
   };
   thinkingContext = context;
   watchThinking();
@@ -2011,6 +2041,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     pausing: pausingMissions(),
     runs: runNotes(),
     lastRuns: lastRunReports(),
+    ...(runThinking === undefined ? {} : { runThinking: postedRunThinking(runThinking) }),
     ...(discord === undefined ? {} : { discord }),
   };
 }
@@ -2110,6 +2141,51 @@ function openPostedThinking(context: vscode.ExtensionContext, win: MissionWindow
   }
 }
 
+/**
+ * What the Show thinking button of the status area of the page of the mission at `mission` does now,
+ * out of the read `shown`: undefined while no run of the mission goes; while its task run goes, opens
+ * the session of the running task, the one whose row draws the live timer (`remainingInFlight`), as
+ * that row's own button does (`thinkingSources`), a task reopened for the person included, since its
+ * session stays the one reported; and while a chain or an Auto-assign run goes, what
+ * `runningStepThinking` gives.
+ */
+function missionRunThinking(context: vscode.ExtensionContext, shown: Current, mission: string): RunThinking | undefined {
+  if (!runningMissions().includes(mission)) {
+    return undefined;
+  }
+  if (!taskRunMissions().includes(mission)) {
+    return runningStepThinking(shown.root, mission);
+  }
+  const tasks = shown.documents.get(mission)?.tasks;
+  const flying = tasks === undefined ? undefined : remainingInFlight(missionTaskInFlight(mission), tasks);
+  if (tasks?.state !== 'read' || flying === undefined) {
+    return { state: 'none', cause: sessionNotReported('task') };
+  }
+  const running: TaskPart = { state: 'read', remaining: tasks.remaining.filter((task) => task.title === flying.title) };
+  const source = thinkingSources(storedTaskSessions(context.workspaceState), shown.root, mission, running, undefined).get(flying.title);
+  return source === undefined ? { state: 'none', cause: transcriptNotWritten('task') } : { state: 'ready', source };
+}
+
+/**
+ * A click on the Show thinking button of the status area of the mission window `win`'s page, for the
+ * mission at `mission`: opens the Show thinking window of the session running now, not the one the
+ * button was drawn for, or reveals it, so a click after the run moved on to its next step or a retry
+ * opens the new one. With none to open now the page is posted afresh, its button following; a mission
+ * the window does not show changes nothing.
+ */
+function openRunThinking(context: vscode.ExtensionContext, win: MissionWindow, mission: unknown): void {
+  const posted = postedFor(win, mission);
+  if (posted === undefined || current === undefined) {
+    return;
+  }
+  const now = missionRunThinking(context, current, posted.mission);
+  if (now?.state === 'ready') {
+    openThinkingWindow(context, now.source);
+  } else {
+    void postWindow(context, win);
+  }
+}
+
 /** How often, in milliseconds, the Show thinking buttons of a running mission's shown window are looked at afresh. */
 export const THINKING_POLL_MS = 1000;
 
@@ -2124,8 +2200,10 @@ let thinkingTimer: ReturnType<typeof setInterval> | undefined;
  * buttons and the task in flight: every `THINKING_POLL_MS`, each shown window of a mission with a
  * running runner whose latest answer drew its buttons for other tasks or other sessions than
  * `thinkingSources` gives now, a session reported or a transcript written since, or posted another
- * task in flight than its task run now reports, is posted its answer again, so the task in flight
- * gets its button and its live timer while it runs. The look stops once no mission has a running
+ * task in flight than its task run now reports, or whose status area's button now opens another
+ * session, opens none, or stands disabled for another cause (`missionRunThinking`), is posted its
+ * answer again, so the task in flight gets its button and its live timer, and the status area's
+ * button follows the step running, while it runs. The look stops once no mission has a running
  * runner; the run's terminal closing posts every page afresh, with no task in flight.
  */
 function watchThinking(): void {
@@ -2154,7 +2232,7 @@ function watchThinking(): void {
       const before = win.posted.thinking;
       const same = now.size === before.size && [...now].every(([title, source]) => before.get(title)?.file === source.file);
       const flying = remainingInFlight(missionTaskInFlight(win.mission), documents.tasks);
-      if (!same || !sameInFlight(flying, win.posted.inFlight)) {
+      if (!same || !sameInFlight(flying, win.posted.inFlight) || !sameRunThinking(missionRunThinking(context, shown, win.mission), win.posted.runThinking)) {
         void postWindow(context, win);
       }
     }

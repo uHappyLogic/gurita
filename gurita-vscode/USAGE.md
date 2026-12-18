@@ -653,7 +653,7 @@ status area names the run, as described below. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
 task run below). The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
-**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every **Show thinking** button (see Showing a task's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
+**Hide goal**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
 mission, it starts nothing: a notification says a chain is already running and the run's terminal
@@ -723,7 +723,9 @@ session file as that timer is. **Derive and complete tasks** stays named, with i
 clock, through its chain, its Auto-assign step, and its task run, the clock counting from the
 chain's start. At the headline's right end stands **Show terminal**, enabled while the run goes:
 a click brings the run's terminal forward and gives it the focus, so you can read it or type into
-it. The extension keeps the action's name, the variant, and the start time in memory beside the
+it. Beside it stands **Show thinking**, which opens the session of the step running in a window of
+its own, and is disabled while that step has none to open (see Showing the running step's thinking
+below). Both leave the headline the moment the run ends. The extension keeps the action's name, the variant, and the start time in memory beside the
 run's terminal, so a window closed and opened again during the run shows them too; nothing is
 written to disk.
 
@@ -1397,6 +1399,47 @@ and did in it, while it runs or after it ended.
 - **Nothing started, nothing written.** The button and the window start no run, so the button
   stays enabled while a run is going, and the window offers no control. The window reads the
   transcript only, writes nothing anywhere, and is not reopened after a window reload or a restart.
+
+### Showing the running step's thinking
+
+While a run of a mission goes, the status area on its page carries a **Show thinking** button beside
+**Show terminal**, so you can read what the model thinks and does in the step running now, such as
+deriving the tasks or recommending answers, without looking for its session yourself. It stands
+there for the length of every run, a chain, an **Auto-assign** run, and the task run alike, and
+leaves with **Show terminal** the moment the run ends, so the headline of an ended run carries no
+button.
+
+- **When it is enabled.** For a chain and an **Auto-assign** run, once the step running is a Claude
+  Code step whose session the runner has reported (see Each step's session below) and whose
+  transcript stands under `~/.claude/projects/`, which happens shortly after the step starts. During
+  the task run, once the running task has a transcript here, on Claude Code, Codex, or Antigravity,
+  exactly as the button on that task's own row does; a task reopened for you to go on with by hand
+  keeps its session, so the button opens it too. The page looks again every second while the run goes.
+- **When it is disabled.** At every other moment, its hover text naming the cause:
+
+  | The step running | The hover text |
+  | --- | --- |
+  | has no session reported, as when the run has just started or the line names a session of its own | `No session of the running step has been reported.` |
+  | has a session whose transcript is not written yet | `The transcript of the running step's session has not been written on this machine yet.` |
+  | is a shell step | `The running step is a shell step, which has no thinking to show.` |
+  | is a headless line on Codex or Antigravity | `The running step runs on Codex; only a Claude Code step's thinking can be shown here.`, or the same with `Antigravity` |
+  | is an interactive line of a chain, on any harness | `The running step's session is open in the run's terminal.` |
+
+  During the task run the first two speak of the running task in place of the step.
+- **What a click opens.** The session of the step running at the moment of the click. During the task
+  run that is the running task's window, the one its row's button opens (see Showing a task's
+  thinking above). For any other step it is a window of the same kind, its tab titled `Thinking:`
+  and the skill the step's line invokes, such as `Thinking: derive-tasks`, or, for a line invoking no
+  skill, the name of the run, such as `Thinking: Auto-assign`. The heading on its page names the
+  recipe, the step's place in the chain, and the skill, such as
+  `Derive tasks · line 2 of 2 · derive-tasks`, the skill left out where the line invokes none, and
+  beneath it stand the harness, the session id, and the transcript's path, then the session, drawn
+  and followed live as a task's is.
+- **When the run moves on.** A window stays on the session it was opened on, under the same title, and
+  says nothing of the run having moved on, its transcript growing no further. Click **Show
+  thinking** again once the run is on its next step, or runs a stopped step once more, and the new
+  session opens in a window of its own beside the first; where a window is already open on the session,
+  the click brings it forward. A window also stays open after its run has ended, until you close it.
 
 ## The Settings window
 
@@ -3785,7 +3828,8 @@ The extension hands the option to every chain and every Auto-assign run of a mis
 project connected to Discord or not, FILE being `sessions.json` in a fresh directory opening
 `gurita-sessions-` under the system's temporary directory, outside the project, as a task run's is. It
 reads the file five times a second while the run goes and holds the session of the step running, with
-its line, total, and skill, in memory only, under the mission's or the idea's path; it lets it go at a
+its line, total, and skill, in memory only, under the mission's or the idea's path, which is the
+session the status area's **Show thinking** opens (see Showing the running step's thinking above); it lets it go at a
 step reporting none and when the run ends, and takes the directory away then, or at the terminal's
 close should that come first. Nothing of it is stored. A run that belongs to neither is handed none,
 and neither is a run whose directory cannot be made, which runs all the same.

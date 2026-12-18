@@ -1,7 +1,9 @@
 // The Show thinking windows: one webview panel in the editor area per session, opened by a click
 // on a task's Show thinking button in a mission window's Tasks pane (`pane.ts`), or on the session of
 // the step a chain, an Auto-assign run, or a run on an idea is running (`runningStepSource`), which
-// reveals the session's window when one is already open, never two for one transcript. Each window's
+// reveals the session's window when one is already open, never two for one transcript. What a running
+// banner's Show thinking button does for that step, opening its session or standing disabled with the
+// cause in its hover text, is told here too (`runningStepThinking`). Each window's
 // editor tab is titled, after `Thinking: `, with the task's title or, for a step, with the skill its
 // line invokes, or the run's own name where it invokes none, and carries one fixed built-in codicon
 // through a `ThemeIcon`. The title and the session are fixed at opening: once the run has moved on to
@@ -21,9 +23,11 @@
 
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
-import type { CliHarnessKey } from './harnessCheck';
+import { CLI_HARNESSES, CliHarnessKey } from './harnessCheck';
+import { readLine } from './lineValues';
 import { pageShell, webviewOptions } from './pane';
-import { IdeaSubject, RunSubject, runningRunName, runningStepSession } from './runs';
+import { isHeadless, isInteractive } from './recipes';
+import { IdeaSubject, RunSubject, runningRunName, runningStepLine, runningStepSession } from './runs';
 import { JsonLinesReader, SessionRead, claudeTranscriptFile, sessionEntries, sessionJoin } from './sessionTranscript';
 
 /** The view type of every Show thinking window. */
@@ -110,6 +114,76 @@ export function runningStepSource(root: string, subject: RunSubject): ThinkingSo
     sessionId,
     file,
   };
+}
+
+/**
+ * What the Show thinking button of a running banner does now: opens the session `source`, or stands
+ * disabled, its hover text `cause` saying why the step or the task running has none to open.
+ */
+export type RunThinking = { state: 'ready'; source: ThinkingSource } | { state: 'none'; cause: string };
+
+/** The parts of a running banner's Show thinking button a page draws: whether a click opens a session, and else the cause. */
+export type PostedRunThinking = { state: 'ready' } | { state: 'none'; cause: string };
+
+/** The cause told while no session of the running `what`, a step or a task, is known. */
+export function sessionNotReported(what: 'step' | 'task'): string {
+  return `No session of the running ${what} has been reported.`;
+}
+
+/** The cause told while the session of the running `what`, a step or a task, is known and its transcript does not stand on this machine. */
+export function transcriptNotWritten(what: 'step' | 'task'): string {
+  return `The transcript of the running ${what}'s session has not been written on this machine yet.`;
+}
+
+/** The cause told while a chain runs a shell step. */
+export const SHELL_STEP_CAUSE = 'The running step is a shell step, which has no thinking to show.';
+
+/** The cause told while a chain runs an interactive line, on whichever harness. */
+export const INTERACTIVE_STEP_CAUSE = "The running step's session is open in the run's terminal.";
+
+/** The cause told while the running step is a headless line on the harness named `name`, one other than Claude Code. */
+export function otherHarnessCause(name: string): string {
+  return `The running step runs on ${name}; only a Claude Code step's thinking can be shown here.`;
+}
+
+/** What `thinking` posts to a page: its state, and the cause where it opens nothing. */
+export function postedRunThinking(thinking: RunThinking): PostedRunThinking {
+  return thinking.state === 'ready' ? { state: 'ready' } : thinking;
+}
+
+/** Whether two states of a running banner's Show thinking button, either none, open the same session or stand disabled for the same cause. */
+export function sameRunThinking(one: RunThinking | undefined, other: RunThinking | undefined): boolean {
+  if (one?.state === 'ready' && other?.state === 'ready') {
+    return one.source.file === other.source.file;
+  }
+  return one?.state === other?.state && (one?.state !== 'none' || other?.state !== 'none' || one.cause === other.cause);
+}
+
+/**
+ * What the Show thinking button does now for the chain or the Auto-assign run going for the mission or
+ * the idea `subject`, in the project at `root`: opens the running step's session once
+ * `runningStepSource` gives it, and otherwise the cause, told by the session, when one is known, and
+ * else by the line running.
+ */
+export function runningStepThinking(root: string, subject: RunSubject): RunThinking {
+  const source = runningStepSource(root, subject);
+  if (source !== undefined) {
+    return { state: 'ready', source };
+  }
+  const session = runningStepSession(subject);
+  const line = runningStepLine(subject);
+  if (session === undefined && line !== undefined && isInteractive(line)) {
+    return { state: 'none', cause: INTERACTIVE_STEP_CAUSE };
+  }
+  const cli = session === undefined && line !== undefined ? readLine(line)?.harness : undefined;
+  const harness = CLI_HARNESSES.find((each) => (session === undefined ? each.cli === cli : each.key === session.harness));
+  if (harness !== undefined && harness.key !== 'claude') {
+    return { state: 'none', cause: otherHarnessCause(harness.name) };
+  }
+  if (session !== undefined) {
+    return { state: 'none', cause: transcriptNotWritten('step') };
+  }
+  return { state: 'none', cause: line === undefined || harness !== undefined || isHeadless(line) ? sessionNotReported('step') : SHELL_STEP_CAUSE };
 }
 
 /** Posts the window `win` its session's entries as its transcript now stands. */

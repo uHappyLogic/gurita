@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { readStepSession, runsSteps, withStepSessionFile } from '../stepSessions';
+import { readRunningLine, readStepSession, runsSteps, stepLines, withStepSessionFile } from '../stepSessions';
 
 // What tells the extension the session of a chain's or an Auto-assign run's running step: the session
 // file's text as it reads it, and that file as the bundled runner really writes it, run here over
@@ -26,6 +26,15 @@ const read = (line: unknown, ...sessions: unknown[]): unknown => readStepSession
 test('the step session file is handed directly after the command of a chain and an Auto-assign run alone', () => {
   assert.deepStrictEqual(withStepSessionFile(['r.py', 'chain', '--', 'a'], 'F'), ['r.py', 'chain', '--session-file', 'F', '--', 'a']);
   assert.deepStrictEqual(['chain', 'assign', 'loop'].map((command) => runsSteps(['r.py', command])), [true, true, false]);
+});
+
+test("a run's lines are read from its arguments, and the line running from its session file whether or not that step has a session", () => {
+  assert.deepStrictEqual(stepLines(['r.py', 'chain', '--finished-file', 'F', '--', 'a', 'b --line c']), ['a', 'b --line c']);
+  assert.deepStrictEqual(stepLines(['r.py', 'assign', '--line', 'claude -p "x"', '--title', 'T']), ['claude -p "x"']);
+  assert.strictEqual(readRunningLine(JSON.stringify({ line: 2, sessions: [entry(1)] })), 2);
+  for (const text of ['', 'null', '{}', '{"line": 0}', '{"line": "1"}']) {
+    assert.strictEqual(readRunningLine(text), undefined, text);
+  }
 });
 
 test("the last entry is the running step's session only while it names the line running", () => {

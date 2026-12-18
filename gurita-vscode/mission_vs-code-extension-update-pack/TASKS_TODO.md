@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Show Thinking To The Mission Banner
-
-Draw a **Show thinking** button beside **Show terminal** on the mission page's running status area for the length of every run, leaving with **Show terminal** the moment the run ends so the ended headline carries no button: it stands disabled, its hover text naming the cause, while no Claude Code transcript of the running step stands on this machine (the session not reported or its transcript not written yet, a shell step, a Codex or Antigravity step, or a chain's interactive line, whose hover says the session is open in the run's terminal), and is enabled once the extension posts that the step's transcript stands (`runningStepSource` in `gurita-vscode/src/thinkingWindow.ts` gives the step's session once it does), a click then opening the step's thinking window, or, during the task run, the running task's session as that task's own row button does, a task reopened interactively included. A further click after the run has moved on to its next step or a retry opens the new session in a window of its own or reveals it where one is open; it is verified by page and pane tests of each state, the hover texts, the window a click opens, and the button gone at the run's end, with `gurita-vscode/USAGE.md` describing it and the step's window it opens, its tab title and heading included, which `gurita-vscode/USAGE.md` does not describe yet.
-
----
-
 ## Add Show Thinking To The Idea Banner
 
 Draw the same **Show thinking** button beside **Show terminal** on the idea window's running banner for every run of the idea (**Review idea**, **Give input** and **Discuss** on an open question, **Give input** on a decision, **Ask in idea context**, and **Promote to mission**), with the mission banner's disabled and enabled states and hover texts and the running step's session kept under the idea's path: `drawStatus` in `gurita-vscode/src/webview/idea.ts` gains the button and `gurita-vscode/src/ideaWindow.ts` the message that opens a thinking window on it. It is verified by the idea page's and the idea window's tests of the disabled and enabled states, the window a click opens, and the button leaving with the run, with `gurita-vscode/USAGE.md` describing it.

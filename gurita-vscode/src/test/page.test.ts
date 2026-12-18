@@ -1607,7 +1607,7 @@ test("the status area's headline names the run's action, its variant, and the cl
   const page = loadScript('page.js', undefined, { now: () => now });
   page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [alphaRun(1764251405 - 75, 'Opus deep')] });
   const { headline } = statusArea(page);
-  assert.deepStrictEqual(headlineParts(headline), ['Running', 'Review requirements', 'Opus deep', '1m 15s', 'Show terminal']);
+  assert.deepStrictEqual(headlineParts(headline), ['Running', 'Review requirements', 'Opus deep', '1m 15s', 'Show terminal', 'Show thinking']);
   const clock = headline.all().find((each) => each.has('status-clock'));
   assert.ok(clock !== undefined);
   assert.strictEqual(page.intervals(), 1, 'one interval ticks the clock');
@@ -1615,9 +1615,9 @@ test("the status area's headline names the run's action, its variant, and the cl
   page.tick();
   assert.strictEqual(clock.textContent, '1m 20s', 'five seconds later it shows five seconds more');
   page.send({ type: 'running', missions: [ALPHA], runs: [{ mission: ALPHA, recipe: 'Auto-assign', started: 1764251405 }] });
-  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Auto-assign', '5s', 'Show terminal'], 'a run whose click ran no variant names none');
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Auto-assign', '5s', 'Show terminal', 'Show thinking'], 'a run whose click ran no variant names none');
   page.send({ type: 'running', missions: [ALPHA], runs: [{ mission: BETA, recipe: 'review', started: 1764251405 }] });
-  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'A run', 'Show terminal'], 'a run posted with no note of its own is still shown going');
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'A run', 'Show terminal', 'Show thinking'], 'a run posted with no note of its own is still shown going');
   page.send({ type: 'running', missions: [] });
   assert.strictEqual(page.intervals(), 0, "the run's end stops the ticking");
 });
@@ -1627,11 +1627,11 @@ test("during a task run the headline adds the title of the task in flight, the o
   const page = loadScript('page.js', undefined, { now: () => now });
   const run = { mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete', started: 1764251405 - 3700 };
   page.send({ ...(inFlightPage({ title: 'Second Task', started: 1764251405 - 60 }) as Record<string, unknown>), runs: [run], taskRuns: [ALPHA] });
-  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Task: Second Task', 'Show terminal']);
+  assert.deepStrictEqual(headlineParts(statusArea(page).headline), ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Task: Second Task', 'Show terminal', 'Show thinking']);
   page.send({ ...(inFlightPage({ title: 'Gone Task', started: 100 }) as Record<string, unknown>), runs: [run] });
   assert.deepStrictEqual(
     headlineParts(statusArea(page).headline),
-    ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Show terminal'],
+    ['Running', 'Derive and complete tasks', 'answer, derive, assign, complete', '1h 1m 40s', 'Show terminal', 'Show thinking'],
     'a task in flight not among the remaining tasks is not named',
   );
 });
@@ -1643,6 +1643,46 @@ test("the status area's Show terminal control stays enabled while the run goes a
   assert.strictEqual(show.disabled, false, 'it starts nothing, so it is never disabled');
   show.click();
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'showTerminal', mission: ALPHA });
+});
+
+/** The Show thinking button of the page's status area, or undefined while its headline draws none. */
+function bannerThinking(page: Page): FakeElement | undefined {
+  return statusArea(page).headline.all().find((each) => each.has('show-thinking'));
+}
+
+test("the status area's Show thinking button stands beside Show terminal for the length of the run, disabled with the posted cause until a session is posted to open, posts the mission when clicked, and leaves with the run", () => {
+  const page = loadPage();
+  const note = { missions: [ALPHA], runs: [alphaRun(1764251405)] };
+  page.send(alphaPage([]));
+  assert.strictEqual(bannerThinking(page), undefined, 'an idle headline draws none');
+
+  // As the run starts, posted with the running missions and no page of its own.
+  page.send({ type: 'running', ...note, runThinking: { state: 'none', cause: 'No session yet.' } });
+  const waiting = bannerThinking(page);
+  assert.deepStrictEqual([waiting?.textContent, waiting?.disabled, waiting?.title], ['Show thinking', true, 'No session yet.']);
+  const controls = statusArea(page).headline.all().filter((each) => each.tagName === 'button').map((each) => each.textContent);
+  assert.deepStrictEqual(controls, ['Show terminal', 'Show thinking'], 'the two stand side by side');
+
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: note.runs, runThinking: { state: 'none', cause: 'A shell step.' } });
+  assert.deepStrictEqual([bannerThinking(page)?.disabled, bannerThinking(page)?.title], [true, 'A shell step.'], 'another cause replaces it');
+
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: note.runs, runThinking: { state: 'ready' } });
+  const ready = bannerThinking(page);
+  assert.strictEqual(ready?.disabled, false);
+  assert.match(ready?.title ?? '', /session now running/);
+  ready?.click();
+  assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'showThinking', mission: ALPHA });
+
+  // The run moved on to a step with none, then ended.
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: note.runs });
+  assert.strictEqual(bannerThinking(page)?.disabled, true, 'a page posting no state draws it disabled');
+  assert.notStrictEqual(bannerThinking(page)?.title, '');
+  for (const outcome of ['finished', 'stopped']) {
+    page.send({ type: 'running', ...note, runThinking: { state: 'ready' } });
+    assert.strictEqual(bannerThinking(page)?.disabled, false);
+    page.send({ type: 'running', missions: [], lastRuns: [alphaLast({ outcome })] });
+    assert.ok(!statusArea(page).headline.all().some((each) => each.tagName === 'button'), `a run ${outcome} leaves no control on the headline`);
+  }
 });
 
 test("the stylesheet sticks the status area to the top edge over an opaque background and reserves its headline's space while it is out of sight", () => {

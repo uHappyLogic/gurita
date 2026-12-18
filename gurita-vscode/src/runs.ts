@@ -122,7 +122,8 @@
 // made afresh outside the project and taken away once the run ends or its terminal closes, as a task
 // run's is. The extension reads it every `FINISHED_POLL_MS` while the run goes and holds in memory the
 // session of the step running, with its line, total, and skill, given by the path the run is held
-// under (`runningStepSession`) and let go at a step reporting none; a run of neither is handed none.
+// under (`runningStepSession`) and let go at a step reporting none, and beside it the line the file says
+// is running (`runningStepLine`); a run of neither is handed none.
 // Beside it is held the name the run was itself started under (`runningRunName`), `Auto-assign` for the
 // run of that step of `Derive and complete tasks` too, which the step's Show thinking window names.
 // The runner delays that close until the person dismisses it, except that while the setting
@@ -202,7 +203,7 @@ import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
 import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile } from './sessionTranscript';
-import { StepSession, readStepSession, runsSteps, withStepSessionFile } from './stepSessions';
+import { StepSession, readRunningLine, readStepSession, runsSteps, stepLines, withStepSessionFile } from './stepSessions';
 import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 import { IDEA_IDLE_ICON, MISSION_IDLE_ICON } from './tints';
@@ -542,11 +543,12 @@ export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
 }
 
 /**
- * The session of the step running of each chain and Auto-assign run, by its terminal, as its session
- * file last told it, held in memory only: none while that step reports none, and none once the run
- * ended.
+ * What is held of each chain and Auto-assign run handed a session file, by its terminal, in memory
+ * only and until the run ends: the lines it runs, the number of the one running, and the session of
+ * that step, both as its session file last told them, no number before the file stands and no session
+ * while that step reports none.
  */
-const stepSessions = new Map<vscode.Terminal, StepSession>();
+const stepRuns = new Map<vscode.Terminal, { lines: readonly string[]; line?: number; session?: StepSession }>();
 
 /**
  * The session of the step the chain or the Auto-assign run going for the mission or the idea `subject`
@@ -556,7 +558,23 @@ const stepSessions = new Map<vscode.Terminal, StepSession>();
 export function runningStepSession(subject: RunSubject): StepSession | undefined {
   const { holding, path: held } = heldUnder(subject);
   const terminal = holding.runs.terminal(held);
-  return terminal === undefined ? undefined : stepSessions.get(terminal);
+  return terminal === undefined ? undefined : stepRuns.get(terminal)?.session;
+}
+
+/**
+ * The line the chain or the Auto-assign run going for the mission or the idea `subject` is running, as
+ * the runner was handed it, a run of one line running that one from its start; undefined while none
+ * goes, a task run goes, or the session file has not told which line it is.
+ */
+export function runningStepLine(subject: RunSubject): string | undefined {
+  const { holding, path: held } = heldUnder(subject);
+  const terminal = holding.runs.terminal(held);
+  const run = terminal === undefined ? undefined : stepRuns.get(terminal);
+  if (run === undefined) {
+    return undefined;
+  }
+  const line = run.line ?? (run.lines.length === 1 ? 1 : undefined);
+  return line === undefined ? undefined : run.lines[line - 1];
 }
 
 /**
@@ -1480,24 +1498,20 @@ function stepReport(args: readonly string[]): SessionReport | undefined {
 
 /**
  * Reads the session file of `report` every `FINISHED_POLL_MS` while the chain or the Auto-assign run
- * of `terminal` goes, holding the session of the step running as it tells it (`stepSessions`) and
- * letting it go at a step reporting none; the function given back stops the reading, lets the session
- * go, and takes the file's directory away.
+ * of `terminal`, running `lines`, goes, holding the line running and that step's session as it tells
+ * them (`stepRuns`) and letting the session go at a step reporting none; the function given back stops
+ * the reading, lets both go, and takes the file's directory away.
  */
-function readStepSessions(terminal: vscode.Terminal, report: SessionReport): () => void {
+function readStepSessions(terminal: vscode.Terminal, report: SessionReport, lines: readonly string[]): () => void {
+  stepRuns.set(terminal, { lines });
   const timer = setInterval(() => {
     const text = report.read();
-    const session = text === undefined ? undefined : readStepSession(text);
-    if (session === undefined) {
-      stepSessions.delete(terminal);
-    } else {
-      stepSessions.set(terminal, session);
-    }
+    stepRuns.set(terminal, text === undefined ? { lines } : { lines, line: readRunningLine(text), session: readStepSession(text) });
   }, FINISHED_POLL_MS);
   timer.unref?.();
   return () => {
     clearInterval(timer);
-    stepSessions.delete(terminal);
+    stepRuns.delete(terminal);
     report.remove();
   };
 }
@@ -1671,7 +1685,7 @@ function launch(
     );
   }
   if (steps !== undefined) {
-    sessionReads.set(terminal, readStepSessions(terminal, steps));
+    sessionReads.set(terminal, readStepSessions(terminal, steps, stepLines(args)));
   }
   held?.(terminal);
   terminal.show();
