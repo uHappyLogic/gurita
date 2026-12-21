@@ -128,5 +128,9 @@ The early share is counted against every question the mission recorded an answer
 
 Answer commits stay exactly as they are, and the plugin adds no record of a question's place or of how a recommendation was accepted. A training reads only what answer commits already hold: the subject, the body, and the removed block. A block's place among its siblings is found by reading `open_questions.xml` at the parent of the answer commit. A single acceptance is told from a sweep acceptance, if at all, only by a guess from runs of consecutive `Recommendation-answer:` commits close together in time.
 
+### Reference project changes
+
+The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly read only to this mission's work: no file, commit, branch, or ref in it changes. Any trial of the training over its history runs in a throwaway copy outside it, such as a temporary clone, and the trained store that run produces is looked at and then discarded. Training the reference project's own store is left to the author, who runs the shipped training there as an ordinary user after this mission.
+
 ## Out of Scope
 
