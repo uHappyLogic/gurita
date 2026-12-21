@@ -152,5 +152,9 @@ A training applies one hard cut at the lower bound of the author's range, for ev
 
 The Settings section's training control is drawn disabled while the count of new missions is zero, as it is while no folder is open or a training run is going, and the section's fixed line then says that no mission has passed since the store was last trained. The control becomes enabled once the count reaches one.
 
+### Section without a store
+
+The Settings section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line, prints the count of new missions with every mission in the record counted as new, and offers an enabled control for a first training that writes the store from those missions. Once the store stands, the same control is the training that updates it, as Write the guideline turns into Update the guideline.
+
 ## Out of Scope
 
