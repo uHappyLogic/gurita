@@ -195,6 +195,26 @@
   </open-question>
   <open-question id="Mission finished mid-training">
     <question>Since a mission counts as new only when its Mission-finish commit comes after the last training commit, what happens to a mission finished while a training is running, after the training read its set of new missions but before the training&apos;s own commit: is it left read by no training, does the training check for such a finish before committing and stop or widen its set, or is it ensured some other way that the mission&apos;s answers reach a later training?</question>
+    <alternative id="Left unread">
+      The training makes no check. It commits the store once the author accepts, and a mission whose Mission-finish commit landed after the training read its set of new missions but before that commit sits before the training record, so no later training counts it or reads its answers. The skill and the missions tool gain nothing for this case.
+      <advantage>Nothing is added to the training or the missions tool, and the window is only the span of one training run, so the case is rare and costs no extra step on the common path.</advantage>
+      <drawback>The loss is silent and permanent: the mission&apos;s answers reach no training, and the only remedy is to revert and redo the finish. The case is more likely than it looks, since the extension&apos;s recipe chains can end in an unattended /finish-mission that lands while a long, interactive training waits on the author.</drawback>
+    </alternative>
+    <alternative id="Check and stop">
+      Just before committing, after the author accepts the reviewed store, the training runs the same missions-tool query it read its set from again and compares the two prints. If any mission finished in between, it commits nothing, restores the store from its own snapshot, names the late missions, and tells the author to start a new training, which reads the whole set including them.
+      <advantage>No mission is ever left unread, and the only machinery added is one repeat of a fixed call the training already makes, with no change to the missions tool or to what a training commit records.</advantage>
+      <drawback>The author&apos;s consultation and review rounds are thrown away whenever a finish lands mid-run, and may be again on the rerun if finishes keep landing; a small window between the check and the commit still remains.</drawback>
+    </alternative>
+    <alternative id="Check and widen">
+      Just before committing, the training runs its missions-tool query again. For each mission that finished since its first read, it dispatches the per-mission digest agent, merges the new digests into the store it already changed, consults the author on any direction they add, and asks again whether to commit, repeating the check until one finds no new finish; then it commits, having read every mission finished before its record.
+      <advantage>Every finished mission reaches a training and none of the author&apos;s earlier consultation or review work is discarded.</advantage>
+      <drawback>It is the most machinery: a second merge-and-consult pass after the author thought the store done, possible further review rounds, and a loop the skill must describe. A small window between the last check and the commit still remains.</drawback>
+    </alternative>
+    <alternative id="Check and ask">
+      Just before committing, the training runs its missions-tool query again. If any mission finished since its first read, it names those missions and asks the author whether to commit anyway, leaving them read by no training, or to reject, restoring the store from its snapshot and committing nothing so a new training reads them. It never widens its own set.
+      <advantage>The author decides with full knowledge, keeping a long consultation when the late mission matters little and rerunning when it matters, at the cost of one repeated fixed call and one question.</advantage>
+      <drawback>One of its two answers still leaves a mission permanently unread, now by the author&apos;s consent rather than silently, and it adds a question at the moment the author has just accepted the store.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Training section naming">
     <question>What does the Settings window&apos;s new section for the principle store say: its heading, and the label of its one control while no store stands and once one does, set beside the Task assignment guideline section&apos;s Write the guideline and Update the guideline?</question>
