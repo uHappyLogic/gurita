@@ -1,1 +1,86 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Last training record">
+    <question>What does a training of the principle store `answer_decision_principles.md` leave in the project that marks when the store was last trained, for the Settings section&apos;s count of new missions and for the next training to read: a commit under a fixed subject, the last commit touching the store file whatever made it, or a record kept in the store itself?</question>
+  </open-question>
+  <open-question id="Earlier captures as trainings">
+    <question>In a project where no training over several missions has yet run, what counts as the principle store&apos;s last training for the Settings section&apos;s count of new missions: nothing, so that every mission counts as new, or the latest `Principle-capture:` commit of the per-mission capture, including one made under a retired milestone subject such as `Principle-capture: milestone_31_inline-answer-sweep`?</question>
+  </open-question>
+  <open-question id="Missions counted as new">
+    <question>Which missions does the Settings section count as new since the principle store was last trained: only missions whose `Mission-finish:` commit came after that training, or also live missions that already hold recorded answers?</question>
+  </open-question>
+  <open-question id="Training mission range">
+    <question>Which missions&apos; answers does one training of the principle store read: only the missions new since the last training, every mission in the project&apos;s record each time, or a set the author names for that run?</question>
+  </open-question>
+  <open-question id="Live missions in training">
+    <question>Does a training of the principle store read the answers already recorded in a mission that is still live, or only those of finished missions? A live mission&apos;s answer set can still grow after a training has read it.</question>
+  </open-question>
+  <open-question id="Answers before the record">
+    <question>Does a training of the principle store read answers recorded before the finished-mission record began? The missions tool lists finished missions only from the first `Mission-finish:` commit (2026-11-18 in this project), while answer commits go back to 2026-07-02 under milestone directories the tool does not list.</question>
+  </open-question>
+  <open-question id="Entries a training may change">
+    <question>What may a training change among the entries the principle store already holds: only entries that the answers it read bear on, as the per-mission capture&apos;s evidence gate works today, or any entry, including one that none of the missions it read touched?</question>
+  </open-question>
+  <open-question id="Answer reading mechanism">
+    <question>How does a training of the principle store get the recorded answers of several missions, each with the question block its commit removed: through a new query of the missions tool `core/tools/missions.py`, which today reads no answer commit, or by the session running git itself, as the per-mission capture does?</question>
+  </open-question>
+  <open-question id="Training volume handling">
+    <question>How does one training of the principle store cope with the number of answers several missions hold (about 1,340 answer commits in this project and about 3,770 in the reference project): does one session read them all, or is each mission&apos;s set condensed first, for instance by an agent dispatched per mission?</question>
+  </open-question>
+  <open-question id="Per-mission capture fate">
+    <question>What becomes of the per-mission capture and of the button starting it once a training over several missions exists? Two choices that constrain each other: whether the skill `/capture-mission-principle-updates &lt;path&gt;` stays beside the training, is reshaped into it, or is removed; and whether the finished mission window&apos;s Capture principles button, that window&apos;s only action, stays as it is, starts something else, or goes.</question>
+  </open-question>
+  <open-question id="Training instructions home">
+    <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
+  </open-question>
+  <open-question id="Count computation home">
+    <question>What computes the number of new missions since the principle store&apos;s last training that the Settings section prints: a query of the bundled missions tool whose print the extension reads, as the Finished missions row reads `missions .`, or git reads the extension makes itself?</question>
+  </open-question>
+  <open-question id="Question order for share">
+    <question>A training of the principle store is to weigh the first 25–40% of a mission&apos;s accepted recommendations in the order of its questions, on the premise that questions are ordered from the most impactful to the least. No step orders questions by impact: `sort` puts the recommended blocks in dependency order with ties in document order, and most-significant-first ranking is a retired form of the recommendation pass. Which order is an accepted recommendation&apos;s place read in: the order the answers were recorded, the document order at the time of the answer, an impact order the training judges itself, or an impact order the plugin starts to produce?</question>
+  </open-question>
+  <open-question id="Question set for share">
+    <question>Against which set of questions is the first 25–40% of a mission&apos;s accepted recommendations counted, given that a mission&apos;s questions are raised and answered over several review rounds: all the answers the mission recorded, taken as one sequence, or each round&apos;s questions taken on their own?</question>
+  </open-question>
+  <open-question id="Early share size">
+    <question>The author gave the early share of a mission&apos;s accepted recommendations that a training of the principle store treats as consciously accepted as a range, the first 25–40%. What cut does a training apply: one fixed fraction, a fraction that varies by mission, or no hard cut, with weight falling off across the range?</question>
+  </open-question>
+  <open-question id="Early acceptance weight">
+    <question>What may an accepted recommendation in the early share of its mission&apos;s questions do in a training of the principle store: become a source of new principles, which no accepted recommendation is in the per-mission capture today, or only count as stronger evidence for or against entries the store already holds?</question>
+  </open-question>
+  <open-question id="Later acceptance weight">
+    <question>How does a training of the principle store treat an accepted recommendation that falls after the early share of its mission&apos;s questions: as the per-mission capture treats every accepted recommendation today, as evidence that shields a cited entry or flags a contradicted one, as weaker evidence than that, or not at all?</question>
+  </open-question>
+  <open-question id="Answer commit record changes">
+    <question>Does the plugin change what an answer commit records, so that a later training of the principle store reads directly an accepted recommendation&apos;s place in the order of its mission&apos;s questions, or whether it was accepted one at a time or by the sweep, which the log does not tell apart today, or does a training work only from what answer commits already hold?</question>
+  </open-question>
+  <open-question id="Consultation triggers">
+    <question>On what is the author consulted during a training of the principle store: only where the answers pull apart on a direction, as in being asked which of two leanings the store should hold, or also on each new principle or each change to an existing entry?</question>
+  </open-question>
+  <open-question id="Override reason prompts">
+    <question>Does a training of the principle store still ask the author for the missing reason behind an override, as the per-mission capture does once for each override recorded without one, now that one training covers the overrides of several missions?</question>
+  </open-question>
+  <open-question id="Training commit confirmation">
+    <question>Once the author has been consulted on direction, does a training of the principle store commit the changed store on its own, or does it still wait for one confirmation after the author has reviewed the working-tree change, as the per-mission capture does?</question>
+  </open-question>
+  <open-question id="Training run assignment">
+    <question>Where do the harness, model, and effort of the training run started from the Settings window come from: a third entry beside `assign` and `guideline` in the Auto-assign and guideline runs section, kept per user under `runAssignments`, or a shipped recipe&apos;s variant picked once per workspace, as the Capture principles button&apos;s is?</question>
+  </open-question>
+  <open-question id="Training control at zero">
+    <question>Can a training of the principle store be started from its Settings section while the section&apos;s count of new missions is zero, or is the control disabled until at least one new mission has passed?</question>
+  </open-question>
+  <open-question id="Section without a store">
+    <question>What does the Settings section for the recommendation guideline show and offer in a project where `answer_decision_principles.md` does not stand yet: a first training that creates the store, as the Task assignment guideline section offers Write the guideline, or nothing until a store exists?</question>
+  </open-question>
+  <open-question id="Reference project role">
+    <question>What is the reference project `/Users/lucask/workspace/bottom_up_kingdom/` used for in the work on training the principle store: as evidence read while the training is designed, as a place where the finished training is tried on a large history, or both?</question>
+  </open-question>
+  <open-question id="Reference project changes">
+    <question>May the work on training the principle store change anything in the reference project `/Users/lucask/workspace/bottom_up_kingdom/`, such as committing a trained store there, or is that project read only, with the result of any trial run discarded?</question>
+  </open-question>
+  <open-question id="Store header upkeep">
+    <question>Who keeps the header paragraph of `answer_decision_principles.md` current? It names a `recommend-open-question` agent that no longer exists and the per-mission capture as the file&apos;s only writer, and the capture carries it over unchanged. Does a training rewrite it each time, does this mission correct it once, or is it left as it stands?</question>
+  </open-question>
+  <open-question id="Store size bound">
+    <question>Does the principle store keep the per-mission capture&apos;s rule of no ceiling on entry count once trainings learn from accepted recommendations across many missions, or does a training hold the store, which every recommendation pass reads whole, within a size bound?</question>
+  </open-question>
+</open-questions>
