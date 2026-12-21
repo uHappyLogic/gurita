@@ -160,5 +160,9 @@ The Settings section is drawn whether or not `answer_decision_principles.md` sta
 
 A training consults the author only where the answers it reads pull apart on a direction: once for each such split, asking which of the two leanings the store should hold, whatever the size of the minority, so no majority threshold settles a split without them. Nothing else in the training asks them a question. New principles, revisions, narrowings, replacements, and deletions of existing entries, and form-only hygiene, are composed from the answers and the author's split choices, and reach the author only in the diff of the changed store they review before any commit.
 
+### Store size bound
+
+A training keeps the per-mission capture's rule unchanged: there is no ceiling on the store's entry count. Pruning by contradiction and merging of plain duplicates are the only count control, each directive is held to the soft 40–80-word compactness bar, and no entry is ever dropped or merged to reach a size. The recommendation pass and `/review-mission-idea` go on reading the store whole.
+
 ## Out of Scope
 
