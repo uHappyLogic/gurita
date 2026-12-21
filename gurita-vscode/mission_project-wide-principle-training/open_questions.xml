@@ -1,33 +1,4 @@
 <open-questions>
-  <open-question id="Missions counted as new">
-    <question>Which missions does the Settings section count as new since the principle store was last trained: only missions whose `Mission-finish:` commit came after that training, or also live missions that already hold recorded answers?</question>
-    <recommendation option="Finished since training">It counts from the one record the plugin keeps for finished work, with no read of answer commits: a counted mission&apos;s answer set can no longer grow, no mission counts twice, and the number returns to zero after a training.</recommendation>
-    <alternative id="Finished since training">
-      A mission counts as new only when its `Mission-finish: &lt;path&gt;` commit comes after the last training record. Live missions never count, whatever answers they already hold. The count is the finished missions the `missions .` print lists, newest first, down to the last training.
-      <advantage>It counts from the one record the plugin already keeps for finished work, the `Mission-finish:` commit, so it needs no read of answer commits. A counted mission&apos;s answer set can no longer grow, and the number goes back to zero after a training, the way the guideline update reads only tasks completed since the file&apos;s last commit.</advantage>
-      <drawback>The count shows nothing while answers pile up in live missions, so a long live mission with hundreds of accepted recommendations reads as zero new missions. Whether a mission that was live at the last training and finished afterwards should count again depends on whether a training reads live missions, an axis the sibling question on live missions in training owns.</drawback>
-    </alternative>
-    <alternative id="Plus live with any answers">
-      A mission counts as new when its `Mission-finish:` commit comes after the last training record, or when it is still live and holds at least one recorded answer (`Manual-answer:`, `Alternative-answer:`, or `Recommendation-answer:` commit), whenever that answer was recorded.
-      <advantage>Every mission whose answers a training could learn from shows in the number, so the author sees material waiting in missions that are still running, not only in finished ones.</advantage>
-      <drawback>A live mission with answers keeps counting after a training has read it, so the count does not go back to zero while any such mission stands, and the same mission counts again when it finishes. Each live mission&apos;s answer commits have to be read, which no missions-tool query does today. It is only consistent if a training reads live missions, which the sibling question on live missions in training owns.</drawback>
-    </alternative>
-    <alternative id="Plus live with new answers">
-      A mission counts as new when its `Mission-finish:` commit comes after the last training record, or when it is still live and has at least one answer commit recorded after the last training record.
-      <advantage>Live missions show in the number only while they hold answers no training has seen, so the count goes back to zero after a training and grows again as live work records new answers.</advantage>
-      <drawback>A mission counted while live and read by a training counts a second time when its finish commit lands after that training, even when it recorded no new answers in between. Each live mission&apos;s answer commits have to be dated against the training record, which no missions-tool query does today. Like the option above, it fits only if a training reads live missions, which a sibling question owns.</drawback>
-    </alternative>
-    <alternative id="Any mission with new answers">
-      Missions are counted by answer activity rather than by finish: a mission, live or finished, counts as new when at least one of its answer commits comes after the last training record. Its finish commit plays no part, so a mission whose answers all came before the training does not count when it finishes later, and a finished mission that recorded no answer does not count.
-      <advantage>The number tracks exactly the material a training has not yet read. No mission counts twice, and it goes back to zero after every training whether the missions it read were live or finished.</advantage>
-      <drawback>It cannot be read from the `missions .` print the extension already reads. It needs each mission&apos;s answer commits through a path-scoped log, for live and finished missions alike, which no query provides today. A finish that brought no new answers does not move the number, which may surprise an author who expects one more finished mission to show up. Its fit depends on whether a training reads live missions, which a sibling question owns.</drawback>
-    </alternative>
-    <alternative id="Two separate counts">
-      The section prints two numbers instead of one mixed count: the missions whose `Mission-finish:` commit comes after the last training record, and, apart from them, the live missions holding at least one answer commit recorded after that record.
-      <advantage>The author sees both settled and still-growing material without one definition hiding the other, and can judge whether to train now or wait for live missions to finish.</advantage>
-      <drawback>The section says more than the goal&apos;s one number of new missions, and the control at zero and the section&apos;s wording now rest on two figures. The live figure needs each live mission&apos;s answer commits read, which no query does today, and a mission counted live can show again in the finished figure once it finishes. The live figure only matters if a training reads live missions, which a sibling question owns.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Training volume handling">
     <question>How does one training of the principle store cope with the number of answers several missions hold (about 1,340 answer commits in this project and about 3,770 in the reference project): does one session read them all, or is each mission&apos;s set condensed first, for instance by an agent dispatched per mission?</question>
     <recommendation option="Agent per mission condenses">A finished mission&apos;s answer diffs here run to hundreds of kilobytes and the whole record&apos;s to about 6 MB, so a first training cannot be one session&apos;s read, while one mission fits one agent, keeps its question sequence whole for the early share, and reuses the plugin&apos;s per-unit dispatch with a scratch-file return on one path for every training size.</recommendation>

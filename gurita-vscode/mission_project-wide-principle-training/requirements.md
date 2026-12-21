@@ -108,5 +108,9 @@ The training's instructions hold one canonical header paragraph that says only w
 
 A training commits the changed store under a fixed subject of its own, such as `Principle-training:`, and the latest commit under that subject marks when the store was last trained. A mission is new by its place in the log relative to that commit. The commit carries no list of what it read, its position alone being the record, and the store's text gains no bookkeeping. No other commit touching the store file passes for a training.
 
+### Missions counted as new
+
+A mission counts as new only when its `Mission-finish: <path>` commit comes after the last training record. Live missions never count, whatever answers they already hold. The count is the finished missions the `missions .` print lists, newest first, down to the last training.
+
 ## Out of Scope
 
