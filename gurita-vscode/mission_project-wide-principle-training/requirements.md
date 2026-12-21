@@ -156,5 +156,9 @@ The Settings section's training control is drawn disabled while the count of new
 
 The Settings section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line, prints the count of new missions with every mission in the record counted as new, and offers an enabled control for a first training that writes the store from those missions. Once the store stands, the same control is the training that updates it, as Write the guideline turns into Update the guideline.
 
+### Consultation triggers
+
+A training consults the author only where the answers it reads pull apart on a direction: once for each such split, asking which of the two leanings the store should hold, whatever the size of the minority, so no majority threshold settles a split without them. Nothing else in the training asks them a question. New principles, revisions, narrowings, replacements, and deletions of existing entries, and form-only hygiene, are composed from the answers and the author's split choices, and reach the author only in the diff of the changed store they review before any commit.
+
 ## Out of Scope
 
