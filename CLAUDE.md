@@ -1,6 +1,6 @@
 ## Purpose
 
-This repository is `gurita`, a plugin for Claude Code, Antigravity, and Codex that brings a mission's important questions up to be decided before work starts, so execution can be handed to agents. It ships skills, two dispatched agents, shared procedures, and stdlib-only Python tools, authored once, host-neutrally, under `core/` and rendered by one generic build into a tree per host under `hosts/`, beside a VS Code extension in `gurita-vscode/`. The skills form a linear pipeline moving a project, mission by mission, from a vague idea through discussion, planning, completion, and archival, as `docs/` narrates. The repository runs its own missions with the plugin, a root-scoped one at `mission_<slug>/`, another in the folder holding its work's core, the principle store `answer_decision_principles.md` at the root whatever the scope. Outside contributions are proposal-first, as `CONTRIBUTING.md` states.
+This repository is `gurita`, a plugin for Claude Code, Antigravity, and Codex that brings a mission's important questions up to be decided before work starts, so execution can be handed to agents. It ships skills, three dispatched agents, shared procedures, and stdlib-only Python tools, authored once, host-neutrally, under `core/` and rendered by one generic build into a tree per host under `hosts/`, beside a VS Code extension in `gurita-vscode/`. The skills form a linear pipeline moving a project, mission by mission, from a vague idea through discussion, planning, completion, and archival, as `docs/` narrates. The repository runs its own missions with the plugin, a root-scoped one at `mission_<slug>/`, another in the folder holding its work's core, the principle store `answer_decision_principles.md` at the root whatever the scope. Outside contributions are proposal-first, as `CONTRIBUTING.md` states.
 
 This file is the root node of the repository's knowledge tree: it holds only what binds everywhere and one pointer per top-level folder, each folder's own knowledge living in its node. `AGENTS.md` is a tracked symlink to this file, through which Antigravity and Codex read the same text, never edited directly. `VERSION` holds the bare `MAJOR.MINOR.PATCH`, the plugin's one version source, written only by `scripts/set_version.py` and read by the build. `.python-version` pins the pinned test run's interpreter; Python 3.9 is the floor the tools promise. Every other root file that can carry prose describes itself in its header; the policy, licence, and lock files carry nothing for this tree.
 
@@ -40,7 +40,7 @@ This file is the root node of the repository's knowledge tree: it holds only wha
 
 #### Purpose
 
-The host-neutral runtime layer, rendered into every host tree: `skills/<name>/SKILL.md`, one skill per directory; `agents/*.md`, the two dispatched subagents; `shared/*.md`, the shared procedures, each the one source of a unit of work two or more runners reference; and `tools/*.py`, the six stdlib-only Python 3.9+ tools. Files here refer to one another through `{{PLUGIN_ROOT}}`, never a host's own syntax. The `README.md` name is rendered here, so every host definition's `exclude` key keeps each subfolder's node out of the host trees.
+The host-neutral runtime layer, rendered into every host tree: `skills/<name>/SKILL.md`, one skill per directory; `agents/*.md`, the three dispatched subagents; `shared/*.md`, the shared procedures, each the one source of a unit of work two or more runners reference; and `tools/*.py`, the six stdlib-only Python 3.9+ tools. Files here refer to one another through `{{PLUGIN_ROOT}}`, never a host's own syntax. The `README.md` name is rendered here, so every host definition's `exclude` key keeps each subfolder's node out of the host trees.
 
 #### Rules
 
@@ -51,7 +51,7 @@ The host-neutral runtime layer, rendered into every host tree: `skills/<name>/SK
 - → `core/tools/README.md` — The six tools, each its document's one writer or the one tool running git. Read it before changing a tool, its contract, or a runner's call to it.
 - → `core/shared/README.md` — Mission resolution, the scope gate, the starting state, the analytical core, reconciliation, and task altitude. Read it before changing a shared procedure.
 - → `core/skills/README.md` — The skills' rules: committing, literal shell calls, fixed console lines, the answer paths, and each skill's own limits. Read it before changing a skill.
-- → `core/agents/README.md` — The two dispatched agents' prompts and return contracts. Read it before changing an agent or the skill dispatching it.
+- → `core/agents/README.md` — The dispatched agents' prompts and return contracts. Read it before changing an agent or the skill dispatching it.
 - → `scripts/README.md#rules` — Why a mission here is unrendered and unchecked. Read it before changing the build's walk.
 
 ### hosts/

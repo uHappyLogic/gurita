@@ -50,6 +50,14 @@
 # differed from the built tree at tools/commit.py; the calls were read back from the
 # conversation's transcript_full.jsonl. It added the In-session invocation bullet below, from
 # which WRAP_UP_INVOCATION is written.
+# Re-checked 2026-12-21 against `agy` 1.6.1 by the host suite, run as
+# `uv run pytest host_tests --host antigravity` against the global install at the plugin_root
+# path below, copied from the built tree and labelled 3.0.0, its seven tests passing: the
+# third agent, digest-mission-answers, dispatched by bare name through invoke_subagent with
+# its three-line prompt alone, landed the three files only its write and shell tools produce,
+# its dispatching session writing no file and running no command of its own. It confirmed
+# DIGEST_PROMPT_INSTRUCTIONS as written, and AGENT_WRITE_TOOLS for the third agent file; the
+# other points stand as their dated sentences give them.
 # - Install (re-checked 2026-11-18): `agy plugin list --json` reports gurita enabled at that
 #   global path, version 1.9.0, with its 21 skills and 2 agents and no source field, and a
 #   session loads its skills from there; a run following a skill read the shared procedures
@@ -225,12 +233,16 @@ ALTERNATIVES_REPAIR = { file = "slots/ALTERNATIVES_REPAIR.md" }
 # blocks and each agent's final message wakes the session, so the run batches each time it
 # wakes rather than waiting once.
 ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
-# AGENT_WRITE_TOOLS: frontmatter lines added to both agent files, standing at the start of
+# DIGEST_PROMPT_INSTRUCTIONS: text opening the digest-mission-answers agent's dispatch
+# prompt, before its first line, in the prompt fence that agent's file shows.
+# The natively loaded agent already carries its instructions, so nothing precedes the prompt.
+DIGEST_PROMPT_INSTRUCTIONS = { file = "slots/DIGEST_PROMPT_INSTRUCTIONS.md" }
+# AGENT_WRITE_TOOLS: frontmatter lines added to every agent file, standing at the start of
 # the frontmatter's closing line so each line the value carries ends in its own newline and an
 # empty value adds no line.
 # This host grants an agent file's subagent the tools its frontmatter tools list names, and
 # reads no enable_write_tools key there (only its define_subagent tool takes that flag, and
-# writes its own grant as a tools list). Both agents write files and run the plugin's tools,
+# writes its own grant as a tools list). Every agent writes files and runs the plugin's tools,
 # so the value is the list define_subagent writes for a write-enabled subagent, its reading
 # and messaging tools included, which leaves the agents holding the set such a subagent does.
 AGENT_WRITE_TOOLS = { file = "slots/AGENT_WRITE_TOOLS.md" }

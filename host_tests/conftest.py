@@ -74,6 +74,7 @@ ANTIGRAVITY_ROOT = "~/.gemini/config/plugins/gurita"
 PROMPT_INSTRUCTIONS_SLOTS = {
     "provide-alternatives-to-open-question": "ALTERNATIVES_PROMPT_INSTRUCTIONS",
     "complete-task": "COMPLETE_TASK_PROMPT_INSTRUCTIONS",
+    "digest-mission-answers": "DIGEST_PROMPT_INSTRUCTIONS",
 }
 
 
@@ -707,9 +708,17 @@ SHELLS = {"sh", "bash", "zsh"}
 # told apart by the agent file its own records show it reading. In a child's file the
 # session's own records are the item_completed events carrying its thread id, the history it
 # was forked from riding in the same file ahead of them; a command it ran is a CommandExecution
-# item whose command is the shell's argument list, completed when its status is completed.
+# item whose command is the shell's argument list, completed when its status is completed and
+# failed when its command line ended on a non-zero exit, its aggregated_output holding what the
+# command line printed either way. A child chains its read of the agent file to a look at the
+# paths its prompt names, and a path that does not stand, a finished mission's directory, fails
+# that command line after the file was printed, so a failed command's print is read as well
+# (CODEX_FILE_OPENING).
 CODEX_SESSIONS = "~/.codex/sessions"
 CODEX_DISPATCH_TOOL = "spawn_agent"
+# How much of an agent file's opening a failed command's output must hold for the command to
+# count as having printed the file: its frontmatter's opening lines, the agent's name among them.
+CODEX_FILE_OPENING = 120
 
 
 def _codex_command_line(command):
@@ -796,11 +805,23 @@ def _codex_agent_read(host, path):
     return ""
 
 
+def _codex_printed(path, output):
+    """Whether a command's output holds the opening of the file at the path as it stands, its
+    first CODEX_FILE_OPENING characters; a file that cannot be read was not printed."""
+    try:
+        opening = Path(os.path.expanduser(path)).read_text(encoding="utf-8")[:CODEX_FILE_OPENING]
+    except (OSError, ValueError):
+        return False
+    return bool(opening) and opening in output
+
+
 def _codex_dispatched(host, path, child):
     """The dispatch one child session records: spawn_agent, completed, since only a spawn that
     started its agent has a session, its target the plugin agent whose file under the
-    installed root the child's own records show a completed read of (the first, "" when it
-    read none), and its prompt None, the message being kept encrypted."""
+    installed root the child's own records show a read of (the first, "" when it read none),
+    and its prompt None, the message being kept encrypted. A read is a file a completed
+    command's line prints, or an agent file a failed command's line prints whose opening that
+    command's output holds (_codex_printed), the command line having failed on a later step."""
     reads = []
     for record in _codex_session_records(path):
         payload = record.get("payload")
@@ -811,8 +832,14 @@ def _codex_dispatched(host, path, child):
         item = payload.get("item")
         if not isinstance(item, dict) or item.get("type") != "CommandExecution":
             continue
+        printed = _printed_files(_codex_command_line(item.get("command")))
         if item.get("status") == "completed":
-            reads.extend(_printed_files(_codex_command_line(item.get("command"))))
+            reads.extend(printed)
+        elif item.get("status") == "failed":
+            output = item.get("aggregated_output") or ""
+            reads.extend(
+                read for read in printed if _codex_agent_read(host, read) and _codex_printed(read, output)
+            )
     agents = [agent for agent in (_codex_agent_read(host, read) for read in reads) if agent]
     target = agents[0] if agents else ""
     return ToolCall("dispatch", CODEX_DISPATCH_TOOL, True, target=target, prompt=None)
@@ -871,9 +898,10 @@ def _codex_dispatch(host, agent, label, prompt):
         prompt=(
             f"Use the {CODEX_DISPATCH_TOOL} tool once to start one default (generic) subagent, "
             "with no custom agent type, whose message is exactly the text below the blank line. "
-            "Dispatch nothing else, carry out no part of the work yourself, and wait with "
-            "wait_agent until that agent's final message has arrived before you end; then end "
-            "with no further action.\n\n"
+            "Dispatch nothing else and carry out no part of the work yourself. Then call "
+            "wait_agent exactly once: it returns when that agent's final message has arrived. "
+            "When it returns, end at once with no further action and no second wait_agent "
+            "call, which would block with no agent left running.\n\n"
             f"{message}"
         ),
         target=agent,

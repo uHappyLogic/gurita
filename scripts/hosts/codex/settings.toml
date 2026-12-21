@@ -59,6 +59,25 @@
 # gurita@gurita install's cache copy, version 2.1.0, which then differed from the built tree
 # at tools/commit.py; the calls were read back from each session's rollout file. It added
 # the In-session invocation bullet below, from which WRAP_UP_INVOCATION is written.
+# Re-checked 2026-12-21 against `codex` (codex-cli 0.172.0) by the host suite, run as
+# `uv run pytest host_tests --host codex` against the gurita@gurita install's cache copy,
+# version 3.0.0, equal to the built tree, its seven tests passing: the third agent's dispatch,
+# one default subagent started through spawn_agent with the DIGEST_PROMPT_INSTRUCTIONS line
+# ahead of its three-line prompt, read agents/digest-mission-answers.md under that copy in its
+# own session and landed the three files only its write and shell tools produce, the
+# dispatching session writing no file and running no command of its own. A child chained its
+# read of the agent file to a look at the paths its prompt names, and that command line
+# failed where one did not stand, so the suite reads an agent file's print from a failed
+# command line too. A dispatching session told to wait until the final message had arrived
+# sometimes called wait_agent a second time after the first had returned with timed_out false
+# and the agent had ended, blocking for the call's whole timeout, so the suite's dispatch
+# asks for exactly one wait_agent call. It confirmed DIGEST_PROMPT_INSTRUCTIONS as written.
+# The standalone install updated itself to codex-cli 0.179.0 at 14:05 that day, between runs,
+# so the run recorded here put the 0.172.0 release's bin directory, still held under
+# ~/.codex/packages/standalone/releases, first on PATH. Under 0.179.0 the same suite failed
+# four or five of its seven tests in each of five runs, the derive-tasks test of an unchanged
+# skill in every one, its sessions holding almost no reasoning tokens at the same default
+# model and effort; nothing in this file is checked against 0.179.0.
 # - Sending a follow-up to a finished subagent: spawn_agent returns the agent's canonical task
 #   name; followup_task addressed to that name starts a new turn on the finished agent, which
 #   did the follow-up with its context intact and delivered a new final message, even after
@@ -216,7 +235,12 @@ ALTERNATIVES_REPAIR = { file = "slots/ALTERNATIVES_REPAIR.md" }
 # refused round's repair set its own wait and batch, and dispatches the next round at the full
 # cap, a finished agent holding no slot.
 ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
-# AGENT_WRITE_TOOLS: frontmatter lines added to both agent files, standing at the start of
+# DIGEST_PROMPT_INSTRUCTIONS: text opening the digest-mission-answers agent's dispatch
+# prompt, before its first line, in the prompt fence that agent's file shows.
+# The generic subagent has no other way to learn its instructions, so the prompt opens with
+# the agent file's plugin-root path.
+DIGEST_PROMPT_INSTRUCTIONS = { file = "slots/DIGEST_PROMPT_INSTRUCTIONS.md" }
+# AGENT_WRITE_TOOLS: frontmatter lines added to every agent file, standing at the start of
 # the frontmatter's closing line so each line the value carries ends in its own newline and an
 # empty value adds no line.
 # Codex runs each agent as its default subagent, which reads the agent file as instructions
