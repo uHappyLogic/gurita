@@ -136,6 +136,26 @@
   </open-question>
   <open-question id="Training skill name">
     <question>What is the plugin skill that runs a training of the principle store named, now that /capture-mission-principle-updates is reshaped into it with no one-mission form and no alias kept: does it keep the name capture-mission-principle-updates, or take a new name that drops the per-mission wording?</question>
+    <alternative id="Keep current name">
+      The reshaped skill keeps the name capture-mission-principle-updates and its directory core/skills/capture-mission-principle-updates/. Only its body, usage line, and docs entry change, and it now takes no mission path. The Settings run starts /gurita:capture-mission-principle-updates ($gurita: on Codex).
+      <advantage>Nothing is renamed. The skill directory, the rendered host trees, the provenance mentions in the three answer skills, the rows in tests/fixed_console_lines.tsv, and the docs keep the handle they have, and an author&apos;s habit of typing it still reaches the store&apos;s one writer.</advantage>
+      <drawback>The name now describes the wrong thing. It reads as one mission&apos;s capture while the skill takes no mission and reads every mission finished since the last training. An old line such as /gurita:capture-mission-principle-updates mission_x/ would silently run a project-wide training instead of failing, which is the kind of silently changed meaning the no-migration rule avoids. The name also doesn&apos;t match the training wording the Settings section, the decisions, and the docs will use.</drawback>
+    </alternative>
+    <alternative id="capture-principle-updates">
+      Rename the skill to capture-principle-updates, keeping the capture verb and the updates object and dropping only the mission word. The directory is renamed, the host trees are rebuilt, every mention is rewritten, and no alias is kept, as the earlier rename of /ask-in-mission-context to /discuss-in-mission-context did.
+      <advantage>It is the smallest rename that removes the per-mission reading. It keeps the capture vocabulary that docs/workflow.md, docs/skill-reference.md, and the answer skills already use, and an old invocation fails loudly instead of silently changing meaning.</advantage>
+      <drawback>The skill&apos;s verb still differs from everything around it. The mission, the Settings section, and the decisions all call the run a training, so the button and the skill describe one act with two different verbs. Updates also fits a first training badly, since that run writes a store from scratch.</drawback>
+    </alternative>
+    <alternative id="train-principle-store">
+      Rename the skill to train-principle-store, a verb-object name using the mission&apos;s own words: training as the act and the principle store as the object. The directory is renamed, the host trees are rebuilt, every mention is rewritten, and no alias is kept. The Settings run starts /gurita:train-principle-store.
+      <advantage>The skill, the Settings section, the decisions, and the user docs use one name for one act. The name is short, reads correctly for both a first training and a later one, and says nothing about missions, so it can&apos;t be mistaken for a per-mission run.</advantage>
+      <drawback>Train is a new verb in a skill set built on discuss, answer, review, capture, and similar verbs. Principle store is the plugin&apos;s internal term, not the file&apos;s name, so a reader has to know that it means answer_decision_principles.md. Every reference to the old name has to be rewritten in the same change.</drawback>
+    </alternative>
+    <alternative id="train-answer-decision-principles">
+      Rename the skill to train-answer-decision-principles, naming its object after the store file answer_decision_principles.md. The training verb is kept, the directory is renamed, the host trees are rebuilt, every mention is rewritten, and no alias is kept.
+      <advantage>The name points straight at the one file the skill writes, so a user who knows the file finds its skill without learning the phrase principle store. It is also clear that this is the store&apos;s training and not something else.</advantage>
+      <drawback>At four words after the verb it is one of the longest names in the set, longer to type in a hand-run /gurita: line and in the composed Settings line. If the store file is ever renamed, the skill name goes stale with it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Training commit subject">
     <question>What exactly is the fixed subject of a training&apos;s commit of the principle store, which the missions tool&apos;s new query matches to find the last training: a bare marker such as &quot;Principle-training:&quot; with nothing after it, or a marker followed by a value such as the store&apos;s path or the number of missions read?</question>
