@@ -248,6 +248,41 @@
   </open-question>
   <open-question id="Early share size">
     <question>The author gave the early share of a mission&apos;s accepted recommendations that a training of the principle store treats as consciously accepted as a range, the first 25–40%. What cut does a training apply: one fixed fraction, a fraction that varies by mission, or no hard cut, with weight falling off across the range?</question>
+    <alternative id="Fixed 25 percent">
+      One hard cut at the range&apos;s lower bound for every mission: the first 25% of a mission&apos;s accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up, so a mission with any accepted recommendation has at least one in its early share.
+      <advantage>The most conservative reading of the author&apos;s range: only the acceptances the author most surely analysed in full are treated as conscious, so a pick waved through without attention is least likely to be taken as the author&apos;s own view. A single number is also simple to state in the training&apos;s instructions and to apply the same way in every run.</advantage>
+      <drawback>Gives the least evidence: in a small mission it rounds to one or two answers, and acceptances between 25% and 40% that the author did analyse are treated as later ones. How sharply that cuts depends on which questions the share is counted against, a sibling question&apos;s axis, since a per-round count leaves smaller sets for the cut to round.</drawback>
+    </alternative>
+    <alternative id="Fixed 40 percent">
+      One hard cut at the range&apos;s upper bound for every mission: the first 40% of a mission&apos;s accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up.
+      <advantage>Gives the training the most early evidence the author&apos;s range allows, while staying under the half the author says they fully analyse, so small missions still contribute several conscious acceptances and the store has more to learn from.</advantage>
+      <drawback>Admits the most acceptances that may have gone in without full analysis, especially in a large mission, where the author&apos;s attention runs out well before 40% of a long list. The premise that the early share is the most impactful one rests on the order the share is read in, a sibling question&apos;s axis; the further the cut reaches, the more it relies on that order.</drawback>
+    </alternative>
+    <alternative id="Fraction by mission size">
+      A hard cut whose fraction varies with the number of accepted recommendations the mission holds, falling from 40% for a small mission to 25% for a large one along a rule fixed in the training&apos;s instructions (for instance, linear between two named sizes and clamped outside them).
+      <advantage>Matches the author&apos;s reason for the range: a person&apos;s attention covers roughly a bounded number of questions, so a larger share of a short list and a smaller share of a long one was really analysed. It stays deterministic, so two trainings over the same missions draw the same line.</advantage>
+      <drawback>The two sizes at which the fraction reaches its bounds are a new pair of numbers nobody has given, so they are guesses the author must confirm or tune. The size it reads depends on which questions the share is counted against, a sibling question&apos;s axis, and a per-round count could make every set small.</drawback>
+    </alternative>
+    <alternative id="Fixed count">
+      A hard cut by number rather than fraction: the first N accepted recommendations of a mission count as consciously accepted, N one number fixed in the training&apos;s instructions, and a mission with fewer than N has all of its acceptances in the early share.
+      <advantage>Models the author&apos;s attention most directly as a fixed budget, independent of how long a mission&apos;s question list grew, and is the simplest rule to state and check: in this project&apos;s and the reference project&apos;s histories a mission&apos;s early share is the same size whatever its question count.</advantage>
+      <drawback>Departs from the author&apos;s stated input, which is a share, not a count, and has no number the author has given. A short mission&apos;s acceptances all count as conscious whether or not the author looked at them, while a mission of hundreds of answers contributes the same few as a mission of twenty.</drawback>
+    </alternative>
+    <alternative id="Cut judged per mission">
+      A hard cut the training sets for each mission itself, within the 25–40% range, from what the mission&apos;s answer record shows of the author&apos;s attention: for instance, placing it after the last point in the order where the author overrode a recommendation, picked an alternative, or answered manually, clamped to the range&apos;s bounds.
+      <advantage>Reads the author&apos;s actual attention in each mission rather than assuming it: a mission the author studied closely gets the wider share, one they mostly waved through the narrower, and the line can be shown to the author with its reason when the training consults them.</advantage>
+      <drawback>Least reproducible: two trainings may place a mission&apos;s line differently, and the signal is weakest exactly where it matters, in a mission with few or no overrides, which falls back to a bound by default. It relies on the place of each answer in its mission&apos;s order being readable, which rests on a sibling question&apos;s choice of order and on what answer commits record.</drawback>
+    </alternative>
+    <alternative id="Graded weight across range">
+      No hard cut: accepted recommendations in the first 25% carry the early share&apos;s full weight, those after 40% carry the weight of a later acceptance, and those between fall off gradually from the one to the other by their place in the order.
+      <advantage>Matches the author giving a range rather than a number: no acceptance&apos;s treatment flips on a single position, so the answers near the boundary, where the author&apos;s attention fades rather than stops, are weighed as partly conscious.</advantage>
+      <drawback>Hardest to apply consistently and to explain: a training session weighing fractional evidence over many missions cannot show the author a clean line, and two runs may weigh the middle band differently. If an early acceptance may do something a later one may not, such as become a source of new principles, a sibling question&apos;s axis, a gradient has to be turned back into a threshold for that.</drawback>
+    </alternative>
+    <alternative id="No early share">
+      The training draws no early share at all: every accepted recommendation of every mission it reads is weighed alike, whatever its place in its mission&apos;s order, and the 25–40% range is not applied.
+      <advantage>Needs no order to read an answer&apos;s place from and no cut to tune: it holds up whatever order is chosen, including if no step comes to order questions by impact, and it avoids treating an acceptance as more conscious on a premise the plugin does not enforce today.</advantage>
+      <drawback>Sets aside an input the author gave as the means of building the full mindset the mission&apos;s goal names, so the store learns from the attentively accepted recommendations no more than from those waved through in a long sweep.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Early acceptance weight">
     <question>What may an accepted recommendation in the early share of its mission&apos;s questions do in a training of the principle store: become a source of new principles, which no accepted recommendation is in the per-mission capture today, or only count as stronger evidence for or against entries the store already holds?</question>
