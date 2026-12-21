@@ -132,5 +132,9 @@ Answer commits stay exactly as they are, and the plugin adds no record of a ques
 
 The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly read only to this mission's work: no file, commit, branch, or ref in it changes. Any trial of the training over its history runs in a throwaway copy outside it, such as a temporary clone, and the trained store that run produces is looked at and then discarded. Training the reference project's own store is left to the author, who runs the shipped training there as an ordinary user after this mission.
 
+### Earlier captures as trainings
+
+Nothing counts as a training until the first training over several missions runs. No `Principle-capture:` commit of the per-mission capture, under any subject, is read as one, so until then every mission in the record counts as new (all 20 finished missions in this project, all 44 in the reference project).
+
 ## Out of Scope
 

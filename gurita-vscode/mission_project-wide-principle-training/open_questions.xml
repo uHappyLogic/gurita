@@ -70,40 +70,6 @@
       <drawback>It changes `core/shared/recommend-procedure.md` and `/review-mission-idea`, which read the store whole today, and the store&apos;s single-file shape, and a principle left outside the core is consulted only when the pass recognizes from its title that it bears on the question, so a relevant one can be missed.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Earlier captures as trainings">
-    <question>In a project where no training over several missions has yet run, what counts as the principle store&apos;s last training for the Settings section&apos;s count of new missions: nothing, so that every mission counts as new, or the latest `Principle-capture:` commit of the per-mission capture, including one made under a retired milestone subject such as `Principle-capture: milestone_31_inline-answer-sweep`?</question>
-    <recommendation option="No earlier training">The count rests on the training&apos;s own record alone and reads no retired subject, and its first figure is honest, since no run has yet read these missions&apos; answers together, while a capture&apos;s date taken as a cutoff would mark as trained missions it never read.</recommendation>
-    <alternative id="No earlier training">
-      Nothing counts as a training until the first training over several missions runs: no `Principle-capture:` commit of the per-mission capture, under any subject, is read as one, and every mission in the record counts as new (all 20 finished missions here, all 44 in the reference project).
-      <advantage>The count rests only on the new training&apos;s own record, so the Settings section reads one kind of commit and never a retired milestone subject, and its first figure honestly says that no training has yet read these missions&apos; answers together, which is true of both projects: their only captures, from September 2026, predate the first `Mission-finish:` commit.</advantage>
-      <drawback>A project that has run the per-mission capture on missions in the current record sees those missions counted as new anyway, so the first training is offered as covering work whose overrides have already reached the store.</drawback>
-    </alternative>
-    <alternative id="Any capture as cutoff">
-      The latest `Principle-capture:` commit, whatever path its subject names, retired milestone subjects such as `Principle-capture: milestone_31_inline-answer-sweep` included, counts as the last training, and only missions after it count as new.
-      <advantage>Every store change the author has already reviewed and committed as learning is honoured, so a project that captured its latest missions one by one is not shown a large backlog that is mostly already learned, and no project starts from a count that ignores its history.</advantage>
-      <drawback>A per-mission capture read one mission, so taking its date as a cutoff marks as trained every mission finished before it that it never read; and it reads a retired milestone subject as meaningful, the kind of second form the root rule that the plugin answers to its current names only keeps out of every reader. In this project and the reference project the result equals counting every mission, since their captures predate the finished-mission record.</drawback>
-    </alternative>
-    <alternative id="Current-form capture as cutoff">
-      Only the latest `Principle-capture: &lt;path&gt;` commit whose subject names a mission path in its current form (`mission_&lt;slug&gt;/`, trailing slash included) counts as the last training; captures under retired milestone subjects are ignored, and only missions after that cutoff count as new.
-      <advantage>It honours a per-mission capture run under the current plugin while reading no retired subject, so it keeps to the current-names rule and still credits recent learning in a project that used the capture after the finished-mission record began.</advantage>
-      <drawback>It carries the same cutoff error as any capture taken as a training, marking as trained every earlier mission the capture never read, and it leaves the count depending on the exact subject form, so a capture subject written another way silently drops out; in this project, which has no current-form capture, it equals counting every mission.</drawback>
-    </alternative>
-    <alternative id="Captured missions excluded">
-      No cutoff date is taken from the per-mission capture: each mission whose path a `Principle-capture: &lt;path&gt;` commit names counts as already learned from, and every other mission counts as new. Retired milestone subjects name no mission in the current record, so they exclude nothing.
-      <advantage>The count is exact for what the per-mission capture actually did: a mission it read is not offered again, and a mission it never read is never hidden behind a later capture&apos;s date.</advantage>
-      <drawback>The count then reads two kinds of record with different meanings, a per-mission exclusion list beside whatever cutoff a training leaves, and keeps doing so for as long as such capture commits stand in the log; its worth depends on what the sibling Per-mission capture fate question decides about the capture going on beside the training.</drawback>
-    </alternative>
-    <alternative id="Last store change as cutoff">
-      Until a training has run, the last commit touching `answer_decision_principles.md`, whatever made it, counts as the last training, and only missions after it count as new: here `Task-completion: Move the Principle Store to the Root` on 2026-11-18, in the reference project the `Workflow-bootstrap: missions` move on 2026-11-22.
-      <advantage>It needs no subject to be recognised at all, so it treats every capture form, retired or current, and any hand edit alike, and it reads the store&apos;s own history the way the guideline run reads `git log -1 -- task_assignment_guideline.md`.</advantage>
-      <drawback>A move, rename, or hand edit is not a training, so the cutoff marks as trained missions nothing ever read, two of the reference project&apos;s 44 by a mere bootstrap move; its fit depends on what the sibling Last training record question decides a training leaves as its mark.</drawback>
-    </alternative>
-    <alternative id="No count before training">
-      Until the first training over several missions runs, nothing counts as the last training and the Settings section prints no count of new missions, saying instead that the store has not been trained across missions yet; the count appears from the first training on.
-      <advantage>No figure is shown that misstates what the store has learned, neither one inflated by missions already captured nor one shrunk by a cutoff that never read them, and the first-run state needs no rule about earlier captures at all.</advantage>
-      <drawback>The section withholds the signal of how much is waiting exactly when it is largest, 20 missions here and 44 in the reference project, and the section has a second state to draw and document beside the count it exists to print.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Answer reading mechanism">
     <question>How does a training of the principle store get the recorded answers of several missions, each with the question block its commit removed: through a new query of the missions tool `core/tools/missions.py`, which today reads no answer commit, or by the session running git itself, as the per-mission capture does?</question>
     <recommendation option="Raw answers query">One fixed, tested call hands over everything an answer holds, in the order it was recorded, as the guideline run reads task commits; the missions tool stays the one reader of git while the judgment of agreement and override, which a manual answer needs, stays with the reader, and called with one mission&apos;s path its print is one mission&apos;s size.</recommendation>
@@ -270,7 +236,6 @@
   </open-question>
   <open-question id="Section without a store">
     <question>What does the Settings section for the recommendation guideline show and offer in a project where `answer_decision_principles.md` does not stand yet: a first training that creates the store, as the Task assignment guideline section offers Write the guideline, or nothing until a store exists?</question>
-    <depends-on question="Earlier captures as trainings" option="No earlier training"/>
     <recommendation option="First training with count">It follows the Task assignment guideline section and the idea&apos;s statement that the store&apos;s creation takes multiple missions into account at once: the section always draws itself, the count shows before the click how much history the first training reads, and one click creates the store.</recommendation>
     <alternative id="First training with count">
       The section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line, prints the count of new missions with every mission in the record counted as new, and offers an enabled control for a first training that writes the store from those missions. Once the store stands, the same control becomes the training that updates it, much as Write the guideline turns into Update the guideline.
