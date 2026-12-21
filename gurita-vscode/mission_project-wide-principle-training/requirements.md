@@ -120,5 +120,9 @@ Each mission's answer set is condensed first by an agent dispatched per mission.
 
 The skill `/capture-mission-principle-updates` is reshaped into the training, with no one-mission form and no alias kept. The finished mission window's Capture principles button, its shipped recipe, and `captureButton` are removed, so that window becomes a read-only view and the Settings section is the training's only entry point in the extension.
 
+### Question set for share
+
+The early share is counted against every question the mission recorded an answer for, under any marker (`Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`), taken as one sequence across all its review rounds. An accepted recommendation is early when its place falls in the early share of that one sequence, so the questions of a later round, which come after the first round's, fall in it only when the first round is small.
+
 ## Out of Scope
 
