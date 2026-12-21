@@ -50,3 +50,5 @@ The idea holds what the author wants of the training: what it is brought towards
 - **Reference project use** How the reference project is read for the work, and what in it the work may change
 
 ## Open questions
+
+Handed over as `gurita-vscode/mission_project-wide-principle-training/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_project-wide-principle-training/requirements.md`, and none is promised.
