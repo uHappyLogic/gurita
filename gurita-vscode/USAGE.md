@@ -1954,6 +1954,34 @@ no folder being open or the run's values or the prompt not read, shows one
 error notification beginning `The task assignment guideline run was not started:` with the cause,
 and starts nothing.
 
+### Principle training run
+
+The principle store, `answer_decision_principles.md` directly in the project root, is trained by
+the plugin's own skill, `train-principle-store`, from every mission finished since its last
+training. The extension starts that skill as a run of its own from the Settings window, holding no
+prompt of its own for it: the skill finds the missions it reads, consults you, and commits the
+store itself, and the extension writes nothing into the project.
+
+- **The line.** The run is one interactive line, composed from the **Principle training** run's
+  three values as they stand when it starts (see Auto-assign and guideline runs above), in its
+  harness's interactive form, its prompt the installed skill alone with no argument:
+  `claude "/gurita:train-principle-store" --dangerously-skip-permissions --model MODEL --effort
+  EFFORT`, its `agy -i "/gurita:train-principle-store" …` twin, or the bare
+  `codex '$gurita:train-principle-store' --dangerously-bypass-approvals-and-sandbox -m MODEL -c
+  model_reasoning_effort=EFFORT`, each ending in the `# interactive` mark. The line is not yours to
+  edit. Nothing else is read as it starts: no git command runs.
+- **The terminal.** The run goes in a terminal of its own, named `Gurita: train the principle
+  store`, opened and shown as the guideline run's is: its own process is the bundled `runner.py`,
+  started with `python3` at the project root as `runner.py chain [--close-when-finished] -- LINE`,
+  so you answer the session in the terminal, and `--close-when-finished` is passed while
+  `gurita.autoCloseFinishedRuns` is on.
+- **One at a time.** The extension keeps a note of the run for the rest of its session, until its
+  terminal closes: meanwhile a request to start another starts nothing, showing the notification
+  `A run training the principle store is already going.` and bringing the running terminal
+  forward. The note is a note of its own: a guideline run or an install or update run going
+  neither refuses it nor is refused by it. When the terminal closes the note is cleared and the
+  Settings window is told, so it can draw its part again.
+
 ### Variants
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
