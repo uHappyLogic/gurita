@@ -146,7 +146,7 @@ The missions tool `core/tools/missions.py` gains a new query, or a new option on
 
 ### Early share size
 
-A training applies one hard cut at the lower bound of the author's range, for every mission: the first 25% of a mission's accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up, so a mission with any accepted recommendation has at least one in its early share.
+A training applies one hard cut at the lower bound of the author's range, for every mission: the early share is the first 25% of the mission's answer commits under any marker (`Manual-answer:`, `Alternative-answer:`, `Recommendation-answer:`), taken as one sequence in commit order across all its review rounds, the count rounded up. An accepted recommendation whose own place falls inside that share counts as consciously accepted, and every one after counts as a later acceptance. A mission whose opening places are all overrides or manual answers has no early acceptance.
 
 ### Training control at zero
 
