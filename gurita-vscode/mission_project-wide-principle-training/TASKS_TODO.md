@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## New Missions Since Last Training Query
-
-`core/tools/missions.py` gains a new query that finds the last training itself, the latest commit whose whole subject is exactly `Principle-training: answer_decision_principles.md`, and prints the finished missions whose `Mission-finish: <path>` commit comes after it, one per line and newest first as `missions .` lists them, the count being its line count. While no such commit exists every finished mission in the record is printed, no `Principle-capture:` commit and no other commit touching the store passing for a training, and a live mission is never printed whatever answers it holds. The Settings section's count and the training itself both read this one query, and it is verified by a test module of its own passing under both pytest runs, with the tools' node updated and the host trees rebuilt so the drift gate passes.
-
----
-
 ## Per-Mission Answer Digest Agent
 
 A third dispatched agent under `core/agents/` condenses one finished mission's answer set for the training: it reads that mission's answers in full through the missions tool's `answers` query, making no git read of its own, reads the current store, and returns a fixed-shape digest of candidate principles with their evidence, support and contradictions for existing store entries, overrides and their reasons, and the directions its answers pull in. It marks each accepted recommendation early or later by one hard cut, the early share being the first 25% of the mission's answer commits under any marker taken as one sequence in commit order across all its review rounds, the count rounded up, and it invents no reason for an override recorded without one, carrying it as evidence from what its removed block holds. The digest's shape is informed by reading the reference project `/Users/lucask/workspace/bottom_up_kingdom/` strictly read only, any trial running in a throwaway clone outside it, and the work is verified by the agents' node stating the new prompt and return contract, the host trees rebuilt with the drift gate passing, and the host suite's agent-dispatch run passing on each host.

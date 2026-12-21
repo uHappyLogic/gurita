@@ -10,10 +10,11 @@ Usage: python3 <plugin root>/tools/missions.py live [MISSION_PATH]
        python3 <plugin root>/tools/missions.py since MISSION_PATH [--missions]
        python3 <plugin root>/tools/missions.py show MISSION_PATH
        python3 <plugin root>/tools/missions.py answers PATH
+       python3 <plugin root>/tools/missions.py untrained
 
 Run from the workspace root. Every git read is a read-only git command (git log, git ls-files,
-the gate and since queries' git rev-parse, the show query's git show, and the answers query's
-git cat-file) run in the working
+the gate and since queries' git rev-parse, the show query's git show, the answers query's
+git cat-file, and the untrained query's git rev-list) run in the working
 directory the tool is started from, so git reads PATH relative to that directory, literally
 rather than as a pattern; the one file read is each live mission's requirements.md, read from
 the working tree for its title and its goal and by the show query whole, and the one file
@@ -225,6 +226,19 @@ Subcommands:
       printed.
       Nothing else is printed, so the next column-0 line is the next answer. When no answer
       changed PATH the query prints nothing and exits 0.
+  untrained
+      print the finished missions new since the principle store was last trained, one line
+      per mission, in the line form and order the missions query prints them for ".": the
+      four tab-separated fields, newest first by the finish commit's author timestamp, so the
+      count of new missions is the print's line count. The last training is the latest
+      commit other than a merge, the first the log lists, whose whole subject is exactly
+      "Principle-training: answer_decision_principles.md"; a commit under any other subject,
+      a "Principle-capture:" commit or any other commit touching the store included, is not a
+      training. A finished mission is new when its finish commit, the latest naming its path,
+      is reachable from HEAD and not from that training commit; while no training commit
+      exists every finished mission is new. A live mission is never printed, whatever answers
+      it holds. The query takes no argument; when no mission is new it prints nothing and
+      exits 0.
 
 Limits:
   - the record is the git log: in a shallow clone the truncated history omits older task
@@ -288,6 +302,9 @@ BLOCK_CLOSING = re.compile(r"\s*</open-question>\s*")
 NO_MISSION = "-"
 BODY_INDENT = "    "
 TASK_LIST_NAME = "TASKS_TODO.md"
+# The one subject a training of the principle store commits under, matched whole.
+TRAINING_MARKER = "Principle-training:"
+TRAINING_SUBJECT = TRAINING_MARKER + " answer_decision_principles.md"
 
 # The discovery pattern, defined here once: every tracked file matching it, present in the
 # working tree, is one live mission, the directory holding the file, and the tasks join reads
@@ -536,6 +553,23 @@ Limits:
   - only answer commits joined to a mission by **/mission_*/open_questions.xml
     are read, so an answer recorded before the mission rename, its question
     document standing in no mission_ directory, is not printed"""
+
+UNTRAINED_DESCRIPTION = (
+    """\
+Print the finished missions new since the principle store was last trained,
+one line per mission in the line form and order the missions query prints them
+for ".": four tab-separated fields, newest first by the finish commit's author
+timestamp, so the count of new missions is the line count. The last training
+is the latest commit other than a merge whose whole subject is exactly
+"Principle-training: answer_decision_principles.md"; no other commit, a
+Principle-capture: one or any other commit touching the store included, is a
+training. A finished mission is new when its finish commit is reachable from
+HEAD and not from that training commit; with no training commit every finished
+mission is new. A live mission is never printed. Nothing printed means no
+mission is new."""
+    + "\n\n"
+    + FINISHED_DEFINITION
+)
 
 SHOW_DESCRIPTION = (
     """\
@@ -1461,6 +1495,38 @@ def cmd_answers(args):
     return 0
 
 
+def last_training():
+    """The full hash of the latest commit other than a merge, the first the log lists, whose
+    whole subject is the training subject, or None when there is none."""
+    data = git(
+        [
+            "log",
+            "--no-merges",
+            "-z",
+            "--fixed-strings",
+            "--grep=" + TRAINING_MARKER,
+            "--format=%H%x00%s",
+        ]
+    )
+    tokens = data.split(b"\0")
+    for index in range(0, len(tokens) - 1, 2):
+        if decoded(tokens[index + 1]) == TRAINING_SUBJECT:
+            return decoded(tokens[index]).strip()
+    return None
+
+
+def cmd_untrained(args):
+    live = {directory for directory, _ in live_missions()}
+    finishes = [(path, finish) for path, finish in finish_commits().items() if path not in live]
+    training = last_training()
+    if training is not None and finishes:
+        after = set(git(["rev-list", "--no-merges", training + "..HEAD"]).decode("ascii").split())
+        finishes = [(path, finish) for path, finish in finishes if finish.full_hash in after]
+    finishes.sort(key=lambda pair: pair[1].timestamp, reverse=True)
+    sys.stdout.write("".join(mission_line(finished_mission(path, finish)) for path, finish in finishes))
+    return 0
+
+
 def cmd_show(args):
     path = args.mission_path
     requirements, finish = resolved_mission(path)
@@ -1668,6 +1734,15 @@ def build_parser():
         help="a file or directory, read by git relative to the working directory",
     )
     answers_parser.set_defaults(func=cmd_answers)
+
+    untrained_parser = subcommands.add_parser(
+        "untrained",
+        help="list the finished missions new since the principle store was last trained",
+        description=UNTRAINED_DESCRIPTION,
+        epilog=HISTORY_LIMITS,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    untrained_parser.set_defaults(func=cmd_untrained)
     return parser
 
 
