@@ -273,6 +273,56 @@
   </open-question>
   <open-question id="Per-mission capture fate">
     <question>What becomes of the per-mission capture and of the button starting it once a training over several missions exists? Two choices that constrain each other: whether the skill `/capture-mission-principle-updates &lt;path&gt;` stays beside the training, is reshaped into it, or is removed; and whether the finished mission window&apos;s Capture principles button, that window&apos;s only action, stays as it is, starts something else, or goes.</question>
+    <alternative id="Keep both as they are">
+      The skill `/capture-mission-principle-updates &lt;path&gt;` stays unchanged beside the new training, still taking one positional mission path and committing under `Principle-capture: &lt;path&gt;`, and the finished mission window&apos;s Capture principles button stays as it is, running the shipped `capture-mission-principle-updates` recipe on that mission&apos;s path.
+      <advantage>Nothing that works today is touched: the skill, its eight rows in `tests/fixed_console_lines.tsv`, its `docs/skill-reference.md` and `docs/workflow.md` entries, the `BUTTON_RECIPES.capturePrinciples` recipe, and the window&apos;s only action all stand, so the mission&apos;s work stays confined to adding the training.</advantage>
+      <drawback>The store gets two writers with different procedures, so the per-mission run the idea calls &quot;too many runs&quot; and of little teaching value stays the most visible path in the extension, and every finished mission still invites it; whether a per-mission commit counts as a training for the Settings count turns on how the last training record and earlier captures are settled.</drawback>
+    </alternative>
+    <alternative id="Keep skill, drop button">
+      The skill stays unchanged beside the training as a plugin-level, terminal-run way to learn from one named mission, while the finished mission window&apos;s Capture principles button and its shipped button recipe are removed, leaving that window with no action, a read-only view of the mission&apos;s summary and completed tasks.
+      <advantage>The extension presents a single way to train the store, the Settings section, in line with the idea&apos;s wish to stop running one capture per mission, while a project without the extension, or an author who still wants one mission&apos;s lessons, keeps the existing skill untouched.</advantage>
+      <drawback>The store still has two writers whose procedures can drift apart, and the window loses its only action along with `captureButton` and its per-workspace variant memory; whether a terminal-run capture moves the Settings count depends on how the last training record is settled.</drawback>
+    </alternative>
+    <alternative id="Keep skill, button trains">
+      The skill stays unchanged beside the training, but the finished mission window&apos;s button no longer runs it: renamed to fit, it starts the project-wide training, the same run the Settings section&apos;s control starts, so a finished mission&apos;s window becomes a second entry point to the training.
+      <advantage>The moment of finishing a mission, the capture&apos;s natural moment today, stays a prompt to train, but toward the training over several missions, while the per-mission skill remains available to anyone who runs it by hand.</advantage>
+      <drawback>The window&apos;s button no longer acts on the mission it shows, duplicating the Settings control with its own run lock and variant source to keep consistent, and the store still has two writers; how the run&apos;s harness, model, and effort are picked there depends on how the training run assignment is settled.</drawback>
+    </alternative>
+    <alternative id="Reshape with path, button kept">
+      The skill is reshaped into the training: one skill that trains the store over several missions by default and still over one named mission when given its path, so the finished mission window&apos;s Capture principles button stays as it is, running that skill on this mission&apos;s path.
+      <advantage>One procedure writes the store, so a one-mission run and a training over several missions class answers and change entries the same way, and the window keeps its action with no change in the extension beyond the recipe&apos;s line.</advantage>
+      <drawback>The one-mission run the idea finds of little value stays a first-class path, and its viability depends on the training mission range allowing an author-named set and on the training&apos;s instructions living in a plugin skill; whether a one-mission run counts as the store&apos;s last training is left for the last training record to settle.</drawback>
+    </alternative>
+    <alternative id="Reshape with path, drop button">
+      The skill is reshaped into the training, keeping an optional mission path so one named mission can still be trained alone from a terminal, while the finished mission window&apos;s Capture principles button and its recipe are removed and the window carries no action.
+      <advantage>The store has one writer and one procedure, the extension offers only the Settings section&apos;s training, and an author who wants one mission&apos;s lessons can still name it without a second skill.</advantage>
+      <drawback>The finished window loses its only action, and the path argument is kept for a use the extension no longer surfaces; it depends on the training mission range allowing a named set and on the training&apos;s instructions living in a plugin skill.</drawback>
+    </alternative>
+    <alternative id="Reshape with path, button trains">
+      The skill is reshaped into the training, keeping an optional mission path for one-mission runs from a terminal, and the finished mission window&apos;s button is repointed to start the project-wide training over the new missions rather than a run on this mission alone.
+      <advantage>One writer and one procedure, a finished mission&apos;s window still prompting a training at the natural moment, while the one-mission form stays reachable for a deliberate backfill.</advantage>
+      <drawback>Two extension controls start the same run, the window&apos;s no longer acting on the mission it shows, and a path argument stays that the extension never passes; it depends on the training&apos;s instructions living in a plugin skill and on how the training run&apos;s assignment is settled.</drawback>
+    </alternative>
+    <alternative id="Reshape wholly, button trains">
+      The skill is reshaped into the training with no one-mission form: its file, renamed or not, becomes the training over several missions, the positional mission path and the per-path repeat guard go, and the finished mission window&apos;s button is repointed to start that training.
+      <advantage>The per-mission run disappears as the idea wants, one procedure built on the existing capture&apos;s machinery writes the store, and the finished window keeps an action at the moment a mission ends.</advantage>
+      <drawback>The window&apos;s only action no longer concerns its own mission and duplicates the Settings control; the option requires the training&apos;s instructions to live in a plugin skill, and `Principle-capture: &lt;path&gt;`, its console rows, and every doc naming the per-mission run are replaced, with no alias under the plugin&apos;s no-migration rule.</drawback>
+    </alternative>
+    <alternative id="Reshape wholly, drop button">
+      The skill is reshaped into the training with no one-mission form, and the finished mission window&apos;s Capture principles button, its shipped recipe, and `captureButton` are removed, the window becoming a read-only view with the Settings section as the training&apos;s only extension entry point.
+      <advantage>The simplest end state: one skill, one procedure, one control, and no path left in the extension or the plugin that trains from a single mission, matching the idea&apos;s view that learning needs much work done.</advantage>
+      <drawback>The finished window has no action at all, and no way remains to learn from one mission deliberately; it requires the training&apos;s instructions to live in a plugin skill, and removes a shipped recipe and its per-workspace variant setting that users may have picked.</drawback>
+    </alternative>
+    <alternative id="Remove skill, button trains">
+      The skill `/capture-mission-principle-updates` is deleted outright, with its console rows and docs entries, the training being the store&apos;s only writer wherever its instructions live, and the finished mission window&apos;s button is repointed to start that training.
+      <advantage>The training is designed free of the per-mission skill&apos;s shape, its positional path, repeat guard, and `Principle-capture: &lt;path&gt;` subject, while the finished window still offers a training at the moment a mission ends.</advantage>
+      <drawback>If the training&apos;s instructions live in an extension-owned prompt, a project on any host without the extension is left with no way to write the store at all; the window&apos;s action duplicates the Settings control and no longer concerns its own mission.</drawback>
+    </alternative>
+    <alternative id="Remove skill, drop button">
+      The skill is deleted outright, the training being the store&apos;s only writer wherever its instructions live, and the finished mission window&apos;s Capture principles button and recipe are removed, the window carrying no action.
+      <advantage>A clean, hard cut: no per-mission form survives in the plugin or the extension, and the Settings section is the one place the store is trained, as the task assignment guideline is kept.</advantage>
+      <drawback>The finished window loses its only action, and if the training&apos;s instructions live in an extension-owned prompt, hosts without the extension lose every way to write the store and the plugin&apos;s own docs must describe a store nothing in the plugin maintains.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Training instructions home">
     <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
