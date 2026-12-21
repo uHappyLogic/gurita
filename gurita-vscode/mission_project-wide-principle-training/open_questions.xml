@@ -438,6 +438,36 @@
   </open-question>
   <open-question id="Override reason prompts">
     <question>Does a training of the principle store still ask the author for the missing reason behind an override, as the per-mission capture does once for each override recorded without one, now that one training covers the overrides of several missions?</question>
+    <alternative id="Per-override prompts kept">
+      The training keeps the per-mission capture&apos;s step 4 unchanged across all the missions it reads: every override recorded without a reason (a non-agreeing `Alternative-answer:` or a bare non-agreeing `Manual-answer:`) is eligible, the author is told the eligible count and asked once to accept every best guess, skip every prompt, or review them one at a time, and each prompt shows the question, the recommendation, the recorded option, and the session&apos;s best guess to accept, replace, or skip.
+      <advantage>Overrides stay the store&apos;s strongest source, as the capture treats them, and every reason a new principle rests on can be one the author stated or endorsed; the one-shot choice already keeps a large backfill to a single answer when the author wants it.</advantage>
+      <drawback>Across several missions the eligible set runs to tens or hundreds of overrides (this project alone holds 73 `Alternative-answer:` commits and the reference project 335), so reviewing them one at a time is a long session about answers the author may no longer remember, against the idea&apos;s wish not to have to see anything specifically; how large the set is turns on the siblings Training mission range and Training volume handling.</drawback>
+    </alternative>
+    <alternative id="Best guesses used silently">
+      The training asks no reason for any override: every override recorded without one takes the session&apos;s best guess, derived as today from the removed block&apos;s alternatives, recommendation, and recorded option, as its rationale, exactly as the capture&apos;s accept every best guess choice does, and the author never sees a reason prompt.
+      <advantage>No interaction is spent on reasons, so the author&apos;s part in a training stays whatever the direction consultation is, as the idea asks, while overrides still yield candidate principles as they do in the capture.</advantage>
+      <drawback>A principle can rest on a reason the author never gave or saw, and a wrong guess, multiplied over many missions, can push the store in a direction the author does not hold, with nothing marking which entries came from guesses.</drawback>
+    </alternative>
+    <alternative id="Overrides as unexplained evidence">
+      The training asks no reason and invents none: an override recorded without a reason yields no candidate by itself, as a skipped prompt does in the capture, but counts as evidence from what its removed block holds, the recorded option against the rejected recommendation and any cited entry it went against, so that overrides recurring in one direction across missions can surface a principle or flag an entry where a single one could not.
+      <advantage>Nothing in the store rests on a guessed reason, and the volume of several missions supplies through repetition the signal a stated reason gave one mission at a time, with no prompt at all.</advantage>
+      <drawback>A lone override whose reason is distinctive teaches nothing, and every override&apos;s reason is read only from the block&apos;s own wording, so the store learns less from overrides, the capture&apos;s main source, than either asking or guessing would let it.</drawback>
+    </alternative>
+    <alternative id="One prompt per override pattern">
+      The training groups the overrides recorded without a reason by the trade-off their best guesses share across missions, and asks the author once per group to confirm, correct, or reject the guessed reason, showing the group&apos;s size and one or two of its questions; an override fitting no group takes its best guess silently or is left unexplained.
+      <advantage>Reasons the author endorsed back the principles at a cost bounded by the number of patterns rather than of overrides, and a pattern is the unit a principle is written at anyway.</advantage>
+      <drawback>Grouping is the session&apos;s own judgement, so a wrong grouping puts one reason on overrides made for different ones, and the prompts lie close to the direction questions, so whether they stay a separate step or fold into that consultation turns on the sibling Consultation triggers.</drawback>
+    </alternative>
+    <alternative id="Prompts only for weak guesses">
+      The training asks a reason only for the overrides whose best guess the removed block does not support, where neither the recorded alternative&apos;s advantages nor the recommended one&apos;s drawbacks show why it was preferred, or where the override alone would create or change an entry; every other override takes its best guess silently, and the prompts, possibly held to a fixed maximum per training, keep the capture&apos;s accept, state, or skip form.
+      <advantage>The author is asked only where their answer can change what the store learns, so a training over many missions stays short while the reasons it is least sure of come from the author.</advantage>
+      <drawback>Which guesses count as weak is the session&apos;s own call, invisible to the author, so a confident but wrong guess is never checked, and without a cap the number of prompts still grows with the missions read.</drawback>
+    </alternative>
+    <alternative id="Reason asked at answer time">
+      The training asks no reason; instead the plugin&apos;s answer path asks for an optional one-line reason when an answer overrides the recommendation, writing it into the answer commit&apos;s body, and the extension&apos;s question view offers the same, so a later training reads the reason directly; overrides recorded before the change, or whose reason was declined, take the best guess silently.
+      <advantage>The reason is given while the decision is fresh, by the author who just made it, so it is more reliable than any reason reconstructed during a training over missions long finished, and the training itself never prompts.</advantage>
+      <drawback>Every override gains a prompt during the answering the plugin keeps lean, the answer skills, the extension&apos;s question view, and the answer commit&apos;s body format all change, and every override already in the log (all of this project&apos;s and the reference project&apos;s) still has no stated reason.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Training commit confirmation">
     <question>Once the author has been consulted on direction, does a training of the principle store commit the changed store on its own, or does it still wait for one confirmation after the author has reviewed the working-tree change, as the per-mission capture does?</question>
