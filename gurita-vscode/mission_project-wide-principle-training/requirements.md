@@ -148,5 +148,9 @@ The missions tool `core/tools/missions.py` gains a new query, or a new option on
 
 A training applies one hard cut at the lower bound of the author's range, for every mission: the first 25% of a mission's accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up, so a mission with any accepted recommendation has at least one in its early share.
 
+### Training control at zero
+
+The Settings section's training control is drawn disabled while the count of new missions is zero, as it is while no folder is open or a training run is going, and the section's fixed line then says that no mission has passed since the store was last trained. The control becomes enabled once the count reaches one.
+
 ## Out of Scope
 
