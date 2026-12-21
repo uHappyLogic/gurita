@@ -172,5 +172,9 @@ An accepted recommendation that falls after the early share stays evidence, at a
 
 The skill that runs a training is named `train-principle-store`. Its directory under `core/skills/` is renamed from `capture-mission-principle-updates`, the host trees are rebuilt, and every mention of the old name is rewritten, with no alias kept, so an old per-mission line fails instead of running a project-wide training. The Settings run starts `/gurita:train-principle-store`.
 
+### Training commit subject
+
+A training commits the store under the fixed subject `Principle-training: answer_decision_principles.md`, the marker followed by the store's path as a descriptor that never varies. The missions tool's query finds the last training by matching that whole subject exactly, as `finish_commits` in `core/tools/missions.py` matches a marker followed by a path. The subject carries no count of missions read and no other varying value.
+
 ## Out of Scope
 

@@ -1,23 +1,4 @@
 <open-questions>
-  <open-question id="Training commit subject">
-    <question>What exactly is the fixed subject of a training&apos;s commit of the principle store, which the missions tool&apos;s new query matches to find the last training: a bare marker such as &quot;Principle-training:&quot; with nothing after it, or a marker followed by a value such as the store&apos;s path or the number of missions read?</question>
-    <recommendation option="Marker with store path">It keeps the marker-and-descriptor form every skill commit has, with no exception to the committing rule, as Workflow-bootstrap: missions already carries a constant descriptor, while the match stays an equality on one fixed subject, and a count after the marker would vary and sit as the bookkeeping the Last training record decision keeps out of the commit.</recommendation>
-    <alternative id="Marker with store path">
-      The training commits under the marker followed by a fixed descriptor that never varies, the store&apos;s path `answer_decision_principles.md` (or an equally constant word naming the store), giving `Principle-training: answer_decision_principles.md`. The query matches that whole subject exactly, as `finish_commits` in `core/tools/missions.py` matches a marker followed by a path.
-      <advantage>It keeps the `&lt;Marker&gt;: &lt;descriptor&gt;` form every other skill commit has, the descriptor naming what was trained as `Mission-finish: &lt;path&gt;` names what was finished, while the match stays an equality on one constant subject.</advantage>
-      <drawback>The descriptor carries no information, since the store always stands at the root under that one name, so it is a constant written only for the form&apos;s sake, and a later move or rename of the store would change the subject the query must match.</drawback>
-    </alternative>
-    <alternative id="Bare marker">
-      The training commits the store under the subject `Principle-training:` with nothing after the marker, the same text on every training. The missions tool&apos;s new query takes the latest commit whose whole subject, trimmed, equals that marker, and reads no value.
-      <advantage>Matching is a plain equality on one constant, so there is no value to parse, validate, or get wrong, and no training can write a subject the query fails to recognize.</advantage>
-      <drawback>It is the one skill-layer commit that breaks the `&lt;Marker&gt;: &lt;descriptor&gt;` subject form the committing rule in `core/skills/README.md` gives every file-changing skill, so that rule needs an exception, and in a log listing each training reads the same, saying nothing about what it covered.</drawback>
-    </alternative>
-    <alternative id="Marker with mission count">
-      The training commits under the marker followed by the number of missions it read, such as `Principle-training: 20 missions`, the value differing from one training to the next. The query matches any subject that opens with the marker, the value read by no one to decide which commit is the last training.
-      <advantage>The log itself shows how much each training covered, so the history of the store&apos;s trainings reads at a glance with `git log --oneline` while still following the `&lt;Marker&gt;: &lt;descriptor&gt;` form.</advantage>
-      <drawback>The query must match by prefix and accept any value, so the subject is not one fixed string and a malformed or hand-written value still passes for a training, and the count sits close to the bookkeeping the Last training record decision keeps out of the commit, inviting a reader to treat it as a record of what was read.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Count refresh triggers">
     <question>When does the Settings window&apos;s principle training section re-read the count of missions new since the last training: only when the window opens and when a training run&apos;s terminal closes, as the Task assignment guideline section is redrawn, or also whenever a mission finishes or the git history otherwise changes while the window stands open?</question>
     <recommendation option="Guideline section triggers">The count is stale only while the window stays visibly shown through a finish, since showing it again or Refresh re-reads it, and a stale enabled control costs little because the skill, runnable by hand, has to handle a run with no new mission anyway, so the guideline section&apos;s existing path serves without tying the Settings window to the git watcher.</recommendation>
