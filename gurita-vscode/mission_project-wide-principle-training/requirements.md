@@ -104,5 +104,9 @@ The reference project `/Users/lucask/workspace/bottom_up_kingdom/` serves as des
 
 The training's instructions hold one canonical header paragraph that says only what the file is (confirmed keep/eliminate directives, weighed as advice and cited where they bear, an entry's presence meaning it is confirmed) and names no skill, agent, or procedure. Every training writes it verbatim above the entries, replacing whatever header stands, and a newly created store gets the same text.
 
+### Last training record
+
+A training commits the changed store under a fixed subject of its own, such as `Principle-training:`, and the latest commit under that subject marks when the store was last trained. A mission is new by its place in the log relative to that commit. The commit carries no list of what it read, its position alone being the record, and the store's text gains no bookkeeping. No other commit touching the store file passes for a training.
+
 ## Out of Scope
 

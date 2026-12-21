@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Last training record">
-    <question>What does a training of the principle store `answer_decision_principles.md` leave in the project that marks when the store was last trained, for the Settings section&apos;s count of new missions and for the next training to read: a commit under a fixed subject, the last commit touching the store file whatever made it, or a record kept in the store itself?</question>
-    <recommendation option="Fixed-subject commit position">A fixed marker read back from the log is how the plugin already records finishes and starting-state anchors, so a hand edit, a move, or a task commit touching the store never passes for a training, a reused mission path cannot hide a later mission, and the store&apos;s text, read whole by every recommendation pass, gains no bookkeeping.</recommendation>
-    <alternative id="Fixed-subject commit position">
-      A training commits the changed store under a fixed subject of its own (for instance `Principle-training:`), and the latest commit under that subject is the mark: missions are new by their place in the log relative to that commit. The commit carries no list of what it read; its position alone is the record.
-      <advantage>Follows the plugin&apos;s existing pattern of a fixed marker read back from the log (`Mission-finish:`, `Task-completion:`), so a hand edit, a file move, or a task commit touching the store can never pass for a training, and the store&apos;s text, read whole by every recommendation pass, gains nothing.</advantage>
-      <drawback>A point in time says nothing about which missions a training actually read, so a mission finished before the mark but left out of that run is counted as trained; how much that matters turns on the sibling question of which missions one training reads. A training that changes nothing in the store leaves no commit unless an empty commit is allowed.</drawback>
-    </alternative>
-    <alternative id="Fixed-subject commit naming missions">
-      A training commits under a fixed subject of its own, and the commit also names each mission it read, as one body line or one `Gurita-*`-style trailer per mission path; the record is the set of missions named across those commits, and a mission is new when no training commit names it.
-      <advantage>Records exactly what was learned from rather than when, so a mission left out of a run, or read by a run whose range was chosen by hand, is still counted correctly, and the record stays in the log where the missions tool already reads trailers with `--with-trailers`, keeping the store&apos;s text untouched.</advantage>
-      <drawback>The heaviest record to write and read: every training commit carries a list that grows with the missions it covered (20 finished here, 44 in the reference project), the count needs a set difference over all training commits rather than one log lookup, and a training that changes nothing still has to commit to record what it read.</drawback>
-    </alternative>
-    <alternative id="Last commit touching store">
-      No record of its own: the last commit touching `answer_decision_principles.md`, whatever its subject, marks the last training, read with `git log -1 -- answer_decision_principles.md` exactly as the guideline run reads `task_assignment_guideline.md`.
-      <advantage>Mirrors the task assignment guideline&apos;s keeping, which the goal names as the model, and needs no new marker, subject, or field anywhere.</advantage>
-      <drawback>Any edit counts as a training: in this project the store&apos;s last commit is `Task-completion: Rename the Contributor and Policy Files` (2026-11-18), and in the reference project it is the `Workflow-bootstrap: missions` move (2026-11-22), so a rename, a move, a header correction, a per-mission capture, or a hand edit silently resets the count of new missions.</drawback>
-    </alternative>
-    <alternative id="Training mark in store">
-      The store itself carries one line, kept by each training, naming when it was last trained (a date or the commit it was trained up to); the Settings count and the next training read that line from the file.
-      <advantage>The mark travels with the file and is readable without git, and a later edit that is not a training leaves it standing, so it survives renames, moves, and hand edits that a log-based reading would mistake for a training.</advantage>
-      <drawback>The store today has no status field and is read whole by every recommendation pass, so the line is bookkeeping in advice text; a hand edit can change or drop it with no check failing, and it cannot name the commit that writes it, only the one before, so a date or parent reference has to stand in.</drawback>
-    </alternative>
-    <alternative id="Trained missions listed in store">
-      The store itself carries the list of missions it has been trained on, one path per mission, rewritten by each training; a mission is new when the list does not name it.
-      <advantage>Records exactly what the store has learned from, in the file that holds the learning, readable without git and unaffected by commits that touch the file for other reasons.</advantage>
-      <drawback>The list grows with every mission (44 already in the reference project) inside a file every recommendation pass reads whole, spending its context on bookkeeping; a mission path is reused text that a finished mission&apos;s removed directory no longer backs, and a hand edit can drop an entry with no check failing.</drawback>
-    </alternative>
-    <alternative id="Extension-held record">
-      Nothing in the project marks the training: the extension keeps when the store was last trained, or which missions it covered, in its own per-user state beside `runAssignments` in `~/.gurita/`, updated when a training run it started finishes.
-      <advantage>Leaves the store, the log, and the plugin untouched, keeping the record in the one component that prints the count.</advantage>
-      <drawback>The record is per user and per machine, so a clone, a second contributor, or a training run outside the extension never updates it, and a training that cannot read it from the project falls short of the question&apos;s need for the next training to read the mark; it holds only if the training lives in the extension rather than in a plugin skill, which the sibling question on where the training&apos;s instructions live decides.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Missions counted as new">
     <question>Which missions does the Settings section count as new since the principle store was last trained: only missions whose `Mission-finish:` commit came after that training, or also live missions that already hold recorded answers?</question>
     <recommendation option="Finished since training">It counts from the one record the plugin keeps for finished work, with no read of answer commits: a counted mission&apos;s answer set can no longer grow, no mission counts twice, and the number returns to zero after a training.</recommendation>
@@ -395,7 +361,6 @@
   </open-question>
   <open-question id="Count computation home">
     <question>What computes the number of new missions since the principle store&apos;s last training that the Settings section prints: a query of the bundled missions tool whose print the extension reads, as the Finished missions row reads `missions .`, or git reads the extension makes itself?</question>
-    <depends-on question="Last training record" option="Fixed-subject commit position"/>
     <recommendation option="Missions tool query">What counts as the last training and as a new mission is defined once, in the one tool that reads git for the plugin, and a training runs the same query to find its missions, so the number the section prints and the set a training reads cannot drift apart.</recommendation>
     <alternative id="Missions tool query">
       The missions tool `core/tools/missions.py` gains a new query, or a new option on an existing one, that finds the last training itself and prints the missions new since it, or their count. The extension runs that query through the bundled copy with `python3` from the project root and reads its print, as `src/finishedMissions.ts` reads `missions .`. The extension makes no git read of its own for the count.
@@ -465,7 +430,6 @@
   </open-question>
   <open-question id="Training control at zero">
     <question>Can a training of the principle store be started from its Settings section while the section&apos;s count of new missions is zero, or is the control disabled until at least one new mission has passed?</question>
-    <depends-on question="Last training record" option="Fixed-subject commit position"/>
     <recommendation option="Disabled at zero">At zero a training has no mission to read, so a click could only spend a session to learn that; a training declined or abandoned before its commit leaves the count above zero, so no wanted rerun is shut out, and the window never offers what its own count says is empty.</recommendation>
     <alternative id="Disabled at zero">
       The control is drawn disabled while the count is zero, besides while no folder is open or a training run is going, and the section&apos;s fixed line says that no mission has passed since the store was last trained. It becomes enabled once the count reaches one.
