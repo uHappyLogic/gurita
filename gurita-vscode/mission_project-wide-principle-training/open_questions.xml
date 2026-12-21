@@ -1,48 +1,4 @@
 <open-questions>
-  <open-question id="Store header upkeep">
-    <question>Who keeps the header paragraph of `answer_decision_principles.md` current? It names a `recommend-open-question` agent that no longer exists and the per-mission capture as the file&apos;s only writer, and the capture carries it over unchanged. Does a training rewrite it each time, does this mission correct it once, or is it left as it stands?</question>
-    <recommendation option="Training writes fixed name-free header">One fixed text defines the header a newly created store gets and heals every project&apos;s stale header on its next training, and because it names no skill, agent, or procedure it cannot go stale at the next rename, which is how this header went stale.</recommendation>
-    <alternative id="Training writes fixed name-free header">
-      The training&apos;s instructions hold one canonical header paragraph that says only what the file is (confirmed keep/eliminate directives, weighed as advice and cited where they bear, presence meaning confirmed) and names no skill, agent, or procedure, and every training writes it verbatim above the entries, replacing whatever header stands.
-      <advantage>It heals every project on its next training and, naming nothing, does not go stale again when the plugin renames a reader or writer, so the text in the training&apos;s instructions rarely needs touching; it also defines the header a newly created store gets.</advantage>
-      <drawback>A reader opening the file no longer learns from it which steps read it or which one writes it, so the &quot;written only by&quot; guard against hand edits is lost; an author&apos;s header edits are overwritten each run, and replacing an older copy&apos;s header sits close to the conversion the no-migration rule bars.</drawback>
-    </alternative>
-    <alternative id="Training writes fixed named header">
-      The training&apos;s instructions hold one canonical header paragraph that names the store&apos;s current readers (the recommendation pass&apos;s pick half through `recommend-procedure.md`, and `/review-mission-idea`) and the training as its writer, and every training writes that text verbatim above the entries, replacing whatever header stands. The plugin&apos;s maintainers update that text in the same change that renames a reader or writer.
-      <advantage>The header heals itself in every project on its next training, the reference project&apos;s header naming `try-answer-questions-by-principle` included, and the one text also defines the &quot;header paragraph alone&quot; the capture today names for an absent store but never spells out.</advantage>
-      <drawback>The store stays coupled to plugin names, so the text is one more place every rename must touch, and a project&apos;s header is stale between a plugin upgrade and its next training; an author&apos;s own edits to the header are overwritten each run, and rewriting a header an older plugin copy wrote sits close to the conversion the no-migration rule bars, though done inside the store&apos;s ordinary whole rewrite. Whether a training ever runs in the reference project rests on the reference project changes question.</drawback>
-    </alternative>
-    <alternative id="Training writes no header">
-      The store becomes a title and its entries only: every training writes it without a header paragraph, dropping any header it finds, and what the store is and how it is read is said only in the plugin&apos;s own skills, shared procedures, and user documentation.
-      <advantage>Nothing in the store can go stale about the plugin at all, every project&apos;s stale header disappears on its next training, and every recommendation pass, which reads the store whole, reads a few hundred bytes less.</advantage>
-      <drawback>The file no longer explains itself to the author or a session opening it cold, including that presence means confirmed and that entries are advice rather than filters, which then rests wholly on `recommend-procedure.md` carrying it; dropping an older copy&apos;s header is the same near-conversion as any training-owned rewrite.</drawback>
-    </alternative>
-    <alternative id="Training composes header each run">
-      No header text is fixed anywhere: each training rewrites the header paragraph itself, describing the store&apos;s readers and writer as the session understands them from the plugin it runs under.
-      <advantage>The header follows the plugin&apos;s current shape without any maintainer keeping a canonical text, and it can mention what is particular to the project&apos;s store.</advantage>
-      <drawback>The text varies from run to run, adding review noise to every training&apos;s diff and leaving room for the session to name something wrong or invented, which is the staleness the question exists to remove, now produced afresh rather than inherited.</drawback>
-    </alternative>
-    <alternative id="Correct once with current names">
-      This mission edits this project&apos;s header once, replacing the `recommend-open-question` agent and the per-mission capture with the store&apos;s current readers and writer, and the training then carries the header over unchanged, as the capture does today.
-      <advantage>The smallest change: one edit to one paragraph fixes the stale names here, and the training needs no header rule of its own.</advantage>
-      <drawback>The header goes stale again at the next rename of a reader or writer, which is how it went stale this time; other projects&apos; headers, the reference project&apos;s included, stay as they are, and a store created afresh still has no defined header text.</drawback>
-    </alternative>
-    <alternative id="Correct once to name-free text">
-      This mission rewrites this project&apos;s header once into a paragraph that says only what the file is and names no skill, agent, or procedure, and the training then carries it over unchanged.
-      <advantage>One edit that stays true through later renames in this project, with no header rule added to the training and nothing rewritten in any other project.</advantage>
-      <drawback>Other projects, the reference project included, keep whatever header their older copy wrote, and a store created afresh still gets no defined header text; the file also stops telling a reader which step writes it.</drawback>
-    </alternative>
-    <alternative id="Remove the header once">
-      This mission deletes this project&apos;s header paragraph once, leaving the title and entries, and the training then carries the store over as it finds it, writing no header of its own.
-      <advantage>Nothing in this project&apos;s store can go stale about the plugin again and the store read on every recommendation pass shrinks, without touching any other project&apos;s file.</advantage>
-      <drawback>Other projects keep their stale headers, and the file loses its own statement of what it is and how its entries are weighed, which then rests wholly on the plugin&apos;s procedures.</drawback>
-    </alternative>
-    <alternative id="Leave the header as it stands">
-      Nobody changes the header: this mission leaves it naming the `recommend-open-question` agent and the per-mission capture, and the training carries it over unchanged, as the capture does, for good.
-      <advantage>No work and no rule: the header is not read by any step&apos;s logic, the recommendation procedure carries how the store is weighed, and the training stays focused on the entries.</advantage>
-      <drawback>The store keeps telling every reader, the author and every recommendation session that reads it whole, about an agent that no longer exists and a writer that this mission may reshape or remove, and the stale part only grows as the plugin moves on.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Last training record">
     <question>What does a training of the principle store `answer_decision_principles.md` leave in the project that marks when the store was last trained, for the Settings section&apos;s count of new missions and for the next training to read: a commit under a fixed subject, the last commit touching the store file whatever made it, or a record kept in the store itself?</question>
     <recommendation option="Fixed-subject commit position">A fixed marker read back from the log is how the plugin already records finishes and starting-state anchors, so a hand edit, a move, or a task commit touching the store never passes for a training, a reused mission path cannot hide a later mission, and the store&apos;s text, read whole by every recommendation pass, gains no bookkeeping.</recommendation>

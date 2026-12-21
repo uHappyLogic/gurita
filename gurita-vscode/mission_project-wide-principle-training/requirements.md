@@ -100,5 +100,9 @@ The training is a third extension-owned run beside `assign` and `guideline`: a n
 
 The reference project `/Users/lucask/workspace/bottom_up_kingdom/` serves as design evidence only. Its history and store are read while the training is designed (its answer commits, the place of accepted recommendations among their questions, its 18-entry store with its retired-skill header, its milestone-era answers from before its finished-mission record) to inform choices such as the early share, volume handling, and what a training may change. The finished training is never run there.
 
+### Store header upkeep
+
+The training's instructions hold one canonical header paragraph that says only what the file is (confirmed keep/eliminate directives, weighed as advice and cited where they bear, an entry's presence meaning it is confirmed) and names no skill, agent, or procedure. Every training writes it verbatim above the entries, replacing whatever header stands, and a newly created store gets the same text.
+
 ## Out of Scope
 
