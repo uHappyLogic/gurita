@@ -88,5 +88,9 @@ An accepted recommendation in the early share yields a new principle only togeth
 
 A training asks the author for no reason behind an override and invents none. An override recorded without a reason yields no candidate by itself, as a skipped prompt does in the per-mission capture, but counts as evidence from what its removed block holds: the recorded option against the rejected recommendation, and any cited entry it went against. Overrides recurring in one direction across missions can thus surface a principle or flag an entry where a single one could not.
 
+### Training commit confirmation
+
+After the consultation on direction, a training writes the whole changed store into the working tree, tells the author it is ready to review (with `git diff -- answer_decision_principles.md` or the editor's own diff), and asks once whether to commit it. The author can ask for changes in review rounds, each answered by editing the store in place and asking again, as in the per-mission capture and the guideline run. Acceptance commits the one file. An explicit rejection restores the store from the training's own snapshot and commits nothing.
+
 ## Out of Scope
 

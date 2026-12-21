@@ -1,28 +1,4 @@
 <open-questions>
-  <open-question id="Training commit confirmation">
-    <question>Once the author has been consulted on direction, does a training of the principle store commit the changed store on its own, or does it still wait for one confirmation after the author has reviewed the working-tree change, as the per-mission capture does?</question>
-    <recommendation option="Confirm once after review">It keeps the one gate the capture and the guideline run both have: one training rewrites the store from many missions at once, so the changed text can go well beyond the directions asked about, and nothing should reach a file every recommendation pass reads whole before the author has had the chance to see its wording.</recommendation>
-    <alternative id="Confirm once after review">
-      After the consultation on direction, the training writes the whole changed store into the working tree, tells the author it is ready to review (with `git diff -- answer_decision_principles.md` or the editor&apos;s own diff), and asks once whether to commit it. As the per-mission capture&apos;s step 7 and the guideline run&apos;s prompt both do, the author can ask for changes in review rounds, each answered by editing the store in place and asking again. Acceptance commits the one file. An explicit rejection restores the store from the training&apos;s own snapshot and commits nothing.
-      <advantage>It keeps the one gate both existing store and guideline writers already have: nothing reaches the shared store, which every recommendation pass reads whole, until the author has seen the actual wording. One training rewrites the store from several missions at once, so the changed text can be much larger than the directions the author was asked about.</advantage>
-      <drawback>Consultation and confirmation together mean at least two rounds of author attention per training. The session cannot finish or close its terminal on its own after the last consultation answer, which goes against the one-click feel the Settings section aims for.</drawback>
-    </alternative>
-    <alternative id="Commit without confirmation">
-      Once the consultation on direction is over, the training writes the changed store and commits it straight away under its subject, asking nothing more. The author reads the change afterwards in the commit. An unwanted change is undone the way a bad answer already is, by reverting the commit and letting a later training reconcile.
-      <advantage>Consultation is the one place the author steers, so a run can end and close by itself as soon as the last direction is settled. The store also never sits half-done in the working tree, where a parallel run or a stray edit could pick it up.</advantage>
-      <drawback>Wording, prunes, and merges the author never saw reach every later recommendation pass, and the training could rewrite entries well beyond the directions the author was asked about. A revert also has to fit whatever marks the last training, which the &quot;Last training record&quot; sibling owns: a reverted training commit could still count as the store&apos;s last training.</drawback>
-    </alternative>
-    <alternative id="Confirm only unconsulted changes">
-      The training commits on its own when every change it made to the store follows from a direction the author settled in consultation. When it also made a change the author was never asked about, such as a hygiene shortening, a prune, or a merge, it writes the store, lets the author review the working-tree change, and asks once whether to commit, with the same review rounds and snapshot restore as the per-mission capture.
-      <advantage>A training that only carried out what the author decided skips the second round of attention, while a change made on the training&apos;s own judgment still cannot be committed unseen.</advantage>
-      <drawback>The session has to sort each change into consulted or unconsulted, and that judgment can be wrong, which makes the gate harder to state and test than a fixed rule. How often the gate fires depends on what the author is consulted on, which the &quot;Consultation triggers&quot; sibling owns: if consultation covers every change, this option is the same as committing without confirmation.</drawback>
-    </alternative>
-    <alternative id="Leave the change uncommitted">
-      The training writes the changed store into the working tree and ends without committing. The author reviews it and commits it themselves, or discards it.
-      <advantage>The author has full control with no gate the session must run: they can edit the store by hand before committing, and the session needs no snapshot, review loop, or commit step.</advantage>
-      <drawback>It breaks the project&apos;s rule that a file-changing skill commits its own paths under its own subject, and the guideline run&apos;s practice that the session commits. A hand commit has no fixed subject, so it may not leave the mark the next training and the Settings count rely on (the &quot;Last training record&quot; sibling&apos;s axis). A forgotten working-tree change could also be swept into an unrelated commit.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Training run assignment">
     <question>Where do the harness, model, and effort of the training run started from the Settings window come from: a third entry beside `assign` and `guideline` in the Auto-assign and guideline runs section, kept per user under `runAssignments`, or a shipped recipe&apos;s variant picked once per workspace, as the Capture principles button&apos;s is?</question>
     <applied-principle>Strongest setting on the whole-set judgment</applied-principle>
