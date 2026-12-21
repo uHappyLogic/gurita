@@ -124,5 +124,9 @@ The skill `/capture-mission-principle-updates` is reshaped into the training, wi
 
 The early share is counted against every question the mission recorded an answer for, under any marker (`Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`), taken as one sequence across all its review rounds. An accepted recommendation is early when its place falls in the early share of that one sequence, so the questions of a later round, which come after the first round's, fall in it only when the first round is small.
 
+### Answer commit record changes
+
+Answer commits stay exactly as they are, and the plugin adds no record of a question's place or of how a recommendation was accepted. A training reads only what answer commits already hold: the subject, the body, and the removed block. A block's place among its siblings is found by reading `open_questions.xml` at the parent of the answer commit. A single acceptance is told from a sweep acceptance, if at all, only by a guess from runs of consecutive `Recommendation-answer:` commits close together in time.
+
 ## Out of Scope
 
