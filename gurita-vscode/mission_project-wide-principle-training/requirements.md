@@ -136,5 +136,9 @@ The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly r
 
 Nothing counts as a training until the first training over several missions runs. No `Principle-capture:` commit of the per-mission capture, under any subject, is read as one, so until then every mission in the record counts as new (all 20 finished missions in this project, all 44 in the reference project).
 
+### Answer reading mechanism
+
+A new query of `core/tools/missions.py`, such as `answers PATH`, taking a root or one mission's path as `missions` does, joins each `Manual-answer:`, `Alternative-answer:`, and `Recommendation-answer:` commit to its mission by the discovery pattern read with `open_questions.xml`, live and finished alike. Per answer it prints the hash, date, mission, marker, and Short Title, the body with trailers dropped, and the question block the commit removed, verbatim and unparsed, in the order the answers were recorded. The training runs that one fixed call and does all interpretation itself: whether an answer agrees or overrides, the recommended option, and the `<applied-principle>` citations. The missions tool stays the one reader of git, and the training makes no git read of its own for answers.
+
 ## Out of Scope
 
