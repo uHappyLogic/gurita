@@ -64,5 +64,9 @@ A training treats the principle store as one body of principles, recomposed from
 
 Each training reads the recorded answers of exactly the missions that are new since the last training, the same set the Settings section counts, and never a mission an earlier training already read. The first training therefore takes the whole record. What earlier trainings learned reaches a later one only through the entries the store already holds.
 
+### Live missions in training
+
+A training reads the recorded answers of finished missions only, those with a `Mission-finish: <path>` commit. A live mission's answers stay unread, however many it already holds, until its finish brings its whole answer set into the next training, so every mission is read once, with a closed answer set.
+
 ## Out of Scope
 
