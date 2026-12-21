@@ -92,5 +92,9 @@ A training asks the author for no reason behind an override and invents none. An
 
 After the consultation on direction, a training writes the whole changed store into the working tree, tells the author it is ready to review (with `git diff -- answer_decision_principles.md` or the editor's own diff), and asks once whether to commit it. The author can ask for changes in review rounds, each answered by editing the store in place and asking again, as in the per-mission capture and the guideline run. Acceptance commits the one file. An explicit rejection restores the store from the training's own snapshot and commits nothing.
 
+### Training run assignment
+
+The training is a third extension-owned run beside `assign` and `guideline`: a new `RunKey` with its own entry under `runAssignments` in `~/.gurita/variants.json`, kept per user for every project. It is picked in the Auto-assign and guideline runs section from the same harness, model, and effort lists, Claude Desktop never offered, and falls back to the default task assignment (or the shipped Claude Code, `opus`, `high`) while unset. The run's line is composed from those three values by `composeLine`, as the guideline run's is.
+
 ## Out of Scope
 
