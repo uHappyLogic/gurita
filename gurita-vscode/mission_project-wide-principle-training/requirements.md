@@ -76,5 +76,9 @@ A training reads only the answers of missions the missions tool lists, those und
 
 The training's instructions are a plugin skill under `core/skills/`, rendered into every host tree by the build and runnable by hand on Claude Code, Antigravity, or Codex without the extension. The Settings window's run starts a line naming that installed skill (`/gurita:<skill>`, `$gurita:` on Codex), as the Capture principles button runs `/gurita:capture-mission-principle-updates` today, and the extension holds no prompt of its own for the training.
 
+### Question order for share
+
+An accepted recommendation's place is its rank among its mission's answer commits (`Manual-answer:`, `Alternative-answer:`, `Recommendation-answer:`) in the order they were committed, read from the path-scoped log of the mission's `open_questions.xml`. The plugin's ordering of questions stays as it is, no impact ranking is introduced, and a training judges no impact itself.
+
 ## Out of Scope
 
