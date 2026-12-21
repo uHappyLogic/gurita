@@ -6,6 +6,54 @@ Bring the training of the recommendation guideline, the principle store `answer_
 
 ## Relevant starting state
 
+### Principle store
+
+`answer_decision_principles.md` stands at the project root, 7.6 KB holding a header paragraph and nine `### <Short Title>` entries, each a keep/eliminate directive with an optional one-line `*Origin:*`, and no status field or record of which missions it has learned from. Its header still names a `recommend-open-question` agent, which no longer exists: the recommendation pass picks inline. It is read whole by `core/shared/recommend-procedure.md`, the pick half of `/discuss-open-question` and `/recommend-all-open-questions`, which weighs a bearing principle as advice and cites it as an `<applied-principle>` child of the block, and by `/review-mission-idea`. `/init-mission-base-workflow` copies an older `milestones/` store to the root, and `tests/test_define_scope.py` and `tests/test_missions_live.py` name the root path.
+
+### Per-mission capture skill
+
+`core/skills/capture-mission-principle-updates/SKILL.md` is the store's sole writer. It takes one positional mission path, not `--mission`, live or finished, and walks that mission's `Manual-answer:`, `Alternative-answer:`, and `Recommendation-answer:` commits through a path-scoped log on its `open_questions.xml`. Each answer is classed `non-override`, `agrees`, or `overrides`. New principles come only from overrides with a reason (the author is asked for a missing one, offered a best guess, with blanket accept or skip choices) and from manual answers carrying reasoning. Agreeing answers are evidence only: an `<applied-principle>` they carry shields that entry from pruning or narrowing, and an accepted rationale contradicting an entry flags it for a narrow, generalize, replace, or delete ladder. It writes one whole-store rewrite in place, interactively, for the author to review with `git diff`, and on one confirmation commits it under `Principle-capture: <path>` with one body line per change, or restores its own snapshot. Its repeat guard greps that subject for the one path. The suite pins only its eight rows in `tests/fixed_console_lines.tsv`.
+
+### Training history
+
+This project has two `Principle-capture:` commits, both from 2026-09-27, under the retired subjects `Principle-capture: milestone_30_two-pass-recommendation-sweep` and `Principle-capture: milestone_31_inline-answer-sweep`, which have no trailing slash. Between them they added five entries and revised one, and no capture has run since. `/finish-mission` never invokes the capture. Nothing records which missions a store change was learned from except those commits' subjects.
+
+### Answer commits
+
+Every recorded answer is one commit on its mission's `open_questions.xml` and `requirements.md`. Its subject is `<Marker>: <Short Title>`. Its body is the lifted "`<option>` — `<rationale>`", the lifted "`<id>` — `<what-it-is>`", or the author's own text. Its removed lines hold the whole block as the author saw it, including its alternatives, `<applied-principle>` citations, and `<recommendation>`. A recommendation accepted one at a time with `/answer-open-question-with-recommendation` and one accepted by the sweep `/answer-all-open-questions-with-recommendation` commit with the same subject and body, so the log does not tell them apart. The extension's question card no longer carries an **Answer with recommendation** button: picks are accepted together through `Approve picks and review again`. Counted by subject, this history holds 1,230 `Recommendation-answer:`, 73 `Alternative-answer:`, and 35 `Manual-answer:` commits, the earliest from 2026-07-02.
+
+### Question order
+
+`core/tools/open_questions.py` keeps blocks in document order. `add` appends a block. `sort`, which the recommendation pass runs under `Question-ordering:`, moves the recommended blocks first in `walk` order: a block named by a `<depends-on>` tag comes before the block naming it, and ties stay in document order. The blocks with no recommendation follow. No step orders questions by impact, and "most-significant-first ranking" is a retired form of the recommendation pass in `core/skills/README.md`. The sweep records answers one commit each in `walk` order, and the extension's question view shows one card at a time with a position counter. A block's place among its siblings when it was answered can be read only from `open_questions.xml` at the parent of its answer commit.
+
+### Missions tool and the finished-mission record
+
+`core/tools/missions.py`, which the extension bundles, reads finished work from commits. `missions .` lists every mission, live and finished, with the finished ones newest first by finish date, and the extension's Finished missions row reads exactly that print (`src/finishedMissions.ts`). The record of finished missions starts at the first `Mission-finish:` commit, on 2026-11-18. It now holds 20 finished missions, and work finished earlier under milestone forms is not finished to the tool. `summary` and `show` give a finished mission's summary and `requirements.md`. No query reads `Principle-capture:` commits or a mission's answer commits.
+
+### Settings window's Task assignment guideline section
+
+The Settings window (`src/settingsWindow.ts`, page `src/webview/settings.ts`) has seven bordered, collapsible sections, each opening on one fixed line saying what it holds. Its **Task assignment guideline** section says whether `task_assignment_guideline.md` stands in the project root and draws one control, **Write the guideline** or **Update the guideline**. The control is disabled while no folder is open or while a guideline run is going, and the section shows no count. The section and every mission window are redrawn when the run's terminal closes. **Auto-assign and guideline runs** holds each extension-owned run's harness, model, and effort, kept per user in `~/.gurita/variants.json` under `runAssignments` (`src/runAssignments.ts`), which has entries for `assign` and `guideline` only. A run with no entry falls back to the default task assignment, and Claude Desktop is never offered.
+
+### Guideline run
+
+`src/guidelineRun.ts` starts one interactive line in a terminal of its own as `python3 runner.py chain [--close-when-finished] -- LINE`, its write (first write or update) judged from whether the file stands, with no git read at start. It keeps an in-memory note so only one run goes at a time. The line is composed by `composeLine` from the guideline run's three values and the extension-owned prompt `guideline_prompt.md`, filled by `src/guidelinePrompt.ts` with the write and the bundled missions tool's path. `scripts/bundle.js` copies that prompt, `assign_prompt.md`, `shipped_recipes.md`, and `core/tools/missions.py` into `bundled/`. The session learns from `Task-completion:` commits read with `tasks . --with-body --with-trailers`. An update reads only tasks completed since `git log -1 -- task_assignment_guideline.md` and asks only about kinds that are new or whose tasks ran under other values. The session commits the one file under a fixed subject once the person agrees, and the extension itself writes nothing.
+
+### Finished mission window's Capture principles button
+
+A finished mission's window (`src/finishedWindow.ts`), opened from the Finished missions row, carries one action, **Capture principles**. It runs the shipped button recipe `capture-mission-principle-updates` (`BUTTON_RECIPES.capturePrinciples` in `src/recipes.ts`), whose `fable high` variant is `claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`. The mission's path fills `<path>` positionally. The run starts at the project root in a terminal held under that path, with its variant picked once per workspace (`captureButton` in `src/pane.ts`). Nothing else in the extension reads the principle store or `Principle-capture:` commits.
+
+### User documentation
+
+`docs/workflow.md`'s "The answer-principle-learning loop" and `docs/skill-reference.md`'s `capture-mission-principle-updates <path>` entry describe the capture as run for one named mission, whenever the author likes and naturally after its finish. `docs/design-claims.md` claim 5, "Advice gets better with each mission", says the capture reads a mission's answers, mainly the overrides, and measures recommendation agreement with and without the store. `gurita-vscode/USAGE.md` documents the Settings window's sections, the guideline run, and the Capture principles button.
+
+### Reference project
+
+`/Users/lucask/workspace/bottom_up_kingdom/` holds a 21.7 KB root store of 18 entries, whose header names the retired skills `try-answer-questions-by-principle` and `try-capture-answer-principle`. Its store history is two `Principle-capture:` commits on 2026-09-25 (`milestone_90_…`, `milestone_92_…`), a hand edit on 2026-09-26, and the move to the root by `Workflow-bootstrap: missions` on 2026-11-22. It has 44 `Mission-finish:` commits, from 2026-11-20 to 2026-12-20, and 3,281 `Recommendation-answer:`, 335 `Alternative-answer:`, and 152 `Manual-answer:` commits. No `task_assignment_guideline.md` stands there, and its one live mission is defined.
+
+### Record and work in flight
+
+Of the 20 finished missions, Per-task assignment (2026-11-30) introduced `task_assignment_guideline.md`, its Settings run, Auto-assign, and the `Gurita-*` trailers. Activity bar view and per-mission windows (2026-11-23) made Settings a window of its own, and VS Code extension update pack (2026-12-20) is the latest finish. No other live mission overlaps this one's scope. The idea `ideas/project-wide-principle-training/` is marked handed over to this mission and stands untouched until this mission's finish removes it.
+
 ## Decisions
 
 ## Out of Scope
