@@ -50,10 +50,14 @@ the test of claim 12. No suite runs the other tests yet.
 
 ### 5. Advice gets better with each mission.
 
-- **Design:** The capture skill reads the answers of a mission, and mainly the
-  answers where the user did not accept the recommendation. It writes the
-  reasons as principles in one store for the project. The recommender reads
-  that store. The recorded decision text does not cite the principles.
+- **Design:** The training skill reads the answers of all the missions that
+  finished after the last training. It reads each mission one time. The
+  overrides and the reasons of the user have the most weight. A
+  recommendation that the user accepted early in a mission has more weight
+  than a recommendation that the user accepted later. The training changes
+  the principles in one store for the project. It asks the user only when
+  the answers go in two directions. The recommender reads that store. The
+  recorded decision text does not cite the principles.
 - **Metric:** Agreement between the recommendation and the recorded decision,
   with and without the store.
 
@@ -205,8 +209,8 @@ the test of claim 12. No suite runs the other tests yet.
   recommendation out of date, the skill removes that recommendation and keeps
   the alternatives. The requirements review flags a possibly resolved
   question and does not delete it. Bootstrap changes only its own workflow
-  section of the context file. Capture writes the principle store, but
-  commits only after the user reads the diff. On rejection, it restores the
+  section of the context file. The training writes the principle store,
+  but commits only after the user reads the diff. On rejection, it restores the
   store as it was.
 - **Metric:** Count of records lost without a user command (must be 0).
 
