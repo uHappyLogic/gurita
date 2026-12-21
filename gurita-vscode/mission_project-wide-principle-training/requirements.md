@@ -168,5 +168,9 @@ A training keeps the per-mission capture's rule unchanged: there is no ceiling o
 
 An accepted recommendation that falls after the early share stays evidence, at a lesser weight than an early acceptance or an override. It still bears on existing entries by citation and by contradiction, entering the training's cross-mission tally for or against an entry at a reduced weight, so it shields or flags an entry only when enough such acceptances line up, never on its own. It never sources or supports a new principle.
 
+### Training skill name
+
+The skill that runs a training is named `train-principle-store`. Its directory under `core/skills/` is renamed from `capture-mission-principle-updates`, the host trees are rebuilt, and every mention of the old name is rewritten, with no alias kept, so an old per-mission line fails instead of running a project-wide training. The Settings run starts `/gurita:train-principle-store`.
+
 ## Out of Scope
 
