@@ -435,6 +435,41 @@
   </open-question>
   <open-question id="Consultation triggers">
     <question>On what is the author consulted during a training of the principle store: only where the answers pull apart on a direction, as in being asked which of two leanings the store should hold, or also on each new principle or each change to an existing entry?</question>
+    <alternative id="Every split only">
+      The author is asked once for each direction on which the read answers pull apart, as in the idea&apos;s &quot;9 dropped them, 3 kept them. Which should the store hold?&quot;, whatever the size of the minority. Nothing else in the training asks them. New principles, revisions, narrowings, replacements, and deletions of existing entries, and form-only hygiene, are composed from the answers and the author&apos;s split choices without a question.
+      <advantage>It matches the idea&apos;s own words: the author &quot;does not need to see anything specifically&quot; and wants only to be consulted on direction. That keeps a training over many missions, about 1,340 answer commits here and about 3,770 in the reference project, down to a handful of questions, so the one-click run stays short.</advantage>
+      <drawback>A new principle drawn from accepted recommendations, a source the per-mission capture never mined, can enter a store that every recommendation pass reads whole, and an existing entry can be deleted or replaced because the answers ran unanimously against it, without the author being asked about either. Whether the author sees those changes at all then rests on the sibling Training commit confirmation axis.</drawback>
+    </alternative>
+    <alternative id="Close splits only">
+      The author is asked only where the answers split without a clear majority, under a threshold the training states. A lopsided split is settled toward the majority without a question, the store recording it as the majority&apos;s direction, perhaps with its exception as a scope clause. Nothing else is asked: new principles, changes to existing entries, and hygiene are composed without a question.
+      <advantage>It asks the fewest questions of any option. Most of the answers are accepted recommendations, so most leanings are lopsided and settle themselves, and the author is asked only where the record really does not say which way they lean.</advantage>
+      <drawback>The idea&apos;s own example, 9 against 3, is lopsided and was still to be asked. A small minority is often a real scope distinction rather than noise, and settling it by count can harden a rule the author would have scoped. It also adds a threshold that must be chosen and defended. Like Every split only, it leaves any review of new or changed entries to the sibling Training commit confirmation axis.</drawback>
+    </alternative>
+    <alternative id="Splits and reversals">
+      The author is asked on every split. They are also asked wherever the answers, even unanimously, would reverse or remove what an existing entry decides: replacing or deleting an entry, or adding a principle that contradicts one. New principles that contradict nothing, narrowing or generalizing an entry while keeping its direction, and form-only hygiene go in without a question.
+      <advantage>An existing entry is a direction the author once stated, mostly in the reasoning behind an override, so turning it around is itself a change of direction. This option asks about every reversal, whether it comes from a split or from the store itself, and lets additive and refining changes through quietly.</advantage>
+      <drawback>The line between a reversal and a refinement is a judgement the training makes, and narrowing a scope clause far enough can reverse an entry in practice while counting as a refinement. New principles drawn from accepted recommendations still enter unasked.</drawback>
+    </alternative>
+    <alternative id="Splits and new principles">
+      The author is asked on every split and on each principle a training would add as a new entry, keeping, rewording, or striking it. Changes to existing entries (revision, narrowing, generalizing, replacing, deleting) and form-only hygiene go in without a question.
+      <advantage>Learning from accepted recommendations is the new, riskier source: their bodies are the recommender&apos;s own reasoning, so a principle distilled from them may only echo the advisor back to itself. Asking on each new entry keeps an unvetted rule out of the store, while revisions to entries the author already vetted run quietly.</advantage>
+      <drawback>A training over many missions may propose many new entries, so the questions grow with the volume the training exists to absorb. Meanwhile an existing entry can be replaced or deleted without a question, which is arguably the larger change of direction.</drawback>
+    </alternative>
+    <alternative id="Splits, new, and reversals">
+      The author is asked on every split, on each new principle, and on each change that reverses or removes what an existing entry decides (replace, delete, or a contradicting addition). Narrowing or generalizing an entry while keeping its direction, and form-only hygiene, go in without a question.
+      <advantage>Every change to the store&apos;s set of directions, whether one is added, turned around, or taken away, passes the author. Only the refinements that keep a direction and tidy its wording are left to the training.</advantage>
+      <drawback>It asks the most questions of the options that ask one at a time while still leaving something unasked. It inherits both the reversal-versus-refinement judgement of Splits and reversals and the growing count of new-entry questions of Splits and new principles.</drawback>
+    </alternative>
+    <alternative id="Every substantive change">
+      The author is asked, one question at a time, on every split and on every substantive change: each new entry and each revision, narrowing, generalization, replacement, or deletion of an existing one. Only form-only hygiene (shortening an over-long directive, merging two plain duplicates) goes in without a question, since it changes nothing an entry decides.
+      <advantage>Nothing the store decides changes without the author&apos;s word, the same standard as the guideline run&apos;s prompt (&quot;write and commit nothing they have not seen and agreed to&quot;). It needs no judgement on what counts as a reversal or how big a split must be.</advantage>
+      <drawback>It goes against the idea&apos;s stated wish to be consulted on direction only and to need to see nothing specifically. A training over several missions can propose many changes, so the one-click run becomes a long interactive session, and the author ends up approving entries item by item rather than steering the store&apos;s direction.</drawback>
+    </alternative>
+    <alternative id="Batched change list">
+      The author is asked on every split one at a time. Every substantive change (each new entry and each revision, narrowing, generalization, replacement, or deletion) is then presented in one list, each with a line on what it decides and the answers behind it, and the author strikes or keeps items in a single reply before the store is written. Form-only hygiene is not listed.
+      <advantage>Every substantive change passes the author, as in Every substantive change, but in one consultation round rather than a question per item. That keeps a training over many missions to the split questions plus one reply.</advantage>
+      <drawback>One long list invites skimming, so a deletion buried among many additions gets the same glance as a wording change. A list reviewed before the write also overlaps the review that the sibling Training commit confirmation axis governs, so if a confirmation after the write is kept, the author may review the same changes twice.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Override reason prompts">
     <question>Does a training of the principle store still ask the author for the missing reason behind an override, as the per-mission capture does once for each override recorded without one, now that one training covers the overrides of several missions?</question>
