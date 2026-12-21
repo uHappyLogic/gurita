@@ -144,5 +144,9 @@ A new query of `core/tools/missions.py`, such as `answers PATH`, taking a root o
 
 The missions tool `core/tools/missions.py` gains a new query, or a new option on an existing one, that finds the last training itself and prints the missions new since it, or their count. The extension runs it through the bundled copy with `python3` from the project root and reads its print, as `src/finishedMissions.ts` reads `missions .`, and makes no git read of its own for the count. A training runs the same query to find the missions it reads.
 
+### Early share size
+
+A training applies one hard cut at the lower bound of the author's range, for every mission: the first 25% of a mission's accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up, so a mission with any accepted recommendation has at least one in its early share.
+
 ## Out of Scope
 
