@@ -184,5 +184,9 @@ The Settings section re-reads the count, by running the missions tool's new-sinc
 
 Just before committing, a training runs its missions-tool query for new missions again. For each mission finished since its first read, it dispatches the per-mission digest agent, merges the new digest into the store it already changed, consults the author on any direction that digest adds, and asks again whether to commit. It repeats the check until one finds no new finish and only then commits, so every mission finished before the training's record has been read by it.
 
+### Training section naming
+
+The Settings section is headed **Answer decision principles**, after its file, and its one control reads **Train the principles** whether or not a store stands, the label never switching. Whether the run creates the store or updates it is told only by the section's absent or standing fixed line.
+
 ## Out of Scope
 
