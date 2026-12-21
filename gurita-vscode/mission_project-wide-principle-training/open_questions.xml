@@ -95,6 +95,36 @@
   </open-question>
   <open-question id="Training mission range">
     <question>Which missions&apos; answers does one training of the principle store read: only the missions new since the last training, every mission in the project&apos;s record each time, or a set the author names for that run?</question>
+    <alternative id="New missions only">
+      Each training reads the recorded answers of exactly the missions new since the last training, the same set the Settings section counts, and no mission an earlier training already read. What earlier trainings learned reaches it only through the entries the store already holds.
+      <advantage>It follows the task assignment guideline&apos;s update, which reads only tasks completed since `git log -1 -- task_assignment_guideline.md`, so the printed count names exactly what one click reads. Each run costs only the work done since the last one, and no answer is weighed twice across trainings.</advantage>
+      <drawback>A leaning visible only across the whole history, the learning the idea says needs a lot of work, is seen only where it already stands as an entry. A pattern split across two trainings, too thin in each, is never seen whole. Its set is only as sound as the last-training marker and the definition of a new mission, which the siblings Last training record and Missions counted as new own.</drawback>
+    </alternative>
+    <alternative id="Whole record each time">
+      Every training reads the answers of every mission in the project&apos;s record, whatever earlier trainings read, and checks the whole store against all of them each time. The count of new missions only says when a training is due, not what it reads.
+      <advantage>Every training sees the author&apos;s full mindset at once, so patterns spanning many missions surface and each entry is re-judged against all the evidence. Correctness does not depend on a last-training marker, so a lost or mis-read marker costs nothing.</advantage>
+      <drawback>Its cost grows with the history at every click, rereading about 1,340 answer commits here and about 3,770 in the reference project, which weighs on the sibling Training volume handling. Old answers keep pulling at each training, so a leaning the author has since dropped is still counted, and the count printed beside the button no longer describes the run it starts.</drawback>
+    </alternative>
+    <alternative id="Author-named set">
+      The author names the missions a training reads for each run, any finished or live mission in the record, with the count of new missions serving only as a hint.
+      <advantage>The author decides what the store learns from: a run can target one area of work, leave out an atypical mission, or revisit old missions on purpose.</advantage>
+      <drawback>It breaks the goal&apos;s one-click training: the Settings section needs a picker or the run must ask before reading anything. Nothing stops a mission from being skipped forever or read twice, and the count no longer marks what has been trained on.</drawback>
+    </alternative>
+    <alternative id="New by default, whole on demand">
+      One click reads only the missions new since the last training. The section also offers a second control, a full training that reads every mission in the record, which the author starts when they judge it due.
+      <advantage>The routine click stays as cheap as the work since the last training and matches the printed count, while the author can still run a pass that sees the whole history and re-judges every entry against it.</advantage>
+      <drawback>Two scopes to build, document, test, and pin in console lines. The author must judge when a full pass is due, and its cost is that of reading the whole record, as in Whole record each time.</drawback>
+    </alternative>
+    <alternative id="New by default, author-adjusted">
+      One click proposes the missions new since the last training, and before reading anything the author may add missions to that set or remove missions from it for this run. With no change, the run reads the new missions alone.
+      <advantage>It keeps the default one-click run bounded and tied to the count, while letting the author widen it to an older mission or drop an atypical one without a separate mode.</advantage>
+      <drawback>Every run carries a set-editing step, a picker in the Settings window or a question in the session, which the goal&apos;s one click and the author&apos;s wish to see nothing in particular both push against. An adjusted run leaves the question of which missions have been trained on less clear for the next count.</drawback>
+    </alternative>
+    <alternative id="New plus trailing window">
+      Each training reads the missions new since the last training plus a fixed number of the missions just before them, already read by an earlier training, as a trailing window of context.
+      <advantage>A pattern straddling the boundary between two trainings is seen whole, and the most recent work weighs more, while the cost stays bounded by the new missions plus a fixed overlap.</advantage>
+      <drawback>The window size is arbitrary, and the overlapping missions&apos; answers are weighed again unless the training discounts them, so recent leanings risk being counted twice. Long-range patterns beyond the window are still missed, and it depends on the same last-training marker as New missions only.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Live missions in training">
     <question>Does a training of the principle store read the answers already recorded in a mission that is still live, or only those of finished missions? A live mission&apos;s answer set can still grow after a training has read it.</question>
