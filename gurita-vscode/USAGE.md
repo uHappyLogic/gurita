@@ -1495,9 +1495,9 @@ harness check. Like the mission windows it survives a restart or a window reload
 open it comes back in the editor group and tab position it held, redrawn from fresh reads, and a
 second one coming back while it is already open is closed.
 
-The window's seven sections stand one beneath the other under their headings: **Harnesses**, **Models
+The window's eight sections stand one beneath the other under their headings: **Harnesses**, **Models
 and efforts**, **Default task assignment**, **Auto-assign and guideline runs**, **Task assignment
-guideline**, **Variants**, and **Discord**. Each is set apart from the others as a bordered block of its own,
+guideline**, **Answer decision principles**, **Variants**, and **Discord**. Each is set apart from the others as a bordered block of its own,
 with space between one block and the next and its heading larger than the headings inside it. Each
 opens, directly beneath its heading, on one fixed line saying what it holds, shown whatever the
 section's state, before its values are read and when they could not be read included:
@@ -1513,6 +1513,10 @@ section's state, before its values are read and when they could not be read incl
 - **Task assignment guideline**: `Writes task_assignment_guideline.md, the guideline Auto-assign
   follows, in the project root with you, in an interactive session in a terminal under the
   Assignment guideline run's values.`
+- **Answer decision principles**: `Trains answer_decision_principles.md, the principles
+  recommendations weigh, in the project root from the answers of the missions finished since its
+  last training, with you, in an interactive session in a terminal under the Principle training
+  run's values.`
 - **Variants**: `Every action recipe in alphabetical order, each with its variants: where a variant
   comes from, which is the default, and its lines.`
 - **Discord**: `Connects this project to a Discord server through a bot of its own: its token, the
@@ -1954,6 +1958,36 @@ no folder being open or the run's values or the prompt not read, shows one
 error notification beginning `The task assignment guideline run was not started:` with the cause,
 and starts nothing.
 
+### Answer decision principles
+
+Under **Answer decision principles** the window says on one fixed line whether the principle store,
+`answer_decision_principles.md`, stands directly in the project root: `No
+answer_decision_principles.md stands in the project root yet: a training writes it from the new
+missions.` while it is absent, and `answer_decision_principles.md stands in the project root: a
+training updates it from the new missions.` once it stands. Beneath it the window prints how many
+finished missions are new since the store was last trained, as `1 finished mission is new to train
+from.` or `N finished missions are new to train from.`, and while none is, the one neutral line `No
+finished mission is new to train from.`, which names no last training and reads the same whether a
+training has ever run or not. A finished mission counts once its `Mission-finish:` commit comes
+after the latest `Principle-training: answer_decision_principles.md` commit, every finished
+mission counting while there is none, and a live mission never counts. The extension takes the
+count from the print of the bundled missions tool's `untrained` query, run with `python3` from the
+project root, and runs no git of its own for it; a count that could not be read is shown as `The
+count of new finished missions could not be read.` with the cause beneath it. With no folder open
+the section says `No folder is open, so there is no project root to train the principles in.`
+
+The section draws one control, **Train the principles**, which reads the same with or without a
+store: whether the run writes the store first or updates it is told only by the line above. A click
+starts the principle training run (below) at once, with no confirmation. The control is drawn
+disabled while no folder is open, while a training run is going, which the section then names,
+`Training the principle store… Its terminal shows the run.`, while the count is zero, and while it
+could not be read; it is enabled from a count of one, a store standing or not.
+
+The count is read afresh at exactly three moments: every time the window opens or is shown again,
+on **Refresh**, and when a training run's terminal closes. Nothing else reads it while the window
+stands open, and the window does not follow the git log, so a mission finished meanwhile shows
+only after one of those moments.
+
 ### Principle training run
 
 The principle store, `answer_decision_principles.md` directly in the project root, is trained by
@@ -1962,6 +1996,10 @@ training. The extension starts that skill as a run of its own from the Settings 
 prompt of its own for it: the skill finds the missions it reads, consults you, and commits the
 store itself, and the extension writes nothing into the project.
 
+- **The start.** **Train the principles** under Answer decision principles (above) starts the run.
+  A request that cannot start it, no folder being open or the run's values not read, shows one
+  error notification beginning `The principle training run was not started:` with the cause, and
+  starts nothing.
 - **The line.** The run is one interactive line, composed from the **Principle training** run's
   three values as they stand when it starts (see Auto-assign and guideline runs above), in its
   harness's interactive form, its prompt the installed skill alone with no argument:
@@ -1980,7 +2018,7 @@ store itself, and the extension writes nothing into the project.
   `A run training the principle store is already going.` and bringing the running terminal
   forward. The note is a note of its own: a guideline run or an install or update run going
   neither refuses it nor is refused by it. When the terminal closes the note is cleared and the
-  Settings window is told, so it can draw its part again.
+  Answer decision principles section is drawn again, the store's line and the count read afresh.
 
 ### Variants
 

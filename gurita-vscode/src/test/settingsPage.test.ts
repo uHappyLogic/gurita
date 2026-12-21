@@ -138,7 +138,7 @@ test('the window belongs to no mission and draws no close control, no tab, and n
   );
   assert.deepStrictEqual(
     view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent),
-    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Task assignment guideline', 'Variants', 'Discord'],
+    ['Harnesses', 'Models and efforts', 'Default task assignment', 'Auto-assign and guideline runs', 'Task assignment guideline', 'Answer decision principles', 'Variants', 'Discord'],
     'its parts stand under their headings, in that order',
   );
   assert.ok(!view.all().some((each) => each.has('line-edits')), 'no part of named lines stands beneath Variants');
@@ -1593,7 +1593,7 @@ test('the window draws the task assignment guideline part beneath the two runs: 
   assert.ok(view !== undefined);
   const headings = view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent);
   assert.strictEqual(headings.indexOf('Task assignment guideline'), headings.indexOf('Auto-assign and guideline runs') + 1, 'the part stands beneath Auto-assign and guideline runs');
-  assert.strictEqual(headings.indexOf('Variants'), headings.indexOf('Task assignment guideline') + 1, 'and above Variants');
+  assert.strictEqual(headings.indexOf('Answer decision principles'), headings.indexOf('Task assignment guideline') + 1, 'and above Answer decision principles');
   assert.deepStrictEqual(guidelinePart(page), {
     texts: ['Task assignment guideline', GUIDELINE_PART_LINE],
     buttons: [['Write the guideline', true]],
@@ -1656,6 +1656,101 @@ test('while the extension posts a guideline run as going, the part names the wri
 
   page.send({ type: 'pluginRun', run: { harness: 'claude', action: 'install', scopes: ['project'] } });
   assert.deepStrictEqual(guidelinePart(page).buttons, [['Update the guideline', false]], 'an install or update run going leaves the guideline control enabled');
+});
+
+const PRINCIPLES_PART_LINE =
+  "Trains answer_decision_principles.md, the principles recommendations weigh, in the project root from the answers of the missions finished since its last training, with you, in an interactive session in a terminal under the Principle training run's values.";
+const PRINCIPLES_ABSENT_LINE = 'No answer_decision_principles.md stands in the project root yet: a training writes it from the new missions.';
+const PRINCIPLES_STANDS_LINE = 'answer_decision_principles.md stands in the project root: a training updates it from the new missions.';
+const PRINCIPLES_NONE_NEW_LINE = 'No finished mission is new to train from.';
+const PRINCIPLES_NO_FOLDER_LINE = 'No folder is open, so there is no project root to train the principles in.';
+
+/** The window's Answer decision principles part: its texts, in order, and its buttons, each its label and whether it is disabled. */
+function principlesPart(page: Page): { texts: string[]; buttons: [string, boolean][] } {
+  const view = settingsView(page);
+  assert.ok(view !== undefined, 'the window is drawn');
+  const parts = view.all().filter((each) => each.has('principles') && each.has('settings-section'));
+  assert.strictEqual(parts.length, 1, 'the window draws one principles part');
+  return {
+    texts: parts[0].all().filter((each) => ['h4', 'p', 'pre'].includes(each.tagName)).map((each) => each.textContent),
+    buttons: parts[0]
+      .all()
+      .filter((each) => each.tagName === 'button' && !each.has('toggle'))
+      .map((each): [string, boolean] => [each.textContent, each.disabled]),
+  };
+}
+
+test('the window draws the Answer decision principles part beneath the task assignment guideline: whether the store stands, the count of new missions, and Train the principles, enabled only from a count of one with a folder open, a click posting the request', () => {
+  const page = loadSettings();
+  const view = settingsView(page);
+  assert.ok(view !== undefined);
+  const headings = view.all().filter((each) => each.tagName === 'h4').map((each) => each.textContent);
+  assert.strictEqual(headings.indexOf('Answer decision principles'), headings.indexOf('Task assignment guideline') + 1, 'the part stands beneath Task assignment guideline');
+  assert.strictEqual(headings.indexOf('Variants'), headings.indexOf('Answer decision principles') + 1, 'and above Variants');
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE],
+    buttons: [['Train the principles', true]],
+  }, 'until the extension posts the part, the control is drawn disabled');
+
+  page.send({ type: 'principles', principles: { state: 'read', stands: false, count: 0 } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_ABSENT_LINE, PRINCIPLES_NONE_NEW_LINE],
+    buttons: [['Train the principles', true]],
+  }, 'with no store and no new mission the part says both, the zero line naming no training, and the control is disabled');
+
+  page.send({ type: 'principles', principles: { state: 'read', stands: false, count: 1 } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_ABSENT_LINE, '1 finished mission is new to train from.'],
+    buttons: [['Train the principles', false]],
+  }, 'with no store a count of one enables the first training');
+  let count = page.posted.length;
+  focused(page, 'train-principles').click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'trainPrinciples' }], 'a click posts the request to the extension');
+  assert.match(focused(page, 'train-principles').title, /trains answer_decision_principles\.md/);
+
+  page.send({ type: 'principles', principles: { state: 'read', stands: true, count: 21 } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_STANDS_LINE, '21 finished missions are new to train from.'],
+    buttons: [['Train the principles', false]],
+  }, 'once the store stands the same control, its label unchanged, trains it');
+  count = page.posted.length;
+  named(page, 'Train the principles').click();
+  assert.deepStrictEqual(page.posted.slice(count), [{ type: 'trainPrinciples' }]);
+
+  page.send({ type: 'principles', principles: { state: 'read', stands: true, count: 0 } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_STANDS_LINE, PRINCIPLES_NONE_NEW_LINE],
+    buttons: [['Train the principles', true]],
+  }, 'with a store standing and no new mission the same neutral line stands and the control is disabled');
+
+  page.send({ type: 'principles', principles: { state: 'failed', stands: true, cause: 'Error: not a git repository' } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_STANDS_LINE, 'The count of new finished missions could not be read.', 'Error: not a git repository'],
+    buttons: [['Train the principles', true]],
+  }, 'a count that could not be read is drawn with its cause, the control disabled');
+
+  page.send({ type: 'principles', principles: { state: 'noFolder' } });
+  assert.deepStrictEqual(principlesPart(page), {
+    texts: ['Answer decision principles', PRINCIPLES_PART_LINE, PRINCIPLES_NO_FOLDER_LINE],
+    buttons: [['Train the principles', true]],
+  }, 'with no folder open there is no project root, and the control is drawn disabled');
+});
+
+test('while the extension posts a training run as going, the part names it and draws Train the principles disabled, until it posts that none is, a guideline run leaving it enabled', () => {
+  const page = loadSettings();
+  page.send({ type: 'principles', principles: { state: 'read', stands: true, count: 3 } });
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('principles-run')), [], 'no run is named while none goes');
+  page.send({ type: 'guidelineRun', run: { write: 'update' } });
+  assert.deepStrictEqual(principlesPart(page).buttons, [['Train the principles', false]], 'a guideline run going leaves the training control enabled');
+  page.send({ type: 'trainingRun', going: true });
+  assert.deepStrictEqual(
+    page.root.all().filter((each) => each.has('principles-run')).map((each) => [each.getAttribute('role'), each.textContent]),
+    [['status', 'Training the principle store… Its terminal shows the run.']],
+  );
+  assert.deepStrictEqual(principlesPart(page).buttons, [['Train the principles', true]], 'the control is drawn disabled while the run goes');
+  page.send({ type: 'trainingRun', going: false });
+  assert.deepStrictEqual(page.root.all().filter((each) => each.has('principles-run')), [], 'once no run goes, none is named');
+  assert.deepStrictEqual(principlesPart(page).buttons, [['Train the principles', false]], 'and the control is enabled again');
 });
 
 const CLAUDE_LINE = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort xhigh;';
@@ -2953,7 +3048,7 @@ test('the Discord check is drawn beside Set up Discord as the harness check is: 
   assert.deepStrictEqual([failed.state, failed.lines, failed.rows, failed.again.disabled], ['failed', ['The Discord check could not be run.'], [], false]);
 });
 
-/** Each of the window's seven sections: its own class, its heading, and the line it opens on. */
+/** Each of the window's eight sections: its own class, its heading, and the line it opens on. */
 const SECTIONS: [string, string, string][] = [
   ['harnesses', 'Harnesses', 'The harnesses a line can run on: what the check found of each, its Gurita plugin, and whether its variants are offered.'],
   ['harness-values', 'Models and efforts', "The models and efforts each harness's dropdowns offer, kept for all your projects."],
@@ -2963,6 +3058,11 @@ const SECTIONS: [string, string, string][] = [
     'guideline',
     'Task assignment guideline',
     "Writes task_assignment_guideline.md, the guideline Auto-assign follows, in the project root with you, in an interactive session in a terminal under the Assignment guideline run's values.",
+  ],
+  [
+    'principles',
+    'Answer decision principles',
+    "Trains answer_decision_principles.md, the principles recommendations weigh, in the project root from the answers of the missions finished since its last training, with you, in an interactive session in a terminal under the Principle training run's values.",
   ],
   ['variant-edits', 'Variants', 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.'],
   ['discord', 'Discord', 'Connects this project to a Discord server through a bot of its own: its token, the server, the category, and who may act, kept for this project alone.'],
@@ -2983,7 +3083,7 @@ function sectionOpenings(page: Page): [string, [string, string, string][]][] {
     ]);
 }
 
-test('every one of the seven sections opens, directly beneath its heading, on a line saying what it holds, before anything is posted, once everything is, and when its read failed', () => {
+test('every one of the eight sections opens, directly beneath its heading, on a line saying what it holds, before anything is posted, once everything is, and when its read failed', () => {
   const opened: [string, [string, string, string][]][] = SECTIONS.map(([name, heading, line]) => [
     name,
     [
@@ -2997,10 +3097,10 @@ test('every one of the seven sections opens, directly beneath its heading, on a 
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
     view.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => (child.has('settings-section') ? 'section' : child.tagName)),
-    ['h3', 'nav', 'section', 'section', 'section', 'section', 'section', 'section', 'section'],
-    'the window holds its heading, the row of anchors, and the seven sections, nothing else standing between them',
+    ['h3', 'nav', 'section', 'section', 'section', 'section', 'section', 'section', 'section', 'section'],
+    'the window holds its heading, the row of anchors, and the eight sections, nothing else standing between them',
   );
-  assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 7, 'one such line a section');
+  assert.strictEqual(view.all().filter((each) => each.has('section-line')).length, 8, 'one such line a section');
 
   page.send(CHECKED);
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true }));
@@ -3011,12 +3111,13 @@ test('every one of the seven sections opens, directly beneath its heading, on a 
     { harness: 'codex', model: 'gpt-5.5', effort: 'high', source: 'run' },
   ));
   page.send({ type: 'guideline', guideline: { state: 'read', stands: true } });
+  page.send({ type: 'principles', principles: { state: 'read', stands: true, count: 2 } });
   page.send(VARIANTS);
   page.send(discordMessage(DISCORD_HELD));
   assert.deepStrictEqual(sectionOpenings(page), opened, 'once every part is posted');
   const drawn = settingsView(page);
   assert.ok(drawn !== undefined);
-  assert.strictEqual(drawn.all().filter((each) => each.has('section-line')).length, 7, 'no line is drawn twice');
+  assert.strictEqual(drawn.all().filter((each) => each.has('section-line')).length, 8, 'no line is drawn twice');
   for (const [, , line] of SECTIONS) {
     assert.strictEqual(texts(page).filter((text) => text === line).length, 1, `${line} stands once`);
   }
@@ -3028,12 +3129,13 @@ test('every one of the seven sections opens, directly beneath its heading, on a 
   page.send({ type: 'defaultAssignment', assignment: { state: 'failed', cause } });
   page.send({ type: 'runAssignments', runs: [{ run: 'assign', state: 'failed', cause }, { run: 'guideline', state: 'failed', cause }, { run: 'training', state: 'failed', cause }] });
   page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
+  page.send({ type: 'principles', principles: { state: 'failed', stands: false, cause } });
   page.send({ type: 'variants', variants: { state: 'failed', cause } });
   page.send(discordMessage({ ...DISCORD_HELD, credential: { state: 'held', cause } }));
   assert.deepStrictEqual(sectionOpenings(page), opened, 'when every read failed, the line standing above the cause');
 });
 
-test('the seven sections are set apart: each a block of the one shared class, which the stylesheet borders and spaces from the next', () => {
+test('the eight sections are set apart: each a block of the one shared class, which the stylesheet borders and spaces from the next', () => {
   const page = loadSettings();
   page.send(VARIANTS);
   const view = settingsView(page);
@@ -3118,7 +3220,7 @@ function recipeStates(page: Page): Record<string, boolean> {
 const ALL_SECTIONS_OPEN = Object.fromEntries(SECTIONS.map(([name]) => [name, true]));
 const ALL_RECIPES_CLOSED = { 'discuss-new-mission-idea': false, 'Mine everywhere': false, 'Review requirements': false };
 
-test('a sticky row of anchors beneath the heading leads to each of the seven sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
+test('a sticky row of anchors beneath the heading leads to each of the eight sections, in their order, and an anchor opens a collapsed section and scrolls it into view', () => {
   const page = loadSettings();
   page.send(VARIANTS);
   const view = settingsView(page);

@@ -504,8 +504,9 @@ test("the harness check runs once in the session, across the window's close and 
       postedOf(window, 'harnessCheck').length > 0 &&
       postedOf(window, 'variants').length > 0 &&
       postedOf(window, 'discord').length > 0 &&
-      postedOf(window, 'discordCheck').length > 0,
-    'the reopened window is posted the check kept, its lists, its Discord section, and its Discord check',
+      postedOf(window, 'discordCheck').length > 0 &&
+      postedOf(window, 'principles').length > 0,
+    'the reopened window is posted the check kept, its lists, its principle store part, its Discord section, and its Discord check',
   );
   assert.deepStrictEqual(
     postedOf(window, 'harnessCheck').map((message) => (message.check as { state: string }).state),
@@ -517,12 +518,12 @@ test("the harness check runs once in the session, across the window's close and 
     ['checked'],
     'and the Discord check kept, never a run',
   );
-  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'variants', 'discord']) {
+  for (const kind of ['harnessSettings', 'harnessLists', 'defaultAssignment', 'runAssignments', 'guideline', 'guidelineRun', 'principles', 'trainingRun', 'variants', 'discord']) {
     assert.strictEqual(postedOf(window, kind).length, 1, `the reopened window is posted the ${kind} read afresh`);
   }
   assert.deepStrictEqual(
     [...new Set(window.posted.map((message) => message.type))].sort(),
-    ['defaultAssignment', 'discord', 'discordCheck', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'runAssignments', 'variants', 'workspace'],
+    ['defaultAssignment', 'discord', 'discordCheck', 'guideline', 'guidelineRun', 'harnessCheck', 'harnessLists', 'harnessSettings', 'pluginRun', 'principles', 'runAssignments', 'trainingRun', 'variants', 'workspace'],
     'the window is posted these parts alone, no list of lines beside its variants',
   );
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -601,6 +602,8 @@ test('the refresh command re-reads the open Settings window, its lists posted af
   assert.strictEqual(postedOf(window, 'defaultAssignment', from).length, 1);
   assert.strictEqual(postedOf(window, 'runAssignments', from).length, 1);
   assert.deepStrictEqual(postedOf(window, 'guideline', from), [{ type: 'guideline', guideline: { state: 'read', stands: false } }], 'and whether the guideline stands');
+  await until(() => postedOf(window, 'principles', from).length > 0, 'the refresh posts the principle store part');
+  assert.deepStrictEqual(postedOf(window, 'principles', from), [{ type: 'principles', principles: { state: 'read', stands: false, count: 0 } }], 'and whether the principle store stands, with the count of new missions');
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepStrictEqual(postedOf(window, 'harnessCheck', from), [], 'the refresh posts no check');
   assert.strictEqual(checkRuns(), runs, 'and runs none');
@@ -1655,6 +1658,140 @@ test("once the guideline stands an Update click starts the update, handed no sav
       git(root, 'commit', '-q', '-m', 'Remove the task assignment guideline');
     }
     fs.rmSync(guideline, { force: true });
+    if (kept === undefined) {
+      fs.rmSync(STORE, { force: true });
+    } else {
+      fs.writeFileSync(STORE, kept);
+    }
+  }
+});
+
+/** The principle store parts posted to `panel` beyond the first `from`, in order. */
+function principlesStates(panel: StubPanel, from = 0): unknown[] {
+  return postedOf(panel, 'principles', from).map((message) => message.principles);
+}
+
+/** The training run notes posted to `panel` beyond the first `from`, in order. */
+function trainingNotes(panel: StubPanel, from = 0): unknown[] {
+  return postedOf(panel, 'trainingRun', from).map((message) => message.going);
+}
+
+/** The finished missions new since the last training in the project `cwd`, as the missions tool's `untrained` query prints them. */
+function untrainedLines(cwd: string): string[] {
+  return execFileSync('python3', [packaged.get('bundled/missions.py') as string, 'untrained'], { cwd, encoding: 'utf8' })
+    .split('\n')
+    .filter((line) => line !== '');
+}
+
+/** Finishes a mission at `mission` in the project `cwd`: defines it in one commit and removes it under its `Mission-finish:` subject in the next. */
+function finishMission(cwd: string, mission: string, title: string): void {
+  fs.mkdirSync(path.join(cwd, mission), { recursive: true });
+  fs.writeFileSync(path.join(cwd, mission, 'requirements.md'), `# ${title}\n\n## Goal\n\nA goal.\n`);
+  git(cwd, 'add', '--', mission);
+  git(cwd, 'commit', '-q', '-m', `Mission-definition: ${mission}`);
+  git(cwd, 'rm', '-q', '-r', '--', mission);
+  git(cwd, 'commit', '-q', '-m', `Mission-finish: ${mission}`, '-m', `${title}\n\n- Done.`);
+}
+
+test("the Answer decision principles part is posted the store's state and the count the missions tool's untrained query prints, re-read on every ready message and refresh and on no other moment, a mission finished meanwhile showing only after one", async () => {
+  await checkSettled();
+  const window = openWindow();
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const store = path.join(root, 'answer_decision_principles.md');
+  try {
+    let from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => principlesStates(window, from).length > 0 && trainingNotes(window, from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(untrainedLines(root), [], 'no finished mission stands in the record');
+    assert.deepStrictEqual(principlesStates(window, from), [{ state: 'read', stands: false, count: 0 }], 'a ready message is told no store stands and no mission is new');
+    assert.deepStrictEqual(trainingNotes(window, from), [false], 'and that no training run is going');
+    // Every read an earlier ready message started is let finish, so none is taken for a later moment's.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    finishMission(root, 'lib/mission_gamma/', 'Gamma mission');
+    from = window.posted.length;
+    sendSettings({ type: 'pickRunAssignment', run: 'training', kind: 'effort', value: 'xhigh' });
+    await until(() => postedOf(window, 'runAssignments', from).length > 0, 'the pick is answered');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepStrictEqual(principlesStates(window, from), [], 'a mission finished meanwhile is not read on any other moment');
+
+    from = window.posted.length;
+    commands.get(missionTree.REFRESH_COMMAND)?.();
+    await until(() => principlesStates(window, from).length > 0, 'the refresh posts the part');
+    assert.strictEqual(untrainedLines(root).length, 1);
+    assert.deepStrictEqual(principlesStates(window, from), [{ state: 'read', stands: false, count: 1 }], 'the refresh re-reads the count, the store absent');
+
+    fs.writeFileSync(store, '# Answer decision principles\n');
+    finishMission(root, 'lib/mission_delta/', 'Delta mission');
+    from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => principlesStates(window, from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(principlesStates(window, from), [{ state: 'read', stands: true, count: 2 }], 'a ready message re-reads the count, the store standing');
+
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Principle-training: answer_decision_principles.md');
+    from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => principlesStates(window, from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(untrainedLines(root), [], 'the training commit leaves no mission new');
+    assert.deepStrictEqual(principlesStates(window, from), [{ state: 'read', stands: true, count: 0 }], 'the count falls to zero after a training');
+  } finally {
+    git(root, 'reset', '-q', '--hard', head);
+    fs.rmSync(store, { force: true });
+  }
+});
+
+test('a Train the principles click starts the training run in a terminal of its own at the project root, posting its note, a second click refused while it goes, and the close of its terminal posting the note and the count re-read', async () => {
+  const window = openWindow();
+  const kept = fs.existsSync(STORE) ? fs.readFileSync(STORE, 'utf8') : undefined;
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  try {
+    const stored = kept === undefined ? {} : JSON.parse(kept);
+    stored.harnesses = { ...(stored.harnesses ?? {}), codex: { ...(stored.harnesses?.codex ?? {}), enabled: true } };
+    stored.runAssignments = { training: { harness: 'codex', model: 'gpt-5.5', effort: 'high' } };
+    fs.writeFileSync(STORE, JSON.stringify(stored));
+    finishMission(root, 'lib/mission_gamma/', 'Gamma mission');
+
+    let from = window.posted.length;
+    const created = terminals.length;
+    sendSettings({ type: 'trainPrinciples' });
+    await until(() => terminals.length === created + 1 && trainingNotes(window, from).length > 0, 'the training run starts');
+    const terminal = terminals[created];
+    const line = lineValues.composeLine({ harness: 'codex', model: 'gpt-5.5', effort: 'high' }, 'interactive', '$gurita:train-principle-store');
+    assert.deepStrictEqual(terminal.options, {
+      name: 'Gurita: train the principle store',
+      shellPath: 'python3',
+      shellArgs: ['/extension/runner.py', 'chain', '--close-when-finished', '--', line],
+      cwd: root,
+      isTransient: true,
+    }, "the terminal's own process is the bundled runner at the project root, running the line composed from the training run's three values");
+    assert.strictEqual(terminal.shows, 1, 'the terminal is shown');
+    assert.deepStrictEqual(trainingNotes(window, from), [true], 'the window is posted the run going');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepStrictEqual(principlesStates(window, from), [], 'the start re-reads no count');
+
+    from = window.posted.length;
+    sendSettings({ type: 'ready' });
+    await until(() => trainingNotes(window, from).length > 0 && principlesStates(window, from).length > 0, 'the ready message is answered');
+    assert.deepStrictEqual(trainingNotes(window, from), [true], 'a ready message is posted the run going');
+
+    const told = notifications.length;
+    const shows = terminal.shows;
+    sendSettings({ type: 'trainPrinciples' });
+    await until(() => notifications.length === told + 1, 'the refusal is told');
+    assert.strictEqual(terminals.length, created + 1, 'no second terminal is created');
+    assert.deepStrictEqual(notifications.slice(told), [{ kind: 'information', message: 'A run training the principle store is already going.' }]);
+    assert.strictEqual(terminal.shows, shows + 1, "the refusal reveals the going run's terminal");
+
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'Principle-training: answer_decision_principles.md');
+    fs.writeFileSync(path.join(root, 'answer_decision_principles.md'), '# Answer decision principles\n');
+    from = window.posted.length;
+    closeTerminal(terminal, 0);
+    await until(() => trainingNotes(window, from).length > 0 && principlesStates(window, from).length > 0, 'the end is posted');
+    assert.deepStrictEqual(trainingNotes(window, from), [false], 'the window is posted that no training run is going');
+    assert.deepStrictEqual(principlesStates(window, from), [{ state: 'read', stands: true, count: 0 }], 'and the part re-read: the store stands and no mission is new');
+  } finally {
+    git(root, 'reset', '-q', '--hard', head);
+    fs.rmSync(path.join(root, 'answer_decision_principles.md'), { force: true });
     if (kept === undefined) {
       fs.rmSync(STORE, { force: true });
     } else {

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Answer Decision Principles Settings Section
-
-The Settings window gains a section headed **Answer decision principles** that says on a fixed line whether `answer_decision_principles.md` stands or is absent, prints the count of new missions read by running the bundled missions tool's new-since-last-training query with `python3` from the project root, with no git read of its own, and draws one control that always reads **Train the principles** and starts the training run. The control is drawn disabled while no folder is open, while a training run is going, or while the count is zero, when one neutral fixed line naming no last training says no finished mission is new to train from, and it is enabled once the count reaches one, with or without a store standing. The count is re-read at exactly every ready message of the window, the Refresh command, and the close of a training run's terminal, and the section is verified by the extension's unit tests passing under Node 22 for each drawn state and each refresh moment, with `gurita-vscode/USAGE.md` describing the section.
-
----
-
 ## Remove the Capture Principles Button
 
 The finished mission window's **Capture principles** action, its shipped recipe `capture-mission-principle-updates` in `gurita-vscode/shipped_recipes.md` and `BUTTON_RECIPES.capturePrinciples`, and `captureButton` are removed, so that window becomes a read-only view and the Settings section is the training's only entry point in the extension. It is verified by the extension's unit tests passing under Node 22 with the button's tests removed or rewritten, `gurita-vscode/USAGE.md` no longer describing the button, and a search finding the old skill name nowhere under `gurita-vscode/` outside its released changelog entries and this mission's directory.

@@ -597,12 +597,24 @@ async function pageAfter(message: unknown, mission: string): Promise<Record<stri
   return (await windowPosted(mission, 'page', from)).mission as Record<string, unknown>;
 }
 
-/** Opens the Settings window, or reveals it when it is open, and delivers the ready message its page posts on loading. */
-function showSettings(): void {
+/**
+ * Opens the Settings window, or reveals it when it is open, and delivers the ready message its page
+ * posts on loading, resolving once the answer's principle store part, read by running the missions
+ * tool and so the slowest of its reads, is posted, so no part of the answer lands after a later step.
+ */
+async function showSettings(): Promise<void> {
   settingsWindow.openSettings(context);
   const target = panelOf(settingsWindow.SETTINGS_VIEW_TYPE);
   assert.ok(target?.receive !== undefined, 'the Settings window listens to its page');
+  const from = posted.length;
   target.receive({ type: 'ready' });
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (posted.slice(from).some((message) => (message as { type?: string }).type === 'principles')) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail('the principle store part was not posted');
 }
 
 /** Closes the panel of `viewType` the extension created last, as the person closing it does. */
@@ -1265,7 +1277,7 @@ test("the Settings window's first opening runs the check once for the session, e
   assert.deepStrictEqual(checkRuns(stubbed.log), [], "no answer to a mission window's page runs the check");
 
   let from = posted.length;
-  showSettings();
+  await showSettings();
   await checkPosted('running', from);
   const checked = await checkPosted('checked', from);
   assert.deepStrictEqual(checkRuns(stubbed.log), [{ argv: ['--project', root], cwd: root }], 'run once, from the project root');
@@ -1286,14 +1298,14 @@ test("the Settings window's first opening runs the check once for the session, e
   );
 
   from = posted.length;
-  showSettings();
+  await showSettings();
   assert.deepStrictEqual(await checkPosted('checked', from), checked, 'the window shown again posts the result kept');
 
   // The window is closed and opened again: a fresh window, the result kept in the session posted to it.
   const first = panelOf(settingsWindow.SETTINGS_VIEW_TYPE);
   close(settingsWindow.SETTINGS_VIEW_TYPE);
   from = posted.length;
-  showSettings();
+  await showSettings();
   assert.notStrictEqual(panelOf(settingsWindow.SETTINGS_VIEW_TYPE), first, 'the reopening creates a window afresh');
   assert.deepStrictEqual(await checkPosted('checked', from), checked, 'the reopened window is posted the result kept');
   await new Promise((resolve) => setTimeout(resolve, 100));
@@ -1326,7 +1338,7 @@ test("the Settings window's first opening runs the check once for the session, e
   );
   assert.deepStrictEqual(again.harnesses[3], desktop, "Claude Desktop's presence is read again with the check");
   from = posted.length;
-  showSettings();
+  await showSettings();
   assert.deepStrictEqual(await checkPosted('checked', from), again, 'the fresh result is the one kept');
 
   fs.writeFileSync(stubbed.print, 'not json\n');
@@ -1341,7 +1353,7 @@ test("the Settings window's first opening runs the check once for the session, e
   await entryAfter({ type: 'ready', mission: ETA }, ETA, 'Review requirements');
   close(settingsWindow.SETTINGS_VIEW_TYPE);
   from = posted.length;
-  showSettings();
+  await showSettings();
   assert.deepStrictEqual(await checkPosted('failed', from), failed, 'the last result kept is posted, failed as it was');
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.strictEqual(checkRuns(stubbed.log).length, 3, 'no reopening of either window runs the check');
@@ -1390,7 +1402,7 @@ test("disabling a harness is stored in the variant store's harness part and leav
     await page({ type: 'selectVariant', mission: THETA, recipe: 'Review requirements', variant: 'Antigravity' });
 
     from = posted.length;
-    showSettings();
+    await showSettings();
     assert.deepStrictEqual(await postedOf('harnessSettings', from), {
       type: 'harnessSettings',
       settings: { state: 'read', enabled: { claude: true, antigravity: true, codex: true, 'claude-desktop': true } },
@@ -1496,7 +1508,7 @@ codex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5 -c model_reasoni
 
     let from = posted.length;
     const opened = from;
-    showSettings();
+    await showSettings();
     assert.deepStrictEqual(await postedLists(from), {
       claude: { models: ['fable', 'opus', 'sonnet'], efforts: ['xhigh', 'high', 'medium'] },
       antigravity: { models: ['claude-opus-5-5', 'gemini-4-argon', 'gemini-4-neon'], efforts: ['high', 'medium', 'xhigh'] },
@@ -1672,7 +1684,7 @@ test('the settings view lists every recipe with its variants and carries out eac
 
     await entryAfter({ type: 'refresh' }, IOTA, 'Review requirements');
     let from = posted.length;
-    showSettings();
+    await showSettings();
     let recipes = await postedVariants(from);
     assert.deepStrictEqual(variantRows(recipes), [
       ['Review requirements', false, ['Claude Code (shipped) *', 'Antigravity (shipped)', 'default (own)'], []],
@@ -1816,7 +1828,7 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
 
     await entryAfter({ type: 'refresh' }, KAPPA, 'Review requirements');
     const from = posted.length;
-    showSettings();
+    await showSettings();
     const listed = (await postedVariants(from))[0].variants as EditedVariant[];
     const shippedLines = listed[0].lines;
     assert.deepStrictEqual(listed.map((each) => [each.name, each.origin, each.editors]), [
@@ -1952,7 +1964,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
 
     await entryAfter({ type: 'refresh' }, SIGMA, 'Review requirements');
     const from = posted.length;
-    showSettings();
+    await showSettings();
     const shippedLines = ((await postedVariants(from))[0].variants as EditedVariant[])[0].lines;
 
     // Claude Code to Antigravity: the prompt and form kept, the first listed model, an effort not offered becoming the first listed,
@@ -2172,7 +2184,7 @@ test("every fixed-name button on a mission's page is posted with the variants it
     );
     const card = Object.keys(first).filter((key) => key !== 'discussTask' && key !== 'askMission');
     assert.deepStrictEqual(card, ['discussQuestion', 'answerQuestion'], "the card's two head buttons, and no answer-with-recommendation button even with a recipe of its old name standing");
-    showSettings();
+    await showSettings();
 
     // A pick of a two-line own variant: the button stands on it, carrying both lines.
     let buttons = await buttonsAfter({ type: 'pickDefault', recipe: 'discuss-open-question', variant: { name: 'default', origin: 'own' } });
@@ -2277,7 +2289,7 @@ test('the Ask in mission context button asks for a required question, refusing a
 
     // The Settings window lists its recipe as a fixed-name button recipe.
     const from = posted.length;
-    showSettings();
+    await showSettings();
     const listed = variantRows(await postedVariants(from)).find(([name]) => name === 'discuss-in-mission-context');
     assert.deepStrictEqual(listed, ['discuss-in-mission-context', true, ['default (shipped) *', 'Sonnet (own)'], []]);
     close(settingsWindow.SETTINGS_VIEW_TYPE);
@@ -2525,7 +2537,7 @@ test("a fixed-name button's dropdown selection is remembered in workspaceState p
     assert.strictEqual(await click({ type: 'missionButton', button: 'discussGoal', mission: NU, variant: 'default' }, ['An idea']), undefined, 'a page runs no starting row');
 
     // A default picked in the settings view leaves every remembered selection standing.
-    showSettings();
+    await showSettings();
     await liveAfter({ type: 'pickDefault', recipe: 'discuss-open-question', variant: { name: 'default', origin: 'shipped' } });
     assert.deepStrictEqual(dropdown(NU, 'discussQuestion')[1], 'Gemini');
 
@@ -3614,7 +3626,7 @@ test("a mission's page is posted each remaining task's assignment as it reads no
       'the pick a commit follows stays stored',
     );
 
-    showSettings();
+    await showSettings();
     /** Waits until the window is posted its page again after `act`, and returns its assignment rows. */
     const rowsAfter = async (act: () => unknown): Promise<string[]> => {
       const from = openWindow(ASSIGN_MISSION).posts.length;
@@ -3890,7 +3902,7 @@ test("a pick in a remaining task's pick control is saved at once as its pick, ho
     assert.deepStrictEqual(notifications, []);
 
     // A disabled harness is not offered, and a pick of it saves nothing.
-    showSettings();
+    await showSettings();
     page = await pageAfter({ type: 'setHarnessEnabled', harness: 'antigravity', enabled: false }, ASSIGN_MISSION);
     assert.deepStrictEqual(
       (page.assignments as { offer: { harness: string }[] }).offer.map((each) => each.harness),

@@ -98,6 +98,23 @@
 // request that cannot start its run, no folder being open or the run's values or the prompt not
 // read, is told in an error notification, nothing started.
 //
+// The window also starts the run that trains the principle store (`trainingRun.ts`), from its
+// Answer decision principles part: every ready message, refresh, and close of that run's terminal
+// posts whether `answer_decision_principles.md` stands in the project root and the count of the
+// finished missions new since its last training, read by running the bundled missions tool's
+// `untrained` query with `python3` from the project root (`principleStore.ts`), the extension
+// running no git of its own for it, or that no folder is open, and every ready message and the
+// run's start and end post the note of the training run going. Nothing else re-reads the count
+// while the window stands open: the window is tied to no git watcher, so a mission finished
+// meanwhile shows only after one of those moments. A page's request composes the run's interactive
+// line from the training run's three values as they stand when it starts, its own or the default's,
+// its prompt the installed training skill alone, and starts it as the guideline run is started,
+// under a note of its own, so that at most one goes at a time: while it stands a second request
+// starts nothing, showing a notification and revealing that run's terminal. A request that cannot
+// start its run, no folder being open or the run's values not read, is told in an error
+// notification, nothing started. The count is not read again for a request: the page draws its
+// control disabled while the count posted is zero.
+//
 // The window also edits variants: every recipe, the chains, the fourteen fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
 // with its variants as the variant store lays them over the three Markdown files,
@@ -240,6 +257,8 @@ import {
   startGuidelineRun,
 } from './guidelineRun';
 import { autoCloseFinishedRuns, runnerFile } from './runs';
+import { registerTrainingRuns, startTrainingRun, trainingLine, trainingRefusedWhileGoing, trainingRunArguments, trainingRunGoing } from './trainingRun';
+import { principleStoreStands, readUntrainedCount } from './principleStore';
 import {
   BridgeStorage,
   DiscordStoreError,
@@ -314,6 +333,7 @@ type SettingsPageMessage =
   | { type: 'pickDefaultAssignment'; kind: string; value: string }
   | { type: 'pickRunAssignment'; run: string; kind: string; value: string }
   | { type: 'writeGuideline' }
+  | { type: 'trainPrinciples' }
   | { type: 'duplicateVariant'; recipe: string; variant: VariantTarget }
   | { type: 'renameVariant'; recipe: string; variant: VariantTarget }
   | { type: 'deleteVariant'; recipe: string; variant: VariantTarget }
@@ -368,6 +388,16 @@ type VariantsRead = { state: 'read'; recipes: SettingsRecipe[] } | { state: 'fai
  * guideline run writes it first or updates it, or that no folder is open and there is no project root.
  */
 type GuidelineState = { state: 'read'; stands: boolean } | { state: 'noFolder' };
+
+/**
+ * Whether `answer_decision_principles.md` stands in the project root, with the count of the finished
+ * missions new since its last training or the cause that count could not be read, or that no folder
+ * is open and there is no project root.
+ */
+type PrinciplesState =
+  | { state: 'read'; stands: boolean; count: number }
+  | { state: 'failed'; stands: boolean; cause: string }
+  | { state: 'noFolder' };
 
 /**
  * Whether the bot's token is held for this project, never the token itself: none, or held with
@@ -430,6 +460,8 @@ type SettingsMessage =
   | { type: 'pluginRun'; run: PluginRun | null }
   | { type: 'guideline'; guideline: GuidelineState }
   | { type: 'guidelineRun'; run: GuidelineRun | null }
+  | { type: 'principles'; principles: PrinciplesState }
+  | { type: 'trainingRun'; going: boolean }
   | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
   | { type: 'harnessSettings'; settings: HarnessSettings }
   | { type: 'harnessLists'; lists: HarnessListsRead }
@@ -512,6 +544,7 @@ export function registerSettingsWindow(context: vscode.ExtensionContext): void {
     void postGuidelineRun();
     void guidelineChanged(context);
   });
+  registerTrainingRuns(context, () => void postTrainingRun(context, true));
   context.subscriptions.push(
     { dispose: closeBridge },
     vscode.commands.registerCommand(SETTINGS_COMMAND, (section?: unknown) => openSettings(context, section === DISCORD_SECTION ? DISCORD_SECTION : undefined)),
@@ -589,6 +622,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
         void pickRunAssignment(context, created, message.run, message.kind, message.value);
       } else if (message?.type === 'writeGuideline') {
         void writeGuideline(context, created);
+      } else if (message?.type === 'trainPrinciples') {
+        void trainPrinciples(context, created);
       } else if (
         message?.type === 'duplicateVariant' ||
         message?.type === 'renameVariant' ||
@@ -646,7 +681,8 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
 /**
  * Re-reads the Settings window while it is shown, as the refresh command does: each harness's
  * enabled state, its lists, the default task assignment, the runs' values, whether the guideline
- * stands, the variants, and the Discord section, posted afresh. The
+ * stands, whether the principle store stands with the count of missions new since its last
+ * training, the variants, and the Discord section, posted afresh. The
  * harness check is left as it stands, and a hidden or closed window draws from its next ready
  * message.
  */
@@ -656,6 +692,7 @@ export async function refreshSettings(context: vscode.ExtensionContext): Promise
     return;
   }
   await postLists(context, target);
+  await postPrinciples(context, target);
   await postDiscord(context, target);
 }
 
@@ -684,11 +721,12 @@ async function postLists(context: vscode.ExtensionContext, target: vscode.Webvie
 
 /**
  * Answers a ready message of the window's page, posted on every opening of the window and every
- * time it is shown again: the lists and the Discord section are posted, read afresh, and the first opening of the session
+ * time it is shown again: the lists, the principle store's part, and the Discord section are posted, read afresh, and the first opening of the session
  * runs the harness check, every later one posting the check kept, running or done, without running it.
  */
 function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewPanel): void {
   void postLists(context, target);
+  void postPrinciples(context, target);
   void postDiscord(context, target);
   if (discordCheck === undefined) {
     void runDiscordCheck(context);
@@ -697,6 +735,7 @@ function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewP
   }
   void post(target, { type: 'pluginRun', run: pluginRunGoing() ?? null });
   void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
+  void post(target, { type: 'trainingRun', going: trainingRunGoing() });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
   if (pendingSection !== undefined) {
     void post(target, { type: 'openSection', section: pendingSection });
@@ -1119,6 +1158,78 @@ async function writeGuideline(context: vscode.ExtensionContext, target: vscode.W
   }
   if (started) {
     await postGuidelineRun();
+  }
+}
+
+/**
+ * Whether the principle store stands in the project root, with the count of the finished missions
+ * new since its last training, both read afresh, the count from the bundled missions tool's print,
+ * or that no folder is open.
+ */
+async function readPrinciplesState(context: vscode.ExtensionContext): Promise<PrinciplesState> {
+  const root = await startingRoot();
+  if (root === undefined) {
+    return { state: 'noFolder' };
+  }
+  const stands = principleStoreStands(root);
+  const read = await readUntrainedCount(root, context.asAbsolutePath('bundled/missions.py'));
+  return read.state === 'read' ? { state: 'read', stands, count: read.count } : { state: 'failed', stands, cause: read.cause };
+}
+
+/** Posts the principle store's part, read afresh, to `target`: on a ready message, a refresh, and the end of a training run alone. */
+async function postPrinciples(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  const principles = await readPrinciplesState(context);
+  if (settingsPanel === target) {
+    await post(target, { type: 'principles', principles });
+  }
+}
+
+/**
+ * Posts the training run going, or that none is, to the window, while it is open: as a run starts,
+ * and, `ended`, once its terminal closes, the principle store's part then read afresh and posted too.
+ */
+async function postTrainingRun(context: vscode.ExtensionContext, ended: boolean): Promise<void> {
+  const target = settingsPanel;
+  if (target === undefined) {
+    return;
+  }
+  await post(target, { type: 'trainingRun', going: trainingRunGoing() });
+  if (ended) {
+    await postPrinciples(context, target);
+  }
+}
+
+/** The error notification a training request that started nothing shows, with `cause`. */
+export function trainingNotStarted(cause: string): string {
+  return `The principle training run was not started: ${cause}`;
+}
+
+/**
+ * Starts the training run on a request of the window's Answer decision principles part, unless one
+ * is going, which shows a notification and reveals its terminal: at the project root, its line
+ * composed from the training run's three values as they stand now, its prompt the installed
+ * training skill. The window is then posted the run's note, the count left unread. No folder open,
+ * and values that cannot be read, are told in an error notification, nothing started.
+ */
+async function trainPrinciples(context: vscode.ExtensionContext, target: vscode.WebviewPanel): Promise<void> {
+  if (settingsPanel !== target || trainingRefusedWhileGoing()) {
+    return;
+  }
+  const root = await startingRoot();
+  if (root === undefined) {
+    void vscode.window.showErrorMessage(trainingNotStarted('no folder is open, so there is no project root to train the principles in.'));
+    return;
+  }
+  let started: boolean;
+  try {
+    const values = readRunAssignment(variantStoreFile(os.homedir()), 'training').assignment;
+    started = startTrainingRun(root, trainingRunArguments(runnerFile(context), trainingLine(values), autoCloseFinishedRuns()));
+  } catch (error) {
+    void vscode.window.showErrorMessage(trainingNotStarted(error instanceof Error ? error.message : String(error)));
+    return;
+  }
+  if (started) {
+    await postTrainingRun(context, false);
   }
 }
 

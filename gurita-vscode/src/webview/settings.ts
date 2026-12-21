@@ -3,8 +3,8 @@
 // to no mission, holds buttons and dropdowns only, and draws no close control of its own: it is
 // closed as any editor tab is. Its parts stand one beneath the other under their headings,
 // Harnesses, Models and efforts, Default task assignment, Auto-assign and guideline runs, Task
-// assignment guideline, Variants, and Discord, each drawn from what the extension last posted for it and
-// redrawn whenever it posts it again. Each of the seven is a block of its own, set apart from the
+// assignment guideline, Answer decision principles, Variants, and Discord, each drawn from what the
+// extension last posted for it and redrawn whenever it posts it again. Each of the eight is a block of its own, set apart from the
 // others by the one class they share, and opens, directly beneath its heading, on one fixed line
 // saying what it holds, drawn in every state, before anything is posted and when a read failed
 // included.
@@ -89,6 +89,15 @@
 // afresh and starts the run in a terminal. The control is drawn disabled until the extension posts
 // the guideline's state, while no folder is open, and while the extension posts a guideline run as
 // going, which the part then names, its terminal showing it, until the extension posts that none is.
+// Under Answer decision principles the window says what the training run does, then on a fixed line
+// whether `answer_decision_principles.md` stands in the project root or is absent, as the extension
+// posts it, or that no folder is open, and the count of the finished missions new since the store's
+// last training, as the extension read it from the bundled missions tool: one neutral fixed line,
+// naming no last training, while it is zero, or the cause it could not be read. Its one control
+// always reads Train the principles, with or without a store: a click posts the request to the
+// extension, which starts the run in a terminal. The control is drawn disabled until the extension
+// posts the part, while no folder is open, while the count is zero or could not be read, and while
+// the extension posts a training run as going, which the part then names, its terminal showing it.
 // Under Variants the window draws
 // every recipe the extension posts, the chains, the fourteen fixed-name button recipes, and the
 // recipes and variants of the own recipe file, in one flat alphabetical list sorted
@@ -347,6 +356,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     write: 'first write' | 'update';
   }
 
+  /**
+   * Whether `answer_decision_principles.md` stands in the project root, with the count of the
+   * finished missions new since its last training or the cause that count could not be read, as the
+   * extension posts it, or that no folder is open.
+   */
+  type PrinciplesState =
+    | { state: 'read'; stands: boolean; count: number }
+    | { state: 'failed'; stands: boolean; cause: string }
+    | { state: 'noFolder' };
+
   /** The application a bot's token belongs to, as Discord gave it. */
   interface DiscordApplication {
     id: string;
@@ -400,6 +419,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'pluginRun'; run: PluginRun | null }
     | { type: 'guideline'; guideline: GuidelineState }
     | { type: 'guidelineRun'; run: GuidelineRun | null }
+    | { type: 'principles'; principles: PrinciplesState }
+    | { type: 'trainingRun'; going: boolean }
     | { type: 'workspace'; folderOpen: boolean; desktopOffered: boolean }
     | { type: 'harnessSettings'; settings: HarnessSettings }
     | { type: 'harnessLists'; lists: HarnessLists }
@@ -477,6 +498,20 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const GUIDELINE_NO_FOLDER_LINE = 'No folder is open, so there is no project root to write the guideline in.';
   const WRITE_GUIDELINE_LABEL = 'Write the guideline';
   const UPDATE_GUIDELINE_LABEL = 'Update the guideline';
+  const PRINCIPLES_HEADING = 'Answer decision principles';
+  /** What the window says of the principle store's part beneath its heading. */
+  const PRINCIPLES_LINE =
+    "Trains answer_decision_principles.md, the principles recommendations weigh, in the project root from the answers of the missions finished since its last training, with you, in an interactive session in a terminal under the Principle training run's values.";
+  /** What the window says while no principle store stands in the project root. */
+  const PRINCIPLES_ABSENT_LINE = 'No answer_decision_principles.md stands in the project root yet: a training writes it from the new missions.';
+  /** What the window says while the principle store stands in the project root. */
+  const PRINCIPLES_STANDS_LINE = 'answer_decision_principles.md stands in the project root: a training updates it from the new missions.';
+  /** What the window says while no finished mission is new since the last training, naming no training. */
+  const PRINCIPLES_NONE_NEW_LINE = 'No finished mission is new to train from.';
+  /** What the window says while no folder is open. */
+  const PRINCIPLES_NO_FOLDER_LINE = 'No folder is open, so there is no project root to train the principles in.';
+  const PRINCIPLES_FAILURE_LINE = 'The count of new finished missions could not be read.';
+  const TRAIN_PRINCIPLES_LABEL = 'Train the principles';
   const VARIANTS_HEADING = 'Variants';
   /** What the window says of the variants beneath their heading. */
   const VARIANTS_LINE = 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.';
@@ -686,6 +721,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let guidelineState: GuidelineState | undefined;
   /** The guideline run the extension last posted as going; undefined while none is. */
   let guidelineRun: GuidelineRun | undefined;
+  /** The principle store's part as the extension last posted it; undefined until it is posted. */
+  let principlesState: PrinciplesState | undefined;
+  /** Whether the extension last posted a training run as going; none until it posts one. */
+  let trainingGoing = false;
   /** The recipes and variants the extension last posted; undefined until they are posted. */
   let variantsRead: VariantsRead | undefined;
   /** The Discord section's values the extension last posted; undefined until they are posted. */
@@ -758,7 +797,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * One of the window's seven sections, opened: a block of its own class `name` and of the one class
+   * One of the window's eight sections, opened: a block of its own class `name` and of the one class
    * every section shares, which sets the sections apart and which its anchor scrolls to, holding its
    * heading with its collapse toggle and, directly beneath it, the line saying what the section
    * holds, drawn in every state of the section, collapsed included. Returns the block and the body
@@ -1341,6 +1380,50 @@ declare function acquireVsCodeApi(): VsCodeApi;
       : 'Start an interactive session that writes task_assignment_guideline.md from the completed tasks, asking you what each kind of work runs under';
     start.disabled = state === undefined || state.state === 'noFolder' || run !== undefined;
     start.dataset.focus = 'write-guideline';
+    controls.append(start);
+    body.append(controls);
+    return part;
+  }
+
+  /** The fixed line saying how many finished missions are new to train from, `count` at least one. */
+  function newMissionsLine(count: number): string {
+    return count === 1 ? '1 finished mission is new to train from.' : `${count} finished missions are new to train from.`;
+  }
+
+  /**
+   * The window's part of the principle store: what the training run does, whether the store stands
+   * in the project root or is absent, or that no folder is open, the count of the finished missions
+   * new since its last training, and the one control that starts the run, Train the principles,
+   * posting the request to the extension, drawn disabled until the extension posts the part, while no
+   * folder is open, while the count is zero or could not be read, and while a training run is going,
+   * which the part then names, its terminal showing it.
+   */
+  function drawPrinciples(): HTMLElement {
+    const [part, body] = openSection('principles', PRINCIPLES_HEADING, PRINCIPLES_LINE);
+    const state = principlesState;
+    if (state !== undefined) {
+      const line = state.state === 'noFolder' ? PRINCIPLES_NO_FOLDER_LINE : state.stands ? PRINCIPLES_STANDS_LINE : PRINCIPLES_ABSENT_LINE;
+      const shown = element('p', line, 'principles-note principles-state');
+      shown.dataset.stands = state.state === 'noFolder' ? 'none' : String(state.stands);
+      body.append(shown);
+      if (state.state === 'read') {
+        const count = element('p', state.count === 0 ? PRINCIPLES_NONE_NEW_LINE : newMissionsLine(state.count), 'principles-note principles-count');
+        count.dataset.count = String(state.count);
+        body.append(count);
+      } else if (state.state === 'failed') {
+        body.append(element('p', PRINCIPLES_FAILURE_LINE, 'principles-note'), element('pre', state.cause));
+      }
+    }
+    if (trainingGoing) {
+      const going = element('p', `Training the principle store… ${RUN_TERMINAL_NOTE}`, 'principles-run');
+      going.setAttribute('role', 'status');
+      body.append(going);
+    }
+    const controls = element('div', undefined, 'controls');
+    const start = button(TRAIN_PRINCIPLES_LABEL, 'action', () => vscode.postMessage({ type: 'trainPrinciples' }));
+    start.title = 'Start an interactive session that trains answer_decision_principles.md from the answers of the missions finished since its last training, asking you where they pull apart';
+    start.disabled = state === undefined || state.state !== 'read' || state.count === 0 || trainingGoing;
+    start.dataset.focus = 'train-principles';
     controls.append(start);
     body.append(controls);
     return part;
@@ -1998,13 +2081,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * The settings, belonging to no mission: their heading, the row of anchors to their sections,
    * sticking to the top edge, then the harness check, the model and effort lists, the default task
    * assignment, the values of the three runs the extension owns, the task assignment guideline, the
-   * variants, and the Discord section. They hold buttons and dropdowns only, beside the anchors.
+   * principle store, the variants, and the Discord section. They hold buttons and dropdowns only, beside the anchors.
    */
   function drawSettings(): HTMLElement {
     const view = element('section', undefined, 'settings');
     view.setAttribute('role', 'region');
     view.setAttribute('aria-label', SETTINGS_LABEL);
-    const sections = [drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawVariants(), drawDiscord()];
+    const sections = [drawHarnesses(), drawLists(), drawDefault(), drawRuns(), drawGuideline(), drawPrinciples(), drawVariants(), drawDiscord()];
     view.append(element('h3', SETTINGS_LABEL), drawNavigation(sections), ...sections);
     return view;
   }
@@ -2053,6 +2136,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
       guidelineState = message.guideline;
     } else if (message.type === 'guidelineRun') {
       guidelineRun = message.run ?? undefined;
+    } else if (message.type === 'principles') {
+      principlesState = message.principles;
+    } else if (message.type === 'trainingRun') {
+      trainingGoing = message.going === true;
     } else if (message.type === 'variants') {
       variantsRead = message.variants;
     } else if (message.type === 'discord') {
