@@ -68,5 +68,9 @@ Each training reads the recorded answers of exactly the missions that are new si
 
 A training reads the recorded answers of finished missions only, those with a `Mission-finish: <path>` commit. A live mission's answers stay unread, however many it already holds, until its finish brings its whole answer set into the next training, so every mission is read once, with a closed answer set.
 
+### Answers before the record
+
+A training reads only the answers of missions the missions tool lists, those under the current `mission_*/` form. It never reads an answer commit made under a `milestones/` directory before the first `Mission-finish:` commit (2026-11-18 in this project, 2026-11-20 in the reference project), and no second discovery pattern or fallback read is added for them. The two `Principle-capture:` commits of 2026-09-27 stay the only learning drawn from that era.
+
 ## Out of Scope
 

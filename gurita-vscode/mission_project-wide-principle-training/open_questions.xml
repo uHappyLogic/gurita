@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Answers before the record">
-    <question>Does a training of the principle store read answers recorded before the finished-mission record began? The missions tool lists finished missions only from the first `Mission-finish:` commit (2026-11-18 in this project), while answer commits go back to 2026-07-02 under milestone directories the tool does not list.</question>
-    <recommendation option="Record only">The root rule that the plugin answers to its current names bars a second discovery pattern and a fallback read, and the record a training reads is then the one the missions tool, the Finished missions row, and the count already rest on.</recommendation>
-    <alternative id="Record only">
-      A training reads only the answers of missions the missions tool lists, those under the current `mission_*/` form, and never reads an answer commit made under a `milestones/` directory before the first `Mission-finish:` commit (2026-11-18 here, 2026-11-20 in the reference project). The two `Principle-capture:` commits of 2026-09-27 stay the only learning drawn from that era.
-      <advantage>It keeps to the root rule that the plugin answers to its current names only, with no second discovery pattern and no fallback read, and the record a training reads is the same one the extension&apos;s Finished missions row and the Settings count already rest on, so the training needs nothing the missions tool does not define.</advantage>
-      <drawback>It leaves out about half the author&apos;s recorded answers here (679 of 1,338, back to 2026-07-02, about a hundred finished milestones) and about 61% in the reference project (2,312 of 3,768), so the store built by trainings reflects only the author&apos;s mindset since late November, while the nine entries already in the store came largely from that older era.</drawback>
-    </alternative>
-    <alternative id="Every era per milestone">
-      Every training may read the pre-record answers, all of them back to 2026-07-02, grouping them into one set per milestone by the `milestones/&lt;name&gt;/` directory their commits touch. It reads both answer forms: from 2026-09-21 the block removed from `open_questions.xml`, and before it (197 answers here) the Markdown question, alternatives, and recommendation removed from `requirements.md`.
-      <advantage>A training then sees the author&apos;s whole recorded mindset, the full history of both projects, each answer grouped with its milestone&apos;s other answers as a mission&apos;s are, so the per-mission reasoning a training applies works on old work too.</advantage>
-      <drawback>It brings back a second discovery pattern and a second answer form that the root rule on current names retires (a second pattern, a fallback read), so that rule must be amended, and every later change to the answer form must keep two older readers working. Whether old milestones are reread by every training or read once depends on the Training mission range question.</drawback>
-    </alternative>
-    <alternative id="Block era per milestone">
-      Every training may read the pre-record answers whose commits removed an `open_questions.xml` block, from 2026-09-21 to the first `Mission-finish:` commit (about 480 answers here), grouping them per milestone by their `milestones/&lt;name&gt;/` directory. The older answers recorded only in `requirements.md` are never read.
-      <advantage>It recovers most of the pre-record history while every answer a training reads carries the same block form, alternatives, `&lt;applied-principle&gt;` citations, and `&lt;recommendation&gt;` included, so the training&apos;s classing of agreement and override works the same everywhere.</advantage>
-      <drawback>It still needs the `milestones/` pattern the root rule retires, and it drops the earliest months, including the milestones that first set up the recommendation advisor and the store itself, along an edge set by a file format, not by anything the author decided.</drawback>
-    </alternative>
-    <alternative id="First training seeds">
-      Only the training that runs where no earlier training stands reads the pre-record answers, in either form and grouped per milestone by directory, as a one-time seeding of the store from the past. Every later training reads only answers within the finished-mission record.
-      <advantage>The old history shapes the store once, so the author&apos;s earlier mindset is not lost, while the second pattern is confined to one seeding run and no later training carries the cost of rereading thousands of old answers.</advantage>
-      <drawback>The seeding run is the largest a project will ever have (about 2,300 pre-record answers in the reference project), and a project that has already run a training never gets its past read. Which run counts as the first depends on the Earlier captures as trainings question, and the retired pattern still has to be kept for that one run.</drawback>
-    </alternative>
-    <alternative id="Undivided pre-record pool">
-      A training may read the pre-record answers as one pool, selecting answer commits by their marker and by a date before the first `Mission-finish:` commit, without grouping them into milestones or reading any `milestones/` directory or `Milestone-finish:` commit.
-      <advantage>It gets the old answers&apos; content into the training without bringing back a discovery pattern for the retired milestone form, so the missions tool and the record stay as they are.</advantage>
-      <drawback>The pool has no mission structure: an answer&apos;s place among its mission&apos;s questions and any weighing per mission cannot be computed for it, which matters depending on the Question set for share and Early share size questions, and selecting by date is still a fallback read of history the root rule leaves to no reader.</drawback>
-    </alternative>
-    <alternative id="Only when the author names it">
-      By default a training reads no pre-record answers. The author can name, for one run, old milestone directories or the pre-record era as a whole, and only that run reads them.
-      <advantage>The author chooses whether and when the old history counts, for instance once in the reference project, so the default training stays within the record and no retired pattern runs unless asked for.</advantage>
-      <drawback>It adds an input to a training meant to start on one click from Settings, so the old history is likely to be read only by someone running the training by hand, and the readers of the milestone form must still be kept for that rare request. Whether a run can take a named set depends on the Training mission range question.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Training instructions home">
     <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
     <recommendation option="Plugin skill">The store is a plugin artifact read by the plugin&apos;s own procedures, so its one writer belongs beside them, authored and tested in one place and runnable on any host without VS Code, and the extension already starts a plugin skill for principle work.</recommendation>
@@ -642,7 +608,6 @@
   </open-question>
   <open-question id="Answer reading mechanism">
     <question>How does a training of the principle store get the recorded answers of several missions, each with the question block its commit removed: through a new query of the missions tool `core/tools/missions.py`, which today reads no answer commit, or by the session running git itself, as the per-mission capture does?</question>
-    <depends-on question="Answers before the record" option="Record only"/>
     <depends-on question="Training volume handling" option="Agent per mission condenses"/>
     <recommendation option="Raw answers query">One fixed, tested call hands over everything an answer holds, in the order it was recorded, as the guideline run reads task commits; the missions tool stays the one reader of git while the judgment of agreement and override, which a manual answer needs, stays with the reader, and called with one mission&apos;s path its print is one mission&apos;s size.</recommendation>
     <alternative id="Raw answers query">
