@@ -84,5 +84,9 @@ An accepted recommendation's place is its rank among its mission's answer commit
 
 An accepted recommendation in the early share yields a new principle only together with others. A candidate is drawn from early acceptances when the same reusable reasoning, or the same choice among the kinds of alternatives offered, recurs across several of them, typically in more than one mission, and no existing entry already holds it. A single early acceptance whose reasoning does not recur only counts as stronger evidence for or against existing entries.
 
+### Override reason prompts
+
+A training asks the author for no reason behind an override and invents none. An override recorded without a reason yields no candidate by itself, as a skipped prompt does in the per-mission capture, but counts as evidence from what its removed block holds: the recorded option against the rejected recommendation, and any cited entry it went against. Overrides recurring in one direction across missions can thus surface a principle or flag an entry where a single one could not.
+
 ## Out of Scope
 
