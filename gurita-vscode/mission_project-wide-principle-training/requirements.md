@@ -72,5 +72,9 @@ A training reads the recorded answers of finished missions only, those with a `M
 
 A training reads only the answers of missions the missions tool lists, those under the current `mission_*/` form. It never reads an answer commit made under a `milestones/` directory before the first `Mission-finish:` commit (2026-11-18 in this project, 2026-11-20 in the reference project), and no second discovery pattern or fallback read is added for them. The two `Principle-capture:` commits of 2026-09-27 stay the only learning drawn from that era.
 
+### Training instructions home
+
+The training's instructions are a plugin skill under `core/skills/`, rendered into every host tree by the build and runnable by hand on Claude Code, Antigravity, or Codex without the extension. The Settings window's run starts a line naming that installed skill (`/gurita:<skill>`, `$gurita:` on Codex), as the Capture principles button runs `/gurita:capture-mission-principle-updates` today, and the extension holds no prompt of its own for the training.
+
 ## Out of Scope
 
