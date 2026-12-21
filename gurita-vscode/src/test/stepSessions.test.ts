@@ -64,7 +64,13 @@ test("the runner's own file tells each step's session while it runs, and none wh
     fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\ncp '${file}' "${directory}/$2"\necho 'Task completed.'\n`, { mode: 0o755 });
     const kept = path.join(directory, 'shell');
     const lines = ['claude -p "/gurita:complete-task x"', `cp '${file}' '${kept}'`];
-    const run = spawnSync('python3', [RUNNER, 'chain', '--close-when-finished', '--session-file', file, '--', ...lines], {
+    // The runner reads its fixed lines from the `bundled/` beside it, which only a package build
+    // writes, so it runs as a copy beside a fixed-line file of its own holding the stand-in's line.
+    const runner = path.join(directory, 'runner.py');
+    fs.copyFileSync(RUNNER, runner);
+    fs.mkdirSync(path.join(directory, 'bundled'));
+    fs.writeFileSync(path.join(directory, 'bundled', 'fixed_lines.tsv'), 'success\tTask completed.\n');
+    const run = spawnSync('python3', [runner, 'chain', '--close-when-finished', '--session-file', file, '--', ...lines], {
       encoding: 'utf8',
       env: { PATH: `${bin}:${process.env.PATH}`, HOME: directory, SHELL: '/bin/sh' },
       stdio: ['ignore', 'pipe', 'pipe'],
