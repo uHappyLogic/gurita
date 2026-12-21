@@ -91,30 +91,6 @@
       <drawback>It adds an input to a training meant to start on one click from Settings, so the old history is likely to be read only by someone running the training by hand, and the readers of the milestone form must still be kept for that rare request. Whether a run can take a named set depends on the Training mission range question.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Entries a training may change">
-    <question>What may a training change among the entries the principle store already holds: only entries that the answers it read bear on, as the per-mission capture&apos;s evidence gate works today, or any entry, including one that none of the missions it read touched?</question>
-    <recommendation option="Keep the evidence gate">An entry&apos;s meaning changes only when an answer the author gave bears on it, so every change in the training commit traces to an answer and entries are treated alike whatever made them, while hygiene still tidies wording without changing what a rule decides.</recommendation>
-    <alternative id="Keep the evidence gate">
-      A training keeps the per-mission capture&apos;s rule from `core/skills/capture-mission-principle-updates/SKILL.md` as it stands, with the evidence now drawn from every answer the training read. A substantive change (adding an entry, or pruning, narrowing, generalizing, or replacing what an entry decides) reaches only an entry that a candidate from those answers overlaps or that one of them contradicts. Form-only hygiene, meaning shortening a directive past the ~100-word flag or merging two plain duplicates, may still reach any entry. Every other entry passes through verbatim.
-      <advantage>It is the rule the store has been written under so far. An entry&apos;s meaning changes only when an answer the author gave bears on it, so each body line of the training commit can name the answer behind it. The one exception is hygiene, which changes wording and never what a rule decides.</advantage>
-      <drawback>An entry the trained missions never touched keeps its meaning however poorly it fits the mindset the training builds, so the store is not reshaped as a whole. That includes the nine current entries, some written under retired milestone captures. How many entries stay untouched depends on how many missions one training reads, which the Training mission range question settles.</drawback>
-    </alternative>
-    <alternative id="Strict gate, hygiene too">
-      A training changes only entries that the answers it read bear on, and applies that limit to form-only hygiene as well. A directive over the length flag, or a duplicate pair that no answer bears on, passes through verbatim, as does every other untouched entry.
-      <advantage>Every line that changes in the training&apos;s diff traces to an answer it read. The author reviews only changes the trained missions caused, and an untouched entry is never rewritten, even in form.</advantage>
-      <drawback>It narrows what the store&apos;s only writer does today: an overlong or duplicated entry that no recent answer bears on stays that way for good. The recommendation pass reads the whole store on every pick, so that clutter costs every pick.</drawback>
-    </alternative>
-    <alternative id="Disuse may retire an entry">
-      A training keeps the evidence gate for every change that rewrites what an entry decides, and hygiene still reaches any entry. Beyond that, an entry that none of the answers read across the trained missions bears on, and that none of their recommendations cited as an `&lt;applied-principle&gt;`, may be pruned as unused. Pruning is the only change an untouched entry may receive.
-      <advantage>A training over many missions sees absence as well as presence, so a principle that guided nothing across a long stretch of work can leave the store. The entries that stay are the ones still steering picks, and nothing that was not cited is rewritten into a new meaning.</advantage>
-      <drawback>Not being cited does not mean being wrong. A principle for a rare kind of decision may simply not have come up in the missions read, and pruning it loses the author&apos;s earlier stated reasoning, which no later answer replaces. Whether such a prune needs the author&apos;s consent is a matter for the Consultation triggers question.</drawback>
-    </alternative>
-    <alternative id="Any entry, whole-store rewrite">
-      A training treats the store as one body of principles to recompose from the mindset the answers read show. Any entry, including one that none of the trained missions touched, may be narrowed, generalized, replaced, merged into a broader principle, or deleted wherever that fits the recomposed store better. Unlike the per-mission capture, the training is not bound to keep an untouched entry&apos;s meaning verbatim.
-      <advantage>It matches the idea&apos;s aim of building the author&apos;s full mindset from a lot of work at once. Older entries, whether captured one mission at a time or written by an earlier training, can be folded into a coherent whole rather than left beside the new principles in their original shape.</advantage>
-      <drawback>A change to an untouched entry has no answer behind it, only the training&apos;s own judgement, so the store can drift from what the author decided. The training commit body can no longer name the answer that drove each change. It also gives up the shield an agreeing citation gives an entry, unless that shield is kept separately. How much author review keeps such changes in check depends on the Consultation triggers and Training commit confirmation questions.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Training instructions home">
     <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
     <recommendation option="Plugin skill">The store is a plugin artifact read by the plugin&apos;s own procedures, so its one writer belongs beside them, authored and tested in one place and runnable on any host without VS Code, and the extension already starts a plugin skill for principle work.</recommendation>
@@ -590,8 +566,6 @@
   </open-question>
   <open-question id="Consultation triggers">
     <question>On what is the author consulted during a training of the principle store: only where the answers pull apart on a direction, as in being asked which of two leanings the store should hold, or also on each new principle or each change to an existing entry?</question>
-    <depends-on question="Training commit confirmation" option="Confirm once after review"/>
-    <recommendation option="Every split only">It is the author&apos;s own wording: consulted on direction only, asked which way to lean wherever the answers pull apart, whatever the size of the minority, since the idea&apos;s own 9 against 3 example was still to be asked; everything else is composed without a question, keeping a training over many missions to a handful of questions.</recommendation>
     <alternative id="Every split only">
       The author is asked once for each direction on which the read answers pull apart, as in the idea&apos;s &quot;9 dropped them, 3 kept them. Which should the store hold?&quot;, whatever the size of the minority. Nothing else in the training asks them. New principles, revisions, narrowings, replacements, and deletions of existing entries, and form-only hygiene, are composed from the answers and the author&apos;s split choices without a question.
       <advantage>It matches the idea&apos;s own words: the author &quot;does not need to see anything specifically&quot; and wants only to be consulted on direction. That keeps a training over many missions, about 1,340 answer commits here and about 3,770 in the reference project, down to a handful of questions, so the one-click run stays short.</advantage>
@@ -660,9 +634,6 @@
   </open-question>
   <open-question id="Store size bound">
     <question>Does the principle store keep the per-mission capture&apos;s rule of no ceiling on entry count once trainings learn from accepted recommendations across many missions, or does a training hold the store, which every recommendation pass reads whole, within a size bound?</question>
-    <depends-on question="Entries a training may change" option="Keep the evidence gate"/>
-    <depends-on question="Early acceptance weight" option="Source when recurring"/>
-    <recommendation option="No ceiling kept">Both existing stores are far from any practical read limit, and a bound would force a training to compress or evict entries it learned nothing about; the store&apos;s size keeps following only what the evidence says, with pruning by contradiction and merging of plain duplicates as the count control.</recommendation>
     <alternative id="No ceiling kept">
       A training keeps the per-mission capture&apos;s rule unchanged: no ceiling on entry count, with pruning by contradiction and merging of plain duplicates as the only count control, each directive held to the soft 40–80-word compactness bar, and never an entry dropped or merged to reach a size. The recommendation pass and `/review-mission-idea` go on reading the store whole.
       <advantage>No principle the author&apos;s answers support is ever lost or blurred to meet a number, and nothing new has to be designed, stated, or tested: the store&apos;s size follows only from what the evidence says, as it does today, and both existing stores (7.6 KB with 9 entries here, 21.7 KB with 18 in the reference project) are far from any practical read limit.</advantage>
@@ -864,8 +835,6 @@
   </open-question>
   <open-question id="Later acceptance weight">
     <question>How does a training of the principle store treat an accepted recommendation that falls after the early share of its mission&apos;s questions: as the per-mission capture treats every accepted recommendation today, as evidence that shields a cited entry or flags a contradicted one, as weaker evidence than that, or not at all?</question>
-    <depends-on question="Early share size" option="Fixed 25 percent"/>
-    <recommendation option="Weighted evidence">Later acceptances are passive by the author&apos;s own account, so they count in aggregate and for less than a conscious answer: across many missions a single unexamined citation would otherwise shield nearly every entry that steered it, and new principles stay sourced from answers the author weighed.</recommendation>
     <alternative id="Weighted evidence">
       A later accepted recommendation still bears on existing entries by citation and by contradiction, but counts for less than an early acceptance or an override: it enters the training&apos;s cross-mission tally for or against an entry at a reduced weight, so it shields or flags an entry only when enough such acceptances line up, never on its own, and it never sources or supports a new principle.
       <advantage>Matches the author&apos;s premise that later acceptances are passive rather than conscious while keeping the signal they carry in aggregate, which a training over many missions is the first run able to count.</advantage>

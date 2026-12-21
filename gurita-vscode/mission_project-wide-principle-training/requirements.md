@@ -56,5 +56,9 @@ Of the 20 finished missions, Per-task assignment (2026-11-30) introduced `task_a
 
 ## Decisions
 
+### Entries a training may change
+
+A training treats the principle store as one body of principles, recomposed from the mindset the answers it reads show. Any entry, including one that none of the trained missions touched, may be narrowed, generalized, replaced, merged into a broader principle, or deleted wherever that fits the recomposed store better. Unlike the per-mission capture's evidence gate, a training is not bound to keep an untouched entry's meaning verbatim.
+
 ## Out of Scope
 
