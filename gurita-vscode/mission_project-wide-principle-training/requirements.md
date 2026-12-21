@@ -80,5 +80,9 @@ The training's instructions are a plugin skill under `core/skills/`, rendered in
 
 An accepted recommendation's place is its rank among its mission's answer commits (`Manual-answer:`, `Alternative-answer:`, `Recommendation-answer:`) in the order they were committed, read from the path-scoped log of the mission's `open_questions.xml`. The plugin's ordering of questions stays as it is, no impact ranking is introduced, and a training judges no impact itself.
 
+### Early acceptance weight
+
+An accepted recommendation in the early share yields a new principle only together with others. A candidate is drawn from early acceptances when the same reusable reasoning, or the same choice among the kinds of alternatives offered, recurs across several of them, typically in more than one mission, and no existing entry already holds it. A single early acceptance whose reasoning does not recur only counts as stronger evidence for or against existing entries.
+
 ## Out of Scope
 
