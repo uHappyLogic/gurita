@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Training Run Assignment in Settings
-
-The extension gains a third extension-owned run beside `assign` and `guideline`: a new `RunKey` for the training with its own entry under `runAssignments` in `~/.gurita/variants.json`, kept per user for every project and picked in the Settings window's Auto-assign and guideline runs section from the same harness, model, and effort lists, Claude Desktop never offered. While unset it falls back to the default task assignment, or the shipped Claude Code, `opus`, `high`, as the two existing runs do. It is verified by the extension's unit tests passing under Node 22 for the store entry, the fallback, and the third set of dropdowns, with `gurita-vscode/USAGE.md` describing the third run.
-
----
-
 ## Training Run Started by the Extension
 
 The extension gains the run that starts a training the way the guideline run is started: one interactive line in a terminal of its own through `runner.py chain`, composed by `composeLine` from the training run's three values and naming the installed skill, `/gurita:train-principle-store` or its `$gurita:` form on Codex, with no prompt of the extension's own. Only one training run goes at a time, and a listener is told when its terminal closes so the Settings window can redraw. It is verified by the extension's unit tests passing under Node 22 for the composed line on each harness and for the single-run note, with `gurita-vscode/USAGE.md` describing the run and its line.

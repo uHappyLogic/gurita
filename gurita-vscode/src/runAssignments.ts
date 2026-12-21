@@ -1,11 +1,11 @@
-// The harness, the model, and the effort each of the two runs the extension owns starts under: the
-// run that assigns a mission's tasks (`assign`) and the run that writes the assignment guideline
-// (`guideline`). Neither run is a line the person edits: a run's line is composed from these three
+// The harness, the model, and the effort each of the three runs the extension owns starts under: the
+// run that assigns a mission's tasks (`assign`), the run that writes the assignment guideline
+// (`guideline`), and the run that trains the principle store (`training`). No run is a line the person edits: a run's line is composed from these three
 // values alone (`composeLine` in `lineValues.ts`). Each run's values are kept per user in the variant store file `~/.gurita/variants.json` as one entry of its
 // `runAssignments` part, beside its `defaultAssignment` part, so that they hold for every project of
 // that person:
 //
-//   "runAssignments": { "assign": { "harness", "model", "effort" }, "guideline": { … } }
+//   "runAssignments": { "assign": { "harness", "model", "effort" }, "guideline": { … }, "training": { … } }
 //
 // An entry is one object of the three, `harness` the key of one of the three CLIs, `claude`,
 // `antigravity`, or `codex`, never Claude Desktop, and `model` and `effort` text that is not empty.
@@ -16,7 +16,7 @@
 // from the default. Once a run's three values are set, they replace the default for that run alone.
 // A run's values are read afresh from the file at every read (`readRunAssignment`), so a run reads
 // the default as it stands at its start. A part or an entry not in its form is refused with an
-// error naming the file, the other run's entry and every other part of the store read as before.
+// error naming the file, the other runs' entries and every other part of the store read as before.
 //
 // A pick in the Settings window changes one of a run's three values and writes all three together
 // (`pickedRunAssignment`), starting from the values the run stands on, its own or the default's: a
@@ -33,18 +33,18 @@ import { HarnessLists, HarnessStates } from './harnessSettings';
 import { PickKind, pickedAssignment } from './taskPicks';
 import { VariantStore, VariantStoreError, readVariantStore, writeVariantStore } from './variantStore';
 
-/** One of the two runs the extension owns: the run that assigns a mission's tasks, or the one that writes the assignment guideline. */
-export type RunKey = 'assign' | 'guideline';
+/** One of the three runs the extension owns: the run that assigns a mission's tasks, the one that writes the assignment guideline, or the one that trains the principle store. */
+export type RunKey = 'assign' | 'guideline' | 'training';
 
-/** The two runs, in the order the Settings window lists them. */
-export const RUN_KEYS: readonly RunKey[] = ['assign', 'guideline'];
+/** The three runs, in the order the Settings window lists them. */
+export const RUN_KEYS: readonly RunKey[] = ['assign', 'guideline', 'training'];
 
 /** The name the Settings window gives each run. */
-export const RUN_NAMES: Readonly<Record<RunKey, string>> = Object.freeze({ assign: 'Auto-assign', guideline: 'Assignment guideline' });
+export const RUN_NAMES: Readonly<Record<RunKey, string>> = Object.freeze({ assign: 'Auto-assign', guideline: 'Assignment guideline', training: 'Principle training' });
 
-/** Whether `value` names one of the two runs. */
+/** Whether `value` names one of the three runs. */
 export function isRunKey(value: unknown): value is RunKey {
-  return value === 'assign' || value === 'guideline';
+  return value === 'assign' || value === 'guideline' || value === 'training';
 }
 
 /**
@@ -126,7 +126,7 @@ export function runAssignment(store: VariantStore, file: string, run: RunKey): R
 
 /**
  * The store with `assignment` set as the values of the run `run`, the three written together, the
- * other run's entry and every other part kept as read. A harness that is not one of the three
+ * other runs' entries and every other part kept as read. A harness that is not one of the three
  * CLIs, or an empty model or effort, is refused, and so is a part that is no object.
  */
 export function withRunAssignment(store: VariantStore, file: string, run: RunKey, assignment: Assignment): VariantStore {

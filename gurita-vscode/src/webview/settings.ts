@@ -73,8 +73,9 @@
 // value, offered too when the list lacks it. While the default's harness is disabled the window
 // says so and draws its model and effort dropdowns disabled. A pick of another entry posts its kind
 // and value to the extension, which writes the default and posts it again. Under Auto-assign and
-// guideline runs the window draws, for each of the two runs the extension owns, the run that
-// assigns a mission's tasks and the run that writes the assignment guideline, the values it stands
+// guideline runs the window draws, for each of the three runs the extension owns, the run that
+// assigns a mission's tasks, the run that writes the assignment guideline, and the run that trains
+// the principle store, the values it stands
 // on as three dropdowns, its harness, its model, and its effort, offered as the default's are, Claude
 // Desktop never among them whatever the extension posts, with a note while the run's values are
 // unset and it follows the person's default or the default the extension ships, and the model and
@@ -244,11 +245,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'read'; harness: string; model: string; effort: string; set: boolean }
     | { state: 'failed'; cause: string };
 
-  /** One of the two runs the extension owns: the run that assigns a mission's tasks, or the one that writes the assignment guideline. */
-  type RunKey = 'assign' | 'guideline';
+  /** One of the three runs the extension owns: the run that assigns a mission's tasks, the one that writes the assignment guideline, or the one that trains the principle store. */
+  type RunKey = 'assign' | 'guideline' | 'training';
 
   /**
-   * The values one of the two runs stands on, its harness, model, and effort, with where they come
+   * The values one of the three runs stands on, its harness, model, and effort, with where they come
    * from, its own, the person's default, or the shipped default, or the cause they could not be read.
    */
   type RunAssignment =
@@ -451,12 +452,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['effort', 'Effort'],
   ];
   const RUNS_HEADING = 'Auto-assign and guideline runs';
-  /** What the window says of the two runs' values beneath their heading. */
+  /** What the window says of the three runs' values beneath their heading. */
   const RUNS_LINE = 'The harness, model, and effort each run the extension owns starts under, kept for all your projects.';
   /** Each run's name and what the window says it does, by its key, in the window's order. */
   const RUNS: [RunKey, string, string][] = [
     ['assign', 'Auto-assign', "The run that assigns a mission's remaining tasks a harness, a model, and an effort."],
     ['guideline', 'Assignment guideline', 'The run that writes or updates task_assignment_guideline.md in the project root.'],
+    ['training', 'Principle training', 'The run that trains answer_decision_principles.md in the project root from the missions finished since its last training.'],
   ];
   /** What the window says while a run's values are unset and it follows the person's default. */
   const RUN_FOLLOWS_DEFAULT_LINE = 'Runs under your default task assignment until you pick its own values.';
@@ -678,7 +680,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let harnessLists: HarnessLists | undefined;
   /** The default task assignment the extension last posted; undefined until it is posted. */
   let defaultRead: DefaultAssignment | undefined;
-  /** The values of the two runs the extension last posted; undefined until they are posted. */
+  /** The values of the three runs the extension last posted; undefined until they are posted. */
   let runsRead: RunAssignment[] | undefined;
   /** Whether the guideline stands, as the extension last posted it; undefined until it is posted. */
   let guidelineState: GuidelineState | undefined;
@@ -1258,7 +1260,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The window's part of the two runs the extension owns: what it is for, then for each run its
+   * The window's part of the three runs the extension owns: what it is for, then for each run its
    * name and what it does, and either the cause its values could not be read or a note while they
    * are unset, naming the default it follows, and its harness, model, and effort dropdowns, the model
    * and effort ones drawn disabled with a note while the harness it stands on is disabled.
@@ -1995,7 +1997,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The settings, belonging to no mission: their heading, the row of anchors to their sections,
    * sticking to the top edge, then the harness check, the model and effort lists, the default task
-   * assignment, the values of the two runs the extension owns, the task assignment guideline, the
+   * assignment, the values of the three runs the extension owns, the task assignment guideline, the
    * variants, and the Discord section. They hold buttons and dropdowns only, beside the anchors.
    */
   function drawSettings(): HTMLElement {

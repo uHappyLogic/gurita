@@ -1835,21 +1835,22 @@ written into a project's tree. Every remaining task that no pick or auto-assign 
 shows the default in its mission window, and a pick here shows there at once (see The remaining
 tasks' assignments above). When the part is not in that form, for example naming
 `claude-desktop` or an empty model, the window says so with the cause beneath it and draws no
-dropdown. Each of the two runs the extension owns whose own values are unset runs under your
+dropdown. Each of the three runs the extension owns whose own values are unset runs under your
 default too (see Auto-assign and guideline runs below).
 
 ### Auto-assign and guideline runs
 
-The extension owns two runs of its own: the run that assigns a mission's remaining tasks a
-harness, a model, and an effort (**Auto-assign**), and the run that writes or updates the
-assignment guideline, `task_assignment_guideline.md` in the project root (**Assignment
-guideline**). Neither is a line you edit: the extension composes each run's line from three values
+The extension owns three runs of its own: the run that assigns a mission's remaining tasks a
+harness, a model, and an effort (**Auto-assign**), the run that writes or updates the assignment
+guideline, `task_assignment_guideline.md` in the project root (**Assignment guideline**), and the
+run that trains the principle store, `answer_decision_principles.md` in the project root, from the
+missions finished since its last training (**Principle training**). None is a line you edit: the extension composes each run's line from three values
 alone. Under **Auto-assign and guideline runs** the window holds those values for each run, headed
 by its name, as three dropdowns, **Harness**, **Model**, and **Effort**, each standing on the
 value the run starts under.
 
 - **Harness** offers Claude Code, Antigravity, and Codex, as many of them as are enabled under
-  **Harnesses**, in that order. Claude Desktop is never offered for either run, in any window.
+  **Harnesses**, in that order. Claude Desktop is never offered for any of the three runs, in any window.
 - **Model** and **Effort** offer that harness's model list and its whole effort list from
   **Models and efforts**, a value the run stands on that a list no longer holds offered too.
 
@@ -1860,7 +1861,7 @@ another from elsewhere. The window says which the run follows above its dropdown
 dropdowns stand on its values, moving with your default whenever you pick another. Your first pick
 in a run's dropdowns sets that run's own values, starting from the ones it stood on, and from then
 on they replace the default for that run alone: a later default leaves the run as it is, and the
-other run, while unset, still follows the default.
+other runs, while unset, still follow the default.
 
 Every pick writes the run's harness, model, and effort together, and the values are always picked
 from the lists:
@@ -1880,16 +1881,17 @@ of its `runAssignments` part, beside the `defaultAssignment` part, and only once
 ```json
 "runAssignments": {
   "assign": { "harness": "codex", "model": "gpt-6-luna", "effort": "high" },
-  "guideline": { "harness": "claude", "model": "fable", "effort": "xhigh" }
+  "guideline": { "harness": "claude", "model": "fable", "effort": "xhigh" },
+  "training": { "harness": "claude", "model": "opus", "effort": "high" }
 }
 ```
 
-`assign` is the run that assigns a mission's tasks and `guideline` the run that writes the
-guideline, and `harness` is `claude`, `antigravity`, or `codex`. The values hold for every window
+`assign` is the run that assigns a mission's tasks, `guideline` the run that writes the
+guideline, and `training` the run that trains the principle store, and `harness` is `claude`, `antigravity`, or `codex`. The values hold for every window
 and every project of yours, and nothing is written into a project's tree. An entry not in that
 form, for example naming `claude-desktop` or lacking its effort, is never filled in from the
 default: the window says the run's values could not be read, with the cause beneath it, and draws
-no dropdown for that run, the other run drawn as it reads. The guideline run itself is started from
+no dropdown for that run, the other runs drawn as they read. The guideline run itself is started from
 **Task assignment guideline**, below, and the Auto-assign run from a mission page's **Auto-assign**
 (see Auto-assign above).
 

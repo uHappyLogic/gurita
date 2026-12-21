@@ -1367,13 +1367,12 @@ test("a default on a disabled harness stands in its dropdown with the model and 
   assert.deepStrictEqual(defaultDropdowns(page), [], 'no dropdown is drawn');
 });
 
-/** The values of the two runs as the extension posts them, the assigning run's first. */
-function runsMessage(
-  assign: { harness: string; model: string; effort: string; source: string } | { cause: string },
-  guideline: { harness: string; model: string; effort: string; source: string } | { cause: string },
-): unknown {
+type RunValues = { harness: string; model: string; effort: string; source: string } | { cause: string };
+
+/** The values of the three runs as the extension posts them, the assigning run's first, the training run on the shipped default unless given. */
+function runsMessage(assign: RunValues, guideline: RunValues, training: RunValues = { harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' }): unknown {
   const read = (run: string, values: Record<string, string>) => ('cause' in values ? { run, state: 'failed', ...values } : { run, state: 'read', ...values });
-  return { type: 'runAssignments', runs: [read('assign', assign), read('guideline', guideline)] };
+  return { type: 'runAssignments', runs: [read('assign', assign), read('guideline', guideline), read('training', training)] };
 }
 
 /** Each run's block the window draws: its key, its name, and its dropdowns, each one's kind, its options' labels, the option it stands on, and whether it is disabled. */
@@ -1409,10 +1408,11 @@ function runNotes(page: Page, run: string): string[] {
 const RUNS_LINE = 'The harness, model, and effort each run the extension owns starts under, kept for all your projects.';
 const ASSIGN_LINE = "The run that assigns a mission's remaining tasks a harness, a model, and an effort.";
 const GUIDELINE_LINE = 'The run that writes or updates task_assignment_guideline.md in the project root.';
+const TRAINING_LINE = 'The run that trains answer_decision_principles.md in the project root from the missions finished since its last training.';
 const FOLLOWS_DEFAULT_LINE = 'Runs under your default task assignment until you pick its own values.';
 const FOLLOWS_SHIPPED_LINE = 'Runs under the default the extension ships until you set your default or pick its own values.';
 
-test("the window draws each of the two runs the extension owns with its harness, model, and effort dropdowns, a run following the default marked, the harness offering the enabled CLIs alone and never Claude Desktop", () => {
+test("the window draws each of the three runs the extension owns with its harness, model, and effort dropdowns, a run following the default marked, the harness offering the enabled CLIs alone and never Claude Desktop", () => {
   const page = loadSettings();
   assert.ok(texts(page).includes('Auto-assign and guideline runs'), 'the part stands under its heading');
   assert.deepStrictEqual(runBlocks(page), [], 'nothing is drawn before the extension posts the runs');
@@ -1421,8 +1421,10 @@ test("the window draws each of the two runs the extension owns with its harness,
   page.send(runsMessage(
     { harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
     { harness: 'claude', model: 'opus', effort: 'high', source: 'default' },
+    { harness: 'claude', model: 'opus', effort: 'high', source: 'default' },
   ));
   assert.ok(texts(page).includes(RUNS_LINE));
+  assert.deepStrictEqual(runNotes(page, 'training'), [TRAINING_LINE, FOLLOWS_DEFAULT_LINE], 'the training run on the default says so');
   assert.deepStrictEqual(runNotes(page, 'assign'), [ASSIGN_LINE, FOLLOWS_SHIPPED_LINE], 'a run on the shipped default says so');
   assert.deepStrictEqual(runNotes(page, 'guideline'), [GUIDELINE_LINE, FOLLOWS_DEFAULT_LINE], "a run on the person's default says so");
   assert.deepStrictEqual(runBlocks(page), [
@@ -1436,16 +1438,23 @@ test("the window draws each of the two runs the extension owns with its harness,
       ['model', ['fable', 'opus'], 'opus', false],
       ['effort', ['xhigh', 'high'], 'high', false],
     ]],
-  ], "Claude Desktop, offered and enabled in this window, is offered to neither run; the model and effort follow Claude Code's lists");
+    ['training', 'Principle training', [
+      ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'claude', false],
+      ['model', ['fable', 'opus'], 'opus', false],
+      ['effort', ['xhigh', 'high'], 'high', false],
+    ]],
+  ], "Claude Desktop, offered and enabled in this window, is offered to no run; the model and effort follow Claude Code's lists");
   const labels = settingsView(page)?.all().filter((each) => each.has('run-assignment')).flatMap((block) => block.all().filter((each) => each.has('assignment-label')).map((each) => each.textContent));
-  assert.deepStrictEqual(labels, ['Harness', 'Model', 'Effort', 'Harness', 'Model', 'Effort']);
+  assert.deepStrictEqual(labels, ['Harness', 'Model', 'Effort', 'Harness', 'Model', 'Effort', 'Harness', 'Model', 'Effort']);
 
   page.send(runsMessage(
     { harness: 'codex', model: 'gpt-5.5', effort: 'medium', source: 'run' },
     { harness: 'claude', model: 'haiku', effort: 'max', source: 'run' },
+    { harness: 'antigravity', model: 'gemini-4-argon', effort: 'high', source: 'run' },
   ));
   assert.deepStrictEqual(runNotes(page, 'assign'), [ASSIGN_LINE], 'a run whose values are set follows no default');
   assert.deepStrictEqual(runNotes(page, 'guideline'), [GUIDELINE_LINE]);
+  assert.deepStrictEqual(runNotes(page, 'training'), [TRAINING_LINE]);
   assert.deepStrictEqual(runBlocks(page).map(([run, , dropdowns]) => [run, dropdowns]), [
     ['assign', [
       ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'codex', false],
@@ -1457,12 +1466,18 @@ test("the window draws each of the two runs the extension owns with its harness,
       ['model', ['haiku', 'fable', 'opus'], 'haiku', false],
       ['effort', ['max', 'xhigh', 'high'], 'max', false],
     ]],
+    ['training', [
+      ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'antigravity', false],
+      ['model', ['gemini-4-argon'], 'gemini-4-argon', false],
+      ['effort', ['high'], 'high', false],
+    ]],
   ], "each run's model and effort dropdowns offer its own harness's lists, a value the list lacks offered as the run carries it");
   page.send(harnessSettings({ claude: true, antigravity: false, codex: true, 'claude-desktop': true }));
   assert.deepStrictEqual(runBlocks(page).map(([, , dropdowns]) => dropdowns[0]), [
     ['harness', ['Claude Code', 'Codex'], 'codex', false],
     ['harness', ['Claude Code', 'Codex'], 'claude', false],
-  ], 'a disabled harness leaves both harness dropdowns');
+    ['harness', ['Antigravity', 'Claude Code', 'Codex'], 'antigravity', false],
+  ], 'a disabled harness leaves every harness dropdown, a run standing on it still drawn on it alone');
   const view = settingsView(page);
   assert.ok(view !== undefined);
   assert.deepStrictEqual(
@@ -1472,7 +1487,7 @@ test("the window draws each of the two runs the extension owns with its harness,
   );
 });
 
-test('outside a local macOS window the two runs offer the same enabled CLIs, Claude Desktop never among them', () => {
+test('outside a local macOS window the three runs offer the same enabled CLIs, Claude Desktop never among them', () => {
   const page = loadSettings(false);
   page.send({ type: 'workspace', folderOpen: true, desktopOffered: false });
   page.send(harnessSettings({ claude: true, antigravity: true, codex: false, 'claude-desktop': true }));
@@ -1484,6 +1499,7 @@ test('outside a local macOS window the two runs offer the same enabled CLIs, Cla
   assert.deepStrictEqual(runBlocks(page).map(([run, , dropdowns]) => [run, dropdowns[0]]), [
     ['assign', ['harness', ['Claude Code', 'Antigravity'], 'antigravity', false]],
     ['guideline', ['harness', ['Claude Code', 'Antigravity'], 'claude', false]],
+    ['training', ['harness', ['Claude Code', 'Antigravity'], 'claude', false]],
   ]);
 });
 
@@ -1505,11 +1521,14 @@ test("a pick in a run's dropdown posts the run, its kind, and its value, a pick 
   focused(page, 'run-guideline-model').change('gpt-5.5');
   focused(page, 'run-guideline-effort').change('medium');
   focused(page, 'run-guideline-effort').change('xhigh');
+  focused(page, 'run-training-harness').change('claude-desktop');
+  focused(page, 'run-training-effort').change('xhigh');
   assert.deepStrictEqual(page.posted.slice(count), [
     { type: 'pickRunAssignment', run: 'assign', kind: 'harness', value: 'codex' },
     { type: 'pickRunAssignment', run: 'assign', kind: 'model', value: 'fable' },
     { type: 'pickRunAssignment', run: 'guideline', kind: 'harness', value: 'antigravity' },
     { type: 'pickRunAssignment', run: 'guideline', kind: 'effort', value: 'medium' },
+    { type: 'pickRunAssignment', run: 'training', kind: 'effort', value: 'xhigh' },
   ], 'the value standing, Claude Desktop, and a value the dropdown does not offer post nothing');
   assert.deepStrictEqual(runBlocks(page)[0][2][0], ['harness', ['Claude Code', 'Antigravity', 'Codex'], 'claude', false], 'nothing changes until the extension posts it');
   page.send(runsMessage(
@@ -1544,7 +1563,7 @@ test("a run on a disabled harness stands in its dropdown with the model and effo
   ));
   assert.ok(texts(page).includes('The values of the Auto-assign run could not be read.'));
   assert.ok(texts(page).includes('The variant store /home/x/.gurita/variants.json holds a "runAssignments" entry "assign" whose "harness" is not claude, antigravity, or codex.'));
-  assert.deepStrictEqual(runBlocks(page).map(([run, , dropdowns]) => [run, dropdowns.length]), [['assign', 0], ['guideline', 3]], 'no dropdown is drawn for the run not read');
+  assert.deepStrictEqual(runBlocks(page).map(([run, , dropdowns]) => [run, dropdowns.length]), [['assign', 0], ['guideline', 3], ['training', 3]], 'no dropdown is drawn for the run not read');
 });
 
 const GUIDELINE_PART_LINE =
@@ -3007,7 +3026,7 @@ test('every one of the seven sections opens, directly beneath its heading, on a 
   page.send({ type: 'harnessSettings', settings: { state: 'failed', cause } });
   page.send({ type: 'harnessLists', lists: { state: 'failed', cause } });
   page.send({ type: 'defaultAssignment', assignment: { state: 'failed', cause } });
-  page.send({ type: 'runAssignments', runs: [{ run: 'assign', state: 'failed', cause }, { run: 'guideline', state: 'failed', cause }] });
+  page.send({ type: 'runAssignments', runs: [{ run: 'assign', state: 'failed', cause }, { run: 'guideline', state: 'failed', cause }, { run: 'training', state: 'failed', cause }] });
   page.send({ type: 'guideline', guideline: { state: 'noFolder' } });
   page.send({ type: 'variants', variants: { state: 'failed', cause } });
   page.send(discordMessage({ ...DISCORD_HELD, credential: { state: 'held', cause } }));

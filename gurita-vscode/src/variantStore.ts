@@ -21,7 +21,7 @@
 //     `harnessSettings.ts`;
 //   `defaultAssignment` — the person's default task assignment, kept as read here, its harness,
 //     model, and effort read and written in it by `defaultAssignment.ts`;
-//   `runAssignments` — the values of the two runs the extension owns, kept as read here, each
+//   `runAssignments` — the values of the three runs the extension owns, kept as read here, each
 //     run's harness, model, and effort read and written in it by `runAssignments.ts`.
 //
 // The origin `project` names a variant of the project's recipe file, `gurita_recipes.md` at the

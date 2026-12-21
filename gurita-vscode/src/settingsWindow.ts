@@ -5,7 +5,7 @@
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
 // shown again included, and draws what the extension answers. Every ready message is answered
 // with each harness's enabled state, its model and effort lists, the person's default task
-// assignment, the values of the two runs the extension owns, and the recipes and variants, each
+// assignment, the values of the three runs the extension owns, and the recipes and variants, each
 // read afresh, and with the harness check.
 //
 // The harness check belongs to the extension's session, not to the window: it first runs, the
@@ -70,8 +70,9 @@
 // effort is told in an error notification, and every pick written posts the default again, and
 // the runs' values with it, a run whose values are unset standing on the default.
 //
-// The window holds the values of the two runs the extension owns, the run that assigns a mission's
-// tasks and the run that writes the assignment guideline (`runAssignments.ts`): for each a harness,
+// The window holds the values of the three runs the extension owns, the run that assigns a mission's
+// tasks, the run that writes the assignment guideline, and the run that trains the principle store
+// (`runAssignments.ts`): for each a harness,
 // a model, and an effort kept per user in the `runAssignments` part of the variant store file,
 // read afresh and posted with where they come from, the run's own, the person's default, or the
 // shipped default, a run whose values are unset standing on the default as it stands. A pick in
@@ -352,7 +353,7 @@ type DefaultAssignmentRead =
   | { state: 'failed'; cause: string };
 
 /**
- * The values one of the two runs the extension owns stands on, its harness, model, and effort, with
+ * The values one of the three runs the extension owns stands on, its harness, model, and effort, with
  * where they come from, or the cause they could not be read.
  */
 type RunAssignmentRead =
@@ -1007,7 +1008,7 @@ async function pickDefaultAssignment(context: vscode.ExtensionContext, target: v
 }
 
 /**
- * The values each of the two runs the extension owns stands on, in the window's order, read afresh
+ * The values each of the three runs the extension owns stands on, in the window's order, read afresh
  * from the variant store file: its own, the person's default, or the shipped default, with where
  * they come from, or the cause they could not be read, each run read on its own.
  */

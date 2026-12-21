@@ -757,8 +757,9 @@ test("the window posts the values of the two runs the extension owns, following 
       [
         { run: 'assign', state: 'read', harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
         { run: 'guideline', state: 'read', harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
+        { run: 'training', state: 'read', harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
       ],
-      'every ready message posts both runs on the shipped default while neither they nor the default are set',
+      'every ready message posts the three runs on the shipped default while neither they nor the default are set',
     );
     assert.strictEqual(postedOf(window, 'workspace', from)[0].desktopOffered, true, 'in a local macOS window, where Claude Desktop is offered elsewhere');
 
@@ -766,8 +767,8 @@ test("the window posts the values of the two runs the extension owns, following 
     sendSettings({ type: 'pickDefaultAssignment', kind: 'model', value: 'sonnet' });
     assert.deepStrictEqual(
       (await postedRuns(window, from)).map((each) => [each.run, each.model, each.source]),
-      [['assign', 'sonnet', 'default'], ['guideline', 'sonnet', 'default']],
-      "a default picked is posted to both unset runs at once, which stand on it",
+      [['assign', 'sonnet', 'default'], ['guideline', 'sonnet', 'default'], ['training', 'sonnet', 'default']],
+      "a default picked is posted to the three unset runs at once, which stand on it",
     );
 
     from = window.posted.length;
@@ -777,6 +778,7 @@ test("the window posts the values of the two runs the extension owns, following 
       [
         { run: 'assign', state: 'read', harness: 'codex', model: 'gpt-6-luna', effort: 'high', source: 'run' },
         { run: 'guideline', state: 'read', harness: 'claude', model: 'sonnet', effort: 'high', source: 'default' },
+        { run: 'training', state: 'read', harness: 'claude', model: 'sonnet', effort: 'high', source: 'default' },
       ],
       "a harness pick of the assigning run starts from the default it stood on and sets that run alone",
     );
@@ -791,18 +793,22 @@ test("the window posts the values of the two runs the extension owns, following 
     from = window.posted.length;
     sendSettings({ type: 'pickRunAssignment', run: 'guideline', kind: 'model', value: 'fable' });
     assert.deepStrictEqual((await postedRuns(window, from))[1], { run: 'guideline', state: 'read', harness: 'claude', model: 'fable', effort: 'xhigh', source: 'run' });
+    from = window.posted.length;
+    sendSettings({ type: 'pickRunAssignment', run: 'training', kind: 'harness', value: 'codex' });
+    assert.deepStrictEqual((await postedRuns(window, from))[2], { run: 'training', state: 'read', harness: 'codex', model: 'gpt-6-luna', effort: 'high', source: 'run' }, 'the training run is picked as the other two are');
     stored = JSON.parse(fs.readFileSync(store, 'utf8'));
     assert.deepStrictEqual(stored.runAssignments, {
       assign: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' },
       guideline: { harness: 'claude', model: 'fable', effort: 'xhigh' },
-    });
+      training: { harness: 'codex', model: 'gpt-6-luna', effort: 'high' },
+    }, 'each run keeps its own entry in the per-user store');
 
     from = window.posted.length;
     sendSettings({ type: 'pickDefaultAssignment', kind: 'effort', value: 'medium' });
     assert.deepStrictEqual(
       (await postedRuns(window, from)).map((each) => [each.run, each.effort, each.source]),
-      [['assign', 'high', 'run'], ['guideline', 'xhigh', 'run']],
-      'once set, a later default leaves both runs as they are',
+      [['assign', 'high', 'run'], ['guideline', 'xhigh', 'run'], ['training', 'high', 'run']],
+      'once set, a later default leaves the runs as they are',
     );
 
     const before = fs.readFileSync(store, 'utf8');
@@ -811,6 +817,7 @@ test("the window posts the values of the two runs the extension owns, following 
     for (const message of [
       { run: 'assign', kind: 'harness', value: 'claude-desktop' },
       { run: 'guideline', kind: 'harness', value: 'claude-desktop' },
+      { run: 'training', kind: 'harness', value: 'claude-desktop' },
       { run: 'assign', kind: 'harness', value: 'antigravity' },
       { run: 'assign', kind: 'harness', value: 'agy' },
       { run: 'assign', kind: 'harness', value: 'codex' },
@@ -831,17 +838,18 @@ test("the window posts the values of the two runs the extension owns, following 
 
     from = window.posted.length;
     commands.get(missionTree.REFRESH_COMMAND)?.();
-    assert.deepStrictEqual((await postedRuns(window, from)).map((each) => each.source), ['run', 'run'], "a refresh posts the runs' stored values");
+    assert.deepStrictEqual((await postedRuns(window, from)).map((each) => each.source), ['run', 'run', 'run'], "a refresh posts the runs' stored values");
 
-    fs.writeFileSync(store, JSON.stringify({ ...stored, runAssignments: { assign: { harness: 'claude-desktop', model: 'opus', effort: 'high' }, guideline: stored.runAssignments.guideline } }));
+    fs.writeFileSync(store, JSON.stringify({ ...stored, runAssignments: { assign: { harness: 'claude-desktop', model: 'opus', effort: 'high' }, guideline: stored.runAssignments.guideline, training: stored.runAssignments.training } }));
     const malformed = fs.readFileSync(store, 'utf8');
     from = window.posted.length;
     sendSettings({ type: 'ready' });
-    const [failed, other] = await postedRuns(window, from);
+    const [failed, other, training] = await postedRuns(window, from);
     assert.strictEqual(failed.state, 'failed', 'a run naming Claude Desktop is not read');
     assert.match(String(failed.cause), /"runAssignments" entry "assign" whose "harness" is not claude, antigravity, or codex/);
     assert.ok(String(failed.cause).includes(store), 'its cause names the store');
-    assert.deepStrictEqual(other, { run: 'guideline', state: 'read', harness: 'claude', model: 'fable', effort: 'xhigh', source: 'run' }, 'the other run reads as before');
+    assert.deepStrictEqual(other, { run: 'guideline', state: 'read', harness: 'claude', model: 'fable', effort: 'xhigh', source: 'run' }, 'the other runs read as before');
+    assert.deepStrictEqual(training, { run: 'training', state: 'read', harness: 'codex', model: 'gpt-6-luna', effort: 'high', source: 'run' });
     sendSettings({ type: 'pickRunAssignment', run: 'assign', kind: 'harness', value: 'codex' });
     await until(() => notifications.some((each) => each.kind === 'error' && each.message.startsWith('The values of the Auto-assign run could not be set:')), 'the refused read is told');
     assert.strictEqual(fs.readFileSync(store, 'utf8'), malformed, 'a pick over values not in their form writes nothing');

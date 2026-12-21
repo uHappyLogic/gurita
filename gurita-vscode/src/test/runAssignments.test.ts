@@ -45,11 +45,11 @@ test('the module imports nothing from vscode', () => {
   assert.doesNotMatch(source, /from\s+['"]vscode['"]|require\(\s*['"]vscode['"]\s*\)/);
 });
 
-test('the two runs are the one that assigns a mission\'s tasks and the one that writes the assignment guideline', () => {
-  assert.deepStrictEqual(RUN_KEYS, ['assign', 'guideline']);
-  assert.deepStrictEqual(RUN_NAMES, { assign: 'Auto-assign', guideline: 'Assignment guideline' });
-  assert.ok(isRunKey('assign') && isRunKey('guideline'));
-  for (const value of ['default', 'Assign', '', undefined, 3, '__proto__']) {
+test('the three runs are the one that assigns a mission\'s tasks, the one that writes the assignment guideline, and the one that trains the principle store', () => {
+  assert.deepStrictEqual(RUN_KEYS, ['assign', 'guideline', 'training']);
+  assert.deepStrictEqual(RUN_NAMES, { assign: 'Auto-assign', guideline: 'Assignment guideline', training: 'Principle training' });
+  assert.ok(isRunKey('assign') && isRunKey('guideline') && isRunKey('training'));
+  for (const value of ['default', 'Assign', 'Training', 'train', '', undefined, 3, '__proto__']) {
     assert.ok(!isRunKey(value), JSON.stringify(value));
   }
 });
@@ -95,6 +95,9 @@ test('once a run\'s three values are set they replace the default for that run a
   assert.deepStrictEqual(readRunAssignment(file, 'guideline').assignment, { harness: 'claude', model: 'sonnet', effort: 'medium' }, 'and moves the run that follows it');
 
   setRunAssignment(file, 'guideline', { harness: 'claude', model: 'fable', effort: 'xhigh' });
+  assert.deepStrictEqual(readRunAssignment(file, 'training'), { assignment: { harness: 'claude', model: 'sonnet', effort: 'medium' }, source: 'default' }, 'the training run still follows the default');
+  setRunAssignment(file, 'training', { harness: 'antigravity', model: 'gemini-4-argon', effort: 'low' });
+  assert.deepStrictEqual(readRunAssignment(file, 'training'), { assignment: { harness: 'antigravity', model: 'gemini-4-argon', effort: 'low' }, source: 'run' });
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
     variants: [],
     hidden: [],
@@ -103,6 +106,7 @@ test('once a run\'s three values are set they replace the default for that run a
     runAssignments: {
       assign: { harness: 'codex', model: 'gpt-6-luna', effort: 'medium' },
       guideline: { harness: 'claude', model: 'fable', effort: 'xhigh' },
+      training: { harness: 'antigravity', model: 'gemini-4-argon', effort: 'low' },
     },
   }, "each run's three values are written together as its entry of the runAssignments part, beside the default");
   const store = withRunAssignment(emptyVariantStore(), FILE, 'assign', { harness: 'claude', model: 'opus', effort: 'high' });
