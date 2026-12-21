@@ -39,8 +39,22 @@ The author wants whatever changes to the Gurita plugin are necessary to enable t
 The idea holds what the author wants of the training: what it is brought towards, what it learns from, where it is started, what is shown of it, and what the author's part in it is. How the training is built, in the plugin and in the extension, is its mission's.
 
 - **Count of new missions** Which missions count as passed since the last training, and what the last training is read from
-- **Training over several missions** How one training takes multiple missions into account at once
+- **Training over several missions** How one training takes multiple missions into account at once, and which missions' answers it reads
 - **Per-mission capture** What becomes of the capture of one named mission and of the button starting it
 - **Plugin and extension shares** What of the training the plugin holds and what the extension holds
 - **Accepted recommendations** How accepted recommendations are weighed in a training, and how one's place in the order of its mission's questions is read
 - **Consulting on direction** How the author is asked which way to lean, and what a training writes and commits without asking
+- **Training run** How the Settings window starts a training, the line it runs, and the harness, model, and effort it runs under
+- **Reference project use** How the reference project is read for the work, and what in it the work may change
+
+## Open questions
+
+### Principles already captured
+
+What should become of the principles a project's `answer_decision_principles.md` already holds, each captured from one mission, when the store is first trained over several missions at once? What that first training reads and whether it may drop a principle the missions read together do not bear out rest on it. One sentence answers it.
+
+Samples:
+
+- Keep them as they stand and build on them: the nine in this repository and the eighteen in bottom_up_kingdom were each confirmed when captured.
+- Create the store anew from all the missions; what single missions taught is not worth keeping.
+- Keep only those the missions read together still bear out.
