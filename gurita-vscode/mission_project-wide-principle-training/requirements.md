@@ -60,5 +60,9 @@ Of the 20 finished missions, Per-task assignment (2026-11-30) introduced `task_a
 
 A training treats the principle store as one body of principles, recomposed from the mindset the answers it reads show. Any entry, including one that none of the trained missions touched, may be narrowed, generalized, replaced, merged into a broader principle, or deleted wherever that fits the recomposed store better. Unlike the per-mission capture's evidence gate, a training is not bound to keep an untouched entry's meaning verbatim.
 
+### Training mission range
+
+Each training reads the recorded answers of exactly the missions that are new since the last training, the same set the Settings section counts, and never a mission an earlier training already read. The first training therefore takes the whole record. What earlier trainings learned reaches a later one only through the entries the store already holds.
+
 ## Out of Scope
 
