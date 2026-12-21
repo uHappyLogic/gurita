@@ -116,5 +116,9 @@ A mission counts as new only when its `Mission-finish: <path>` commit comes afte
 
 Each mission's answer set is condensed first by an agent dispatched per mission. The agent reads that mission's answers in full and returns a fixed-shape digest: candidate principles with their evidence, support and contradictions for existing store entries, overrides and their reasons, and the directions its answers pull in. The training session reads only the digests and the current store, merges them, consults the author, and writes the store. Every training takes this one path, whatever its size.
 
+### Per-mission capture fate
+
+The skill `/capture-mission-principle-updates` is reshaped into the training, with no one-mission form and no alias kept. The finished mission window's Capture principles button, its shipped recipe, and `captureButton` are removed, so that window becomes a read-only view and the Settings section is the training's only entry point in the extension.
+
 ## Out of Scope
 
