@@ -2,6 +2,20 @@
 
 Each entry is the notes of that version's [GitHub release](https://github.com/uHappyLogic/gurita/releases), verbatim, newest first, each prepended by `/release-plugin` in its `Release: <VERSION>` commit.
 
+## 3.0.0 — 2026-12-21
+
+### Ideation stage
+
+- A new ideation stage comes before a mission: an idea lives in a directory of its own holding `idea.md`, is shaped by asking its author for inputs only, never for decisions, and is then handed over, one way, as a mission's goal. Every idea skill takes the idea as `--idea <path>`.
+- `/discuss-new-mission-idea` opens an idea under `ideas/<slug>/` and replaces `/discuss-mission-goal`; `/review-mission-idea` raises the idea's open questions, `/discuss-mission-idea-open-question` records the author's input on one, and `/discuss-in-mission-idea-context` is the idea side's catch-all.
+- `/promote-mission-idea-to-delivery` replaces `/define-mission-goal`: it creates a mission from the idea's goal section, word for word, and marks the idea as handed over in the same commit, so every mission starts from an idea and one idea yields one mission.
+- `/ask-in-mission-context` is renamed `/discuss-in-mission-context`, which can now hand over to any matching skill that takes the mission, or carry out a confirmed plan on the mission's three files under one `Context-change:` commit.
+- `/finish-mission` removes the carried-out idea together with its mission in the one finish commit, so a single revert brings both back.
+- `/discuss-mission-goal`, `/define-mission-goal`, and `/ask-in-mission-context` are gone with no aliases: update any headless chain or saved command that calls them.
+- The user pages, READMEs, contribution flow, and headless chains describe the ideation stage and the new names.
+
+**Full Changelog**: https://github.com/uHappyLogic/gurita/compare/2.2.0...3.0.0
+
 ## 2.2.0 — 2026-11-30
 
 ### Question-form wrap-ups
