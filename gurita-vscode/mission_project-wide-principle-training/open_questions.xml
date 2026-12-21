@@ -462,6 +462,41 @@
   </open-question>
   <open-question id="Answer commit record changes">
     <question>Does the plugin change what an answer commit records, so that a later training of the principle store reads directly an accepted recommendation&apos;s place in the order of its mission&apos;s questions, or whether it was accepted one at a time or by the sweep, which the log does not tell apart today, or does a training work only from what answer commits already hold?</question>
+    <alternative id="Existing record only">
+      Answer commits stay exactly as they are. A training reads only what they already hold: the subject, the body, and the removed block. It finds a block&apos;s place among its siblings by reading `open_questions.xml` at the parent of the answer commit. It either does not tell a single acceptance from a sweep acceptance at all, or guesses it from runs of consecutive `Recommendation-answer:` commits close together in time.
+      <advantage>Nothing in the plugin changes. One read path serves every answer equally, including the 1,230 recommendation answers here and the 3,281 in the reference project. No migration is allowed, so those commits will never carry a new record, and any recorded fact would hold only for answers made from now on.</advantage>
+      <drawback>Getting a place means reading one file per answer at its parent commit, which is thousands of extra git reads at this project&apos;s and the reference project&apos;s volumes. Single versus sweep acceptance stays a guess, because the two paths commit with the same subject and body and the sweep commits back to back in `walk` order.</drawback>
+    </alternative>
+    <alternative id="Position trailer">
+      The answer skills add one trailer to every answer commit: the block&apos;s place among the blocks standing when it was answered, written as index and count (for example `3/12`). It closes the body the way the task run&apos;s `Gurita-*` trailers are written by `core/tools/commit.py`. Single versus sweep acceptance is still not recorded.
+      <advantage>A training reads each new answer&apos;s place in one log pass with `%(trailers)`, the way the missions tool already reads task trailers, without opening `open_questions.xml` at each parent.</advantage>
+      <drawback>It records only what the parent commit already makes derivable, so it saves cost without adding information. It covers only answers made after the change, so the historical answers still need the derived read. Its value depends on which order the sibling question on question order settles: a document-order index is no help if that order is not the one used. It also changes the literal commit calls of the answer skills and the tests that pin them.</drawback>
+    </alternative>
+    <alternative id="Mode trailer">
+      The answer skills add one trailer saying how the recommendation was accepted, for example `single` from `/answer-open-question-with-recommendation` and `sweep` from `/answer-all-open-questions-with-recommendation`. Subjects stay as they are, and position is not recorded.
+      <advantage>It records the one fact the log cannot give today, using the existing trailer form and without touching the subjects that every marker reader greps.</advantage>
+      <drawback>It covers new answers only. The extension accepts picks only together through `Approve picks and review again`, so nearly every future answer made in the extension will carry `sweep`, and only command-line single answers will differ. That may make the distinction say little about conscious acceptance. The literal commit calls of two skills and their tests change.</drawback>
+    </alternative>
+    <alternative id="Position and mode trailers">
+      The answer skills add both trailers to every answer commit: the block&apos;s place among the blocks standing at its answer (index and count), and whether it was accepted singly or by the sweep.
+      <advantage>A training reads both facts directly from one log pass for every answer made from now on, so it never has to derive one or guess the other.</advantage>
+      <drawback>It is the largest change to the literal commit calls and their pins. Historical answers still carry neither fact, so a training keeps a second, derived read path for them unless it leaves them out, which is a condition set by the sibling questions on answers before the record and on training range. Whether the position is useful depends on the order the sibling question on question order settles.</drawback>
+    </alternative>
+    <alternative id="Sweep run trailer">
+      Every answer commit made by one run of the sweep carries a trailer with an identifier shared by that run and the answer&apos;s place in the run&apos;s sequence (for example `k/n` in `walk` order). A single answer carries no run identifier, or one of its own with `1/1`. A training then reads mode, place within the accepted batch, and batch membership from one trailer.
+      <advantage>One recorded fact yields three things: whether an answer was a sweep or single acceptance, its place in the order its batch was accepted, and which answers were accepted together in one round. The sibling question on the question set for the share needs that grouping, and today it is only a guess from timestamps.</advantage>
+      <drawback>The sweep has to mint and carry an identifier across all of its commits, which adds state to a skill that now commits each answer independently. The place it records is the sequence of the sweep, not document or impact order, so its use depends on the order the sibling question on question order settles. Like every recorded fact, it holds only for answers from now on.</drawback>
+    </alternative>
+    <alternative id="Distinct sweep marker">
+      Recommendations accepted by the sweep are committed under a new subject marker of their own, separate from `Recommendation-answer:`, which stays for answers accepted one at a time. No trailer is added, and position is not recorded.
+      <advantage>Mode becomes visible from the subject alone, so a training, a count, or a person reading `git log --oneline` tells the two apart with the same grep the markers already serve.</advantage>
+      <drawback>Every reader of the answer markers has to learn a fourth: the per-mission capture&apos;s path-scoped walk, the subject counts, the fixed console lines and tests, and any extension reading. Answers from before the change stay under the old marker, so the old marker would mean &quot;single, or unknown&quot;. The plugin&apos;s rule that each kind of commit is named once, with no second spelling, weighs against splitting one kind of answer across two subjects.</drawback>
+    </alternative>
+    <alternative id="Sweep marker with position">
+      Sweep acceptances get a subject marker of their own, as in the distinct-marker option. Every answer commit also gains a trailer with the block&apos;s place among the blocks standing at its answer (index and count).
+      <advantage>Mode can be read from the subject and position from the trailer, so a training gets both facts in one log pass, and mode stays visible in the one-line log.</advantage>
+      <drawback>It combines the costs of both mechanisms: a fourth marker that every marker reader and pin must learn, and a new trailer in every answer skill&apos;s literal commit call. Both facts still hold only for answers from now on, and the position&apos;s use depends on the order the sibling question on question order settles.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Consultation triggers">
     <question>On what is the author consulted during a training of the principle store: only where the answers pull apart on a direction, as in being asked which of two leanings the store should hold, or also on each new principle or each change to an existing entry?</question>
