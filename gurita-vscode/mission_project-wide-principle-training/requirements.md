@@ -154,7 +154,7 @@ The Settings section's training control is drawn disabled while the count of new
 
 ### Section without a store
 
-The Settings section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line, prints the count of new missions with every mission in the record counted as new, and offers an enabled control for a first training that writes the store from those missions. Once the store stands, the same control is the training that updates it, as Write the guideline turns into Update the guideline.
+The Settings section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line and prints the count of new missions with every mission in the record counted as new. From a count of one it offers an enabled control for a first training that writes the store from those missions; at a count of zero the control is drawn disabled, as it is with a store standing. The zero-count fixed line is one neutral line that names no last training, such as saying no finished mission is new to train from, drawn whether a training has ever run or not. Once the store stands, the same control is the training that updates it, as Write the guideline turns into Update the guideline.
 
 ### Consultation triggers
 
