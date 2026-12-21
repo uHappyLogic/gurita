@@ -412,6 +412,26 @@
   </open-question>
   <open-question id="Training control at zero">
     <question>Can a training of the principle store be started from its Settings section while the section&apos;s count of new missions is zero, or is the control disabled until at least one new mission has passed?</question>
+    <alternative id="Always startable">
+      The section&apos;s training control stays enabled whatever the count of new missions, zero included, and is drawn disabled only while no folder is open or a training run is going, exactly the conditions the Task assignment guideline section&apos;s Write or Update the guideline control has today. A click at zero starts the training as at any other count.
+      <advantage>Keeps one rule for the Settings window&apos;s run controls, which today never gate on a count, and leaves the author free to retrain at zero: after a training was declined or abandoned before its commit, after a hand edit to the store, or after the plugin&apos;s training itself changed.</advantage>
+      <drawback>A click at zero can start a whole interactive session that has nothing new to learn from and spends a model run for nothing; how empty that run is turns on the sibling questions of which missions count as new and which missions one training reads.</drawback>
+    </alternative>
+    <alternative id="Disabled at zero">
+      The control is drawn disabled while the count is zero, besides while no folder is open or a training run is going, and the section&apos;s fixed line says that no mission has passed since the store was last trained. It becomes enabled once the count reaches one.
+      <advantage>Ties the control directly to the count the section prints, so the window never offers a training it shows has nothing new to read, and no session is started by accident.</advantage>
+      <drawback>Shuts out every deliberate retraining at zero, such as re-running after a training the author declined to commit, with no way to start it from the window short of running the skill or prompt by hand; how often zero blocks a wanted run turns on the sibling questions of what counts as the last training and which missions count as new.</drawback>
+    </alternative>
+    <alternative id="Confirm at zero">
+      The control stays enabled at zero, but a click while the count is zero first asks in VS Code&apos;s modal warning whether to train although no new mission has passed, as the Discord section&apos;s Rebuild asks before it starts; at a count of one or more a click starts the training at once.
+      <advantage>Keeps deliberate retraining one click away while guarding against an accidental empty run, using a confirmation form the Settings window already has.</advantage>
+      <drawback>Adds a modal and its test cases to the section for a case that may be rare, and a confirmation is easily clicked through, so it guards less than a disabled control does.</drawback>
+    </alternative>
+    <alternative id="Training stops itself">
+      The control stays enabled at zero and the extension adds no check of its own; instead the training, at its start, reads the same record the count is computed from and, finding no new mission, says so and ends unless the author asks it to go on, as the per-mission capture&apos;s repeat guard does for an already-captured path.
+      <advantage>The guard lives with the training itself, so it holds for a run started outside the window too, and the author can still choose to go on at zero from inside the session.</advantage>
+      <drawback>Every click at zero still starts a terminal and a model session just to learn there is nothing new, and the guard only reaches runs outside the extension if the sibling question of where the training&apos;s instructions live puts them in a plugin skill.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Section without a store">
     <question>What does the Settings section for the recommendation guideline show and offer in a project where `answer_decision_principles.md` does not stand yet: a first training that creates the store, as the Task assignment guideline section offers Write the guideline, or nothing until a store exists?</question>
