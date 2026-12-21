@@ -176,5 +176,9 @@ The skill that runs a training is named `train-principle-store`. Its directory u
 
 A training commits the store under the fixed subject `Principle-training: answer_decision_principles.md`, the marker followed by the store's path as a descriptor that never varies. The missions tool's query finds the last training by matching that whole subject exactly, as `finish_commits` in `core/tools/missions.py` matches a marker followed by a path. The subject carries no count of missions read and no other varying value.
 
+### Count refresh triggers
+
+The Settings section re-reads the count, by running the missions tool's new-since-last-training query, at exactly the moments the Task assignment guideline section is redrawn: every ready message of the window (its opening or a hidden window shown again), the Refresh command (which already calls `refreshSettings`), and the close of a training run's terminal. Nothing else re-reads it while the window stands open, and the Settings window is not tied to the git watcher, so a mission finished meanwhile shows only after one of those moments.
+
 ## Out of Scope
 
