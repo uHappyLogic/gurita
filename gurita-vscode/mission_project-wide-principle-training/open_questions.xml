@@ -216,6 +216,26 @@
   </open-question>
   <open-question id="Training instructions home">
     <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
+    <alternative id="Plugin skill">
+      The training&apos;s instructions are a plugin skill under `core/skills/`, rendered into every host tree by the build and runnable by hand on Claude Code, Antigravity, or Codex without the extension. The Settings window&apos;s run starts a line naming that installed skill (`/gurita:&lt;skill&gt;`, `$gurita:` on Codex), as the Capture principles button already runs `/gurita:capture-mission-principle-updates`; the extension holds no prompt of its own for it.
+      <advantage>The store&apos;s writer stays in the plugin beside its readers (`core/shared/recommend-procedure.md`, `/review-mission-idea`) and beside the per-mission capture, the store&apos;s sole writer today, so the store&apos;s form and its evidence rules are authored and tested in one place, released together, and a user of any host without VS Code can train the store.</advantage>
+      <drawback>The Settings run works only where the Gurita plugin is installed on the chosen harness and recent enough to hold the skill, so a training change ships only with a plugin release and the extension must handle an older or missing copy; anything the extension knows at start (such as which missions count as new) reaches the skill only through arguments. How this sits beside the existing capture skill depends on the per-mission capture&apos;s fate, which a sibling question owns.</drawback>
+    </alternative>
+    <alternative id="Extension-owned prompt">
+      The training&apos;s instructions are an extension-owned prompt file in `gurita-vscode/` (beside `guideline_prompt.md` and `assign_prompt.md`), copied into `bundled/` by `scripts/bundle.js` and filled at run time by the extension, for instance with the bundled missions tool&apos;s path, then passed as the PROMPT of an interactive line composed as the guideline run&apos;s is. No plugin skill holds the training.
+      <advantage>It mirrors the task assignment guideline run the goal names as the model: the extension owns its run end to end, needs no Gurita plugin installed on the harness, fills in values it already holds at start, and changes with an extension release alone.</advantage>
+      <drawback>Training is possible only from VS Code, so a project run on the plugin alone, from any host&apos;s CLI, cannot train its store; the plugin&apos;s store, read by every recommendation pass, would then be written by text outside `core/`, so its form and rules span two release trains and two test suites with nothing checking they agree.</drawback>
+    </alternative>
+    <alternative id="Plugin source, extension bundles">
+      The instructions are authored once as a plugin skill under `core/skills/`, rendered for every host and runnable by hand, and the extension&apos;s `scripts/bundle.js` also copies that text into `bundled/` (as it already copies `core/tools/missions.py` and `tests/fixed_console_lines.tsv`), so the Settings run passes the bundled copy as its prompt rather than invoking the installed skill.
+      <advantage>One source serves both paths: the training runs from any host without the extension, and the Settings run works without depending on the plugin being installed or current on the chosen harness.</advantage>
+      <drawback>A skill&apos;s text refers to `{{PLUGIN_ROOT}}` paths, shared procedures, and tools that a bundled copy does not have where it runs, so the bundle step must render or rewrite it for the extension&apos;s context; and the bundled copy is the one of the checkout the extension was built from, so it can differ from the plugin copy the same project runs by hand.</drawback>
+    </alternative>
+    <alternative id="Both, authored separately">
+      A plugin skill under `core/skills/` holds the training for runs by hand on any host, and the extension holds its own separately written prompt file for the Settings run, each tailored to its runner: the extension&apos;s to the values it fills at start, the skill&apos;s to its arguments.
+      <advantage>Each path is free to fit its runner and to change on its own release, while the training stays available both with and without the extension and the Settings run needs no installed plugin.</advantage>
+      <drawback>Two statements of one procedure writing one file drift apart with no check failing, so the same store can be trained by two diverging rule sets, against the repository&apos;s rule that a unit of work two runners share has one source.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Count computation home">
     <question>What computes the number of new missions since the principle store&apos;s last training that the Settings section prints: a query of the bundled missions tool whose print the extension reads, as the Finished missions row reads `missions .`, or git reads the extension makes itself?</question>
