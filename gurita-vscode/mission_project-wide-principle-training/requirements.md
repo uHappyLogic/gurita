@@ -164,5 +164,9 @@ A training consults the author only where the answers it reads pull apart on a d
 
 A training keeps the per-mission capture's rule unchanged: there is no ceiling on the store's entry count. Pruning by contradiction and merging of plain duplicates are the only count control, each directive is held to the soft 40–80-word compactness bar, and no entry is ever dropped or merged to reach a size. The recommendation pass and `/review-mission-idea` go on reading the store whole.
 
+### Later acceptance weight
+
+An accepted recommendation that falls after the early share stays evidence, at a lesser weight than an early acceptance or an override. It still bears on existing entries by citation and by contradiction, entering the training's cross-mission tally for or against an entry at a reduced weight, so it shields or flags an entry only when enough such acceptances line up, never on its own. It never sources or supports a new principle.
+
 ## Out of Scope
 
