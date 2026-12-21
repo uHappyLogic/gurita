@@ -1,13 +1,9 @@
 # Answer decision principles
 
-Project-wide, confirmed answering principles. Each is a reusable keep/eliminate
-directive. When a principle bears on an open question, the principle-aware
-recommendation core `shared/recommend-procedure.md` — used by `/discuss-open-question`
-and by `/recommend-all-open-questions`'s `recommend-open-question` agent — applies it
-as a **weighted advisory factor** that drives, and is cited in, the recommended option
-(rather than silently filtering a candidate). Presence here means the principle is
-user-confirmed (there is no status field). This file is written **only** by
-`capture-mission-principle-updates`.
+The project's confirmed principles for answering open questions. Each entry is a reusable
+keep/eliminate directive, weighed as advice wherever it bears on a question and cited where it
+shaped the recommended option, never a filter or a veto. An entry's presence here means it is
+confirmed: there is no status field.
 
 ### Prefer domain-neutral terms
 

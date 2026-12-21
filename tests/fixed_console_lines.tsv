@@ -54,14 +54,14 @@ answer-all-open-questions-with-recommendation	stop	Sweep stopped — an answer c
 modify-mission-goal	success	Goal revised.
 modify-mission-goal	no-op	Goal unchanged — the revision matched the existing goal.
 modify-mission-goal	stop	Goal revision stopped — clearing the undermined picks failed.
-capture-mission-principle-updates	success	Principles captured.
-capture-mission-principle-updates	no-op	Nothing captured or committed — no answer commit touches the mission.
-capture-mission-principle-updates	no-op	Nothing captured or committed — no answer generalizes or contradicts the store.
-capture-mission-principle-updates	no-op	Nothing captured or committed — the store already holds what the mission teaches.
-capture-mission-principle-updates	no-op	Nothing captured or committed — the rewrite was declined and the store restored.
-capture-mission-principle-updates	stop	Capture stopped — no mission path was given.
-capture-mission-principle-updates	stop	Capture stopped — no mission directory matches the path.
-capture-mission-principle-updates	stop	Capture stopped — declined at a start-of-run guard.
+train-principle-store	success	Principles trained.
+train-principle-store	no-op	Nothing trained or committed — no finished mission is new to train from.
+train-principle-store	no-op	Nothing trained or committed — the store already holds what the new missions teach.
+train-principle-store	no-op	Nothing trained or committed — the rewrite was declined and the store restored.
+train-principle-store	stop	Training stopped — the training takes no argument.
+train-principle-store	stop	Training stopped — the new-missions read failed.
+train-principle-store	stop	Training stopped — a mission's digest could not be produced.
+train-principle-store	stop	Training not committed — the commit tool failed.
 provide-alternatives-to-all-open-questions	success	Alternatives embedded.
 provide-alternatives-to-all-open-questions	no-op	No alternatives embedded — the document holds no questions.
 provide-alternatives-to-all-open-questions	no-op	No alternatives embedded — every question already carries a set.

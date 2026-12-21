@@ -58,6 +58,10 @@
 # its dispatching session writing no file and running no command of its own. It confirmed
 # DIGEST_PROMPT_INSTRUCTIONS as written, and AGENT_WRITE_TOOLS for the third agent file; the
 # other points stand as their dated sentences give them.
+# DIGEST_DISPATCH was added later that day unchecked on this host: the account's quota was
+# spent, so no run passed with it in the tree. The value is written from points this block
+# already records, the digest agent's dispatch by bare name above and the Dispatch and Waiting
+# bullets below, carried to the training unchecked.
 # - Install (re-checked 2026-11-18): `agy plugin list --json` reports gurita enabled at that
 #   global path, version 1.9.0, with its 21 skills and 2 agents and no source field, and a
 #   session loads its skills from there; a run following a skill read the shared procedures
@@ -237,6 +241,15 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # prompt, before its first line, in the prompt fence that agent's file shows.
 # The natively loaded agent already carries its instructions, so nothing precedes the prompt.
 DIGEST_PROMPT_INSTRUCTIONS = { file = "slots/DIGEST_PROMPT_INSTRUCTIONS.md" }
+# DIGEST_DISPATCH: the train-principle-store passage opening its dispatch sub-step, saying how
+# the one digest-mission-answers agent per mission is dispatched, how many run at once, how
+# the run waits until every one has ended, and what the prompt carries, ending where the
+# dispatch prompt's fenced block opens.
+# This host loads the plugin's agents natively under their bare names, so each mission is one
+# invoke_subagent entry naming the agent as its TypeName. One call carries every dispatch and
+# never blocks, and each agent's final message wakes the session, so the wording names no cap
+# and no wait call.
+DIGEST_DISPATCH = { file = "slots/DIGEST_DISPATCH.md" }
 # AGENT_WRITE_TOOLS: frontmatter lines added to every agent file, standing at the start of
 # the frontmatter's closing line so each line the value carries ends in its own newline and an
 # empty value adds no line.

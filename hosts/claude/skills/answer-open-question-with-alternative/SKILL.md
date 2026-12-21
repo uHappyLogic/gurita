@@ -109,10 +109,11 @@ step 1:
   `<MISSION_DIR>/requirements.md`.
 - **SUBJECT** — exactly `Alternative-answer: <Short Title>` (the answered question's handle).
   This distinct subject marks an override of the embedded recommendation: when
-  `/capture-mission-principle-updates` walks a mission's answer commits across all three
+  `/train-principle-store` reads a finished mission's answer commits across all three
   subjects, it reads this one as an override signal, like `Manual-answer:`, and — because the
-  body below carries no user rationale — asks the user then why the alternative was preferred;
-  `Recommendation-answer:` commits are evidence about existing principles only.
+  body below carries no user rationale — as an override recorded without a reason, which it
+  weighs as evidence and never asks the user to explain; a `Recommendation-answer:` commit is
+  an accepted recommendation, weighed by its place among the mission's answers.
 - **BODY** — the lifted alternative: the "`<id>` — `<what-it-is>`" line the `lift` call printed
   in step 2, verbatim — the answer that was recorded.
 

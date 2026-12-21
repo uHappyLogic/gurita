@@ -56,6 +56,12 @@
 # produce, its dispatching session writing no file and running no command of its own. It
 # confirmed DIGEST_PROMPT_INSTRUCTIONS as written; the other points stand as their dated
 # sentences give them.
+# The suite passed again that day, seven tests, with DIGEST_DISPATCH added and
+# skills/train-principle-store in the tree. No run exercised that value: the suite dispatches
+# each agent with its own prompt and runs no training, so the value is written from points
+# this block already records, the digest agent's dispatch by name above and the Dispatch
+# and Waiting bullets below, and from the holding of a refused dispatch as the
+# ALTERNATIVES_CONCURRENCY value carries it, all carried to the training unchecked.
 # - Install (re-checked 2026-11-18): `claude plugin list --json` reports gurita@gurita enabled
 #   at user scope with no projectPath, read from this checkout's hosts/claude, its
 #   readFromFolder, through the directory marketplace named gurita. Runs in throwaway git
@@ -248,6 +254,16 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # prompt, before its first line, in the prompt fence that agent's file shows.
 # The registered agent already carries its instructions, so nothing precedes the prompt.
 DIGEST_PROMPT_INSTRUCTIONS = { file = "slots/DIGEST_PROMPT_INSTRUCTIONS.md" }
+# DIGEST_DISPATCH: the train-principle-store passage opening its dispatch sub-step, saying how
+# the one digest-mission-answers agent per mission is dispatched, how many run at once, how
+# the run waits until every one has ended, and what the prompt carries, ending where the
+# dispatch prompt's fenced block opens.
+# Claude Code resolves the agent by its namespaced registry name through the Agent tool and
+# sends every dispatch together in the background, each agent's ending waking the session, so
+# the wording names no cap and no wait call. The host refuses a dispatch past its limit on
+# concurrent subagents, so the value holds each refused mission as pending and resends one per
+# ended agent on each wake-up, naming no number so it keeps working if the limit changes.
+DIGEST_DISPATCH = { file = "slots/DIGEST_DISPATCH.md" }
 # AGENT_WRITE_TOOLS: frontmatter lines added to every agent file, standing at the start of
 # the frontmatter's closing line so each line the value carries ends in its own newline and an
 # empty value adds no line.

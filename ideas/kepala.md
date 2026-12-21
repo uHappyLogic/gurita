@@ -153,7 +153,7 @@ stateDiagram-v2
     }
 
     Done --> Finished : finish-mission / Mission finished.
-    Finished --> Finished : capture-mission-principle-updates PATH / Principles captured.
+    Finished --> Finished : train-principle-store / Principles trained.
     Finished --> Evaluating : next work delta
 ```
 

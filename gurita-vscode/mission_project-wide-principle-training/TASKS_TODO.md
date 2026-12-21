@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Train Principle Store Skill Replacing Capture
-
-The skill directory `core/skills/capture-mission-principle-updates` is renamed `train-principle-store` and its text rewritten as the training, with no one-mission form and no alias kept: it reads the missions new since the last training from the missions tool's query, dispatches the digest agent once per such mission whatever the run's size, merges the digests with the current store as one body of principles in which any entry may change, consults the author once for each direction on which the answers split and on nothing else, and writes the changed store under the one canonical header paragraph that names no skill, agent, or procedure. An early acceptance yields a new principle only where its reasoning recurs across several, a later acceptance and an override without a reason count as evidence only, no reason is asked for, and the store has no ceiling on its entry count; after review rounds over the written file the skill runs the query again, digesting each mission finished meanwhile until a check finds none, and then commits the one file under `Principle-training: answer_decision_principles.md` on acceptance or restores its own snapshot on an explicit rejection. Every mention of the old skill name and its `Principle-capture:` subject as a live form is rewritten across `core/`, its nodes, `tests/fixed_console_lines.tsv`, `CONTRIBUTING.md`, the drafts under `ideas/`, and the store's own header, verified by both pytest runs passing, the host trees rebuilt with the drift gate passing, and a search finding the old name in none of those places.
-
----
-
 ## Training Run Assignment in Settings
 
 The extension gains a third extension-owned run beside `assign` and `guideline`: a new `RunKey` for the training with its own entry under `runAssignments` in `~/.gurita/variants.json`, kept per user for every project and picked in the Settings window's Auto-assign and guideline runs section from the same harness, model, and effort lists, Claude Desktop never offered. While unset it falls back to the default task assignment, or the shipped Claude Code, `opus`, `high`, as the two existing runs do. It is verified by the extension's unit tests passing under Node 22 for the store entry, the fallback, and the third set of dropdowns, with `gurita-vscode/USAGE.md` describing the third run.

@@ -78,6 +78,13 @@
 # four or five of its seven tests in each of five runs, the derive-tasks test of an unchanged
 # skill in every one, its sessions holding almost no reasoning tokens at the same default
 # model and effort; nothing in this file is checked against 0.179.0.
+# DIGEST_DISPATCH was added later that day unchecked on this host. The value is written from
+# points this block already records, the digest agent's dispatch above and the wait_agent and
+# thread-cap bullets below, carried to the training unchecked. With it in the tree, four runs
+# of the suite under codex-cli 0.172.0 passed six tests each and failed the alternatives
+# agent's, an agent file the change left as it was: once the dispatching session's second
+# wait_agent call outlasted the run limit, and three times the child ran its tool command
+# with ${PLUGIN_ROOT} unresolved, where the same test run alone passed three times.
 # - Sending a follow-up to a finished subagent: spawn_agent returns the agent's canonical task
 #   name; followup_task addressed to that name starts a new turn on the finished agent, which
 #   did the follow-up with its context intact and delivered a new final message, even after
@@ -240,6 +247,18 @@ ALTERNATIVES_CONCURRENCY = { file = "slots/ALTERNATIVES_CONCURRENCY.md" }
 # The generic subagent has no other way to learn its instructions, so the prompt opens with
 # the agent file's plugin-root path.
 DIGEST_PROMPT_INSTRUCTIONS = { file = "slots/DIGEST_PROMPT_INSTRUCTIONS.md" }
+# DIGEST_DISPATCH: the train-principle-store passage opening its dispatch sub-step, saying how
+# the one digest-mission-answers agent per mission is dispatched, how many run at once, how
+# the run waits until every one has ended, and what the prompt carries, ending where the
+# dispatch prompt's fenced block opens.
+# Codex registers no plugin-shipped agent, so the runner spawns its default (generic)
+# subagent and points it at the plugin's agent file by its plugin-root path. It caps the
+# subagent threads a session runs at once, so the runner dispatches in rounds of at most that
+# cap (the agents.max_threads setting, or 6, the default its documentation gave when unset),
+# and the wait_agent tool names no agent and returns at the first update, so the runner calls
+# it until every agent of the round has delivered its final message, a finished agent holding
+# no slot.
+DIGEST_DISPATCH = { file = "slots/DIGEST_DISPATCH.md" }
 # AGENT_WRITE_TOOLS: frontmatter lines added to every agent file, standing at the start of
 # the frontmatter's closing line so each line the value carries ends in its own newline and an
 # empty value adds no line.
