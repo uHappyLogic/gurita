@@ -99,7 +99,7 @@
 // posts the part, while no folder is open, while the count is zero or could not be read, and while
 // the extension posts a training run as going, which the part then names, its terminal showing it.
 // Under Variants the window draws
-// every recipe the extension posts, the chains, the fourteen fixed-name button recipes, and the
+// every recipe the extension posts, the chains, the thirteen fixed-name button recipes, and the
 // recipes and variants of the own recipe file, in one flat alphabetical list sorted
 // case-insensitively by name, whatever file or store a recipe comes from and with no grouping by
 // source, each recipe's variants in the order posted, the deleted ones last: each variant

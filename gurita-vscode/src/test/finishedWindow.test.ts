@@ -7,8 +7,8 @@ import * as path from 'node:path';
 import { takeStepSessionFile } from './stepSessionFile';
 // A finished mission's window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens, the answer its page's ready message gets, read from a git fixture through
-// the plugin's own missions tool, the commit documents a click on a commit link opens, and the run its
-// Capture principles button starts from the shipped recipe file.
+// the plugin's own missions tool, and the commit documents a click on a commit link opens; the window
+// is read-only, so no message its page could post starts a run.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -74,17 +74,8 @@ const terminals: StubTerminal[] = [];
 const errors: string[] = [];
 const notices: string[] = [];
 
-// The person's own recipe file and variant store are read from a home of the test's own.
-process.env.HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-finished-home-')));
-
-/** The window's remote name as the stub's editor reports it: `undefined`, a local window, unless a test sets one. */
+/** The window's remote name as the stub's editor reports it: a local window. */
 const env = { remoteName: undefined as string | undefined };
-
-/** The platform the extension host really runs on, put back by a test that stands on another one. */
-const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor;
-// The extension host stands on macOS here wherever the suite runs, so Claude Desktop is offered
-// unless a test stands the window elsewhere.
-Object.defineProperty(process, 'platform', { ...realPlatform, value: 'darwin' });
 
 const stub = {
   env,
@@ -183,48 +174,18 @@ const stub = {
   },
 };
 
-/** Every call `open`, the opener a send to Claude Desktop calls, received. */
-const desktopOpens: { file: string; args: string[] }[] = [];
-/** The `node:child_process` the send module alone is given, standing in for `open`; every other module keeps the real one, for git and the tools. */
-const desktopChildProcess = {
-  execFile(file: string, args: string[], callback: (error: Error | null, stdout: string, stderr: string) => void): void {
-    desktopOpens.push({ file, args: [...args] });
-    setImmediate(() => callback(null, '', ''));
-  },
-};
-
 const load = Module._load;
-Module._load = (request, parent, isMain) =>
-  request === 'vscode'
-    ? stub
-    : request === 'node:child_process' && ((parent as { filename?: string } | undefined)?.filename ?? '').endsWith(`${path.sep}desktop.js`)
-      ? desktopChildProcess
-      : load(request, parent, isMain);
+Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const finishedWindow = require('../finishedWindow') as typeof import('../finishedWindow');
 Module._load = load;
 
 const MISSIONS_TOOL = path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py');
-const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
-
-/** The project's `workspaceState` as the stub's editor keeps it, by key. */
-const workspaceState = new Map<string, unknown>();
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { fsPath: '/extension', path: '/extension' },
-  workspaceState: {
-    get: (key: string) => workspaceState.get(key),
-    update: (key: string, value: unknown) => {
-      workspaceState.set(key, JSON.parse(JSON.stringify(value)));
-      return Promise.resolve();
-    },
-  },
-  asAbsolutePath: (file: string) =>
-    file === 'bundled/missions.py' ? MISSIONS_TOOL : file === 'bundled/shipped_recipes.md' ? SHIPPED_RECIPES : `/extension/${file}`,
+  asAbsolutePath: (file: string) => (file === 'bundled/missions.py' ? MISSIONS_TOOL : `/extension/${file}`),
 } as unknown as import('vscode').ExtensionContext;
-
-/** The line the shipped capture-mission-principle-updates recipe carries. */
-const CAPTURE_LINE = 'claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive';
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd, encoding: 'utf8' });
@@ -300,11 +261,7 @@ test("the page's ready message is answered with the mission's summary and its co
     posted.mission.completed.state === 'read' ? posted.mission.completed.tasks.map(({ hash: each, title, bar }) => ({ hash: each, title, bar })) : [],
     [{ hash, title: 'Build It', bar: '- It is `built`' }],
   );
-  assert.deepStrictEqual(
-    posted.mission.capture,
-    { state: 'offered', lines: [CAPTURE_LINE], variants: [{ name: 'fable high', own: false, isDefault: true }], selected: 0 },
-    'the Capture principles button runs the shipped capture-mission-principle-updates recipe, standing on its default',
-  );
+  assert.deepStrictEqual(Object.keys(posted.mission).sort(), ['completed', 'path', 'summary', 'title'], 'nothing is posted for an action, the window being read-only');
 });
 
 test('a click on a posted commit link opens that commit as a document of the commit scheme, and any other hash or mission opens nothing', async () => {
@@ -319,69 +276,13 @@ test('a click on a posted commit link opens that commit as a document of the com
   assert.deepStrictEqual(opened, [{ scheme: 'gurita-commit', path: `/${hash}.diff`, query: root }]);
 });
 
-test("a click on Capture principles starts the posted variant's run at the project root, held under the finished mission's path, its path filling <path> with no --mission, and nothing else starts one", async () => {
+test('the read-only window starts no run, whatever its page posts, a Capture principles message of an older page included', async () => {
   const [panel] = panels;
-  panel.receive?.({ type: 'capturePrinciples', mission: 'pkg/mission_other/', variant: 'fable high' });
-  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'Opus' });
-  panel.receive?.({ type: 'capturePrinciples', mission: MISSION });
-  assert.strictEqual(terminals.length, 0, 'another mission, a variant not posted, or none starts nothing');
-
   panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'fable high' });
-  assert.strictEqual(terminals.length, 1);
-  const [run] = terminals;
-  assert.strictEqual(run.name, `Gurita: capture-mission-principle-updates (${MISSION})`, "the run is held under the finished mission's path");
-  assert.strictEqual(run.cwd, root, 'it starts at the project root');
-  assert.deepStrictEqual(run.args, [
-    '/extension/runner.py',
-    'chain',
-    '--close-when-finished',
-    '--',
-    'claude "/gurita:capture-mission-principle-updates ${GURITA_PATH}" --dangerously-skip-permissions --model "fable" --effort high; # interactive',
-  ]);
-  assert.ok(!run.args[4].includes('--mission'), 'the path is the positional argument, with no --mission');
-  assert.deepStrictEqual(run.env, { GURITA_PATH: MISSION }, "the mission's path is its one value, nothing typed");
-  assert.deepStrictEqual(run.shows, [undefined], 'its terminal is shown');
-
-  panel.receive?.({ type: 'capturePrinciples', mission: MISSION, variant: 'fable high' });
-  assert.strictEqual(terminals.length, 1, 'a second click while it is going starts nothing');
-  assert.deepStrictEqual(notices, ['A chain is already running for this mission.']);
-  assert.deepStrictEqual(run.shows, [undefined, undefined], 'and reveals its terminal');
-});
-
-test("an own recipe's variant of capture-mission-principle-updates is offered beside the shipped one, and a pick is remembered once per project and answered again", async () => {
-  const [panel] = panels;
-  const home = process.env.HOME as string;
-  fs.mkdirSync(path.join(home, '.gurita'), { recursive: true });
-  const opus = 'claude "/gurita:capture-mission-principle-updates <path>" --model "opus" --effort xhigh; # interactive';
-  fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), `## Recipes\n\n### capture-mission-principle-updates\n#### Opus\n\`\`\`\n${opus}\n\`\`\`\n`);
-  const before = panel.posted.length;
-  panel.receive?.({ type: 'ready' });
-  await until(() => panel.posted.length === before + 1, 'the answer is posted');
-  let posted = panel.posted[panel.posted.length - 1] as import('../finishedWindow').FinishedMessage;
-  assert.deepStrictEqual(posted.mission.capture, {
-    state: 'offered',
-    lines: [CAPTURE_LINE],
-    variants: [
-      { name: 'fable high', own: false, isDefault: true },
-      { name: 'Opus', own: true },
-    ],
-    selected: 0,
-  });
-
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  panel.receive?.({ type: 'selectCaptureVariant', mission: 'pkg/mission_other/', variant: 'Opus' });
-  panel.receive?.({ type: 'selectCaptureVariant', mission: MISSION, variant: 'Sonnet' });
+  panel.receive?.({ type: 'selectCaptureVariant', mission: MISSION, variant: 'fable high' });
   await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.strictEqual(workspaceState.get('gurita.projectVariantSelections'), undefined, 'another mission or a variant not offered is not remembered');
-  assert.strictEqual(panel.posted.length, before + 1);
-
-  panel.receive?.({ type: 'selectCaptureVariant', mission: MISSION, variant: 'Opus' });
-  await until(() => panel.posted.length === before + 2, 'the window is answered again');
-  assert.deepStrictEqual(workspaceState.get('gurita.projectVariantSelections'), { 'capture-mission-principle-updates': 'Opus' }, 'remembered once per project');
-  posted = panel.posted[panel.posted.length - 1] as import('../finishedWindow').FinishedMessage;
-  assert.ok(posted.mission.capture?.state === 'offered');
-  assert.strictEqual(posted.mission.capture.selected, 1, 'the button stands on the variant picked');
-  assert.deepStrictEqual(posted.mission.capture.lines, [opus]);
+  assert.strictEqual(terminals.length, 0, 'no terminal is created');
+  assert.deepStrictEqual(errors, [], 'nothing is told');
 });
 
 test('a closed window is forgotten, and opening it again creates a fresh one', () => {
@@ -389,44 +290,4 @@ test('a closed window is forgotten, and opening it again creates a fresh one', (
   assert.deepStrictEqual(finishedWindow.openFinishedWindows(), []);
   finishedWindow.openFinishedWindow(context, root, MISSION, 'The done mission');
   assert.strictEqual(panels.length, 2);
-});
-
-test("a Capture principles variant of one claude-desktop line is sent to Claude Desktop through open, the mission's path written in and the project root as folder, starting no run", async () => {
-  const other = 'pkg/mission_sent/';
-  const home = process.env.HOME as string;
-  fs.mkdirSync(path.join(home, '.gurita'), { recursive: true });
-  const line = 'claude-desktop "/gurita:capture-mission-principle-updates <path>"; # interactive';
-  fs.writeFileSync(path.join(home, '.gurita', 'recipes.md'), `## Recipes\n\n### capture-mission-principle-updates\n#### Desktop\n\`\`\`\n${line}\n\`\`\`\n`);
-  const count = panels.length;
-  finishedWindow.openFinishedWindow(context, root, other, 'The sent mission');
-  const panel = panels[count];
-  panel.receive?.({ type: 'ready' });
-  await until(() => panel.posted.length === 1, 'the answer is posted');
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  panel.receive?.({ type: 'selectCaptureVariant', mission: other, variant: 'Desktop' });
-  await until(() => panel.posted.length === 2, 'the window is answered again');
-  const posted = panel.posted[1] as import('../finishedWindow').FinishedMessage;
-  assert.ok(posted.mission.capture?.state === 'offered');
-  assert.deepStrictEqual(posted.mission.capture.lines, [line]);
-
-  const terminalCount = terminals.length;
-  const errorCount = errors.length;
-  const noticeCount = notices.length;
-  panel.receive?.({ type: 'capturePrinciples', mission: other, variant: 'Desktop' });
-  await until(() => desktopOpens.length === 1, 'the link is passed to open');
-  assert.deepStrictEqual(desktopOpens, [
-    {
-      file: 'open',
-      args: [`claude://code/new?q=${encodeURIComponent(`/gurita:capture-mission-principle-updates ${other}`)}&folder=${encodeURIComponent(root)}`],
-    },
-  ]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.strictEqual(terminals.length, terminalCount, 'no terminal is created');
-  assert.strictEqual(errors.length, errorCount, 'a send that went out shows nothing');
-  assert.strictEqual(notices.length, noticeCount);
-
-  // Nothing is held under the mission's path, so a second click sends again.
-  panel.receive?.({ type: 'capturePrinciples', mission: other, variant: 'Desktop' });
-  await until(() => desktopOpens.length === 2, 'a second click sends again');
-  assert.strictEqual(terminals.length, terminalCount);
 });

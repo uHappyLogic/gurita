@@ -115,7 +115,7 @@
 // notification, nothing started. The count is not read again for a request: the page draws its
 // control disabled while the count posted is zero.
 //
-// The window also edits variants: every recipe, the chains, the fourteen fixed-name button recipes,
+// The window also edits variants: every recipe, the chains, the thirteen fixed-name button recipes,
 // and the recipes and variants of the project's recipe file and of the own recipe file alike, each
 // with its variants as the variant store lays them over the three Markdown files,
 // a project variant marked as the project's and an own one as the person's, its default marked,

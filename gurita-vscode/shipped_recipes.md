@@ -180,10 +180,3 @@ claude -p "/gurita:promote-mission-idea-to-delivery --idea <idea path>" --danger
 ```
 claude -p "/gurita:init-mission-base-workflow" --dangerously-skip-permissions --model "sonnet" --effort medium;
 ```
-
-### capture-mission-principle-updates
-
-#### fable high
-```
-claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive
-```

@@ -508,7 +508,7 @@ export interface AutoAssignPart {
   outcome?: PostedOutcome;
 }
 
-/** One of the fourteen actions outside the recipe list, each running the recipe of its fixed name. */
+/** One of the thirteen actions outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
 
 /**
@@ -516,7 +516,7 @@ type FixedButton = keyof typeof BUTTON_RECIPES;
  * mission; the answer-with-alternative buttons, one per alternative, each with a dropdown and a
  * selection of its own, are posted apart.
  */
-type PageButton = Exclude<FixedButton, MissionButton | IdeaAction | 'answerWithAlternative' | 'capturePrinciples'>;
+type PageButton = Exclude<FixedButton, MissionButton | IdeaAction | 'answerWithAlternative'>;
 
 /** An action that runs on an existing idea: the five of its own, and the promotion to a mission, which its row in the side-bar view offers too. */
 export type IdeaAction = IdeaButton | 'promoteIdea';
@@ -2876,7 +2876,6 @@ const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   discussTask: ['path', ...MISSION_ACTIONS.discussTask.typed],
   askMission: ['path', ...MISSION_ACTIONS.askMission.typed],
   bootstrap: MISSION_BUTTONS.bootstrap.typed,
-  capturePrinciples: ['path'],
   reviewIdea: ideaPlaceholders('reviewIdea'),
   discussIdeaQuestion: ideaPlaceholders('discussIdeaQuestion'),
   inputIdeaQuestion: ideaPlaceholders('inputIdeaQuestion'),
@@ -3226,18 +3225,6 @@ export function ideaButtons(context: vscode.ExtensionContext): { entries: Partia
 }
 
 /**
- * What a finished mission's window's Capture principles button runs, its recipe, the one named
- * `capture-mission-principle-updates`, read afresh, as `fixedButton` gives it, the variant its
- * dropdown stands on remembered once per project, as the starting row's is: the entry
- * posted to the page, none when the recipe cannot be read or run, and what the button's click and
- * dropdown are checked against.
- */
-export function captureButton(context: vscode.ExtensionContext): { entry?: FixedButtonEntry; post: ButtonPost } {
-  const read = readRecipeList(context);
-  return fixedButton(read, 'capturePrinciples', projectSelections(context, read)[BUTTON_RECIPES.capturePrinciples]);
-}
-
-/**
  * Remembers the variant named `variant` once per project for the recipe of the button posted as
  * `post`, when `post` offers it, and tells every listener; a variant it does not offer is not
  * remembered. Returns whether it was remembered.
@@ -3570,7 +3557,6 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .task-part + .task-part { margin-top: 1em; }
   .finished-head h2 { margin: 1em 0 0.2em; font-size: 1.3em; }
   .finished-facts { margin: 0 0 1em; opacity: 0.85; }
-  .finished-actions { margin-bottom: 1em; }
   .finished-part + .finished-part { margin-top: 1em; }
   .finished-summary .summary-text p, .finished-summary .summary-text ul { margin: 0.3em 0; }
   .idea-facts { margin: 0.3em 0 0; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }

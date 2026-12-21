@@ -357,23 +357,8 @@ read shows its own failure line with the tool's error line beneath it, and a mis
 completed task shows `No task is completed.` Both are read each time the window's page loads. The
 window is not restored after a restart or a window reload; open it again from its row.
 
-Between the window's heading and its **Summary** stands its one action, **Capture principles**,
-which runs the shipped button recipe named by its skill, `capture-mission-principle-updates`,
-whose one line is
-`claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`.
-The mission's path fills `<path>`, passed as the skill's positional argument with no `--mission`,
-since the skill takes a finished mission's path that way, so nothing is typed before the run
-starts. The line is an interactive one because the skill asks you for one confirmation before it
-commits: the session opens on the principles it distilled from the mission's recorded answers,
-and you confirm or decline the rewrite of the project's principle store there. The run starts at
-the project root in a terminal of its own, named for the recipe and the mission's path, and is
-held under that path, so a second click while it is going starts nothing and brings its terminal
-forward with a notification. The button is drawn as a mission page's fixed-name buttons are,
-its name and beneath it the name of the variant selected, that variant's lines as its hover text,
-with an arrow-only dropdown of the recipe's variants beside it (see The buttons that run a recipe
-by its fixed name below); the variant you select there is remembered once for the open
-workspace, as the **New idea** row's is, so every finished mission's window
-stands on it.
+The window is a read-only view: it carries no action. The project's principle store is trained
+from the Settings window alone.
 
 ## The mission windows
 
@@ -720,7 +705,7 @@ with an alternative. **Derive and complete tasks** notifies once, under its own 
 run's end, or at the step that stopped when its chain or its Auto-assign step ends the action. A
 run made of one interactive line alone, the card's discussion, **New task**, and
 **Ask in mission context**, notifies nothing, nor do **New idea** and any run belonging to no
-live mission, such as a finished mission's **Capture principles**; an idea's runs are told of under
+live mission; an idea's runs are told of under
 An idea's runs. The
 terminal's later close adds no second notification, and a run whose terminal is closed before its
 end file stands, such as one you kill mid-run, gets none. A finished run whose terminal closed by
@@ -2217,8 +2202,8 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
 headless or interactive: the one line of any one-line variant and the last line of any chain.
-Among the shipped recipes that is nineteen lines: the one line of `Finish mission`, of each of
-the nine button recipes, and of each of the five idea recipes, and the last line of `Review requirements`,
+Among the shipped recipes that is eighteen lines: the one line of `Finish mission`, of each of
+the eight button recipes, and of each of the five idea recipes, and the last line of `Review requirements`,
 `Approve picks and review again`, `Derive tasks`, and
 `Derive and complete tasks`. No earlier line of a chain and no line in neither form is
 offered it, and a pick of it there is refused and
@@ -3064,9 +3049,8 @@ alternatives, and **New task** and **Ask in mission context** among the mission-
 the **Actions** list. The **New idea**
 row and the bootstrap offer row run theirs from the side-bar view (see The New idea
 row and The bootstrap offer row above), the buttons of an idea's window and the promotion on an
-idea's row run theirs (see The idea windows and The Ideas row above), and **Capture principles** on a finished
-mission's window runs its own (see The Finished missions row above). The five, and **Capture
-principles** too, pick a variant as the recipe buttons do. Beside each stands a dropdown of its
+idea's row run theirs (see The idea windows and The Ideas row above). The five pick a variant as
+the recipe buttons do. Beside each stands a dropdown of its
 recipe's variants, drawn as its arrow alone and listing, opened, the variants in the recipe's
 order, marked as the recipe buttons' dropdowns mark them, the default's entry with `(default)` after
 its name and your own with no mark, while the button shows the bare name. Every **Answer with this alternative**
@@ -3098,10 +3082,8 @@ other, where it stood, and a click runs the variant its own button stands on. A
 remembered selection always wins over the default picked in the Settings window, and picking a new
 default leaves it standing. With nothing remembered, or with the remembered variant left out of
 the dropdown, the button stands on the default when the dropdown offers it and otherwise on the
-first variant offered. For **Capture principles** it is remembered once for the workspace, in the
-same map as the **New idea** row's, since a finished mission is no longer live, so every
-finished mission's window stands on it, and so it is for the idea windows' buttons and the promotion
-on an idea's row. When the remembered variant is gone from the recipe, deleted or renamed in
+first variant offered. For the idea windows' buttons and the promotion on an idea's row it is
+remembered once for the workspace, in the same map as the **New idea** row's. When the remembered variant is gone from the recipe, deleted or renamed in
 the Settings window or taken out of your own recipe file, the selection is dropped and the button
 falls back to the recipe's current default; a variant left out only because its harness is
 disabled keeps its selection, which comes back once the harness is enabled again.
@@ -3183,8 +3165,8 @@ effort: `opus high` on `Finish mission`; `fable xhigh` on
 `discuss-mission-idea-open-question`; `sonnet medium` on `promote-mission-idea-to-delivery` and
 `init-mission-base-workflow`; and `fable high` on `discuss-mission-idea-open-question-with-input`,
 `discuss-in-mission-idea-context`, `discuss-in-mission-idea-context-on-decision`,
-`discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`,
-`answer-open-question-with-alternative`, and `capture-mission-principle-updates`. Nothing you stored
+`discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`, and
+`answer-open-question-with-alternative`. Nothing you stored
 or selected under the shipped `default` of one of them is carried over to the new name, and nothing
 removes it from `~/.gurita/variants.json`. The recipes keep their names, so what you stored stays
 under its recipe:
@@ -3252,17 +3234,15 @@ mission; one filling **additional review round**, such as a mission whose first 
 questions lacking alternatives or a pick, lists `Approve picks and review again` alone; one
 filling **execute tasks** lists `Complete tasks`; and one filling **finish** lists
 `Finish mission`. No shipped recipe declares **follow up tasks**. Besides the chains, the file
-carries the nine button recipes, none of which declares a step, each one block of one `claude`
+carries the eight button recipes, none of which declares a step, each one block of one `claude`
 line named by the skill it invokes: `discuss-open-question`, `discuss-new-mission-idea`,
 `discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`,
-`answer-open-question-with-alternative`, `promote-mission-idea-to-delivery`,
-`init-mission-base-workflow`, and `capture-mission-principle-updates`. The buttons on a mission's page and in
-an idea's window, the side-bar view's rows, and a finished mission's window run the recipes of these fixed names; `discuss-new-task`'s one line is
+`answer-open-question-with-alternative`, `promote-mission-idea-to-delivery`, and
+`init-mission-base-workflow`. The buttons on a mission's page and in
+an idea's window and the side-bar view's rows run the recipes of these fixed names; `discuss-new-task`'s one line is
 `claude "/gurita:discuss-new-task --mission <path> <issue description>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 `discuss-in-mission-context`'s is
 `claude "/gurita:discuss-in-mission-context --mission <path> <question>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
-`capture-mission-principle-updates`'s is
-`claude "/gurita:capture-mission-principle-updates <path>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`,
 and `discuss-open-question`'s is
 `claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`.
 
@@ -3950,7 +3930,7 @@ to none on a project not connected, whose runs build every line exactly as witho
 mission's title, or the idea's, its path standing for a title it lacks, and the action the run was
 started as, joined by ` · `, such as `Data import · Review requirements`, the run following the chain of
 **Derive and complete tasks** named after that action, and a run held under a finished mission's
-path, such as **Capture principles**, after that path, since it has no live title; FILE is
+path after that path, since it has no live title; FILE is
 `remote-id` beside the end file, which the extension reads as it reads the session file (see
 Interactive sessions under Discord in The Settings window). No recipe line carries the flag, and
 no shipped, project, or stored variant is edited for it: the runner adds it as it composes the
@@ -4045,7 +4025,7 @@ chain ending in Claude Desktop below). That holds wherever the action is fired: 
 mission page's action list, such as `Review requirements`, `Derive tasks`, or `Finish mission`, **Discuss**,
 **Answer**, and **Answer with this alternative** on the question card, **New task** and **Ask in
 mission context** on a mission's page, the side-bar view's **New idea**
-row and its bootstrap offer row, and **Capture principles** on a finished mission's window. Every
+row and its bootstrap offer row. Every
 other variant runs in a terminal as before.
 Claude Desktop is offered only in a local macOS window:
 in any other window no such variant is listed or selectable, and a click naming one sends nothing

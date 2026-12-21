@@ -626,7 +626,6 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'answer-open-question-with-alternative/fable high/0 headless headless+interactive',
     'promote-mission-idea-to-delivery/sonnet medium/0 headless headless+interactive',
     'init-mission-base-workflow/sonnet medium/0 headless headless+interactive',
-    'capture-mission-principle-updates/fable high/0 interactive headless+interactive',
   ], 'the six entries on every last line, the one line of a one-line variant included, and the three headless ones on every earlier line');
   assert.deepStrictEqual(
     lineEditor('claude "/gurita:x --mission <path>" --model "opus" --effort high;', false, 'last'),
@@ -749,7 +748,6 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'answer-open-question-with-alternative/fable high/0',
     'promote-mission-idea-to-delivery/sonnet medium/0',
     'init-mission-base-workflow/sonnet medium/0',
-    'capture-mission-principle-updates/fable high/0',
   ], "every variant's last line, headless or interactive, a chain's and a one-line variant's alike, is offered Claude Desktop, and no earlier line of a chain is");
   const firstRun = settingsRecipes(shipped, emptyVariantStore(), '/home/x/.gurita/variants.json', []).find((recipe) => recipe.name === 'Review requirements');
   assert.deepStrictEqual(
@@ -784,7 +782,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
         variant.editors.flatMap((editor, index) => (editor?.harnesses?.includes('claude-desktop') ? [`${recipe.name}/${variant.name}/${index}`] : [])),
       ),
     );
-  assert.strictEqual(offered(true).length, 19, "offered, the last lines of the four chains' variants and of the fifteen one-line variants offer it");
+  assert.strictEqual(offered(true).length, 18, "offered, the last lines of the four chains' variants and of the fourteen one-line variants offer it");
   assert.deepStrictEqual(offered(false), [], 'not offered, no line editor offers it');
   const finish = settingsRecipes(shipped, store, '/home/x/.gurita/variants.json', [], false).find((recipe) => recipe.name === 'Finish mission');
   assert.deepStrictEqual(

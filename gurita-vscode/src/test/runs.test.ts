@@ -1228,8 +1228,8 @@ test('a task run and an Auto-assign run notify their end, while a run of one int
     await until(() => runs.runningMissions().length === 0, 'a chain of shell steps ends at its signal');
     close(shell);
 
-    // A run of a mission no live mission stands at, as a finished mission's Capture principles run.
-    runs.startChain(context, '/project', 'mission_finished/', 'capture', [HEADLESS_LINE], { path: 'mission_finished/' });
+    // A run of a mission no live mission stands at, as one held under a finished mission's path.
+    runs.startChain(context, '/project', 'mission_finished/', 'finished', [HEADLESS_LINE], { path: 'mission_finished/' });
     const finished = created[created.length - 1];
     signalEnd(finished, { outcome: 'finished' });
     await until(() => runs.runningMissions().length === 0, "a finished mission's run ends at its signal");
@@ -2010,13 +2010,13 @@ test("on a connected project a chain and the task run are handed --remote-contro
     assert.deepStrictEqual(connected.map(shape), unconnected.map(shape), 'every other argument as the unconnected run has it');
     assert.deepStrictEqual(connected.map((terminal) => terminal.env), unconnected.map((terminal) => terminal.env));
 
-    // A run of a mission no longer live, Capture principles held under a finished mission's path, is named for that path.
+    // A run of a mission no longer live, held under a finished mission's path, is named for that path.
     reporting.connected = true;
     useEditor({});
-    await runs.startAction(context, '/project', 'lib/mission_done/', 'Capture principles', [INTERACTIVE_LINE], { path: 'lib/mission_done/' });
-    const capture = created[created.length - 1];
-    assert.strictEqual(capture.remoteControl?.name, 'lib/mission_done/ · Capture principles');
-    close(capture);
+    await runs.startAction(context, '/project', 'lib/mission_done/', 'Look back', [INTERACTIVE_LINE], { path: 'lib/mission_done/' });
+    const done = created[created.length - 1];
+    assert.strictEqual(done.remoteControl?.name, 'lib/mission_done/ · Look back');
+    close(done);
 
     await runs.startAction(context, '/project', undefined, 'promote-mission-idea-to-delivery', [INTERACTIVE_LINE], { 'idea path': 'ideas/alpha/' });
     const noMission = created[created.length - 1];

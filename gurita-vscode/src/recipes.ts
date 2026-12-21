@@ -892,7 +892,7 @@ export function selectedChoice(entry: PageRecipe): PageVariantChoice {
  * skill its one line invokes: two on a question's card, one on each alternative on that card,
  * the starting row and the bootstrap offer row of the side-bar view, the new-task
  * and discuss-in-mission-context buttons among a mission page's mission-wide actions in its
- * Actions list, the Capture principles button on a finished mission's window, and the six
+ * Actions list, and the six
  * working on an existing idea: its promotion to a mission, its review pass, the discussion of one of its open questions and
  * the input given on one, the free question about it, and the input given on one of its decisions
  * to be made during delivery. Where two recipes run one skill, the one taking no prepared input
@@ -907,7 +907,6 @@ export const BUTTON_RECIPES = {
   discussTask: 'discuss-new-task',
   askMission: 'discuss-in-mission-context',
   bootstrap: 'init-mission-base-workflow',
-  capturePrinciples: 'capture-mission-principle-updates',
   reviewIdea: 'review-mission-idea',
   discussIdeaQuestion: 'discuss-mission-idea-open-question',
   inputIdeaQuestion: 'discuss-mission-idea-open-question-with-input',
