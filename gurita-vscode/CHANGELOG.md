@@ -2,6 +2,37 @@
 
 The release notes of Gurita for VS Code, one entry per version published to the Visual Studio Marketplace and Open VSX, newest first.
 
+## 1.0.0 — 2026-12-21
+
+### VS Code extension update pack
+
+- Each live mission and each idea gets a colour from the theme's terminal colours, shown on its side-bar icon, its window's tab, its thinking windows' tabs, and its run terminals; a promoted mission keeps its idea's colour.
+- Every shipped recipe variant has a descriptive name in place of `default`: its model and effort, its chain's steps, or `per-task assignment`, with the default marked `(default)` in every variant dropdown. Stored variants of recipes that no longer exist are no longer listed.
+- The running banner of mission and idea windows has a **Show thinking** button beside **Show terminal**, opening the running Claude Code step's thinking window, disabled with its reason while there is no transcript yet.
+- An idea handed over to a mission leaves the Ideas list once its promotion run ends, and the mission page opens it through an **Open idea** button.
+- The ended-run report shows whether the run finished or stopped and how many questions it answered, without listing the answers.
+- The idea window disables its run buttons during every run of the idea, and shows its decisions to be made during delivery as cards, each with its own **Give input** button and variant dropdown.
+
+### Idea Support In The VS Code Extension
+
+- The Missions tree has an **Ideas** group listing every idea under `ideas/*/idea.md`, each row telling whether it awaits a review, has open questions, is reviewed, or is handed over. **New idea** is its one starting row, and **Define mission** is gone.
+- Each idea opens in a window of its own, restored after a reload, showing its status, its goal, its open questions as cards, its decisions to be made during delivery, and `idea.md` in a native editor; a handed-over idea starts no run.
+- Reviewing, asking, promoting, discussing a question, and giving input on a question or a decision entry run shipped recipes from the idea window, and promoting also from the side-bar row. These run the idea skills of Gurita 3.0.0.
+- The Discord bridge keeps one post per idea in a fourth channel, the `development-ideas` forum, and opens an inbox wait when an idea's run stops. This is layout 3, so every connected project needs a Rebuild.
+
+### Discord structure overhaul
+
+- The Discord bridge keeps three standing channels in a project's category: the `active-missions` forum, one post per live mission showing its status, run, goal, and a link to its `requirements.md`, tagged waiting on you, running, stopped, idle, or not checked out; the `needs-you` inbox, one mentioning message per open wait, removed once it is settled; and the `finished-missions` forum, one post per mission finished.
+- The only action taken from Discord is **End session**, on a task reopened in Claude Code.
+- A **Rebuild** control in the Settings window's Discord section, after a warning naming what it will remove, clears the project's category and builds the layout from the live missions. Disconnecting keeps the remembered ids, so a later setup in the same server takes the posts up again, and a project holding an earlier layout rests until it is rebuilt.
+- The recommendation pass closing the shipped review chains now runs headless.
+
+### Discord bridge
+
+- Gurita for VS Code has an optional, per-project Discord bridge, set up in the Settings window's Discord section, its token kept in the editor's credential storage. It is built on the editor's own `WebSocket` and `fetch`, so the extension still carries no library.
+- In a connected project, interactive chain lines and reopened task sessions run with Claude Code's Remote Control, each session's link posted to Discord, and a session can be ended from there.
+- A project that is not connected runs exactly as before, and every mission page shows the connection state.
+
 ## 0.5.1 — 2026-11-30
 
 ### Changes since gurita-vscode-0.5.0
