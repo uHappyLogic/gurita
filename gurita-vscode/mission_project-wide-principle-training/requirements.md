@@ -140,5 +140,9 @@ Nothing counts as a training until the first training over several missions runs
 
 A new query of `core/tools/missions.py`, such as `answers PATH`, taking a root or one mission's path as `missions` does, joins each `Manual-answer:`, `Alternative-answer:`, and `Recommendation-answer:` commit to its mission by the discovery pattern read with `open_questions.xml`, live and finished alike. Per answer it prints the hash, date, mission, marker, and Short Title, the body with trailers dropped, and the question block the commit removed, verbatim and unparsed, in the order the answers were recorded. The training runs that one fixed call and does all interpretation itself: whether an answer agrees or overrides, the recommended option, and the `<applied-principle>` citations. The missions tool stays the one reader of git, and the training makes no git read of its own for answers.
 
+### Count computation home
+
+The missions tool `core/tools/missions.py` gains a new query, or a new option on an existing one, that finds the last training itself and prints the missions new since it, or their count. The extension runs it through the bundled copy with `python3` from the project root and reads its print, as `src/finishedMissions.ts` reads `missions .`, and makes no git read of its own for the count. A training runs the same query to find the missions it reads.
+
 ## Out of Scope
 
