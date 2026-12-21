@@ -108,4 +108,25 @@
       <drawback>Loses the only signal most of a mission&apos;s answers carry and drops the shield and flag the per-mission capture gives every agreeing answer today, so an entry the author has silently accepted dozens of times gets no protection; it also rests wholly on the place of an acceptance being readable, an axis the Question order for share and Question set for share questions own.</drawback>
     </alternative>
   </open-question>
+  <open-question id="Early share denominator conflict">
+    <question>Which conflicting decision stands: &quot;Question set for share&quot; or &quot;Early share size&quot;? The first says the early share is counted against every question the mission recorded an answer for, under any marker, taken as one sequence, and an accepted recommendation is early when its place falls in the early share of that sequence. The second says the first 25% of a mission&apos;s accepted recommendations, in the order the training reads them, count as consciously accepted, rounded up so any mission with an accepted recommendation has at least one early. They differ whenever overrides or manual answers sit among the first answers: a mission of ten answers opening with four overrides has no early acceptance under the first and two under the second.</question>
+  </open-question>
+  <open-question id="No store, zero missions">
+    <question>Which conflicting decision stands: &quot;Training control at zero&quot; or &quot;Section without a store&quot;? The first says the training control is drawn disabled while the count of new missions is zero, with the fixed line saying no mission has passed since the store was last trained. The second says that while no answer_decision_principles.md stands, the section offers an enabled control for a first training that writes the store from the missions counted. In a project with no store and no finished mission, the first draws the control disabled and the second enabled, and the first&apos;s fixed line speaks of a last training that never happened.</question>
+  </open-question>
+  <open-question id="Training skill name">
+    <question>What is the plugin skill that runs a training of the principle store named, now that /capture-mission-principle-updates is reshaped into it with no one-mission form and no alias kept: does it keep the name capture-mission-principle-updates, or take a new name that drops the per-mission wording?</question>
+  </open-question>
+  <open-question id="Training commit subject">
+    <question>What exactly is the fixed subject of a training&apos;s commit of the principle store, which the missions tool&apos;s new query matches to find the last training: a bare marker such as &quot;Principle-training:&quot; with nothing after it, or a marker followed by a value such as the store&apos;s path or the number of missions read?</question>
+  </open-question>
+  <open-question id="Count refresh triggers">
+    <question>When does the Settings window&apos;s principle training section re-read the count of missions new since the last training: only when the window opens and when a training run&apos;s terminal closes, as the Task assignment guideline section is redrawn, or also whenever a mission finishes or the git history otherwise changes while the window stands open?</question>
+  </open-question>
+  <open-question id="Mission finished mid-training">
+    <question>Since a mission counts as new only when its Mission-finish commit comes after the last training commit, what happens to a mission finished while a training is running, after the training read its set of new missions but before the training&apos;s own commit: is it left read by no training, does the training check for such a finish before committing and stop or widen its set, or is it ensured some other way that the mission&apos;s answers reach a later training?</question>
+  </open-question>
+  <open-question id="Training section naming">
+    <question>What does the Settings window&apos;s new section for the principle store say: its heading, and the label of its one control while no store stands and once one does, set beside the Task assignment guideline section&apos;s Write the guideline and Update the guideline?</question>
+  </open-question>
 </open-questions>
