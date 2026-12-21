@@ -180,5 +180,9 @@ A training commits the store under the fixed subject `Principle-training: answer
 
 The Settings section re-reads the count, by running the missions tool's new-since-last-training query, at exactly the moments the Task assignment guideline section is redrawn: every ready message of the window (its opening or a hidden window shown again), the Refresh command (which already calls `refreshSettings`), and the close of a training run's terminal. Nothing else re-reads it while the window stands open, and the Settings window is not tied to the git watcher, so a mission finished meanwhile shows only after one of those moments.
 
+### Mission finished mid-training
+
+Just before committing, a training runs its missions-tool query for new missions again. For each mission finished since its first read, it dispatches the per-mission digest agent, merges the new digest into the store it already changed, consults the author on any direction that digest adds, and asks again whether to commit. It repeats the check until one finds no new finish and only then commits, so every mission finished before the training's record has been read by it.
+
 ## Out of Scope
 
