@@ -112,5 +112,9 @@ A training commits the changed store under a fixed subject of its own, such as `
 
 A mission counts as new only when its `Mission-finish: <path>` commit comes after the last training record. Live missions never count, whatever answers they already hold. The count is the finished missions the `missions .` print lists, newest first, down to the last training.
 
+### Training volume handling
+
+Each mission's answer set is condensed first by an agent dispatched per mission. The agent reads that mission's answers in full and returns a fixed-shape digest: candidate principles with their evidence, support and contradictions for existing store entries, overrides and their reasons, and the directions its answers pull in. The training session reads only the digests and the current store, merges them, consults the author, and writes the store. Every training takes this one path, whatever its size.
+
 ## Out of Scope
 
