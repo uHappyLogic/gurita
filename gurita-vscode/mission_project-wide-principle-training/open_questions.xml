@@ -1,38 +1,4 @@
 <open-questions>
-  <open-question id="Reference project role">
-    <question>What is the reference project `/Users/lucask/workspace/bottom_up_kingdom/` used for in the work on training the principle store: as evidence read while the training is designed, as a place where the finished training is tried on a large history, or both?</question>
-    <recommendation option="Design evidence only">Reading grounds volume handling and override learning in a history about three times this project&apos;s at no risk to a project in daily use, while a full trial needs the author consulted in an interactive run of an unreleased plugin copy, which no task of this mission can verify by itself.</recommendation>
-    <alternative id="Design evidence only">
-      The reference project&apos;s history and store are read while the training is designed (its answer commits, the place of accepted recommendations among their questions, its 18-entry store and its retired-skill header, its milestone-era answers before the 2026-11-18 record) to inform choices such as the early share, volume handling, and what a training may change; the finished training is never run there.
-      <advantage>The design is grounded in a history about three times as large and richer in overrides than this project&apos;s, at the cost of reading only, so the project&apos;s state is never at stake.</advantage>
-      <drawback>Nothing shows that the finished training actually copes with that volume or produces a sensible store from it; the only real run is on this project&apos;s smaller history, so the case the reference project was offered to exercise goes untested.</drawback>
-    </alternative>
-    <alternative id="Not used">
-      The reference project plays no part in the work: the training is designed from this project&apos;s own history (20 finished missions, about 1,340 answer commits, a nine-entry store) and the idea&apos;s text, and it is tried, if at all, only here.
-      <advantage>The work depends on nothing outside this repository, so no design choice is shaped by another project&apos;s habits and no reading or run there has to be bounded or cleaned up.</advantage>
-      <drawback>It throws away the one larger history the idea offers: about 3,770 answer commits, 44 finished missions, roughly four times this project&apos;s alternative and manual answers, and an 18-entry store, so volume handling and override learning are designed on the smaller, thinner sample.</drawback>
-    </alternative>
-    <alternative id="Trial venue only">
-      The training is designed from this project&apos;s own history alone, and once finished it is run once on the reference project&apos;s full history as an acceptance trial of volume and output, its result judged by the author.
-      <advantage>The design stays tied to this project, while the finished training is still proven on the largest history available, exposing volume and condensing failures that the 1,340-answer history here would hide.</advantage>
-      <drawback>A flaw the trial exposes is found only at the end, when the design is already built, and a run there needs the development copy of the plugin rather than the released copy that project uses; its viability depends on what the work may change in the reference project, which a sibling question settles.</drawback>
-    </alternative>
-    <alternative id="Evidence and final trial">
-      Both: the reference project&apos;s history and store are read as evidence while the training is designed, and the finished training is run there once at the end as an acceptance trial on its full history.
-      <advantage>It takes the full value the idea offers: the larger history shapes the design and then checks that the finished training holds on it, closing the loop between what was assumed and what happens.</advantage>
-      <drawback>The design is judged on the same history it was shaped from, so the trial tends to confirm rather than test it, and the work carries both the reading and a run on another project with the development copy of the plugin; the run&apos;s viability depends on what the work may change there, which a sibling question settles.</drawback>
-    </alternative>
-    <alternative id="Iterative calibration">
-      Both, interleaved: the reference project is read as evidence and the training under development is run on its history repeatedly while it is built, each run&apos;s result used to tune its parameters (the early share, condensing, consultation triggers) before the design is fixed.
-      <advantage>Design faults surface while they are still cheap to change, and parameters such as the early share are set from observed output on a large real history rather than from reasoning alone.</advantage>
-      <drawback>It is the costliest role, each full run reading thousands of answers and consulting the author, and it risks tuning the training to one project&apos;s question style and history; the repeated runs depend on what the work may change in the reference project, which a sibling question settles.</drawback>
-    </alternative>
-    <alternative id="Evidence and frozen sample">
-      The reference project is read as design evidence, and a trimmed sample of its answer history (selected missions&apos; answer commits and question blocks) is copied into this repository as a fixed test fixture, against which the training&apos;s mechanical parts are checked; no run is made in the reference project itself.
-      <advantage>The larger history&apos;s value is kept beyond the design phase as a repeatable check in this repository&apos;s suite, with no run in, or dependency on, the other project afterwards.</advantage>
-      <drawback>The author&apos;s other project&apos;s question and answer text would be committed into this repository, which is published, and the sample tests only the parts a fixture can pin, not a full training&apos;s interactive consultation or its result at full volume.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Store header upkeep">
     <question>Who keeps the header paragraph of `answer_decision_principles.md` current? It names a `recommend-open-question` agent that no longer exists and the per-mission capture as the file&apos;s only writer, and the capture carries it over unchanged. Does a training rewrite it each time, does this mission correct it once, or is it left as it stands?</question>
     <recommendation option="Training writes fixed name-free header">One fixed text defines the header a newly created store gets and heals every project&apos;s stale header on its next training, and because it names no skill, agent, or procedure it cannot go stale at the next rename, which is how this header went stale.</recommendation>
@@ -341,7 +307,6 @@
   </open-question>
   <open-question id="Reference project changes">
     <question>May the work on training the principle store change anything in the reference project `/Users/lucask/workspace/bottom_up_kingdom/`, such as committing a trained store there, or is that project read only, with the result of any trial run discarded?</question>
-    <depends-on question="Reference project role" option="Design evidence only"/>
     <recommendation option="Read only, result discarded">The project commits daily and has a live mission of its own, so nothing written by an unreleased plugin copy may land in its history, where no migration could repair a record whose form later changed; its own store is trained by the author with the shipped training afterwards.</recommendation>
     <alternative id="Read only, result discarded">
       The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly read only to the work: no file, commit, branch, or ref in it changes. Any trial of the training over its history runs in a throwaway copy outside it, such as a temporary clone, and the trained store that run produces is looked at and then discarded. Training the reference project&apos;s own store is left to the author, who runs the shipped training there as an ordinary user after this mission, outside its work.

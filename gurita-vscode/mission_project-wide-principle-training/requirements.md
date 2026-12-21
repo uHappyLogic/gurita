@@ -96,5 +96,9 @@ After the consultation on direction, a training writes the whole changed store i
 
 The training is a third extension-owned run beside `assign` and `guideline`: a new `RunKey` with its own entry under `runAssignments` in `~/.gurita/variants.json`, kept per user for every project. It is picked in the Auto-assign and guideline runs section from the same harness, model, and effort lists, Claude Desktop never offered, and falls back to the default task assignment (or the shipped Claude Code, `opus`, `high`) while unset. The run's line is composed from those three values by `composeLine`, as the guideline run's is.
 
+### Reference project role
+
+The reference project `/Users/lucask/workspace/bottom_up_kingdom/` serves as design evidence only. Its history and store are read while the training is designed (its answer commits, the place of accepted recommendations among their questions, its 18-entry store with its retired-skill header, its milestone-era answers from before its finished-mission record) to inform choices such as the early share, volume handling, and what a training may change. The finished training is never run there.
+
 ## Out of Scope
 
