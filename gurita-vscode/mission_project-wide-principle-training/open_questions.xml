@@ -596,6 +596,31 @@
   </open-question>
   <open-question id="Reference project changes">
     <question>May the work on training the principle store change anything in the reference project `/Users/lucask/workspace/bottom_up_kingdom/`, such as committing a trained store there, or is that project read only, with the result of any trial run discarded?</question>
+    <alternative id="Read only, result discarded">
+      The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly read only to the work: no file, commit, branch, or ref in it changes. Any trial of the training over its history runs in a throwaway copy outside it, such as a temporary clone, and the trained store that run produces is looked at and then discarded. Training the reference project&apos;s own store is left to the author, who runs the shipped training there as an ordinary user after this mission, outside its work.
+      <advantage>Zero risk to a project in active daily use: it commits several times a day and has a live mission of its own, so a stray store rewrite, training record, or commit made by an unfinished plugin copy cannot land in its history or be read by its next recommendation pass.</advantage>
+      <drawback>The store that stands to gain most (21.7 KB, 18 entries, a header naming retired skills, untrained since 2026-09-25) is not improved by the work, and a costly training over about 3,770 answers is run once for the trial and again by the author later. Whether any trial runs at all depends on the role the Reference project role question gives the project.</drawback>
+    </alternative>
+    <alternative id="Read only, result kept outside">
+      The reference project is read only, as above, and any trial runs in a throwaway copy outside it, but the trained store and the list of changes the trial produced are kept outside both repositories (for instance in a temporary directory) for the author to compare with the reference project&apos;s store and, if he wishes, apply there by hand on his own later.
+      <advantage>Keeps the reference project untouched while not wasting the trial: the author can adopt its result without re-running a training over thousands of answers, and can judge it side by side with the store as it stands.</advantage>
+      <drawback>A store trained in a copy leaves no training record in the reference project, so a store applied there by hand looks untrained to the next training&apos;s count of new missions; and the kept result was produced by an in-development plugin copy whose training may change before the mission finishes. Depends on the Reference project role question giving the project a trial at all.</drawback>
+    </alternative>
+    <alternative id="Uncommitted change left there">
+      The trial runs in the reference project itself and may write its trained store there, but the work commits nothing in it: the change is left in the working tree, or on a branch of its own, for the author to commit or discard himself outside the mission. Nothing other than the store file is written.
+      <advantage>The author judges the trial&apos;s result in place, with `git diff` against the real store, and the decision to keep it stays his own act in his own project rather than a commit the mission makes in another repository.</advantage>
+      <drawback>The reference project&apos;s sessions commit daily, so an uncommitted store change can be swept into an unrelated commit or read by a recommendation pass before the author has decided, and a branch adds a ref to a repository the work does not own. A store committed by hand later carries no training record unless the author writes it to whatever form the Last training record question fixes.</drawback>
+    </alternative>
+    <alternative id="Trained store committed">
+      The trial runs in the reference project and, once the author has reviewed it, commits the trained store there in the same commit any training leaves, so the reference project ends the work with a trained store and a training record. Nothing in it other than the store file and that commit changes.
+      <advantage>A true end-to-end trial on the largest history at hand: the commit, the record it leaves, and the Settings section&apos;s count of new missions after it are all exercised on a real project, and the reference project gains a store trained from 44 finished missions.</advantage>
+      <drawback>Writes into another active project&apos;s history from a plugin copy still under development, so if the training&apos;s commit subject or record form changes before the mission finishes, the reference project is left with a record the shipped plugin does not read, which no migration may repair. Its viability depends on the Last training record question&apos;s chosen form and on the Reference project role question giving the project a trial.</drawback>
+    </alternative>
+    <alternative id="Any change the trial needs">
+      The reference project is open to whatever the trial needs, each change approved by the author: the trained store and its training commit, and also related edits such as correcting the store header that names retired skills, or other files a full run of the training in that project calls for.
+      <advantage>Removes every obstacle to trying the training in the most realistic setting, and leaves the reference project&apos;s store fully current, header included, in one pass.</advantage>
+      <drawback>The mission&apos;s scope reaches into a second repository with no fixed bound, so its effects there are hard to review or undo and can collide with that project&apos;s own live mission; the same risk of records written by an unfinished plugin copy applies as when only the store is committed. Depends on the Reference project role question giving the project a trial.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Store header upkeep">
     <question>Who keeps the header paragraph of `answer_decision_principles.md` current? It names a `recommend-open-question` agent that no longer exists and the per-mission capture as the file&apos;s only writer, and the capture carries it over unchanged. Does a training rewrite it each time, does this mission correct it once, or is it left as it stands?</question>
