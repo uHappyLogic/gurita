@@ -1,6 +1,8 @@
 <open-questions>
   <open-question id="Last training record">
     <question>What does a training of the principle store `answer_decision_principles.md` leave in the project that marks when the store was last trained, for the Settings section&apos;s count of new missions and for the next training to read: a commit under a fixed subject, the last commit touching the store file whatever made it, or a record kept in the store itself?</question>
+    <depends-on question="Training mission range" option="New missions only"/>
+    <recommendation option="Fixed-subject commit position">A fixed marker read back from the log is how the plugin already records finishes and starting-state anchors, so a hand edit, a move, or a task commit touching the store never passes for a training, a reused mission path cannot hide a later mission, and the store&apos;s text, read whole by every recommendation pass, gains no bookkeeping.</recommendation>
     <alternative id="Fixed-subject commit position">
       A training commits the changed store under a fixed subject of its own (for instance `Principle-training:`), and the latest commit under that subject is the mark: missions are new by their place in the log relative to that commit. The commit carries no list of what it read; its position alone is the record.
       <advantage>Follows the plugin&apos;s existing pattern of a fixed marker read back from the log (`Mission-finish:`, `Task-completion:`), so a hand edit, a file move, or a task commit touching the store can never pass for a training, and the store&apos;s text, read whole by every recommendation pass, gains nothing.</advantage>
@@ -34,6 +36,8 @@
   </open-question>
   <open-question id="Earlier captures as trainings">
     <question>In a project where no training over several missions has yet run, what counts as the principle store&apos;s last training for the Settings section&apos;s count of new missions: nothing, so that every mission counts as new, or the latest `Principle-capture:` commit of the per-mission capture, including one made under a retired milestone subject such as `Principle-capture: milestone_31_inline-answer-sweep`?</question>
+    <depends-on question="Per-mission capture fate" option="Reshape wholly, drop button"/>
+    <recommendation option="No earlier training">The count rests on the training&apos;s own record alone and reads no retired subject, and its first figure is honest, since no run has yet read these missions&apos; answers together, while a capture&apos;s date taken as a cutoff would mark as trained missions it never read.</recommendation>
     <alternative id="No earlier training">
       Nothing counts as a training until the first training over several missions runs: no `Principle-capture:` commit of the per-mission capture, under any subject, is read as one, and every mission in the record counts as new (all 20 finished missions here, all 44 in the reference project).
       <advantage>The count rests only on the new training&apos;s own record, so the Settings section reads one kind of commit and never a retired milestone subject, and its first figure honestly says that no training has yet read these missions&apos; answers together, which is true of both projects: their only captures, from September 2026, predate the first `Mission-finish:` commit.</advantage>
@@ -67,6 +71,8 @@
   </open-question>
   <open-question id="Missions counted as new">
     <question>Which missions does the Settings section count as new since the principle store was last trained: only missions whose `Mission-finish:` commit came after that training, or also live missions that already hold recorded answers?</question>
+    <depends-on question="Live missions in training" option="Finished missions only"/>
+    <recommendation option="Finished since training">It counts from the one record the plugin keeps for finished work, with no read of answer commits: a counted mission&apos;s answer set can no longer grow, no mission counts twice, and the number returns to zero after a training.</recommendation>
     <alternative id="Finished since training">
       A mission counts as new only when its `Mission-finish: &lt;path&gt;` commit comes after the last training record. Live missions never count, whatever answers they already hold. The count is the finished missions the `missions .` print lists, newest first, down to the last training.
       <advantage>It counts from the one record the plugin already keeps for finished work, the `Mission-finish:` commit, so it needs no read of answer commits. A counted mission&apos;s answer set can no longer grow, and the number goes back to zero after a training, the way the guideline update reads only tasks completed since the file&apos;s last commit.</advantage>
@@ -95,6 +101,7 @@
   </open-question>
   <open-question id="Training mission range">
     <question>Which missions&apos; answers does one training of the principle store read: only the missions new since the last training, every mission in the project&apos;s record each time, or a set the author names for that run?</question>
+    <recommendation option="New missions only">It is the guideline update&apos;s shape: the printed count names exactly what one click reads, no answer is weighed twice across trainings, and the author decides how much work a training sees by when they click, the first one taking the whole record.</recommendation>
     <alternative id="New missions only">
       Each training reads the recorded answers of exactly the missions new since the last training, the same set the Settings section counts, and no mission an earlier training already read. What earlier trainings learned reaches it only through the entries the store already holds.
       <advantage>It follows the task assignment guideline&apos;s update, which reads only tasks completed since `git log -1 -- task_assignment_guideline.md`, so the printed count names exactly what one click reads. Each run costs only the work done since the last one, and no answer is weighed twice across trainings.</advantage>
@@ -128,6 +135,7 @@
   </open-question>
   <open-question id="Live missions in training">
     <question>Does a training of the principle store read the answers already recorded in a mission that is still live, or only those of finished missions? A live mission&apos;s answer set can still grow after a training has read it.</question>
+    <recommendation option="Finished missions only">Every mission read has a closed answer set, so a share of its answers is taken on the complete sequence, nothing read can later be superseded inside the mission, and a mission once read is never read again.</recommendation>
     <alternative id="Finished missions only">
       A training reads the recorded answers of finished missions only, those with a `Mission-finish: &lt;path&gt;` commit. A live mission&apos;s answers are left unread, however many it already holds, until its finish brings its whole answer set into the next training.
       <advantage>Every mission a training reads has a closed, final answer set. No later answer can add to it, and none can supersede one already read the way a review-raised question&apos;s answer can supersede an earlier decision in a live mission. Any per-mission measure, such as an accepted recommendation&apos;s place among its mission&apos;s questions, is therefore taken on the complete set, and a mission once read never needs reading again.</advantage>
@@ -151,6 +159,7 @@
   </open-question>
   <open-question id="Answers before the record">
     <question>Does a training of the principle store read answers recorded before the finished-mission record began? The missions tool lists finished missions only from the first `Mission-finish:` commit (2026-11-18 in this project), while answer commits go back to 2026-07-02 under milestone directories the tool does not list.</question>
+    <recommendation option="Record only">The root rule that the plugin answers to its current names bars a second discovery pattern and a fallback read, and the record a training reads is then the one the missions tool, the Finished missions row, and the count already rest on.</recommendation>
     <alternative id="Record only">
       A training reads only the answers of missions the missions tool lists, those under the current `mission_*/` form, and never reads an answer commit made under a `milestones/` directory before the first `Mission-finish:` commit (2026-11-18 here, 2026-11-20 in the reference project). The two `Principle-capture:` commits of 2026-09-27 stay the only learning drawn from that era.
       <advantage>It keeps to the root rule that the plugin answers to its current names only, with no second discovery pattern and no fallback read, and the record a training reads is the same one the extension&apos;s Finished missions row and the Settings count already rest on, so the training needs nothing the missions tool does not define.</advantage>
@@ -184,6 +193,7 @@
   </open-question>
   <open-question id="Entries a training may change">
     <question>What may a training change among the entries the principle store already holds: only entries that the answers it read bear on, as the per-mission capture&apos;s evidence gate works today, or any entry, including one that none of the missions it read touched?</question>
+    <recommendation option="Keep the evidence gate">An entry&apos;s meaning changes only when an answer the author gave bears on it, so every change in the training commit traces to an answer and entries are treated alike whatever made them, while hygiene still tidies wording without changing what a rule decides.</recommendation>
     <alternative id="Keep the evidence gate">
       A training keeps the per-mission capture&apos;s rule from `core/skills/capture-mission-principle-updates/SKILL.md` as it stands, with the evidence now drawn from every answer the training read. A substantive change (adding an entry, or pruning, narrowing, generalizing, or replacing what an entry decides) reaches only an entry that a candidate from those answers overlaps or that one of them contradicts. Form-only hygiene, meaning shortening a directive past the ~100-word flag or merging two plain duplicates, may still reach any entry. Every other entry passes through verbatim.
       <advantage>It is the rule the store has been written under so far. An entry&apos;s meaning changes only when an answer the author gave bears on it, so each body line of the training commit can name the answer behind it. The one exception is hygiene, which changes wording and never what a rule decides.</advantage>
@@ -207,6 +217,9 @@
   </open-question>
   <open-question id="Answer reading mechanism">
     <question>How does a training of the principle store get the recorded answers of several missions, each with the question block its commit removed: through a new query of the missions tool `core/tools/missions.py`, which today reads no answer commit, or by the session running git itself, as the per-mission capture does?</question>
+    <depends-on question="Answers before the record" option="Record only"/>
+    <depends-on question="Training volume handling" option="Agent per mission condenses"/>
+    <recommendation option="Raw answers query">One fixed, tested call hands over everything an answer holds, in the order it was recorded, as the guideline run reads task commits; the missions tool stays the one reader of git while the judgment of agreement and override, which a manual answer needs, stays with the reader, and called with one mission&apos;s path its print is one mission&apos;s size.</recommendation>
     <alternative id="Raw answers query">
       A new query of `core/tools/missions.py` (for instance `answers PATH`, or with a mission path for one mission, as `missions` takes either) joins each `Manual-answer:`, `Alternative-answer:`, and `Recommendation-answer:` commit to its mission by the discovery pattern read with `open_questions.xml`, live and finished alike, and prints per answer its hash, date, mission, marker, and Short Title, its body with trailers dropped, and the question block its commit removed, verbatim and unparsed. The training session runs that one fixed call and does all interpretation itself: agrees or overrides, the recommended option, the `&lt;applied-principle&gt;` citations.
       <advantage>One tested, fixed call gives the session everything an answer holds, in the way the guideline run already reads `Task-completion:` commits through `tasks . --with-body --with-trailers` from the bundled tool, so a plugin skill and an extension-owned prompt alike can use it, and the tools node&apos;s rule that the missions tool is the one reader of git and that a `git log` typed at each site is the hand-rolled code tools replace is kept.</advantage>
@@ -240,6 +253,13 @@
   </open-question>
   <open-question id="Training volume handling">
     <question>How does one training of the principle store cope with the number of answers several missions hold (about 1,340 answer commits in this project and about 3,770 in the reference project): does one session read them all, or is each mission&apos;s set condensed first, for instance by an agent dispatched per mission?</question>
+    <depends-on question="Training instructions home" option="Plugin skill"/>
+    <recommendation option="Agent per mission condenses">A finished mission&apos;s answer diffs here run to hundreds of kilobytes and the whole record&apos;s to about 6 MB, so a first training cannot be one session&apos;s read, while one mission fits one agent, keeps its question sequence whole for the early share, and reuses the plugin&apos;s per-unit dispatch with a scratch-file return on one path for every training size.</recommendation>
+    <alternative id="Agent per mission condenses">
+      Each mission&apos;s answer set is condensed first by an agent dispatched per mission, which reads that mission&apos;s answers in full and returns a fixed-shape digest (candidate principles with their evidence, support and contradictions for existing store entries, overrides and their reasons, and directions its answers pull in); the training session reads only the digests and the current store, merges them, consults the author, and writes the store.
+      <advantage>Scales with any history, since each agent holds one mission and the session holds only digests, so the reference project&apos;s 44 finished missions train as readily as a few new ones; it reuses the plugin&apos;s established per-unit dispatch with a scratch-file return, as the alternatives sweep and the task completion do, and keeps a mission&apos;s question sequence whole for any per-mission weighting.</advantage>
+      <drawback>A new agent definition and digest contract rendered for every host, one agent&apos;s cost per mission on every run, and a lossy handoff: a pattern spread thinly across missions can vanish below each agent&apos;s threshold, and the session judges directions it never read first hand. Where the instructions live and which harness runs them depend on the Training instructions home and Training run assignment axes.</drawback>
+    </alternative>
     <alternative id="One session reads all">
       No condensing: one session reads every answer of every mission the training covers in full, each answer&apos;s subject, body, and the whole block its commit removed, and forms the store change from that one view.
       <advantage>The simplest training, with no digest contract, no dispatched agent, and no loss between reading and judging: one reasoner sees every answer and every cross-mission pattern at first hand, which suits consulting the author on a direction the answers pull apart on.</advantage>
@@ -249,11 +269,6 @@
       One session, no dispatched agent, but it reads a reduced projection of each answer instead of the whole block: the decision-bearing parts (marker, Short Title, the chosen option, its lifted rationale, whether it overrode the recommendation, and the applied-principle ids the block cited), opening a removed block&apos;s full text only for the answers whose kind can change the store, such as overrides and manual answers.
       <advantage>Keeps the single whole-picture reasoner and its direct view of cross-mission patterns while cutting the read by an order of magnitude: the subjects and bodies alone of all answer commits come to about 680 KB here, against 10.4 MB of diffs, and the 108 non-recommendation answers here are few enough to open in full.</advantage>
       <drawback>Still unbounded in the number of answers: the subjects and bodies alone are about 1.9 MB in the reference project, beyond one context, so it too leans on the Training mission range axis keeping each run small. Which answers are opened in full depends on how the weighting siblings settle what an accepted recommendation may do, and the alternatives an answer was chosen against are dropped for every answer not opened.</drawback>
-    </alternative>
-    <alternative id="Agent per mission condenses">
-      Each mission&apos;s answer set is condensed first by an agent dispatched per mission, which reads that mission&apos;s answers in full and returns a fixed-shape digest (candidate principles with their evidence, support and contradictions for existing store entries, overrides and their reasons, and directions its answers pull in); the training session reads only the digests and the current store, merges them, consults the author, and writes the store.
-      <advantage>Scales with any history, since each agent holds one mission and the session holds only digests, so the reference project&apos;s 44 finished missions train as readily as a few new ones; it reuses the plugin&apos;s established per-unit dispatch with a scratch-file return, as the alternatives sweep and the task completion do, and keeps a mission&apos;s question sequence whole for any per-mission weighting.</advantage>
-      <drawback>A new agent definition and digest contract rendered for every host, one agent&apos;s cost per mission on every run, and a lossy handoff: a pattern spread thinly across missions can vanish below each agent&apos;s threshold, and the session judges directions it never read first hand. Where the instructions live and which harness runs them depend on the Training instructions home and Training run assignment axes.</drawback>
     </alternative>
     <alternative id="Agent per answer batch">
       Answers are condensed by dispatched agents as in per-mission condensing, but the unit is a fixed-size batch of answer commits in log order, cut regardless of mission boundaries, each agent returning the same kind of digest for its batch.
@@ -273,6 +288,13 @@
   </open-question>
   <open-question id="Per-mission capture fate">
     <question>What becomes of the per-mission capture and of the button starting it once a training over several missions exists? Two choices that constrain each other: whether the skill `/capture-mission-principle-updates &lt;path&gt;` stays beside the training, is reshaped into it, or is removed; and whether the finished mission window&apos;s Capture principles button, that window&apos;s only action, stays as it is, starts something else, or goes.</question>
+    <depends-on question="Training instructions home" option="Plugin skill"/>
+    <recommendation option="Reshape wholly, drop button">One skill, one procedure, and one control: the per-mission run the idea calls too many runs goes with no alias, the store keeps a single writer built on the capture&apos;s proven machinery, and the Settings section is the only place a training starts, as the task assignment guideline is kept.</recommendation>
+    <alternative id="Reshape wholly, drop button">
+      The skill is reshaped into the training with no one-mission form, and the finished mission window&apos;s Capture principles button, its shipped recipe, and `captureButton` are removed, the window becoming a read-only view with the Settings section as the training&apos;s only extension entry point.
+      <advantage>The simplest end state: one skill, one procedure, one control, and no path left in the extension or the plugin that trains from a single mission, matching the idea&apos;s view that learning needs much work done.</advantage>
+      <drawback>The finished window has no action at all, and no way remains to learn from one mission deliberately; it requires the training&apos;s instructions to live in a plugin skill, and removes a shipped recipe and its per-workspace variant setting that users may have picked.</drawback>
+    </alternative>
     <alternative id="Keep both as they are">
       The skill `/capture-mission-principle-updates &lt;path&gt;` stays unchanged beside the new training, still taking one positional mission path and committing under `Principle-capture: &lt;path&gt;`, and the finished mission window&apos;s Capture principles button stays as it is, running the shipped `capture-mission-principle-updates` recipe on that mission&apos;s path.
       <advantage>Nothing that works today is touched: the skill, its eight rows in `tests/fixed_console_lines.tsv`, its `docs/skill-reference.md` and `docs/workflow.md` entries, the `BUTTON_RECIPES.capturePrinciples` recipe, and the window&apos;s only action all stand, so the mission&apos;s work stays confined to adding the training.</advantage>
@@ -308,11 +330,6 @@
       <advantage>The per-mission run disappears as the idea wants, one procedure built on the existing capture&apos;s machinery writes the store, and the finished window keeps an action at the moment a mission ends.</advantage>
       <drawback>The window&apos;s only action no longer concerns its own mission and duplicates the Settings control; the option requires the training&apos;s instructions to live in a plugin skill, and `Principle-capture: &lt;path&gt;`, its console rows, and every doc naming the per-mission run are replaced, with no alias under the plugin&apos;s no-migration rule.</drawback>
     </alternative>
-    <alternative id="Reshape wholly, drop button">
-      The skill is reshaped into the training with no one-mission form, and the finished mission window&apos;s Capture principles button, its shipped recipe, and `captureButton` are removed, the window becoming a read-only view with the Settings section as the training&apos;s only extension entry point.
-      <advantage>The simplest end state: one skill, one procedure, one control, and no path left in the extension or the plugin that trains from a single mission, matching the idea&apos;s view that learning needs much work done.</advantage>
-      <drawback>The finished window has no action at all, and no way remains to learn from one mission deliberately; it requires the training&apos;s instructions to live in a plugin skill, and removes a shipped recipe and its per-workspace variant setting that users may have picked.</drawback>
-    </alternative>
     <alternative id="Remove skill, button trains">
       The skill `/capture-mission-principle-updates` is deleted outright, with its console rows and docs entries, the training being the store&apos;s only writer wherever its instructions live, and the finished mission window&apos;s button is repointed to start that training.
       <advantage>The training is designed free of the per-mission skill&apos;s shape, its positional path, repeat guard, and `Principle-capture: &lt;path&gt;` subject, while the finished window still offers a training at the moment a mission ends.</advantage>
@@ -326,6 +343,7 @@
   </open-question>
   <open-question id="Training instructions home">
     <question>Where do the instructions of a training of the principle store live: in a plugin skill under `core/skills/`, rendered for every host and runnable without the extension, or in a prompt the extension owns, as `guideline_prompt.md` holds the task assignment guideline run&apos;s?</question>
+    <recommendation option="Plugin skill">The store is a plugin artifact read by the plugin&apos;s own procedures, so its one writer belongs beside them, authored and tested in one place and runnable on any host without VS Code, and the extension already starts a plugin skill for principle work.</recommendation>
     <alternative id="Plugin skill">
       The training&apos;s instructions are a plugin skill under `core/skills/`, rendered into every host tree by the build and runnable by hand on Claude Code, Antigravity, or Codex without the extension. The Settings window&apos;s run starts a line naming that installed skill (`/gurita:&lt;skill&gt;`, `$gurita:` on Codex), as the Capture principles button already runs `/gurita:capture-mission-principle-updates`; the extension holds no prompt of its own for it.
       <advantage>The store&apos;s writer stays in the plugin beside its readers (`core/shared/recommend-procedure.md`, `/review-mission-idea`) and beside the per-mission capture, the store&apos;s sole writer today, so the store&apos;s form and its evidence rules are authored and tested in one place, released together, and a user of any host without VS Code can train the store.</advantage>
@@ -349,6 +367,8 @@
   </open-question>
   <open-question id="Count computation home">
     <question>What computes the number of new missions since the principle store&apos;s last training that the Settings section prints: a query of the bundled missions tool whose print the extension reads, as the Finished missions row reads `missions .`, or git reads the extension makes itself?</question>
+    <depends-on question="Last training record" option="Fixed-subject commit position"/>
+    <recommendation option="Missions tool query">What counts as the last training and as a new mission is defined once, in the one tool that reads git for the plugin, and a training runs the same query to find its missions, so the number the section prints and the set a training reads cannot drift apart.</recommendation>
     <alternative id="Missions tool query">
       The missions tool `core/tools/missions.py` gains a new query, or a new option on an existing one, that finds the last training itself and prints the missions new since it, or their count. The extension runs that query through the bundled copy with `python3` from the project root and reads its print, as `src/finishedMissions.ts` reads `missions .`. The extension makes no git read of its own for the count.
       <advantage>What counts as the last training and as a new mission is defined once, in the one tool that reads git for the plugin, with the tool&apos;s finish rules (path-form `Mission-finish:` subjects only, presence winning over the log). A training session can run the same query to find the missions it should read, so the number the section prints and the set the training reads cannot drift apart. This follows the tools node&apos;s rule that a `git log` typed at each call site is the hand-rolled code the tools replace.</advantage>
@@ -377,6 +397,7 @@
   </open-question>
   <open-question id="Question order for share">
     <question>A training of the principle store is to weigh the first 25–40% of a mission&apos;s accepted recommendations in the order of its questions, on the premise that questions are ordered from the most impactful to the least. No step orders questions by impact: `sort` puts the recommended blocks in dependency order with ties in document order, and most-significant-first ranking is a retired form of the recommendation pass. Which order is an accepted recommendation&apos;s place read in: the order the answers were recorded, the document order at the time of the answer, an impact order the training judges itself, or an impact order the plugin starts to produce?</question>
+    <recommendation option="Recording order">The sweep records accepted picks one commit each in the order the author was shown them, so among accepted recommendations the log already holds the reviewed order, read with no historical file and no plugin change; an answer given by hand ahead of a sweep can only narrow the early share, never widen it, and no retired impact ranking returns.</recommendation>
     <alternative id="Recording order">
       An accepted recommendation&apos;s place is its rank among its mission&apos;s answer commits (`Manual-answer:`, `Alternative-answer:`, `Recommendation-answer:`) in the order they were committed, read from the path-scoped log of the mission&apos;s `open_questions.xml`. The plugin&apos;s ordering stays as it is, and no impact is judged.
       <advantage>It is the cheapest read with no extra parsing: the log the per-mission capture already walks gives the order directly. Because the sweep records answers one commit each in `walk` order, it matches the order the author was shown for answers accepted together through `Approve picks and review again`.</advantage>
@@ -410,6 +431,8 @@
   </open-question>
   <open-question id="Question set for share">
     <question>Against which set of questions is the first 25–40% of a mission&apos;s accepted recommendations counted, given that a mission&apos;s questions are raised and answered over several review rounds: all the answers the mission recorded, taken as one sequence, or each round&apos;s questions taken on their own?</question>
+    <depends-on question="Question order for share" option="Recording order"/>
+    <recommendation option="Whole mission, all answers">One sequence per mission needs no round boundary read and lands the share on the first round&apos;s leading questions, where the author&apos;s reason applies, and keeping overrides and manual answers in the count holds the window over the questions the author faced, not only the picks accepted.</recommendation>
     <alternative id="Whole mission, all answers">
       The set is every question the mission recorded an answer for, under any marker (`Recommendation-answer:`, `Alternative-answer:`, or `Manual-answer:`), taken as one sequence across all its review rounds. An accepted recommendation is early when its place falls in the first 25–40% of that one sequence, so the questions of a later round, which come after the first round&apos;s, fall in the early share only when the first round is small.
       <advantage>One count per mission with no round boundary to read, and it matches how this project&apos;s missions actually run: the first `Requirements-review:` round holds the bulk of the questions (11 to 53 in the finished missions here) and a later round adds only 3 to 10 follow-ups, so the share lands on the first round&apos;s leading questions, which the author&apos;s reason is about. Overrides and manual answers keep their places, so the share stays tied to the questions the author faced, not only to the ones accepted.</advantage>
@@ -443,6 +466,9 @@
   </open-question>
   <open-question id="Early share size">
     <question>The author gave the early share of a mission&apos;s accepted recommendations that a training of the principle store treats as consciously accepted as a range, the first 25–40%. What cut does a training apply: one fixed fraction, a fraction that varies by mission, or no hard cut, with weight falling off across the range?</question>
+    <depends-on question="Early acceptance weight" option="Source when recurring"/>
+    <depends-on question="Question set for share" option="Whole mission, all answers"/>
+    <recommendation option="Fixed 25 percent">The author analyses up to half of a mission&apos;s questions, an upper bound, so the range&apos;s lower end is the cut least likely to take a waved-through pick for the author&apos;s own view; one number is stated and applied the same way in every run, and the answers of several missions still leave plenty of early acceptances at that cut.</recommendation>
     <alternative id="Fixed 25 percent">
       One hard cut at the range&apos;s lower bound for every mission: the first 25% of a mission&apos;s accepted recommendations, in the order the training reads them, count as consciously accepted, and every one after counts as a later acceptance. The count is rounded up, so a mission with any accepted recommendation has at least one in its early share.
       <advantage>The most conservative reading of the author&apos;s range: only the acceptances the author most surely analysed in full are treated as conscious, so a pick waved through without attention is least likely to be taken as the author&apos;s own view. A single number is also simple to state in the training&apos;s instructions and to apply the same way in every run.</advantage>
@@ -481,6 +507,12 @@
   </open-question>
   <open-question id="Early acceptance weight">
     <question>What may an accepted recommendation in the early share of its mission&apos;s questions do in a training of the principle store: become a source of new principles, which no accepted recommendation is in the per-mission capture today, or only count as stronger evidence for or against entries the store already holds?</question>
+    <recommendation option="Source when recurring">It makes accepted recommendations a source of the store, as the idea asks, through the one signal only a training over several missions can see, a leaning the author consciously endorsed again and again, while the recurrence bar keeps a single acceptance from writing the recommender&apos;s own reasoning into the store.</recommendation>
+    <alternative id="Source when recurring">
+      An accepted recommendation in the early share yields a new principle only together with others: a candidate is drawn from early acceptances when the same reusable reasoning, or the same choice among the kinds of alternatives offered, recurs across several of them, typically in more than one mission, and no existing entry already holds it. A single early acceptance whose reasoning does not recur stays stronger evidence for or against existing entries only.
+      <advantage>Uses what only a training over several missions can see, a leaning the author endorsed again and again, which matches the author&apos;s belief that some learning can be extracted only once a lot of work is done, while the recurrence bar keeps one-off recommender reasoning out of the store.</advantage>
+      <drawback>Needs a recurrence threshold and a judgment of when two rationales express the same rule, both new and only as reliable as the session applying them; a recurring rationale can still be the recommender&apos;s own habit rather than the author&apos;s, and the bar depends on how many missions one training reads, which the sibling question on the training&apos;s mission range owns.</drawback>
+    </alternative>
     <alternative id="Evidence as today">
       An accepted recommendation in the early share is treated exactly as the per-mission capture treats every accepted recommendation today: it never yields a new principle, a cited `&lt;applied-principle&gt;` shields that entry from pruning or narrowing, and a rationale contradicting an entry flags it for the narrow, generalize, replace, or delete ladder. Its place in the order of its mission&apos;s questions changes nothing.
       <advantage>Keeps the capture&apos;s tested rule that an accepted `Recommendation-answer:` body is the recommender&apos;s own reasoning and so cannot supply a guideline the recommender lacked, with no risk of the store feeding the recommender&apos;s leanings back to it as the author&apos;s, and it needs no reading of a question&apos;s place at all.</advantage>
@@ -496,23 +528,20 @@
       <advantage>Lets the store learn the author&apos;s whole consciously accepted mindset, including leanings no override ever spelled out, which is the fullest reading of the author&apos;s wish that accepted recommendations, especially the early ones, build the store.</advantage>
       <drawback>The rationale it mines is the recommender&apos;s own text, so a single acceptance can write the recommender&apos;s leaning into the store as the author&apos;s and the next recommendation pass then cites it back, a loop that entrenches whatever the recommender already preferred; with hundreds of early acceptances per training it also yields far more candidates to filter, against a store every recommendation pass reads whole.</drawback>
     </alternative>
-    <alternative id="Source when recurring">
-      An accepted recommendation in the early share yields a new principle only together with others: a candidate is drawn from early acceptances when the same reusable reasoning, or the same choice among the kinds of alternatives offered, recurs across several of them, typically in more than one mission, and no existing entry already holds it. A single early acceptance whose reasoning does not recur stays stronger evidence for or against existing entries only.
-      <advantage>Uses what only a training over several missions can see, a leaning the author endorsed again and again, which matches the author&apos;s belief that some learning can be extracted only once a lot of work is done, while the recurrence bar keeps one-off recommender reasoning out of the store.</advantage>
-      <drawback>Needs a recurrence threshold and a judgment of when two rationales express the same rule, both new and only as reliable as the session applying them; a recurring rationale can still be the recommender&apos;s own habit rather than the author&apos;s, and the bar depends on how many missions one training reads, which the sibling question on the training&apos;s mission range owns.</drawback>
-    </alternative>
   </open-question>
   <open-question id="Later acceptance weight">
     <question>How does a training of the principle store treat an accepted recommendation that falls after the early share of its mission&apos;s questions: as the per-mission capture treats every accepted recommendation today, as evidence that shields a cited entry or flags a contradicted one, as weaker evidence than that, or not at all?</question>
-    <alternative id="Full evidence as today">
-      A later accepted recommendation is evidence about entries the store already holds, exactly as the per-mission capture treats every agreeing answer: an applied-principle it cites shields that entry from pruning or narrowing in the training, and a rationale of it that contradicts an entry flags that entry for the narrow, generalize, replace, or delete ladder. It is never a source or a support of a new principle, and it carries the same weight as an early acceptance does in that evidence role.
-      <advantage>Keeps one evidence rule the plugin already states and the capture already applies, so a training changes nothing in how an unconsidered acceptance bears on the store, and the early share alone carries whatever extra weight the author&apos;s premise asks for.</advantage>
-      <drawback>Across several missions most accepted recommendations fall in the later share (1,230 here and 3,281 in the reference project, against about a hundred overrides), and the author says he does not fully analyse them, so a single unexamined acceptance citing an entry the store itself steered toward can shield that entry against what the consciously decided answers say, making the shield largely self-confirming.</drawback>
-    </alternative>
+    <depends-on question="Early share size" option="Fixed 25 percent"/>
+    <recommendation option="Weighted evidence">Later acceptances are passive by the author&apos;s own account, so they count in aggregate and for less than a conscious answer: across many missions a single unexamined citation would otherwise shield nearly every entry that steered it, and new principles stay sourced from answers the author weighed.</recommendation>
     <alternative id="Weighted evidence">
       A later accepted recommendation still bears on existing entries by citation and by contradiction, but counts for less than an early acceptance or an override: it enters the training&apos;s cross-mission tally for or against an entry at a reduced weight, so it shields or flags an entry only when enough such acceptances line up, never on its own, and it never sources or supports a new principle.
       <advantage>Matches the author&apos;s premise that later acceptances are passive rather than conscious while keeping the signal they carry in aggregate, which a training over many missions is the first run able to count.</advantage>
       <drawback>Introduces a weight and a threshold no part of the plugin defines today and that a session applies by judgement, so two trainings over the same answers can disagree; how sharp the step down from early weight is also depends on the axis the Early share size question owns, whether the share is one cut or a falling range.</drawback>
+    </alternative>
+    <alternative id="Full evidence as today">
+      A later accepted recommendation is evidence about entries the store already holds, exactly as the per-mission capture treats every agreeing answer: an applied-principle it cites shields that entry from pruning or narrowing in the training, and a rationale of it that contradicts an entry flags that entry for the narrow, generalize, replace, or delete ladder. It is never a source or a support of a new principle, and it carries the same weight as an early acceptance does in that evidence role.
+      <advantage>Keeps one evidence rule the plugin already states and the capture already applies, so a training changes nothing in how an unconsidered acceptance bears on the store, and the early share alone carries whatever extra weight the author&apos;s premise asks for.</advantage>
+      <drawback>Across several missions most accepted recommendations fall in the later share (1,230 here and 3,281 in the reference project, against about a hundred overrides), and the author says he does not fully analyse them, so a single unexamined acceptance citing an entry the store itself steered toward can shield that entry against what the consciously decided answers say, making the shield largely self-confirming.</drawback>
     </alternative>
     <alternative id="Shield only">
       A later accepted recommendation that cites an entry shields that entry from pruning or narrowing, as an agreeing answer does in the capture today, but its rationale never flags an entry as contradicted, and it never sources or supports a new principle.
@@ -542,6 +571,8 @@
   </open-question>
   <open-question id="Answer commit record changes">
     <question>Does the plugin change what an answer commit records, so that a later training of the principle store reads directly an accepted recommendation&apos;s place in the order of its mission&apos;s questions, or whether it was accepted one at a time or by the sweep, which the log does not tell apart today, or does a training work only from what answer commits already hold?</question>
+    <depends-on question="Question order for share" option="Recording order"/>
+    <recommendation option="Existing record only">The order answers were recorded in is already in the log, and no migration may add a trailer to the answers already made, which are all the first trainings read, so a new record would add a second read path without adding information; with picks accepted only together in the extension, a mode record would say little.</recommendation>
     <alternative id="Existing record only">
       Answer commits stay exactly as they are. A training reads only what they already hold: the subject, the body, and the removed block. It finds a block&apos;s place among its siblings by reading `open_questions.xml` at the parent of the answer commit. It either does not tell a single acceptance from a sweep acceptance at all, or guesses it from runs of consecutive `Recommendation-answer:` commits close together in time.
       <advantage>Nothing in the plugin changes. One read path serves every answer equally, including the 1,230 recommendation answers here and the 3,281 in the reference project. No migration is allowed, so those commits will never carry a new record, and any recorded fact would hold only for answers made from now on.</advantage>
@@ -580,6 +611,8 @@
   </open-question>
   <open-question id="Consultation triggers">
     <question>On what is the author consulted during a training of the principle store: only where the answers pull apart on a direction, as in being asked which of two leanings the store should hold, or also on each new principle or each change to an existing entry?</question>
+    <depends-on question="Training commit confirmation" option="Confirm once after review"/>
+    <recommendation option="Every split only">It is the author&apos;s own wording: consulted on direction only, asked which way to lean wherever the answers pull apart, whatever the size of the minority, since the idea&apos;s own 9 against 3 example was still to be asked; everything else is composed without a question, keeping a training over many missions to a handful of questions.</recommendation>
     <alternative id="Every split only">
       The author is asked once for each direction on which the read answers pull apart, as in the idea&apos;s &quot;9 dropped them, 3 kept them. Which should the store hold?&quot;, whatever the size of the minority. Nothing else in the training asks them. New principles, revisions, narrowings, replacements, and deletions of existing entries, and form-only hygiene, are composed from the answers and the author&apos;s split choices without a question.
       <advantage>It matches the idea&apos;s own words: the author &quot;does not need to see anything specifically&quot; and wants only to be consulted on direction. That keeps a training over many missions, about 1,340 answer commits here and about 3,770 in the reference project, down to a handful of questions, so the one-click run stays short.</advantage>
@@ -618,6 +651,12 @@
   </open-question>
   <open-question id="Override reason prompts">
     <question>Does a training of the principle store still ask the author for the missing reason behind an override, as the per-mission capture does once for each override recorded without one, now that one training covers the overrides of several missions?</question>
+    <recommendation option="Overrides as unexplained evidence">The author asked to be consulted on direction only, so no reason is asked, and nothing in the store rests on a guessed one either: an override still counts as the conscious choice it is, and repetition across missions supplies the signal a stated reason gave one mission at a time.</recommendation>
+    <alternative id="Overrides as unexplained evidence">
+      The training asks no reason and invents none: an override recorded without a reason yields no candidate by itself, as a skipped prompt does in the capture, but counts as evidence from what its removed block holds, the recorded option against the rejected recommendation and any cited entry it went against, so that overrides recurring in one direction across missions can surface a principle or flag an entry where a single one could not.
+      <advantage>Nothing in the store rests on a guessed reason, and the volume of several missions supplies through repetition the signal a stated reason gave one mission at a time, with no prompt at all.</advantage>
+      <drawback>A lone override whose reason is distinctive teaches nothing, and every override&apos;s reason is read only from the block&apos;s own wording, so the store learns less from overrides, the capture&apos;s main source, than either asking or guessing would let it.</drawback>
+    </alternative>
     <alternative id="Per-override prompts kept">
       The training keeps the per-mission capture&apos;s step 4 unchanged across all the missions it reads: every override recorded without a reason (a non-agreeing `Alternative-answer:` or a bare non-agreeing `Manual-answer:`) is eligible, the author is told the eligible count and asked once to accept every best guess, skip every prompt, or review them one at a time, and each prompt shows the question, the recommendation, the recorded option, and the session&apos;s best guess to accept, replace, or skip.
       <advantage>Overrides stay the store&apos;s strongest source, as the capture treats them, and every reason a new principle rests on can be one the author stated or endorsed; the one-shot choice already keeps a large backfill to a single answer when the author wants it.</advantage>
@@ -627,11 +666,6 @@
       The training asks no reason for any override: every override recorded without one takes the session&apos;s best guess, derived as today from the removed block&apos;s alternatives, recommendation, and recorded option, as its rationale, exactly as the capture&apos;s accept every best guess choice does, and the author never sees a reason prompt.
       <advantage>No interaction is spent on reasons, so the author&apos;s part in a training stays whatever the direction consultation is, as the idea asks, while overrides still yield candidate principles as they do in the capture.</advantage>
       <drawback>A principle can rest on a reason the author never gave or saw, and a wrong guess, multiplied over many missions, can push the store in a direction the author does not hold, with nothing marking which entries came from guesses.</drawback>
-    </alternative>
-    <alternative id="Overrides as unexplained evidence">
-      The training asks no reason and invents none: an override recorded without a reason yields no candidate by itself, as a skipped prompt does in the capture, but counts as evidence from what its removed block holds, the recorded option against the rejected recommendation and any cited entry it went against, so that overrides recurring in one direction across missions can surface a principle or flag an entry where a single one could not.
-      <advantage>Nothing in the store rests on a guessed reason, and the volume of several missions supplies through repetition the signal a stated reason gave one mission at a time, with no prompt at all.</advantage>
-      <drawback>A lone override whose reason is distinctive teaches nothing, and every override&apos;s reason is read only from the block&apos;s own wording, so the store learns less from overrides, the capture&apos;s main source, than either asking or guessing would let it.</drawback>
     </alternative>
     <alternative id="One prompt per override pattern">
       The training groups the overrides recorded without a reason by the trade-off their best guesses share across missions, and asks the author once per group to confirm, correct, or reject the guessed reason, showing the group&apos;s size and one or two of its questions; an override fitting no group takes its best guess silently or is left unexplained.
@@ -651,6 +685,7 @@
   </open-question>
   <open-question id="Training commit confirmation">
     <question>Once the author has been consulted on direction, does a training of the principle store commit the changed store on its own, or does it still wait for one confirmation after the author has reviewed the working-tree change, as the per-mission capture does?</question>
+    <recommendation option="Confirm once after review">It keeps the one gate the capture and the guideline run both have: one training rewrites the store from many missions at once, so the changed text can go well beyond the directions asked about, and nothing should reach a file every recommendation pass reads whole before the author has had the chance to see its wording.</recommendation>
     <alternative id="Confirm once after review">
       After the consultation on direction, the training writes the whole changed store into the working tree, tells the author it is ready to review (with `git diff -- answer_decision_principles.md` or the editor&apos;s own diff), and asks once whether to commit it. As the per-mission capture&apos;s step 7 and the guideline run&apos;s prompt both do, the author can ask for changes in review rounds, each answered by editing the store in place and asking again. Acceptance commits the one file. An explicit rejection restores the store from the training&apos;s own snapshot and commits nothing.
       <advantage>It keeps the one gate both existing store and guideline writers already have: nothing reaches the shared store, which every recommendation pass reads whole, until the author has seen the actual wording. One training rewrites the store from several missions at once, so the changed text can be much larger than the directions the author was asked about.</advantage>
@@ -674,6 +709,8 @@
   </open-question>
   <open-question id="Training run assignment">
     <question>Where do the harness, model, and effort of the training run started from the Settings window come from: a third entry beside `assign` and `guideline` in the Auto-assign and guideline runs section, kept per user under `runAssignments`, or a shipped recipe&apos;s variant picked once per workspace, as the Capture principles button&apos;s is?</question>
+    <applied-principle>Strongest setting on the whole-set judgment</applied-principle>
+    <recommendation option="Own run entry">It follows the guideline run the goal names as its model: one more entry in an existing, tested store and section, set once for every project, so the one-click control needs no pick per workspace and the training, one whole-store judgment per run, can run under stronger values than the person&apos;s task default or guideline run.</recommendation>
     <alternative id="Own run entry">
       The training becomes a third extension-owned run beside `assign` and `guideline`: a new `RunKey` with its own entry under `runAssignments` in `~/.gurita/variants.json`, kept per user for every project, picked in the Auto-assign and guideline runs section with the same harness, model, and effort lists, Claude Desktop never offered, falling back to the default task assignment (or the shipped Claude Code, `opus`, `high`) while unset. The run&apos;s line is composed from those three values by `composeLine`, as the guideline run&apos;s is.
       <advantage>It matches the run the goal names as its model, the task assignment guideline: one more entry in an existing, tested store and section (`src/runAssignments.ts`), so the Settings section&apos;s one-click control needs no per-workspace pick before its first use and the person sets the values once for all projects.</advantage>
@@ -697,15 +734,18 @@
   </open-question>
   <open-question id="Training control at zero">
     <question>Can a training of the principle store be started from its Settings section while the section&apos;s count of new missions is zero, or is the control disabled until at least one new mission has passed?</question>
-    <alternative id="Always startable">
-      The section&apos;s training control stays enabled whatever the count of new missions, zero included, and is drawn disabled only while no folder is open or a training run is going, exactly the conditions the Task assignment guideline section&apos;s Write or Update the guideline control has today. A click at zero starts the training as at any other count.
-      <advantage>Keeps one rule for the Settings window&apos;s run controls, which today never gate on a count, and leaves the author free to retrain at zero: after a training was declined or abandoned before its commit, after a hand edit to the store, or after the plugin&apos;s training itself changed.</advantage>
-      <drawback>A click at zero can start a whole interactive session that has nothing new to learn from and spends a model run for nothing; how empty that run is turns on the sibling questions of which missions count as new and which missions one training reads.</drawback>
-    </alternative>
+    <depends-on question="Training mission range" option="New missions only"/>
+    <depends-on question="Last training record" option="Fixed-subject commit position"/>
+    <recommendation option="Disabled at zero">At zero a training has no mission to read, so a click could only spend a session to learn that; a training declined or abandoned before its commit leaves the count above zero, so no wanted rerun is shut out, and the window never offers what its own count says is empty.</recommendation>
     <alternative id="Disabled at zero">
       The control is drawn disabled while the count is zero, besides while no folder is open or a training run is going, and the section&apos;s fixed line says that no mission has passed since the store was last trained. It becomes enabled once the count reaches one.
       <advantage>Ties the control directly to the count the section prints, so the window never offers a training it shows has nothing new to read, and no session is started by accident.</advantage>
       <drawback>Shuts out every deliberate retraining at zero, such as re-running after a training the author declined to commit, with no way to start it from the window short of running the skill or prompt by hand; how often zero blocks a wanted run turns on the sibling questions of what counts as the last training and which missions count as new.</drawback>
+    </alternative>
+    <alternative id="Always startable">
+      The section&apos;s training control stays enabled whatever the count of new missions, zero included, and is drawn disabled only while no folder is open or a training run is going, exactly the conditions the Task assignment guideline section&apos;s Write or Update the guideline control has today. A click at zero starts the training as at any other count.
+      <advantage>Keeps one rule for the Settings window&apos;s run controls, which today never gate on a count, and leaves the author free to retrain at zero: after a training was declined or abandoned before its commit, after a hand edit to the store, or after the plugin&apos;s training itself changed.</advantage>
+      <drawback>A click at zero can start a whole interactive session that has nothing new to learn from and spends a model run for nothing; how empty that run is turns on the sibling questions of which missions count as new and which missions one training reads.</drawback>
     </alternative>
     <alternative id="Confirm at zero">
       The control stays enabled at zero, but a click while the count is zero first asks in VS Code&apos;s modal warning whether to train although no new mission has passed, as the Discord section&apos;s Rebuild asks before it starts; at a count of one or more a click starts the training at once.
@@ -720,6 +760,8 @@
   </open-question>
   <open-question id="Section without a store">
     <question>What does the Settings section for the recommendation guideline show and offer in a project where `answer_decision_principles.md` does not stand yet: a first training that creates the store, as the Task assignment guideline section offers Write the guideline, or nothing until a store exists?</question>
+    <depends-on question="Earlier captures as trainings" option="No earlier training"/>
+    <recommendation option="First training with count">It follows the Task assignment guideline section and the idea&apos;s statement that the store&apos;s creation takes multiple missions into account at once: the section always draws itself, the count shows before the click how much history the first training reads, and one click creates the store.</recommendation>
     <alternative id="First training with count">
       The section is drawn whether or not `answer_decision_principles.md` stands. While none stands it says so on a fixed absent line, prints the count of new missions with every mission in the record counted as new, and offers an enabled control for a first training that writes the store from those missions. Once the store stands, the same control becomes the training that updates it, much as Write the guideline turns into Update the guideline.
       <advantage>It follows the Task assignment guideline section the goal points to, and it matches the idea&apos;s statement that &quot;the store&apos;s creation takes multiple missions into account at once&quot;. A project with no store, such as one bootstrapped fresh, gets its store from the window with one click. The count tells the author before the click how much history the first training will read. The per-mission capture already creates the file when it is absent, so a training creating it is no new kind of write.</advantage>
@@ -743,15 +785,16 @@
   </open-question>
   <open-question id="Reference project role">
     <question>What is the reference project `/Users/lucask/workspace/bottom_up_kingdom/` used for in the work on training the principle store: as evidence read while the training is designed, as a place where the finished training is tried on a large history, or both?</question>
-    <alternative id="Not used">
-      The reference project plays no part in the work: the training is designed from this project&apos;s own history (20 finished missions, about 1,340 answer commits, a nine-entry store) and the idea&apos;s text, and it is tried, if at all, only here.
-      <advantage>The work depends on nothing outside this repository, so no design choice is shaped by another project&apos;s habits and no reading or run there has to be bounded or cleaned up.</advantage>
-      <drawback>It throws away the one larger history the idea offers: about 3,770 answer commits, 44 finished missions, roughly four times this project&apos;s alternative and manual answers, and an 18-entry store, so volume handling and override learning are designed on the smaller, thinner sample.</drawback>
-    </alternative>
+    <recommendation option="Design evidence only">Reading grounds volume handling and override learning in a history about three times this project&apos;s at no risk to a project in daily use, while a full trial needs the author consulted in an interactive run of an unreleased plugin copy, which no task of this mission can verify by itself.</recommendation>
     <alternative id="Design evidence only">
       The reference project&apos;s history and store are read while the training is designed (its answer commits, the place of accepted recommendations among their questions, its 18-entry store and its retired-skill header, its milestone-era answers before the 2026-11-18 record) to inform choices such as the early share, volume handling, and what a training may change; the finished training is never run there.
       <advantage>The design is grounded in a history about three times as large and richer in overrides than this project&apos;s, at the cost of reading only, so the project&apos;s state is never at stake.</advantage>
       <drawback>Nothing shows that the finished training actually copes with that volume or produces a sensible store from it; the only real run is on this project&apos;s smaller history, so the case the reference project was offered to exercise goes untested.</drawback>
+    </alternative>
+    <alternative id="Not used">
+      The reference project plays no part in the work: the training is designed from this project&apos;s own history (20 finished missions, about 1,340 answer commits, a nine-entry store) and the idea&apos;s text, and it is tried, if at all, only here.
+      <advantage>The work depends on nothing outside this repository, so no design choice is shaped by another project&apos;s habits and no reading or run there has to be bounded or cleaned up.</advantage>
+      <drawback>It throws away the one larger history the idea offers: about 3,770 answer commits, 44 finished missions, roughly four times this project&apos;s alternative and manual answers, and an 18-entry store, so volume handling and override learning are designed on the smaller, thinner sample.</drawback>
     </alternative>
     <alternative id="Trial venue only">
       The training is designed from this project&apos;s own history alone, and once finished it is run once on the reference project&apos;s full history as an acceptance trial of volume and output, its result judged by the author.
@@ -776,6 +819,8 @@
   </open-question>
   <open-question id="Reference project changes">
     <question>May the work on training the principle store change anything in the reference project `/Users/lucask/workspace/bottom_up_kingdom/`, such as committing a trained store there, or is that project read only, with the result of any trial run discarded?</question>
+    <depends-on question="Reference project role" option="Design evidence only"/>
+    <recommendation option="Read only, result discarded">The project commits daily and has a live mission of its own, so nothing written by an unreleased plugin copy may land in its history, where no migration could repair a record whose form later changed; its own store is trained by the author with the shipped training afterwards.</recommendation>
     <alternative id="Read only, result discarded">
       The reference project `/Users/lucask/workspace/bottom_up_kingdom/` is strictly read only to the work: no file, commit, branch, or ref in it changes. Any trial of the training over its history runs in a throwaway copy outside it, such as a temporary clone, and the trained store that run produces is looked at and then discarded. Training the reference project&apos;s own store is left to the author, who runs the shipped training there as an ordinary user after this mission, outside its work.
       <advantage>Zero risk to a project in active daily use: it commits several times a day and has a live mission of its own, so a stray store rewrite, training record, or commit made by an unfinished plugin copy cannot land in its history or be read by its next recommendation pass.</advantage>
@@ -804,15 +849,16 @@
   </open-question>
   <open-question id="Store header upkeep">
     <question>Who keeps the header paragraph of `answer_decision_principles.md` current? It names a `recommend-open-question` agent that no longer exists and the per-mission capture as the file&apos;s only writer, and the capture carries it over unchanged. Does a training rewrite it each time, does this mission correct it once, or is it left as it stands?</question>
-    <alternative id="Training writes fixed named header">
-      The training&apos;s instructions hold one canonical header paragraph that names the store&apos;s current readers (the recommendation pass&apos;s pick half through `recommend-procedure.md`, and `/review-mission-idea`) and the training as its writer, and every training writes that text verbatim above the entries, replacing whatever header stands. The plugin&apos;s maintainers update that text in the same change that renames a reader or writer.
-      <advantage>The header heals itself in every project on its next training, the reference project&apos;s header naming `try-answer-questions-by-principle` included, and the one text also defines the &quot;header paragraph alone&quot; the capture today names for an absent store but never spells out.</advantage>
-      <drawback>The store stays coupled to plugin names, so the text is one more place every rename must touch, and a project&apos;s header is stale between a plugin upgrade and its next training; an author&apos;s own edits to the header are overwritten each run, and rewriting a header an older plugin copy wrote sits close to the conversion the no-migration rule bars, though done inside the store&apos;s ordinary whole rewrite. Whether a training ever runs in the reference project rests on the reference project changes question.</drawback>
-    </alternative>
+    <recommendation option="Training writes fixed name-free header">One fixed text defines the header a newly created store gets and heals every project&apos;s stale header on its next training, and because it names no skill, agent, or procedure it cannot go stale at the next rename, which is how this header went stale.</recommendation>
     <alternative id="Training writes fixed name-free header">
       The training&apos;s instructions hold one canonical header paragraph that says only what the file is (confirmed keep/eliminate directives, weighed as advice and cited where they bear, presence meaning confirmed) and names no skill, agent, or procedure, and every training writes it verbatim above the entries, replacing whatever header stands.
       <advantage>It heals every project on its next training and, naming nothing, does not go stale again when the plugin renames a reader or writer, so the text in the training&apos;s instructions rarely needs touching; it also defines the header a newly created store gets.</advantage>
       <drawback>A reader opening the file no longer learns from it which steps read it or which one writes it, so the &quot;written only by&quot; guard against hand edits is lost; an author&apos;s header edits are overwritten each run, and replacing an older copy&apos;s header sits close to the conversion the no-migration rule bars.</drawback>
+    </alternative>
+    <alternative id="Training writes fixed named header">
+      The training&apos;s instructions hold one canonical header paragraph that names the store&apos;s current readers (the recommendation pass&apos;s pick half through `recommend-procedure.md`, and `/review-mission-idea`) and the training as its writer, and every training writes that text verbatim above the entries, replacing whatever header stands. The plugin&apos;s maintainers update that text in the same change that renames a reader or writer.
+      <advantage>The header heals itself in every project on its next training, the reference project&apos;s header naming `try-answer-questions-by-principle` included, and the one text also defines the &quot;header paragraph alone&quot; the capture today names for an absent store but never spells out.</advantage>
+      <drawback>The store stays coupled to plugin names, so the text is one more place every rename must touch, and a project&apos;s header is stale between a plugin upgrade and its next training; an author&apos;s own edits to the header are overwritten each run, and rewriting a header an older plugin copy wrote sits close to the conversion the no-migration rule bars, though done inside the store&apos;s ordinary whole rewrite. Whether a training ever runs in the reference project rests on the reference project changes question.</drawback>
     </alternative>
     <alternative id="Training writes no header">
       The store becomes a title and its entries only: every training writes it without a header paragraph, dropping any header it finds, and what the store is and how it is read is said only in the plugin&apos;s own skills, shared procedures, and user documentation.
@@ -847,6 +893,9 @@
   </open-question>
   <open-question id="Store size bound">
     <question>Does the principle store keep the per-mission capture&apos;s rule of no ceiling on entry count once trainings learn from accepted recommendations across many missions, or does a training hold the store, which every recommendation pass reads whole, within a size bound?</question>
+    <depends-on question="Entries a training may change" option="Keep the evidence gate"/>
+    <depends-on question="Early acceptance weight" option="Source when recurring"/>
+    <recommendation option="No ceiling kept">Both existing stores are far from any practical read limit, and a bound would force a training to compress or evict entries it learned nothing about; the store&apos;s size keeps following only what the evidence says, with pruning by contradiction and merging of plain duplicates as the count control.</recommendation>
     <alternative id="No ceiling kept">
       A training keeps the per-mission capture&apos;s rule unchanged: no ceiling on entry count, with pruning by contradiction and merging of plain duplicates as the only count control, each directive held to the soft 40–80-word compactness bar, and never an entry dropped or merged to reach a size. The recommendation pass and `/review-mission-idea` go on reading the store whole.
       <advantage>No principle the author&apos;s answers support is ever lost or blurred to meet a number, and nothing new has to be designed, stated, or tested: the store&apos;s size follows only from what the evidence says, as it does today, and both existing stores (7.6 KB with 9 entries here, 21.7 KB with 18 in the reference project) are far from any practical read limit.</advantage>
