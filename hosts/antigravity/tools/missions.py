@@ -9,14 +9,17 @@ Usage: python3 <plugin root>/tools/missions.py live [MISSION_PATH]
        python3 <plugin root>/tools/missions.py record PATH
        python3 <plugin root>/tools/missions.py since MISSION_PATH [--missions]
        python3 <plugin root>/tools/missions.py show MISSION_PATH
+       python3 <plugin root>/tools/missions.py answers PATH
 
 Run from the workspace root. Every git read is a read-only git command (git log, git ls-files,
-the gate and since queries' git rev-parse, and the show query's git show) run in the working
+the gate and since queries' git rev-parse, the show query's git show, and the answers query's
+git cat-file) run in the working
 directory the tool is started from, so git reads PATH relative to that directory, literally
 rather than as a pattern; the one file read is each live mission's requirements.md, read from
 the working tree for its title and its goal and by the show query whole, and the one file
 content read from a commit is a finished mission's requirements.md at its finish commit's
-parent, read by the show query. The tool writes no file, commits nothing, and reads no file
+parent, read by the show query, beside the question documents the answers query reads at
+each answer commit and its parent. The tool writes no file, commits nothing, and reads no file
 of its own.
 
 A live mission is a directory holding a tracked file that matches the discovery pattern
@@ -25,7 +28,8 @@ leading directories, none included, and "mission_*" for exactly one directory na
 with mission_. The pattern is matched against the repository paths git ls-files lists, so a
 mission_ directory may stand at the root or at any depth beneath it. The tasks query joins a
 commit to its mission by the same pattern, read with TASKS_TODO.md in place of
-requirements.md, and no other pattern is read.
+requirements.md, the answers query by the same pattern read with open_questions.xml, and no
+other pattern is read.
 
 A finished mission is a mission path that is not live and that the subject of a commit
 other than a merge names after the "Mission-finish:" marker, its surrounding spaces trimmed:
@@ -38,7 +42,7 @@ again, is live. A mission's scope is the directory holding its own directory, th
 repository root for mission_<slug>/ and pkg/ for pkg/mission_<slug>/.
 
 Every commit body the tool prints (the task bars under tasks --with-body, the finish bodies
-summary and record print) has its outer blank lines trimmed and then drops a trailing
+summary and record print, the answer bodies answers prints) has its outer blank lines trimmed and then drops a trailing
 paragraph whose every line is a trailer, "Token: value" with a token of letters, digits, and
 hyphens (Co-Authored-By: for instance), so a body that is only an attribution trailer prints
 as no body. The one exception is tasks --with-body --with-trailers, which keeps that
@@ -192,6 +196,35 @@ Subcommands:
       its finish commit's parent, read with "git show". The query takes no FILE argument: the
       question document and the task list are served by no query. A MISSION_PATH that names
       neither a live nor a finished mission is refused, as the summary query refuses it.
+  answers PATH
+      print every recorded answer to an open question among the commits that changed PATH,
+      in the order the answers were recorded: oldest first by author timestamp, commits
+      sharing a timestamp keeping their commit order. An answer is a commit other than a
+      merge whose subject opens with one of the markers "Manual-answer:",
+      "Alternative-answer:", and "Recommendation-answer:", joined to its mission as the
+      tasks query joins a task commit, by the one file of its whole file list that matches
+      the discovery pattern read with open_questions.xml as its last component,
+      **/mission_*/open_questions.xml, live and finished missions alike; an answer commit
+      joining no mission, or more than one, is not printed, so one made under a directory
+      the pattern does not match, before the mission rename for instance, is never read.
+      PATH is read and refused as the missions query reads and refuses it, so "." lists
+      every answer and a mission path that mission's answers, finished or live.
+      Each answer is one line at column 0, five fields separated by single tab characters:
+      the commit's abbreviated hash as git's %h prints it, its author date as YYYY-MM-DD,
+      the mission path with its trailing slash, the marker without its colon
+      (Manual-answer, Alternative-answer, or Recommendation-answer), and the Short Title,
+      the subject after the marker with its surrounding spaces trimmed. Beneath it stands
+      the commit's body, every line indented by four spaces (a blank line included), its
+      outer blank lines trimmed and a trailing trailer paragraph dropped, nothing beneath
+      for a commit with no body; then the question block the commit removed, every line
+      prefixed by two spaces, a hyphen, and a space ("  - "), verbatim and unparsed: each
+      <open-question> block of the mission's open_questions.xml at the commit's parent,
+      from the line opening it to the line closing it, whose opening line no block of the
+      file at the commit opens with, in the parent's order, and no line when none is; a
+      block the commit only changed, a dependent's tags reconciled for instance, is not
+      printed.
+      Nothing else is printed, so the next column-0 line is the next answer. When no answer
+      changed PATH the query prints nothing and exits 0.
 
 Limits:
   - the record is the git log: in a shallow clone the truncated history omits older task
@@ -213,6 +246,9 @@ Limits:
     the record of finished missions starts at that marker's first use: work finished under
     any other subject, or whose finish subject names no mission path, is not finished to the
     tool
+  - the answers query reads only answer commits joined to a mission by the discovery
+    pattern read with open_questions.xml, so an answer recorded before the mission rename,
+    its question document standing in no mission_ directory, is not printed
 
 Output and error contract:
   - a query prints its lines on stdout and exits 0, printing nothing for an empty result
@@ -243,6 +279,12 @@ TASK_MARKER = "Task-completion:"
 FINISH_MARKER = "Mission-finish:"
 STARTING_STATE_MARKER = "Starting-state:"
 GOAL_REVISION_MARKER = "Goal-revision:"
+ANSWER_MARKERS = ("Manual-answer:", "Alternative-answer:", "Recommendation-answer:")
+QUESTION_DOCUMENT_NAME = "open_questions.xml"
+BLOCK_PREFIX = "  - "
+# A line opening one question block and the line closing it, each at any indentation.
+BLOCK_OPENING = re.compile(r"\s*<open-question[\s>/]")
+BLOCK_CLOSING = re.compile(r"\s*</open-question>\s*")
 NO_MISSION = "-"
 BODY_INDENT = "    "
 TASK_LIST_NAME = "TASKS_TODO.md"
@@ -464,6 +506,37 @@ refused in both forms before any log read, since its truncated log can omit the
 anchor or the commits after it: run git fetch --unshallow first. A
 MISSION_PATH naming no mission_ directory is refused."""
 
+ANSWERS_DESCRIPTION = (
+    """\
+Print every recorded answer to an open question among the commits that changed
+PATH, oldest first by author timestamp, the order the answers were recorded. An
+answer is a commit other than a merge whose subject opens with Manual-answer:,
+Alternative-answer:, or Recommendation-answer:, joined to its mission by the one
+file of its file list matching the discovery pattern read with open_questions.xml
+as its last component, **/mission_*/open_questions.xml, live and finished
+missions alike; an answer joining none, or several, is not printed. PATH is read
+and refused as the missions query refuses it: "." lists every answer, a mission
+path that mission's.
+Each answer is one line at column 0, five fields separated by tabs: the
+abbreviated hash, the author date as YYYY-MM-DD, the mission path with its
+trailing slash, the marker without its colon, and the Short Title. Beneath it
+stand the commit's body, every line indented by four spaces, then the question
+block the commit removed, every line prefixed by "  - ", verbatim and unparsed:
+each <open-question> block of the document at the commit's parent, from its
+opening line to its closing line, whose opening line no block of the document at
+the commit opens with; a block the commit only changed is not printed."""
+    + "\n\n"
+    + TRAILER_RULE
+)
+
+ANSWERS_LIMITS = """\
+Limits:
+  - the record is the git log: in a shallow clone the truncated history omits
+    older answer commits without any sign, and no check is made for it
+  - only answer commits joined to a mission by **/mission_*/open_questions.xml
+    are read, so an answer recorded before the mission rename, its question
+    document standing in no mission_ directory, is not printed"""
+
 SHOW_DESCRIPTION = (
     """\
 Print one mission's requirements.md whole, verbatim, MISSION_PATH being its
@@ -515,7 +588,10 @@ Limits:
   - only Mission-finish: subjects naming a mission path are read, so the record
     of finished missions starts at that marker's first use: work finished under
     any other subject, or whose finish subject names no mission path, is not
-    finished to the tool"""
+    finished to the tool
+  - answers reads only answer commits joined to a mission by the discovery
+    pattern read with open_questions.xml, so an answer recorded before the
+    mission rename is not printed"""
 
 
 class ToolError(Exception):
@@ -720,16 +796,18 @@ def overlaps(scope, components):
 # --- git ------------------------------------------------------------------------------
 
 
-def git(arguments):
-    """Run one read-only git command reading its pathspecs literally, with no standard input,
-    and return its stdout; a command that cannot be run or exits non-zero is a ToolError."""
+def git(arguments, data=None):
+    """Run one read-only git command reading its pathspecs literally, with no standard input or
+    with data as its standard input, and return its stdout; a command that cannot be run or
+    exits non-zero is a ToolError."""
     command = arguments[0]
+    feed = {"stdin": subprocess.DEVNULL} if data is None else {"input": data}
     try:
         result = subprocess.run(
             ["git", "--literal-pathspecs", *GIT_SETTINGS, *arguments],
-            stdin=subprocess.DEVNULL,
             capture_output=True,
             check=False,
+            **feed,
         )
     except OSError as error:
         raise ToolError(f"git {command} could not be run: {error.strerror or error}")
@@ -774,11 +852,12 @@ def parse_log(data):
     return commits
 
 
-def mission_of(names):
+def mission_of(names, file_name=TASK_LIST_NAME):
     """The mission directory, with its trailing slash, a commit's file list joins it to: the
     directory of the one file of the list that is a mission's task list by the discovery
-    pattern, or the fixed placeholder when no file of the list, or more than one, is one."""
-    directories = (mission_holding(name, TASK_LIST_NAME) for name in names)
+    pattern (or its file_name, the question document for the answers query), or the fixed
+    placeholder when no file of the list, or more than one, is one."""
+    directories = (mission_holding(name, file_name) for name in names)
     matches = sorted({directory for directory in directories if directory is not None})
     if len(matches) != 1:
         return NO_MISSION
@@ -1224,6 +1303,164 @@ def cmd_since(args):
     return 0
 
 
+@dataclass
+class AnswerCommit:
+    full_hash: str
+    short_hash: str
+    timestamp: int
+    date: str
+    mission: str
+    marker: str
+    title: str
+    body: str
+
+
+def answer_marker(subject):
+    """The answer marker a subject opens with, or None when it opens with none."""
+    for marker in ANSWER_MARKERS:
+        if subject.startswith(marker):
+            return marker
+    return None
+
+
+def answer_commits(path):
+    """Every commit other than a merge that changed PATH, whose subject opens with an answer
+    marker, and which joins exactly one mission by its question document, oldest first by
+    author timestamp, commits sharing one keeping their commit order."""
+    data = git(
+        [
+            "log",
+            "--reverse",
+            "--full-history",
+            "--no-merges",
+            "--full-diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            "--date=short",
+            "--format=" + LOG_FORMAT,
+            "--",
+            path,
+        ]
+    )
+    found = []
+    for fields, names in parse_log(data):
+        full_hash, short_hash, timestamp, date, subject, body = (decoded(field) for field in fields)
+        marker = answer_marker(subject)
+        if marker is None:
+            continue
+        mission = mission_of([decoded(name) for name in names], QUESTION_DOCUMENT_NAME)
+        if mission == NO_MISSION:
+            continue
+        try:
+            seconds = int(timestamp)
+        except ValueError:
+            raise ToolError(f"git log printed an author timestamp this tool cannot read: {timestamp}")
+        found.append(
+            AnswerCommit(
+                full_hash=full_hash,
+                short_hash=short_hash,
+                timestamp=seconds,
+                date=date,
+                mission=mission,
+                marker=marker,
+                title=subject[len(marker) :].strip(),
+                body=body,
+            )
+        )
+    return sorted(found, key=lambda commit: commit.timestamp)
+
+
+def object_contents(specs):
+    """The contents of each object a revision spec names, read in one git cat-file --batch
+    run, as bytes, or None for a spec naming no object (a file absent at that commit)."""
+    if not specs:
+        return []
+    data = git(["cat-file", "--batch"], ("".join(spec + "\n" for spec in specs)).encode("utf-8"))
+    contents = []
+    index = 0
+    for _ in specs:
+        end = data.find(b"\n", index)
+        if end < 0:
+            raise ToolError("git cat-file printed output this tool cannot read")
+        header = data[index:end].split(b" ")
+        index = end + 1
+        if len(header) == 3 and header[2].isdigit():
+            size = int(header[2])
+            contents.append(data[index : index + size])
+            index += size + 1
+        else:
+            contents.append(None)
+    return contents
+
+
+def question_blocks(text):
+    """The question blocks of a question document's text, each as its lines, from the line
+    opening it to the line closing it, in document order; a self-closing opening line is a
+    block of its own."""
+    blocks = []
+    current = None
+    for line in text_lines(text):
+        if current is None:
+            if BLOCK_OPENING.match(line):
+                if line.rstrip().endswith("/>"):
+                    blocks.append([line])
+                else:
+                    current = [line]
+            continue
+        current.append(line)
+        if BLOCK_CLOSING.fullmatch(line):
+            blocks.append(current)
+            current = None
+    return blocks
+
+
+def removed_blocks(before, after):
+    """The lines of each question block of the document before whose opening line the document
+    after no longer opens a block with, in the before document's order, an opening line standing
+    several times counted as often as it stands; a block still standing with its other lines
+    changed (a dependent's tags reconciled, for instance) was not removed."""
+    remaining = {}
+    for block in question_blocks(after):
+        key = block[0]
+        remaining[key] = remaining.get(key, 0) + 1
+    lines = []
+    for block in question_blocks(before):
+        key = block[0]
+        if remaining.get(key):
+            remaining[key] -= 1
+            continue
+        lines.extend(block)
+    return lines
+
+
+def cmd_answers(args):
+    path = args.path
+    if not path:
+        raise ToolError("the PATH given is empty")
+    commits = answer_commits(path)
+    if not commits:
+        require_existing(path)
+        return 0
+    specs = []
+    for commit in commits:
+        document = commit.mission + QUESTION_DOCUMENT_NAME
+        specs.append(commit.full_hash + "^:" + document)
+        specs.append(commit.full_hash + ":" + document)
+    contents = object_contents(specs)
+    lines = []
+    for index, commit in enumerate(commits):
+        before, after = contents[2 * index], contents[2 * index + 1]
+        lines.append(
+            f"{commit.short_hash}\t{commit.date}\t{commit.mission}\t{commit.marker[:-1]}\t{commit.title}\n"
+        )
+        lines.extend(BODY_INDENT + line + "\n" for line in body_lines(commit.body))
+        block = removed_blocks(decoded(before or b""), decoded(after or b""))
+        lines.extend(BLOCK_PREFIX + line + "\n" for line in block)
+    sys.stdout.write("".join(lines))
+    return 0
+
+
 def cmd_show(args):
     path = args.mission_path
     requirements, finish = resolved_mission(path)
@@ -1417,6 +1654,20 @@ def build_parser():
         help="a mission path, trailing slash included, as the missions query prints it",
     )
     show_parser.set_defaults(func=cmd_show)
+
+    answers_parser = subcommands.add_parser(
+        "answers",
+        help="print every recorded answer among the commits that changed PATH, oldest first",
+        description=ANSWERS_DESCRIPTION,
+        epilog=ANSWERS_LIMITS,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    answers_parser.add_argument(
+        "path",
+        metavar="PATH",
+        help="a file or directory, read by git relative to the working directory",
+    )
+    answers_parser.set_defaults(func=cmd_answers)
     return parser
 
 

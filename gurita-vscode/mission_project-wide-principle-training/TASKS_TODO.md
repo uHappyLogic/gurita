@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Answers Query in the Missions Tool
-
-`core/tools/missions.py` gains an `answers PATH` query, taking a root or one mission's path as `missions` does, that joins each `Manual-answer:`, `Alternative-answer:`, and `Recommendation-answer:` commit to its mission by the discovery pattern read with `open_questions.xml`, live and finished alike, and prints per answer, in the order the answers were recorded, the hash, date, mission, marker, and Short Title, the body with trailers dropped, and the question block the commit removed, verbatim and unparsed. A training reads every answer through this one fixed call, the missions tool staying the one reader of git and no second discovery pattern or fallback read being added for answers made under a `milestones/` directory. It is verified by a test module of its own passing under both pytest runs, with the tools' node updated for the new query and the host trees rebuilt so the drift gate passes.
-
----
-
 ## New Missions Since Last Training Query
 
 `core/tools/missions.py` gains a new query that finds the last training itself, the latest commit whose whole subject is exactly `Principle-training: answer_decision_principles.md`, and prints the finished missions whose `Mission-finish: <path>` commit comes after it, one per line and newest first as `missions .` lists them, the count being its line count. While no such commit exists every finished mission in the record is printed, no `Principle-capture:` commit and no other commit touching the store passing for a training, and a live mission is never printed whatever answers it holds. The Settings section's count and the training itself both read this one query, and it is verified by a test module of its own passing under both pytest runs, with the tools' node updated and the host trees rebuilt so the drift gate passes.
