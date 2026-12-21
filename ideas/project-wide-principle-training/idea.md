@@ -20,6 +20,8 @@ The store's creation takes multiple missions into account at once.
 
 It takes accepted recommendations into account as well, especially the first 25–40% of them in the order of the questions. The author's reason: the questions are ordered from the most impactful to the least, and the author fully analyses up to half of them, so a recommendation among those that went in as recommended was accepted consciously. This is to build a full mindset.
 
+A training treats the principles the store already holds the same way whatever made them: those captured one mission at a time before this work are treated no differently from those a training over several missions writes after it, so the first such training does nothing to the store that a later one would not.
+
 ## The author's part in a training
 
 The author does not need to see anything specifically, and wants only to be consulted on the direction in which the principle store changes. Being asked which way to lean where the answers pull apart is what sounds right, as in:
@@ -39,7 +41,7 @@ The author wants whatever changes to the Gurita plugin are necessary to enable t
 The idea holds what the author wants of the training: what it is brought towards, what it learns from, where it is started, what is shown of it, and what the author's part in it is. How the training is built, in the plugin and in the extension, is its mission's.
 
 - **Count of new missions** Which missions count as passed since the last training, and what the last training is read from
-- **Training over several missions** How one training takes multiple missions into account at once, and which missions' answers it reads
+- **Training over several missions** How one training takes multiple missions into account at once, which missions' answers it reads, and what it does with the principles the store already holds
 - **Per-mission capture** What becomes of the capture of one named mission and of the button starting it
 - **Plugin and extension shares** What of the training the plugin holds and what the extension holds
 - **Accepted recommendations** How accepted recommendations are weighed in a training, and how one's place in the order of its mission's questions is read
@@ -48,13 +50,3 @@ The idea holds what the author wants of the training: what it is brought towards
 - **Reference project use** How the reference project is read for the work, and what in it the work may change
 
 ## Open questions
-
-### Principles already captured
-
-What should become of the principles a project's `answer_decision_principles.md` already holds, each captured from one mission, when the store is first trained over several missions at once? What that first training reads and whether it may drop a principle the missions read together do not bear out rest on it. One sentence answers it.
-
-Samples:
-
-- Keep them as they stand and build on them: the nine in this repository and the eighteen in bottom_up_kingdom were each confirmed when captured.
-- Create the store anew from all the missions; what single missions taught is not worth keeping.
-- Keep only those the missions read together still bear out.
