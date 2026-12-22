@@ -37,37 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Shared action names">
-    <question>Give input stands both on an idea&apos;s open question, running the recipe discuss-mission-idea-open-question-with-input, and on an idea&apos;s decision card, running discuss-in-mission-idea-context-on-decision. Once each entry in the configuration carries the name its action has in the UI, how are the entries of two actions carrying the same name told apart there?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Recipe name tells them apart">The recipe names are unique already and end in the words that say the place, open-question-with-input and on-decision, so with both names on an entry typing Give input finds the two and each is told from the other by the rule every entry follows, with no place text written and kept in step with the pages, no heading holding two recipes, and no button relabelled a release after it was delivered.</recommendation>
-    <alternative id="Recipe name tells them apart">
-      Both buttons keep the label Give input, and nothing is added for the shared name. Both entries carry Give input alike, and the recipe name each has today, discuss-mission-idea-open-question-with-input or discuss-in-mission-idea-context-on-decision, is what tells one from the other.
-      <advantage>Nothing new is written or maintained: recipe names are unique already, are what a project&apos;s gurita_recipes.md and USAGE.md call these recipes, and end in words that hint at the place.</advantage>
-      <drawback>The reader has to decode two long skill-derived names, the very names the goal says an action could not be found by. It holds only where the recipe name stays visible on the entry beside the action&apos;s name, which Entry naming settles; without it the two entries read the same.</drawback>
-    </alternative>
-    <alternative id="Place added to the shared name only">
-      Both buttons keep the label Give input. In the configuration, an entry whose action&apos;s name another entry also carries has the place its button stands added after that name, such as &quot;Give input (idea&apos;s open question)&quot; and &quot;Give input (idea&apos;s decision)&quot;. An entry whose action&apos;s name is carried by no other stands under the bare name.
-      <advantage>Typing Give input finds both entries, and each says in the reader&apos;s own terms which button it belongs to, with no button relabelled and extra text only on the entries that need it.</advantage>
-      <drawback>The configuration&apos;s name is no longer exactly the button&apos;s, and the place is one more text to keep per shared name, a later action reusing a label needing one too. It works only where the entry shows its action&apos;s name, which Entry naming settles.</drawback>
-    </alternative>
-    <alternative id="Place shown on every entry">
-      Both buttons keep the label Give input. Every entry of the configuration that belongs to an action names where that action&apos;s button stands beside the action&apos;s name, whether or not the name is shared: Give input with &quot;idea, open question&quot;, Give input with &quot;idea, decision&quot;, and likewise Answer with &quot;mission, open question&quot; or New task with &quot;mission, Actions&quot;.
-      <advantage>One rule covers every entry, so the two Give input entries need no special case, a label reused later is told apart already, and general names such as Discuss and Answer also say which window they belong to.</advantage>
-      <drawback>Some twenty entries gain a text that only two of them need, which lengthens the list and has to be kept in step with the pages whenever a button moves. It works only where the entry shows its action&apos;s name, which Entry naming settles.</drawback>
-    </alternative>
-    <alternative id="One Give input heading over both">
-      Both buttons keep the label Give input. The configuration lists the name once, as one Give input heading, with the two recipes beneath it as separate blocks, one for an idea&apos;s open question and one for an idea&apos;s decision, each with its own variants and its own default.
-      <advantage>The configuration mirrors the UI most closely, one name in one place, and both recipes are seen side by side, so a change meant for one is not made on the other by mistake.</advantage>
-      <drawback>It adds a level to the Variants list for this single pair, and the collapsing, the saved collapse states, and the filter, all kept per recipe name today, have to handle a heading holding two recipes. It suggests one shared setting where the two run different skills, one headless and one interactive. It works only where entries are headed by the action&apos;s name, which Entry naming settles.</drawback>
-    </alternative>
-    <alternative id="Decision button renamed">
-      No two actions share a name. The button on an idea&apos;s open question stays Give input, as the goal names it, and the one on an idea&apos;s decision card takes a label of its own, such as Discuss decision. Each entry in the configuration then carries its button&apos;s label exactly, with nothing added to it.
-      <advantage>The clash is removed at its source, so name and entry match one to one everywhere, and the new label can show a real difference: the question&apos;s button records the input in a headless run, while the decision&apos;s opens an interactive session.</advantage>
-      <drawback>It changes a button people already know, delivered in the last release, for the sake of the configuration, along with its text in USAGE.md and its tests. A search for Give input no longer brings up the decision&apos;s entry, and any later action has to be kept from reusing a label.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Reset target">
     <question>Each entry in the configuration is to carry a button that resets it to the default the extension proposes. What does that reset return an entry to where the extension proposes none: a variant of the project&apos;s gurita_recipes.md, a variant of your own recipe file, and a stored variant made by duplicating another?</question>
     <applied-principle>One rule for every member</applied-principle>

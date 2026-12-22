@@ -152,5 +152,9 @@ Every button under Actions, on a mission's page and on an idea's page, has the o
 
 On a button under Actions the action's name and the variant's name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant's lines. The project mark moves up to the end of the variant's line, never cut itself, and every button in the list is held at the height of two lines, so a pick changes neither a button's width nor its height.
 
+### Shared action names
+
+Both buttons keep the label Give input, and nothing is added for the shared name. Both entries in the configuration carry Give input alike, and the recipe name each has today, `discuss-mission-idea-open-question-with-input` or `discuss-in-mission-idea-context-on-decision`, is what tells one from the other.
+
 ## Out of Scope
 
