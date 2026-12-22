@@ -60,5 +60,9 @@ No other live mission overlaps this scope. The mission was promoted from `ideas/
 
 The GIF of the whole journey runs at most 45 seconds, and the 5 MB bound the capture script `gurita-vscode/scripts/capture_demo.js` refuses a larger file by stays as it is. The length is the working limit, which the stops shown and their pace have to fit, and the size bound is only a guard against an accident.
 
+### Recording window layout
+
+In the recording the terminal is VS Code's own panel moved to the left, through the throwaway profile's `workbench.panel.defaultLocation` setting, in the present 1440 by 900 window. From left to right stand the activity bar, the Gurita side bar at 350 px, the terminal, and the idea's or mission's window. The window is not widened, so the text stays as large as in the present GIF, and the page's narrower form is what a terminal on the left gives in a window of this size.
+
 ## Out of Scope
 

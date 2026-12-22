@@ -37,47 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Recording window layout">
-    <question>The journey GIF is to show the terminal pane positioned to the left, where a run&apos;s terminal now opens in VS Code&apos;s default bottom panel of a 1440 by 900 window whose Gurita side bar is 350 px wide. How is the window laid out in the recording: is the terminal the panel moved to the left or a terminal placed on the left some other way, and where do the Gurita side bar and the idea&apos;s or mission&apos;s window stand beside it?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>Check tier claims against the live environment</applied-principle>
-    <recommendation option="Left panel, side bar beside it, same window">One profile setting, workbench.panel.defaultLocation, which the installed VS Code lists left among its values, gives the layout anyone gets in their own editor: the rows, the terminal, and the page in sight together, the Gurita view on the side where VS Code puts it, and the text as large as in the present GIF, where a wider window would draw everything a sixth smaller in a picture already scaled down; the page&apos;s narrower form is what a terminal on the left really gives in a window of this size.</recommendation>
-    <alternative id="Left panel, side bar beside it, same window">
-      VS Code&apos;s panel is moved to the left through the throwaway profile&apos;s workbench.panel.defaultLocation setting, in the present 1440 by 900 window. From left to right stand the activity bar, the Gurita side bar at 350 px, the terminal, and the idea&apos;s or mission&apos;s window.
-      <advantage>The side-bar rows, the terminal, and the page are all in sight at once, so a viewer sees a row spin, a terminal run, and the page fill together, in a layout anyone gets from one VS Code setting; the capture script needs that one setting and keeps its window size, so the text stays as large as in the present GIF.</advantage>
-      <drawback>The page gets about 740 px at most, the terminal taking at least 300 of the 1042 px the side bar leaves. The mission page&apos;s workflow row needs about 900 px, so it falls back to its vertical stack and pushes the Actions list and the questions down. As the panel hides when a run&apos;s terminal closes, the page also reflows between the two forms at every run unless the panel is held open.</drawback>
-    </alternative>
-    <alternative id="Left panel, side bar beside it, wider window">
-      VS Code&apos;s panel is moved to the left by the profile&apos;s setting, and the recorded window is widened from 1440 px to about 1720 px. From left to right stand the activity bar, the Gurita side bar at 350 px, a terminal of about 400 px, and the idea&apos;s or mission&apos;s window at 900 px or more.
-      <advantage>All three columns are in sight at once and the page keeps its full form, the workflow drawn as one row with a terminal open or not, so nothing of the page changes shape when a run starts or ends.</advantage>
-      <drawback>The GIF is scaled to 1024 px wide, so everything in it is drawn about a sixth smaller than now, at 0.6 of its size in place of 0.71, and small text such as variant names and terminal lines gets hard to read; a wider GIF regains the size only at a larger file, which depends on the size bound of the journey&apos;s length and size. Any still taken in the same session changes its dimensions too.</drawback>
-    </alternative>
-    <alternative id="Left panel, side bar on the right, same window">
-      VS Code&apos;s panel is moved to the left and its side bar to the right, both by settings of the throwaway profile, in the present 1440 by 900 window. From left to right stand the terminal at the window&apos;s edge, the idea&apos;s or mission&apos;s window in the middle, the Gurita side bar at 350 px, and the activity bar.
-      <advantage>The terminal is literally the leftmost pane, the plainest reading of a terminal positioned to the left, with the page in the centre and the side-bar rows still in sight; two settings give it and the text keeps its present size.</advantage>
-      <drawback>A side bar on the right is not VS Code&apos;s default, so a newcomer sees the Gurita view where their own editor will not show it, and any still taken in the same session shows it there too. The page is squeezed to about 740 px at most, so the workflow row turns into its vertical stack whenever a terminal is open.</drawback>
-    </alternative>
-    <alternative id="Left panel, side bar on the right, wider window">
-      VS Code&apos;s panel is moved to the left and its side bar to the right by settings of the throwaway profile, and the recorded window is widened to about 1720 px. From left to right stand a terminal of about 400 px, the idea&apos;s or mission&apos;s window at 900 px or more, the Gurita side bar at 350 px, and the activity bar.
-      <advantage>The terminal stands at the window&apos;s left edge, the rows stay in sight, and the page in the middle keeps its workflow as one row throughout.</advantage>
-      <drawback>It carries two costs at once: the Gurita view stands on the side where VS Code does not put it by default, and the text is drawn about a sixth smaller in a GIF scaled to 1024 px, or the GIF is made wider and its file larger, which depends on the size bound of the journey&apos;s length and size.</drawback>
-    </alternative>
-    <alternative id="Left panel, side bar hidden while a page is worked in">
-      VS Code&apos;s panel is moved to the left by the profile&apos;s setting, in the present 1440 by 900 window. The Gurita side bar shows on the left only while the recording uses its rows, as for New idea or to open a window, and is hidden once the idea&apos;s or mission&apos;s window is open, leaving the terminal on the left and the page on the right.
-      <advantage>With the side bar away the terminal can take up to about 480 px and the page still keeps the 900 px its one-row workflow needs, so both are readable at the present text size in the present window.</advantage>
-      <drawback>The rows, with their spinning and waiting icons and their question and task counts, are out of sight during the runs, so the GIF shows less of the extension at work. The layout also jumps each time the side bar is hidden or brought back, extra clicks that add length; how often depends on the journey stops shown.</drawback>
-    </alternative>
-    <alternative id="Terminal as a tab in a left editor group">
-      The panel is not used: terminals open in the editor area through the setting terminal.integrated.defaultLocation, and the area is split in two groups, the run&apos;s terminal as a tab in the left one and the idea&apos;s or mission&apos;s window in the right one, with the Gurita side bar at 350 px left of both, in the present 1440 by 900 window.
-      <advantage>The terminal and the page stand side by side as two like tabs, the run&apos;s terminal showing the icon and colour of its idea or mission on its own tab next to the page&apos;s tab with the same mark.</advantage>
-      <drawback>The extension opens its windows in the active editor group and its runs name no location, so a terminal opens over the page and a new page can open over the terminal; the script has to move tabs between groups at every run, steps a viewer would not have to make with a panel. The left group closes when its last terminal does, and the page is squeezed below the 900 px its one-row workflow needs.</drawback>
-    </alternative>
-    <alternative id="Terminal under the Gurita view in the side bar">
-      VS Code&apos;s Terminal view is moved out of the panel into the Gurita side bar on the left, which is widened to about 480 px: the missions and ideas on top, the run&apos;s terminal beneath them, and the idea&apos;s or mission&apos;s window filling the rest of the present 1440 by 900 window.
-      <advantage>The rows, the terminal, and a page of about 900 px, enough for the one-row workflow, are all in sight at the present window and text size, and the page never changes width when a run starts or ends.</advantage>
-      <drawback>It is an arrangement few people use and no setting gives it, so the script must drag or move the view there before it records, and a viewer cannot easily reproduce it. The terminal gets only part of the window&apos;s height, and any still taken in the same session shows a side bar holding a terminal view.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Root README section text">
     <question>In the root README.md&apos;s Gurita for VS Code section the single GIF takes the place of the three stills. What becomes of the paragraph that follows each still and tells what it shows, and of the closing line that sends the reader to gurita-vscode/README.md for a recording of a run?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
