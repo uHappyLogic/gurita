@@ -78,6 +78,41 @@
   </open-question>
   <open-question id="Root README section text">
     <question>In the root README.md&apos;s Gurita for VS Code section the single GIF takes the place of the three stills. What becomes of the paragraph that follows each still and tells what it shows, and of the closing line that sends the reader to gurita-vscode/README.md for a recording of a run?</question>
+    <alternative id="Text left untouched">
+      Only the images change: the GIF takes the place of the three stills, and the three paragraphs on the Missions view, a mission&apos;s page, and the Settings window stand word for word as they are, one after another beside it. The closing line stays verbatim too, still sending the reader to gurita-vscode/README.md for how to use the extension &quot;with a recording of a run&quot;.
+      <advantage>It is the smallest edit and loses no information: each paragraph names its own view or window in its first words, so all three still read correctly without a still above them, and the listing page does still hold the GIF.</advantage>
+      <drawback>The closing line promises as something found elsewhere the very recording the reader has just watched, and calls the whole journey &quot;a run&quot;; nothing in the visible text says what the GIF shows.</drawback>
+    </alternative>
+    <alternative id="Paragraphs kept, closing line reworded">
+      The three paragraphs stand word for word beside the GIF, with no text of their own for the journey it shows, which its alt text alone describes. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
+      <advantage>The front page keeps its full account of all three parts of the UI, the Settings window included, and no sentence is left stale.</advantage>
+      <drawback>Three paragraphs written as captions of three pictures now follow one picture that shows something else, a journey, so text and image do not match and the section stays about as long as it was.</drawback>
+    </alternative>
+    <alternative id="Journey caption plus the paragraphs">
+      A new short caption directly under the GIF says what the journey shows, from New idea to Finish mission, and the three paragraphs on the Missions view, a mission&apos;s page, and the Settings window are kept after it. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
+      <advantage>It is the most complete text: the reader is told both what the recording shows and what each part of the UI does, including what a recording passes over too quickly to read.</advantage>
+      <drawback>It is the longest version of the section, which stands above Installation on the front page, and it repeats much of what the listing page already says; the caption must also be updated whenever the recorded journey changes.</drawback>
+    </alternative>
+    <alternative id="One journey paragraph">
+      The three paragraphs are replaced by one that follows the GIF from New idea to Finish mission, naming the view or window in which each stop it shows takes place, and leaving out whatever the recording does not pass through. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
+      <advantage>One picture gets one text that explains it, so a reader can follow a fast, wordless recording, and one who cannot play it still learns how the work goes from start to end.</advantage>
+      <drawback>What the journey does not show drops out of the front page, such as the harness check and the re-pointing of variants in the Settings window; which stops the text can name depends on which the recording shows, and it must be rewritten when a later capture changes them.</drawback>
+    </alternative>
+    <alternative id="One condensed UI paragraph">
+      The three paragraphs are condensed into one, a sentence or so each on what the Missions view, a mission&apos;s page, and the Settings window do, written about the extension and not about the GIF, whose alt text alone describes the journey. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
+      <advantage>All three parts of the UI, the Settings window included, stay named on the front page in a third of the space, and the text does not depend on what the recording shows, so a new capture leaves it true.</advantage>
+      <drawback>The visible text does not explain the GIF beside it, and details now on the front page, such as the counts on a mission&apos;s row or the pick and alternatives on a question&apos;s card, are lost from it.</drawback>
+    </alternative>
+    <alternative id="GIF with the link alone">
+      The three paragraphs are dropped and nothing replaces them: the section is its existing introduction, which says what the extension is, how to install it, and that it needs the plugin, then the GIF with its alt text, then the closing line as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
+      <advantage>The section becomes short and lets the recording speak, Installation comes sooner, and the description of each window lives in one place, the listing page, one click away.</advantage>
+      <drawback>The front page then says in words little more than that missions and ideas get a side-bar view and a window each with buttons, so everything else rests on the reader watching the GIF to its end or following the link.</drawback>
+    </alternative>
+    <alternative id="GIF with no text after it">
+      The three paragraphs and the closing line are all dropped: the section is its existing introduction followed by the GIF with its alt text, and the only ways onward are the introduction&apos;s links to the Visual Studio Marketplace and Open VSX, whose listing pages carry the text of gurita-vscode/README.md.
+      <advantage>It is the shortest section possible, with no text left that a later change of the UI or of the capture could make stale.</advantage>
+      <drawback>The root README.md loses its only link to the extension&apos;s own document in the repository, so a reader wanting to know how to use it has to guess that a store listing holds that, and nothing visible explains the GIF.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Stills on the listing page">
     <question>The three stills sidebar-view.png, mission-page.png, and settings-window.png leave the root README.md, where the GIF takes their place, but they also stand on the listing page gurita-vscode/README.md beside the GIF and are recorded with it by the capture script. Are the stills kept on the listing page and still recorded with the GIF, or dropped from the listing page, the capture script, and the repository?</question>
