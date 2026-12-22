@@ -37,27 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Windows remembering their view">
-    <question>A window is to come back as it was left, its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Which windows does that cover: a mission&apos;s window alone, or also an idea&apos;s window, which hides its goal on every load while already keeping its sub tab, and a finished mission&apos;s window?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Mission&apos;s and idea&apos;s windows">Every window that has any of the three named parts remembers it, so Show goal behaves alike in both, the idea&apos;s side being one more value in the state its page already saves; a finished mission&apos;s window has none of the three to remember, and bringing it back after a reload would be a capability of its own that the goal does not name.</recommendation>
-    <alternative id="Mission&apos;s and idea&apos;s windows">
-      A mission&apos;s window comes back with its goal, its completed tasks, and its selected pane as they were left, and an idea&apos;s window with its goal shown or hidden, beside the sub tab and the places in its lists that it already keeps. A finished mission&apos;s window stays as it is: it draws its summary and its completed tasks at once, with no goal, no pane, and nothing to show or hide, and it is not reopened after a restart or a window reload.
-      <advantage>Every window that has any of the three named parts remembers it, so the Show goal button behaves alike in both, and the idea&apos;s side is one more value in the state its page already saves.</advantage>
-      <drawback>It changes a second page, its tests, and the documented rule that an idea&apos;s goal is hidden on every load, and a finished mission&apos;s window open before a restart or a window reload still disappears while the mission and idea windows beside it come back.</drawback>
-    </alternative>
-    <alternative id="Mission&apos;s window alone">
-      Only a mission&apos;s window comes back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. An idea&apos;s window stays as it is, keeping its sub tab and its place in both lists and hiding its goal on every load, and a finished mission&apos;s window stays as it is.
-      <advantage>It covers the one window that has all three of the named parts and today keeps none of them, with the change confined to the mission page&apos;s own state.</advantage>
-      <drawback>An idea&apos;s window goes on hiding a goal you had shown each time its page loads, even when its tab is merely hidden and shown again, so the same Show goal button is remembered in one window and forgotten in the other, and the goal&apos;s &quot;a window comes back as it was left&quot; holds for missions only.</drawback>
-    </alternative>
-    <alternative id="Finished missions&apos; windows too">
-      A mission&apos;s window comes back with its goal, its completed tasks, and its selected pane as they were left, an idea&apos;s window with its goal beside the sub tab it already keeps, and a finished mission&apos;s window is itself brought back after a restart or a window reload, through a serializer of its own as the other two have. Its content stays as now, the summary and the completed tasks shown at once, since it has none of the three parts to remember.
-      <advantage>All three kinds of window opened from the side bar&apos;s mission and idea rows survive a restart or a window reload, so no such tab silently vanishes from the layout you left.</advantage>
-      <drawback>It adds a capability rather than remembering a view: a saved path in the finished page&apos;s state, a serializer, and the handling of a restored window whose finished mission can no longer be read, for a read-only window that one click on its row reopens unchanged. It gains nothing for a window closed and opened again, so its worth depends on the lifetime the remembered view is given.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Discuss recipe fate">
     <question>The Discuss button on an idea&apos;s open question is dropped, and it is the one control that runs the shipped recipe discuss-mission-idea-open-question. Is that recipe removed from gurita-vscode/shipped_recipes.md, and so from Variants in the Settings window, together with the button, or kept there with no button running it?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>

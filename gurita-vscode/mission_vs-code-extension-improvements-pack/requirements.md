@@ -128,5 +128,9 @@ Every idea's row carries Open idea.md, Reveal in Explorer View, and Copy Idea Pa
 
 The goal's and the completed tasks' shown or hidden state and the selected pane are saved by the page itself with the webview's `setState`, beside the mission's path and the question view's positions it saves there already. They hold through hiding and showing the tab and through a restart or a window reload that brings the open window back. A window closed and opened again starts from the defaults: goal hidden, completed tasks hidden, default pane. No new store and no message between page and extension is added for it.
 
+### Windows remembering their view
+
+A mission's window comes back with its goal, its completed tasks, and its selected pane as they were left, and an idea's window with its goal shown or hidden, beside the sub tab and the places in its lists that it already keeps. A finished mission's window stays as it is: it draws its summary and its completed tasks at once, with no goal, no pane, and nothing to show or hide, and it is not reopened after a restart or a window reload.
+
 ## Out of Scope
 
