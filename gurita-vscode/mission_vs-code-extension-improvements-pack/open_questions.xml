@@ -37,43 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Existing custom variants">
-    <question>The present protection has left stored variants named custom N in users&apos; ~/.gurita/variants.json, each beside the shipped, project, or own variant a pick was made on. Once a pick changes a variant in place, what becomes of those stored custom N variants: do they stay listed as ordinary stored variants, or are they folded into the variant they were made from or removed?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Superseded form goes whole</applied-principle>
-    <applied-principle>A person&apos;s own work survives</applied-principle>
-    <recommendation option="Keep them as stored variants">Nothing is converted, marked, or removed, so every button in every project runs after the update what it ran before and no harness, model, or effort a person chose is lost; a custom N is recorded exactly as a duplicate is, the project ships no migration, and USAGE.md states that a pick makes none any more and that those standing are kept until deleted by hand.</recommendation>
-    <alternative id="Keep them as stored variants">
-      Every stored custom N stays in ~/.gurita/variants.json and in the lists exactly as any other stored variant: selectable, able to be the default, renamed or deleted by hand, and changed in place by a pick as it already is. Nothing is converted, marked, or removed; USAGE.md states that a pick no longer makes a custom N and that those standing are kept until deleted.
-      <advantage>Every button in every project runs after the update what it ran before, whether a custom N is a recipe&apos;s default in the store or a selection remembered in some project&apos;s workspaceState, and no code is written: a custom N&apos;s record is the same as a duplicate&apos;s, and USAGE.md already lets stored leftovers stand to be deleted by hand.</advantage>
-      <drawback>The clutter the old protection made stays until each person clears it: a custom N keeps standing beside its source under a name that says nothing about its lines, and someone who once picked a model there still has the change on the copy and not on the variant they meant to change.</drawback>
-    </alternative>
-    <alternative id="Keep them with a fold control">
-      Every stored custom N stays listed as an ordinary stored variant, and nothing happens to it by itself. One whose source is still listed carries a further control in the Settings window that folds it on request: its lines become the source&apos;s in-place change, the custom N leaves the store, and the recipe&apos;s picked default and the open project&apos;s selection, where they named it, move to the source.
-      <advantage>The person decides which of several custom N was the change they meant and which is a variant worth keeping, a thing the store cannot tell, and gets there in one click instead of redoing each line&apos;s harness, model, and effort on the source and deleting the copy.</advantage>
-      <drawback>It adds a lasting control, with its edit, tests, and USAGE.md text, for a leftover no pick on a variant changed in place makes any more, beside the reset and other controls each entry already holds. It also depends on which variants a pick changes in place, since a source that is not one of them has nothing to fold into, and a selection of the custom N in another project is dropped to the recipe&apos;s default.</drawback>
-    </alternative>
-    <alternative id="Fold only the picked defaults">
-      On the update the extension itself folds a custom N that is its recipe&apos;s picked default and whose source is still listed: its lines become the source&apos;s in-place change, the picked default moves to the source, and the custom N leaves the store. Every other custom N, one selected only in some project or one whose source is gone included, stays an ordinary stored variant.
-      <advantage>The copies a person plainly adopted as the recipe&apos;s setting turn into the in-place change they would be under the new rule, with a button standing on the default still running the same lines, while no other variant is touched.</advantage>
-      <drawback>It is an automatic rewrite of the person&apos;s store, against the project&apos;s rule that no migration is shipped, and leaves most of the clutter standing. The source&apos;s former lines are then reached only through its reset, so a project that has the source itself selected starts running the custom N&apos;s lines unasked. It also depends on which variants a pick changes in place.</drawback>
-    </alternative>
-    <alternative id="Fold every unambiguous one">
-      On the update the extension itself folds each custom N that is the only one made from its source, whose source is still listed and has no other change of its own, whether or not the custom N was selected or made the default: its lines become the source&apos;s in-place change and the custom N leaves the store, a picked default naming it moving to the source. Where several custom N share one source, or the source is no longer listed, they stay ordinary stored variants.
-      <advantage>It gives past picks the effect the new rule would have given them, so most recipes come out with one changed variant and no copy beside it, without the extension having to choose between rival copies.</advantage>
-      <drawback>It changes what buttons run without being asked: a custom N never selected replaces the lines of the variant its button runs. The store records a custom N just as it does a duplicate a person named so, so a variant kept on purpose as a second choice is merged away too, against the rule that no migration is shipped. Selections of it in projects are dropped to the default, and it depends on which variants a pick changes in place.</drawback>
-    </alternative>
-    <alternative id="Fold the defaults and remove the rest">
-      On the update the extension itself folds a custom N that is its recipe&apos;s picked default into its source, where that source is still listed, moving the picked default with it, and removes every other custom N from the store. A picked default whose source is gone stays as the one exception, an ordinary stored variant.
-      <advantage>The lists come out at once as if the protection had never been, with practically no custom N left beside the variant it came from, and each recipe&apos;s stored default keeps its lines.</advantage>
-      <drawback>It deletes variants a person may be using: a custom N selected in a project is kept in that project&apos;s workspaceState, which the extension cannot read from another project, so its button falls back to the default and the lines are lost with no reset to bring them back. It is also a shipped migration, against the project&apos;s rule, and depends on which variants a pick changes in place.</drawback>
-    </alternative>
-    <alternative id="Remove them all">
-      On the update the extension itself deletes every stored variant named custom N that was made from a shipped, project, or own variant, together with a picked default naming it. Nothing is carried into the source, so each recipe is left with the variants of its files and the stored variants under other names.
-      <advantage>It is the simplest way to a clean list: one rule with no case for a missing source, for several copies of one source, or for which variants a pick changes in place, and every recipe starts from its known variants, to be changed anew in place.</advantage>
-      <drawback>It throws away the harness, model, and effort choices people made, with no reset to return them, a stored variant&apos;s delete leaving no record. Buttons standing on a custom N silently go back to the recipe&apos;s first listed variant, perhaps on another harness or a costlier model, and a variant a person named custom N themselves goes with the rest.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Jump control placement">
     <question>An action&apos;s entry in the configuration is to be reached in one click from the action&apos;s button on a page, where a row under Actions now holds the button, an arrow-only variant dropdown beside it, and a description. Where does the control that jumps to the entry stand: as a control of its own in the row beside the button and its dropdown, or somewhere on the button itself?</question>
     <applied-principle>In sight, detail beside</applied-principle>

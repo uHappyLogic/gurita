@@ -100,5 +100,9 @@ A harness, model, or effort pick under Variants changes any variant in place, wh
 
 The reset button stands on each variant and returns that variant's lines alone, the variant keeping its name. The recipe's other variants and its picked default are untouched, a variant listed as Deleted keeps its own Reset that shows it again, and a recipe carries no reset.
 
+### Existing custom variants
+
+Every stored `custom N` stays in `~/.gurita/variants.json` and in the lists exactly as any other stored variant: selectable, able to be the default, renamed or deleted by hand, and changed in place by a pick as it already is. Nothing is converted, marked, or removed, and `USAGE.md` states that a pick no longer makes a `custom N` and that those standing are kept until deleted.
+
 ## Out of Scope
 
