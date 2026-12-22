@@ -56,5 +56,9 @@ No other live mission overlaps this scope. The mission was promoted from `ideas/
 
 ## Decisions
 
+### Journey length and size
+
+The GIF of the whole journey runs at most 45 seconds, and the 5 MB bound the capture script `gurita-vscode/scripts/capture_demo.js` refuses a larger file by stays as it is. The length is the working limit, which the stops shown and their pace have to fit, and the size bound is only a guard against an accident.
+
 ## Out of Scope
 
