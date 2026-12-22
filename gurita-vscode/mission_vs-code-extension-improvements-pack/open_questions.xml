@@ -25,6 +25,21 @@
   </open-question>
   <open-question id="Icon and colour">
     <question>Each live mission and each idea now carries one of the theme&apos;s six terminal ANSI colours, which tints its icon on its row, its tab, and its terminals and is handed out again once all six are carried. Once each also carries an icon of its own, does it keep a colour handed out as now, independently of the icon, is the colour tied to the icon, or is the colour dropped?</question>
+    <alternative id="Colour handed out independently">
+      Each live mission and each idea keeps a colour handed out by today&apos;s rule in src/colours.ts: the one of the six theme colours the fewest carry, kept in workspaceState by path and passed from an idea to its promoted mission. The icon is handed out beside it by a rule of its own, neither choosing the other, and the colour tints whatever icon stands on the row, the tab, and the terminals.
+      <advantage>The colour goes on identifying a mission or an idea exactly where its own icon is not drawn: on its row while loading~spin or bell-dot takes the icon&apos;s place, and on a thinking window&apos;s tab, which carries eye. Up to six of them never share a colour, the colours carried today stay as they are, and the hand-out rule and its tests need no change.</advantage>
+      <drawback>Each mission or idea has two unrelated marks to learn and the extension two hand-outs to keep. The same icon returns in another colour once it is freed and given again, and past six carriers a shared colour can suggest a link between two that have none.</drawback>
+    </alternative>
+    <alternative id="Colour tied to the icon">
+      Each icon of the set has one fixed colour of the six theme colours, so handing out an icon settles the colour too. The colour still tints the icon on the row, the tab, and the terminals, and the icons standing in for it there, loading~spin, bell-dot, and eye. The separate colour hand-out is removed, and a promoted mission has its idea&apos;s colour because it keeps its idea&apos;s icon.
+      <advantage>Icon and colour read as one mark that always looks the same, so it is learned once, and one assignment is kept in place of two, while a row that spins or waits and a thinking window&apos;s tab still show a colour that belongs to their mission or idea.</advantage>
+      <drawback>With more than six icons several share a colour, so two missions may carry the same colour while others are free, unless the order in which icons are handed out spreads the colours, and those two are then told apart by colour nowhere their own icon is replaced. The colours carried today change once on the update. How well it works depends on which icons the set holds and how many.</drawback>
+    </alternative>
+    <alternative id="Colour dropped">
+      No mission and no idea carries a colour any longer: the icon is drawn in the theme&apos;s plain icon colour on the row, the tab, and the terminals, as are loading~spin, bell-dot, and a thinking window&apos;s eye. The colour hand-out, its stored maps, and the tinting are removed, and the icon alone tells one mission or idea from another.
+      <advantage>One mark does the whole job, with the least to learn and to maintain: the side bar and the tabs look calmer, no two missions seem related through a repeated colour, and the tint is left free to carry another meaning.</advantage>
+      <drawback>Nothing but the title tells whose row is spinning or waiting, or whose thinking window a tab is, since the own icon is not drawn there, and small one-colour icons are harder to tell apart at a glance than coloured ones. On VS Code 1.107 a tab draws no codicon either way. It removes the colours the VS Code extension update pack delivered on 2026-12-20, and it leans wholly on how distinct the icon set is and on what happens once the icons run out.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Idea versus mission mark">
     <question>Today rocket marks a mission and lightbulb an idea on the side-bar row, the window&apos;s tab, and a run&apos;s terminal. Once each idea and each mission carries an icon of its own, kept when an idea becomes a mission, what tells an idea from a mission at those places?</question>
