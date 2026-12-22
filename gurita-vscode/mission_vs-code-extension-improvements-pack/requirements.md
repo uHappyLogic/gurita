@@ -108,5 +108,9 @@ Every stored `custom N` stays in `~/.gurita/variants.json` and in the lists exac
 
 The jump to an action's entry is a small icon-only control of its own, such as a gear, drawn at all times directly after the variant dropdown in the same group (the `recipe-entry` span), or directly after the button where the action has no dropdown. It is about as narrow as the 1.8em arrow, with a hover text and a screen-reader label naming the action's settings. It is no part of the button itself, so it cannot start a run by a slip and stays usable while a run has the button disabled.
 
+### Jump target
+
+The jump opens the Settings window on the action's recipe under Variants: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood, and no variant marked. A text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left.
+
 ## Out of Scope
 
