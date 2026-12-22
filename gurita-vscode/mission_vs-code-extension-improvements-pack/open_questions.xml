@@ -715,6 +715,36 @@
   </open-question>
   <open-question id="Palette commands on nothing">
     <question>The Command Palette is to offer New idea, Settings, and Open Idea… beside Refresh Missions and Open Mission…, the latter saying so in a notification when no mission is live. What does each added command do where it has nothing to act on: Open Idea… while the project holds no idea, and New idea and Open Idea… while no folder is open or the ideas cannot be read?</question>
+    <alternative id="Notices, New idea refused without a folder">
+      All commands are always listed in the Command Palette. Open Idea… waits for the live read to settle, as Open Mission… does, then shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. New idea shows an error notification, before it asks for anything, only when no folder is open; while the ideas cannot be read it runs as usual. The side bar&apos;s New idea row runs the same command, so it refuses the same way.
+      <advantage>Each command stops exactly where it cannot work and says why, in the form Open Mission… already uses, while New idea, which needs a folder but no list of ideas, stays usable when only the read fails.</advantage>
+      <drawback>Each notice is a dead end: it names the obstacle and leaves you to find New idea or Open Folder yourself. The side bar row&apos;s behaviour with no folder open changes too. When the no-idea notice shows, and its wording, depend on which ideas the pick list offers.</drawback>
+    </alternative>
+    <alternative id="Notices, New idea runs as its row does">
+      All commands are always listed. Open Idea… shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. New idea gets no check of its own: with no folder open or the ideas unreadable it asks for the idea in the input panel and starts the run, as the side bar&apos;s row does today.
+      <advantage>Least change: only Open Idea… gains handling, taken from Open Mission…, and New idea stays one behaviour wherever it is started, with nothing altered on the row.</advantage>
+      <drawback>With no folder open you type a whole idea and the run then starts in a terminal with no project root, in whatever directory VS Code defaults to, so the idea fails there or lands outside any project. When the no-idea notice shows depends on which ideas the pick list offers.</drawback>
+    </alternative>
+    <alternative id="Notices, New idea refused in both cases">
+      All commands are always listed. Open Idea… shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. New idea waits for the same read and shows the same error notification, before it asks for anything, both when no folder is open and when the ideas cannot be read. The side bar&apos;s row, running the same command, refuses the same way.
+      <advantage>One rule for both commands: a project the extension cannot read, such as a folder outside any git work tree, is reported before you type an idea whose run could not commit there or whose window would not open by itself.</advantage>
+      <drawback>It blocks a run that does not need the list: a read that fails for another reason, such as a failing python3 call, would stop New idea both in the palette and on its row, which today works in every state of the view.</drawback>
+    </alternative>
+    <alternative id="Notices with a next step">
+      All commands are always listed. When Open Idea… has no idea to list, its information notification carries a New idea button that starts that command. With no folder open, Open Idea… and New idea each show an error notification with an Open Folder button, New idea before it asks for anything. While the ideas cannot be read, Open Idea… shows an error notification with the cause and New idea runs as usual. The side bar&apos;s New idea row behaves as the command does.
+      <advantage>The two obstacles you can clear yourself are one click from being cleared, which helps most in a new project, where Open Idea… finds nothing.</advantage>
+      <drawback>More to build, test, and document, and the notices differ from Open Mission…&apos;s plain one unless that is changed too. Opening a folder reloads the window, so the command has to be run again afterwards. When the no-idea notice shows depends on which ideas the pick list offers.</drawback>
+    </alternative>
+    <alternative id="Hidden without a folder, notices otherwise">
+      With no folder open, the Command Palette lists neither New idea nor Open Idea…, through a manifest condition on VS Code&apos;s own count of workspace folders. With a folder open both are listed: Open Idea… shows an information notification when there is no idea to list and an error notification with the cause when the ideas cannot be read, and New idea runs as usual even then. The side bar&apos;s New idea row is left as it is.
+      <advantage>The no-folder case is settled for the palette by the manifest alone, with no code and no message, and the palette never offers a command that cannot work there.</advantage>
+      <drawback>Someone searching for New idea in an empty window finds nothing and no reason why, while Open Mission… is still listed there. The side bar&apos;s row still starts a run with no project root. When the no-idea notice shows depends on which ideas the pick list offers.</drawback>
+    </alternative>
+    <alternative id="Hidden whenever there is nothing to act on">
+      The Command Palette lists Open Idea… only while the live read holds at least one idea to list, through a context key the extension sets on every re-read, so it is absent with no idea, with no folder open, and while the ideas cannot be read. New idea is listed whenever a folder is open, whether or not the ideas can be read. Neither command shows a notice of its own, and the side bar&apos;s New idea row is left as it is.
+      <advantage>Every command the palette lists can be carried out, so no one picks one only to be told that it has nothing to do.</advantage>
+      <drawback>A missing command explains nothing: no idea, a failed read, and a read not yet settled after startup all look alike, and it breaks with Open Mission…, which stays listed and says so. It also adds a context key to keep in step with the read, and when the command is listed depends on which ideas the pick list offers.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Open Idea pick list">
     <question>Open Idea… in the Command Palette picks among the project&apos;s ideas, as Open Mission… picks among the live missions. Which ideas does its list offer: every idea under ideas, those handed over included, or only the ideas the side bar&apos;s Ideas group shows a row for, which leaves out an idea handed over as a live mission?</question>
