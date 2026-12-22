@@ -65,4 +65,10 @@
       <drawback>It carries both costs at once: a signed-in claude, paid model runs, and unpredictable output to drive, and a staged continuity in which a later seed cannot follow from what an earlier stretch really produced unless it is rebuilt from it, with the workspaceState colour and icon starting fresh in each session.</drawback>
     </alternative>
   </open-question>
+  <open-question id="Sample button controls">
+    <question>A sample on an idea&apos;s open-question card is to carry a button that opens the input panel with that sample as the starting text, the run it then starts being Give input&apos;s. Does each sample&apos;s button carry the variant dropdown and the jump to the entry in the configuration that Give input carries on the same card, or is it a bare control that runs the variant selected on the card&apos;s Give input, with neither?</question>
+  </open-question>
+  <open-question id="Changed variant after update">
+    <question>A harness, model, or effort pick under Variants is to change a shipped, project, or own variant in place, the change kept in ~/.gurita/variants.json and laid over the variant while its recipe file&apos;s lines stay beneath. When those lines later change in the file, as when an extension update ships a changed chain or the project&apos;s gurita_recipes.md is edited, does the changed variant go on running the lines it held when the pick was made, until it is reset, or take up the file&apos;s new lines with only the picked values laid over them?</question>
+  </open-question>
 </open-questions>
