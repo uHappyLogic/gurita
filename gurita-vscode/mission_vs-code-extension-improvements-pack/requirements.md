@@ -80,5 +80,9 @@ The icons handed out are a fixed, ordered list of some 30 to 50 built-in codicon
 
 The icon tells which piece of work it is, and the kind is written in text at the one place where nothing else says it: an idea's window is titled with the word in front, such as `Idea: <title>`, while a mission's tab keeps its bare title as the unmarked case. Rows stay told apart by the Ideas group and terminals by the path in their name, both unchanged, so the kept icon is identical through the promotion.
 
+### Icon uniqueness scope
+
+An icon is unique among every live mission and every idea standing under `ideas/` in the project, whether or not its window is open: the set the colours are kept for. An icon is handed out when the extension first reads the mission or idea and is freed once that one no longer stands. An idea handed over as a live mission counts with that mission as one carrier of one icon.
+
 ## Out of Scope
 
