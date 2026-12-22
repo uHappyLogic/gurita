@@ -37,52 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Jump control placement">
-    <question>An action&apos;s entry in the configuration is to be reached in one click from the action&apos;s button on a page, where a row under Actions now holds the button, an arrow-only variant dropdown beside it, and a description. Where does the control that jumps to the entry stand: as a control of its own in the row beside the button and its dropdown, or somewhere on the button itself?</question>
-    <applied-principle>In sight, detail beside</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Beside the dropdown, always shown">A control drawn at all times says that the jump exists and cannot start a run by a slip, and it joins the group of button and small control that every action button on both pages already uses, so it stands the same way in a list&apos;s row and on a card and stays usable while a run has the button disabled.</recommendation>
-    <alternative id="Beside the dropdown, always shown">
-      A small icon-only control of its own, such as a gear, drawn at all times directly after the variant dropdown in the same group (the `recipe-entry` span), or directly after the button where it has no dropdown. It is about as narrow as the 1.8em arrow, with a hover text and a screen-reader label naming the action&apos;s settings.
-      <advantage>It is visible without being looked for and hard to press by mistake, and it joins the existing &quot;button, then small control&quot; group, which every action button on both pages already uses. It stays usable while a run has the button disabled, as the dropdown does.</advantage>
-      <drawback>Every row permanently gains a third control, so a list of actions shows a column of repeated icons, and each description loses that much width in a narrow window. The icon sits right against the dropdown arrow, two small targets with different effects.</drawback>
-    </alternative>
-    <alternative id="Beside the dropdown, shown on hover">
-      The same icon-only control directly after the variant dropdown, its space always reserved, but drawn only while the pointer is over the row or keyboard focus is within it.
-      <advantage>The pages look as calm at rest as they do now, while the control appears next to the button the moment a person reaches for it, and nothing shifts when it does.</advantage>
-      <drawback>Nothing on the page at rest says the jump exists, and the reserved space reads as an unexplained gap between the dropdown and the description. No control on these pages is revealed on hover today, so it introduces a second way of showing controls.</drawback>
-    </alternative>
-    <alternative id="At the row&apos;s end, always shown">
-      An icon-only control of its own drawn at all times at the right edge of the row, after the description, away from the button and its dropdown.
-      <advantage>The controls line up in one column at the right edge whatever the buttons&apos; widths and whether or not a row has a dropdown, and configuring is kept clearly apart from running and from choosing a variant.</advantage>
-      <drawback>In a wide window the control stands far from the button it belongs to, so the tie between the two is carried by the row alone. A button that stands outside a described row, as on a question&apos;s card, has no such row end, so this depends on which buttons carry the jump.</drawback>
-    </alternative>
-    <alternative id="At the row&apos;s end, shown on hover">
-      An icon-only control at the right edge of the row, after the description, its space reserved, drawn only while the pointer is over the row or keyboard focus is within it.
-      <advantage>It follows the pattern VS Code users know from the side bar&apos;s trees, where a row&apos;s inline actions appear at its right edge on hover, as the extension&apos;s own Choose Variant and Promote to Mission do, and it leaves the page at rest unchanged.</advantage>
-      <drawback>It is the easiest visible control to miss: hidden at rest, and appearing far from the button being pointed at. A button outside a described row has no row end to carry it, so this too depends on which buttons carry the jump.</drawback>
-    </alternative>
-    <alternative id="Icon on the button, always shown">
-      A small icon drawn at all times inside the button&apos;s outline, in its top right corner. Clicking the icon jumps, and clicking anywhere else on the button runs the action. In the markup it is a separate control laid over the button, since one button cannot hold another.
-      <advantage>It ties the jump to the action most directly and adds no further control to the row, so the row keeps its present parts and the description its width.</advantage>
-      <drawback>A slightly missed click starts a run instead of opening the settings, as a recipe button starts its run at once. The icon also takes room from the action&apos;s and variant&apos;s names, so it depends on how wide the buttons are made, and it must stay visibly usable on a button dimmed because a run is going.</drawback>
-    </alternative>
-    <alternative id="Icon on the button, shown on hover">
-      The same icon laid over the button&apos;s top right corner, drawn only while the pointer is over the button or keyboard focus is on it, the rest of the button running the action as now.
-      <advantage>Neither the row nor the button looks any different at rest, and the control appears exactly where the pointer already is.</advantage>
-      <drawback>A target that starts no run appears under a pointer that was about to start one, so a click meant for either can land on the other. It is undiscoverable at rest, and it either covers the end of a long name or needs room kept for it, which depends on how wide the buttons are made.</drawback>
-    </alternative>
-    <alternative id="Modifier-click on the button">
-      No control is drawn. Clicking the button with Cmd held on macOS, or Ctrl elsewhere, jumps to the action&apos;s entry, and a plain click runs the action. The button&apos;s hover text gains a line saying so.
-      <advantage>It costs no space and no visual weight anywhere, so rows, buttons, and cards all keep their present look, and it resembles the editor&apos;s own Cmd/Ctrl-click to go to a definition.</advantage>
-      <drawback>Only the hover text reveals it, beneath variant lines that can be long, and a modifier released too early starts a run. The buttons are disabled while a run goes and a disabled button takes no click, so the jump is lost then unless disabling is reworked.</drawback>
-    </alternative>
-    <alternative id="Right-click on the button">
-      No control is drawn. A right-click on the button jumps straight to the action&apos;s entry, with no menu in between, and a left click runs the action. The button&apos;s hover text gains a line saying so.
-      <advantage>It takes one click with no key held and changes nothing in the layout, and a slip does not start a run, since the two effects sit on different mouse buttons.</advantage>
-      <drawback>A right-click is expected to open a menu, as it does on the extension&apos;s side-bar rows, so jumping away surprises. Only the hover text reveals it, a keyboard has no dependable equivalent, and it needs handling of its own to work on a button disabled during a run.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Jump target">
     <question>The jump from an action&apos;s button opens the Settings window, whose recipes under Variants are collapsed by default and narrowed by a filter box. On what does the jump open the window: the action&apos;s recipe alone expanded and scrolled into view, or the variant selected on the button marked within it as well, and is a text standing in the filter box that would hide the recipe cleared?</question>
     <applied-principle>Build on what stands</applied-principle>
@@ -496,7 +450,6 @@
     <question>Which actions carry the one-click jump to their entry in the configuration: the buttons of the Actions list on a mission&apos;s and an idea&apos;s page alone, or also the buttons on a question&apos;s card and on an idea&apos;s decision card and the side bar&apos;s New idea row, and what does a button that runs no recipe, Pause execution or Auto-assign, carry?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
     <applied-principle>One rule for every member</applied-principle>
-    <depends-on question="Jump control placement" option="Beside the dropdown, always shown"/>
     <recommendation option="All page buttons with Auto-assign">The goal reaches an action&apos;s entry from the action&apos;s button on a page, so every page button with an entry carries the jump, the cards&apos; included, by one rule that asks nobody to know which actions are recipes: Auto-assign opens the Settings window at its values as the window already opens at the Discord section, Pause execution has no entry to open, and the side bar&apos;s rows, which stand on no page, carry none.</recommendation>
     <alternative id="All page buttons with Auto-assign">
       Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission&apos;s question card, and Give input on an idea&apos;s question card and decision card. The side bar&apos;s rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.

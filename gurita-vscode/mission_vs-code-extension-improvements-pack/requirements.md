@@ -104,5 +104,9 @@ The reset button stands on each variant and returns that variant's lines alone, 
 
 Every stored `custom N` stays in `~/.gurita/variants.json` and in the lists exactly as any other stored variant: selectable, able to be the default, renamed or deleted by hand, and changed in place by a pick as it already is. Nothing is converted, marked, or removed, and `USAGE.md` states that a pick no longer makes a `custom N` and that those standing are kept until deleted.
 
+### Jump control placement
+
+The jump to an action's entry is a small icon-only control of its own, such as a gear, drawn at all times directly after the variant dropdown in the same group (the `recipe-entry` span), or directly after the button where the action has no dropdown. It is about as narrow as the 1.8em arrow, with a hover text and a screen-reader label naming the action's settings. It is no part of the button itself, so it cannot start a run by a slip and stays usable while a run has the button disabled.
+
 ## Out of Scope
 
