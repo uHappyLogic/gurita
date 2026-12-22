@@ -204,6 +204,31 @@
   </open-question>
   <open-question id="Icon set">
     <question>Every mission now carries the built-in codicon rocket and every idea lightbulb, tinted through a theme colour, the extension holding no icon image. Which icons are handed out so that each idea and each mission has one of its own: a chosen list of built-in codicons, and which and how many, or icon images the extension ships?</question>
+    <alternative id="Curated picture codicons">
+      A fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first. Left out are the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, and logos, and every codicon the 1.107.0 engine floor lacks. The extension ships no icon file.
+      <advantage>Every icon on the list can be told from the others at a glance and named in words, and it is drawn through the same `ThemeIcon` as now on the row, the tab, and the terminals, so it takes the theme&apos;s colours at no further cost: the change is a list and a handing-out beside the one `src/colours.ts` holds.</advantage>
+      <drawback>The list ends at a few dozen, and the pictures say nothing about the idea or mission carrying them. A tab still draws no icon below VS Code 1.108.0. How often the end of the list matters turns on what counts as currently open and on what happens once the set is spent, both the subject of sibling questions.</drawback>
+    </alternative>
+    <alternative id="Wide codicon list">
+      A fixed list of some 150 to 200 built-in codicons, taking in beside the picture icons the tool, file, chart, and `symbol-` glyphs, with only the icons the extension draws elsewhere, near-duplicates such as the filled and compact forms, and codicons the 1.107.0 engine floor lacks left out. The extension ships no icon file.
+      <advantage>No project is likely ever to spend the set, so uniqueness holds in practice whatever is counted as open, while the icons are still drawn and tinted through `ThemeIcon` as now.</advantage>
+      <drawback>Many of these glyphs look alike at 16 px or already mean something in VS Code, such as a file, a gear, or a search, so two icons unique by id may not be told apart by eye, and a row may read as a control or a state instead of as one idea or mission.</drawback>
+    </alternative>
+    <alternative id="Own icon font">
+      A set of glyphs drawn for Gurita, a few dozen or as many as are drawn, shipped as one WOFF font in the VSIX and declared under `contributes.icons` in `package.json`, each glyph then used by its id through a `ThemeIcon` as a codicon is.
+      <advantage>The icons can be designed as one family that is distinct at 16 px and Gurita&apos;s own, clashing with no icon VS Code uses, and unlike image files they are still tinted through a `ThemeColor` and follow the theme.</advantage>
+      <drawback>Every glyph must be drawn or taken under a fitting licence, and the font built by a tool the repository does not have, its render scripts being stdlib-only and making SVG and PNG alone. That is a new asset pipeline for what built-in codicons give already, and a tab still draws no icon below VS Code 1.108.0.</drawback>
+    </alternative>
+    <alternative id="Shipped icon images">
+      A fixed set of a few dozen icon images the extension ships as SVG files under `gurita-vscode/media/`, each in a light and a dark form, handed to the row, the tab, and the terminals by file path in place of a `ThemeIcon`.
+      <advantage>The pictures are free in form and may hold several colours, so they can be the most recognisable of all, and a tab draws an image on the 1.107.0 engine floor too, where it draws no codicon.</advantage>
+      <drawback>VS Code does not tint an image through a `ThemeColor`, so the icon no longer takes the theme&apos;s terminal colour. It is viable only if the sibling question of icon and colour does not need the icon itself tinted. The images must also be drawn or licensed and kept legible on every theme, while the row&apos;s running and waiting icons stay codicons in another style.</drawback>
+    </alternative>
+    <alternative id="Generated icon per item">
+      No set to hand out from: the extension draws an SVG image for each idea and mission when it is first seen, such as a badge with one or two letters or digits taken from its title and altered until no other open one has the same, in a light and a dark form, and keeps it for that idea and the mission it becomes.
+      <advantage>The supply does not run out in practice, so uniqueness needs no reuse, and letters from the title tie the icon to its idea or mission where a handed-out picture is arbitrary. As an image it is drawn on a tab at the 1.107.0 engine floor too.</advantage>
+      <drawback>At 16 px letter badges are close to one another and tell items apart less quickly than pictures do, and similar titles need an arbitrary letter or digit. As an image it is not tinted through a `ThemeColor`, so any colour has to be written into it apart from the theme, which makes it depend on the sibling question of icon and colour, and the generator is new code to write and test.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Icon exhaustion">
     <question>Each idea and each mission is to carry an icon unique among those currently open. What happens once more ideas and missions are open than the icon set holds icons: is an icon then handed out a second time, as a colour is once all six are carried, or does something else tell the late ones apart?</question>
