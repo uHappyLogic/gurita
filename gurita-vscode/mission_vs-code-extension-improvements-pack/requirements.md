@@ -84,5 +84,9 @@ The icon tells which piece of work it is, and the kind is written in text at the
 
 An icon is unique among every live mission and every idea standing under `ideas/` in the project, whether or not its window is open: the set the colours are kept for. An icon is handed out when the extension first reads the mission or idea and is freed once that one no longer stands. An idea handed over as a live mission counts with that mission as one carrier of one icon.
 
+### Shared button width
+
+The buttons under Actions share one constant width set in the stylesheet, in em, large enough for the longest line the shipped recipes draw: the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, wider than the longest action name, so roughly 20em with the padding. Nothing is measured, and no variant pick, filled step, edit, or added recipe changes the width.
+
 ## Out of Scope
 
