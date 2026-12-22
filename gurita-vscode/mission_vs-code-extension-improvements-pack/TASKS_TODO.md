@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Give Every Idea Row A Context Menu
-
-Give every idea's row in the side-bar view a context menu of **Open idea.md**, **Reveal in Explorer View**, and **Copy Idea Path**, as a mission's row carries its own, a handed-over idea's row included, whose menu is these three alone since the two promotion entries and their inline icons stay off it. The three commands stay out of the Command Palette, as the mission row's four are. It is verified by the manifest's and the tree's tests of the three entries on an idea's row and on a handed-over idea's row, the promotion entries on the first alone, and what each command does, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Put The Settings Gear On Idea Windows
 
 Show the Settings gear on the title bar of an idea's window, as a mission's window does, by having the `editor/title` entry of `gurita.openSettings` in `gurita-vscode/package.json` stand on `activeWebviewPanelId == gurita.idea` as well as on `gurita.mission`. It is verified by the manifest test of the gear standing on both windows and by `gurita-vscode/USAGE.md` stating it.

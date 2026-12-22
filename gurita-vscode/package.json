@@ -137,6 +137,21 @@
         "command": "gurita.copyMissionPath",
         "title": "Copy Mission Path",
         "category": "Gurita"
+      },
+      {
+        "command": "gurita.openIdeaDocument",
+        "title": "Open idea.md",
+        "category": "Gurita"
+      },
+      {
+        "command": "gurita.revealIdea",
+        "title": "Reveal in Explorer View",
+        "category": "Gurita"
+      },
+      {
+        "command": "gurita.copyIdeaPath",
+        "title": "Copy Idea Path",
+        "category": "Gurita"
       }
     ],
     "menus": {
@@ -209,6 +224,21 @@
           "command": "gurita.pickPromotionVariant",
           "when": "view == gurita.missions && viewItem == gurita.ideaRow",
           "group": "1_promote@2"
+        },
+        {
+          "command": "gurita.openIdeaDocument",
+          "when": "view == gurita.missions && viewItem =~ /^gurita\\.(ideaRow|handedOverIdeaRow)$/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "gurita.revealIdea",
+          "when": "view == gurita.missions && viewItem =~ /^gurita\\.(ideaRow|handedOverIdeaRow)$/",
+          "group": "3_reveal@1"
+        },
+        {
+          "command": "gurita.copyIdeaPath",
+          "when": "view == gurita.missions && viewItem =~ /^gurita\\.(ideaRow|handedOverIdeaRow)$/",
+          "group": "4_copy@1"
         }
       ],
       "commandPalette": [
@@ -246,6 +276,18 @@
         },
         {
           "command": "gurita.copyMissionPath",
+          "when": "false"
+        },
+        {
+          "command": "gurita.openIdeaDocument",
+          "when": "false"
+        },
+        {
+          "command": "gurita.revealIdea",
+          "when": "false"
+        },
+        {
+          "command": "gurita.copyIdeaPath",
           "when": "false"
         }
       ]

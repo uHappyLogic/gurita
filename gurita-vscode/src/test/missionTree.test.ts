@@ -1718,7 +1718,7 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
 
   fs.writeFileSync(file, before.replace('Handed over as `lib/mission_gone/`.', 'Handed over as a mission.'));
   await refreshUntil(() => missionTree.ideaRows().length === 5, 'the pathless mark is read');
-  assert.deepStrictEqual([ideaItem('Handed idea').description, ideaItem('Handed idea').contextValue], ['Handed over', undefined], 'a mark naming no path hides nothing');
+  assert.deepStrictEqual([ideaItem('Handed idea').description, ideaItem('Handed idea').contextValue], ['Handed over', missionTree.HANDED_OVER_ROW_CONTEXT], 'a mark naming no path hides nothing');
 
   // The promotion marks its idea while its run goes.
   runs.startChain(context, root, { idea: HANDED }, 'promote-mission-idea-to-delivery', ['echo promote'], {});
@@ -1826,6 +1826,25 @@ test('the ideas are listed in the one side-bar view, no second view being contri
   assert.strictEqual(treeViews.length, 1);
 });
 
+/**
+ * The commands the manifest offers on a side-bar row whose `contextValue` is `context`, inline and in its
+ * context menu, each in the order drawn, an entry's `when` naming the view and then the row's context
+ * by `==` or by a regular expression.
+ */
+function rowMenu(context: string | undefined): { inline: string[]; menu: string[] } {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const entries: { command: string; when: string; group: string }[] = manifest.contributes.menus['view/item/context'];
+  const offered = entries
+    .filter(({ command, when }) => {
+      const clause = /^view == (\S+) && viewItem (?:== (\S+)|=~ \/(.+)\/)$/.exec(when);
+      assert.ok(clause !== null && clause[1] === missionTree.MISSIONS_VIEW, `${command} stands on a row of the view: ${when}`);
+      return clause[2] !== undefined ? clause[2] === context : new RegExp(clause[3]).test(context ?? '');
+    })
+    .sort((one, other) => (one.group < other.group ? -1 : one.group > other.group ? 1 : 0));
+  const inline = (entry: { group: string }): boolean => entry.group.startsWith('inline');
+  return { inline: offered.filter(inline).map((each) => each.command), menu: offered.filter((each) => !inline(each)).map((each) => each.command) };
+}
+
 /** The row element of the idea labelled `label`, as the editor hands it to a row's action. */
 function ideaElement(label: string): unknown {
   const group = provider.getChildren().find((each) => provider.getTreeItem(each).label === IDEAS_LABEL);
@@ -1868,7 +1887,7 @@ test("a handed-over idea's row holds no control that starts a run, every other i
       ['Fresh idea', missionTree.IDEA_ROW_CONTEXT],
       ['Open idea', missionTree.IDEA_ROW_CONTEXT],
       ['Reviewed idea', missionTree.IDEA_ROW_CONTEXT],
-      ['Handed idea', undefined],
+      ['Handed idea', missionTree.HANDED_OVER_ROW_CONTEXT],
       ['Broken idea', missionTree.IDEA_ROW_CONTEXT],
     ],
   );
@@ -1878,15 +1897,72 @@ test("a handed-over idea's row holds no control that starts a run, every other i
   assert.strictEqual(terminals.length, before);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
-  const when = `view == ${missionTree.MISSIONS_VIEW} && viewItem == ${missionTree.IDEA_ROW_CONTEXT}`;
-  const entries: { command: string; group: string }[] = manifest.contributes.menus['view/item/context'].filter((entry: { when: string }) => entry.when === when);
   const both = [missionTree.PROMOTE_IDEA_COMMAND, missionTree.PICK_PROMOTION_COMMAND];
-  assert.deepStrictEqual(entries.filter((each) => each.group.startsWith('inline')).map((each) => each.command), both);
-  assert.deepStrictEqual(entries.filter((each) => !each.group.startsWith('inline')).map((each) => each.command), both);
+  assert.deepStrictEqual(rowMenu(missionTree.IDEA_ROW_CONTEXT).inline, both);
+  assert.deepStrictEqual(rowMenu(missionTree.IDEA_ROW_CONTEXT).menu.slice(0, 2), both);
   for (const command of both) {
     const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === command);
     assert.match(contributed.icon, /^\$\([a-z-]+\)$/);
   }
+});
+
+test("the manifest offers the three entries in every idea row's context menu, a handed-over one's holding them alone, and hides their commands from the Command Palette", () => {
+  const ordered = [
+    [missionTree.OPEN_IDEA_DOCUMENT_COMMAND, 'Open idea.md'],
+    [missionTree.REVEAL_IDEA_COMMAND, 'Reveal in Explorer View'],
+    [missionTree.COPY_IDEA_PATH_COMMAND, 'Copy Idea Path'],
+  ];
+  const three = ordered.map(([command]) => command);
+  const both = [missionTree.PROMOTE_IDEA_COMMAND, missionTree.PICK_PROMOTION_COMMAND];
+  assert.deepStrictEqual(rowMenu(ideaItem('Fresh idea').contextValue), { inline: both, menu: [...both, ...three] });
+  assert.deepStrictEqual(rowMenu(ideaItem('Handed idea').contextValue), { inline: [], menu: three });
+  for (const context of [missionTree.MISSION_ROW_CONTEXT, missionTree.STARTING_ROW_CONTEXT, undefined]) {
+    assert.ok(!rowMenu(context).menu.some((command) => three.includes(command)), `no row of the context ${context} offers one`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  for (const [command, title] of ordered) {
+    assert.strictEqual(manifest.contributes.commands.find((each: { command: string }) => each.command === command)?.title, title);
+    assert.ok(
+      manifest.contributes.menus.commandPalette.some((entry: { command: string; when: string }) => entry.command === command && entry.when === 'false'),
+      `${command} is hidden from the Command Palette`,
+    );
+  }
+});
+
+test("an idea row's context menu opens its idea.md, selects its directory in the Explorer, and copies its path, a handed-over idea's row alike", async () => {
+  shownDocuments.length = 0;
+  executed.length = 0;
+  const ideas = [
+    ['Fresh idea', 'ideas/a-fresh/'],
+    ['Handed idea', 'ideas/d-handed/'],
+  ];
+  for (const [label, idea] of ideas) {
+    await commands.get(missionTree.OPEN_IDEA_DOCUMENT_COMMAND)?.(ideaElement(label));
+    assert.deepStrictEqual(shownDocuments.splice(0), [path.join(root, idea, 'idea.md')]);
+    await commands.get(missionTree.REVEAL_IDEA_COMMAND)?.(ideaElement(label));
+    assert.deepStrictEqual(executed.splice(0), [{ id: missionTree.REVEAL_IN_EXPLORER, args: [{ fsPath: path.resolve(root, idea) }] }]);
+    clipboardText = undefined;
+    await commands.get(missionTree.COPY_IDEA_PATH_COMMAND)?.(ideaElement(label));
+    assert.strictEqual(clipboardText, idea, 'the path stands as --idea takes it, trailing slash included');
+  }
+
+  const [element, file] = [ideaElement('Fresh idea'), path.join(root, 'ideas/a-fresh/idea.md')];
+  const before = errors.length;
+  fs.renameSync(file, `${file}.moved`);
+  try {
+    await commands.get(missionTree.OPEN_IDEA_DOCUMENT_COMMAND)?.(element);
+  } finally {
+    fs.renameSync(`${file}.moved`, file);
+  }
+  assert.deepStrictEqual(errors.slice(before), [missionTree.openFailure('ideas/a-fresh/idea.md', `cannot open ${file}`)]);
+
+  clipboardText = undefined;
+  for (const command of [missionTree.OPEN_IDEA_DOCUMENT_COMMAND, missionTree.REVEAL_IDEA_COMMAND, missionTree.COPY_IDEA_PATH_COMMAND]) {
+    await commands.get(command)?.(missionElement('Alpha mission'));
+    await commands.get(command)?.();
+  }
+  await commands.get(missionTree.COPY_MISSION_PATH_COMMAND)?.(ideaElement('Fresh idea'));
+  assert.deepStrictEqual([shownDocuments, executed, clipboardText], [[], [], undefined], 'run with no row of its kind, a command does nothing');
 });
 
 test('New idea with no folder open shows an error notification and asks for nothing, from its row and from the Command Palette alike', async () => {

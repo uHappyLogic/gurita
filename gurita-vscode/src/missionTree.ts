@@ -79,13 +79,17 @@
 // lists in a QuickPick the ideas that have a row at that moment, in the rows' order, each labelled with
 // its title and described by its path, and opens or reveals the picked one's window; with no idea to
 // list it says so in a notification instead, and in an error notification with the cause while the
-// ideas, or the live missions read before them, cannot be read. While the idea is not
+// ideas, or the live missions read before them, cannot be read. Every idea's row, a handed-over one's
+// included, has a context menu of three entries, each a hidden command run with the row: Open idea.md
+// opens the idea's document in an editor, a failure told in an error notification; Reveal in Explorer
+// View selects the idea's directory in the Explorer; and Copy Idea Path puts the idea's path on the
+// clipboard, trailing slash included, the form `--idea` takes. While the idea is not
 // handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
 // a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
 // nothing, on the variant the row was drawn with, held under the idea's path, and Choose Promotion
 // Variant offers that recipe's variants in a QuickPick as the starting row's action does. A promotion is
 // started from an idea's row or window alone. A
-// handed-over idea's row carries no control that starts a run.
+// handed-over idea's row, told apart by a `contextValue` of its own, carries no control that starts a run.
 //
 // While the session's live read has read the project root, the tree holds the Finished missions row
 // at its bottom, beneath the Ideas row, a row with no mission live included: collapsed by
@@ -107,6 +111,7 @@ import * as vscode from 'vscode';
 import { Colour, Colours, ideaColour, missionColour, storedColours } from './colours';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
+import { IDEA_NAME } from './ideaDocument';
 import { IdeaRow, ideaHidden, ideaRow } from './ideaRows';
 import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow, promoteIdea } from './ideaWindow';
 import { MissionRow, RowState, missionRow } from './missionRows';
@@ -225,8 +230,20 @@ export const REVEAL_MISSION_COMMAND = 'gurita.revealMission';
 /** The hidden command of a mission row's context-menu entry copying the mission's path. */
 export const COPY_MISSION_PATH_COMMAND = 'gurita.copyMissionPath';
 
-/** The `contextValue` of the row of an idea not yet handed over, which the manifest's `view/item/context` entries of the promotion match; a handed-over idea's row has none. */
+/** The `contextValue` of the row of an idea not yet handed over, which the manifest's `view/item/context` entries of the promotion match, and those of every idea's row too. */
 export const IDEA_ROW_CONTEXT = 'gurita.ideaRow';
+
+/** The `contextValue` of a handed-over idea's row, which the manifest's `view/item/context` entries of every idea's row match and those of the promotion do not. */
+export const HANDED_OVER_ROW_CONTEXT = 'gurita.handedOverIdeaRow';
+
+/** The hidden command of an idea row's context-menu entry opening the idea's `idea.md`. */
+export const OPEN_IDEA_DOCUMENT_COMMAND = 'gurita.openIdeaDocument';
+
+/** The hidden command of an idea row's context-menu entry revealing the idea's directory in the Explorer. */
+export const REVEAL_IDEA_COMMAND = 'gurita.revealIdea';
+
+/** The hidden command of an idea row's context-menu entry copying the idea's path. */
+export const COPY_IDEA_PATH_COMMAND = 'gurita.copyIdeaPath';
 
 /** The hidden command of an idea row's action promoting the idea to a mission. */
 export const PROMOTE_IDEA_COMMAND = 'gurita.promoteIdea';
@@ -237,7 +254,7 @@ export const PICK_PROMOTION_COMMAND = 'gurita.pickPromotionVariant';
 /** VS Code's own command selecting a resource in the Explorer, which Reveal in Explorer View runs. */
 export const REVEAL_IN_EXPLORER = 'revealInExplorer';
 
-/** The error notification telling that the mission file `file` could not be opened, its cause following. */
+/** The error notification telling that the mission's or the idea's file `file` could not be opened, its cause following. */
 export function openFailure(file: string, cause: string): string {
   return `${file} could not be opened: ${cause}`;
 }
@@ -559,45 +576,42 @@ export function rowItem(row: MissionRow, colour?: Colour): vscode.TreeItem {
 }
 
 /**
- * The mission path of `element` when it is a live mission's row and the session's live read has
- * read the project root, with that root; undefined otherwise, the context-menu commands then doing
- * nothing.
+ * The path of the mission or the idea whose row is `element`, when it is a row of the kind `kind`;
+ * undefined otherwise, the context-menu commands then doing nothing.
  */
-function rowMission(element: unknown): { root: string; mission: string } | undefined {
-  const root = sessionRoot();
+function rowPath(element: unknown, kind: 'mission' | 'idea'): string | undefined {
   const row = element as TreeRow | undefined;
-  return root === undefined || row?.kind !== 'mission' ? undefined : { root, mission: row.row.path };
+  return (row?.kind === 'mission' || row?.kind === 'idea') && row.kind === kind ? row.row.path : undefined;
 }
 
 /**
- * Opens the file `file` of the mission whose row is `element` in an editor, telling in an error
- * notification when it cannot be opened, such as when it is missing.
+ * Opens the file `file` in the directory `directory`, the path of a mission or an idea its row gave,
+ * in an editor, telling in an error notification when it cannot be opened, such as when it is missing.
  */
-export async function openMissionFile(element: unknown, file: string): Promise<void> {
-  const found = rowMission(element);
-  if (found === undefined) {
+async function openRowFile(directory: string | undefined, file: string): Promise<void> {
+  const root = sessionRoot();
+  if (root === undefined || directory === undefined) {
     return;
   }
   try {
-    await vscode.window.showTextDocument(vscode.Uri.file(path.join(found.root, found.mission, file)));
+    await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, directory, file)));
   } catch (error) {
-    void vscode.window.showErrorMessage(openFailure(`${found.mission}${file}`, error instanceof Error ? error.message : String(error)));
+    void vscode.window.showErrorMessage(openFailure(`${directory}${file}`, error instanceof Error ? error.message : String(error)));
   }
 }
 
-/** Selects the directory of the mission whose row is `element` in the Explorer. */
-export async function revealMission(element: unknown): Promise<void> {
-  const found = rowMission(element);
-  if (found !== undefined) {
-    await vscode.commands.executeCommand(REVEAL_IN_EXPLORER, vscode.Uri.file(path.resolve(found.root, found.mission)));
+/** Selects the directory `directory`, the path of a mission or an idea its row gave, in the Explorer. */
+async function revealRow(directory: string | undefined): Promise<void> {
+  const root = sessionRoot();
+  if (root !== undefined && directory !== undefined) {
+    await vscode.commands.executeCommand(REVEAL_IN_EXPLORER, vscode.Uri.file(path.resolve(root, directory)));
   }
 }
 
-/** Puts the path of the mission whose row is `element` on the clipboard as `missions.py live` prints it, trailing slash included. */
-export async function copyMissionPath(element: unknown): Promise<void> {
-  const row = element as TreeRow | undefined;
-  if (row?.kind === 'mission') {
-    await vscode.env.clipboard.writeText(row.row.path);
+/** Puts the path of a mission or an idea its row gave on the clipboard as the live read holds it, trailing slash included. */
+async function copyRowPath(directory: string | undefined): Promise<void> {
+  if (directory !== undefined) {
+    await vscode.env.clipboard.writeText(directory);
   }
 }
 
@@ -611,8 +625,8 @@ export function ideasGroupItem(): vscode.TreeItem {
 
 /**
  * The tree item drawing the idea's row `row`, its icon in the idea's colour `colour`: a leaf whose
- * click opens that idea's window or reveals it, its `contextValue` offering the promotion and its
- * variants while the idea is not handed over.
+ * click opens that idea's window or reveals it, its `contextValue` offering the three entries of every
+ * idea's context menu, and the promotion and its variants while the idea is not handed over.
  */
 export function ideaItem(row: IdeaRow, colour?: Colour): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
@@ -620,9 +634,7 @@ export function ideaItem(row: IdeaRow, colour?: Colour): vscode.TreeItem {
   item.description = row.description;
   item.tooltip = row.tooltip;
   item.iconPath = stateIcon(row.state, IDEA_ICON, colour);
-  if (row.promotable) {
-    item.contextValue = IDEA_ROW_CONTEXT;
-  }
+  item.contextValue = row.promotable ? IDEA_ROW_CONTEXT : HANDED_OVER_ROW_CONTEXT;
   item.command = { command: OPEN_IDEA_COMMAND, title: 'Open Idea', arguments: [row.path] };
   return item;
 }
@@ -790,10 +802,13 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
         startLiveRead(context);
       }
     }),
-    vscode.commands.registerCommand(OPEN_REQUIREMENTS_COMMAND, (element?: unknown) => openMissionFile(element, 'requirements.md')),
-    vscode.commands.registerCommand(OPEN_TASKS_COMMAND, (element?: unknown) => openMissionFile(element, 'TASKS_TODO.md')),
-    vscode.commands.registerCommand(REVEAL_MISSION_COMMAND, (element?: unknown) => revealMission(element)),
-    vscode.commands.registerCommand(COPY_MISSION_PATH_COMMAND, (element?: unknown) => copyMissionPath(element)),
+    vscode.commands.registerCommand(OPEN_REQUIREMENTS_COMMAND, (element?: unknown) => openRowFile(rowPath(element, 'mission'), 'requirements.md')),
+    vscode.commands.registerCommand(OPEN_TASKS_COMMAND, (element?: unknown) => openRowFile(rowPath(element, 'mission'), 'TASKS_TODO.md')),
+    vscode.commands.registerCommand(REVEAL_MISSION_COMMAND, (element?: unknown) => revealRow(rowPath(element, 'mission'))),
+    vscode.commands.registerCommand(COPY_MISSION_PATH_COMMAND, (element?: unknown) => copyRowPath(rowPath(element, 'mission'))),
+    vscode.commands.registerCommand(OPEN_IDEA_DOCUMENT_COMMAND, (element?: unknown) => openRowFile(rowPath(element, 'idea'), IDEA_NAME)),
+    vscode.commands.registerCommand(REVEAL_IDEA_COMMAND, (element?: unknown) => revealRow(rowPath(element, 'idea'))),
+    vscode.commands.registerCommand(COPY_IDEA_PATH_COMMAND, (element?: unknown) => copyRowPath(rowPath(element, 'idea'))),
     vscode.commands.registerCommand(PROMOTE_IDEA_COMMAND, (element?: TreeRow) =>
       element?.kind === 'idea' && element.row.promotable ? promoteIdea(context, element.row.path, element.promotion) : undefined,
     ),

@@ -281,8 +281,20 @@ read, with no mission live too, and not while they cannot be read.
 The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
 click on an idea's row opens that idea's own window (see The idea windows below), and so does picking
 the idea from the Command Palette's **Gurita: Open Idea…**, which lists the ideas that have a row here.
-The commands behind the two actions (`gurita.promoteIdea` and `gurita.pickPromotionVariant`) are hidden from the Command
-Palette.
+
+The context menu of an idea's row, opened by right-clicking it, offers three entries on every idea,
+beneath the two promotion actions where the row has them; on a handed-over idea's row they are the
+whole menu:
+
+- **Open idea.md** opens the idea's document in an editor. One that cannot be opened, such as one that
+  is missing, opens nothing and is told in an error notification naming its path.
+- **Reveal in Explorer View** selects the idea's directory in the Explorer.
+- **Copy Idea Path** puts the idea's path on the clipboard, trailing slash included, for example
+  `ideas/user-guide/`, the form an idea skill's `--idea` takes.
+
+The commands behind the promotion actions and these entries (`gurita.promoteIdea`,
+`gurita.pickPromotionVariant`, `gurita.openIdeaDocument`, `gurita.revealIdea`, and
+`gurita.copyIdeaPath`) are hidden from the Command Palette.
 
 ### Each mission's and idea's colour
 
