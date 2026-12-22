@@ -39,6 +39,31 @@
   </open-question>
   <open-question id="Journey capture method">
     <question>The capture script records the demo GIF from one VS Code session whose runs go against a stand-in claude that scripts the four skills of Review requirements alone. Is the whole journey, from New idea to Finish mission, recorded as one uninterrupted session with the stand-in scripting every skill the journey runs, its interactive sessions included, or as separately captured stretches joined into the one GIF?</question>
+    <alternative id="One uninterrupted session, stand-in claude">
+      capture_demo.js drives one VS Code session on one seeded project from the click on New idea to the end of the Finish mission run, recording throughout with no cut. scripts/demo_claude.py is extended to script every skill the journey runs, each making the commits the real skill makes, and to play its interactive sessions as a scripted conversation in the terminal that the capture script types into.
+      <advantage>What the GIF shows is one idea really becoming one mission and being finished, with its icon, rows, and history carried through by the extension itself and no join to hide. It extends the script&apos;s present shape, one session and one recording, and stays deterministic and free of model sessions.</advantage>
+      <drawback>Every second between the two ends lands in the GIF: the present one takes 27 seconds for a single four-line run, so the pacing of the whole journey must be squeezed by shortening the stand-in&apos;s pauses. Its viability depends on which stops are shown and on the length and size allowed, since a step left out cannot be skipped without the page jumping on screen. A failure at a late step also costs the whole recording again.</drawback>
+    </alternative>
+    <alternative id="One session with cuts, stand-in claude">
+      capture_demo.js drives one VS Code session on one seeded project through the whole journey, but holds the recording between the chosen stretches, as it already does while a still is taken, so waits and unshown steps leave no frames. scripts/demo_claude.py scripts every skill a recorded stretch runs, interactive sessions included, and what an unshown step leaves behind is brought about in the same project while the recording is held.
+      <advantage>The same idea and mission are followed for real from start to end, so title, icon, and state agree across every cut, while the length is set by which stretches are recorded rather than by how long the journey takes. It needs no joining step, since the frames already form one list with a duration each.</advantage>
+      <drawback>The recording jumps at each cut, which has to be placed or held so a viewer can follow it. The stand-in still has to cover nearly the whole journey, scripted conversations included, and a failure at a late step still costs the whole session again.</drawback>
+    </alternative>
+    <alternative id="Separate stretches joined, stand-in claude">
+      capture_demo.js records each stretch in a VS Code session of its own, on a project seeded in the state that stretch starts from (an empty project, a reviewed idea, a mission with picks, a mission with tasks done), and joins the frames of all stretches into the one GIF. scripts/demo_claude.py scripts only the skills the recorded stretches run, interactive sessions included.
+      <advantage>Each stretch stands alone: one that fails or whose UI changes is re-recorded and debugged without driving the rest, and the steps between stretches need no scripting, since a seeded project stands in for them.</advantage>
+      <drawback>The continuity is staged. Every stretch needs its own seed holding consistent documents and commits, and what the extension keeps in workspaceState, such as the colour handed out and the icon an idea is to pass to its mission, starts fresh in each session, so the seeds must be arranged for one idea to look the same across the joins. It also launches VS Code once per stretch.</drawback>
+    </alternative>
+    <alternative id="One session with cuts, real claude">
+      capture_demo.js drives one VS Code session on one project through the whole journey with the real claude CLI and the installed Gurita plugin in place of the stand-in, answering the interactive sessions itself, and holds the recording while the models work, so only the starts and outcomes of the runs are kept.
+      <advantage>The GIF shows the actual usage: the real interactive session on the screen, real questions, real alternatives, and real tasks. No skill has to be scripted, so no stand-in can drift from what the skills do.</advantage>
+      <drawback>Each re-recording runs a full mission of model sessions, with their time and cost, and needs a signed-in claude inside the throwaway home, which the script now keeps free of credentials. The questions, tasks, and wording differ each time, so the script cannot know what to answer or click in advance, and one stopped run late in the journey loses the whole recording.</drawback>
+    </alternative>
+    <alternative id="Separate stretches joined, real claude">
+      capture_demo.js records each stretch in a VS Code session of its own, on a project seeded in the state that stretch starts from, runs that stretch&apos;s skills with the real claude CLI and the installed Gurita plugin, holds the recording while the models work, and joins the stretches into the one GIF.
+      <advantage>It shows real sessions and real output while keeping the model work to the recorded stretches, and a stretch whose output reads badly or whose run stops is taken again alone.</advantage>
+      <drawback>It carries both costs at once: a signed-in claude, paid model runs, and unpredictable output to drive, and a staged continuity in which a later seed cannot follow from what an earlier stretch really produced unless it is rebuilt from it, with the workspaceState colour and icon starting fresh in each session.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Journey length and size">
     <question>The present demo GIF shows one run and weighs 1.09 MB, and the capture script refuses a GIF over 5 MB. How long may the GIF of the whole journey run, and how large may its file be, given that it is to stand both in the root README.md and on the extension&apos;s listing page?</question>
