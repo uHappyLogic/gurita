@@ -418,6 +418,26 @@
   </open-question>
   <open-question id="Open Idea pick list">
     <question>Open Idea… in the Command Palette picks among the project&apos;s ideas, as Open Mission… picks among the live missions. Which ideas does its list offer: every idea under ideas, those handed over included, or only the ideas the side bar&apos;s Ideas group shows a row for, which leaves out an idea handed over as a live mission?</question>
+    <alternative id="Every idea, unmarked">
+      The list offers every idea the extension reads, each directory under ideas/ that holds an idea.md, in the order of their directories&apos; names. An idea handed over to a live mission stands among the others. Each entry shows the idea&apos;s title and path alone, as Open Mission… shows a mission&apos;s, with nothing telling a handed-over idea from one still being worked on.
+      <advantage>No idea is out of the command&apos;s reach: the idea behind a live mission, which has no row in the side bar and otherwise opens only through Open idea on that mission&apos;s page, opens straight from the keyboard, and the list needs no rule about which ideas to leave out.</advantage>
+      <drawback>A promoted idea usually carries its mission&apos;s title, so a person looking for work to do can pick it unawares and land on a window that holds no Actions list and no button that starts a run. The list also holds ideas the side bar does not show, with nothing saying why.</drawback>
+    </alternative>
+    <alternative id="Every idea, handed-over ones marked and last">
+      The list offers every idea under ideas/, with the ideas not handed over first and every handed-over one after them. Each handed-over entry is marked Handed over, the words its side-bar row uses for that state. Within each part the order is that of the directories&apos; names, and each entry shows the idea&apos;s title and path.
+      <advantage>Every idea can be opened from the Command Palette, the one behind a live mission included, while the ideas still open to work come first and a handed-over one is recognised before it is picked.</advantage>
+      <drawback>The list departs from both of its models: it holds ideas the Ideas group hides and orders them differently, and its entries carry a mark that Open Mission…&apos;s do not, so it brings an ordering and a wording of its own to build, test, and document. Its handed-over part grows with every live mission that came from an idea.</drawback>
+    </alternative>
+    <alternative id="Ideas with a side-bar row">
+      The list offers exactly the ideas the side bar&apos;s Ideas group shows a row for at that moment, in the same order, each by its title and path. An idea handed over to a live mission is left out, except while its promotion&apos;s run still goes or has stopped with its terminal open. A handed-over idea whose mark names no live mission is offered, since it keeps its row.
+      <advantage>The palette and the side bar always agree on which ideas there are, by the one rule the extension already holds (ideaHidden in src/ideaRows.ts), just as Open Mission… lists the missions that have rows, and a promoted idea does not appear as a second entry for work its mission&apos;s own row now stands for.</advantage>
+      <drawback>The command cannot open the idea behind a live mission, the one idea the side bar cannot open either, so it is reached only by opening the mission first and clicking Open idea on its page. In a project whose ideas are all promoted, as a one-idea project is through its whole mission, the list is empty although ideas stand under ideas/, so its usefulness there rests on what the command does with nothing to offer.</drawback>
+    </alternative>
+    <alternative id="Ideas not handed over">
+      The list offers only the ideas that carry no handover mark, each by its title and path, in the order of their directories&apos; names. Every handed-over idea is left out, whether or not the mission its mark names is live, and whatever its promotion&apos;s run is doing.
+      <advantage>Every entry is an idea that can still be reviewed, discussed, or promoted, so a pick always opens a window with actions on it, and the rule is one sentence that depends on neither the live missions nor the state of a run.</advantage>
+      <drawback>It matches neither all the ideas nor the side bar: a handed-over idea whose mission is no longer live, or whose promotion&apos;s run stopped and waits, has a row under Ideas but is missing from the list. It leaves the idea behind a live mission unreachable from the palette, and the list is empty once every idea is promoted.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Handed-over idea menu">
     <question>An idea&apos;s row is to carry a context menu with Open idea.md, Reveal in Explorer View, and Copy Idea Path. Today only the row of an idea not yet handed over carries a menu, holding Promote to Mission and Choose Promotion Variant, and a handed-over idea&apos;s row carries none. Does the row of a handed-over idea carry the three new entries too?</question>
