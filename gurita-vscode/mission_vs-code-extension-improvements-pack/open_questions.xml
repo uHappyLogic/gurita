@@ -308,6 +308,31 @@
   </open-question>
   <open-question id="Entry naming">
     <question>Thirteen actions run a recipe named after its skill, so New idea&apos;s entry under Variants in the Settings window is headed discuss-new-mission-idea, and typing New idea in the filter box matches nothing. How does an entry carry the name its action has in the UI: is it headed by the action&apos;s name in place of the recipe name, by both names, or is the heading left as it is and the action&apos;s name only matched by the filter box?</question>
+    <alternative id="Filter match only">
+      Every heading under Variants stays the recipe name, and the alphabetical order stays as it is. The filter box additionally matches the name the recipe&apos;s action carries in the UI, so typing New idea lists discuss-new-mission-idea. Recipe names, the recipe files, and ~/.gurita/variants.json are untouched.
+      <advantage>The smallest change: it needs only a mapping from the thirteen fixed recipe names to their actions&apos; names and one more match in the filter, and the headings go on showing the very name a person writes in gurita_recipes.md or their own recipe file to add a variant.</advantage>
+      <drawback>The action&apos;s name is still nowhere to be seen in the list. Someone scrolling the headings for New idea finds nothing, as before, and a filter result headed discuss-new-mission-idea does not say why it matched.</drawback>
+    </alternative>
+    <alternative id="Action name in place of recipe name">
+      Each of the thirteen entries is headed by its action&apos;s name alone, such as New idea, and is sorted into the alphabetical list by it. The recipe name leaves the visible list and stands in the heading&apos;s hover text. The filter box matches both names. The recipe name stays the identifier in the recipe files and in ~/.gurita/variants.json; a recipe with no fixed action keeps its own name as its heading.
+      <advantage>The list reads as the UI does: one name per entry, the one on the button, in the same style as the six chain recipes, which are already headed by their button&apos;s name, so an action is found by scrolling as well as by filtering.</advantage>
+      <drawback>The name a person must write as a heading in gurita_recipes.md or their own recipe file to add a variant is hidden behind a hover, and two entries whose actions share a name, as the two Give input ones do, look identical in the list, so this depends on how entries of the same action name are told apart.</drawback>
+    </alternative>
+    <alternative id="Action name first, recipe name beneath">
+      Each of the thirteen entries is headed by its action&apos;s name and is sorted into the alphabetical list by it, with the recipe name shown in smaller, muted text beside or beneath the heading. The filter box matches both names. The recipe name stays the identifier in the recipe files and in ~/.gurita/variants.json; an entry whose recipe already carries its button&apos;s name shows that one name.
+      <advantage>An action is found by its UI name by scrolling and by filtering, while the recipe name needed for writing a variant in a recipe file, and used in the New idea row&apos;s hover text and in messages, stays in plain sight.</advantage>
+      <drawback>Thirteen entries carry two names and the others one, so the list is denser and uneven, and a person who knows an entry by its recipe name finds it moved to another place in the alphabetical order.</drawback>
+    </alternative>
+    <alternative id="Recipe name first, action name beside it">
+      Each of the thirteen entries keeps its recipe name as the heading and its present place in the alphabetical order, with the action&apos;s name shown beside or beneath it as a secondary label, such as New idea next to discuss-new-mission-idea. The filter box matches both names. Recipe names, the recipe files, and ~/.gurita/variants.json are untouched.
+      <advantage>The action&apos;s name becomes visible and matched by the filter without moving or renaming any entry, so the headings stay the names used in the recipe files.</advantage>
+      <drawback>The name a person comes looking with is the secondary one and does not order the list: New idea sits among the entries starting with discuss, so scrolling means reading every label, and finding it quickly still relies on the filter.</drawback>
+    </alternative>
+    <alternative id="Rename the recipes themselves">
+      The thirteen shipped recipes are renamed in shipped_recipes.md, and in the fixed names the extension runs them by, to the name their action carries, so discuss-new-mission-idea becomes New idea, as the six chain recipes already carry their button&apos;s name. The heading, its place in the list, the filter box, and the New idea row&apos;s hover text then all follow from the one name, and no second name exists anywhere.
+      <advantage>It removes the mismatch at its source: one name in the UI, the configuration, the hover text, the messages, and the recipe files, with no mapping to maintain and no change to how the Settings window draws or filters.</advantage>
+      <drawback>The recipe name is the key everything a user has made is joined by. Variants, renames, deletions, and picked defaults stored under an old name in ~/.gurita/variants.json drop out of the list, and an old heading in gurita_recipes.md or an own recipe file stops joining the button&apos;s recipe, with the project&apos;s rules allowing neither an alias nor a migration. It also needs action names that are unique, which the two Give input ones are not, so it depends on how entries of the same action name are told apart.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Shared action names">
     <question>Give input stands both on an idea&apos;s open question, running the recipe discuss-mission-idea-open-question-with-input, and on an idea&apos;s decision card, running discuss-in-mission-idea-context-on-decision. Once each entry in the configuration carries the name its action has in the UI, how are the entries of two actions carrying the same name told apart there?</question>
