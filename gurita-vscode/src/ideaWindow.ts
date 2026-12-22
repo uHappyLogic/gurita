@@ -6,8 +6,9 @@
 // (`ideaRunEndNotice`), each of which reveals the idea's window when one is already open, never two
 // for one idea. The window of the idea a New idea run makes opens by itself, once, without taking the
 // keyboard focus, on the first re-read that lists it while that run's terminal is open (`onIdeaMade`
-// in `pane.ts`). Each window's editor tab is titled with the idea's title, its path where it has
-// none, re-titled on every re-read, and carries the codicon its idle row does through a `ThemeIcon`,
+// in `pane.ts`). Each window's editor tab is titled `Idea: ` and the idea's title, its path where it has
+// none (`tabTitle`), the one place where nothing else says that it is an idea's rather than a mission's,
+// whose tab keeps its bare title; it is re-titled on every re-read, and carries the codicon its idle row does through a `ThemeIcon`,
 // whatever the state of the idea's run: the one the project keeps for the idea (`icons.ts`), in the
 // colour kept for it (`colours.ts`).
 //
@@ -288,6 +289,11 @@ function openRunThinking(context: vscode.ExtensionContext, win: IdeaWindow): voi
   }
 }
 
+/** The editor-tab title of the window of the idea titled `title`: the word saying its kind, then that title. */
+function tabTitle(title: string): string {
+  return `Idea: ${title}`;
+}
+
 /**
  * Re-titles every open idea's window's tab, shown or hidden, draws the idea's kept codicon in its
  * kept colour, and answers those shown, the recipes read once for them all: after a re-read the session's live read kept, at a run's start and end, and once
@@ -297,9 +303,9 @@ export function redrawIdeaWindows(context: vscode.ExtensionContext): void {
   let buttons: IdeaButtons | undefined;
   const kept = storedLooks(context.workspaceState);
   for (const each of windows.values()) {
-    const title = readIdea(each.idea)?.title;
-    if (title !== undefined && each.panel.title !== title) {
-      each.panel.title = title;
+    const found = readIdea(each.idea);
+    if (found !== undefined && each.panel.title !== tabTitle(found.title)) {
+      each.panel.title = tabTitle(found.title);
     }
     drawTab(each.panel, ideaLook(kept, each.idea));
     if (each.panel.visible) {
@@ -453,7 +459,7 @@ export function openIdeaWindow(context: vscode.ExtensionContext, idea: string, p
     open.panel.reveal(undefined, preserveFocus);
     return;
   }
-  const title = readIdea(idea)?.title ?? idea;
+  const title = tabTitle(readIdea(idea)?.title ?? idea);
   hookIdeaWindow(context, idea, vscode.window.createWebviewPanel(IDEA_VIEW_TYPE, title, { viewColumn: vscode.ViewColumn.Active, preserveFocus }, webviewOptions(context)));
 }
 
@@ -470,7 +476,10 @@ function restoreIdeaWindow(context: vscode.ExtensionContext, panel: vscode.Webvi
   }
   startLiveRead(context);
   panel.webview.options = webviewOptions(context);
-  panel.title = readIdea(idea)?.title ?? panel.title;
+  const found = readIdea(idea);
+  if (found !== undefined) {
+    panel.title = tabTitle(found.title);
+  }
   hookIdeaWindow(context, idea, panel);
 }
 

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Title Idea Windows With Their Kind
-
-Title an idea's window with the word in front, as `Idea: <title>`, the one place where nothing else says the kind now that the icon tells which piece of work it is, while a mission's tab keeps its bare title as the unmarked case and rows stay told apart by the **Ideas** group and terminals by the path in their name, both unchanged. It is verified by the idea window's tests of the title on a window opened and on one restored, and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Script The Whole Journey In The Stand-In
 
 Extend `gurita-vscode/scripts/demo_claude.py`, the stand-in `claude` the capture runs against, to script every skill the journey's six stops run (**New idea**, **Promote to mission**, **Review requirements**, **Answer with this alternative** on one question's card, **Derive and complete tasks**, and **Finish mission**), interactive sessions included, each leaving in the seeded project what the real skill leaves, committed under the subject the real skill uses, and ending on its fixed console line, any other skill still answered with an `Error:` line and exit 1. It is what lets the whole journey be recorded in one session with no model session started, and is verified by running the stand-in by hand for each stop's lines, in order, on a project seeded as `gurita-vscode/scripts/capture_demo.js` seeds it, and reading from the tree and the log what each real skill would have left: the idea, the promoted mission, its answered question, its derived and completed tasks, and its `Mission-finish:` commit.

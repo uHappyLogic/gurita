@@ -485,7 +485,7 @@ test("a restored idea window is taken over with its page shell carrying its path
   const before = ideaPage(GUIDE);
   assert.deepStrictEqual(lastSaved(before), { idea: GUIDE, goal: false, pane: 'questions', places: {} }, 'the page saves its path on loading, its goal hidden');
   await refresh();
-  const opened = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', lastSaved(before));
+  const opened = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: A guide', lastSaved(before));
   before.send(await answered(opened));
   before.root.all().filter((each) => each.has('goal-toggle'))[0].click();
   before.key('ArrowRight');
@@ -506,14 +506,14 @@ test("a restored idea window is taken over with its page shell carrying its path
   // The document changes while the editor is closed: a question added ahead of the one shown.
   fs.writeFileSync(path.join(root, GUIDE, 'idea.md'), ideaText('A better guide').replace('### Who it is for', '### Why it is needed\n\nWhy?\n\n### Who it is for'));
   await refresh();
-  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', left);
+  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: A guide', left);
   assert.strictEqual(restored.disposed, false, 'a window with a readable state is kept');
   assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE]);
   assert.strictEqual(restored.options?.enableScripts, true, "its webview's scripts are enabled again");
   assert.match(restored.html, /idea\.js/);
   assert.match(restored.html, /id="root" data-idea="ideas\/guide\/"/, "its page shell carries the idea's path for the page to save");
   assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === storedIcons(context.workspaceState).ideas[GUIDE], "its tab carries the idea's icon at once");
-  assert.strictEqual(restored.title, 'A better guide');
+  assert.strictEqual(restored.title, 'Idea: A better guide');
   const page = ideaPage(GUIDE, left);
   assert.deepStrictEqual(lastSaved(page), left, 'a restored page saves the place it was given back before anything is drawn');
   page.send(await answered(restored));
@@ -538,16 +538,16 @@ test('an idea page whose saved state cannot be read opens on the first open ques
 });
 
 test('a restored idea window first shown while its idea already has a window, or with a saved state missing or unreadable, is closed', async () => {
-  const duplicate = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', { idea: GUIDE, pane: 'questions', places: {} });
+  const duplicate = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: A guide', { idea: GUIDE, pane: 'questions', places: {} });
   assert.strictEqual(duplicate.disposed, true, 'a second window for the same idea is closed');
   assert.strictEqual(duplicate.html, '', 'and never drawn');
   for (const state of [undefined, null, OTHER, {}, { mission: ALPHA }, { pane: 'questions' }, { idea: 7 }, { idea: '' }, { idea: 'ideas/other' }]) {
-    const unreadable = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Another', state);
+    const unreadable = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: Another', state);
     assert.strictEqual(unreadable.disposed, true, `a window saved as ${JSON.stringify(state)} is closed`);
     assert.strictEqual(unreadable.html, '', 'rather than drawn');
   }
   assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE], 'the window already open stays');
-  const other = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Another', { idea: OTHER });
+  const other = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: Another', { idea: OTHER });
   assert.strictEqual(other.disposed, false, "another idea's window is restored beside it");
   assert.deepStrictEqual(ideaWindow.openIdeaWindows(), [GUIDE, OTHER]);
 });
@@ -555,9 +555,9 @@ test('a restored idea window first shown while its idea already has a window, or
 test('a restored window whose idea is no longer found stays open on the notice, and draws the idea at its place once it stands again', async () => {
   const gone = 'ideas/gone/';
   const state = { idea: gone, goal: true, pane: 'questions', places: { questions: { name: 'How long it is', index: 1 } } };
-  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Gone', state);
+  const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Idea: Gone', state);
   assert.strictEqual(restored.disposed, false);
-  assert.strictEqual(restored.title, 'Gone', 'its tab keeps the title it came back with');
+  assert.strictEqual(restored.title, 'Idea: Gone', 'its tab keeps the title it came back with');
   const page = ideaPage(gone, state);
   const notice = await answered(restored);
   assert.deepStrictEqual(notice, { type: 'ideaNotFound', path: gone });
@@ -570,5 +570,5 @@ test('a restored window whose idea is no longer found stays open on the notice, 
   page.send(restored.posted[restored.posted.length - 1]);
   assert.strictEqual(drawnText(page, 'short-title'), 'How long it is');
   assert.strictEqual(drawnText(page, 'goal-toggle'), 'Hide goal');
-  assert.strictEqual(restored.title, 'Back again');
+  assert.strictEqual(restored.title, 'Idea: Back again');
 });

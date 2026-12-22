@@ -1690,7 +1690,7 @@ test("the Command Palette's Open Idea… lists the ideas that have a row, in the
   assert.strictEqual(quickPicks[picks].options.title, missionTree.PICK_IDEA_TITLE);
   assert.strictEqual(windows().length, opened, 'a dismissed QuickPick opens nothing');
   await openIdeaPicks('Reviewed idea');
-  assert.deepStrictEqual(windows().slice(opened).map((each) => each.title), ['Reviewed idea'], "the pick opens the picked idea's window");
+  assert.deepStrictEqual(windows().slice(opened).map((each) => each.title), ['Idea: Reviewed idea'], "the pick opens the picked idea's window");
   assert.ok(ideaWindow.openIdeaWindows().includes('ideas/c-reviewed/'));
   const { reveals } = windows()[opened];
   await openIdeaPicks('Reviewed idea');

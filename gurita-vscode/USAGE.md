@@ -423,7 +423,7 @@ A click on a mission's row in the side-bar view opens that mission's own window 
 area, titled with the mission's title, or brings it forward when it is already open, so a mission
 never has two windows. Several missions' windows stand open at once, each showing that one
 mission's page with no tab row, and you close one as you close any editor tab. Each window's
-editor tab shows the mission's title alone and the mission's own icon in its colour, whatever
+editor tab shows the mission's title alone, with no word such as the `Idea:` of an idea window's tab in front, and the mission's own icon in its colour, whatever
 the state of its run (on an editor built on VS Code 1.108.0 or later; on an older one the tab draws
 no icon and therefore no colour; see Each mission's and idea's colour and Each mission's and idea's
 icon above); while another live mission
@@ -882,8 +882,10 @@ drawn from it is replaced by a notice naming the file.
 
 A click on an idea's row under **Ideas** opens that idea's own window in the editor area, or brings it
 forward when it is already open, so an idea never has two windows while several ideas' windows can
-stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
-none, and the idea's own icon in its colour, whatever the state of its run, on the same
+stand open at once. Its editor tab is titled `Idea: <title>`, with the idea's path where its `idea.md`
+opens with no title, while a mission window's tab shows the mission's title with no word in front: the
+icon tells which piece of work it is and stays the same through a promotion, so the word is what tells
+an idea's tab from a mission's. The tab is re-titled on every re-read, and carries the idea's own icon in its colour, whatever the state of its run, on the same
 editors a mission window's tab draws its icon on. **Open idea** on the page of the mission an idea was
 handed over as does the same as a click on the idea's row. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).

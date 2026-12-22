@@ -360,9 +360,10 @@ function click(idea: string): void {
   commands.get(command.command)?.(...(command.arguments ?? []));
 }
 
+/** The one window of the idea titled `title`, or at that path while no title is read, its tab saying its kind in front. */
 function ofIdea(title: string): StubPanel {
-  const found = panels.filter((each) => each.viewType === ideaWindow.IDEA_VIEW_TYPE && each.title === title);
-  assert.strictEqual(found.length, 1, `one window titled ${title}`);
+  const found = panels.filter((each) => each.viewType === ideaWindow.IDEA_VIEW_TYPE && each.title === `Idea: ${title}`);
+  assert.strictEqual(found.length, 1, `one window titled Idea: ${title}`);
   return found[0];
 }
 
@@ -386,9 +387,9 @@ test("a window restored or opened before the first read settles is answered once
   assert.deepStrictEqual([restored.posted, panel.posted], [[], []], 'nothing is answered while the first read is under way');
   assert.deepStrictEqual([restored.iconPath, panel.iconPath].map((icon) => [icon?.id, icon?.color]), [['lightbulb', undefined], ['lightbulb', undefined]], 'no icon and no colour is kept yet');
   await until(() => panel.posted.length > 0, 'the read is posted');
-  assert.strictEqual(panel.title, 'A guide');
+  assert.strictEqual(panel.title, 'Idea: A guide');
   assert.strictEqual(last(restored).type, 'idea');
-  assert.strictEqual(restored.title, 'Handed');
+  assert.strictEqual(restored.title, 'Idea: Handed');
   const [colours, icons] = [storedColours(context.workspaceState).ideas, storedIcons(context.workspaceState).ideas];
   assert.ok(icons[HANDED] !== undefined && icons[GUIDE] !== undefined, 'the first read keeps an icon for each');
   assert.deepStrictEqual(
@@ -530,13 +531,13 @@ test('every re-read re-titles the open windows and answers those shown, a part t
     [`${PLAIN}idea.md`]: '# Plain\n\n## Goal\n\nA goal.\n',
   });
   await refresh();
-  assert.strictEqual(guide.title, 'The guide');
+  assert.strictEqual(guide.title, 'Idea: The guide');
   const posted = last(guide).idea as import('../ideaWindow').PostedIdea;
   assert.ok(posted.questions.state === 'failed');
   assert.match(posted.questions.message, /^idea\.md: .* stands twice/);
   assert.deepStrictEqual(posted.status, { text: 'Status not read', detail: posted.questions.message });
   assert.deepStrictEqual([posted.goal.state, posted.decisions.state], ['read', 'read']);
-  assert.strictEqual(plain.title, 'Plain', 'a hidden window is re-titled');
+  assert.strictEqual(plain.title, 'Idea: Plain', 'a hidden window is re-titled');
   assert.strictEqual(plain.posted.length, before, 'and answered only once it is shown');
   plain.visible = true;
   write({ [`${GUIDE}idea.md`]: GUIDE_TEXT });
@@ -548,7 +549,7 @@ test('a window stays open on a notice while no idea stands at its path, and on t
   fs.renameSync(path.join(root, GUIDE), path.join(root, 'aside'));
   await refresh();
   assert.deepStrictEqual(last(panel), { type: 'ideaNotFound', path: GUIDE });
-  assert.strictEqual(panel.title, 'A guide');
+  assert.strictEqual(panel.title, 'Idea: A guide');
   panel.receive({ type: 'openDocument', idea: GUIDE });
   assert.deepStrictEqual(errors, [], 'no click is taken from a window drawing no idea');
   fs.renameSync(path.join(root, 'aside'), path.join(root, GUIDE));
@@ -594,7 +595,7 @@ test("a headless idea run's end is notified unless the idea's window is the acti
   guide.dispose();
   panels.splice(panels.indexOf(guide), 1);
   await run(GUIDE);
-  await until(() => panels.some((each) => each.viewType === ideaWindow.IDEA_VIEW_TYPE && each.title === 'A guide'), 'the button opens the window');
+  await until(() => panels.some((each) => each.viewType === ideaWindow.IDEA_VIEW_TYPE && each.title === 'Idea: A guide'), 'the button opens the window');
   nextButton = undefined;
 });
 
@@ -979,7 +980,7 @@ test("a New idea run's idea opens its window once, without the focus, on the fir
   const first = makeIdea('first');
   createdListeners.get(IDEAS_WATCHED_PATTERN)?.({ fsPath: path.join(root, first, 'idea.md') });
   await until(() => ideaWindow.openIdeaWindows().includes(first), 'the window opens');
-  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['first']);
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['Idea: first']);
   assert.deepStrictEqual(ofIdea('first').show, { viewColumn: -1, preserveFocus: true });
   ofIdea('first').dispose();
   from = panels.length;
@@ -994,7 +995,7 @@ test("a New idea run's idea opens its window once, without the focus, on the fir
   from = panels.length;
   makeIdea('second');
   await refresh();
-  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['second']);
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['Idea: second']);
   await close(terminal);
   terminal = await newIdea();
   await close(terminal);
@@ -1015,14 +1016,14 @@ test("a New idea run's idea opens its window once, without the focus, on the fir
   from = panels.length;
   makeIdea('one');
   await refresh();
-  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['one']);
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['Idea: one']);
   makeIdea('two');
   await refresh();
-  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['one', 'two']);
+  assert.deepStrictEqual(openedFrom(from, ideaWindow.IDEA_VIEW_TYPE), ['Idea: one', 'Idea: two']);
   for (const each of both) {
     await close(each);
   }
-  for (const each of panels.filter((panel) => ['second', 'raced', 'one', 'two'].includes(panel.title))) {
+  for (const each of panels.filter((panel) => ['second', 'raced', 'one', 'two'].some((name) => panel.title === `Idea: ${name}`))) {
     each.dispose();
   }
 });
