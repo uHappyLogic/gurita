@@ -65,3 +65,7 @@ The idea holds what the pack gives the extension's user: the eleven improvements
 - **Jump to an entry** Where the jump stands on an action's button, and what it opens the configuration on
 - **Palette commands** What each added command does where it has nothing to act on
 - **Remembered view** Which windows come back as they were left, through what, and where that is kept
+
+## Open questions
+
+Handed over as `gurita-vscode/mission_vs-code-extension-improvements-pack/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_vs-code-extension-improvements-pack/requirements.md`, and none is promised.
