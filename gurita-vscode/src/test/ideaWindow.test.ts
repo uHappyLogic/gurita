@@ -411,7 +411,7 @@ test("the ready message is answered with the idea's title, path, status, and thr
   const panel = ofIdea('A guide');
   panel.receive({ type: 'ready' });
   const { buttons, ...idea } = last(panel).idea as import('../ideaWindow').PostedIdea;
-  assert.deepStrictEqual(Object.keys(buttons ?? {}).sort(), ['askIdea', 'discussIdeaQuestion', 'inputIdeaDecision', 'inputIdeaQuestion', 'promoteIdea', 'reviewIdea']);
+  assert.deepStrictEqual(Object.keys(buttons ?? {}).sort(), ['askIdea', 'inputIdeaDecision', 'inputIdeaQuestion', 'promoteIdea', 'reviewIdea']);
   assert.strictEqual(last(panel).type, 'idea');
   assert.deepStrictEqual(idea, {
     promotionNotice: '2 open questions stand: a promotion leaves them unanswered.',
@@ -606,7 +606,6 @@ async function end(terminal: StubTerminal, idea: string, outcome: 'finished' | '
 const SHIPPED_VARIANTS: Record<string, string> = {
   reviewIdea: 'fable xhigh',
   askIdea: 'fable high',
-  discussIdeaQuestion: 'fable xhigh',
   inputIdeaQuestion: 'fable high',
   inputIdeaDecision: 'fable high',
   promoteIdea: 'sonnet medium',
@@ -635,7 +634,6 @@ test("each button runs its recipe by its fixed name with the idea's path filled 
   const cases: { message: Record<string, unknown>; recipe: string; prompt: string; typed?: [string, string]; env: Record<string, string> }[] = [
     { message: { button: 'reviewIdea' }, recipe: 'review-mission-idea', prompt: 'claude -p "/gurita:review-mission-idea --idea ', env: {} },
     { message: { button: 'askIdea' }, recipe: 'discuss-in-mission-idea-context', prompt: 'claude "/gurita:discuss-in-mission-idea-context --idea ', typed: ['Gurita: Ask', 'It is for newcomers.'], env: { GURITA_IDEA_QUESTION: 'It is for newcomers.' } },
-    { message: { button: 'discussIdeaQuestion', on: 'Who it is for' }, recipe: 'discuss-mission-idea-open-question', prompt: 'claude "/gurita:discuss-mission-idea-open-question --idea ', env: { GURITA_SHORT_TITLE: 'Who it is for' } },
     {
       message: { button: 'inputIdeaQuestion', on: 'How long it is' },
       recipe: 'discuss-mission-idea-open-question-with-input',
@@ -676,8 +674,9 @@ test('a click naming a question, a decision, a variant, or a button not posted s
   const before = terminals.length;
   inputTitles.length = 0;
   for (const message of [
-    { button: 'discussIdeaQuestion', on: 'Page order' },
-    { button: 'discussIdeaQuestion' },
+    { button: 'inputIdeaQuestion', on: 'Page order' },
+    { button: 'inputIdeaQuestion' },
+    { button: 'discussIdeaQuestion', on: 'Who it is for', variant: 'fable xhigh' },
     { button: 'inputIdeaDecision', on: 'Who it is for' },
     { button: 'reviewIdea', variant: 'absent' },
     { button: 'discussGoal' },
@@ -791,7 +790,6 @@ test("every button's run is posted as going, which disables the page's buttons, 
     [{ button: 'reviewIdea' }, headless],
     [{ button: 'inputIdeaQuestion', on: 'How long it is' }, headless],
     [{ button: 'promoteIdea' }, headless],
-    [{ button: 'discussIdeaQuestion', on: 'Who it is for' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
     [{ button: 'inputIdeaDecision', on: 'File format' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
     [{ button: 'askIdea' }, thinkingWindow.INTERACTIVE_STEP_CAUSE],
   ];
@@ -823,7 +821,7 @@ test("a recipe of the user's own file only adds a variant, and one picked is rem
   };
   guide.receive({ type: 'ready' });
   assert.deepStrictEqual(choices(guide), [[SHIPPED_VARIANTS.reviewIdea, 'quick'], 0]);
-  assert.strictEqual(Object.keys(postedIdea(guide).buttons ?? {}).length, 6, 'the own action is no action of its own');
+  assert.strictEqual(Object.keys(postedIdea(guide).buttons ?? {}).length, 5, 'the own action is no action of its own');
   guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'absent' });
   guide.receive({ type: 'selectVariant', idea: GUIDE, button: 'reviewIdea', variant: 'quick' });
   await until(() => choices(guide)[1] === 1 && choices(plain)[1] === 1, 'both windows stand on the pick');
@@ -838,7 +836,7 @@ test("a handed-over idea's window starts no run whatever its page posts", async 
   panel.receive({ type: 'ready' });
   const before = terminals.length;
   panel.receive({ type: 'runButton', idea: HANDED, button: 'reviewIdea', variant: SHIPPED_VARIANTS.reviewIdea });
-  panel.receive({ type: 'runButton', idea: HANDED, button: 'discussIdeaQuestion', variant: SHIPPED_VARIANTS.discussIdeaQuestion, on: 'Left standing' });
+  panel.receive({ type: 'runButton', idea: HANDED, button: 'inputIdeaQuestion', variant: SHIPPED_VARIANTS.inputIdeaQuestion, on: 'Left standing' });
   await settle();
   assert.strictEqual(terminals.length, before);
 });

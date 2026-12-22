@@ -616,7 +616,6 @@ test("under Variants the harness dropdown offers each CLI headless and interacti
     'discuss-open-question/fable xhigh/0 interactive headless+interactive',
     'discuss-new-mission-idea/fable xhigh/0 interactive headless+interactive',
     'review-mission-idea/fable xhigh/0 headless headless+interactive',
-    'discuss-mission-idea-open-question/fable xhigh/0 interactive headless+interactive',
     'discuss-mission-idea-open-question-with-input/fable high/0 headless headless+interactive',
     'discuss-in-mission-idea-context/fable high/0 interactive headless+interactive',
     'discuss-in-mission-idea-context-on-decision/fable high/0 interactive headless+interactive',
@@ -738,7 +737,6 @@ test("the harness dropdown offers Claude Desktop on a variant's last line, headl
     'discuss-open-question/fable xhigh/0',
     'discuss-new-mission-idea/fable xhigh/0',
     'review-mission-idea/fable xhigh/0',
-    'discuss-mission-idea-open-question/fable xhigh/0',
     'discuss-mission-idea-open-question-with-input/fable high/0',
     'discuss-in-mission-idea-context/fable high/0',
     'discuss-in-mission-idea-context-on-decision/fable high/0',
@@ -782,7 +780,7 @@ test('outside a local macOS window no line editor offers Claude Desktop, a line 
         variant.editors.flatMap((editor, index) => (editor?.harnesses?.includes('claude-desktop') ? [`${recipe.name}/${variant.name}/${index}`] : [])),
       ),
     );
-  assert.strictEqual(offered(true).length, 18, "offered, the last lines of the four chains' variants and of the fourteen one-line variants offer it");
+  assert.strictEqual(offered(true).length, 17, "offered, the last lines of the four chains' variants and of the thirteen one-line variants offer it");
   assert.deepStrictEqual(offered(false), [], 'not offered, no line editor offers it');
   const finish = settingsRecipes(shipped, store, '/home/x/.gurita/variants.json', [], false).find((recipe) => recipe.name === 'Finish mission');
   assert.deepStrictEqual(

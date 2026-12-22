@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Drop Discuss From The Idea Question Card
-
-Remove the **Discuss** button and its variant dropdown from an idea's open-question card (`gurita-vscode/src/webview/idea.ts`), leaving **Give input** alone there, and take the recipe `discuss-mission-idea-open-question` out of `gurita-vscode/shipped_recipes.md` and `BUTTON_RECIPES` in the same change, so **Variants** no longer lists it, while `discuss-mission-idea-open-question-with-input` and the skill both recipes invoke stay as they are. Whatever a user stored under the removed name stays untouched in `~/.gurita/variants.json`, listed nowhere unless a recipe file of the project or the user holds a recipe of that name, which `gurita-vscode/USAGE.md` says. It is verified by the idea page's, the idea window's, the recipes', and the runs' tests following, with a store holding records under the removed name read without listing them and left as it stood.
-
----
-
 ## Head Variants Entries By Action Name
 
 Under **Variants** in the Settings window, head each entry whose recipe is named after its skill by the name its action carries in the UI (**New idea** for `discuss-new-mission-idea`, **Give input** alike for `discuss-mission-idea-open-question-with-input` and `discuss-in-mission-idea-context-on-decision`, and so on), sort it into the alphabetical list by that name, and show the recipe name in smaller, muted text beside or beneath the heading, an entry whose recipe already carries its button's name showing that one name. The filter box matches both names, so typing `New idea` finds its entry, and the recipe name stays the identifier in the recipe files and in `~/.gurita/variants.json`. It is verified by the Settings window's and its page's tests of the headings, the order, the two **Give input** entries told apart by their recipe names, and the filter matching either name, with `gurita-vscode/USAGE.md` following.

@@ -111,13 +111,6 @@ claude "/gurita:discuss-new-mission-idea <idea description>" --dangerously-skip-
 claude -p "/gurita:review-mission-idea --idea <idea path>" --dangerously-skip-permissions --model "fable" --effort xhigh;
 ```
 
-### discuss-mission-idea-open-question
-
-#### fable xhigh
-```
-claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive
-```
-
 ### discuss-mission-idea-open-question-with-input
 
 #### fable high

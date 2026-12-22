@@ -898,7 +898,6 @@ test("every one-line shipped variant is named by its line's model, then its effo
       ['discuss-open-question', 'fable xhigh'],
       ['discuss-new-mission-idea', 'fable xhigh'],
       ['review-mission-idea', 'fable xhigh'],
-      ['discuss-mission-idea-open-question', 'fable xhigh'],
       ['discuss-mission-idea-open-question-with-input', 'fable high'],
       ['discuss-in-mission-idea-context', 'fable high'],
       ['discuss-in-mission-idea-context-on-decision', 'fable high'],
@@ -1036,6 +1035,54 @@ test('state stored under the removed answer-open-question-with-recommendation jo
   );
   assert.ok(!overlayVariantStore(shippedRecipes, store, file).some((recipe) => recipe.name === REMOVED), 'with no own block of the name, the stored variants form no recipe');
   assert.ok(!settingsRecipes(shippedRecipes, store, file, Object.values(BUTTON_RECIPES)).some((recipe) => recipe.name === REMOVED), 'and the Settings window lists none');
+});
+
+test('what was stored under the removed discuss-mission-idea-open-question is read without listing it and left as it stood, and joins a recipe of that name of the project or the user, which no page draws', () => {
+  const REMOVED = 'discuss-mission-idea-open-question';
+  const KEPT = 'discuss-mission-idea-open-question-with-input';
+  const buttons: readonly string[] = Object.values(BUTTON_RECIPES);
+  assert.ok(!buttons.includes(REMOVED) && buttons.includes(KEPT), "Give input's recipe alone is run by a button");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-removed-'));
+  try {
+    const file = path.join(dir, 'variants.json');
+    const lines = (effort: string) => [`claude "/gurita:${REMOVED} --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort ${effort}; # interactive`];
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        variants: [
+          { recipe: REMOVED, name: 'Talk', lines: lines('high'), copies: { name: 'fable xhigh', origin: 'shipped' } },
+          { recipe: REMOVED, name: 'custom 1', lines: lines('medium'), from: { name: 'fable xhigh', origin: 'shipped' } },
+        ],
+        hidden: [{ recipe: REMOVED, name: 'fable xhigh', origin: 'shipped' }],
+        defaults: [{ recipe: REMOVED, name: 'custom 1', origin: 'stored' }],
+      }),
+    );
+    const before = fs.readFileSync(file, 'utf8');
+    const store = parseVariantStore(before, file);
+    const listed = (base: Recipe[]) => settingsRecipes(base, store, file, buttons);
+
+    const alone = readRecipes(SHIPPED_RECIPES, undefined, file);
+    assert.deepStrictEqual(alone, readRecipes(SHIPPED_RECIPES), 'the list reads as without a store');
+    assert.ok(!alone.some((recipe) => recipe.name === REMOVED) && alone.some((recipe) => recipe.name === KEPT));
+    const settings = listed(readRecipes(SHIPPED_RECIPES)).map((recipe) => recipe.name);
+    assert.ok(!settings.includes(REMOVED) && settings.includes(KEPT), 'Variants lists no entry of the removed name');
+
+    const held = path.join(dir, 'held.md');
+    fs.writeFileSync(held, `### ${REMOVED}\n\`\`\`\n${lines('xhigh')[0]}\n\`\`\`\n`);
+    for (const [group, own, project] of [['own', held, undefined], ['project', undefined, held]] as const) {
+      const recipes = readRecipes(SHIPPED_RECIPES, own, file, project);
+      const joined = byName(recipes, REMOVED);
+      assert.strictEqual(joined.group, group);
+      assert.deepStrictEqual(joined.variants.map((variant) => variant.name), ['default', 'Talk', 'custom 1'], group);
+      assert.strictEqual(defaultVariant(joined).name, 'custom 1', 'the picked default stands again');
+      assert.ok(!pageRecipes(recipes, ['path']).some((entry) => entry.name === REMOVED), 'no page draws it');
+      const entry = listed(readRecipes(SHIPPED_RECIPES, own, undefined, project)).find((recipe) => recipe.name === REMOVED);
+      assert.strictEqual(entry?.fixed, false, 'Variants lists it as an ordinary recipe');
+    }
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'the store is left as it stood');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('no shipped recipe completes one task: none holds a complete-task line or <Task Title>, the task run composing each task\'s line itself', () => {
@@ -1307,7 +1354,7 @@ test('the own recipe file defaults to ~/.gurita/recipes.md and honours the setti
   assert.strictEqual(ownRecipesFile('$HOME/recipes.md', '/home/someone'), '$HOME/recipes.md');
 });
 
-test('the button recipes carry the thirteen fixed names, each the bare name of its skill, or that name with a suffix on a second recipe of one skill', () => {
+test('the button recipes carry the twelve fixed names, each the bare name of its skill, or that name with a suffix saying what input it carries', () => {
   assert.deepStrictEqual(Object.values(BUTTON_RECIPES), [
     'discuss-open-question',
     'answer-open-question',
@@ -1318,7 +1365,6 @@ test('the button recipes carry the thirteen fixed names, each the bare name of i
     'discuss-in-mission-context',
     'init-mission-base-workflow',
     'review-mission-idea',
-    'discuss-mission-idea-open-question',
     'discuss-mission-idea-open-question-with-input',
     'discuss-in-mission-idea-context',
     'discuss-in-mission-idea-context-on-decision',
@@ -1419,7 +1465,7 @@ test('the shipped discuss-open-question recipe carries the optional note directl
   assert.ok(!pageRecipes(recipes, ['path']).some((entry) => entry.name === BUTTON_RECIPES.discussQuestion));
 });
 
-test('each of the five idea recipes ships as one line its action can run on the values it holds, kept out of the recipe list at every step', () => {
+test('each of the four idea recipes ships as one line its action can run on the values it holds, kept out of the recipe list at every step', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const flags = (effort: string) => `--dangerously-skip-permissions --model "fable" --effort ${effort};`;
   const expected: Record<IdeaButton, { name: string; line: string; headless: boolean }> = {
@@ -1427,11 +1473,6 @@ test('each of the five idea recipes ships as one line its action can run on the 
       name: 'review-mission-idea',
       line: `claude -p "/gurita:review-mission-idea --idea <idea path>" ${flags('xhigh')}`,
       headless: true,
-    },
-    discussIdeaQuestion: {
-      name: 'discuss-mission-idea-open-question',
-      line: `claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" ${flags('xhigh')} # interactive`,
-      headless: false,
     },
     inputIdeaQuestion: {
       name: 'discuss-mission-idea-open-question-with-input',
@@ -1475,7 +1516,7 @@ test('each of the five idea recipes ships as one line its action can run on the 
 test('no shipped recipe chains a review pass behind another idea step: every line on an idea stands alone in its recipe', () => {
   const recipes = parseShippedRecipes(fs.readFileSync(SHIPPED_RECIPES, 'utf8'), SHIPPED_RECIPES);
   const ideaLines = recipes.flatMap((recipe) => recipe.variants).filter((variant) => variant.lines.some((line) => line.includes('mission-idea')));
-  assert.strictEqual(ideaLines.length, 7, 'the opening, the promotion, and the five on an existing idea');
+  assert.strictEqual(ideaLines.length, 6, 'the opening, the promotion, and the four on an existing idea');
   assert.ok(ideaLines.every((variant) => variant.lines.length === 1));
 });
 

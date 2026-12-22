@@ -118,7 +118,6 @@ test("every shipped variant of one line, headless or interactive, set to go to C
     '/gurita:discuss-open-question --mission pkg/mission_alpha/ Pane Layout',
     '/gurita:discuss-new-mission-idea An idea',
     '/gurita:review-mission-idea --idea ideas/alpha/',
-    '/gurita:discuss-mission-idea-open-question --idea ideas/alpha/ Pane Layout',
     '/gurita:discuss-mission-idea-open-question --idea ideas/alpha/ Pane Layout. It reads on a phone',
     '/gurita:discuss-in-mission-idea-context --idea ideas/alpha/ What is left?',
     '/gurita:discuss-in-mission-idea-context --idea ideas/alpha/ On the decision Page layout: It reads on a phone',

@@ -888,15 +888,15 @@ export function selectedChoice(entry: PageRecipe): PageVariantChoice {
 }
 
 /**
- * The fixed names of the recipes the buttons outside the chains run, each the bare name of the
+ * The fixed names of the recipes the buttons outside the chains run, each the name of the
  * skill its one line invokes: two on a question's card, one on each alternative on that card,
  * the starting row and the bootstrap offer row of the side-bar view, the new-task
  * and discuss-in-mission-context buttons among a mission page's mission-wide actions in its
- * Actions list, and the six
- * working on an existing idea: its promotion to a mission, its review pass, the discussion of one of its open questions and
- * the input given on one, the free question about it, and the input given on one of its decisions
- * to be made during delivery. Where two recipes run one skill, the one taking no prepared input
- * keeps the skill's bare name and the other adds a hyphenated suffix saying what it carries.
+ * Actions list, and the five
+ * working on an existing idea: its promotion to a mission, its review pass, the input given on one
+ * of its open questions, the free question about it, and the input given on one of its decisions
+ * to be made during delivery. A recipe carrying a prepared input into a skill that also runs
+ * without one adds to the skill's name a hyphenated suffix saying what it carries.
  */
 export const BUTTON_RECIPES = {
   discussQuestion: 'discuss-open-question',
@@ -908,7 +908,6 @@ export const BUTTON_RECIPES = {
   askMission: 'discuss-in-mission-context',
   bootstrap: 'init-mission-base-workflow',
   reviewIdea: 'review-mission-idea',
-  discussIdeaQuestion: 'discuss-mission-idea-open-question',
   inputIdeaQuestion: 'discuss-mission-idea-open-question-with-input',
   askIdea: 'discuss-in-mission-idea-context',
   inputIdeaDecision: 'discuss-in-mission-idea-context-on-decision',

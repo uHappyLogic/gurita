@@ -2506,7 +2506,7 @@ test("an idea's run holding a headless line notifies its end while the idea's wi
     assert.deepStrictEqual(notifications, ['Alpha idea: promote-mission-idea-to-delivery finished.'], 'VS Code not focused, it is');
 
     useIdeaEditor(titles);
-    for (const name of ['discuss-mission-idea-open-question', 'discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision']) {
+    for (const name of ['discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision']) {
       await run(name, { outcome: 'finished' });
     }
     assert.deepStrictEqual(notifications, [], 'a run of one interactive line alone tells nothing');
@@ -2516,7 +2516,7 @@ test("an idea's run holding a headless line notifies its end while the idea's wi
 });
 
 test("on a connected project every run on an existing idea is handed a progress file and --remote-control, named for the idea's title, or its path, and the action, its other arguments an unconnected run's, while an unconnected project's, and the run that opens a new idea, are handed neither", async () => {
-  const names = ['review-mission-idea', 'discuss-mission-idea-open-question', 'discuss-mission-idea-open-question-with-input', 'discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision', 'promote-mission-idea-to-delivery'];
+  const names = ['review-mission-idea', 'discuss-mission-idea-open-question-with-input', 'discuss-in-mission-idea-context', 'discuss-in-mission-idea-context-on-decision', 'promote-mission-idea-to-delivery'];
   const startAll = async (): Promise<StubTerminal[]> => {
     const count = created.length;
     for (const name of names) {
@@ -2565,7 +2565,7 @@ test("a connected idea's interactive session stands with its way in on the idea'
   const path = 'ideas/spark/';
   const document = parseIdeaDocument('# Spark\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Where It Lives\n\nWhere?\n');
   const LIST = 'find it under its name in the session list, <https://claude.ai/code>.';
-  const OPEN = 'The session **Spark · discuss-mission-idea-open-question** is open for Remote Control: ';
+  const OPEN = 'The session **Spark · discuss-in-mission-idea-context** is open for Remote Control: ';
   const PLAIN = '**Open questions** standing.\nOpen questions: 1';
   try {
     const layout = await connectLayout('lib/mission_beside/', 'Beside', { path, title: 'Spark', document, state: { state: 'open-questions', count: 1 } });
@@ -2578,8 +2578,8 @@ test("a connected idea's interactive session stands with its way in on the idea'
     };
     assert.strictEqual(content(), PLAIN);
 
-    const talk = await start('discuss-mission-idea-open-question');
-    writeProgress(talk, 1, 1, 'discuss-mission-idea-open-question');
+    const talk = await start('discuss-in-mission-idea-context');
+    writeProgress(talk, 1, 1, 'discuss-in-mission-idea-context');
     await until(() => content() === `${PLAIN}\n${OPEN}${LIST}`, 'the way in is drawn');
     writeRemoteId(talk, 'session_01Spark');
     await until(() => content() === `${PLAIN}\n${OPEN}open it at <https://claude.ai/code/session_01Spark>, or ${LIST}`, 'with the direct link once its id is known');

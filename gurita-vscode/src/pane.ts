@@ -508,7 +508,7 @@ export interface AutoAssignPart {
   outcome?: PostedOutcome;
 }
 
-/** One of the thirteen actions outside the recipe list, each running the recipe of its fixed name. */
+/** One of the twelve actions outside the recipe list, each running the recipe of its fixed name. */
 type FixedButton = keyof typeof BUTTON_RECIPES;
 
 /**
@@ -518,11 +518,11 @@ type FixedButton = keyof typeof BUTTON_RECIPES;
  */
 type PageButton = Exclude<FixedButton, MissionButton | IdeaAction | 'answerWithAlternative'>;
 
-/** An action that runs on an existing idea: the five of its own, and the promotion to a mission, which its row in the side-bar view offers too. */
+/** An action that runs on an existing idea: the four of its own, and the promotion to a mission, which its row in the side-bar view offers too. */
 export type IdeaAction = IdeaButton | 'promoteIdea';
 
 /** The actions an idea's window posts a button for. */
-const IDEA_ACTIONS: readonly IdeaAction[] = ['reviewIdea', 'askIdea', 'promoteIdea', 'discussIdeaQuestion', 'inputIdeaQuestion', 'inputIdeaDecision'];
+const IDEA_ACTIONS: readonly IdeaAction[] = ['reviewIdea', 'askIdea', 'promoteIdea', 'inputIdeaQuestion', 'inputIdeaDecision'];
 
 /** The fixed-name buttons on a mission's page posted once with its mission, by the button. */
 const PAGE_BUTTONS: readonly PageButton[] = ['discussQuestion', 'answerQuestion', 'discussTask', 'askMission'];
@@ -2877,7 +2877,6 @@ const BUTTON_PLACEHOLDERS: Record<FixedButton, readonly string[]> = {
   askMission: ['path', ...MISSION_ACTIONS.askMission.typed],
   bootstrap: MISSION_BUTTONS.bootstrap.typed,
   reviewIdea: ideaPlaceholders('reviewIdea'),
-  discussIdeaQuestion: ideaPlaceholders('discussIdeaQuestion'),
   inputIdeaQuestion: ideaPlaceholders('inputIdeaQuestion'),
   askIdea: ideaPlaceholders('askIdea'),
   inputIdeaDecision: ideaPlaceholders('inputIdeaDecision'),

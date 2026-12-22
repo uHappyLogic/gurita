@@ -44,10 +44,10 @@
 // looked at afresh every `THINKING_POLL_MS`, a shown window whose button does something else now being
 // answered again (`watchThinking`), and a click opens the session running as it arrives.
 //
-// The buttons are six, each running a shipped recipe by its fixed name (`ideaButtons` in `pane.ts`), so
+// The buttons are five, each running a shipped recipe by its fixed name (`ideaButtons` in `pane.ts`), so
 // a recipe of the project's or the user's own file only adds variants to them: the review pass, the
-// free question, and the promotion, which concern the whole idea; the discussion of an open question
-// and the input given on one; and the input given on a decision to be made during delivery. Each one's
+// free question, and the promotion, which concern the whole idea; the input given on an open
+// question; and the input given on a decision to be made during delivery. Each one's
 // variant is remembered once per project, shared with every other idea's window and with the
 // promotion's control on an idea's row. A click fills the idea's path and the Short Title or the
 // identifier it was made on, asks for the typed input alone, in the input panel, and starts the run

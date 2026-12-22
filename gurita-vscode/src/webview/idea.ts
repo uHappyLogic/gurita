@@ -28,8 +28,8 @@
 // Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
 // dropdown of its variants beside it, the default's entry marked `(default)`, and a note at its right, the promotion's carrying, while open
 // questions stand, the line the extension posts saying how many there are and that a promotion leaves
-// them unanswered. A question's card carries two more such buttons side by side, Discuss and Give
-// input, nothing standing on a sample, and every decision's card one, Give input, the dropdowns of them
+// them unanswered. A question's card carries one more such button, Give input, nothing standing on a
+// sample, and every decision's card one of its own, Give input too, the dropdowns of them
 // all standing on the one variant the extension posts for that button. A click posts the
 // button, the variant it stands on, and the Short Title or the identifier it was made on, and the
 // extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
@@ -93,7 +93,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { state: 'offered'; lines: string[]; variants: VariantChoice[]; selected: number }
     | { state: 'disabled'; cause: string };
 
-  type IdeaAction = 'reviewIdea' | 'askIdea' | 'promoteIdea' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'inputIdeaDecision';
+  type IdeaAction = 'reviewIdea' | 'askIdea' | 'promoteIdea' | 'inputIdeaQuestion' | 'inputIdeaDecision';
 
   interface Idea {
     path: string;
@@ -150,11 +150,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['askIdea', 'Ask in idea context', 'Type a question about the idea, or something you hold about it, and open an interactive session on it.'],
     ['promoteIdea', 'Promote to mission', "Create a mission from the idea's goal and mark the idea as handed over. The run starts at once."],
   ];
-  /** The buttons on a question's card, in order: each one's button, its label, and its hover text while its recipe cannot be run. */
-  const QUESTION_ACTIONS: [IdeaAction, string, string][] = [
-    ['discussIdeaQuestion', 'Discuss', 'Open an interactive session on this question'],
-    ['inputIdeaQuestion', 'Give input', "Type your input on this question, recorded in the idea's document"],
-  ];
+  /** The one button on a question's card: its button, its label, and its hover text while its recipe cannot be run. */
+  const QUESTION_ACTION: [IdeaAction, string, string] = ['inputIdeaQuestion', 'Give input', "Type your input on this question, recorded in the idea's document"];
+  /** The one button on a decision's card, in the same form. */
   const DECISION_ACTION: [IdeaAction, string, string] = ['inputIdeaDecision', 'Give input', 'Type your input on this decision and open an interactive session on it'];
   const RUNNING_WORD = 'Running';
   const ENDED_WORDS = { finished: 'Finished', stopped: 'Stopped' };
@@ -420,7 +418,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return view;
   }
 
-  /** One question's card: its Short Title with its two buttons, its text, and its samples where it has any. */
+  /** One question's card: its Short Title with its button, its text, and its samples where it has any. */
   function drawCard(idea: Idea, question: Question): HTMLElement {
     const card = element('article', undefined, 'card idea-question');
     card.setAttribute('aria-label', question.title);
@@ -430,7 +428,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     head.append(title);
     if (idea.handover === undefined) {
       const actions = element('div', undefined, 'card-actions');
-      actions.append(...QUESTION_ACTIONS.map((action) => actionEntry(idea, action, question.title)));
+      actions.append(actionEntry(idea, QUESTION_ACTION, question.title));
       head.append(actions);
     }
     card.append(head, rendered(question.text, 'idea-text'));

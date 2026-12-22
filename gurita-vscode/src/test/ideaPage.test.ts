@@ -20,12 +20,11 @@ const offered = (line: string, variants: string[] = ['default'], selected = 0) =
   variants: variants.map((name, index) => ({ name, own: false, ...(index === 0 ? { isDefault: true } : {}) })),
   selected,
 });
-/** What the extension posts for the six buttons, each one's first variant its default, the review pass offering two variants and standing on the second. */
+/** What the extension posts for the five buttons, each one's first variant its default, the review pass offering two variants and standing on the second. */
 const BUTTONS = {
   reviewIdea: offered('claude review', ['default', 'quick'], 1),
   askIdea: offered('claude ask'),
   promoteIdea: offered('claude promote'),
-  discussIdeaQuestion: offered('claude discuss'),
   inputIdeaQuestion: offered('claude input'),
   inputIdeaDecision: offered('claude decide'),
 };
@@ -282,7 +281,7 @@ test("the default's entry alone is marked (default) in every button's dropdown, 
     press(page, `${DECISIONS} (2)`);
     return [...questions, ...read().slice(3)];
   };
-  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input', 'Give input', 'Give input'];
+  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', 'Give input', 'Give input'];
   const expected = (marked: string[]) => labels.map((label) => [label, 'opus high', marked]);
   assert.deepStrictEqual(drawn(0), expected(['opus high (default)', 'quick']));
   assert.deepStrictEqual(drawn(1), expected(['opus high', 'quick (default)']), 'a default picked in the Settings window, not the variant selected');
@@ -297,19 +296,19 @@ test('the line on the questions a promotion leaves unanswered stands beside the 
   assert.deepStrictEqual(parts(page, 'promotion-notice'), []);
 });
 
-test("a question's card carries Discuss and Give input, posting its Short Title, and no sample carries a control", () => {
+test("a question's card carries Give input alone, posting its Short Title, and no sample carries a control", () => {
   const page = load();
   const card = part(page, 'card');
-  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button').map((each) => text(each.children[0])), ['Discuss', 'Give input']);
-  assert.strictEqual(selects(card).length, 2);
+  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button').map((each) => text(each.children[0])), ['Give input']);
+  assert.strictEqual(selects(card).length, 1);
   for (const sample of parts(page, 'sample')) {
     assert.ok(sample.all().every((each) => each.tagName !== 'button' && each.tagName !== 'select'));
   }
-  action(card, 'Discuss').click();
+  action(card, 'Give input').click();
   press(page, 'Next');
   action(part(page, 'card'), 'Give input').click();
   assert.deepStrictEqual(page.posted.slice(1), [
-    { type: 'runButton', idea: IDEA, button: 'discussIdeaQuestion', variant: 'default', on: 'One' },
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'One' },
     { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'Two' },
   ]);
 });
@@ -419,7 +418,7 @@ test('every button that starts a run is disabled while a run of the idea goes, e
   const run = { recipe: 'discuss-in-mission-idea-context', variant: 'default', started: 988 };
   const starting = (page: Page) => parts(page, 'action').map((each) => [text(each.children[0]), each.disabled]);
   const labelled = (names: string[], disabled: boolean) => names.map((name) => [name, disabled]);
-  const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Discuss', 'Give input'];
+  const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input'];
   const onDecisions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', 'Give input'];
   const page = load();
   assert.deepStrictEqual(starting(page), labelled(onQuestions, false));

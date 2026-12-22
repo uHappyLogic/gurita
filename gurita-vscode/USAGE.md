@@ -858,8 +858,7 @@ longer found stays open on the notice saying so.
     them unanswered; it only informs, and with none standing it is not shown.
 - **Open questions**, the pane the window opens on, shows one question at a time as a card: its Short
   Title, its text, and its samples. **First**, **Previous**, and **Next**, or the left and right arrow
-  keys, step through them. The card carries two buttons side by side: **Discuss** opens an interactive
-  session on the question, the `discuss-mission-idea-open-question` recipe, and **Give input** asks for
+  keys, step through them. The card carries one button, **Give input**, which asks for
   your input in the input panel and records it in a headless run, the
   `discuss-mission-idea-open-question-with-input` recipe. A sample carries no control: to take one,
   give it as your input.
@@ -886,7 +885,7 @@ uncommitted change.
 
 While a run of the idea goes, whichever button started it, headless or interactive, the page draws
 all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
-context**, **Promote to mission**, **Discuss**, and **Give input** on the question's card and on every
+context**, **Promote to mission**, and **Give input** on the question's card and on every
 decision's. They are enabled again the moment the run ends. Everything else stays usable meanwhile:
 the buttons' dropdowns, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
 terminal**.
@@ -1421,7 +1420,7 @@ While a run of a mission or of an idea goes, the status area on its page carries
 button beside **Show terminal**, so you can read what the model thinks and does in the step running
 now, such as deriving the tasks or recommending answers, without looking for its session yourself. It
 stands there for the length of every run, a mission's chain, its **Auto-assign** run, and its task run
-alike, and every run of an idea, whichever of its window's six buttons started it, a promotion started
+alike, and every run of an idea, whichever of its window's five buttons started it, a promotion started
 from the idea's row included. It leaves with **Show terminal** the moment the run ends, so the headline
 of an ended run carries no button.
 
@@ -1442,7 +1441,7 @@ of an ended run carries no button.
   | is an interactive line of a chain, on any harness | `The running step's session is open in the run's terminal.` |
 
   During the task run the first two speak of the running task in place of the step. On an idea,
-  **Discuss**, **Ask in idea context**, and **Give input** on a decision run one interactive line as
+  **Ask in idea context** and **Give input** on a decision run one interactive line as
   shipped, so the button stands disabled through them with the last text, the session being the one in
   the run's terminal.
 - **What a click opens.** The session of the step running at the moment of the click. During the task
@@ -2008,7 +2007,7 @@ store itself, and the extension writes nothing into the project.
 ### Variants
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
-opens: the chains, the nine recipes the buttons and rows outside the recipe list run by their fixed names, the five that work on an existing idea,
+opens: the chains, the eight recipes the buttons and rows outside the recipe list run by their fixed names, the four that work on an existing idea,
 and the recipes and variants of the project's recipe file and of your own recipe file. They stand in one flat alphabetical list, sorted by name
 with a capital and its small letter counting as one, whatever file a recipe comes from and
 with no grouping by source, so `discuss-new-task` stands between `Derive tasks` and
@@ -2202,8 +2201,8 @@ on its result, as checked with `codex` 0.159.3. Switched back, the line becomes
 `Claude Desktop interactive` is offered in a line's harness dropdown, after the six CLI entries,
 only in a local macOS window (see The harness check above) and only on a variant's last line,
 headless or interactive: the one line of any one-line variant and the last line of any chain.
-Among the shipped recipes that is eighteen lines: the one line of `Finish mission`, of each of
-the eight button recipes, and of each of the five idea recipes, and the last line of `Review requirements`,
+Among the shipped recipes that is seventeen lines: the one line of `Finish mission`, of each of
+the eight button recipes, and of each of the four idea recipes, and the last line of `Review requirements`,
 `Approve picks and review again`, `Derive tasks`, and
 `Derive and complete tasks`. No earlier line of a chain and no line in neither form is
 offered it, and a pick of it there is refused and
@@ -2592,14 +2591,14 @@ reports none, as for an Auto-assign run, a refused run, or a task with no assign
 a chain's interactive `claude` line or a stopped task's session reopened for you on Claude Code,
 is started for Claude Code's Remote Control (see Remote Control on interactive lines under The
 runner), so you can carry it from claude.ai/code or the Claude app. So is every interactive `claude`
-session of a run started on an idea that already exists, such as **Discuss** on one of its open
-questions. The conversation of a **New idea** run is not, since no idea stands yet as it starts.
+session of a run started on an idea that already exists, such as **Ask in idea
+context**. The conversation of a **New idea** run is not, since no idea stands yet as it starts.
 
 - **Its way in.** While the session is open the mission's status message, or the first message of the
   idea's post for a session on an idea, holds one line for it, with the session's name and the link
   to the session list, where you find the session under that name: `The session **Data import · discuss-new-task** is open for Remote Control: find it under
   its name in the session list, <https://claude.ai/code>.`, a task's naming the task too and an
-  idea's opening on the idea's title, as `Offline export · discuss-mission-idea-open-question`. The line is
+  idea's opening on the idea's title, as `Offline export · discuss-in-mission-idea-context`. The line is
   edited in silently and edited out when the session is left: when the chain goes on to its next
   line, the reopened task ends, or the run ends.
 - **Once its id is known.** The session's hook writes the remote session's id into the run's id
@@ -3161,8 +3160,8 @@ has now. The chains and the task run took the names of their steps or their setu
 `Derive tasks`, `answer, derive, assign, complete` on `Derive and complete tasks`, and
 `per-task assignment` on `Complete tasks`. The recipes of one line took their line's model and
 effort: `opus high` on `Finish mission`; `fable xhigh` on
-`discuss-open-question`, `discuss-new-mission-idea`, `review-mission-idea`, and
-`discuss-mission-idea-open-question`; `sonnet medium` on `promote-mission-idea-to-delivery` and
+`discuss-open-question`, `discuss-new-mission-idea`, and
+`review-mission-idea`; `sonnet medium` on `promote-mission-idea-to-delivery` and
 `init-mission-base-workflow`; and `fable high` on `discuss-mission-idea-open-question-with-input`,
 `discuss-in-mission-idea-context`, `discuss-in-mission-idea-context-on-decision`,
 `discuss-new-task`, `discuss-in-mission-context`, `answer-open-question`, and
@@ -3195,6 +3194,16 @@ variants stored under it alone are listed nowhere. A recipe of that name in your
 a recipe of your own, joined by the variants stored under the name, which the Settings window lists
 as an ordinary recipe, and which no mission page draws, since each of its
 variants holds `<Short Title>`, a value the page's action list cannot fill.
+
+The file also shipped a recipe `discuss-mission-idea-open-question`, run by a **Discuss** button an
+idea's question card no longer carries: the card's one button is **Give input**, whose recipe,
+`discuss-mission-idea-open-question-with-input`, runs the same skill and ships as before. Nothing
+removes or changes what you stored under the removed name in `~/.gurita/variants.json`, a renamed or
+changed variant, a record of a deleted one, and a picked default alike, but it is listed nowhere,
+neither in the Settings window nor on a page, unless the project's recipe file or your own holds a
+recipe of that name. That recipe is then one of the project's or of your own, joined by what you
+stored under the name, which the Settings window lists as an ordinary recipe and no button of an
+idea's window runs.
 
 The file also shipped four recipes of one headless `complete-task` line each,
 `Single task with Opus xHigh (Claude Code)`, `Single task with Opus High (Claude Code)`,
@@ -3246,7 +3255,7 @@ an idea's window and the side-bar view's rows run the recipes of these fixed nam
 and `discuss-open-question`'s is
 `claude "/gurita:discuss-open-question --mission <path> <Short Title>. <note>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`.
 
-Five further recipes work on an idea that already exists, each of one `claude` line and none
+Four further recipes work on an idea that already exists, each of one `claude` line and none
 declaring a step. The extension's actions on an idea go by these fixed names, so no mission page
 lists them, and a recipe of the same name in the project's file or in your own adds variants to
 them. The buttons of the idea windows start them (see The idea windows); the Settings window lists and edits them as it does every
@@ -3254,11 +3263,8 @@ other recipe.
 
 - `review-mission-idea` runs one review pass over the idea, headless:
   `claude -p "/gurita:review-mission-idea --idea <idea path>" --dangerously-skip-permissions --model "fable" --effort xhigh;`
-- `discuss-mission-idea-open-question` opens a session on one of the idea's open questions, named by
-  its Short Title alone:
-  `claude "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>" --dangerously-skip-permissions --model "fable" --effort xhigh; # interactive`
-- `discuss-mission-idea-open-question-with-input` records the input you type for such a question,
-  headless:
+- `discuss-mission-idea-open-question-with-input` records the input you type for one of the idea's
+  open questions, named by its Short Title, headless:
   `claude -p "/gurita:discuss-mission-idea-open-question --idea <idea path> <Short Title>. <idea input>" --dangerously-skip-permissions --model "fable" --effort high;`
 - `discuss-in-mission-idea-context` opens a session on a question about the idea, or on something
   you hold about it:
@@ -3267,8 +3273,8 @@ other recipe.
   idea's decisions to be made during delivery:
   `claude "/gurita:discuss-in-mission-idea-context --idea <idea path> On the decision <Decision Identifier>: <idea input>" --dangerously-skip-permissions --model "fable" --effort high; # interactive`
 
-Where two of them run one skill, the one taking no prepared input keeps the skill's name and the
-other adds a suffix saying what it carries. The words `On the decision` stand in the last line
+A recipe carrying a prepared input into a skill that also runs without one adds to the skill's name
+a suffix saying what it carries, as `-with-input` and `-on-decision` do. The words `On the decision` stand in the last line
 itself, so you edit them like the rest of the line, and nothing checks them. No shipped recipe
 chains a review pass behind another idea step: you start each pass yourself.
 

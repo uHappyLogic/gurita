@@ -1,6 +1,6 @@
 // The values a button's run needs typed, and the prompts asking for them, importing nothing from
 // `vscode`: one table each for a question card's two buttons, the two mission-wide actions taking a
-// value, the starting row with the bootstrap offer, and the five actions on an existing
+// value, the starting row with the bootstrap offer, and the four actions on an existing
 // idea, each naming in order the placeholders its click asks for, and one prompt per typed value. The mission page asks for them
 // in VS Code's own input UI (`askValues` in `pane.ts`), a long value in the input panel and every
 // other in an input box.
@@ -32,7 +32,7 @@ export const MISSION_BUTTONS: Readonly<Record<StartingButton, { typed: readonly 
 };
 
 /** An action on an existing idea, by the key its fixed-name recipe is listed under. */
-export type IdeaButton = 'reviewIdea' | 'discussIdeaQuestion' | 'inputIdeaQuestion' | 'askIdea' | 'inputIdeaDecision';
+export type IdeaButton = 'reviewIdea' | 'inputIdeaQuestion' | 'askIdea' | 'inputIdeaDecision';
 
 /**
  * The placeholder values each action on an existing idea fills: `selected`, beyond the idea's path,
@@ -40,7 +40,6 @@ export type IdeaButton = 'reviewIdea' | 'discussIdeaQuestion' | 'inputIdeaQuesti
  */
 export const IDEA_BUTTONS: Readonly<Record<IdeaButton, { selected: readonly string[]; typed: readonly string[] }>> = {
   reviewIdea: { selected: [], typed: [] },
-  discussIdeaQuestion: { selected: ['Short Title'], typed: [] },
   inputIdeaQuestion: { selected: ['Short Title'], typed: ['idea input'] },
   askIdea: { selected: [], typed: ['idea question'] },
   inputIdeaDecision: { selected: ['Decision Identifier'], typed: ['idea input'] },
