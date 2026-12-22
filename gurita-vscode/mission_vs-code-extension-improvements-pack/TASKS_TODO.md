@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Draw Assigned Icons On Rows, Tabs, Terminals
-
-Draw each mission's and each idea's assigned icon in place of the shared `rocket` and `lightbulb` wherever those stand for it, on its side-bar row while idle (`loading~spin` and `bell-dot` still taking its place while a run goes and while it waits on you), on its window's tab, and on its runs' terminals, each through a `ThemeIcon` tinted with its colour, the extension shipping no icon file, so the kept icon is identical through the promotion. It is verified by the tree's, the windows', and the runs' tests reading the assigned icon and its colour at each place for a mission, an idea, and a promoted pair, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Title Idea Windows With Their Kind
 
 Title an idea's window with the word in front, as `Idea: <title>`, the one place where nothing else says the kind now that the icon tells which piece of work it is, while a mission's tab keeps its bare title as the unmarked case and rows stay told apart by the **Ideas** group and terminals by the path in their name, both unchanged. It is verified by the idea window's tests of the title on a window opened and on one restored, and by `gurita-vscode/USAGE.md` stating it.

@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { FakeServer, SERVER_ID } from './fakeServer';
 import { takeStepSessionFile } from './stepSessionFile';
 import { COLOURS_KEY, storedColours } from '../colours';
+import { ICONS_KEY, storedIcons } from '../icons';
 import { GIT_WATCHED_PATTERN, IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 import { KEPT_RESULTS_KEY, SAVED_PICKS_KEY, briefHash, keepResult, makeKeptResult, makeSavedPick, removeSavedPick, savePick } from '../assignmentStores';
 import { enabledHarnesses, fillAssignPrompt, readAssignPrompt } from '../assignPrompt';
@@ -1046,7 +1047,7 @@ test("a mission window's tab is titled with its mission's title alone, every col
     };
     const titles = (): string[] => [CHI, CHI_ROOT, PSI].map((mission) => (windowOf.get(mission) as StubPanel).title);
 
-    // A lone title: each tab carries its mission's title alone, and every one the fixed codicon.
+    // A lone title: each tab carries its mission's title alone.
     const psi = openWindow(PSI);
     await refreshed(PSI);
     assert.strictEqual(psi.title, 'Lone title');
@@ -1054,19 +1055,23 @@ test("a mission window's tab is titled with its mission's title alone, every col
     assert.deepStrictEqual(titles(), ['Shared title', 'Another title', 'Lone title'], "a window opened afresh is titled from the session's read");
     for (const each of [chi, chiRoot, psi]) {
       assert.ok(each.iconPath instanceof StubThemeIcon, 'every mission tab carries a built-in codicon through a ThemeIcon');
-      assert.strictEqual((each.iconPath as StubThemeIcon).id, pane.MISSION_WINDOW_ICON);
     }
-    assert.strictEqual(pane.MISSION_WINDOW_ICON, 'rocket');
 
-    // Each is drawn in its mission's kept colour, the one opened before the first read included, and
-    // follows a colour the next read finds changed.
+    // Each carries its mission's kept icon in its kept colour, the one opened before the first read included, and
+    // follows an icon and a colour the next read finds changed.
+    const icons = (): string[] => [chi, chiRoot, psi].map((each) => (each.iconPath as StubThemeIcon).id);
+    const keptIcons = storedIcons(context.workspaceState).missions;
+    assert.deepStrictEqual(icons(), [CHI, CHI_ROOT, PSI].map((mission) => keptIcons[mission]));
+    assert.strictEqual(new Set(icons()).size, 3, 'three missions, three icons');
     const drawn = (): (string | undefined)[] => [chi, chiRoot, psi].map((each) => (each.iconPath as StubThemeIcon).color?.id);
     const kept = (): (string | undefined)[] => [CHI, CHI_ROOT, PSI].map((mission) => storedColours(context.workspaceState).missions[mission]);
     assert.deepStrictEqual(drawn(), kept());
     assert.strictEqual(new Set(drawn()).size, 3, 'three missions, three colours');
     assert.ok(chi.iconPath instanceof StubThemeIcon && chi.iconPath.color instanceof StubThemeColor, 'through a ThemeColor');
     workspaceState.set(COLOURS_KEY, { missions: { [CHI]: 'terminal.ansiCyan', [CHI_ROOT]: 'terminal.ansiBlue', [PSI]: 'terminal.ansiMagenta' }, ideas: {} });
+    workspaceState.set(ICONS_KEY, { missions: { [CHI]: 'robot', [CHI_ROOT]: 'globe', [PSI]: 'gift' }, ideas: {} });
     await refreshed(CHI, CHI_ROOT, PSI);
+    assert.deepStrictEqual(icons(), ['robot', 'globe', 'gift']);
     assert.deepStrictEqual(drawn(), ['terminal.ansiCyan', 'terminal.ansiBlue', 'terminal.ansiMagenta']);
 
     // Two live missions sharing one title: both colliding tabs gain their scope, the lone one does not.

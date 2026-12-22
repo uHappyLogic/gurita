@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Page, loadScript } from './fakePage';
+import { ICON_SET, storedIcons } from '../icons';
 import { WATCHED_PATTERN } from '../refresh';
 // The mission windows, the ideas' windows, and the Settings window restored after a restart or a window reload, against
 // a stub of the `vscode` module standing in for the editor: the serializers the extension's
@@ -203,16 +204,23 @@ const pane = require('../pane') as typeof import('../pane');
 const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
+const { UNASSIGNED_MISSION_ICON } = require('../tints') as typeof import('../tints');
 Module._load = load;
+
+/** The project's `workspaceState`, by key. */
+const stored = new Map<string, unknown>();
 
 const context = {
   subscriptions: [] as unknown[],
   extensionUri: { fsPath: '/extension' },
   asAbsolutePath: (file: string) => packaged.get(file) ?? `/extension/${file}`,
   workspaceState: {
-    keys: () => [],
-    get: () => undefined,
-    update: () => Promise.resolve(),
+    keys: () => [...stored.keys()],
+    get: (key: string) => stored.get(key),
+    update: (key: string, value: unknown) => {
+      stored.set(key, value);
+      return Promise.resolve();
+    },
   },
 } as unknown as import('vscode').ExtensionContext;
 
@@ -356,12 +364,14 @@ test("a restored mission window starts the session's read, is taken over with it
   assert.strictEqual(restored.options?.enableScripts, true, "its webview's scripts are enabled again");
   assert.match(restored.html, /page\.js/, "its page shell loads the mission page's script");
   assert.match(restored.html, /id="root" data-mission="lib\/mission_alpha\/"/, "and carries the mission's path for the page to save");
-  assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === pane.MISSION_WINDOW_ICON, 'its tab carries the mission codicon');
+  assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === UNASSIGNED_MISSION_ICON, 'its tab carries the rocket while no icon is kept for its mission');
   assert.ok(restored.receive !== undefined, "it listens to its page's messages");
   await until(() => watchers === 1, "the restore starts the session's read, which watches the mission documents");
   restored.receive({ type: 'ready' });
   await until(() => postedOf(restored, 'page').length > 0, 'the page is drawn');
   assert.strictEqual((postedOf(restored, 'page')[0].mission as { path: string }).path, ALPHA, 'drawn from the read for its own path');
+  assert.ok((ICON_SET as readonly string[]).includes(restored.iconPath.id), 'the read hands its mission an icon of the set');
+  assert.strictEqual(restored.iconPath.id, storedIcons(context.workspaceState).missions[ALPHA], 'which its tab then carries');
   const page = loadScript('page.js', undefined, { dataset: { mission: ALPHA }, state: left });
   page.send(postedOf(restored, 'page')[0]);
   const drawn = page.root.all().map((each) => each.textContent);
@@ -502,7 +512,7 @@ test("a restored idea window is taken over with its page shell carrying its path
   assert.strictEqual(restored.options?.enableScripts, true, "its webview's scripts are enabled again");
   assert.match(restored.html, /idea\.js/);
   assert.match(restored.html, /id="root" data-idea="ideas\/guide\/"/, "its page shell carries the idea's path for the page to save");
-  assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === ideaWindow.IDEA_WINDOW_ICON);
+  assert.ok(restored.iconPath instanceof StubThemeIcon && restored.iconPath.id === storedIcons(context.workspaceState).ideas[GUIDE], "its tab carries the idea's icon at once");
   assert.strictEqual(restored.title, 'A better guide');
   const page = ideaPage(GUIDE, left);
   assert.deepStrictEqual(lastSaved(page), left, 'a restored page saves the place it was given back before anything is drawn');

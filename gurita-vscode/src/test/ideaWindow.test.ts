@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { COLOUR_PALETTE, storedColours } from '../colours';
+import { ICON_SET, storedIcons } from '../icons';
 // The ideas' windows, against a stub of the `vscode` module standing in for the editor, the
 // extension activated whole: the panel a click on an idea's row opens or reveals, the answer its
 // page's ready message gets and every kept re-read posts afresh, drawn from a git fixture, the two
@@ -227,6 +228,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const extension = require('../extension') as typeof import('../extension');
 const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
+const { ideaLook, storedLooks } = require('../tints') as typeof import('../tints');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 const { IDEAS_WATCHED_PATTERN } = require('../refresh') as typeof import('../refresh');
 const pane = require('../pane') as typeof import('../pane');
@@ -353,7 +355,7 @@ async function refresh(): Promise<void> {
 /** Runs the command a click on the row of the idea at `idea` runs. */
 function click(idea: string): void {
   const row = missionTree.ideaRows().find((each) => each.path === idea);
-  const command = row === undefined ? undefined : missionTree.ideaItem(row).command;
+  const command = row === undefined ? undefined : missionTree.ideaItem(row, ideaLook(storedLooks(context.workspaceState), idea)).command;
   assert.ok(command !== undefined, `the row of ${idea} has a click`);
   commands.get(command.command)?.(...(command.arguments ?? []));
 }
@@ -382,13 +384,18 @@ test("a window restored or opened before the first read settles is answered once
   const panel = ofIdea(GUIDE);
   panel.receive({ type: 'ready' });
   assert.deepStrictEqual([restored.posted, panel.posted], [[], []], 'nothing is answered while the first read is under way');
-  assert.deepStrictEqual([restored.iconPath, panel.iconPath].map((icon) => [icon?.id, icon?.color]), [['lightbulb', undefined], ['lightbulb', undefined]], 'no colour is kept yet');
+  assert.deepStrictEqual([restored.iconPath, panel.iconPath].map((icon) => [icon?.id, icon?.color]), [['lightbulb', undefined], ['lightbulb', undefined]], 'no icon and no colour is kept yet');
   await until(() => panel.posted.length > 0, 'the read is posted');
   assert.strictEqual(panel.title, 'A guide');
   assert.strictEqual(last(restored).type, 'idea');
   assert.strictEqual(restored.title, 'Handed');
-  const kept = storedColours(context.workspaceState).ideas;
-  assert.deepStrictEqual([restored.iconPath?.color?.id, panel.iconPath?.color?.id], [kept[HANDED], kept[GUIDE]], 'the first read tints the open tabs');
+  const [colours, icons] = [storedColours(context.workspaceState).ideas, storedIcons(context.workspaceState).ideas];
+  assert.ok(icons[HANDED] !== undefined && icons[GUIDE] !== undefined, 'the first read keeps an icon for each');
+  assert.deepStrictEqual(
+    [restored.iconPath, panel.iconPath].map((icon) => [icon?.id, icon?.color?.id]),
+    [[icons[HANDED], colours[HANDED]], [icons[GUIDE], colours[GUIDE]]],
+    'and draws the open tabs with their own icons and colours',
+  );
   restored.dispose();
   panel.dispose();
   panels.length = 0;
@@ -399,7 +406,8 @@ test("a click on an idea's row opens that idea's own window, and a further one r
   click(GUIDE);
   const panel = ofIdea('A guide');
   assert.strictEqual(ideaWindow.IDEA_VIEW_TYPE, 'gurita.idea');
-  assert.strictEqual(panel.iconPath?.id, missionTree.IDEA_ICON);
+  const look = [storedIcons(context.workspaceState).ideas[GUIDE], storedColours(context.workspaceState).ideas[GUIDE]];
+  assert.deepStrictEqual([panel.iconPath?.id, panel.iconPath?.color?.id], look, "the tab opens with the idea's icon and colour");
   const scripts = [...panel.html.matchAll(/src="webview:([^"]+)"/g)].map((each) => each[1]);
   assert.deepStrictEqual(scripts, ['/extension/out/webview/text.js', '/extension/out/webview/idea.js']);
   click(GUIDE);
@@ -472,6 +480,10 @@ test("a handed-over idea's window names its mission, lists what is left standing
   ofIdea('A guide').receive({ type: 'openMission', idea: GUIDE });
   assert.strictEqual(missionPanels().length, 1, 'an idea not handed over opens no mission');
 
+  const icons = [panel, missionPanels()[0]].map((each) => each.iconPath?.id);
+  assert.ok((ICON_SET as readonly (string | undefined)[]).includes(icons[0]), "the idea's tab carries an icon of the set");
+  assert.strictEqual(icons[0], icons[1], "a promoted mission's tab carries its idea's icon");
+  assert.notStrictEqual(ofIdea('A guide').iconPath?.id, icons[0], "another idea's tab carries another");
   const colours = [panel, missionPanels()[0]].map((each) => each.iconPath?.color?.id);
   assert.ok((COLOUR_PALETTE as readonly (string | undefined)[]).includes(colours[0]), "the idea's tab is coloured");
   assert.strictEqual(colours[0], colours[1], "a promoted mission's tab shows its idea's colour");
@@ -480,6 +492,7 @@ test("a handed-over idea's window names its mission, lists what is left standing
   fs.renameSync(path.join(root, MISSION), path.join(root, 'aside'));
   await refresh();
   assert.strictEqual(missionPanels()[0].iconPath?.color?.id, colours[1], "a window whose mission is no longer live keeps its tab's colour");
+  assert.strictEqual(missionPanels()[0].iconPath?.id, icons[1], 'and its icon');
   assert.deepStrictEqual((last(panel).idea as import('../ideaWindow').PostedIdea).handover, { mission: MISSION, live: false });
   panel.receive({ type: 'openMission', idea: HANDED });
   assert.strictEqual(missionPanels()[0].reveals, 0, 'a mission no longer live is not opened');
@@ -727,7 +740,7 @@ test('the window is posted its run as it starts and how it ended, a second click
   const terminal = await clicked(panel, { button: 'reviewIdea' });
   const { run } = postedIdea(panel);
   assert.deepStrictEqual([run?.recipe, run?.variant], ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea]);
-  const tab = { id: 'lightbulb', color: { id: storedColours(context.workspaceState).ideas[GUIDE] } };
+  const tab = { id: storedIcons(context.workspaceState).ideas[GUIDE], color: { id: storedColours(context.workspaceState).ideas[GUIDE] } };
   const drawnTab = () => JSON.parse(JSON.stringify(panel.iconPath));
   assert.deepStrictEqual(drawnTab(), tab, 'the tab keeps its coloured idle icon while the run goes');
   assert.strictEqual(postedIdea(panel).lastRun, undefined);

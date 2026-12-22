@@ -6,8 +6,8 @@
 // - Each pictures a thing and differs from every other in silhouette at 16 px.
 // - Left out are the icons the extension draws with a meaning of their own, on a row, a tab, or a
 //   command (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`, `refresh`, `gear`,
-//   `versions`), `rocket` and `lightbulb`, which say a mission and an idea, and every arrow, state
-//   mark, and logo.
+//   `versions`), `rocket` and `lightbulb`, which a mission and an idea carry while no icon is kept for
+//   them (`tints.ts`), and every arrow, state mark, and logo.
 // - Each stands in VS Code 1.107.0, the engine floor, whose codicons
 //   `src/test/fixtures/codicons-1.107.0.json` lists: an editor lacking one draws nothing in its place.
 //

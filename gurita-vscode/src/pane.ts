@@ -82,10 +82,10 @@
 // recipe, pane, or action button; either window draws its mission's page again from the next read
 // that lists the path. Each window's editor tab is titled with its mission's title alone, every
 // colliding tab gaining its mission's scope after a separator while another live mission carries
-// the same title, re-titled on every successful live read, and carries one fixed built-in codicon
-// through a `ThemeIcon`, with no image file, whatever the state of the mission's run, drawn in the
-// colour the project keeps for the mission (`colours.ts`) and tinted again on every re-read that
-// keeps the colours. The mission windows open before a restart or a window
+// the same title, re-titled on every successful live read, and carries the built-in codicon the
+// project keeps for the mission (`icons.ts`) through a `ThemeIcon`, with no image file, whatever the
+// state of the mission's run, in the colour kept for it (`colours.ts`), both drawn again on every
+// re-read that keeps them (`tints.ts`). The mission windows open before a restart or a window
 // reload come back in the editor group and tab position they held, through a
 // `WebviewPanelSerializer` for their view type: each page keeps its mission's path in the webview
 // state it saves, and a restored window is taken over as one opened afresh, its restore starting the
@@ -408,16 +408,13 @@ import {
   sessionNotReported,
   transcriptNotWritten,
 } from './thinkingWindow';
-import { keepColours, missionColour, storedColours } from './colours';
+import { keepColours } from './colours';
 import { keepIcons } from './icons';
 import { standingOf } from './keptMarks';
-import { MISSION_IDLE_ICON, tintTab } from './tints';
+import { drawTab, missionLook, storedLooks } from './tints';
 
 /** The view type of every mission window. */
 export const MISSION_VIEW_TYPE = 'gurita.mission';
-
-/** The built-in codicon every mission window's editor tab carries, through a `ThemeIcon`, so no image file is made for it. */
-export const MISSION_WINDOW_ICON = MISSION_IDLE_ICON;
 
 /** What stands between a colliding mission window's title and its mission's scope on its editor tab. */
 export const TAB_SCOPE_SEPARATOR = ' — ';
@@ -1144,15 +1141,15 @@ function keepStanding(context: vscode.ExtensionContext, live: readonly LiveMissi
 }
 
 /**
- * Draws the codicon of every open mission window's editor tab, shown or hidden, in the colour kept
- * for its mission, so a window opened before its mission had a colour takes it, and one whose
- * mission's colour changed follows; a window whose mission is no longer live keeps the colour it has.
+ * Draws on every open mission window's editor tab, shown or hidden, the codicon kept for its mission
+ * in the colour kept for it, so a window opened before its mission had them takes them, and one whose
+ * mission's changed follows; a window whose mission is no longer live keeps the ones it has.
  * The open Show thinking windows' tabs, of missions and ideas alike, are tinted with them.
  */
 function tintWindows(context: vscode.ExtensionContext): void {
-  const colours = storedColours(context.workspaceState);
+  const kept = storedLooks(context.workspaceState);
   for (const each of windows.values()) {
-    tintTab(each.panel, MISSION_WINDOW_ICON, missionColour(colours, each.mission));
+    drawTab(each.panel, missionLook(kept, each.mission));
   }
   tintThinkingWindows(context);
 }
@@ -1161,7 +1158,7 @@ function tintWindows(context: vscode.ExtensionContext): void {
  * Opens the window of the mission at `mission`, or reveals it when one is already open, starting the
  * session's live read when nothing has started it yet: a webview panel of its own in the active
  * editor column, its tab titled as `tabTitles` titles the mission from the session's read, else with
- * its path, and carrying the one fixed mission codicon in the mission's colour, beside every other
+ * its path, and carrying the mission's codicon in its colour, beside every other
  * mission's window. Every successful live read re-titles and re-tints the open windows' tabs. A window created afresh is the active editor at once, and
  * any window becoming the active editor later raises a view-state change, so each brings the
  * mission's run terminal forward, without taking the focus, while that run is going; a reveal of
@@ -1239,14 +1236,15 @@ function restoreMissionWindow(context: vscode.ExtensionContext, panel: vscode.We
 }
 
 /**
- * Takes the panel `created` over as the window of the mission at `mission`: its tab's codicon in the
- * mission's colour, uncoloured until a read gives the mission one, its page shell titled `title` and
+ * Takes the panel `created` over as the window of the mission at `mission`: its tab
+ * carrying the mission's codicon in its colour, the uncoloured rocket until a read hands the mission
+ * both, its page shell titled `title` and
  * carrying the mission's path, and its listeners, the page's messages, its view-state changes, and
  * its disposal.
  */
 function hookMissionWindow(context: vscode.ExtensionContext, mission: string, created: vscode.WebviewPanel, title: string): void {
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
-  tintTab(created, MISSION_WINDOW_ICON, missionColour(storedColours(context.workspaceState), mission));
+  drawTab(created, missionLook(storedLooks(context.workspaceState), mission));
   const win: MissionWindow = { mission, panel: created };
   windows.set(mission, win);
   created.webview.html = pageShell(created.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'page.js')], title, { mission });

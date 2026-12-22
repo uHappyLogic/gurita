@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { COLOURS_KEY } from '../colours';
+import { ICON_SET } from '../icons';
 import { antigravityEntries, antigravityJoin, codexEntries, linesEntries } from '../sessionTranscript';
 // A Show thinking window, against a stub of the `vscode` module standing in for the editor: the
 // webview panel it opens for a task's session, the session its page's ready message is answered
@@ -119,7 +120,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const thinkingWindow = require('../thinkingWindow') as typeof import('../thinkingWindow');
 const runs = require('../runs') as typeof import('../runs');
-const { IDEA_IDLE_ICON, MISSION_IDLE_ICON } = require('../tints') as typeof import('../tints');
+const { UNASSIGNED_IDEA_ICON, UNASSIGNED_MISSION_ICON } = require('../tints') as typeof import('../tints');
 Module._load = load;
 
 /** What the stub's `workspaceState` holds, by key. */
@@ -197,7 +198,7 @@ test("a Show thinking window's tab carries the eye, neither a mission's window's
   const opened: StubPanel[] = [];
   try {
     assert.strictEqual(thinkingWindow.THINKING_WINDOW_ICON, 'eye');
-    assert.ok(![MISSION_IDLE_ICON, IDEA_IDLE_ICON].includes(thinkingWindow.THINKING_WINDOW_ICON));
+    assert.ok(![UNASSIGNED_MISSION_ICON, UNASSIGNED_IDEA_ICON, ...ICON_SET].includes(thinkingWindow.THINKING_WINDOW_ICON));
     const early = open({ mission }, 'early');
     opened.push(early);
     assert.deepStrictEqual(tabOf(early), ['eye', undefined], 'uncoloured while no colour is kept');

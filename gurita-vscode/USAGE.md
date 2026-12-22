@@ -164,8 +164,9 @@ offers) is hidden from the Command Palette.
 - Its icon spins while a run started for the mission is going, until the run ends at its end
   file, or its terminal closes should that come first (see When a run ends below). While no run
   of it goes and the mission waits on you, the icon is a bell with a dot (`bell-dot`), and
-  otherwise, the mission merely idle, it is a steady rocket. All three are drawn in the mission's
-  colour (see Each mission's and idea's colour below).
+  otherwise, the mission merely idle, it is the mission's own icon, steady (see Each mission's and
+  idea's icon below). All three are drawn in the mission's colour (see Each mission's and idea's
+  colour below).
 - A mission waits on you in exactly two states. One is recommendations standing to be approved:
   every open question carries a pick, so the step is **Derive tasks** with questions still open.
   The other is a run that stopped, from the moment it stops, at its end file, until its terminal
@@ -254,9 +255,9 @@ read, with no mission live too, and not while they cannot be read.
   changed after its last review is not told.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
-  open (see An idea's runs below). Otherwise it is a steady light bulb, however many open questions
-  stand. All three are drawn in the idea's colour (see Each mission's and idea's colour below). An
-  idea that waits counts in the view's badge.
+  open (see An idea's runs below). Otherwise it is the idea's own icon, steady, however many open
+  questions stand (see Each mission's and idea's icon below). All three are drawn in the idea's colour
+  (see Each mission's and idea's colour below). An idea that waits counts in the view's badge.
 - Its hover text gives the title, the path, the state in words, the number of open questions, and
   whether a run is going. For an idea with no review recorded it adds that a review pass that found
   nothing to raise or list leaves no record.
@@ -305,21 +306,21 @@ green, yellow, blue, magenta, and cyan (`terminal.ansiRed`, `terminal.ansiGreen`
 theme decides how each of them looks, light, dark, and high-contrast alike; the extension adds no
 colour to the theme and holds none of its own.
 
-In the side bar the colour tints the icon of the mission's or the idea's row in every state: the
-rocket or the light bulb while idle, the spinning icon while a run goes, and the bell with a dot
-while it waits on you. The other rows' icons stay uncoloured.
+In the side bar the colour tints the icon of the mission's or the idea's row in every state: its own
+icon (see Each mission's and idea's icon below) while idle, the spinning icon while a run goes, and the
+bell with a dot while it waits on you. The other rows' icons stay uncoloured.
 
 In the editor area the same colour tints the icon on the tab of the mission's or the idea's window:
-the rocket or the light bulb, kept whatever the state of the run. It needs an editor built on VS Code
+its own icon, kept whatever the state of the run. It needs an editor built on VS Code
 1.108.0 or later: one below 1.108, which the extension still runs on from 1.107.0, draws the tab with
 no icon and therefore no colour. A window that stays open after its mission or idea is gone keeps its
-tab's colour until you close it. The tab of every thinking window (see Showing a task's thinking below)
+tab's icon and colour until you close it. The tab of every thinking window (see Showing a task's thinking below)
 takes the colour of the mission or the idea its session belongs to in the same way, on an eye, an icon
-of its own that tells it from the mission's and the idea's window.
+of its own that tells it from every mission's and idea's window.
 
 In the terminal panel every run's terminal carries the icon of what it runs for in that one's colour:
-the rocket for a mission's run and the light bulb for an idea's run, its promotion to a mission
-included. The terminal of a run that belongs to neither, such as one opening a new idea, keeps the
+the mission's own icon for a mission's run and the idea's own for an idea's run, its promotion to a
+mission included. The terminal of a run that belongs to neither, such as one opening a new idea, keeps the
 editor's default terminal icon. A terminal keeps the icon and colour it was created with.
 
 - A mission or an idea gets its colour when the extension first reads it: the first of the six that
@@ -343,8 +344,11 @@ project's files, so the same mission may carry another colour on another machine
 ### Each mission's and idea's icon
 
 Every live mission and every idea is also handed an icon of its own, whether or not its window is
-open, with nothing to pick or set. The rows, tabs, and terminals do not draw it yet: they show the
-rocket and the light bulb described above.
+open, with nothing to pick or set. It tells which piece of work it is at each of the places the colour
+tints: on its row in the side bar while idle, the spinning icon and the bell with a dot still taking
+its place while a run goes and while it waits on you, on its window's tab, and on its runs' terminals.
+While none is kept for it yet, as on a window that comes back before the first read that hands one out,
+a mission shows an uncoloured rocket and an idea an uncoloured light bulb.
 
 The icons are a fixed list of 44 of VS Code's built-in icons (codicons), each picturing a thing and
 told from the others by its outline, handed out in this order: `flame`, `beaker`, `squirrel`, `piano`,
@@ -366,7 +370,8 @@ them all.
 - The icon stays the same through every re-read, a window reload, and other missions and ideas coming
   and going.
 - A mission promoted from an idea takes that idea's icon, told by the handover mark as for the colour.
-  The handed-over idea keeps it too, and the two count as one carrier.
+  The handed-over idea keeps it too, and the two count as one carrier, so the row, the tab, and the
+  terminals look the same before and after the promotion.
 - Once a mission or an idea no longer stands, its icon is free to be handed out again. A read of the
   live missions or of `ideas/` that fails frees nothing.
 
@@ -418,9 +423,10 @@ A click on a mission's row in the side-bar view opens that mission's own window 
 area, titled with the mission's title, or brings it forward when it is already open, so a mission
 never has two windows. Several missions' windows stand open at once, each showing that one
 mission's page with no tab row, and you close one as you close any editor tab. Each window's
-editor tab shows the mission's title alone and the rocket codicon in the mission's colour, whatever
+editor tab shows the mission's title alone and the mission's own icon in its colour, whatever
 the state of its run (on an editor built on VS Code 1.108.0 or later; on an older one the tab draws
-no icon and therefore no colour; see Each mission's and idea's colour above); while another live mission
+no icon and therefore no colour; see Each mission's and idea's colour and Each mission's and idea's
+icon above); while another live mission
 carries the same title, each of those tabs adds its mission's scope after a dash, such as
 `Shared title — lib`, and the tabs are re-titled on every re-read. Beside the
 side-bar view, the Command Palette's **Gurita: Open Mission…** (`gurita.openMission`) opens a
@@ -877,7 +883,7 @@ drawn from it is replaced by a notice naming the file.
 A click on an idea's row under **Ideas** opens that idea's own window in the editor area, or brings it
 forward when it is already open, so an idea never has two windows while several ideas' windows can
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
-none, and the light bulb codicon in the idea's colour, whatever the state of its run, on the same
+none, and the idea's own icon in its colour, whatever the state of its run, on the same
 editors a mission window's tab draws its icon on. **Open idea** on the page of the mission an idea was
 handed over as does the same as a click on the idea's row. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).

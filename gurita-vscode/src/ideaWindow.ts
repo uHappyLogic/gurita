@@ -8,7 +8,8 @@
 // keyboard focus, on the first re-read that lists it while that run's terminal is open (`onIdeaMade`
 // in `pane.ts`). Each window's editor tab is titled with the idea's title, its path where it has
 // none, re-titled on every re-read, and carries the codicon its idle row does through a `ThemeIcon`,
-// whatever the state of the idea's run, in the colour the project keeps for the idea (`colours.ts`).
+// whatever the state of the idea's run: the one the project keeps for the idea (`icons.ts`), in the
+// colour kept for it (`colours.ts`).
 //
 // Its `webview.html` is set once, to the page shell every window shares, loading the text renderer
 // and then its page script (`src/webview/idea.ts`), which posts a ready message on every load. Each
@@ -65,7 +66,6 @@
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { ideaColour, storedColours } from './colours';
 import { IDEA_NAME, IdeaDecision, IdeaPart, IdeaQuestion } from './ideaDocument';
 import { IdeaStatus, ideaStatus, promotionNotice } from './ideaRows';
 import { Idea } from './ideas';
@@ -98,14 +98,11 @@ import { BUTTON_RECIPES } from './recipes';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
 import { PostedRunThinking, RunThinking, openThinkingWindow, postedRunThinking, runningStepThinking, sameRunThinking } from './thinkingWindow';
-import { IDEA_IDLE_ICON, tintTab } from './tints';
+import { drawTab, ideaLook, storedLooks } from './tints';
 import { IDEA_BUTTONS } from './typedValues';
 
 /** The view type of every idea's window. */
 export const IDEA_VIEW_TYPE = 'gurita.idea';
-
-/** The built-in codicon every idea's window's editor tab carries, the one its row shows while idle. */
-export const IDEA_WINDOW_ICON = IDEA_IDLE_ICON;
 
 /** The command a click on an idea's row runs with the idea's path, opening or revealing its window, and which the Command Palette offers as Gurita: Open Idea… with no path. */
 export const OPEN_IDEA_COMMAND = 'gurita.openIdea';
@@ -292,19 +289,19 @@ function openRunThinking(context: vscode.ExtensionContext, win: IdeaWindow): voi
 }
 
 /**
- * Re-titles every open idea's window's tab, shown or hidden, draws its codicon in the idea's kept
- * colour, and answers those shown, the recipes read once for them all: after a re-read the session's live read kept, at a run's start and end, and once
+ * Re-titles every open idea's window's tab, shown or hidden, draws the idea's kept codicon in its
+ * kept colour, and answers those shown, the recipes read once for them all: after a re-read the session's live read kept, at a run's start and end, and once
  * what a button runs may have changed.
  */
 export function redrawIdeaWindows(context: vscode.ExtensionContext): void {
   let buttons: IdeaButtons | undefined;
-  const colours = storedColours(context.workspaceState);
+  const kept = storedLooks(context.workspaceState);
   for (const each of windows.values()) {
     const title = readIdea(each.idea)?.title;
     if (title !== undefined && each.panel.title !== title) {
       each.panel.title = title;
     }
-    tintTab(each.panel, IDEA_WINDOW_ICON, ideaColour(colours, each.idea));
+    drawTab(each.panel, ideaLook(kept, each.idea));
     if (each.panel.visible) {
       buttons ??= ideaButtons(context);
       answerWindow(context, each, buttons);
@@ -477,9 +474,9 @@ function restoreIdeaWindow(context: vscode.ExtensionContext, panel: vscode.Webvi
   hookIdeaWindow(context, idea, panel);
 }
 
-/** Takes the panel `panel` over as the window of the idea at `idea`: its tab's codicon in the idea's colour, its page shell carrying the idea's path, its page's messages, and its disposal. */
+/** Takes the panel `panel` over as the window of the idea at `idea`: its tab carrying the idea's codicon in its colour, its page shell carrying the idea's path, its page's messages, and its disposal. */
 function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: vscode.WebviewPanel): void {
-  tintTab(panel, IDEA_WINDOW_ICON, ideaColour(storedColours(context.workspaceState), idea));
+  drawTab(panel, ideaLook(storedLooks(context.workspaceState), idea));
   const win: IdeaWindow = { idea, panel };
   windows.set(idea, win);
   const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');

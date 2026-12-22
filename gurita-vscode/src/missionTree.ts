@@ -15,8 +15,8 @@
 // `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
-// (`stoppedMissions`), and a steady mission icon otherwise, each of the three drawn in the colour the
-// project keeps for the mission (`colours.ts`), as a `ThemeColor`. The view's badge counts the missions
+// (`stoppedMissions`), and the steady icon the project keeps for the mission (`icons.ts`) otherwise,
+// each of the three drawn in the colour kept for it (`colours.ts`), as a `ThemeColor`. The view's badge counts the missions
 // and the ideas that wait, and is taken away while none does. A click on a
 // mission row does nothing beyond running the open-mission command with the mission's path, which
 // opens that mission's own window in the editor area (`pane.ts`), or reveals it when one is already
@@ -70,8 +70,8 @@
 // but for one handed over as a live mission, which has no row once no run of it goes and none that
 // stopped holds its terminal open (`ideaHidden` in `ideaRows.ts`), each a leaf drawn as `ideaRows.ts`
 // lays it out, its icon a spinner while a run of the idea goes, a bell while the idea waits on the
-// user (`stoppedIdeas`), and a steady idea icon otherwise, each drawn in the idea's kept colour as a
-// mission row's icon is. With no idea to list, none found or every one hidden, it holds one leaf
+// user (`stoppedIdeas`), and the steady icon kept for the idea otherwise, each drawn in the idea's kept
+// colour as a mission row's icon is. With no idea to list, none found or every one hidden, it holds one leaf
 // saying so, and while `ideas/` cannot be read one leaf with the failure line, the cause as its hover
 // text. A click on an idea's row runs the open-idea command with the idea's path, which
 // opens the idea's window (`ideaWindow.ts`), or reveals it when one is open. The Command Palette offers
@@ -108,12 +108,11 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { Colour, Colours, ideaColour, missionColour, storedColours } from './colours';
 import { HARNESSES } from './harnessCheck';
 import { HarnessStates, readHarnessStates } from './harnessSettings';
 import { IDEA_NAME } from './ideaDocument';
 import { IdeaRow, ideaHidden, ideaRow } from './ideaRows';
-import { IDEA_WINDOW_ICON, OPEN_IDEA_COMMAND, openIdeaWindow, promoteIdea } from './ideaWindow';
+import { OPEN_IDEA_COMMAND, openIdeaWindow, promoteIdea } from './ideaWindow';
 import { MissionRow, RowState, missionRow } from './missionRows';
 import {
   OPEN_MISSION_COMMAND,
@@ -137,7 +136,7 @@ import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
-import { MISSION_IDLE_ICON, tintedIcon } from './tints';
+import { KeptLooks, Look, ideaLook, missionLook, storedLooks, tintedIcon } from './tints';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
@@ -168,14 +167,8 @@ export const MISSIONS_VIEW = 'gurita.missions';
 /** The icon of a mission row while the mission's run is going. */
 export const RUNNING_ICON = 'loading~spin';
 
-/** The icon of a mission row while the mission is idle: no run of it going and nothing waiting on the user. */
-export const MISSION_ICON = MISSION_IDLE_ICON;
-
 /** The icon of a mission row while the mission waits on the user. */
 export const WAITING_ICON = 'bell-dot';
-
-/** The icon of an idea's row while the idea is idle: no run of it going and nothing waiting on the user. */
-export const IDEA_ICON = IDEA_WINDOW_ICON;
 
 /** The hover text of the view's badge, counting the missions and the ideas that wait on the user, a kind with none left out. */
 export function waitingBadgeTooltip(missions: number, ideas = 0): string {
@@ -551,25 +544,25 @@ export function startingItem(row: StartingRow): vscode.TreeItem {
 }
 
 /**
- * The icon of a mission's or an idea's row in the state `state`, `idle` the one it shows while idle,
- * drawn in the colour `colour` whatever the state, or uncoloured while none is kept.
+ * The icon of the row in the state `state` of a mission or an idea drawn as `look`: its own codicon
+ * while idle, in its colour whatever the state, or uncoloured while none is kept.
  */
-function stateIcon(state: RowState, idle: string, colour: Colour | undefined): vscode.ThemeIcon {
-  const id = state === 'running' ? RUNNING_ICON : state === 'waiting' ? WAITING_ICON : idle;
-  return tintedIcon(id, colour);
+function stateIcon(state: RowState, look: Look): vscode.ThemeIcon {
+  const id = state === 'running' ? RUNNING_ICON : state === 'waiting' ? WAITING_ICON : look.icon;
+  return tintedIcon(id, look.colour);
 }
 
 /**
- * The tree item drawing the row `row`, its icon in the mission's colour `colour`: a leaf whose click
+ * The tree item drawing the row `row`, its icon the mission's as `look` gives it: a leaf whose click
  * runs the open-mission command with the mission's path, opening that mission's window or revealing
  * it when it is open, its `contextValue` offering the four entries of its context menu.
  */
-export function rowItem(row: MissionRow, colour?: Colour): vscode.TreeItem {
+export function rowItem(row: MissionRow, look: Look): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
   item.id = row.path;
   item.description = row.description;
   item.tooltip = row.tooltip;
-  item.iconPath = stateIcon(row.state, MISSION_ICON, colour);
+  item.iconPath = stateIcon(row.state, look);
   item.contextValue = MISSION_ROW_CONTEXT;
   item.command = { command: OPEN_MISSION_COMMAND, title: 'Open Mission', arguments: [row.path] };
   return item;
@@ -624,16 +617,16 @@ export function ideasGroupItem(): vscode.TreeItem {
 }
 
 /**
- * The tree item drawing the idea's row `row`, its icon in the idea's colour `colour`: a leaf whose
+ * The tree item drawing the idea's row `row`, its icon the idea's as `look` gives it: a leaf whose
  * click opens that idea's window or reveals it, its `contextValue` offering the three entries of every
  * idea's context menu, and the promotion and its variants while the idea is not handed over.
  */
-export function ideaItem(row: IdeaRow, colour?: Colour): vscode.TreeItem {
+export function ideaItem(row: IdeaRow, look: Look): vscode.TreeItem {
   const item = new vscode.TreeItem(row.label, vscode.TreeItemCollapsibleState.None);
   item.id = `${IDEAS_ID}.${row.path}`;
   item.description = row.description;
   item.tooltip = row.tooltip;
-  item.iconPath = stateIcon(row.state, IDEA_ICON, colour);
+  item.iconPath = stateIcon(row.state, look);
   item.contextValue = row.promotable ? IDEA_ROW_CONTEXT : HANDED_OVER_ROW_CONTEXT;
   item.command = { command: OPEN_IDEA_COMMAND, title: 'Open Idea', arguments: [row.path] };
   return item;
@@ -696,19 +689,19 @@ export async function finishedRows(context: vscode.ExtensionContext, root: strin
   return read.missions.map((mission): TreeRow => ({ kind: 'finished', mission }));
 }
 
-/** The tree item drawing the row `element`, whatever its kind, a mission's and an idea's in the colour `colours` keeps for it. */
-function treeItem(element: TreeRow, colours: Colours): vscode.TreeItem {
+/** The tree item drawing the row `element`, whatever its kind, a mission's and an idea's with the icon and the colour `kept` holds for it. */
+function treeItem(element: TreeRow, kept: KeptLooks): vscode.TreeItem {
   switch (element.kind) {
     case 'notice':
       return noticeItem(element.tooltip);
     case 'starting':
       return startingItem(element.row);
     case 'mission':
-      return rowItem(element.row, missionColour(colours, element.row.path));
+      return rowItem(element.row, missionLook(kept, element.row.path));
     case 'ideasGroup':
       return ideasGroupItem();
     case 'idea':
-      return ideaItem(element.row, ideaColour(colours, element.row.path));
+      return ideaItem(element.row, ideaLook(kept, element.row.path));
     case 'ideasNote':
       return noteItem(IDEAS_ID, element.label, element.tooltip);
     case 'finishedGroup':
@@ -730,7 +723,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
   let drawnNotice: string | undefined;
   const provider: vscode.TreeDataProvider<TreeRow> = {
     onDidChangeTreeData: changed.event,
-    getTreeItem: (element) => treeItem(element, storedColours(context.workspaceState)),
+    getTreeItem: (element) => treeItem(element, storedLooks(context.workspaceState)),
     getChildren(element?: TreeRow): TreeRow[] | Promise<TreeRow[]> {
       if (element !== undefined) {
         if (element.kind === 'ideasGroup') {

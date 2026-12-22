@@ -2,7 +2,7 @@
 // process, created with `shellPath` `python3`, `shellArgs` the runner file's path and its
 // arguments, and `isTransient`, at the project root, the values its lines reference set only in
 // the terminal's environment as their `GURITA_*` session variables. The terminal of a run started on
-// a mission or an idea carries that one's idle codicon in the colour the project keeps for it
+// a mission or an idea carries the codicon the project keeps for that one in the colour kept for it
 // (`terminalIcon`), and any other run's the default icon. The only state held is an
 // in-memory note of which mission has a running runner, held from the run's start until its end,
 // with beside its terminal the workflow step the recipe the run was started as
@@ -195,7 +195,6 @@ import {
   openDesktopLink,
   tooLongForDesktop,
 } from './desktop';
-import { ideaColour, missionColour, storedColours } from './colours';
 import { ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
 import { isHeadless, isRemoteControlLine } from './recipes';
@@ -206,7 +205,7 @@ import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile
 import { StepSession, readRunningLine, readStepSession, runsSteps, stepLines, withStepSessionFile } from './stepSessions';
 import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
-import { IDEA_IDLE_ICON, MISSION_IDLE_ICON } from './tints';
+import { ideaLook, missionLook, storedLooks } from './tints';
 
 /** The notification a click shows while a chain started for its mission is running. */
 export const ALREADY_RUNNING = 'A chain is already running for this mission.';
@@ -1525,18 +1524,18 @@ export function runnerFile(context: vscode.ExtensionContext): string {
 }
 
 /**
- * The icon options of the terminal of a run of `subject`: the codicon its side-bar row shows while
- * idle, a mission's or an idea's, and as the terminal's `color` the colour the project keeps for it,
- * left out while none is kept. A run of neither gets no option, so its terminal keeps the default icon.
+ * The icon options of the terminal of a run of `subject`: the codicon the project keeps for the
+ * mission or the idea, the one its side-bar row shows while idle, and as the terminal's `color` the
+ * colour kept for it, left out while none is kept. A run of neither gets no option, so its terminal keeps the default icon.
  */
 function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | undefined): Pick<vscode.TerminalOptions, 'iconPath' | 'color'> {
   if (subject === undefined) {
     return {};
   }
-  const colours = storedColours(context.workspaceState);
-  const colour = typeof subject === 'string' ? missionColour(colours, subject) : ideaColour(colours, subject.idea);
+  const kept = storedLooks(context.workspaceState);
+  const { icon, colour } = typeof subject === 'string' ? missionLook(kept, subject) : ideaLook(kept, subject.idea);
   return {
-    iconPath: new vscode.ThemeIcon(typeof subject === 'string' ? MISSION_IDLE_ICON : IDEA_IDLE_ICON),
+    iconPath: new vscode.ThemeIcon(icon),
     ...(colour === undefined ? {} : { color: new vscode.ThemeColor(colour) }),
   };
 }

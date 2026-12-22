@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { COLOUR_PALETTE, storedColours } from '../colours';
-import { storedIcons } from '../icons';
+import { ICON_SET, storedIcons } from '../icons';
 import { IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 // The side-bar view's tree, against a stub of the `vscode` module standing in for the editor: a
 // tree stand-in recording the view the extension creates and its data provider, the event
@@ -491,6 +491,16 @@ function item(label: string): StubTreeItem {
   return found;
 }
 
+/** The icon the project keeps for the mission or the idea whose row is `row`, told by the row's id: the one it shows while idle. */
+function keptIcon(row: StubTreeItem): string {
+  const id = row.id ?? '';
+  const { missions, ideas } = storedIcons(context.workspaceState);
+  const prefix = `${missionTree.IDEAS_ID}.`;
+  const icon = id.startsWith(prefix) ? ideas[id.slice(prefix.length)] : missions[id];
+  assert.ok(icon !== undefined, `an icon is kept for ${id}`);
+  return icon;
+}
+
 test("the tree is created under the manifest's view id, and nothing is read before the view's first resolution, which starts the session's read", async () => {
   assert.strictEqual(treeViews[0].id, missionTree.MISSIONS_VIEW);
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -527,7 +537,7 @@ test("each row is a leaf labelled with the title, described by the short step na
     alpha.tooltip,
     ['Alpha mission', ALPHA, 'Will hold lib/ once started', 'Next step: First review round', 'Open questions: 2', 'Remaining tasks: 0', 'Run: not going'].join('\n'),
   );
-  assert.strictEqual(alpha.iconPath?.id, missionTree.MISSION_ICON);
+  assert.strictEqual(alpha.iconPath?.id, keptIcon(alpha));
   assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 1 T');
 });
 
@@ -635,12 +645,12 @@ test('a step or count that could not be read shows the placeholder in its own sl
   assert.strictEqual(gamma.description, '? · ? Q · 0 T');
   assert.ok(gamma.tooltip?.includes(`\nNext step: not read (${GAMMA}open_questions.xml is missing)\n`), gamma.tooltip);
   assert.ok(gamma.tooltip?.includes(`\nOpen questions: not read (${GAMMA}open_questions.xml is missing)\n`), gamma.tooltip);
-  assert.strictEqual(gamma.iconPath?.id, missionTree.MISSION_ICON);
+  assert.strictEqual(gamma.iconPath?.id, keptIcon(gamma));
   const delta = item('Delta mission');
   assert.strictEqual(delta.description, '? · 0 Q · ? T');
   assert.ok(delta.tooltip?.includes(`\nRemaining tasks: not read (${DELTA}TASKS_TODO.md does not parse: `), delta.tooltip);
   assert.ok(delta.tooltip?.includes(`\nNext step: not read (${DELTA}TASKS_TODO.md does not parse: `), delta.tooltip);
-  assert.strictEqual(delta.iconPath?.id, missionTree.MISSION_ICON);
+  assert.strictEqual(delta.iconPath?.id, keptIcon(delta));
 });
 
 test("a run's start and end each redraw the tree, its mission's row spinning while it goes", async () => {
@@ -649,11 +659,11 @@ test("a run's start and end each redraw the tree, its mission's row spinning whi
   assert.strictEqual(redraws, before + 1, "the run's start redraws the tree");
   assert.strictEqual(item('Alpha mission').iconPath?.id, missionTree.RUNNING_ICON);
   assert.ok(item('Alpha mission').tooltip?.endsWith('\nRun: going'));
-  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON, "another mission's row stays steady");
+  assert.strictEqual(item('Beta mission').iconPath?.id, keptIcon(item('Beta mission')), "another mission's row stays steady");
   assert.ok(closeTerminal !== undefined);
   closeTerminal(terminals[terminals.length - 1]);
   assert.strictEqual(redraws, before + 2, "the run's end redraws the tree");
-  assert.strictEqual(item('Alpha mission').iconPath?.id, missionTree.MISSION_ICON);
+  assert.strictEqual(item('Alpha mission').iconPath?.id, keptIcon(item('Alpha mission')));
   await until(() => redraws >= before + 3, "the re-read after the run's end redraws the tree");
 });
 
@@ -1514,7 +1524,7 @@ function endFileOf(terminal: StubTerminal): string {
 test("a mission whose recommendations stand to be approved shows the bell and the view's badge counts it, an uncommitted change in its files or a going run making it no longer wait", async () => {
   assert.strictEqual(view.badge, undefined, 'no badge stands while no mission waits');
   for (const label of MISSION_LABELS) {
-    assert.strictEqual(item(label).iconPath?.id, missionTree.MISSION_ICON, `${label} is idle`);
+    assert.strictEqual(item(label).iconPath?.id, keptIcon(item(label)), `${label} is idle`);
   }
   commit(root, `Mission-definition: ${EPSILON}`, {
     [`${EPSILON}requirements.md`]: '# Epsilon mission\n\n## Goal\n\nA goal.\n',
@@ -1528,12 +1538,12 @@ test("a mission whose recommendations stand to be approved shows the bell and th
   assert.strictEqual(missionTree.WAITING_ICON, 'bell-dot');
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
   for (const label of MISSION_LABELS) {
-    assert.strictEqual(item(label).iconPath?.id, missionTree.MISSION_ICON, `${label} stays idle`);
+    assert.strictEqual(item(label).iconPath?.id, keptIcon(item(label)), `${label} stays idle`);
   }
 
   const requirements = path.join(root, EPSILON, 'requirements.md');
   fs.appendFileSync(requirements, '\nAn edit not yet committed.\n');
-  await refreshUntil(() => item('Epsilon mission').iconPath?.id === missionTree.MISSION_ICON, 'an uncommitted change makes the mission idle');
+  await refreshUntil(() => item('Epsilon mission').iconPath?.id === keptIcon(item('Epsilon mission')), 'an uncommitted change makes the mission idle');
   assert.strictEqual(view.badge, undefined, 'the badge goes with the last waiting mission');
   git(root, 'checkout', '--', `${EPSILON}requirements.md`);
   await refreshUntil(() => item('Epsilon mission').iconPath?.id === missionTree.WAITING_ICON, 'the change undone, the mission waits again');
@@ -1549,7 +1559,7 @@ test("a mission whose recommendations stand to be approved shows the bell and th
 });
 
 test('a run that stopped keeps its mission waiting from its end signal until its terminal closes, while a finished run leaves it idle', async () => {
-  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON);
+  assert.strictEqual(item('Beta mission').iconPath?.id, keptIcon(item('Beta mission')));
   assert.ok(closeTerminal !== undefined);
 
   runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA });
@@ -1561,7 +1571,7 @@ test('a run that stopped keeps its mission waiting from its end signal until its
   assert.deepStrictEqual(view.badge, { value: 2, tooltip: '2 missions wait on you' }, 'the badge counts both waiting missions');
   assert.strictEqual(item('Beta mission').description, 'Execute · 0 Q · 2 T', 'the description is left as it is');
   closeTerminal(stopped);
-  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON, "the terminal's close ends the waiting");
+  assert.strictEqual(item('Beta mission').iconPath?.id, keptIcon(item('Beta mission')), "the terminal's close ends the waiting");
   assert.deepStrictEqual(runs.stoppedMissions(), []);
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
 
@@ -1570,7 +1580,7 @@ test('a run that stopped keeps its mission waiting from its end signal until its
   fs.writeFileSync(endFileOf(finished), '{"outcome": "finished", "line": null, "total": null, "skill": null}');
   await until(() => !runs.runningMissions().includes(BETA), 'the finished run is released at its end signal');
   assert.deepStrictEqual(runs.waitingMissions(), [BETA], 'its terminal still waits for its keypress');
-  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.MISSION_ICON, 'a finished run leaves its mission idle');
+  assert.strictEqual(item('Beta mission').iconPath?.id, keptIcon(item('Beta mission')), 'a finished run leaves its mission idle');
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
   closeTerminal(finished);
 
@@ -1649,7 +1659,7 @@ test('the Ideas row stands expanded between the mission rows and Finished missio
   assert.match(ideaItem('Broken idea').tooltip ?? '', /Open questions: not read \(idea\.md: .* stands twice\)/);
   for (const each of ideaItems()) {
     assert.strictEqual(each.collapsibleState, stub.TreeItemCollapsibleState.None);
-    assert.strictEqual(each.iconPath?.id, missionTree.IDEA_ICON, `${each.label} is idle, open questions being no wait`);
+    assert.strictEqual(each.iconPath?.id, keptIcon(each), `${each.label} is idle, open questions being no wait`);
     assert.strictEqual(each.command?.command, 'gurita.openIdea', `a click on ${each.label} opens its window`);
   }
   assert.strictEqual(view.badge, undefined);
@@ -1696,7 +1706,7 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   const stopped = terminals[terminals.length - 1];
   assert.strictEqual(ideaItem('Open idea').iconPath?.id, missionTree.RUNNING_ICON);
   assert.ok(ideaItem('Open idea').tooltip?.endsWith('\nRun: going'));
-  assert.strictEqual(ideaItem('Fresh idea').iconPath?.id, missionTree.IDEA_ICON, "another idea's row stays steady");
+  assert.strictEqual(ideaItem('Fresh idea').iconPath?.id, keptIcon(ideaItem('Fresh idea')), "another idea's row stays steady");
   assert.strictEqual(view.badge, undefined, 'a going run is no wait');
   fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "review-mission-idea"}');
   await until(() => ideaItem('Open idea').iconPath?.id === missionTree.WAITING_ICON, 'the stopped run makes its idea wait');
@@ -1710,13 +1720,13 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   closeTerminal(ofMission);
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 idea waits on you' });
   closeTerminal(stopped);
-  assert.strictEqual(ideaItem('Open idea').iconPath?.id, missionTree.IDEA_ICON, "the terminal's close ends the waiting");
+  assert.strictEqual(ideaItem('Open idea').iconPath?.id, keptIcon(ideaItem('Open idea')), "the terminal's close ends the waiting");
   assert.strictEqual(view.badge, undefined);
 
   runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {});
   const finished = terminals[terminals.length - 1];
   fs.writeFileSync(endFileOf(finished), '{"outcome": "finished", "line": null, "total": null, "skill": null}');
-  await until(() => ideaItem('Open idea').iconPath?.id === missionTree.IDEA_ICON, 'a finished run leaves its idea idle');
+  await until(() => ideaItem('Open idea').iconPath?.id === keptIcon(ideaItem('Open idea')), 'a finished run leaves its idea idle');
   assert.strictEqual(view.badge, undefined);
   closeTerminal(finished);
 });
@@ -1732,6 +1742,9 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
   fs.writeFileSync(file, before.replace('Handed over as `lib/mission_gone/`.', 'Handed over as a mission.'));
   await refreshUntil(() => missionTree.ideaRows().length === 5, 'the pathless mark is read');
   assert.deepStrictEqual([ideaItem('Handed idea').description, ideaItem('Handed idea').contextValue], ['Handed over', missionTree.HANDED_OVER_ROW_CONTEXT], 'a mark naming no path hides nothing');
+  const drawnAs = (row: StubTreeItem) => [row.iconPath?.id, row.iconPath?.color?.id];
+  const asIdea = drawnAs(ideaItem('Handed idea'));
+  assert.notStrictEqual(item('Alpha mission').iconPath?.id, asIdea[0], 'the mission not yet its own carries another icon');
 
   // The promotion marks its idea while its run goes.
   runs.startChain(context, root, { idea: HANDED }, 'promote-mission-idea-to-delivery', ['echo promote'], {});
@@ -1743,6 +1756,7 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
   };
   await refreshUntil(marked, 'the mark naming the live mission is read');
   assert.strictEqual(ideaItem('Handed idea').iconPath?.id, missionTree.RUNNING_ICON, 'the row stays while the run goes');
+  assert.deepStrictEqual(drawnAs(item('Alpha mission')), asIdea, "the promoted mission's row carries its idea's icon and colour");
   assert.ok(ideaRowsDrawn().some(([, idea]) => idea === HANDED));
   assert.deepStrictEqual(await openIdeaPicks(), ideaRowsDrawn(), 'Open Idea… offers it while its promotion goes');
   fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "promote-mission-idea-to-delivery"}');
@@ -1775,16 +1789,19 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
   await refreshUntil(() => ideaItems().length === 5 && listed(), 'the idea is listed again');
 });
 
-test("a mission's and an idea's row draws its icon in the colour kept for it in all three states, idle, running, and waiting, and no other row's icon is coloured", async () => {
+test("a mission's and an idea's row draws the icon kept for it while idle, and the running and the waiting one in its place, all three in the colour kept for it, and no other row's icon is coloured", async () => {
   const OPEN = 'ideas/b-open/';
   const kept = storedColours(context.workspaceState);
+  const icons = storedIcons(context.workspaceState);
   const rows = [
-    { drawn: () => item('Beta mission'), idle: missionTree.MISSION_ICON, colour: kept.missions[BETA], start: () => runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA }) },
-    { drawn: () => ideaItem('Open idea'), idle: missionTree.IDEA_ICON, colour: kept.ideas[OPEN], start: () => runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {}) },
+    { drawn: () => item('Beta mission'), idle: icons.missions[BETA], colour: kept.missions[BETA], start: () => runs.startChain(context, root, BETA, 'review', ['echo review'], { path: BETA }) },
+    { drawn: () => ideaItem('Open idea'), idle: icons.ideas[OPEN], colour: kept.ideas[OPEN], start: () => runs.startChain(context, root, { idea: OPEN }, 'review-mission-idea', ['echo review'], {}) },
   ];
   assert.notStrictEqual(rows[0].colour, rows[1].colour, 'the mission and the idea carry two colours');
+  assert.notStrictEqual(rows[0].idle, rows[1].idle, 'and two icons');
   for (const { drawn, idle, colour, start } of rows) {
     assert.ok((COLOUR_PALETTE as readonly string[]).includes(colour), 'a palette colour is kept');
+    assert.ok((ICON_SET as readonly string[]).includes(idle), 'an icon of the set is kept');
     const shows = (icon: string, state: string) => {
       const { iconPath, label } = drawn();
       assert.strictEqual(iconPath?.id, icon, `${label} ${state}`);
