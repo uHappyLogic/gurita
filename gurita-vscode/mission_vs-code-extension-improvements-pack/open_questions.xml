@@ -421,6 +421,21 @@
   </open-question>
   <open-question id="Handed-over idea menu">
     <question>An idea&apos;s row is to carry a context menu with Open idea.md, Reveal in Explorer View, and Copy Idea Path. Today only the row of an idea not yet handed over carries a menu, holding Promote to Mission and Choose Promotion Variant, and a handed-over idea&apos;s row carries none. Does the row of a handed-over idea carry the three new entries too?</question>
+    <alternative id="All three entries">
+      Every idea&apos;s row carries Open idea.md, Reveal in Explorer View, and Copy Idea Path, a handed-over idea&apos;s row included. The two promotion entries and their inline icons stay off a handed-over idea&apos;s row, whose menu is therefore these three alone.
+      <advantage>It takes the goal&apos;s &quot;an idea&apos;s row carries a context menu&quot; as it reads, with no exception to explain. The entries only open, reveal, and copy, so none touches the rule that a handed-over idea stands unedited by any skill or task, and they help most on the handed-over row that stays longest: one whose mark names no live mission, where Reveal and the path lead to a leftover directory the user may want to look into.</advantage>
+      <drawback>Copy Idea Path yields a path that the promotion, the review, and both idea discussion skills stop on once the handover mark stands, so on this row it serves little beyond finding the file. The row also needs a context value of its own beside gurita.ideaRow, which the manifest&apos;s promotion entries match, with the USAGE.md text and the tests on the handed-over row revised to suit.</drawback>
+    </alternative>
+    <alternative id="Open and Reveal only">
+      A handed-over idea&apos;s row carries Open idea.md and Reveal in Explorer View, and leaves out Copy Idea Path along with the promotion entries. The row of an idea not yet handed over carries all three new entries.
+      <advantage>The menu offers only what still has a use on a handed-over idea, reading its document and finding its directory, and no path that every idea skill would refuse as its --idea value.</advantage>
+      <drawback>Two idea rows side by side differ by one harmless entry with nothing on screen saying why, and a path wanted for another purpose, such as a git log query or a note, has to be taken from the Explorer. It needs the same separate context value as a full menu, plus a condition of its own on the copy entry.</drawback>
+    </alternative>
+    <alternative id="No menu once handed over">
+      The three entries stand only on the row of an idea not yet handed over, beside Promote to Mission and Choose Promotion Variant. A handed-over idea&apos;s row keeps carrying no context menu, as today.
+      <advantage>It is the smallest change: the three entries match the existing gurita.ideaRow context value, and the row&apos;s code stays as it is. Little is lost on most handed-over ideas, whose row leaves the list while their mission is live and no run of theirs goes or holds a stopped terminal, and whose window, one click away, still has Open idea.md.</advantage>
+      <drawback>The goal&apos;s statement that an idea&apos;s row carries the menu then holds for some rows only, and a right-click on a handed-over idea that is still listed gives nothing, which reads as a fault beside the other rows. Revealing its directory or copying its path is then offered nowhere on the row, although neither action depends on the idea being open to work.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Remembered view lifetime">
     <question>A window is to come back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Through what does that hold: a tab hidden and shown again and a restart or window reload alone, which the webview&apos;s saved state carries, or also a window closed and opened again, which only what is kept in the project&apos;s workspaceState outlasts?</question>
