@@ -569,6 +569,36 @@
   </open-question>
   <open-question id="Jump target">
     <question>The jump from an action&apos;s button opens the Settings window, whose recipes under Variants are collapsed by default and narrowed by a filter box. On what does the jump open the window: the action&apos;s recipe alone expanded and scrolled into view, or the variant selected on the button marked within it as well, and is a text standing in the filter box that would hide the recipe cleared?</question>
+    <alternative id="Recipe, filter cleared">
+      The jump opens the Settings window on the action&apos;s recipe under Variants: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood, and no variant marked. A text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left.
+      <advantage>It is the smallest step from what stands: the window already opens a section this way for Discord (openSection expands it and scrolls it into view) and each recipe&apos;s block already carries its name as data-recipe, so the jump always lands on the whole recipe with one new target and no new mark.</advantage>
+      <drawback>On a recipe holding several variants, such as stored duplicates or the project&apos;s own, nothing shows which one the button would run: only the recipe&apos;s default carries a mark, and the selection may be another. A filter text the user typed is also lost without asking.</drawback>
+    </alternative>
+    <alternative id="Recipe and variant, filter cleared">
+      The jump expands the action&apos;s recipe and scrolls it into view, its expansion saved and every other recipe left as it stood, and marks within it the card of the variant selected on the button, scrolled into view too where the recipe is taller than the window; the mark is held until the next jump or until the window closes. A text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left.
+      <advantage>The jump lands on the very lines the button would run, so a user who came to change the harness, model, or effort of that button edits the right card even where the recipe holds several variants and the selected one is not the default.</advantage>
+      <drawback>The page must send the selected variant along and the window needs a second mark beside Default, which can mislead: a selection belongs to one page and can change after the jump while the mark still stands. Every shipped recipe holds a single variant, so the mark tells nothing until a user or project adds more. A filter text the user typed is also lost.</drawback>
+    </alternative>
+    <alternative id="Recipe, shown past the filter">
+      The jump expands the action&apos;s recipe and scrolls it into view, no variant marked, and leaves the text in the filter box as it is: the recipe jumped to is listed whole beside whatever the text matches, until the text is next changed.
+      <advantage>The jump always reaches the whole recipe and still costs the user nothing: a filter typed earlier, and the narrowed list it gave, are there to go on with.</advantage>
+      <drawback>The list then holds a recipe its own filter does not match, which reads as a fault in the filter, and the filtering gains an exception to be kept through every redraw and dropped when the text changes. Which variant the button would run is not shown.</drawback>
+    </alternative>
+    <alternative id="Recipe and variant, shown past the filter">
+      The jump expands the action&apos;s recipe, scrolls it into view, and marks within it the card of the variant selected on the button, the mark held until the next jump or until the window closes. The text in the filter box is left as it is: the recipe jumped to is listed whole beside whatever the text matches, until the text is next changed.
+      <advantage>It shows exactly what the button would run and keeps the user&apos;s filter, the mark also making plain why a recipe the filter does not match stands in the list.</advantage>
+      <drawback>It is the most to build and explain: an exception in the filter and a second mark beside Default, each with a lifetime of its own, the mark going stale once another variant is selected on the page and telling nothing on a recipe with a single variant, as every shipped one is.</drawback>
+    </alternative>
+    <alternative id="Recipe, filter set to it">
+      The jump writes the name of the action&apos;s recipe into the filter box, in place of any text there, so the list under Variants narrows to that recipe, drawn expanded as every filtered recipe is and scrolled into view, no variant marked. Clearing the box brings the full list back.
+      <advantage>It works through the filter the window already has: the recipe stands with next to nothing around it, the box says why, and no collapse state is changed, since expansion while filtering is never saved.</advantage>
+      <drawback>The other recipes are gone from view until the user clears a text they never typed, and a text they did type is replaced. The match is by part of a name, so some jumps list more than one recipe: answer-open-question also lists answer-open-question-with-alternative. It depends on what the filter box matches an entry by, which the Entry naming question owns. Which variant the button would run is not shown.</drawback>
+    </alternative>
+    <alternative id="Recipe and variant, filter set to it">
+      The jump writes the name of the action&apos;s recipe into the filter box, in place of any text there, so the list under Variants narrows to that recipe, drawn expanded and scrolled into view, and marks within it the card of the variant selected on the button, the mark held until the next jump or until the window closes. Clearing the box brings the full list back.
+      <advantage>It gives the most focused view of the button&apos;s configuration: little but its recipe is listed, the variant it would run stands out, and no saved collapse state is changed.</advantage>
+      <drawback>The user is left with a filter they did not type, any text of theirs replaced, and a mark that goes stale once another variant is selected on the page. The match is by part of a name, so some jumps list a second recipe beside the marked one, and it depends on what the filter box matches an entry by, which the Entry naming question owns.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Buttons carrying the jump">
     <question>Which actions carry the one-click jump to their entry in the configuration: the buttons of the Actions list on a mission&apos;s and an idea&apos;s page alone, or also the buttons on a question&apos;s card and on an idea&apos;s decision card and the side bar&apos;s New idea row, and what does a button that runs no recipe, Pause execution or Auto-assign, carry?</question>
