@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Journey stops">
-    <question>The demo GIF gurita-vscode/media/demo.gif is to present the whole Gurita journey, from New idea to Finish mission, where it now shows one Review requirements run on a sample mission. Which stops between those two ends does the recording show: every step a person takes on the way (the idea&apos;s review, input on its open questions, its promotion, the review rounds and their answers, deriving the tasks, completing them), or a chosen few of them, and which?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Write for the intended reader</applied-principle>
-    <recommendation option="Mission decision only">The 45 seconds decided since leave room for about six stops at the capture&apos;s present pace, 0.9 seconds of pointer travel a click and 1.5 to 2.2 seconds a held page with New idea&apos;s typed description and conversation on top, which closes the ten stops of Every step and the eight of Each decision once; of the cuts that fit, this one reaches both ends on one real path with no step skipped, the idea taking its shape in New idea&apos;s own conversation, and keeps the one act the extension is for, a person choosing among a question&apos;s alternatives before the work is handed over in one click.</recommendation>
-    <alternative id="Mission decision only">
-      The idea is opened and promoted without being shaped on screen, one mission question is answered by hand, no second review round runs, and one click derives and completes the tasks. The stops are New idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Derive and complete tasks, and Finish mission.
-      <advantage>In six stops it reaches both ends and still shows the one act that sets the plugin apart, a person choosing among a question&apos;s alternatives before the work is handed over.</advantage>
-      <drawback>It leaves out the idea&apos;s review and input, showing an idea promoted with no review recorded as the normal way, and shows neither that review can be repeated nor the derived task list on its own before it is worked through.</drawback>
-    </alternative>
-    <alternative id="Each decision once">
-      The idea is shaped on screen and a mission question is answered by hand, with no second review round and with one click deriving and completing the tasks. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Derive and complete tasks, and Finish mission.
-      <advantage>It shows every kind of step where a person decides something, on the idea and on the mission, exactly once, then hands the rest over in one click, which is the plugin&apos;s own message: decide first, then let the work run.</advantage>
-      <drawback>At eight stops it is still long for a looping GIF, it hides that review can be repeated until nothing is open, and it runs derive tasks and execute tasks together, so the filled task list passes by without a pause of its own.</drawback>
-    </alternative>
-    <alternative id="Every step">
-      The idea is shaped on screen, a mission question is answered by hand, a second review round runs, and tasks are derived and completed apart. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Approve picks and review again, Derive tasks, Complete tasks, and Finish mission.
-      <advantage>It is the only cut that leaves nothing out: the viewer sees every step of the idea&apos;s window and every block of the mission&apos;s workflow diagram but the optional follow up tasks, so the GIF is literally the whole journey the Goal names.</advantage>
-      <drawback>It is ten stops where the present 1.09 MB GIF shows one run, two of them review chains of four skills each that look nearly alike, so it is the longest to watch and the most to script, and it depends on the length and file size allowed for the GIF.</drawback>
-    </alternative>
-    <alternative id="Idea shaped, picks approved">
-      The idea is shaped on screen, while the mission&apos;s questions are answered only by their recommended picks, which the deriving chain records, with no second review round and one click deriving and completing the tasks. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission.
-      <advantage>It gives its time to the idea&apos;s window, which the present recording never opens, and shows a person&apos;s input on the idea carrying through to a finished mission with few clicks after the promotion.</advantage>
-      <drawback>The mission&apos;s question cards are seen but never acted on, so the extension&apos;s central surface, answering a question from its alternatives, is missing and the picks appear to be accepted unread.</drawback>
-    </alternative>
-    <alternative id="Mission in full">
-      The idea is opened and promoted without being shaped on screen, and the mission&apos;s stages are shown whole: a question answered by hand, a second review round, and tasks derived and completed apart. The stops are New idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Approve picks and review again, Derive tasks, Complete tasks, and Finish mission.
-      <advantage>It walks the mission&apos;s workflow diagram block by block, the optional additional review round included, so the viewer sees how rounds of review close the questions and how a task list is made and then worked through.</advantage>
-      <drawback>It leaves out the idea&apos;s review and input, so the idea looks like a mere form to promote and an idea promoted with no review recorded is shown as the normal way, while the two similar review chains still take much of the length.</drawback>
-    </alternative>
-    <alternative id="One stop per workflow block">
-      The idea is opened and promoted without being shaped on screen, the mission&apos;s questions are answered only by their recommended picks, no second review round runs, and tasks are derived and completed apart. The stops are New idea, Promote to mission, Review requirements, Derive tasks, Complete tasks, and Finish mission.
-      <advantage>Each click after the promotion fills the next required block of the mission&apos;s workflow diagram, so the GIF matches the diagram the root README.md draws and is the easiest cut to follow, with the task list standing in view before it is worked through.</advantage>
-      <drawback>No question is answered by hand at any point, neither on the idea nor on the mission, so a tool for deciding first is shown as a row of buttons pressed in order.</drawback>
-    </alternative>
-    <alternative id="Fewest clicks">
-      The idea is opened and promoted without being shaped on screen, the mission&apos;s questions are answered only by their recommended picks, no second review round runs, and one click derives and completes the tasks. The stops are New idea, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission.
-      <advantage>It is the shortest real path from New idea to Finish mission, five clicks the shipped recipes already support, so it is the quickest to watch, the lightest file, and the least to script and re-record when the UI changes.</advantage>
-      <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Journey capture method">
     <question>The capture script records the demo GIF from one VS Code session whose runs go against a stand-in claude that scripts the four skills of Review requirements alone. Is the whole journey, from New idea to Finish mission, recorded as one uninterrupted session with the stand-in scripting every skill the journey runs, its interactive sessions included, or as separately captured stretches joined into the one GIF?</question>
     <applied-principle>Hold whichever way it behaves</applied-principle>

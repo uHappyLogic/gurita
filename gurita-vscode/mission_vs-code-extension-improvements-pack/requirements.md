@@ -168,5 +168,9 @@ Every button on a page that runs a recipe carries the jump: those of both Action
 
 The selected pane holds whatever the mission's state becomes, while the page is shown and when it comes back. The default pane decides only for a mission whose pane headers were never clicked.
 
+### Journey stops
+
+The recording shows six stops on one path from end to end: New idea, Promote to mission, Review requirements, Answer with this alternative on one question's card, Derive and complete tasks, and Finish mission. The idea is opened and promoted without being shaped on screen, neither its review nor input on its open questions shown, one mission question is answered by hand, no second review round runs, and one click derives and completes the tasks.
+
 ## Out of Scope
 
