@@ -156,5 +156,9 @@ On a button under Actions the action's name and the variant's name each take one
 
 Both buttons keep the label Give input, and nothing is added for the shared name. Both entries in the configuration carry Give input alike, and the recipe name each has today, `discuss-mission-idea-open-question-with-input` or `discuss-in-mission-idea-context-on-decision`, is what tells one from the other.
 
+### Reset target
+
+Every entry has a reset, each to its own origin, where the extension proposes no default. A variant of `gurita_recipes.md` or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines of the variant it was made from, read from the `from` it already records, as that variant now stands, any change made to it in place included.
+
 ## Out of Scope
 
