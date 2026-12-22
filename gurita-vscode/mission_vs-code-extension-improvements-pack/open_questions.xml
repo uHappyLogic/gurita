@@ -1,15 +1,17 @@
 <open-questions>
   <open-question id="Journey stops">
     <question>The demo GIF gurita-vscode/media/demo.gif is to present the whole Gurita journey, from New idea to Finish mission, where it now shows one Review requirements run on a sample mission. Which stops between those two ends does the recording show: every step a person takes on the way (the idea&apos;s review, input on its open questions, its promotion, the review rounds and their answers, deriving the tasks, completing them), or a chosen few of them, and which?</question>
-    <alternative id="Every step">
-      The idea is shaped on screen, a mission question is answered by hand, a second review round runs, and tasks are derived and completed apart. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Approve picks and review again, Derive tasks, Complete tasks, and Finish mission.
-      <advantage>It is the only cut that leaves nothing out: the viewer sees every step of the idea&apos;s window and every block of the mission&apos;s workflow diagram but the optional follow up tasks, so the GIF is literally the whole journey the Goal names.</advantage>
-      <drawback>It is ten stops where the present 1.09 MB GIF shows one run, two of them review chains of four skills each that look nearly alike, so it is the longest to watch and the most to script, and it depends on the length and file size allowed for the GIF.</drawback>
-    </alternative>
+    <applied-principle>Write for the intended reader</applied-principle>
+    <recommendation option="Each decision once">It passes every stage between the two ends once, the idea shaped on screen and a mission question answered by hand, so the viewer sees a person deciding first and the work then handed over in one click, which is what the extension is for; left out are only the optional repeat of the review round, a chain that looks nearly like the first, and the pause between deriving the tasks and completing them.</recommendation>
     <alternative id="Each decision once">
       The idea is shaped on screen and a mission question is answered by hand, with no second review round and with one click deriving and completing the tasks. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Derive and complete tasks, and Finish mission.
       <advantage>It shows every kind of step where a person decides something, on the idea and on the mission, exactly once, then hands the rest over in one click, which is the plugin&apos;s own message: decide first, then let the work run.</advantage>
       <drawback>At eight stops it is still long for a looping GIF, it hides that review can be repeated until nothing is open, and it runs derive tasks and execute tasks together, so the filled task list passes by without a pause of its own.</drawback>
+    </alternative>
+    <alternative id="Every step">
+      The idea is shaped on screen, a mission question is answered by hand, a second review round runs, and tasks are derived and completed apart. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Answer with this alternative on one question&apos;s card, Approve picks and review again, Derive tasks, Complete tasks, and Finish mission.
+      <advantage>It is the only cut that leaves nothing out: the viewer sees every step of the idea&apos;s window and every block of the mission&apos;s workflow diagram but the optional follow up tasks, so the GIF is literally the whole journey the Goal names.</advantage>
+      <drawback>It is ten stops where the present 1.09 MB GIF shows one run, two of them review chains of four skills each that look nearly alike, so it is the longest to watch and the most to script, and it depends on the length and file size allowed for the GIF.</drawback>
     </alternative>
     <alternative id="Idea shaped, picks approved">
       The idea is shaped on screen, while the mission&apos;s questions are answered only by their recommended picks, which the deriving chain records, with no second review round and one click deriving and completing the tasks. The stops are New idea, Review idea, Give input on an open question of the idea, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission.
@@ -39,15 +41,20 @@
   </open-question>
   <open-question id="Journey capture method">
     <question>The capture script records the demo GIF from one VS Code session whose runs go against a stand-in claude that scripts the four skills of Review requirements alone. Is the whole journey, from New idea to Finish mission, recorded as one uninterrupted session with the stand-in scripting every skill the journey runs, its interactive sessions included, or as separately captured stretches joined into the one GIF?</question>
-    <alternative id="One uninterrupted session, stand-in claude">
-      capture_demo.js drives one VS Code session on one seeded project from the click on New idea to the end of the Finish mission run, recording throughout with no cut. scripts/demo_claude.py is extended to script every skill the journey runs, each making the commits the real skill makes, and to play its interactive sessions as a scripted conversation in the terminal that the capture script types into.
-      <advantage>What the GIF shows is one idea really becoming one mission and being finished, with its icon, rows, and history carried through by the extension itself and no join to hide. It extends the script&apos;s present shape, one session and one recording, and stays deterministic and free of model sessions.</advantage>
-      <drawback>Every second between the two ends lands in the GIF: the present one takes 27 seconds for a single four-line run, so the pacing of the whole journey must be squeezed by shortening the stand-in&apos;s pauses. Its viability depends on which stops are shown and on the length and size allowed, since a step left out cannot be skipped without the page jumping on screen. A failure at a late step also costs the whole recording again.</drawback>
-    </alternative>
+    <applied-principle>Hold whichever way it behaves</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Journey stops" option="Each decision once"/>
+    <depends-on question="Journey length and size" option="60 to 90 seconds, 5 MB bound kept"/>
+    <recommendation option="One session with cuts, stand-in claude">One real session carries the idea&apos;s title, icon, and colour into its mission through the extension itself, where sessions joined from separate seeds would each start the workspace&apos;s stored marks afresh, and holding the recording between stretches, as the script already does while a still is taken, lets the stretches shown set the length rather than every wait of the journey; the stand-in keeps the capture deterministic, free of model sessions and of credentials in the throwaway home.</recommendation>
     <alternative id="One session with cuts, stand-in claude">
       capture_demo.js drives one VS Code session on one seeded project through the whole journey, but holds the recording between the chosen stretches, as it already does while a still is taken, so waits and unshown steps leave no frames. scripts/demo_claude.py scripts every skill a recorded stretch runs, interactive sessions included, and what an unshown step leaves behind is brought about in the same project while the recording is held.
       <advantage>The same idea and mission are followed for real from start to end, so title, icon, and state agree across every cut, while the length is set by which stretches are recorded rather than by how long the journey takes. It needs no joining step, since the frames already form one list with a duration each.</advantage>
       <drawback>The recording jumps at each cut, which has to be placed or held so a viewer can follow it. The stand-in still has to cover nearly the whole journey, scripted conversations included, and a failure at a late step still costs the whole session again.</drawback>
+    </alternative>
+    <alternative id="One uninterrupted session, stand-in claude">
+      capture_demo.js drives one VS Code session on one seeded project from the click on New idea to the end of the Finish mission run, recording throughout with no cut. scripts/demo_claude.py is extended to script every skill the journey runs, each making the commits the real skill makes, and to play its interactive sessions as a scripted conversation in the terminal that the capture script types into.
+      <advantage>What the GIF shows is one idea really becoming one mission and being finished, with its icon, rows, and history carried through by the extension itself and no join to hide. It extends the script&apos;s present shape, one session and one recording, and stays deterministic and free of model sessions.</advantage>
+      <drawback>Every second between the two ends lands in the GIF: the present one takes 27 seconds for a single four-line run, so the pacing of the whole journey must be squeezed by shortening the stand-in&apos;s pauses. Its viability depends on which stops are shown and on the length and size allowed, since a step left out cannot be skipped without the page jumping on screen. A failure at a late step also costs the whole recording again.</drawback>
     </alternative>
     <alternative id="Separate stretches joined, stand-in claude">
       capture_demo.js records each stretch in a VS Code session of its own, on a project seeded in the state that stretch starts from (an empty project, a reviewed idea, a mission with picks, a mission with tasks done), and joins the frames of all stretches into the one GIF. scripts/demo_claude.py scripts only the skills the recorded stretches run, interactive sessions included.
@@ -67,6 +74,15 @@
   </open-question>
   <open-question id="Journey length and size">
     <question>The present demo GIF shows one run and weighs 1.09 MB, and the capture script refuses a GIF over 5 MB. How long may the GIF of the whole journey run, and how large may its file be, given that it is to stand both in the root README.md and on the extension&apos;s listing page?</question>
+    <applied-principle>Limit sized by recorded cases</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Journey stops" option="Each decision once"/>
+    <recommendation option="60 to 90 seconds, 5 MB bound kept">The stops between New idea and Finish mission get a few readable seconds each, which 45 seconds cannot give them, while a loop that cannot be sought still comes round in little more than a minute; at the present GIF&apos;s 40 KB per second that is 2.4 to 3.6 MB, so the capture script&apos;s existing bound stays the one firm ceiling on both pages with nothing raised.</recommendation>
+    <alternative id="60 to 90 seconds, 5 MB bound kept">
+      The journey runs between 60 and 90 seconds, two to three times the present GIF, and the capture script goes on refusing a file over 5 MB.
+      <advantage>It gives the stops between New idea and Finish mission a few readable seconds each, while the file still has a firm ceiling: at the present average of 40 KB per second it comes to about 2.4 to 3.6 MB, within the bound at the present width and palette.</advantage>
+      <drawback>A GIF cannot be sought, so a visitor who scrolls to it midway may wait more than a minute for the start to come round. If the journey&apos;s window changes push the rate well above the present average, the capture is refused and has to be trimmed or drawn smaller to fit.</drawback>
+    </alternative>
     <alternative id="Up to 45 seconds, bound cut to 2.5 MB">
       The journey runs at most 45 seconds, against the present GIF&apos;s 27, and MAX_BYTES in scripts/capture_demo.js is lowered from 5 MB to 2.5 MB. The one file standing on both pages is held close to the present 1.09 MB.
       <advantage>Both pages stay light, the root README.md being the project&apos;s front page, and a visitor can watch the whole loop in one sitting. The 45 seconds come to about 1.8 MB at the present GIF&apos;s average of 40 KB per second, so the lower bound is reachable at the present 1024 px width.</advantage>
@@ -76,11 +92,6 @@
       The journey runs at most 45 seconds and the capture script&apos;s 5 MB bound stays as it is. The length is the working limit and the size bound only a guard against an accident.
       <advantage>The loop is short enough to be watched whole, and the file has ample room for a journey of many redraws at the present width and 256-colour palette, with no change to the size check.</advantage>
       <drawback>Few stops fit at a readable pace, so it is viable only if the stops chosen under Journey stops are few. Nothing stops the file from growing to several times its present weight on both pages, since the bound sits far above what 45 seconds should need.</drawback>
-    </alternative>
-    <alternative id="60 to 90 seconds, 5 MB bound kept">
-      The journey runs between 60 and 90 seconds, two to three times the present GIF, and the capture script goes on refusing a file over 5 MB.
-      <advantage>It gives the stops between New idea and Finish mission a few readable seconds each, while the file still has a firm ceiling: at the present average of 40 KB per second it comes to about 2.4 to 3.6 MB, within the bound at the present width and palette.</advantage>
-      <drawback>A GIF cannot be sought, so a visitor who scrolls to it midway may wait more than a minute for the start to come round. If the journey&apos;s window changes push the rate well above the present average, the capture is refused and has to be trimmed or drawn smaller to fit.</drawback>
     </alternative>
     <alternative id="60 to 90 seconds, bound raised to 10 MB">
       The journey runs between 60 and 90 seconds, and MAX_BYTES in the capture script is raised from 5 MB to 10 MB.
@@ -100,6 +111,9 @@
   </open-question>
   <open-question id="Recording window layout">
     <question>The journey GIF is to show the terminal pane positioned to the left, where a run&apos;s terminal now opens in VS Code&apos;s default bottom panel of a 1440 by 900 window whose Gurita side bar is 350 px wide. How is the window laid out in the recording: is the terminal the panel moved to the left or a terminal placed on the left some other way, and where do the Gurita side bar and the idea&apos;s or mission&apos;s window stand beside it?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>Check tier claims against the live environment</applied-principle>
+    <recommendation option="Left panel, side bar beside it, same window">One profile setting, workbench.panel.defaultLocation, which the installed VS Code lists left among its values, gives the layout anyone gets in their own editor: the rows, the terminal, and the page in sight together, the Gurita view on the side where VS Code puts it, and the text as large as in the present GIF, where a wider window would draw everything a sixth smaller in a picture already scaled down; the page&apos;s narrower form is what a terminal on the left really gives in a window of this size.</recommendation>
     <alternative id="Left panel, side bar beside it, same window">
       VS Code&apos;s panel is moved to the left through the throwaway profile&apos;s workbench.panel.defaultLocation setting, in the present 1440 by 900 window. From left to right stand the activity bar, the Gurita side bar at 350 px, the terminal, and the idea&apos;s or mission&apos;s window.
       <advantage>The side-bar rows, the terminal, and the page are all in sight at once, so a viewer sees a row spin, a terminal run, and the page fill together, in a layout anyone gets from one VS Code setting; the capture script needs that one setting and keeps its window size, so the text stays as large as in the present GIF.</advantage>
@@ -138,15 +152,18 @@
   </open-question>
   <open-question id="Root README section text">
     <question>In the root README.md&apos;s Gurita for VS Code section the single GIF takes the place of the three stills. What becomes of the paragraph that follows each still and tells what it shows, and of the closing line that sends the reader to gurita-vscode/README.md for a recording of a run?</question>
-    <alternative id="Text left untouched">
-      Only the images change: the GIF takes the place of the three stills, and the three paragraphs on the Missions view, a mission&apos;s page, and the Settings window stand word for word as they are, one after another beside it. The closing line stays verbatim too, still sending the reader to gurita-vscode/README.md for how to use the extension &quot;with a recording of a run&quot;.
-      <advantage>It is the smallest edit and loses no information: each paragraph names its own view or window in its first words, so all three still read correctly without a still above them, and the listing page does still hold the GIF.</advantage>
-      <drawback>The closing line promises as something found elsewhere the very recording the reader has just watched, and calls the whole journey &quot;a run&quot;; nothing in the visible text says what the GIF shows.</drawback>
-    </alternative>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Dated records stand</applied-principle>
+    <recommendation option="Paragraphs kept, closing line reworded">The goal replaces the section&apos;s images alone, and each paragraph names its own view or window in its first words, so all three still read true beside the GIF, whose alt text describes the journey; only the closing line&apos;s promise of a recording found elsewhere turns false and is corrected, and no new text has to follow each later capture.</recommendation>
     <alternative id="Paragraphs kept, closing line reworded">
       The three paragraphs stand word for word beside the GIF, with no text of their own for the journey it shows, which its alt text alone describes. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
       <advantage>The front page keeps its full account of all three parts of the UI, the Settings window included, and no sentence is left stale.</advantage>
       <drawback>Three paragraphs written as captions of three pictures now follow one picture that shows something else, a journey, so text and image do not match and the section stays about as long as it was.</drawback>
+    </alternative>
+    <alternative id="Text left untouched">
+      Only the images change: the GIF takes the place of the three stills, and the three paragraphs on the Missions view, a mission&apos;s page, and the Settings window stand word for word as they are, one after another beside it. The closing line stays verbatim too, still sending the reader to gurita-vscode/README.md for how to use the extension &quot;with a recording of a run&quot;.
+      <advantage>It is the smallest edit and loses no information: each paragraph names its own view or window in its first words, so all three still read correctly without a still above them, and the listing page does still hold the GIF.</advantage>
+      <drawback>The closing line promises as something found elsewhere the very recording the reader has just watched, and calls the whole journey &quot;a run&quot;; nothing in the visible text says what the GIF shows.</drawback>
     </alternative>
     <alternative id="Journey caption plus the paragraphs">
       A new short caption directly under the GIF says what the journey shows, from New idea to Finish mission, and the three paragraphs on the Missions view, a mission&apos;s page, and the Settings window are kept after it. The closing line stays as the link to gurita-vscode/README.md for how to use the extension, its mention of a recording removed.
@@ -176,6 +193,9 @@
   </open-question>
   <open-question id="Stills on the listing page">
     <question>The three stills sidebar-view.png, mission-page.png, and settings-window.png leave the root README.md, where the GIF takes their place, but they also stand on the listing page gurita-vscode/README.md beside the GIF and are recorded with it by the capture script. Are the stills kept on the listing page and still recorded with the GIF, or dropped from the listing page, the capture script, and the repository?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Keep all three, recorded with the GIF">The goal takes the stills out of the root README.md alone, so the listing page keeps a full-resolution picture beside each section that describes a view, which a GIF scaled to 1024 px does not give, and the script goes on taking them in the GIF&apos;s own session with the recording held, so stills and GIF always show one version of the UI, no second capture pass is written, and the published 1.0.1 listing&apos;s images stay unbroken.</recommendation>
     <alternative id="Keep all three, recorded with the GIF">
       All three stills stay on gurita-vscode/README.md, each under its section (The side-bar view, A mission page, The Settings window), with the GIF under See it run. scripts/capture_demo.js goes on taking them in the GIF&apos;s own session and writing the four files together, only when every step succeeded, so they are re-recorded with the journey GIF and their alt texts are brought up to date.
       <advantage>The listing page keeps a full-resolution, readable picture beside each section that describes a view, which a looping GIF scaled to 1024 px wide does not give, and the stills and the GIF always show the same version of the UI.</advantage>
@@ -204,6 +224,9 @@
   </open-question>
   <open-question id="Icon set">
     <question>Every mission now carries the built-in codicon rocket and every idea lightbulb, tinted through a theme colour, the extension holding no icon image. Which icons are handed out so that each idea and each mission has one of its own: a chosen list of built-in codicons, and which and how many, or icon images the extension ships?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>Limit sized by recorded cases</applied-principle>
+    <recommendation option="Curated picture codicons">A built-in codicon is drawn through the same ThemeIcon as the rocket and the light bulb, so it takes its colour on the row, the tab, and the terminals with no asset drawn, licensed, or shipped, and a few dozen pictures told apart at 16 px are many times the ideas and missions a project holds at once, where a wider list would add glyphs that look alike or already mean something in VS Code.</recommendation>
     <alternative id="Curated picture codicons">
       A fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first. Left out are the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, and logos, and every codicon the 1.107.0 engine floor lacks. The extension ships no icon file.
       <advantage>Every icon on the list can be told from the others at a glance and named in words, and it is drawn through the same `ThemeIcon` as now on the row, the tab, and the terminals, so it takes the theme&apos;s colours at no further cost: the change is a list and a handing-out beside the one `src/colours.ts` holds.</advantage>
@@ -232,6 +255,10 @@
   </open-question>
   <open-question id="Icon exhaustion">
     <question>Each idea and each mission is to carry an icon unique among those currently open. What happens once more ideas and missions are open than the icon set holds icons: is an icon then handed out a second time, as a colour is once all six are carried, or does something else tell the late ones apart?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Limit sized by recorded cases</applied-principle>
+    <depends-on question="Icon set" option="Curated picture codicons"/>
+    <recommendation option="Reuse the least carried icon and keep it">It is the rule the colours already follow and USAGE.md already states, so one piece of hand-out logic serves both and an icon once seen never changes, the idea-to-mission step included; with a set of a few dozen the case is an outlier the title on the row and the tab settles, not worth a second mark, a later move of an icon, or a generated image.</recommendation>
     <alternative id="Reuse the least carried icon and keep it">
       Once every icon of the set is carried, a late idea or mission is handed the icon the fewest carry, the first of those in the set&apos;s order, as src/colours.ts does with the six colours. It keeps that icon for as long as it stands, even after an icon frees up. Nothing further is added to tell the sharers apart: the title on the row and on the window&apos;s tab does that.
       <advantage>It is the rule the colours already follow and USAGE.md already states, so one piece of handing-out logic serves both, every idea and mission has an icon, and an icon once seen never changes, the idea-to-mission step included.</advantage>
@@ -265,6 +292,10 @@
   </open-question>
   <open-question id="Icon and colour">
     <question>Each live mission and each idea now carries one of the theme&apos;s six terminal ANSI colours, which tints its icon on its row, its tab, and its terminals and is handed out again once all six are carried. Once each also carries an icon of its own, does it keep a colour handed out as now, independently of the icon, is the colour tied to the icon, or is the colour dropped?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Icon set" option="Curated picture codicons"/>
+    <recommendation option="Colour handed out independently">The colours delivered on 2026-12-20 stand as decided, and the goal replaces nothing of them: the colour goes on telling whose row spins or waits and whose thinking window a tab is, exactly where the own icon is not drawn, it tints whatever codicon stands, and the hand-out, its stored maps, and its tests need no change.</recommendation>
     <alternative id="Colour handed out independently">
       Each live mission and each idea keeps a colour handed out by today&apos;s rule in src/colours.ts: the one of the six theme colours the fewest carry, kept in workspaceState by path and passed from an idea to its promoted mission. The icon is handed out beside it by a rule of its own, neither choosing the other, and the colour tints whatever icon stands on the row, the tab, and the terminals.
       <advantage>The colour goes on identifying a mission or an idea exactly where its own icon is not drawn: on its row while loading~spin or bell-dot takes the icon&apos;s place, and on a thinking window&apos;s tab, which carries eye. Up to six of them never share a colour, the colours carried today stay as they are, and the hand-out rule and its tests need no change.</advantage>
@@ -283,15 +314,18 @@
   </open-question>
   <open-question id="Idea versus mission mark">
     <question>Today rocket marks a mission and lightbulb an idea on the side-bar row, the window&apos;s tab, and a run&apos;s terminal. Once each idea and each mission carries an icon of its own, kept when an idea becomes a mission, what tells an idea from a mission at those places?</question>
-    <alternative id="Place and existing text alone">
-      No mark of the kind is added anywhere: rocket and lightbulb go, and each place shows only the icon of its own. A row is told by where it stands, an idea&apos;s beneath the Ideas group and a mission&apos;s above it; a terminal by the path its name already ends in, ideas/… or …/mission_…/; a tab by nothing on the tab itself, its page naming the path once it is shown.
-      <advantage>It needs no new element: the side bar and the terminal names already tell the two apart in words, and a promotion changes nothing about how the work looks, which is the continuity the kept icon is for.</advantage>
-      <drawback>The tab holds the title alone, so an idea&apos;s window left open after its promotion and the new mission&apos;s window can stand side by side with the same icon and the same title, with nothing to tell them apart until one is shown.</drawback>
-    </alternative>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <recommendation option="Word on an idea&apos;s tab only">The tab is the one place where nothing says the kind, so an idea&apos;s window left open after its promotion and its mission&apos;s window would read alike; a word in front of the idea&apos;s title, in the form a thinking window&apos;s tab already carries, closes that gap on every VS Code version and leaves the kept icon identical through the promotion, while a word on rows and terminals would only repeat what the Ideas group and the path already say, at the cost of the width a mission&apos;s row is kept compact for.</recommendation>
     <alternative id="Word on an idea&apos;s tab only">
       The icon tells which piece of work it is, and the kind is written in text at the one place where nothing else says it: an idea&apos;s window is titled with the word in front, such as Idea: &lt;title&gt;, while a mission&apos;s tab keeps its bare title as the unmarked case. Rows stay told apart by the Ideas group and terminals by the path in their name, both unchanged.
       <advantage>It closes the one real gap, the tab, with a small change that holds whatever icon is drawn, including in an editor below VS Code 1.108.0, which draws these tabs with no icon at all.</advantage>
       <drawback>It takes width from an idea&apos;s title on a tab that is often cut short, and the kind is told in three different ways at the three places; in the terminal list the path stands last in the name, so it can be cut off where the list is narrow.</drawback>
+    </alternative>
+    <alternative id="Place and existing text alone">
+      No mark of the kind is added anywhere: rocket and lightbulb go, and each place shows only the icon of its own. A row is told by where it stands, an idea&apos;s beneath the Ideas group and a mission&apos;s above it; a terminal by the path its name already ends in, ideas/… or …/mission_…/; a tab by nothing on the tab itself, its page naming the path once it is shown.
+      <advantage>It needs no new element: the side bar and the terminal names already tell the two apart in words, and a promotion changes nothing about how the work looks, which is the continuity the kept icon is for.</advantage>
+      <drawback>The tab holds the title alone, so an idea&apos;s window left open after its promotion and the new mission&apos;s window can stand side by side with the same icon and the same title, with nothing to tell them apart until one is shown.</drawback>
     </alternative>
     <alternative id="Word at all three places">
       The kind is written as a word, Idea or Mission, on both kinds and in all three places: at the start of a row&apos;s description before its state and counts, in front of the title on the window&apos;s tab, and in the terminal&apos;s name before the recipe&apos;s. The icon says only which piece of work it is.
@@ -311,6 +345,9 @@
   </open-question>
   <open-question id="Icon uniqueness scope">
     <question>An icon is to be unique among the ideas and missions currently open. Which set is that: every live mission and every standing idea of the project, the set the colours are kept for, or only those whose window is open in the editor?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Every live mission and standing idea">It is the set the colours are already kept for, worked out by the rule in src/colours.ts on every re-read with the handover pairing included, so an icon is a lasting mark that no opening or closing of a window changes and no two rows, tabs, or terminals of standing work share, with no open window or terminal to track beside the live read.</recommendation>
     <alternative id="Every live mission and standing idea">
       The set is every live mission and every idea standing under ideas/ in the project, whether or not its window is open: the set the colours are kept for. An icon is handed out when the extension first reads the mission or idea and is freed once that one no longer stands. An idea handed over as a live mission counts with that mission as one carrier of one icon.
       <advantage>No two side-bar rows, tabs, or run terminals of standing missions and ideas can share an icon, and none has to change its icon when a window opens or closes. The rule that decides this set, the handover pairing included, already exists in `src/colours.ts` and is recomputed on every re-read.</advantage>
@@ -329,15 +366,19 @@
   </open-question>
   <open-question id="Buttons sharing one width">
     <question>The buttons under Actions are to be all of the same width. Which buttons share that one width: those of one Actions list, a mission&apos;s page and an idea&apos;s page each taking its own, or the buttons of both pages alike, and do the buttons outside the Actions list, on a question&apos;s card and on an idea&apos;s decision card, take it too?</question>
-    <alternative id="Each page&apos;s Actions list alone">
-      The buttons of one page&apos;s Actions list share one width: on a mission&apos;s page the shipped recipes, Pause execution, New task, Ask in mission context, Auto-assign, and the project&apos;s and your own recipes under their headings; on an idea&apos;s page Review idea, Ask in idea context, and Promote to mission, at a width of that page&apos;s own. The buttons on the question and decision cards keep sizing to their text.
-      <advantage>It meets the goal&apos;s sentence on the buttons under Actions exactly, and each list&apos;s dropdowns and descriptions line up in a column where the misalignment shows, while the idea page&apos;s three short names are not stretched to fit a mission&apos;s longer ones.</advantage>
-      <drawback>The same kind of button is two sizes when an idea&apos;s and a mission&apos;s window stand side by side, and a card&apos;s button still changes width when another variant is picked, moving Discuss and Answer in the card&apos;s head.</drawback>
-    </alternative>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <depends-on question="Shared button width" option="Fixed, fits shipped variants"/>
+    <recommendation option="Both pages&apos; Actions lists alone">The goal names the buttons under Actions, and one rule in the stylesheet both pages already share gives them the same width in every window, with nothing measured and nothing carried between the two webviews; the cards&apos; buttons keep sizing to their text, so no Short Title loses room in a card&apos;s head.</recommendation>
     <alternative id="Both pages&apos; Actions lists alone">
       Every button under Actions, on a mission&apos;s page and on an idea&apos;s page, has the one same width. The buttons on the question and decision cards keep sizing to their text.
       <advantage>An action&apos;s button looks the same in every window, so an idea promoted to a mission keeps its button column where it was, and one rule in the stylesheet both pages already share can state it.</advantage>
       <drawback>The idea page&apos;s three short buttons take a width set by the mission page&apos;s longer names, and the cards&apos; buttons still move on a variant change. The two pages are separate webviews, so it depends on how the shared width is arrived at: a width measured from drawn buttons would have to be carried from one page to the other.</drawback>
+    </alternative>
+    <alternative id="Each page&apos;s Actions list alone">
+      The buttons of one page&apos;s Actions list share one width: on a mission&apos;s page the shipped recipes, Pause execution, New task, Ask in mission context, Auto-assign, and the project&apos;s and your own recipes under their headings; on an idea&apos;s page Review idea, Ask in idea context, and Promote to mission, at a width of that page&apos;s own. The buttons on the question and decision cards keep sizing to their text.
+      <advantage>It meets the goal&apos;s sentence on the buttons under Actions exactly, and each list&apos;s dropdowns and descriptions line up in a column where the misalignment shows, while the idea page&apos;s three short names are not stretched to fit a mission&apos;s longer ones.</advantage>
+      <drawback>The same kind of button is two sizes when an idea&apos;s and a mission&apos;s window stand side by side, and a card&apos;s button still changes width when another variant is picked, moving Discuss and Answer in the card&apos;s head.</drawback>
     </alternative>
     <alternative id="Each page&apos;s width, cards included">
       Each page has one width of its own, taken by its Actions list and by every action button on its cards: Discuss, Answer, and each Answer with this alternative on a mission&apos;s page; the buttons on a question&apos;s card and Give input on a decision&apos;s card on an idea&apos;s page.
@@ -362,6 +403,9 @@
   </open-question>
   <open-question id="Shared button width">
     <question>The buttons under Actions now have padding and no width, each as wide as the longer of its action&apos;s name and its selected variant&apos;s name. What is the one width they are to share: a fixed width set in the stylesheet, or the width of the widest button the list could draw, and measured over which variants if so?</question>
+    <applied-principle>Hold it by construction</applied-principle>
+    <applied-principle>Limit sized by recorded cases</applied-principle>
+    <recommendation option="Fixed, fits shipped variants">A constant in the stylesheet cannot move on a variant pick, a filled step, an edit, or an added recipe, which is the least change in size the goal asks for, held by one rule with nothing measured; at about 20em every name the shipped recipes draw stands whole on one line, so only an outlying name of a project&apos;s or your own meets the limit.</recommendation>
     <alternative id="Fixed, fits shipped variants">
       One constant width in the stylesheet, set in em and large enough for the longest line the shipped recipes draw: the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, wider than the longest action name, so roughly 20em with the padding. Nothing is measured, and no variant, step, or edit changes it.
       <advantage>The width never moves, whatever variant is picked, step is filled, or recipe is added, which meets the goal&apos;s least change in size fully, for one stylesheet rule and with every shipped name on one line.</advantage>
@@ -400,6 +444,15 @@
   </open-question>
   <open-question id="Overlong button text">
     <question>A button under Actions shows the action&apos;s name, beneath it the selected variant&apos;s name, such as starting state, review, alternatives, picks, and beneath that project for a project&apos;s variant, so both its width and its height follow the variant selected. How is a line longer than the shared width shown, wrapped onto further lines or cut short with the whole text in the hover, and is the button&apos;s height held the same too, which wrapping would change?</question>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <applied-principle>Hold it by construction</applied-principle>
+    <depends-on question="Shared button width" option="Fixed, fits shipped variants"/>
+    <recommendation option="Cut to one line, project mark inline">One line for each name, with the whole text in the hover and in the dropdown, gives every button exactly one size whatever is selected, at the compact height of two lines and with no line kept blank for a mark that is seldom there; a pick then changes neither width nor height, and the cut meets only a name longer than any the shipped recipes draw.</recommendation>
+    <alternative id="Cut to one line, project mark inline">
+      The action&apos;s name and the variant&apos;s name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant&apos;s lines. The project mark moves up to the end of the variant&apos;s line, never cut itself, and every button in the list is held at the height of two lines.
+      <advantage>Every button has exactly one size whatever is selected, at the most compact height that still shows the variant on the button, with no line reserved for a mark that is seldom there.</advantage>
+      <drawback>The mark takes width from the name it stands beside, so a project&apos;s variant is cut sooner, and a cut name is read whole only by hovering or opening the dropdown, where two variants alike in their first words look the same on the button.</drawback>
+    </alternative>
     <alternative id="Wrap, height follows">
       A line longer than the shared width wraps onto as many further lines as it needs, the action&apos;s name and the variant&apos;s name alike, with project on a line of its own beneath. The height is not held: each button is as tall as the text of the variant selected.
       <advantage>Every name is read whole on the button with no hover, and it is the smallest change: the chain recipes&apos; buttons already wrap once given a width, and only the nowrap on the other action buttons is lifted for this list.</advantage>
@@ -430,11 +483,6 @@
       <advantage>Every button has exactly one size whatever is selected, with project kept on a line of its own as it is drawn now, taking no width from the variant&apos;s name.</advantage>
       <drawback>In a project with no recipe file of its own the third line is always blank, making every row taller for nothing, and a cut name is read whole only by hovering or opening the dropdown.</drawback>
     </alternative>
-    <alternative id="Cut to one line, project mark inline">
-      The action&apos;s name and the variant&apos;s name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant&apos;s lines. The project mark moves up to the end of the variant&apos;s line, never cut itself, and every button in the list is held at the height of two lines.
-      <advantage>Every button has exactly one size whatever is selected, at the most compact height that still shows the variant on the button, with no line reserved for a mark that is seldom there.</advantage>
-      <drawback>The mark takes width from the name it stands beside, so a project&apos;s variant is cut sooner, and a cut name is read whole only by hovering or opening the dropdown, where two variants alike in their first words look the same on the button.</drawback>
-    </alternative>
     <alternative id="Action name wraps, variant cut">
       The two texts are treated apart: an overlong action&apos;s name wraps and is always shown whole, while the variant&apos;s name takes one line, cut with an ellipsis, the whole text standing in the hover above the variant&apos;s lines, with the project mark at the end of that line. A button&apos;s height is therefore set by its action&apos;s name alone and never changes with the variant selected, though buttons in one list may differ in height.
       <advantage>What a button does is never cut, a long name of a project&apos;s or your own recipe included, and a variant pick still changes neither width nor height, since the action&apos;s name does not depend on the variant.</advantage>
@@ -448,6 +496,15 @@
   </open-question>
   <open-question id="Entry naming">
     <question>Thirteen actions run a recipe named after its skill, so New idea&apos;s entry under Variants in the Settings window is headed discuss-new-mission-idea, and typing New idea in the filter box matches nothing. How does an entry carry the name its action has in the UI: is it headed by the action&apos;s name in place of the recipe name, by both names, or is the heading left as it is and the action&apos;s name only matched by the filter box?</question>
+    <applied-principle>One name, one meaning</applied-principle>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <applied-principle>Standing surfaces stay unchanged</applied-principle>
+    <recommendation option="Action name first, recipe name beneath">Headed and sorted by the name on the button, an entry is found by scrolling as well as by filtering, in the style of the six chains already headed by their button&apos;s name, while the recipe name, the one a person writes in a recipe file to add a variant, stays in plain sight beside it and remains the untouched key of the recipe files and of ~/.gurita/variants.json.</recommendation>
+    <alternative id="Action name first, recipe name beneath">
+      Each of the thirteen entries is headed by its action&apos;s name and is sorted into the alphabetical list by it, with the recipe name shown in smaller, muted text beside or beneath the heading. The filter box matches both names. The recipe name stays the identifier in the recipe files and in ~/.gurita/variants.json; an entry whose recipe already carries its button&apos;s name shows that one name.
+      <advantage>An action is found by its UI name by scrolling and by filtering, while the recipe name needed for writing a variant in a recipe file, and used in the New idea row&apos;s hover text and in messages, stays in plain sight.</advantage>
+      <drawback>Thirteen entries carry two names and the others one, so the list is denser and uneven, and a person who knows an entry by its recipe name finds it moved to another place in the alphabetical order.</drawback>
+    </alternative>
     <alternative id="Filter match only">
       Every heading under Variants stays the recipe name, and the alphabetical order stays as it is. The filter box additionally matches the name the recipe&apos;s action carries in the UI, so typing New idea lists discuss-new-mission-idea. Recipe names, the recipe files, and ~/.gurita/variants.json are untouched.
       <advantage>The smallest change: it needs only a mapping from the thirteen fixed recipe names to their actions&apos; names and one more match in the filter, and the headings go on showing the very name a person writes in gurita_recipes.md or their own recipe file to add a variant.</advantage>
@@ -457,11 +514,6 @@
       Each of the thirteen entries is headed by its action&apos;s name alone, such as New idea, and is sorted into the alphabetical list by it. The recipe name leaves the visible list and stands in the heading&apos;s hover text. The filter box matches both names. The recipe name stays the identifier in the recipe files and in ~/.gurita/variants.json; a recipe with no fixed action keeps its own name as its heading.
       <advantage>The list reads as the UI does: one name per entry, the one on the button, in the same style as the six chain recipes, which are already headed by their button&apos;s name, so an action is found by scrolling as well as by filtering.</advantage>
       <drawback>The name a person must write as a heading in gurita_recipes.md or their own recipe file to add a variant is hidden behind a hover, and two entries whose actions share a name, as the two Give input ones do, look identical in the list, so this depends on how entries of the same action name are told apart.</drawback>
-    </alternative>
-    <alternative id="Action name first, recipe name beneath">
-      Each of the thirteen entries is headed by its action&apos;s name and is sorted into the alphabetical list by it, with the recipe name shown in smaller, muted text beside or beneath the heading. The filter box matches both names. The recipe name stays the identifier in the recipe files and in ~/.gurita/variants.json; an entry whose recipe already carries its button&apos;s name shows that one name.
-      <advantage>An action is found by its UI name by scrolling and by filtering, while the recipe name needed for writing a variant in a recipe file, and used in the New idea row&apos;s hover text and in messages, stays in plain sight.</advantage>
-      <drawback>Thirteen entries carry two names and the others one, so the list is denser and uneven, and a person who knows an entry by its recipe name finds it moved to another place in the alphabetical order.</drawback>
     </alternative>
     <alternative id="Recipe name first, action name beside it">
       Each of the thirteen entries keeps its recipe name as the heading and its present place in the alphabetical order, with the action&apos;s name shown beside or beneath it as a secondary label, such as New idea next to discuss-new-mission-idea. The filter box matches both names. Recipe names, the recipe files, and ~/.gurita/variants.json are untouched.
@@ -476,6 +528,15 @@
   </open-question>
   <open-question id="Shared action names">
     <question>Give input stands both on an idea&apos;s open question, running the recipe discuss-mission-idea-open-question-with-input, and on an idea&apos;s decision card, running discuss-in-mission-idea-context-on-decision. Once each entry in the configuration carries the name its action has in the UI, how are the entries of two actions carrying the same name told apart there?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Entry naming" option="Action name first, recipe name beneath"/>
+    <recommendation option="Recipe name tells them apart">The recipe names are unique already and end in the words that say the place, open-question-with-input and on-decision, so with both names on an entry typing Give input finds the two and each is told from the other by the rule every entry follows, with no place text written and kept in step with the pages, no heading holding two recipes, and no button relabelled a release after it was delivered.</recommendation>
+    <alternative id="Recipe name tells them apart">
+      Both buttons keep the label Give input, and nothing is added for the shared name. Both entries carry Give input alike, and the recipe name each has today, discuss-mission-idea-open-question-with-input or discuss-in-mission-idea-context-on-decision, is what tells one from the other.
+      <advantage>Nothing new is written or maintained: recipe names are unique already, are what a project&apos;s gurita_recipes.md and USAGE.md call these recipes, and end in words that hint at the place.</advantage>
+      <drawback>The reader has to decode two long skill-derived names, the very names the goal says an action could not be found by. It holds only where the recipe name stays visible on the entry beside the action&apos;s name, which Entry naming settles; without it the two entries read the same.</drawback>
+    </alternative>
     <alternative id="Place added to the shared name only">
       Both buttons keep the label Give input. In the configuration, an entry whose action&apos;s name another entry also carries has the place its button stands added after that name, such as &quot;Give input (idea&apos;s open question)&quot; and &quot;Give input (idea&apos;s decision)&quot;. An entry whose action&apos;s name is carried by no other stands under the bare name.
       <advantage>Typing Give input finds both entries, and each says in the reader&apos;s own terms which button it belongs to, with no button relabelled and extra text only on the entries that need it.</advantage>
@@ -485,11 +546,6 @@
       Both buttons keep the label Give input. Every entry of the configuration that belongs to an action names where that action&apos;s button stands beside the action&apos;s name, whether or not the name is shared: Give input with &quot;idea, open question&quot;, Give input with &quot;idea, decision&quot;, and likewise Answer with &quot;mission, open question&quot; or New task with &quot;mission, Actions&quot;.
       <advantage>One rule covers every entry, so the two Give input entries need no special case, a label reused later is told apart already, and general names such as Discuss and Answer also say which window they belong to.</advantage>
       <drawback>Some twenty entries gain a text that only two of them need, which lengthens the list and has to be kept in step with the pages whenever a button moves. It works only where the entry shows its action&apos;s name, which Entry naming settles.</drawback>
-    </alternative>
-    <alternative id="Recipe name tells them apart">
-      Both buttons keep the label Give input, and nothing is added for the shared name. Both entries carry Give input alike, and the recipe name each has today, discuss-mission-idea-open-question-with-input or discuss-in-mission-idea-context-on-decision, is what tells one from the other.
-      <advantage>Nothing new is written or maintained: recipe names are unique already, are what a project&apos;s gurita_recipes.md and USAGE.md call these recipes, and end in words that hint at the place.</advantage>
-      <drawback>The reader has to decode two long skill-derived names, the very names the goal says an action could not be found by. It holds only where the recipe name stays visible on the entry beside the action&apos;s name, which Entry naming settles; without it the two entries read the same.</drawback>
     </alternative>
     <alternative id="One Give input heading over both">
       Both buttons keep the label Give input. The configuration lists the name once, as one Give input heading, with the two recipes beneath it as separate blocks, one for an idea&apos;s open question and one for an idea&apos;s decision, each with its own variants and its own default.
@@ -504,6 +560,15 @@
   </open-question>
   <open-question id="Entries edited in place">
     <question>Today a variant read from the shipped recipe file, the project&apos;s gurita_recipes.md, or your own recipe file is never changed by a harness, model, or effort pick under Variants in the Settings window: the pick adds a stored variant custom N beside it. With that protection removed, which variants does a pick change in place, the shipped ones alone or the project&apos;s and your own file&apos;s too, and is the change kept in the per-user store ~/.gurita/variants.json laid over the variant or written into the file the variant comes from?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>State at its owner&apos;s scope</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Every variant, in the store">One rule holds for every entry, through the one store the extension already writes and the overlay a rename&apos;s stored copy already uses: a pick behaves alike on a shipped, a project&apos;s, and your own variant, no shared or hand-kept file changes through a dropdown, a personal pick never alters what the project shares, and each file&apos;s lines stay beneath the change for a reset to return to.</recommendation>
+    <alternative id="Every variant, in the store">
+      A pick changes any variant in place, shipped, the project&apos;s, or your own, and every change is kept in ~/.gurita/variants.json laid over the variant. None of the three recipe files is written, and a pick no longer makes a custom N at all.
+      <advantage>One rule holds for every entry, through the store the extension already writes and the overlay a rename&apos;s stored copy already uses, and each file&apos;s lines stay beneath the change, there for a reset to return to. No shared or hand-kept file changes through a dropdown.</advantage>
+      <drawback>The store names a project&apos;s variant by recipe, name, and the origin project, never by which project, so a change made in one project also lies over a same-named variant in another. An overlay also hides later edits of the file beneath it, so a teammate&apos;s change to a shared variant goes unseen until it is reset.</drawback>
+    </alternative>
     <alternative id="Shipped alone, in the store">
       A harness, model, or effort pick changes a shipped variant in place: the variant keeps its name, its place, and its default mark, and the changed lines are kept in ~/.gurita/variants.json laid over it, the shipped file untouched. A pick on a variant of the project&apos;s gurita_recipes.md or of your own recipe file still leaves it as it is and adds a stored custom N beside it.
       <advantage>It removes the protection exactly where the goal names it, on the entries the extension proposes, and only there does the file itself hold a proposed default for a reset to return to. It leaves variants somebody wrote by hand alone.</advantage>
@@ -519,11 +584,6 @@
       <advantage>Your own recipe file stays the one true account of your own variants, so what you read or edit there by hand is what runs, and no hidden layer stands over a file that is yours to change.</advantage>
       <drawback>The extension becomes a second writer of a hand-kept Markdown file it has only ever read, so it needs a line-exact writer that keeps comments and layout and copes with a file open unsaved in an editor. The former line is lost once written, so what a reset can return to depends on what the reset is to return such a variant to.</drawback>
     </alternative>
-    <alternative id="Every variant, in the store">
-      A pick changes any variant in place, shipped, the project&apos;s, or your own, and every change is kept in ~/.gurita/variants.json laid over the variant. None of the three recipe files is written, and a pick no longer makes a custom N at all.
-      <advantage>One rule holds for every entry, through the store the extension already writes and the overlay a rename&apos;s stored copy already uses, and each file&apos;s lines stay beneath the change, there for a reset to return to. No shared or hand-kept file changes through a dropdown.</advantage>
-      <drawback>The store names a project&apos;s variant by recipe, name, and the origin project, never by which project, so a change made in one project also lies over a same-named variant in another. An overlay also hides later edits of the file beneath it, so a teammate&apos;s change to a shared variant goes unseen until it is reset.</drawback>
-    </alternative>
     <alternative id="Every variant, own in its file">
       A pick changes any variant in place. Your own variant&apos;s changed line is written into your own recipe file, while a change to a shipped variant or to one of the project&apos;s gurita_recipes.md is kept in ~/.gurita/variants.json laid over it. A pick no longer makes a custom N at all.
       <advantage>A pick behaves alike on every entry, and each change lands where its owner&apos;s scope is: your own file holds your own variants truly, and a personal pick never alters what the project shares.</advantage>
@@ -537,6 +597,10 @@
   </open-question>
   <open-question id="Reset target">
     <question>Each entry in the configuration is to carry a button that resets it to the default the extension proposes. What does that reset return an entry to where the extension proposes none: a variant of the project&apos;s gurita_recipes.md, a variant of your own recipe file, and a stored variant made by duplicating another?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Entries edited in place" option="Every variant, in the store"/>
+    <recommendation option="Own file, and source as it stands">Every entry gets the button under one rule, back to where it came from: a project&apos;s or your own variant returns to the lines its file holds now, and a duplicate to its source as that now stands, which is the reset stored variants already have, read from the from they already record, with no new part in the store and no fallback for the duplicates already written.</recommendation>
     <alternative id="Own file, and source as it stands">
       Every entry has a reset, each to its own origin. A variant of gurita_recipes.md or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines of the variant it was made from as that variant now stands, any change made to it in place included.
       <advantage>One rule covers every entry, &quot;back to where it came from&quot;, and it extends the reset stored variants already have (the variant&apos;s `from`, read by `resetVariantLines`) without changing the store&apos;s form.</advantage>
@@ -580,6 +644,9 @@
   </open-question>
   <open-question id="Reset button scope">
     <question>Each entry in the configuration is to carry a reset-to-default button, where Reset now stands only on a stored variant, returning its lines to those of the variant it was made from, and on a variant listed as Deleted. Does the new button stand on each variant and reset that variant alone, or on each recipe and return the whole recipe, its variants&apos; lines and names, its deleted variants, and its picked default, to what the extension ships?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Each variant, lines only">It is today&apos;s Reset extended to every variant, so one press undoes exactly the harness, model, and effort picks made on the variant it stands on and can lose nothing else: a name given on purpose, the recipe&apos;s other variants, and its picked default stay, a variant listed as Deleted keeps its own Reset, and no second control of wider reach stands beside it needing a confirmation.</recommendation>
     <alternative id="Each variant, lines only">
       The button stands on each variant and returns that variant&apos;s lines alone, the variant keeping its name. The recipe&apos;s other variants and its picked default are untouched, a variant listed as Deleted keeps its own Reset that shows it again, and a recipe carries no reset.
       <advantage>It is today&apos;s Reset (resetVariantLines keeps the name and place) extended to every variant, so one press undoes exactly the harness, model, and effort picks made on the variant it stands on and can lose nothing else.</advantage>
@@ -623,6 +690,10 @@
   </open-question>
   <open-question id="Existing custom variants">
     <question>The present protection has left stored variants named custom N in users&apos; ~/.gurita/variants.json, each beside the shipped, project, or own variant a pick was made on. Once a pick changes a variant in place, what becomes of those stored custom N variants: do they stay listed as ordinary stored variants, or are they folded into the variant they were made from or removed?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>Superseded form goes whole</applied-principle>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <recommendation option="Keep them as stored variants">Nothing is converted, marked, or removed, so every button in every project runs after the update what it ran before and no harness, model, or effort a person chose is lost; a custom N is recorded exactly as a duplicate is, the project ships no migration, and USAGE.md states that a pick makes none any more and that those standing are kept until deleted by hand.</recommendation>
     <alternative id="Keep them as stored variants">
       Every stored custom N stays in ~/.gurita/variants.json and in the lists exactly as any other stored variant: selectable, able to be the default, renamed or deleted by hand, and changed in place by a pick as it already is. Nothing is converted, marked, or removed; USAGE.md states that a pick no longer makes a custom N and that those standing are kept until deleted.
       <advantage>Every button in every project runs after the update what it ran before, whether a custom N is a recipe&apos;s default in the store or a selection remembered in some project&apos;s workspaceState, and no code is written: a custom N&apos;s record is the same as a duplicate&apos;s, and USAGE.md already lets stored leftovers stand to be deleted by hand.</advantage>
@@ -656,6 +727,9 @@
   </open-question>
   <open-question id="Jump control placement">
     <question>An action&apos;s entry in the configuration is to be reached in one click from the action&apos;s button on a page, where a row under Actions now holds the button, an arrow-only variant dropdown beside it, and a description. Where does the control that jumps to the entry stand: as a control of its own in the row beside the button and its dropdown, or somewhere on the button itself?</question>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Beside the dropdown, always shown">A control drawn at all times says that the jump exists and cannot start a run by a slip, and it joins the group of button and small control that every action button on both pages already uses, so it stands the same way in a list&apos;s row and on a card and stays usable while a run has the button disabled.</recommendation>
     <alternative id="Beside the dropdown, always shown">
       A small icon-only control of its own, such as a gear, drawn at all times directly after the variant dropdown in the same group (the `recipe-entry` span), or directly after the button where it has no dropdown. It is about as narrow as the 1.8em arrow, with a hover text and a screen-reader label naming the action&apos;s settings.
       <advantage>It is visible without being looked for and hard to press by mistake, and it joins the existing &quot;button, then small control&quot; group, which every action button on both pages already uses. It stays usable while a run has the button disabled, as the dropdown does.</advantage>
@@ -699,6 +773,8 @@
   </open-question>
   <open-question id="Jump target">
     <question>The jump from an action&apos;s button opens the Settings window, whose recipes under Variants are collapsed by default and narrowed by a filter box. On what does the jump open the window: the action&apos;s recipe alone expanded and scrolled into view, or the variant selected on the button marked within it as well, and is a text standing in the filter box that would hide the recipe cleared?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Recipe, filter cleared">The window already opens a section this way for Discord, and each recipe&apos;s block carries its name as data-recipe, so the jump is one new target that always lands on the whole recipe; a mark on the selected variant would tell nothing on the single-variant recipes the extension ships and go stale once another is picked on the page, and a recipe listed past its own filter would read as a fault in the filter.</recommendation>
     <alternative id="Recipe, filter cleared">
       The jump opens the Settings window on the action&apos;s recipe under Variants: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood, and no variant marked. A text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left.
       <advantage>It is the smallest step from what stands: the window already opens a section this way for Discord (openSection expands it and scrolls it into view) and each recipe&apos;s block already carries its name as data-recipe, so the jump always lands on the whole recipe with one new target and no new mark.</advantage>
@@ -732,6 +808,15 @@
   </open-question>
   <open-question id="Buttons carrying the jump">
     <question>Which actions carry the one-click jump to their entry in the configuration: the buttons of the Actions list on a mission&apos;s and an idea&apos;s page alone, or also the buttons on a question&apos;s card and on an idea&apos;s decision card and the side bar&apos;s New idea row, and what does a button that runs no recipe, Pause execution or Auto-assign, carry?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <depends-on question="Jump control placement" option="Beside the dropdown, always shown"/>
+    <recommendation option="All page buttons with Auto-assign">The goal reaches an action&apos;s entry from the action&apos;s button on a page, so every page button with an entry carries the jump, the cards&apos; included, by one rule that asks nobody to know which actions are recipes: Auto-assign opens the Settings window at its values as the window already opens at the Discord section, Pause execution has no entry to open, and the side bar&apos;s rows, which stand on no page, carry none.</recommendation>
+    <alternative id="All page buttons with Auto-assign">
+      Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission&apos;s question card, and Give input on an idea&apos;s question card and decision card. The side bar&apos;s rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
+      <advantage>Every page button with anything to configure leads to it, so a person on a page never has to know which actions are recipes and which is a run of the extension&apos;s own.</advantage>
+      <drawback>It carries the repeated jumps on the question card and the second kind of target together, and New idea, the action whose entry could not be found, still has no jump.</drawback>
+    </alternative>
     <alternative id="Actions lists, recipes only">
       Every recipe button in the Actions list of a mission&apos;s page and of an idea&apos;s page carries the jump, the project&apos;s and your own recipes included. The buttons on the question and decision cards and the side bar&apos;s rows carry none. Pause execution and Auto-assign, which run no recipe, carry no jump.
       <advantage>The smallest change with one plain rule: the jump stands in one kind of row, each with room beside its description, and always leads to a recipe under Variants.</advantage>
@@ -757,11 +842,6 @@
       <advantage>It is the goal&apos;s wording taken literally, an action&apos;s entry reached from the action&apos;s button on a page, with one rule: a page button that has a variant dropdown has a jump.</advantage>
       <drawback>A mission&apos;s question card repeats the same jump on every Answer with this alternative button, crowding a card that already pairs each button with a dropdown, how much depending on where the control is placed; and New idea, having no page button, still has no jump.</drawback>
     </alternative>
-    <alternative id="All page buttons with Auto-assign">
-      Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission&apos;s question card, and Give input on an idea&apos;s question card and decision card. The side bar&apos;s rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
-      <advantage>Every page button with anything to configure leads to it, so a person on a page never has to know which actions are recipes and which is a run of the extension&apos;s own.</advantage>
-      <drawback>It carries the repeated jumps on the question card and the second kind of target together, and New idea, the action whose entry could not be found, still has no jump.</drawback>
-    </alternative>
     <alternative id="Every recipe control, recipes only">
       Every control that runs a recipe carries the jump: the buttons of both Actions lists, all the buttons on a mission&apos;s question card and on an idea&apos;s question and decision cards, and the side bar&apos;s New idea and Bootstrap the workflow rows, there as an inline action and context-menu entry beside Choose Variant. Pause execution and Auto-assign, which run no recipe, carry no jump.
       <advantage>No recipe action is an exception: whatever offers a variant choice, on a page or in the side bar, also leads to its entry under Variants, New idea included.</advantage>
@@ -775,6 +855,10 @@
   </open-question>
   <open-question id="Palette commands on nothing">
     <question>The Command Palette is to offer New idea, Settings, and Open Idea… beside Refresh Missions and Open Mission…, the latter saying so in a notification when no mission is live. What does each added command do where it has nothing to act on: Open Idea… while the project holds no idea, and New idea and Open Idea… while no folder is open or the ideas cannot be read?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Guard only what breaks</applied-principle>
+    <applied-principle>Check tier claims against the live environment</applied-principle>
+    <recommendation option="Notices, New idea refused without a folder">Open Idea… answers in the form Open Mission… already uses, and New idea is refused only where it cannot work: with no folder open startingRoot gives its run no project root, so it says so before a whole idea is typed, while a failed read of the ideas, which New idea does not need, stops nothing.</recommendation>
     <alternative id="Notices, New idea refused without a folder">
       All commands are always listed in the Command Palette. Open Idea… waits for the live read to settle, as Open Mission… does, then shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. New idea shows an error notification, before it asks for anything, only when no folder is open; while the ideas cannot be read it runs as usual. The side bar&apos;s New idea row runs the same command, so it refuses the same way.
       <advantage>Each command stops exactly where it cannot work and says why, in the form Open Mission… already uses, while New idea, which needs a folder but no list of ideas, stays usable when only the read fails.</advantage>
@@ -808,6 +892,14 @@
   </open-question>
   <open-question id="Open Idea pick list">
     <question>Open Idea… in the Command Palette picks among the project&apos;s ideas, as Open Mission… picks among the live missions. Which ideas does its list offer: every idea under ideas, those handed over included, or only the ideas the side bar&apos;s Ideas group shows a row for, which leaves out an idea handed over as a live mission?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Ideas with a side-bar row">The palette and the side bar agree on which ideas there are by the one rule the extension already holds, ideaHidden in src/ideaRows.ts, just as Open Mission… lists the missions that have rows, and a promoted idea does not appear as a second entry for work its mission&apos;s row now stands for; the idea behind a live mission stays one click away on that mission&apos;s page.</recommendation>
+    <alternative id="Ideas with a side-bar row">
+      The list offers exactly the ideas the side bar&apos;s Ideas group shows a row for at that moment, in the same order, each by its title and path. An idea handed over to a live mission is left out, except while its promotion&apos;s run still goes or has stopped with its terminal open. A handed-over idea whose mark names no live mission is offered, since it keeps its row.
+      <advantage>The palette and the side bar always agree on which ideas there are, by the one rule the extension already holds (ideaHidden in src/ideaRows.ts), just as Open Mission… lists the missions that have rows, and a promoted idea does not appear as a second entry for work its mission&apos;s own row now stands for.</advantage>
+      <drawback>The command cannot open the idea behind a live mission, the one idea the side bar cannot open either, so it is reached only by opening the mission first and clicking Open idea on its page. In a project whose ideas are all promoted, as a one-idea project is through its whole mission, the list is empty although ideas stand under ideas/, so its usefulness there rests on what the command does with nothing to offer.</drawback>
+    </alternative>
     <alternative id="Every idea, unmarked">
       The list offers every idea the extension reads, each directory under ideas/ that holds an idea.md, in the order of their directories&apos; names. An idea handed over to a live mission stands among the others. Each entry shows the idea&apos;s title and path alone, as Open Mission… shows a mission&apos;s, with nothing telling a handed-over idea from one still being worked on.
       <advantage>No idea is out of the command&apos;s reach: the idea behind a live mission, which has no row in the side bar and otherwise opens only through Open idea on that mission&apos;s page, opens straight from the keyboard, and the list needs no rule about which ideas to leave out.</advantage>
@@ -818,11 +910,6 @@
       <advantage>Every idea can be opened from the Command Palette, the one behind a live mission included, while the ideas still open to work come first and a handed-over one is recognised before it is picked.</advantage>
       <drawback>The list departs from both of its models: it holds ideas the Ideas group hides and orders them differently, and its entries carry a mark that Open Mission…&apos;s do not, so it brings an ordering and a wording of its own to build, test, and document. Its handed-over part grows with every live mission that came from an idea.</drawback>
     </alternative>
-    <alternative id="Ideas with a side-bar row">
-      The list offers exactly the ideas the side bar&apos;s Ideas group shows a row for at that moment, in the same order, each by its title and path. An idea handed over to a live mission is left out, except while its promotion&apos;s run still goes or has stopped with its terminal open. A handed-over idea whose mark names no live mission is offered, since it keeps its row.
-      <advantage>The palette and the side bar always agree on which ideas there are, by the one rule the extension already holds (ideaHidden in src/ideaRows.ts), just as Open Mission… lists the missions that have rows, and a promoted idea does not appear as a second entry for work its mission&apos;s own row now stands for.</advantage>
-      <drawback>The command cannot open the idea behind a live mission, the one idea the side bar cannot open either, so it is reached only by opening the mission first and clicking Open idea on its page. In a project whose ideas are all promoted, as a one-idea project is through its whole mission, the list is empty although ideas stand under ideas/, so its usefulness there rests on what the command does with nothing to offer.</drawback>
-    </alternative>
     <alternative id="Ideas not handed over">
       The list offers only the ideas that carry no handover mark, each by its title and path, in the order of their directories&apos; names. Every handed-over idea is left out, whether or not the mission its mark names is live, and whatever its promotion&apos;s run is doing.
       <advantage>Every entry is an idea that can still be reviewed, discussed, or promoted, so a pick always opens a window with actions on it, and the rule is one sentence that depends on neither the live missions nor the state of a run.</advantage>
@@ -831,6 +918,9 @@
   </open-question>
   <open-question id="Handed-over idea menu">
     <question>An idea&apos;s row is to carry a context menu with Open idea.md, Reveal in Explorer View, and Copy Idea Path. Today only the row of an idea not yet handed over carries a menu, holding Promote to Mission and Choose Promotion Variant, and a handed-over idea&apos;s row carries none. Does the row of a handed-over idea carry the three new entries too?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="All three entries">The goal gives an idea&apos;s row the menu with no exception, and the three entries only open, reveal, and copy, so none touches a handed-over idea; they help most on the handed-over row that stays longest, one whose mark names no live mission, and a right-click that gave nothing there would read as a fault beside the other rows.</recommendation>
     <alternative id="All three entries">
       Every idea&apos;s row carries Open idea.md, Reveal in Explorer View, and Copy Idea Path, a handed-over idea&apos;s row included. The two promotion entries and their inline icons stay off a handed-over idea&apos;s row, whose menu is therefore these three alone.
       <advantage>It takes the goal&apos;s &quot;an idea&apos;s row carries a context menu&quot; as it reads, with no exception to explain. The entries only open, reveal, and copy, so none touches the rule that a handed-over idea stands unedited by any skill or task, and they help most on the handed-over row that stays longest: one whose mark names no live mission, where Reveal and the path lead to a leftover directory the user may want to look into.</advantage>
@@ -849,6 +939,10 @@
   </open-question>
   <open-question id="Remembered view lifetime">
     <question>A window is to come back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Through what does that hold: a tab hidden and shown again and a restart or window reload alone, which the webview&apos;s saved state carries, or also a window closed and opened again, which only what is kept in the project&apos;s workspaceState outlasts?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>State at its owner&apos;s scope</applied-principle>
+    <recommendation option="Until the window is closed">The three states join what the page already saves with setState and last exactly as long as the question view&apos;s positions, an idea page&apos;s sub tab, and the Settings window&apos;s collapse states: one rule for everything a page keeps, holding through a hidden tab, a reload, and a restart, with no new store, no message between page and extension, and no stale entries to clear, and closing a window stays the simple way back to a fresh view on the pane the mission&apos;s state calls for.</recommendation>
     <alternative id="Until the window is closed">
       The goal&apos;s and the completed tasks&apos; shown or hidden state and the selected pane are saved by the page itself with the webview&apos;s `setState`, beside the mission&apos;s path and the question view&apos;s positions it saves there already. They hold through hiding and showing the tab and through a restart or a window reload that brings the open window back. A window closed and opened again starts from the defaults: goal hidden, completed tasks hidden, default pane.
       <advantage>It is the smallest change and one rule for everything a page keeps: the question view&apos;s positions, an idea page&apos;s sub tab and places, and the Settings window&apos;s collapse states already last exactly this long, so no new store, no new message between page and extension, and no clearing of old entries is needed. Closing a window stays a simple way back to a fresh view.</advantage>
@@ -872,15 +966,18 @@
   </open-question>
   <open-question id="Windows remembering their view">
     <question>A window is to come back as it was left, its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Which windows does that cover: a mission&apos;s window alone, or also an idea&apos;s window, which hides its goal on every load while already keeping its sub tab, and a finished mission&apos;s window?</question>
-    <alternative id="Mission&apos;s window alone">
-      Only a mission&apos;s window comes back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. An idea&apos;s window stays as it is, keeping its sub tab and its place in both lists and hiding its goal on every load, and a finished mission&apos;s window stays as it is.
-      <advantage>It covers the one window that has all three of the named parts and today keeps none of them, with the change confined to the mission page&apos;s own state.</advantage>
-      <drawback>An idea&apos;s window goes on hiding a goal you had shown each time its page loads, even when its tab is merely hidden and shown again, so the same Show goal button is remembered in one window and forgotten in the other, and the goal&apos;s &quot;a window comes back as it was left&quot; holds for missions only.</drawback>
-    </alternative>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <recommendation option="Mission&apos;s and idea&apos;s windows">Every window that has any of the three named parts remembers it, so Show goal behaves alike in both, the idea&apos;s side being one more value in the state its page already saves; a finished mission&apos;s window has none of the three to remember, and bringing it back after a reload would be a capability of its own that the goal does not name.</recommendation>
     <alternative id="Mission&apos;s and idea&apos;s windows">
       A mission&apos;s window comes back with its goal, its completed tasks, and its selected pane as they were left, and an idea&apos;s window with its goal shown or hidden, beside the sub tab and the places in its lists that it already keeps. A finished mission&apos;s window stays as it is: it draws its summary and its completed tasks at once, with no goal, no pane, and nothing to show or hide, and it is not reopened after a restart or a window reload.
       <advantage>Every window that has any of the three named parts remembers it, so the Show goal button behaves alike in both, and the idea&apos;s side is one more value in the state its page already saves.</advantage>
       <drawback>It changes a second page, its tests, and the documented rule that an idea&apos;s goal is hidden on every load, and a finished mission&apos;s window open before a restart or a window reload still disappears while the mission and idea windows beside it come back.</drawback>
+    </alternative>
+    <alternative id="Mission&apos;s window alone">
+      Only a mission&apos;s window comes back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. An idea&apos;s window stays as it is, keeping its sub tab and its place in both lists and hiding its goal on every load, and a finished mission&apos;s window stays as it is.
+      <advantage>It covers the one window that has all three of the named parts and today keeps none of them, with the change confined to the mission page&apos;s own state.</advantage>
+      <drawback>An idea&apos;s window goes on hiding a goal you had shown each time its page loads, even when its tab is merely hidden and shown again, so the same Show goal button is remembered in one window and forgotten in the other, and the goal&apos;s &quot;a window comes back as it was left&quot; holds for missions only.</drawback>
     </alternative>
     <alternative id="Finished missions&apos; windows too">
       A mission&apos;s window comes back with its goal, its completed tasks, and its selected pane as they were left, an idea&apos;s window with its goal beside the sub tab it already keeps, and a finished mission&apos;s window is itself brought back after a restart or a window reload, through a serializer of its own as the other two have. Its content stays as now, the summary and the completed tasks shown at once, since it has none of the three parts to remember.
@@ -890,6 +987,10 @@
   </open-question>
   <open-question id="Remembered pane versus default">
     <question>A mission&apos;s page opens on a default pane the extension works out, Tasks once a review commit stands and no question is open and Open questions otherwise. Once the pane a person selected is remembered, does it hold whatever the mission&apos;s state becomes, or does the page go back to the default pane when that default changes, as when the last open question is answered?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Remembered view lifetime" option="Until the window is closed"/>
+    <recommendation option="Selection always holds">It is the goal&apos;s own wording, a window comes back as it was left, and what a clicked pane already does while the page stays shown, where a test pins that it outlasts a changed default, so only the pane itself is saved; the counts on the two headers tell what waits on the other pane, and no pane ever changes under a person reading it.</recommendation>
     <alternative id="Selection always holds">
       The selected pane holds whatever the mission&apos;s state becomes, while the page is shown and when it comes back. The default pane decides only for a mission whose pane headers were never clicked.
       <advantage>It is the literal reading of the goal that a window comes back as it was left, and it extends what a clicked pane already does while the page stays shown, where a test pins that it outlasts a changed default. Only the pane itself needs saving.</advantage>
@@ -938,6 +1039,9 @@
   </open-question>
   <open-question id="Discuss recipe fate">
     <question>The Discuss button on an idea&apos;s open question is dropped, and it is the one control that runs the shipped recipe discuss-mission-idea-open-question. Is that recipe removed from gurita-vscode/shipped_recipes.md, and so from Variants in the Settings window, together with the button, or kept there with no button running it?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Superseded form goes whole</applied-principle>
+    <recommendation option="Remove with the button">Every shipped recipe under Variants stays one that something in the extension runs, as when the Answer with recommendation button was dropped and its recipe left the shipped file with it: what a user stored under the name stays untouched and unlisted, USAGE.md saying so, and no dead entry is left beside the nearly identically named recipe Give input runs for a user to edit by mistake.</recommendation>
     <alternative id="Remove with the button">
       The recipe discuss-mission-idea-open-question leaves gurita-vscode/shipped_recipes.md and BUTTON_RECIPES in the same change as the button, so Variants no longer lists it. Give input&apos;s own recipe, discuss-mission-idea-open-question-with-input, and the skill both recipes invoke stay as they are. Whatever a user stored under the removed name stays untouched in ~/.gurita/variants.json, listed nowhere unless a recipe file of the project or the user holds a recipe of that name, and USAGE.md says so.
       <advantage>Every shipped recipe under Variants stays one that something in the extension runs. It also repeats what was done when the Answer with recommendation button was dropped: its recipe left the shipped file with it, and the variant store, the Settings listing, and USAGE.md already handle and describe stored variants left under such a name.</advantage>
