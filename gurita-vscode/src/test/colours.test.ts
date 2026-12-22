@@ -3,8 +3,9 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { WorkspaceStorage } from '../assignmentStores';
-import { COLOURS_KEY, COLOUR_PALETTE, Colours, Standing, ideaColour, keepColours, keptColours, missionColour, readColours, standingOf, storedColours } from '../colours';
+import { COLOURS_KEY, COLOUR_PALETTE, Colours, ideaColour, keepColours, keptColours, missionColour, readColours, storedColours } from '../colours';
 import type { Idea } from '../ideas';
+import { Standing, standingOf } from '../keptMarks';
 
 // The colour of each live mission and each idea, kept in the project's `workspaceState`: the first
 // free pick, the spread reuse beyond the palette, the stored colour holding through re-reads and

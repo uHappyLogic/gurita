@@ -408,7 +408,9 @@ import {
   sessionNotReported,
   transcriptNotWritten,
 } from './thinkingWindow';
-import { keepColours, missionColour, standingOf, storedColours } from './colours';
+import { keepColours, missionColour, storedColours } from './colours';
+import { keepIcons } from './icons';
+import { standingOf } from './keptMarks';
 import { MISSION_IDLE_ICON, tintTab } from './tints';
 
 /** The view type of every mission window. */
@@ -1131,6 +1133,17 @@ function retitleWindows(live: readonly LiveMission[]): void {
 }
 
 /**
+ * Keeps in the project's storage the colour and the icon of every live mission of `live` and every
+ * idea of `ideas`, each handed out by its own set's order, neither choosing the other. Both updates
+ * are made before this returns, so the redraws right after it find them.
+ */
+function keepStanding(context: vscode.ExtensionContext, live: readonly LiveMission[], ideas: IdeasRead): void {
+  const standing = standingOf(live, ideas);
+  void keepColours(context.workspaceState, standing);
+  void keepIcons(context.workspaceState, standing);
+}
+
+/**
  * Draws the codicon of every open mission window's editor tab, shown or hidden, in the colour kept
  * for its mission, so a window opened before its mission had a colour takes it, and one whose
  * mission's colour changed follows; a window whose mission is no longer live keeps the colour it has.
@@ -1473,7 +1486,7 @@ async function flushEvents(context: vscode.ExtensionContext, batch: RefreshBatch
   if (ideas !== undefined) {
     made = madeIdeas(ideas, opening.filter((run) => openingRuns.has(run)));
     shown.ideas = ideas;
-    void keepColours(context.workspaceState, standingOf(shown.live, ideas));
+    keepStanding(context, shown.live, ideas);
     tintWindows(context);
   }
   readKept();
@@ -1735,7 +1748,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
         settings: readAssignmentSettings(context, read.root),
       };
       failure = undefined;
-      void keepColours(context.workspaceState, standingOf(read.missions, ideas));
+      keepStanding(context, read.missions, ideas);
       retitleWindows(read.missions);
       tintWindows(context);
     } else {

@@ -340,6 +340,39 @@ The colours are kept per project on your machine, in VS Code's storage for the o
 extension's `workspaceState`), by the mission's or the idea's path. Nothing is written into the
 project's files, so the same mission may carry another colour on another machine.
 
+### Each mission's and idea's icon
+
+Every live mission and every idea is also handed an icon of its own, whether or not its window is
+open, with nothing to pick or set. The rows, tabs, and terminals do not draw it yet: they show the
+rocket and the light bulb described above.
+
+The icons are a fixed list of 44 of VS Code's built-in icons (codicons), each picturing a thing and
+told from the others by its outline, handed out in this order: `flame`, `beaker`, `squirrel`, `piano`,
+`key`, `telescope`, `coffee`, `ruby`, `magnet`, `snake`, `globe`, `plug`, `gift`, `robot`, `paintcan`,
+`game`, `music`, `heart`, `home`, `compass`, `jersey`, `cloud`, `bug`, `mortar-board`, `zap`, `law`,
+`map`, `radio-tower`, `megaphone`, `device-camera`, `briefcase`, `mic`, `watch`, `wand`, `location`,
+`symbol-color`, `chip`, `milestone`, `database`, `vr`, `wrench`, `eraser`, `attach`, and `keyboard`.
+None of them is an icon the extension draws with a meaning of its own, such as the bell with a dot,
+nor an arrow, a state mark, or a logo, and VS Code 1.107.0, the oldest the extension runs on, has
+them all.
+
+- A mission or an idea gets its icon when the extension first reads it: the first of the list that no
+  other live mission or idea of the project carries, so no two carry the same one. Where several are
+  first read at once, the missions are given theirs first, in the order the view lists them, and then
+  the ideas.
+- Once every icon of the list is carried, a late mission or idea is handed the one the fewest carry,
+  the first of those in the list's order. It keeps that icon for as long as it stands, even after
+  another frees up, and only the titles tell the two that share it apart.
+- The icon stays the same through every re-read, a window reload, and other missions and ideas coming
+  and going.
+- A mission promoted from an idea takes that idea's icon, told by the handover mark as for the colour.
+  The handed-over idea keeps it too, and the two count as one carrier.
+- Once a mission or an idea no longer stands, its icon is free to be handed out again. A read of the
+  live missions or of `ideas/` that fails frees nothing.
+
+The icon and the colour are handed out side by side, neither choosing the other, and the icons are
+kept where the colours are, by path, with nothing written into the project's files.
+
 ### The Finished missions row
 
 Beneath the **Ideas** row stands one more row, **Finished missions**, collapsed by default, which

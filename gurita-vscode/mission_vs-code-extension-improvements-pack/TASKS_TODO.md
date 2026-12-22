@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Assign Each Mission And Idea An Icon
-
-Hand every live mission and every idea standing under `ideas/`, whether or not its window is open, an icon from a fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first, leaving out the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, logos, and every codicon the 1.107.0 engine floor lacks. The icon is handed out when the extension first reads the mission or idea, by a rule of its own beside the colour's, neither choosing the other, and kept by path as the colours are: unique among all of them, freed once its carrier no longer stands, an idea handed over as a live mission counting with that mission as one carrier of one icon, and, once every icon of the set is carried, a late one handed the icon the fewest carry, the first of those in the set's order, which it keeps for as long as it stands, even after an icon frees up. It is verified by unit tests of the first free pick, the reuse once the set is carried, the icon kept through re-reads, the idea's icon passed to its promoted mission, the freed icon, and the list holding none of the icons left out, with `gurita-vscode/USAGE.md` stating the rule.
-
----
-
 ## Draw Assigned Icons On Rows, Tabs, Terminals
 
 Draw each mission's and each idea's assigned icon in place of the shared `rocket` and `lightbulb` wherever those stand for it, on its side-bar row while idle (`loading~spin` and `bell-dot` still taking its place while a run goes and while it waits on you), on its window's tab, and on its runs' terminals, each through a `ThemeIcon` tinted with its colour, the extension shipping no icon file, so the kept icon is identical through the promotion. It is verified by the tree's, the windows', and the runs' tests reading the assigned icon and its colour at each place for a mission, an idea, and a promoted pair, with `gurita-vscode/USAGE.md` following.

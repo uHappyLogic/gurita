@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { COLOUR_PALETTE, storedColours } from '../colours';
+import { storedIcons } from '../icons';
 import { IDEAS_WATCHED_PATTERN, WATCHED_PATTERN } from '../refresh';
 // The side-bar view's tree, against a stub of the `vscode` module standing in for the editor: a
 // tree stand-in recording the view the extension creates and its data provider, the event
@@ -733,8 +734,9 @@ test("the session's read holds the project's ideas, and an idea made, changed, o
   commit(root, 'Remove the idea', {});
 });
 
-test("every re-read keeps each live mission's and idea's colour in the project's storage, an idea's own re-read too, dropping it once the idea is gone and leaving all as they stand while the read fails", async () => {
+test("every re-read keeps each live mission's and idea's colour and icon in the project's storage, an idea's own re-read too, dropping them once the idea is gone and leaving all as they stand while the read fails", async () => {
   const colours = () => storedColours(context.workspaceState);
+  const icons = () => storedIcons(context.workspaceState);
   const read = pane.sessionRead();
   assert.ok(read.state === 'read');
   const live = read.missions.map((each) => each.mission.path);
@@ -742,6 +744,10 @@ test("every re-read keeps each live mission's and idea's colour in the project's
   assert.deepStrictEqual(Object.keys(before.missions).sort(), [...live].sort(), 'every live mission carries a colour');
   assert.strictEqual(new Set(Object.values(before.missions)).size, live.length, 'and no two the same while one is free');
   assert.deepStrictEqual(before.ideas, {});
+  const iconsBefore = icons();
+  assert.deepStrictEqual(Object.keys(iconsBefore.missions).sort(), [...live].sort(), 'every live mission carries an icon');
+  assert.strictEqual(new Set(Object.values(iconsBefore.missions)).size, live.length, 'and no two the same');
+  assert.deepStrictEqual(iconsBefore.ideas, {});
 
   const fire = async (kind: keyof StubWatcher['listeners'], file: string) => {
     const drawn = redraws;
@@ -757,21 +763,28 @@ test("every re-read keeps each live mission's and idea's colour in the project's
   const made = colours();
   assert.deepStrictEqual(made.missions, before.missions, "the missions' colours hold");
   assert.ok(!Object.values(before.missions).includes(made.ideas['ideas/tint/']), 'the idea gets a colour no mission carries');
+  const iconsMade = icons();
+  assert.deepStrictEqual(iconsMade.missions, iconsBefore.missions, "the missions' icons hold");
+  assert.ok(iconsMade.ideas['ideas/tint/'] !== undefined, 'the idea gets an icon');
+  assert.ok(!Object.values(iconsBefore.missions).includes(iconsMade.ideas['ideas/tint/']), 'one no mission carries');
 
   workspace.folders = undefined;
   let drawn = redraws;
   commands.get(missionTree.REFRESH_COMMAND)?.();
   await until(() => redraws > drawn, 'the failed read redraws the tree');
   assert.deepStrictEqual(colours(), made, 'a failed read drops nothing');
+  assert.deepStrictEqual(icons(), iconsMade, 'nor any icon');
   workspace.folders = [{ uri: { fsPath: root } }];
   drawn = redraws;
   commands.get(missionTree.REFRESH_COMMAND)?.();
   await until(() => redraws > drawn && pane.sessionRead().state === 'read', 'the next read redraws the tree');
   assert.deepStrictEqual(colours(), made);
+  assert.deepStrictEqual(icons(), iconsMade);
 
   fs.rmSync(path.join(root, 'ideas'), { recursive: true });
   await fire('delete', 'ideas/tint');
   assert.deepStrictEqual(colours(), before);
+  assert.deepStrictEqual(icons(), iconsBefore);
 });
 
 test('the view shows no mission live and a failed read through its message with no row, and a read with missions clears it', async () => {
