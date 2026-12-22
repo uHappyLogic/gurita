@@ -71,6 +71,21 @@
   </open-question>
   <open-question id="Icon uniqueness scope">
     <question>An icon is to be unique among the ideas and missions currently open. Which set is that: every live mission and every standing idea of the project, the set the colours are kept for, or only those whose window is open in the editor?</question>
+    <alternative id="Every live mission and standing idea">
+      The set is every live mission and every idea standing under ideas/ in the project, whether or not its window is open: the set the colours are kept for. An icon is handed out when the extension first reads the mission or idea and is freed once that one no longer stands. An idea handed over as a live mission counts with that mission as one carrier of one icon.
+      <advantage>No two side-bar rows, tabs, or run terminals of standing missions and ideas can share an icon, and none has to change its icon when a window opens or closes. The rule that decides this set, the handover pairing included, already exists in `src/colours.ts` and is recomputed on every re-read.</advantage>
+      <drawback>Icons are held by missions and ideas nobody is working on, so the set handed out from runs short sooner; how much that costs depends on how many icons the set holds and on what happens once they run out. A tab or terminal left open after its mission finished keeps an icon that is already free, so a newly read idea or mission can show the same one beside it.</drawback>
+    </alternative>
+    <alternative id="Standing ones plus leftover tabs and terminals">
+      The set is every live mission and every standing idea of the project, a handed-over idea and its live mission counting as one, and beside them any mission or idea that no longer stands but whose window or run terminal is still open in the editor. An icon is freed only once its carrier is gone and its last tab and terminal are closed.
+      <advantage>Uniqueness holds for everything actually on screen: a finished mission&apos;s window stays open until you close it, and a terminal keeps the icon it was created with, so neither can be mistaken for a new idea or mission that was handed the same icon.</advantage>
+      <drawback>The set no longer follows from the live read alone: the extension must also track which open windows and terminals carry which icon, through a window reload too, so icons and colours are freed by two different rules, for an overlap that lasts only until the leftover tab or terminal is closed. It also holds the most icons at once, which depends on how many the icon set holds.</drawback>
+    </alternative>
+    <alternative id="Only those with an open window">
+      The set is only the missions and ideas whose window is open in the editor. Every mission and idea still carries an icon on its side-bar row, but two whose windows are not both open may carry the same one; when a window is opened whose icon another open window already carries, the one being opened is given a free icon.
+      <advantage>It takes the word open in its editor sense and needs the fewest icons, as only a handful of windows are open at a time, so a small set of clearly different icons keeps the tabs apart however many missions and ideas the project holds.</advantage>
+      <drawback>An icon stops being a lasting mark: opening a window can change a mission&apos;s or idea&apos;s icon, while a terminal already started keeps the old one. Side-bar rows, where one is picked before any window is open, can show the same icon twice, and so can the terminals of runs whose windows are closed.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Buttons sharing one width">
     <question>The buttons under Actions are to be all of the same width. Which buttons share that one width: those of one Actions list, a mission&apos;s page and an idea&apos;s page each taking its own, or the buttons of both pages alike, and do the buttons outside the Actions list, on a question&apos;s card and on an idea&apos;s decision card, take it too?</question>
