@@ -96,5 +96,9 @@ Under Variants in the Settings window each of the thirteen entries whose recipe 
 
 A harness, model, or effort pick under Variants changes any variant in place, whether shipped, the project's, or your own, and every change is kept in `~/.gurita/variants.json` laid over the variant. None of the three recipe files is written, each file's lines staying beneath the change for a reset to return to, and a pick no longer makes a `custom N` at all.
 
+### Reset button scope
+
+The reset button stands on each variant and returns that variant's lines alone, the variant keeping its name. The recipe's other variants and its picked default are untouched, a variant listed as Deleted keeps its own Reset that shows it again, and a recipe carries no reset.
+
 ## Out of Scope
 
