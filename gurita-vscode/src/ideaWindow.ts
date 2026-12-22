@@ -36,7 +36,7 @@
 // answer drew it: the one opening the idea's `idea.md` in a native editor, the one opening a
 // handed-over idea's mission's window, taken while that mission is live, the one bringing the terminal
 // of the run going forward, the one opening the session of the step that run is running in its Show
-// thinking window, a pick in a button's dropdown, and a button's.
+// thinking window, a pick in a button's dropdown, a button's, and the settings jump's beside a button.
 //
 // The Show thinking button of the status area stands for the length of every run of the idea, opening
 // the running step's session once its transcript stands or disabled for the cause posted, as
@@ -55,7 +55,9 @@
 // the window or from the idea's row alike, has the window of the mission it makes open by itself as
 // the active editor while its terminal is open (`startOpeningRun` in `pane.ts`). While a run of the
 // idea goes the page draws every button disabled, its dropdown staying usable, and a click that reaches
-// the extension all the same asks nothing and starts nothing, and brings that run's terminal forward. A
+// the extension all the same asks nothing and starts nothing, and brings that run's terminal forward. The
+// settings jump beside each button has the Settings window opened on that button's recipe, a run going
+// or not, since it starts nothing (`askSettings` in `pane.ts`). A
 // handed-over idea is posted no button, so no click on its window starts a run. Every open window is
 // answered again at each run's start and end and whenever what a button runs may have changed.
 
@@ -72,6 +74,7 @@ import {
   IdeaAction,
   PostedButtonRun,
   THINKING_POLL_MS,
+  askSettings,
   askValues,
   ideaButtons,
   onIdeaAsked,
@@ -89,6 +92,7 @@ import {
   startOpeningRun,
   webviewOptions,
 } from './pane';
+import { BUTTON_RECIPES } from './recipes';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
 import { PostedRunThinking, RunThinking, openThinkingWindow, postedRunThinking, runningStepThinking, sameRunThinking } from './thinkingWindow';
@@ -106,9 +110,9 @@ export const OPEN_IDEA_COMMAND = 'gurita.openIdea';
 
 /** What an idea's window's page posts. */
 type IdeaPageMessage = {
-  type?: 'ready' | 'openDocument' | 'openMission' | 'showTerminal' | 'showThinking' | 'runButton' | 'selectVariant';
+  type?: 'ready' | 'openDocument' | 'openMission' | 'showTerminal' | 'showThinking' | 'runButton' | 'selectVariant' | 'openSettings';
   idea?: unknown;
-  /** The button clicked, or whose dropdown was picked in, and the variant it stood on or the one picked. */
+  /** The button clicked, or whose dropdown was picked in or settings jump clicked, and the variant it stood on or the one picked. */
   button?: unknown;
   variant?: unknown;
   /** The Short Title or the decision's identifier a button was clicked on. */
@@ -413,6 +417,17 @@ function selectVariant(context: vscode.ExtensionContext, win: IdeaWindow, button
 }
 
 /**
+ * A click on the settings jump beside the button `button` of the window `win`: has the Settings window
+ * opened on that button's recipe, whether or not a run is going or the recipe can be run. On a window
+ * whose latest answer drew no buttons, and for any other button, it opens nothing.
+ */
+function openActionSettings(win: IdeaWindow, button: unknown): void {
+  if (win.posts !== undefined && typeof button === 'string' && Object.hasOwn(ACTIONS, button)) {
+    askSettings({ recipe: BUTTON_RECIPES[button as IdeaAction] });
+  }
+}
+
+/**
  * Opens the window of the idea at `idea`, or reveals it when one is already open, starting the
  * session's live read when nothing has started it yet: a webview panel of its own in the active
  * editor column, beside every other window, taking the keyboard focus unless `preserveFocus` is set.
@@ -473,6 +488,8 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
         void runButton(context, win, message.button, message.variant, message.on);
       } else if (message.type === 'selectVariant') {
         selectVariant(context, win, message.button, message.variant);
+      } else if (message.type === 'openSettings') {
+        openActionSettings(win, message.button);
       }
     },
     undefined,

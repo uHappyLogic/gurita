@@ -255,7 +255,8 @@
 // The idea whose handover mark names a live mission is what that mission's page draws its Open idea
 // control for (`missionIdea`), a click on it having the idea's window opened (`onIdeaAsked`).
 // The settings jump beside each of a page's buttons that runs a recipe, and beside Auto-assign, has
-// the Settings window opened where that action is set in the same way (`onSettingsAsked`).
+// the Settings window opened where that action is set in the same way (`onSettingsAsked`), and so has
+// the one beside each button of an idea's window (`askSettings`).
 // A re-read posts to a window only while it is shown, a burst's only to the windows of the missions
 // it touched and of those whose idea it found or lost; a hidden window's page is drawn from the current read by the ready message it posts
 // when shown, so no stale flag is kept. A further watcher covers the repository's git state, the
@@ -758,7 +759,7 @@ const ideaMadeListeners: ((idea: string) => void)[] = [];
 /** What is called with the path of the idea a mission page's Open idea control was clicked for. */
 const ideaAskedListeners: ((idea: string) => void)[] = [];
 
-/** What is called with where the Settings window is to open at each click on a page's settings jump. */
+/** What is called with where the Settings window is to open at each click on a settings jump of a mission's or an idea's page. */
 const settingsAskedListeners: ((target: AskedSettings) => void)[] = [];
 
 /**
@@ -917,7 +918,7 @@ export function onIdeaAsked(listener: (idea: string) => void): vscode.Disposable
 /** Where a settings jump has the Settings window opened: at an action's recipe under Variants, or at Auto-assign's values. */
 export type AskedSettings = { recipe: string } | 'run-assignments';
 
-/** Calls `listener` with where the Settings window is to open at each click on a page's settings jump, until the returned disposable is disposed. */
+/** Calls `listener` with where the Settings window is to open at each click on a settings jump of a mission's or an idea's page, until the returned disposable is disposed. */
 export function onSettingsAsked(listener: (target: AskedSettings) => void): vscode.Disposable {
   settingsAskedListeners.push(listener);
   return {
@@ -928,6 +929,13 @@ export function onSettingsAsked(listener: (target: AskedSettings) => void): vsco
       }
     },
   };
+}
+
+/** Tells every listener that a settings jump was clicked asking for the Settings window at `target`. */
+export function askSettings(target: AskedSettings): void {
+  for (const listener of [...settingsAskedListeners]) {
+    listener(target);
+  }
 }
 
 /** Tells every listener of each idea of `ideas`, made by a New idea run. */
@@ -2177,9 +2185,7 @@ function openActionSettings(win: MissionWindow, mission: unknown, recipe: unknow
     target = listed === undefined ? undefined : { recipe: listed.name };
   }
   if (target !== undefined) {
-    for (const listener of [...settingsAskedListeners]) {
-      listener(target);
-    }
+    askSettings(target);
   }
 }
 

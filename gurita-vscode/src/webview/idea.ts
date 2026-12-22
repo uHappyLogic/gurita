@@ -33,7 +33,10 @@
 // all standing on the one variant the extension posts for that button. A click posts the
 // button, the variant it stands on, and the Short Title or the identifier it was made on, and the
 // extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
-// telling why, and one whose every variant is left out for a disabled harness is drawn disabled. While
+// telling why, and one whose every variant is left out for a disabled harness is drawn disabled. Each
+// carries a settings jump as a mission page's buttons do, a gear alone directly after its dropdown, or
+// after the button where it has none: a control of its own, never disabled, whose click posts the
+// button, so the extension opens the Settings window on that button's recipe. While
 // a run of the idea goes, whichever button started it, every one of these buttons is drawn disabled, as
 // a mission's page draws its own, while their dropdowns and every other control of the page stay
 // usable. A handed-over idea's page draws none of these buttons.
@@ -154,6 +157,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const QUESTION_ACTION: [IdeaAction, string, string] = ['inputIdeaQuestion', 'Give input', "Type your input on this question, recorded in the idea's document"];
   /** The one button on a decision's card, in the same form. */
   const DECISION_ACTION: [IdeaAction, string, string] = ['inputIdeaDecision', 'Give input', 'Type your input on this decision and open an interactive session on it'];
+  /** The gear every settings jump shows, the text form of the character asked for so that no emoji is drawn. */
+  const SETTINGS_JUMP_MARK = '\u2699\uFE0E';
   const RUNNING_WORD = 'Running';
   const ENDED_WORDS = { finished: 'Finished', stopped: 'Stopped' };
   const SHOW_TERMINAL = 'Show terminal';
@@ -352,7 +357,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The button `key` labelled `label` with the dropdown of its variants beside it: its name and the
+   * The settings jump of the button `key` labelled `label`: a gear alone, a control of its own beside
+   * that button, never disabled, so it stays usable while a run or a disabled harness has the button
+   * disabled. Its hover text and its screen-reader label name the action's settings, `focus` is its
+   * focus key, and a click posts the button alone, so the extension opens the Settings window on its
+   * recipe, and starts nothing.
+   */
+  function settingsJump(idea: Idea, key: IdeaAction, label: string, focus: string): HTMLButtonElement {
+    const node = button(SETTINGS_JUMP_MARK, 'settings-jump', focus, () => vscode.postMessage({ type: 'openSettings', idea: idea.path, button: key }));
+    node.title = `Open the settings of ${label}`;
+    node.setAttribute('aria-label', node.title);
+    return node;
+  }
+
+  /**
+   * The button `key` labelled `label` with the dropdown of its variants and then its settings jump beside it: its name and the
    * selected variant's, whose lines are its hover text, beneath both names in full in the Actions
    * list; `hover`, with the cause where it is drawn disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
    * too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
@@ -371,9 +390,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     node.disabled = idea.run !== undefined || entry?.state === 'disabled';
     node.append(element('span', label, 'recipe-name'));
     const item = element('span', undefined, 'recipe-entry');
-    item.append(node);
+    const jump = settingsJump(idea, key, label, `settings-${focus}`);
     if (entry?.state !== 'offered') {
       node.title = entry?.state === 'disabled' ? `${hover}\n${entry.cause}` : hover;
+      item.append(node, jump);
       return item;
     }
     if (variant !== undefined) {
@@ -398,7 +418,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         vscode.postMessage({ type: 'selectVariant', idea: idea.path, button: key, variant: picked.name });
       }
     });
-    item.append(choice);
+    item.append(node, choice, jump);
     return item;
   }
 

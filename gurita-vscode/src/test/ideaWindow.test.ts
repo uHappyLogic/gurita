@@ -831,6 +831,55 @@ test("a recipe of the user's own file only adds a variant, and one picked is rem
   fs.rmSync(own);
 });
 
+test("a settings jump's click opens the Settings window on its button's recipe, a run of the idea going or not, and only for a button the page draws", async () => {
+  const panel = ofIdea('A guide');
+  panel.receive({ type: 'ready' });
+  const asked: unknown[] = [];
+  const listening = pane.onSettingsAsked((target) => asked.push(target));
+  const jumps = {
+    reviewIdea: 'review-mission-idea',
+    askIdea: 'discuss-in-mission-idea-context',
+    promoteIdea: 'promote-mission-idea-to-delivery',
+    inputIdeaQuestion: 'discuss-mission-idea-open-question-with-input',
+    inputIdeaDecision: 'discuss-in-mission-idea-context-on-decision',
+  };
+  const clickEach = async (): Promise<void> => {
+    const before = terminals.length;
+    inputTitles.length = 0;
+    for (const [button, recipe] of Object.entries(jumps)) {
+      asked.length = 0;
+      panel.receive({ type: 'openSettings', idea: GUIDE, button });
+      assert.deepStrictEqual(asked, [{ recipe }], `the jump of ${button}`);
+    }
+    await settle();
+    assert.deepStrictEqual([terminals.length, inputTitles.length], [before, 0], 'nothing is asked and nothing starts');
+  };
+  try {
+    await clickEach();
+    const settings = panels.filter((each) => each.viewType === 'gurita.settings');
+    assert.strictEqual(settings.length, 1, 'the one Settings window is opened');
+    settings[0].receive({ type: 'ready' });
+    const opened = () => settings[0].posted.filter((each) => each.type === 'openSection');
+    assert.deepStrictEqual(opened().slice(-1), [{ type: 'openSection', section: 'variant-edits', recipe: jumps.inputIdeaDecision }]);
+    const terminal = await clicked(panel, { button: 'reviewIdea' });
+    await clickEach();
+    await end(terminal, GUIDE, 'finished');
+
+    asked.length = 0;
+    panel.receive({ type: 'openSettings', idea: PLAIN, button: 'reviewIdea' });
+    for (const button of ['discussGoal', 'toString', 'askMission', undefined]) {
+      panel.receive({ type: 'openSettings', idea: GUIDE, button });
+    }
+    const handed = ofIdea('Handed');
+    handed.receive({ type: 'ready' });
+    handed.receive({ type: 'openSettings', idea: HANDED, button: 'reviewIdea' });
+    assert.deepStrictEqual(asked, [], "another idea's click, one for no button of the page, and a handed-over idea's open nothing");
+  } finally {
+    listening.dispose();
+    panels.find((each) => each.viewType === 'gurita.settings')?.dispose();
+  }
+});
+
 test("a handed-over idea's window starts no run whatever its page posts", async () => {
   const panel = ofIdea('Handed');
   panel.receive({ type: 'ready' });

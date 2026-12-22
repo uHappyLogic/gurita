@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Settings Jump To Idea Pages
-
-Draw the same jump control on an idea's page, directly after the variant dropdown of **Review idea**, **Ask in idea context**, and **Promote to mission** in the **Actions** list, of **Give input** on the open-question card, and of **Give input** on each decision card, one click opening the Settings window on that button's recipe under **Variants** and the control staying usable while a run of the idea has the buttons disabled. The side bar's rows carry none. It is verified by the idea page's and the idea window's tests of the control on each button, the recipe each click opens, and its use during a run, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Start Idea Input From A Sample
 
 Give each sample on an idea's open-question card a button that opens the input panel, as **Give input** does, with that sample as the starting text, `askInPanel` in `gurita-vscode/src/inputPanel.ts` gaining the starting text it has no parameter for today. Each sample's button carries the full group **Give input** has on the same card (the button showing the selected variant's name, the variant dropdown, and the jump to the entry in the configuration), every sample's dropdown standing on the one selection **Give input** keeps for the project, so a pick on any sample moves **Give input** and every other sample with it and no selection is stored per sample. It is verified by the idea page's, the idea window's, and the input page's tests of the sample buttons, the panel opening on the sample's text, the one shared selection, and the run started with the text as edited, with `gurita-vscode/USAGE.md` following.

@@ -861,7 +861,7 @@ longer found stays open on the notice saying so.
     them unanswered; it only informs, and with none standing it is not shown.
 - **Open questions**, the pane the window opens on, shows one question at a time as a card: its Short
   Title, its text, and its samples. **First**, **Previous**, and **Next**, or the left and right arrow
-  keys, step through them. The card carries one button, **Give input**, which asks for
+  keys, step through them. The card carries one button that starts a run, **Give input**, which asks for
   your input in the input panel and records it in a headless run, the
   `discuss-mission-idea-open-question-with-input` recipe. A sample carries no control: to take one,
   give it as your input.
@@ -878,7 +878,8 @@ longer found stays open on the notice saying so.
 Each of these buttons fills in the idea's path, and the Short Title or the identifier it stands on, so
 the input is all you type. Beside each stands a dropdown of its recipe's variants, the default's entry
 marked `(default)` after its name, the button showing
-the selected one's bare name and, as its hover text, its lines. The three buttons under **Actions** take
+the selected one's bare name and, as its hover text, its lines. After the dropdown stands a small gear,
+which opens the Settings window on that button's recipe (see The gear beside a button below). The three buttons under **Actions** take
 the one width and the height of two lines a mission page's **Actions** buttons have, their hover text
 opening on the action's and the variant's whole names (see The buttons' one width below), while the
 **Give input** buttons on the cards size to their text. A pick is remembered once per project, for
@@ -893,7 +894,7 @@ While a run of the idea goes, whichever button started it, headless or interacti
 all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
 context**, **Promote to mission**, and **Give input** on the question's card and on every
 decision's. They are enabled again the moment the run ends. Everything else stays usable meanwhile:
-the buttons' dropdowns, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
+the buttons' dropdowns, the gear beside each button, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
 terminal**.
 
 Each sub tab's header carries its count. The window follows every re-read, keeping the question shown
@@ -1478,7 +1479,7 @@ belonging to no mission. The **Settings** gear in the side-bar view's title bar,
 **Refresh**, opens it, or brings it forward when it is already open, so there is never more than
 one, and so does the same gear in every mission window's editor title bar, which runs the same
 command; that command is hidden from the Command Palette. The small gear beside a button on a
-mission's page opens the window at that button's action (see The gear beside a button below). You
+mission's or an idea's page opens the window at that button's action (see The gear beside a button below). You
 close it as you close any editor tab, and it has no close control of its own. The window holds
 buttons, dropdowns, and the anchors to its sections only: anything you type is asked for in VS
 Code's own input box. Every
@@ -1533,7 +1534,7 @@ stores in `~/.gurita/variants.json` or anywhere else.
 
 The command behind the gear, `gurita.openSettings`, can also open the window at one place, whether
 the window is not open yet, open, or open in a hidden tab, and the gear beside a button on a mission's
-page opens it at that button's action in the same way. What the command takes as its argument says where:
+or an idea's page opens it at that button's action in the same way. What the command takes as its argument says where:
 
 - `{ "recipe": "<recipe name>" }` opens it on that recipe under **Variants**, named by its recipe
   name, such as `discuss-new-task` for **New task**. The recipe is expanded, its expansion kept as a
@@ -3200,6 +3201,11 @@ alternative**. It stands directly after the button's variant dropdown, or direct
 where no dropdown is drawn, is as narrow as the dropdown's arrow, and names the action in its hover
 text and to a screen reader, as `Open the settings of New task`.
 
+The buttons of an idea's window carry the same gear in the same place: **Review idea**, **Ask in idea
+context**, and **Promote to mission** in the **Actions** list, **Give input** on the question's card,
+and **Give input** on every decision's. The two **Give input** gears open different entries, each its
+own button's recipe. The window of an idea handed over holds none of these buttons, and so no gear.
+
 A click opens the window, or brings it forward, on the action's recipe under **Variants**, expanded
 and scrolled into view (see The Settings window above). **Auto-assign** runs no recipe, so its gear
 opens the window at **Auto-assign and guideline runs**, whose first values are its own. **Pause
@@ -3207,7 +3213,7 @@ execution** has no entry in the Settings window and carries no gear, and neither
 drawn in place of a button for its unknown placeholder, or a row of the side bar.
 
 The gear is a control of its own, no part of the button: a click on it starts nothing, and it stays
-enabled while the button is disabled, while a run of the mission is going, while every variant is
+enabled while the button is disabled, while a run of the mission or the idea is going, while every variant is
 left out for a disabled harness, and, for **Auto-assign**, while no guideline stands.
 
 ### The shipped recipe file

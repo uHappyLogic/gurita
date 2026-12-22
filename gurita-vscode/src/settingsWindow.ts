@@ -204,7 +204,7 @@
 // argument (`SettingsTarget`): a section by its name, the Discord section, as a notification of a
 // fault the bridge cannot repair asks for it (`discordMissions.ts`), or Auto-assign and guideline
 // runs, or `{ recipe }`, one recipe under Variants by its recipe name, the last two also as the
-// settings jump beside a button on a mission's page asks for it (`onSettingsAsked` in `pane.ts`). The page is posted
+// settings jump beside a button on a mission's or an idea's page asks for it (`onSettingsAsked` in `pane.ts`). The page is posted
 // `openSection`, which expands the section and scrolls it into view as its anchor does, and for a
 // recipe expands the recipe there and scrolls to it. A page not loaded, the window opened afresh or
 // its tab hidden, takes no message, so the target then waits for the page's next ready message.

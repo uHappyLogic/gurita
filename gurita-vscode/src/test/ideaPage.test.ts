@@ -169,7 +169,7 @@ test('the decisions stand in a sub tab of their own, every one a card with nothi
   assert.deepStrictEqual(parts(page, 'idea-question'), [], "only the selected pane's content is drawn");
   const cards = parts(page, 'card');
   assert.deepStrictEqual(cards, parts(page, 'decision'));
-  assert.deepStrictEqual(cards.map(text), ['Page orderGive inputdefaultdefault (default)What Page order is.', 'File formatGive inputdefaultdefault (default)What File format is.']);
+  assert.deepStrictEqual(cards.map(text), ['Page orderGive inputdefaultdefault (default)\u2699\uFE0EWhat Page order is.', 'File formatGive inputdefaultdefault (default)\u2699\uFE0EWhat File format is.']);
   assert.ok(page.root.all().every((each) => each.tagName !== 'input' && each.getAttribute('role') !== 'radiogroup'));
   page.key('ArrowRight');
   press(page, 'Open questions (3)');
@@ -238,6 +238,11 @@ function action(node: FakeElement, label: string): FakeElement {
   return found[0];
 }
 
+/** Whether `each` is a settings jump, the gear beside a button that opens the Settings window on its recipe. */
+function isJump(each: FakeElement): boolean {
+  return each.has('settings-jump');
+}
+
 function selects(node: FakeElement): FakeElement[] {
   return node.all().filter((each) => each.tagName === 'select');
 }
@@ -270,7 +275,7 @@ test("the Actions list's buttons take the one width and height of the shared sty
   assert.strictEqual(sized.length, 1);
   assert.deepStrictEqual([sized[0].declarations.get('width'), sized[0].declarations.get('height')], ['20em', '3.2em']);
   const page = load();
-  const listed = part(page, 'recipe-list').all().filter((each) => each.tagName === 'button');
+  const listed = part(page, 'recipe-list').all().filter((each) => each.tagName === 'button' && !isJump(each));
   assert.deepStrictEqual(listed.map((each) => [text(each.children[0]), each.has('action'), each.style.width]), [
     ['Review idea', true, undefined],
     ['Ask in idea context', true, undefined],
@@ -320,7 +325,7 @@ test('the line on the questions a promotion leaves unanswered stands beside the 
 test("a question's card carries Give input alone, posting its Short Title, and no sample carries a control", () => {
   const page = load();
   const card = part(page, 'card');
-  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button').map((each) => text(each.children[0])), ['Give input']);
+  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button' && !isJump(each)).map((each) => text(each.children[0])), ['Give input']);
   assert.strictEqual(selects(card).length, 1);
   for (const sample of parts(page, 'sample')) {
     assert.ok(sample.all().every((each) => each.tagName !== 'button' && each.tagName !== 'select'));
@@ -342,7 +347,7 @@ test("every decision's card carries Give input and its dropdown, posting its own
   /** On each card, the variant its one button shows and the entry its one dropdown stands on. */
   const standing = () =>
     cards().map((card) => {
-      assert.strictEqual(card.all().filter((node) => node.tagName === 'button').length, 1);
+      assert.strictEqual(card.all().filter((node) => node.tagName === 'button' && !isJump(node)).length, 1);
       assert.strictEqual(selects(card).length, 1);
       return [text(action(card, 'Give input')), ...selects(card)[0].all().filter((node) => node.selected).map(text)];
     });
@@ -413,6 +418,51 @@ test('a button with every variant on a disabled harness is drawn disabled, and o
   assert.strictEqual(text(ask), 'Ask in idea context');
   ask.click();
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'runButton', idea: IDEA, button: 'askIdea' }], 'its click reaches the extension, which tells why');
+});
+
+test("every button of the page has a settings jump after its dropdown, or after itself, whose click posts its button alone, a run going or not", () => {
+  const run = { recipe: 'review-mission-idea', variant: 'default', started: 988 };
+  const disabled = Object.fromEntries(Object.keys(BUTTONS).map((key) => [key, { state: 'disabled', cause: 'All are off.' }]));
+  const listed = [['Review idea', 'reviewIdea'], ['Ask in idea context', 'askIdea'], ['Promote to mission', 'promoteIdea']];
+  const page = load();
+  for (const [state, change, dropdown] of [
+    ['idle', {}, true],
+    ['while a run goes', { run }, true],
+    ['with every harness disabled', { buttons: disabled }, false],
+    ['with no recipe that can be run', { buttons: {} }, false],
+  ] as const) {
+    page.send(answer(change));
+    for (const [tab, onCards] of [
+      ['Open questions (3)', [['Give input', 'inputIdeaQuestion']]],
+      [`${DECISIONS} (2)`, [['Give input', 'inputIdeaDecision'], ['Give input', 'inputIdeaDecision']]],
+    ] as const) {
+      press(page, tab);
+      const entries = parts(page, 'recipe-entry');
+      const expected = [...listed, ...onCards];
+      assert.strictEqual(entries.length, expected.length);
+      assert.strictEqual(parts(page, 'settings-jump').length, expected.length, 'no jump stands anywhere else');
+      expected.forEach(([label, key], index) => {
+        const children = entries[index].children as FakeElement[];
+        assert.deepStrictEqual(children.map((each) => (isJump(each) ? 'jump' : each.tagName)), dropdown ? ['button', 'select', 'jump'] : ['button', 'jump'], `${label} ${state}`);
+        assert.strictEqual(text(children[0].children[0]), label);
+        const jump = children[children.length - 1];
+        assert.strictEqual(jump.tagName, 'button');
+        assert.strictEqual(text(jump), '\u2699\uFE0E', 'a gear alone');
+        assert.strictEqual(jump.title, `Open the settings of ${label}`);
+        assert.strictEqual(jump.getAttribute('aria-label'), jump.title, 'a screen reader is told the same');
+        assert.strictEqual(jump.disabled, false, `the jump of ${label} is enabled ${state}`);
+        const from = page.posted.length;
+        jump.click();
+        assert.deepStrictEqual(page.posted.slice(from), [{ type: 'openSettings', idea: IDEA, button: key }], 'it opens the settings and starts nothing');
+      });
+    }
+  }
+  const kept = page.saved[page.saved.length - 1] as { places: Record<string, unknown> };
+  assert.strictEqual(kept.places.decisions, undefined, "a jump on a decision's card is no click on its Give input");
+
+  page.activate(parts(page, 'settings-jump')[4]);
+  page.send(answer());
+  assert.deepStrictEqual(parts(page, 'settings-jump').map((each) => each.focused), [false, false, false, false, true], 'the focus returns to the jump of its own card');
 });
 
 test("the page draws the idea's run running, its clock ticking, and then how it ended", () => {
@@ -520,7 +570,7 @@ test("Show thinking stands beside Show terminal while a run of the idea goes, di
 
 test("a handed-over idea's page holds no control that starts a run", () => {
   const page = load({ handover: { mission: 'docs/mission_guide/', live: true }, lastRun: { outcome: 'finished' } });
-  const none = () => assert.deepStrictEqual([...parts(page, 'action'), ...selects(page.root)], []);
+  const none = () => assert.deepStrictEqual([...parts(page, 'action'), ...selects(page.root), ...parts(page, 'settings-jump')], []);
   none();
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(decisions(page), ['Page order', 'File format'], 'the decisions left standing are still listed');
