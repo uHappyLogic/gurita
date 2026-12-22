@@ -144,5 +144,9 @@ Once every icon of the set is carried, a late idea or mission is handed the icon
 
 Each live mission and each idea keeps a colour handed out by today's rule in `src/colours.ts`: the one of the six theme colours the fewest carry, kept in `workspaceState` by path and passed from an idea to its promoted mission. The icon is handed out beside it by a rule of its own, neither choosing the other, and the colour tints whatever icon stands on the row, the tab, and the terminals.
 
+### Buttons sharing one width
+
+Every button under Actions, on a mission's page and on an idea's page, has the one same width, given by one rule in the stylesheet both pages share. The buttons on the question and decision cards keep sizing to their text.
+
 ## Out of Scope
 
