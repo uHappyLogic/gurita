@@ -1,1 +1,92 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Journey stops">
+    <question>The demo GIF gurita-vscode/media/demo.gif is to present the whole Gurita journey, from New idea to Finish mission, where it now shows one Review requirements run on a sample mission. Which stops between those two ends does the recording show: every step a person takes on the way (the idea&apos;s review, input on its open questions, its promotion, the review rounds and their answers, deriving the tasks, completing them), or a chosen few of them, and which?</question>
+  </open-question>
+  <open-question id="Journey capture method">
+    <question>The capture script records the demo GIF from one VS Code session whose runs go against a stand-in claude that scripts the four skills of Review requirements alone. Is the whole journey, from New idea to Finish mission, recorded as one uninterrupted session with the stand-in scripting every skill the journey runs, its interactive sessions included, or as separately captured stretches joined into the one GIF?</question>
+  </open-question>
+  <open-question id="Journey length and size">
+    <question>The present demo GIF shows one run and weighs 1.09 MB, and the capture script refuses a GIF over 5 MB. How long may the GIF of the whole journey run, and how large may its file be, given that it is to stand both in the root README.md and on the extension&apos;s listing page?</question>
+  </open-question>
+  <open-question id="Recording window layout">
+    <question>The journey GIF is to show the terminal pane positioned to the left, where a run&apos;s terminal now opens in VS Code&apos;s default bottom panel of a 1440 by 900 window whose Gurita side bar is 350 px wide. How is the window laid out in the recording: is the terminal the panel moved to the left or a terminal placed on the left some other way, and where do the Gurita side bar and the idea&apos;s or mission&apos;s window stand beside it?</question>
+  </open-question>
+  <open-question id="Root README section text">
+    <question>In the root README.md&apos;s Gurita for VS Code section the single GIF takes the place of the three stills. What becomes of the paragraph that follows each still and tells what it shows, and of the closing line that sends the reader to gurita-vscode/README.md for a recording of a run?</question>
+  </open-question>
+  <open-question id="Stills on the listing page">
+    <question>The three stills sidebar-view.png, mission-page.png, and settings-window.png leave the root README.md, where the GIF takes their place, but they also stand on the listing page gurita-vscode/README.md beside the GIF and are recorded with it by the capture script. Are the stills kept on the listing page and still recorded with the GIF, or dropped from the listing page, the capture script, and the repository?</question>
+  </open-question>
+  <open-question id="Icon set">
+    <question>Every mission now carries the built-in codicon rocket and every idea lightbulb, tinted through a theme colour, the extension holding no icon image. Which icons are handed out so that each idea and each mission has one of its own: a chosen list of built-in codicons, and which and how many, or icon images the extension ships?</question>
+  </open-question>
+  <open-question id="Icon exhaustion">
+    <question>Each idea and each mission is to carry an icon unique among those currently open. What happens once more ideas and missions are open than the icon set holds icons: is an icon then handed out a second time, as a colour is once all six are carried, or does something else tell the late ones apart?</question>
+  </open-question>
+  <open-question id="Icon and colour">
+    <question>Each live mission and each idea now carries one of the theme&apos;s six terminal ANSI colours, which tints its icon on its row, its tab, and its terminals and is handed out again once all six are carried. Once each also carries an icon of its own, does it keep a colour handed out as now, independently of the icon, is the colour tied to the icon, or is the colour dropped?</question>
+  </open-question>
+  <open-question id="Idea versus mission mark">
+    <question>Today rocket marks a mission and lightbulb an idea on the side-bar row, the window&apos;s tab, and a run&apos;s terminal. Once each idea and each mission carries an icon of its own, kept when an idea becomes a mission, what tells an idea from a mission at those places?</question>
+  </open-question>
+  <open-question id="Icon uniqueness scope">
+    <question>An icon is to be unique among the ideas and missions currently open. Which set is that: every live mission and every standing idea of the project, the set the colours are kept for, or only those whose window is open in the editor?</question>
+  </open-question>
+  <open-question id="Buttons sharing one width">
+    <question>The buttons under Actions are to be all of the same width. Which buttons share that one width: those of one Actions list, a mission&apos;s page and an idea&apos;s page each taking its own, or the buttons of both pages alike, and do the buttons outside the Actions list, on a question&apos;s card and on an idea&apos;s decision card, take it too?</question>
+  </open-question>
+  <open-question id="Shared button width">
+    <question>The buttons under Actions now have padding and no width, each as wide as the longer of its action&apos;s name and its selected variant&apos;s name. What is the one width they are to share: a fixed width set in the stylesheet, or the width of the widest button the list could draw, and measured over which variants if so?</question>
+  </open-question>
+  <open-question id="Overlong button text">
+    <question>A button under Actions shows the action&apos;s name, beneath it the selected variant&apos;s name, such as starting state, review, alternatives, picks, and beneath that project for a project&apos;s variant, so both its width and its height follow the variant selected. How is a line longer than the shared width shown, wrapped onto further lines or cut short with the whole text in the hover, and is the button&apos;s height held the same too, which wrapping would change?</question>
+  </open-question>
+  <open-question id="Entry naming">
+    <question>Thirteen actions run a recipe named after its skill, so New idea&apos;s entry under Variants in the Settings window is headed discuss-new-mission-idea, and typing New idea in the filter box matches nothing. How does an entry carry the name its action has in the UI: is it headed by the action&apos;s name in place of the recipe name, by both names, or is the heading left as it is and the action&apos;s name only matched by the filter box?</question>
+  </open-question>
+  <open-question id="Shared action names">
+    <question>Give input stands both on an idea&apos;s open question, running the recipe discuss-mission-idea-open-question-with-input, and on an idea&apos;s decision card, running discuss-in-mission-idea-context-on-decision. Once each entry in the configuration carries the name its action has in the UI, how are the entries of two actions carrying the same name told apart there?</question>
+  </open-question>
+  <open-question id="Entries edited in place">
+    <question>Today a variant read from the shipped recipe file, the project&apos;s gurita_recipes.md, or your own recipe file is never changed by a harness, model, or effort pick under Variants in the Settings window: the pick adds a stored variant custom N beside it. With that protection removed, which variants does a pick change in place, the shipped ones alone or the project&apos;s and your own file&apos;s too, and is the change kept in the per-user store ~/.gurita/variants.json laid over the variant or written into the file the variant comes from?</question>
+  </open-question>
+  <open-question id="Reset target">
+    <question>Each entry in the configuration is to carry a button that resets it to the default the extension proposes. What does that reset return an entry to where the extension proposes none: a variant of the project&apos;s gurita_recipes.md, a variant of your own recipe file, and a stored variant made by duplicating another?</question>
+  </open-question>
+  <open-question id="Reset button scope">
+    <question>Each entry in the configuration is to carry a reset-to-default button, where Reset now stands only on a stored variant, returning its lines to those of the variant it was made from, and on a variant listed as Deleted. Does the new button stand on each variant and reset that variant alone, or on each recipe and return the whole recipe, its variants&apos; lines and names, its deleted variants, and its picked default, to what the extension ships?</question>
+  </open-question>
+  <open-question id="Existing custom variants">
+    <question>The present protection has left stored variants named custom N in users&apos; ~/.gurita/variants.json, each beside the shipped, project, or own variant a pick was made on. Once a pick changes a variant in place, what becomes of those stored custom N variants: do they stay listed as ordinary stored variants, or are they folded into the variant they were made from or removed?</question>
+  </open-question>
+  <open-question id="Jump control placement">
+    <question>An action&apos;s entry in the configuration is to be reached in one click from the action&apos;s button on a page, where a row under Actions now holds the button, an arrow-only variant dropdown beside it, and a description. Where does the control that jumps to the entry stand: as a control of its own in the row beside the button and its dropdown, or somewhere on the button itself?</question>
+  </open-question>
+  <open-question id="Jump target">
+    <question>The jump from an action&apos;s button opens the Settings window, whose recipes under Variants are collapsed by default and narrowed by a filter box. On what does the jump open the window: the action&apos;s recipe alone expanded and scrolled into view, or the variant selected on the button marked within it as well, and is a text standing in the filter box that would hide the recipe cleared?</question>
+  </open-question>
+  <open-question id="Buttons carrying the jump">
+    <question>Which actions carry the one-click jump to their entry in the configuration: the buttons of the Actions list on a mission&apos;s and an idea&apos;s page alone, or also the buttons on a question&apos;s card and on an idea&apos;s decision card and the side bar&apos;s New idea row, and what does a button that runs no recipe, Pause execution or Auto-assign, carry?</question>
+  </open-question>
+  <open-question id="Palette commands on nothing">
+    <question>The Command Palette is to offer New idea, Settings, and Open Idea… beside Refresh Missions and Open Mission…, the latter saying so in a notification when no mission is live. What does each added command do where it has nothing to act on: Open Idea… while the project holds no idea, and New idea and Open Idea… while no folder is open or the ideas cannot be read?</question>
+  </open-question>
+  <open-question id="Open Idea pick list">
+    <question>Open Idea… in the Command Palette picks among the project&apos;s ideas, as Open Mission… picks among the live missions. Which ideas does its list offer: every idea under ideas, those handed over included, or only the ideas the side bar&apos;s Ideas group shows a row for, which leaves out an idea handed over as a live mission?</question>
+  </open-question>
+  <open-question id="Handed-over idea menu">
+    <question>An idea&apos;s row is to carry a context menu with Open idea.md, Reveal in Explorer View, and Copy Idea Path. Today only the row of an idea not yet handed over carries a menu, holding Promote to Mission and Choose Promotion Variant, and a handed-over idea&apos;s row carries none. Does the row of a handed-over idea carry the three new entries too?</question>
+  </open-question>
+  <open-question id="Remembered view lifetime">
+    <question>A window is to come back as it was left: its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Through what does that hold: a tab hidden and shown again and a restart or window reload alone, which the webview&apos;s saved state carries, or also a window closed and opened again, which only what is kept in the project&apos;s workspaceState outlasts?</question>
+  </open-question>
+  <open-question id="Windows remembering their view">
+    <question>A window is to come back as it was left, its goal shown or hidden, its completed tasks shown or hidden, and its selected pane. Which windows does that cover: a mission&apos;s window alone, or also an idea&apos;s window, which hides its goal on every load while already keeping its sub tab, and a finished mission&apos;s window?</question>
+  </open-question>
+  <open-question id="Remembered pane versus default">
+    <question>A mission&apos;s page opens on a default pane the extension works out, Tasks once a review commit stands and no question is open and Open questions otherwise. Once the pane a person selected is remembered, does it hold whatever the mission&apos;s state becomes, or does the page go back to the default pane when that default changes, as when the last open question is answered?</question>
+  </open-question>
+  <open-question id="Discuss recipe fate">
+    <question>The Discuss button on an idea&apos;s open question is dropped, and it is the one control that runs the shipped recipe discuss-mission-idea-open-question. Is that recipe removed from gurita-vscode/shipped_recipes.md, and so from Variants in the Settings window, together with the button, or kept there with no button running it?</question>
+  </open-question>
+</open-questions>
