@@ -132,5 +132,9 @@ The goal's and the completed tasks' shown or hidden state and the selected pane 
 
 A mission's window comes back with its goal, its completed tasks, and its selected pane as they were left, and an idea's window with its goal shown or hidden, beside the sub tab and the places in its lists that it already keeps. A finished mission's window stays as it is: it draws its summary and its completed tasks at once, with no goal, no pane, and nothing to show or hide, and it is not reopened after a restart or a window reload.
 
+### Discuss recipe fate
+
+The recipe `discuss-mission-idea-open-question` leaves `gurita-vscode/shipped_recipes.md` and `BUTTON_RECIPES` in the same change as the button, so Variants no longer lists it. Give input's own recipe, `discuss-mission-idea-open-question-with-input`, and the skill both recipes invoke stay as they are. Whatever a user stored under the removed name stays untouched in `~/.gurita/variants.json`, listed nowhere unless a recipe file of the project or the user holds a recipe of that name, and `USAGE.md` says so.
+
 ## Out of Scope
 
