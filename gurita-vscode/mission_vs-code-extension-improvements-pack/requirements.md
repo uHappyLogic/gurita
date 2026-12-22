@@ -124,5 +124,9 @@ Open Idea… offers exactly the ideas the side bar's Ideas group shows a row for
 
 Every idea's row carries Open idea.md, Reveal in Explorer View, and Copy Idea Path, a handed-over idea's row included. The two promotion entries and their inline icons stay off a handed-over idea's row, whose menu is therefore these three alone.
 
+### Remembered view lifetime
+
+The goal's and the completed tasks' shown or hidden state and the selected pane are saved by the page itself with the webview's `setState`, beside the mission's path and the question view's positions it saves there already. They hold through hiding and showing the tab and through a restart or a window reload that brings the open window back. A window closed and opened again starts from the defaults: goal hidden, completed tasks hidden, default pane. No new store and no message between page and extension is added for it.
+
 ## Out of Scope
 
