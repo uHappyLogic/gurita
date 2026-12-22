@@ -1770,7 +1770,7 @@ test('the settings view lists every recipe with its variants and carries out eac
     send({ type: 'deleteVariant', recipe: 'No such recipe', variant: { name: 'Claude Code', origin: 'shipped' } });
     send({ type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'elsewhere' } });
     send({ type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Antigravity', origin: 'shipped' } });
-    send({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    send({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'No such variant', origin: 'shipped' } });
     send({ type: 'deleteVariant', recipe: 'Review requirements' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.strictEqual(inputBoxes.length, boxes + 1, 'only the rename of a listed variant asks for a name');
@@ -1795,7 +1795,7 @@ interface EditedVariant extends ListedVariant {
   rows: PostedRow[];
 }
 
-test("a pick in a line's dropdown on a shipped variant changes the line in place, the page's button following, a stored variant changed in the store and its reset restoring the lines", async () => {
+test("a pick in a line's dropdown on a shipped variant changes the line in place, the page's button following, a stored variant changed in the store, and the reset of each restoring its lines", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -1887,7 +1887,16 @@ test("a pick in a line's dropdown on a shipped variant changes the line in place
     assert.deepStrictEqual(stored().variants, [kept], 'its entry stays in the store');
     assert.deepStrictEqual(shown.entry.variants.map((each) => each.name), ['default', 'custom 1']);
 
-    // A value the list does not offer, the value the line carries, a line without a control, a reset of a variant not stored, or a message not in form writes and posts nothing.
+    // A reset of the changed shipped variant returns its lines alone to its file's, the page's button following.
+    shown = await pick({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), names, 'the variant keeps its name and its place');
+    assert.deepStrictEqual(shown.variants[0].lines, shippedLines);
+    assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button runs the shipped lines again");
+    assert.match(shown.variants[1].lines[0], /--effort high;$/, 'the other changed variant is untouched');
+    assert.deepStrictEqual((stored().changes as { name: string }[]).map((each) => each.name), ['Antigravity']);
+
+    // A value the list does not offer, the value the line carries, a line without a control, a reset of a stored variant with no source held, or a message not in form writes and posts nothing.
+    fs.writeFileSync(store, JSON.stringify({ ...stored(), variants: [kept, { recipe: 'Mixed review', name: 'Alone', lines: mixed }] }));
     const before = fs.readFileSync(store, 'utf8');
     const quiet = posted.length;
     const copy = { name: 'Claude Code', origin: 'shipped' };
@@ -1901,7 +1910,7 @@ test("a pick in a line's dropdown on a shipped variant changes the line in place
     send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'models', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'Shell steps', variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
     send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'shipped' }, line: 0, kind: 'model', value: 'opus' });
-    send({ type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' } });
+    send({ type: 'resetVariantLines', recipe: 'Mixed review', variant: { name: 'Alone', origin: 'stored' } });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepStrictEqual(posted.slice(quiet), []);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before);

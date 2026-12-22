@@ -105,8 +105,9 @@
 // source, a fixed-name recipe headed by the name its action carries in the UI with the recipe's own
 // name in smaller, muted text beside it, every other recipe by its one name, each recipe's variants in the order posted, the deleted ones last: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
-// and Make default controls, a stored variant the extension posts with the variant it was made
-// from also its Reset control, which returns its lines to that variant's and keeps its name, and
+// and Make default controls, and its Reset control, which returns its lines alone to its own origin
+// and keeps its name, a variant of a recipe file to the lines its file holds and a stored one to
+// those of the variant the extension posts it with, one posted with none carrying no Reset, and
 // each variant a hiding record hides with its Reset control alone, which shows it again. Each
 // control posts its edit to the extension, which asks for a duplicate's name or a new name in
 // VS Code's own input box, writes the edit to the variant store, and posts the variants again.
@@ -292,7 +293,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     /** What the filter box matches each line by, in the lines' order, null for a line of no known harness. */
     matches?: (LineMatch | null)[];
     isDefault: boolean;
-    /** For a stored variant, the variant it was made from, whose lines its reset returns it to. */
+    /** For a stored variant, the variant whose lines its reset returns it to, left out when none is held. */
     from?: { name: string; origin: VariantOrigin };
   }
 
@@ -1638,8 +1639,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The window's part of variant edits: the cause the variants could not be read, or each
    * recipe, in one alphabetical list, with its variants in the order posted, each named with where it comes from and whether it is the default,
-   * and its duplicate, rename, delete, and default controls, a stored variant's reset control too,
-   * returning its lines to those of the variant it was made from, and
+   * and its duplicate, rename, delete, default, and reset controls, and
    * after them each variant a hiding record hides, with its reset control, beneath the filter box
    * that narrows them. Beneath each listed variant stands its line editor. Every control posts its
    * edit; the list is redrawn only from what the extension posts and from the filter's text.
@@ -1781,8 +1781,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One listed variant of the recipe `recipe` in the window: its name, where it comes from,
-   * whether it is the default, its duplicate, rename, delete, and default controls, a stored
-   * variant's reset control too, returning its lines to those of the variant it was made from, and
+   * whether it is the default, its duplicate, rename, delete, and default controls, its reset
+   * control, left out only for a stored variant posted with no variant to return to, and
    * beneath them its line editor, drawn as a card of its own, Delete and Reset drawn destructive and
    * the other controls secondary, the window drawing no primary button. `key` names each control's focus key,
    * its `%` standing for the control, and `focus` the line editor's.
@@ -1819,8 +1819,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
         variant: named,
       });
     }
-    if (variant.origin === 'stored' && variant.from !== undefined) {
-      control(RESET_LABEL, 'reset', `Return the lines of ${variant.name} to those of ${variant.from.name}, keeping its name`, {
+    const target =
+      variant.origin === 'shipped'
+        ? 'the default the extension proposes'
+        : variant.origin !== 'stored'
+          ? 'those its file holds now'
+          : variant.from === undefined
+            ? undefined
+            : `those of ${variant.from.name}`;
+    if (target !== undefined) {
+      control(RESET_LABEL, 'reset', `Return the lines of ${variant.name} to ${target}, keeping its name`, {
         type: 'resetVariantLines',
         recipe,
         variant: named,

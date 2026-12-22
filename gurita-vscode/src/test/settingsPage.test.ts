@@ -1819,13 +1819,13 @@ test('the window lists every recipe the extension posts, in alphabetical order, 
   page.send(VARIANTS);
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
-    ['discuss-new-mission-idea', [[['default', 'shipped', 'Default'], edits]]],
-    ['Mine everywhere', [[['default', 'yours', 'Default'], edits]]],
+    ['discuss-new-mission-idea', [[['default', 'shipped', 'Default'], [...edits, 'Reset']]]],
+    ['Mine everywhere', [[['default', 'yours', 'Default'], [...edits, 'Reset']]]],
     [
       'Review requirements',
       [
         [['Gemini', 'stored copy of the shipped variant Antigravity', 'Default'], [...edits, 'Reset']],
-        [['default', 'yours'], [...edits, 'Make default']],
+        [['default', 'yours'], [...edits, 'Make default', 'Reset']],
         [['Fast', 'stored'], [...edits, 'Make default']],
         [['custom 1', 'stored'], [...edits, 'Make default', 'Reset']],
         [['Claude Code', 'shipped', 'Deleted'], ['Reset']],
@@ -1851,7 +1851,7 @@ test('each variant control posts its edit, naming the variant as listed, and the
   const page = loadSettings();
   page.send(VARIANTS);
   const count = page.posted.length;
-  for (const key of ['duplicate-0-0', 'rename-0-0', 'delete-0-0', 'reset-0-0', 'default-0-1', 'rename-0-2', 'reset-0-2', 'reset-0-3', 'reset-0-hidden-0', 'default-2-0']) {
+  for (const key of ['duplicate-0-0', 'rename-0-0', 'delete-0-0', 'reset-0-0', 'default-0-1', 'reset-0-1', 'rename-0-2', 'reset-0-2', 'reset-0-3', 'reset-0-hidden-0', 'reset-1-0', 'default-2-0']) {
     const found = page.root.querySelector(`[data-focus="variant-${key}"]`);
     if (key === 'default-2-0') {
       assert.strictEqual(found, null, 'the default carries no Make default control');
@@ -1871,10 +1871,22 @@ test('each variant control posts its edit, naming the variant as listed, and the
     { type: 'deleteVariant', recipe: 'Review requirements', variant: copy },
     { type: 'resetVariantLines', recipe: 'Review requirements', variant: copy },
     { type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' } },
+    { type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'default', origin: 'own' } },
     { type: 'renameVariant', recipe: 'Review requirements', variant: { name: 'Fast', origin: 'stored' } },
     { type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'stored' } },
     { type: 'resetVariant', recipe: 'Review requirements', original: { name: 'Claude Code', origin: 'shipped' } },
+    { type: 'resetVariantLines', recipe: 'discuss-new-mission-idea', variant: { name: 'default', origin: 'shipped' } },
   ]);
+  assert.deepStrictEqual(
+    ['0-0', '0-1', '0-3', '1-0'].map((each) => page.root.querySelector(`[data-focus="variant-reset-${each}"]`)?.title),
+    [
+      'Return the lines of Gemini to those of Antigravity, keeping its name',
+      'Return the lines of default to those its file holds now, keeping its name',
+      'Return the lines of custom 1 to those of default, keeping its name',
+      'Return the lines of default to the default the extension proposes, keeping its name',
+    ],
+    "each Reset's hover text says what the lines return to",
+  );
   assert.strictEqual(variantEditRows(page).find(([name]) => name === 'Review requirements')?.[1].length, 5, 'nothing changes until the extension posts it');
   page.send({
     type: 'variants',
@@ -1908,20 +1920,20 @@ test("a project variant is marked as the project's, a stored copy of one and a h
   });
   const edits = ['Duplicate', 'Rename', 'Delete'];
   assert.deepStrictEqual(variantEditRows(page), [
-    ['Ours', [[['default', "the project's", 'Default'], edits]]],
+    ['Ours', [[['default', "the project's", 'Default'], [...edits, 'Reset']]]],
     [
       'Review requirements',
       [
-        [['default', 'shipped', 'Default'], edits],
-        [['team', "the project's"], [...edits, 'Make default']],
+        [['default', 'shipped', 'Default'], [...edits, 'Reset']],
+        [['team', "the project's"], [...edits, 'Make default', 'Reset']],
         [['Team copy', "stored copy of the project's variant fast"], [...edits, 'Make default', 'Reset']],
-        [['default', 'yours'], [...edits, 'Make default']],
+        [['default', 'yours'], [...edits, 'Make default', 'Reset']],
         [['slow', "the project's", 'Deleted'], ['Reset']],
       ],
     ],
   ]);
   const count = page.posted.length;
-  for (const key of ['default-0-1', 'delete-0-1', 'reset-0-hidden-0']) {
+  for (const key of ['default-0-1', 'delete-0-1', 'reset-0-1', 'reset-0-hidden-0']) {
     const found = page.root.querySelector(`[data-focus="variant-${key}"]`);
     assert.ok(found !== null, `no control ${key}`);
     found.click();
@@ -1929,6 +1941,7 @@ test("a project variant is marked as the project's, a stored copy of one and a h
   assert.deepStrictEqual(page.posted.slice(count), [
     { type: 'pickDefault', recipe: 'Review requirements', variant: { name: 'team', origin: 'project' } },
     { type: 'deleteVariant', recipe: 'Review requirements', variant: { name: 'team', origin: 'project' } },
+    { type: 'resetVariantLines', recipe: 'Review requirements', variant: { name: 'team', origin: 'project' } },
     { type: 'resetVariant', recipe: 'Review requirements', original: { name: 'slow', origin: 'project' } },
   ]);
 });
@@ -2059,9 +2072,9 @@ test("the line editor draws each line as its row, a line with both --model and -
     'nothing is typed on the page but the filter box',
   );
   assert.deepStrictEqual(variantEditRows(page)[0][1].map((row) => row[1]), [
-    ['Duplicate', 'Rename', 'Delete'],
-    ['Duplicate', 'Rename', 'Delete', 'Make default'],
-    ['Duplicate', 'Rename', 'Delete', 'Make default'],
+    ['Duplicate', 'Rename', 'Delete', 'Reset'],
+    ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset'],
+    ['Duplicate', 'Rename', 'Delete', 'Make default', 'Reset'],
   ], "the line editor adds no button to a variant's controls");
 });
 

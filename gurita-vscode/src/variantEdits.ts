@@ -19,15 +19,18 @@
 // renamed or removed in the store itself, and deleting a stored copy removes it and hides the
 // variant it stood in for, so the deleted variant stays gone until it is reset. A duplicate is a
 // further stored variant, listed after the recipe's others. Every stored variant remembers the
-// variant it was made from (`from`, a stored copy the variant it stands in for), and the reset of a
-// stored variant (`resetVariantLines`) returns its lines to that variant's as they now stand,
-// keeping its name and its entry in the store. A picked default is stored as the variant it names, a
+// variant it was made from (`from`, a stored copy the variant it stands in for). The reset of a
+// listed variant (`resetVariantLines`) returns its lines alone to its own origin, its name, its
+// place, and any pick of it as the default kept: a shipped, project, or own variant's to those its
+// file holds now, the picks laid over them leaving the store, a stored copy's to those the file of
+// the variant it stands in for holds, and a duplicate's to those of the variant it was made from as
+// that variant now stands, its picks included. A picked default is stored as the variant it names, a
 // stored copy's pick as the variant the copy stands in for; renaming the picked default carries the
 // pick to the new name, and only deleting the picked default drops the pick, the recipe then
 // falling back to its first listed variant. An edit that cannot be made is refused with a
 // `VariantEditError`, nothing written. The list the settings view draws its variant edits from is
 // `settingsRecipes`'s: every recipe, each with its listed variants, its default marked, each
-// stored one with the variant a reset returns it to, and the variants a hiding record hides, and
+// stored one with the variant a reset returns its lines to, and the variants a hiding record hides, and
 // each variant's lines with the line editor each one gets (`lineEditor`), each given its place in
 // its variant (`linePlace`): only a `claude` or `agy` line carrying both `--model` and `--effort`
 // gets model and effort controls, and a `codex` line carrying `-m` its model control and, when it
@@ -66,7 +69,7 @@ import {
   rewriteForm,
   rewriteHarness,
 } from './lineValues';
-import { LineEdit, withPick } from './linePicks';
+import { LineEdit, layPicks, withPick } from './linePicks';
 import {
   Recipe,
   Variant,
@@ -127,18 +130,48 @@ function sourceRef(variant: Variant): SourceRef {
   return { name: variant.name, origin: variantOrigin(variant) };
 }
 
+/** What a reset returns a stored variant's lines to: the variant they are read from, by the name it now carries, and its lines. */
+interface ResetSource {
+  source: SourceRef;
+  lines: string[];
+}
+
 /**
- * The lines of the variant `source` names, as they now stand, `recipe` the recipe of the stored
- * variant made from it and of `source` alike: a shipped or own variant's as its file holds them,
- * hidden or stood in for included, and a stored variant's as the store holds them; undefined when
- * it names none.
+ * What a reset returns the lines of the stored variant `variant` of the recipe `recipe` to,
+ * undefined when it remembers no variant it was made from or that variant is no longer held. A
+ * stored copy returns to the lines the file of the variant it stands in for holds. A duplicate
+ * returns to the lines of the variant it was made from as that variant now stands: a stored one's as
+ * the store holds them, and a shipped, project, or own one's with the picks laid over them, or, once
+ * a rename gave it a stored copy, that copy's, named by its new name; a deleted one's are its file's.
  */
-export function sourceLines(base: readonly Recipe[], store: VariantStore, recipe: string, source: SourceRef): string[] | undefined {
+function resetSource(
+  base: readonly Recipe[],
+  store: VariantStore,
+  recipe: string,
+  variant: { from?: SourceRef; copies?: ReadVariantRef },
+): ResetSource | undefined {
+  const source = variantSource(variant);
+  if (source === undefined) {
+    return undefined;
+  }
   if (source.origin === 'stored') {
     const found = store.variants.find((each) => each.recipe === recipe && each.name === source.name);
-    return found === undefined ? undefined : [...found.lines];
+    return found === undefined ? undefined : { source, lines: [...found.lines] };
   }
-  return fileLines(base, recipe, source);
+  const ref: ReadVariantRef = { name: source.name, origin: source.origin };
+  const lines = fileLines(base, recipe, ref);
+  if (lines === undefined) {
+    return undefined;
+  }
+  if (variant.copies !== undefined) {
+    return { source, lines };
+  }
+  const copy = store.variants.find((each) => each.recipe === recipe && each.copies !== undefined && sameCopies(each.copies, ref));
+  if (copy !== undefined) {
+    return { source: { name: copy.name, origin: 'stored' }, lines: [...copy.lines] };
+  }
+  const change = store.changes.find((each) => each.recipe === recipe && each.name === ref.name && each.origin === ref.origin);
+  return { source, lines: change === undefined ? lines : layPicks(lines, change.lines) };
 }
 
 /** The lines the shipped, project, or own variant `ref` of the recipe `recipe` has in its file, or undefined when no file holds it. */
@@ -316,7 +349,11 @@ export interface SettingsVariant extends VariantTarget {
   matches: (LineMatch | null)[];
   /** Whether it is its recipe's default, picked or, while no pick stands, its first listed variant. */
   isDefault: boolean;
-  /** For a stored variant, the variant it was made from, whose lines its reset returns it to, left out when none is listed or held. */
+  /**
+   * For a stored variant, the variant whose lines its reset returns it to, by the name that variant
+   * now carries, left out when none is held; a variant of a recipe file, always reset to its file's
+   * lines, carries none.
+   */
   from?: SourceRef;
 }
 
@@ -380,8 +417,7 @@ function settingsVariants(
 ): SettingsVariant[] {
   const standing = recipe === undefined ? undefined : defaultVariant(recipe);
   return variants.map((variant): SettingsVariant => {
-    const source = variant.stored ? variantSource(variant) : undefined;
-    const resettable = source !== undefined && sourceLines(base, store, name, source) !== undefined;
+    const source = variant.stored ? resetSource(base, store, name, variant)?.source : undefined;
     return {
       ...variantTarget(variant),
       lines: [...variant.lines],
@@ -389,7 +425,7 @@ function settingsVariants(
       rows: variant.lines.map((line) => lineRow(line) ?? null),
       matches: variant.lines.map((line) => lineMatch(line) ?? null),
       isDefault: variant === standing,
-      ...(resettable ? { from: source } : {}),
+      ...(source === undefined ? {} : { from: source }),
     };
   });
 }
@@ -692,24 +728,31 @@ export function replaceLineHarness(
 }
 
 /**
- * Resets the stored variant `target` of the recipe `recipeName`: its lines are returned to those of
- * the variant it was made from (`variantSource`), as that variant's file or the store now holds
- * them, the variant keeping its name, its place, and its entry in the store. A variant that is not
- * stored, one that remembers no variant it was made from, and one whose source can no longer be
- * read are refused; a variant whose lines already are its source's writes nothing.
+ * Resets the listed variant `target` of the recipe `recipeName`, returning its lines alone to its
+ * own origin, the variant keeping its name, its place, and any pick of it as the default, and every
+ * other variant left as it stands. A shipped, project, or own variant returns to the lines its file
+ * holds now, every pick kept for it leaving the store, one not laid now included; a stored one, its
+ * entry kept, to the lines `resetSource` gives. A stored variant that remembers no variant it was
+ * made from, and one whose source is no longer held, are refused; a variant no pick is kept for, and
+ * a stored one whose lines already are its source's, write nothing.
  */
 export function resetVariantLines(storeFile: string, base: readonly Recipe[], recipeName: string, target: VariantTarget): void {
   const { store, recipe } = load(storeFile, base, recipeName);
   const variant = find(recipe, target);
   if (!variant.stored) {
-    throw new VariantEditError(`The ${describe(target)} of the action recipe ${recipe.name} is no stored variant.`);
+    const kept = store.changes.length;
+    dropChange(store, recipe.name, { name: variant.name, origin: variantOrigin(variant) as ReadOrigin });
+    if (store.changes.length < kept) {
+      writeVariantStore(storeFile, store);
+    }
+    return;
   }
   const stored = record(store, recipe.name, variant);
   const source = variantSource(stored);
   if (source === undefined) {
     throw new VariantEditError(`The stored variant ${variant.name} of the action recipe ${recipe.name} remembers no variant it was made from.`);
   }
-  const lines = sourceLines(base, store, recipe.name, source);
+  const lines = resetSource(base, store, recipe.name, stored)?.lines;
   if (lines === undefined) {
     throw new VariantEditError(`The ${source.origin} variant ${source.name} that ${variant.name} was made from is no longer listed.`);
   }

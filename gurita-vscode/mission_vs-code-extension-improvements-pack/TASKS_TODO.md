@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add A Reset To Every Variant
-
-Draw a **Reset** button on each variant under **Variants** that returns that variant's lines alone to its own origin, the variant keeping its name: a shipped variant to the default the extension proposes, a variant of `gurita_recipes.md` or of your own recipe file to the lines its file holds now, and a duplicate to the lines of the variant it was made from, read from the `from` it already records, as that variant now stands, any change made to it in place included. The recipe's other variants and its picked default are untouched, a variant listed as **Deleted** keeps its own **Reset** that shows it again, and a recipe carries no reset. It is verified by the variant edits' and the Settings tests of a reset on a changed shipped, project, and own variant, on a duplicate of a changed variant, and on a deleted one, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Open Settings On An Action's Entry
 
 Let `gurita.openSettings` open the Settings window on one recipe under **Variants**: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood and no variant marked, and a text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left. It also opens the window at the values under **Auto-assign and guideline runs**, the target **Auto-assign**'s jump takes. It is what the jump from a page's button opens, and is verified by the Settings window's and its page's tests of each target on a window not yet open and on one already open, the saved expansion, and the filter cleared and left, with `gurita-vscode/USAGE.md` following.

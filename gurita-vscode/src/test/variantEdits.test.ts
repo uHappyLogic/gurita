@@ -364,9 +364,78 @@ test('a reset of a stored variant returns its lines to those of the variant it w
     const before = fs.readFileSync(file, 'utf8');
     resetVariantLines(file, oneBlock(), 'Review requirements', mine);
     assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a reset of lines already its source\'s writes nothing');
-    refused(() => resetVariantLines(file, oneBlock(), 'Review requirements', { name: 'default', origin: 'shipped' }), /is no stored variant/);
+    resetVariantLines(file, oneBlock(), 'Review requirements', { name: 'default', origin: 'shipped' });
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'a reset of a shipped variant nothing was picked on writes nothing');
     renameVariant(file, oneBlock(), 'Review requirements', { name: 'default', origin: 'shipped' }, 'Claude');
     assert.deepStrictEqual(read().variants.map((each) => [each.name, variantOrigin(each)]), [['Claude', 'stored'], ['Mine', 'stored']], 'a rename of a default stays a stored copy in its place');
+  });
+});
+
+test('a reset of a changed shipped, project, or own variant returns its lines alone to those its file holds now, its name, its place, the picked default, and every other variant kept', () => {
+  const project = '/work/project/gurita_recipes.md';
+  const line = (model: string): string => `claude -p "/gurita:derive-tasks --mission <path>" --model "${model}" --effort high;`;
+  const three = (team = 'opus'): Recipe[] =>
+    mergeRecipes(
+      parseShippedRecipes(`## Recipes\n\n### Chain\n#### ships\n\`\`\`\n${line('opus')}\n\`\`\`\n`, SHIPPED),
+      parseOwnRecipes(`### Chain\n#### mine\n\`\`\`\n${line('opus')}\n\`\`\`\n`, OWN),
+      parseProjectRecipes(`### Chain\n#### team\n\`\`\`\n${line(team)}\n\`\`\`\n`, project),
+    );
+  const targets: VariantTarget[] = [
+    { name: 'ships', origin: 'shipped' },
+    { name: 'team', origin: 'project' },
+    { name: 'mine', origin: 'own' },
+  ];
+  targets.forEach((target, at) => {
+    withStore((file) => {
+      const read = (recipes = three()): [string, string, string[]][] =>
+        overlayVariantStore(recipes, readVariantStore(file), file)[0].variants.map((each) => [each.name, variantOrigin(each), each.lines]);
+      for (const each of targets) {
+        replaceLineValue(file, three(), 'Chain', each, 0, 'model', 'sonnet');
+      }
+      pickDefault(file, three(), 'Chain', target);
+      resetVariantLines(file, three(), 'Chain', target);
+      assert.deepStrictEqual(read(), targets.map((each, index) => [each.name, each.origin, [line(index === at ? 'opus' : 'sonnet')]]), `the reset of the ${target.origin} variant returns its lines alone`);
+      const store = readVariantStore(file);
+      assert.deepStrictEqual(store.changes.map((each) => each.name), targets.filter((each) => each !== target).map((each) => each.name), 'its picks alone leave the store');
+      assert.deepStrictEqual(store.defaults, [{ recipe: 'Chain', ...target }], 'the picked default stands');
+      assert.deepStrictEqual([store.variants, store.hidden], [[], []]);
+      if (target.origin === 'project') {
+        assert.deepStrictEqual(read(three('fable'))[1][2], [line('fable')], 'the lines are those the file holds now');
+      }
+    });
+  });
+  withStore((file) => {
+    // A pick its line can no longer take is not laid, and leaves the store with the reset too.
+    replaceLineHarness(file, chainOf([REVIEW, PICKS]), 'Chain', STEPS, 1, 'codex', { models: ['gpt-6-luna'], efforts: ['high'] }, 'interactive');
+    resetVariantLines(file, chainOf([PICKS, REVIEW]), 'Chain', STEPS);
+    assert.deepStrictEqual(readVariantStore(file).changes, []);
+  });
+});
+
+test("a reset of a duplicate returns its lines to those of its source as it now stands, the picks laid over it included, a renamed one's under its new name", () => {
+  withStore((file) => {
+    const line = (model: string): string => `claude -p "/gurita:complete-all-tasks --mission <path>" --model "${model}" --effort high;`;
+    const twin: VariantTarget = { name: 'Twin', origin: 'stored' };
+    const listed = (name: string): { lines: string[]; from?: unknown } | undefined =>
+      settingsRecipes(base(), readVariantStore(file), file, []).find((each) => each.name === 'Variants')?.variants.find((each) => each.name === name);
+    duplicateVariant(file, base(), 'Variants', SHIPPED_CC, 'Twin');
+    replaceLineValue(file, base(), 'Variants', SHIPPED_CC, 0, 'model', 'sonnet');
+    assert.deepStrictEqual(listed('Twin')?.lines, [line('opus')], 'a change of its source leaves the duplicate as it stands');
+    resetVariantLines(file, base(), 'Variants', twin);
+    assert.deepStrictEqual(listed('Twin')?.lines, [line('sonnet')], 'the change made to its source in place is included');
+    assert.deepStrictEqual(listed('On Claude Code')?.lines, [line('sonnet')], 'the source is untouched');
+    renameVariant(file, base(), 'Variants', SHIPPED_CC, 'Renamed');
+    const renamed: VariantTarget = { name: 'Renamed', origin: 'stored', copies: { name: 'On Claude Code', origin: 'shipped' } };
+    replaceLineValue(file, base(), 'Variants', renamed, 0, 'model', 'fable');
+    assert.deepStrictEqual(listed('Twin')?.from, { name: 'Renamed', origin: 'stored' }, 'its source is named as it is listed now');
+    resetVariantLines(file, base(), 'Variants', twin);
+    assert.deepStrictEqual(listed('Twin')?.lines, [line('fable')]);
+    assert.deepStrictEqual(listed('Renamed')?.from, { name: 'On Claude Code', origin: 'shipped' });
+    resetVariantLines(file, base(), 'Variants', renamed);
+    assert.deepStrictEqual(listed('Renamed')?.lines, [line('opus')], "a renamed shipped variant returns to its file's lines under its new name");
+    deleteVariant(file, base(), 'Variants', renamed);
+    resetVariantLines(file, base(), 'Variants', twin);
+    assert.deepStrictEqual(listed('Twin')?.lines, [line('opus')], "a deleted source's lines are its file's");
   });
 });
 

@@ -120,8 +120,9 @@
 // with its variants as the variant store lays them over the three Markdown files,
 // a project variant marked as the project's and an own one as the person's, its default marked,
 // and the variants a hiding record hides. A click of a variant's duplicate, rename, delete, or default
-// control, or of a reset control, on a stored variant returning its lines to those of the variant
-// it was made from, its name and entry kept, and on a deleted variant showing it again, is carried
+// control, or of a reset control, on a listed variant returning its lines alone to its own origin,
+// the lines its file holds or, for a stored one, those of the variant it was made from, its name
+// kept, and on a deleted variant showing it again, is carried
 // out through the variant store's edits (`variantEdits.ts`); a duplicate's name and a rename are
 // asked for in VS Code's own input box, a rename's box opening on the current name, and the box's
 // validation refusing an empty name and one the recipe's other variants carry. Each variant is
@@ -1330,9 +1331,9 @@ const EDIT_VERBS: Record<'duplicateVariant' | 'renameVariant' | 'deleteVariant' 
  * Makes one edit of the Settings window on the variant `variant` of the recipe `recipe`, as the
  * variant list read afresh lists it, through the variant store's edits: a duplicate under a name
  * and a rename to one, each asked for in VS Code's own input box, a rename's box opening on the
- * current name, a delete, the pick of the variant as its recipe's default, or the reset of a stored
- * variant, returning its lines to those of the variant it was made from, its name kept. A recipe or
- * variant the list does not hold, a reset of a variant it lists with no variant it was made from,
+ * current name, a delete, the pick of the variant as its recipe's default, or the reset of the
+ * variant, returning its lines alone to its own origin, its name kept. A recipe or variant the list
+ * does not hold, a reset of a stored variant it lists with no variant to return to,
  * or a dismissed box, writes nothing; an edit the store refuses, or a store
  * that cannot be read or written, is told in an error notification. Every edit made posts the
  * variant list, the harness lists, and the pages again, their recipes re-read.
@@ -1355,7 +1356,10 @@ async function editVariant(
   }
   const listed = read.recipes.find((each) => each.name === recipe);
   const index = listed?.variants.findIndex((each) => isTarget(each, named)) ?? -1;
-  if (listed === undefined || index < 0 || (edit === 'resetVariantLines' && listed.variants[index].from === undefined)) {
+  if (listed === undefined || index < 0) {
+    return;
+  }
+  if (edit === 'resetVariantLines' && named.origin === 'stored' && listed.variants[index].from === undefined) {
     return;
   }
   const others = listed.variants.filter((_, each) => each !== index).map((each) => each.name);

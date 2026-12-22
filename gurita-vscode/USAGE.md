@@ -2096,11 +2096,22 @@ recipe file:
 - **Make default**, on every variant but the default, picks it as the recipe's default, the
   variant a mission page's dropdown, or the dropdown beside a fixed-name button, stands on while no
   selection is remembered for the recipe, and the one every such dropdown marks `(default)` after its name.
-- **Reset**, on a stored variant, a duplicate, a `custom N`, or a stored copy alike, returns its
-  lines to those of the variant it was made from, as that variant's file or the store holds them
-  now, and keeps its name, its place, and its entry in the store; a stored variant whose source is
-  no longer listed, deleted from the store, has no **Reset**. On a variant listed as **Deleted**,
-  **Reset** removes the hiding record, so the variant shows again as its file holds it.
+- **Reset**, on every variant, returns that variant's lines alone to its own origin. The variant
+  keeps its name and its place, the recipe's other variants and its picked default are untouched,
+  and a recipe has no **Reset** of its own. The origin depends on where the variant comes from:
+  - a shipped variant returns to the default the extension proposes, and a variant of the project's
+    or your own recipe file to the lines its file holds now, everything you picked on its lines
+    dropped, a pick not laid at the moment included;
+  - a stored copy, made by a rename, returns to the lines the file holds now of the variant it stands
+    in for, under its new name;
+  - a duplicate, or a `custom N` an earlier version made, returns to the lines of the variant it was
+    made from as that variant now stands, any change you made to it included, whether it was renamed
+    since or not, and to its file's lines when it is a **Deleted** one. A stored variant whose source is
+    held no longer, a duplicate deleted from the store or a variant its file no longer holds, has no
+    **Reset**.
+
+  On a variant listed as **Deleted**, **Reset** removes the hiding record, so the variant shows again
+  as its file holds it.
 
 A duplicate's name and a new name are each asked for in VS Code's own input box, one box per
 value; the box refuses an empty name and one another variant of the recipe already carries, and
@@ -2258,9 +2269,8 @@ last line, `claude-desktop "/gurita:recommend-all-open-questions --mission <path
 How each such variant is run is described under Sending an action to Claude Desktop below.
 A Claude Desktop line is drawn as its skill's name with its `interactive` mark and Claude Desktop
 as its harness, as text: it gets no harness, model, or effort dropdown, so it is not switched back
-from its row. A stored variant holding it returns to the lines it was made from through its
-**Reset**, and a shipped variant, or one of the project's or your own recipe file, to its file's lines
-once you delete it and reset the **Deleted** entry. No indicator of the dropped values is drawn in the window, on the action's button, or
+from its row. Its variant's **Reset** returns the lines, a shipped variant, or one of the project's or
+your own recipe file, to its file's, and a stored one to those it was made from. No indicator of the dropped values is drawn in the window, on the action's button, or
 at the send.
 
 A pick, of any harness, model, or effort, changes its variant in place, whether shipped, the
@@ -2283,7 +2293,7 @@ changed:
   value stands there, with no mark: an interactive or Claude Desktop pick on a line that is no longer
   the last, or a model picked on Claude Code where the file's line now runs on Antigravity. It stays
   in the store, and is laid again once the file holds a line that takes it, until you pick anew on
-  the line.
+  the line or reset the variant.
 
 A stored variant holds its lines whole, and a pick changes them in the store.
 

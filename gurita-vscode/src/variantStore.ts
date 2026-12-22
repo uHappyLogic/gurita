@@ -10,8 +10,8 @@
 //     the same recipe it stands in for, `origin` being `shipped`, `project`, or `own`, and, for a
 //     stored variant made from another variant, a duplicate or a `custom N` a line edit once added,
 //     `"from": { "name", "origin" }` naming the variant of the same recipe it was made from,
-//     `origin` being `shipped`, `project`, `own`, or `stored`, the variant whose lines a reset
-//     returns it to;
+//     `origin` being `shipped`, `project`, `own`, or `stored`, the variant whose lines, as it now
+//     stands, a reset returns it to;
 //   `changes` — the shipped, project, and own variants a line edit changed, each `{ "recipe",
 //     "name", "origin", "lines" }`, `origin` being `shipped`, `project`, or `own`, and `lines` only
 //     what was picked, one record per line picked on: the line's `"skill"`, left out for a line that
@@ -19,7 +19,8 @@
 //     then, each only where picked, `"harness"`, the word its lines open with, `"form"`, `headless`
 //     or `interactive`, `"model"`, and `"effort"`, and, where a model or an effort was picked and no
 //     harness, `"on"`, the harness it was picked on. They are laid over the lines the variant's
-//     file holds at every read (`linePicks.ts`), the variant's text never stored;
+//     file holds at every read (`linePicks.ts`), the variant's text never stored, and a reset of
+//     the variant removes its record;
 //   `hidden` — the records that hide a variant, each `{ "recipe", "name", "origin" }`, `origin`
 //     being `shipped`, `project`, or `own`;
 //   `defaults` — each recipe's picked default, `{ "recipe", "name", "origin" }`, `origin` being
