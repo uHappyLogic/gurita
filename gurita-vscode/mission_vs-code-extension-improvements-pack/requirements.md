@@ -72,5 +72,9 @@ In the root `README.md`'s Gurita for VS Code section the three paragraphs stand 
 
 All three stills stay on `gurita-vscode/README.md`, each under its section (The side-bar view, A mission page, The Settings window), with the GIF under See it run; they leave the root `README.md` alone. `gurita-vscode/scripts/capture_demo.js` goes on taking them in the GIF's own session and writing the four files together, only when every step succeeded, so they are re-recorded with the journey GIF and their alt texts are brought up to date.
 
+### Icon set
+
+The icons handed out are a fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first. Left out are the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, and logos, and every codicon the 1.107.0 engine floor lacks. The extension ships no icon file: each icon is drawn through a `ThemeIcon`, as the rocket and the light bulb are, so it takes its colour on the row, the tab, and the terminals.
+
 ## Out of Scope
 
