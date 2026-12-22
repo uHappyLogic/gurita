@@ -865,6 +865,51 @@
   </open-question>
   <open-question id="Remembered pane versus default">
     <question>A mission&apos;s page opens on a default pane the extension works out, Tasks once a review commit stands and no question is open and Open questions otherwise. Once the pane a person selected is remembered, does it hold whatever the mission&apos;s state becomes, or does the page go back to the default pane when that default changes, as when the last open question is answered?</question>
+    <alternative id="Selection always holds">
+      The selected pane holds whatever the mission&apos;s state becomes, while the page is shown and when it comes back. The default pane decides only for a mission whose pane headers were never clicked.
+      <advantage>It is the literal reading of the goal that a window comes back as it was left, and it extends what a clicked pane already does while the page stays shown, where a test pins that it outlasts a changed default. Only the pane itself needs saving.</advantage>
+      <drawback>One click ends the default for that mission for as long as the selection is remembered: a person who once clicked Open questions stays on an empty pane after the last question is answered, and one who once clicked Tasks comes back to Tasks when a review has opened new questions, with only the counts on the pane headers telling them.</drawback>
+    </alternative>
+    <alternative id="Any default change resets at once">
+      The selection holds only while the default stays the one it was made under. When the default changes, in either direction, the selection is forgotten and the page moves to the new default straight away, also while it is shown.
+      <advantage>The page always follows the mission to its next work: it moves to Tasks as the last question is answered and to Open questions as a review opens new ones, while a selection still comes back through everything between those changes.</advantage>
+      <drawback>The pane changes under a person reading it, which a clicked pane never does today, so the present behaviour and its test are reversed. The default also becomes Open questions on a failed git read or an unreadable question document, so a passing failure would discard a selection unless it is told apart.</drawback>
+    </alternative>
+    <alternative id="Any default change resets on return">
+      While the page stays shown the selected pane holds through every change. When the page is loaded again, the selection comes back only if the default is still the one it was made under; otherwise it is forgotten and the page opens on the new default.
+      <advantage>Nothing moves under a person at work, as today, yet a window returned to after the mission has moved on opens on the pane that now matters.</advantage>
+      <drawback>A default that changed while the page was shown takes effect only on the next load, so hiding and showing the tab can bring back another pane than the one left, against the goal&apos;s wording. The default the selection was made under must be saved beside it.</drawback>
+    </alternative>
+    <alternative id="Only a departure from the default is kept">
+      A click is remembered only when it selects the pane that is not the default, and such a selection then holds whatever the state becomes. Clicking the header of the pane that is the default at that moment clears the memory, and the page follows the default again, also while it is shown.
+      <advantage>A person who looked at Tasks and went back to Open questions is still taken to Tasks once the last question is answered, a deliberate departure is never overridden, and there is a way back to following the default without any new control.</advantage>
+      <drawback>The same click means two things depending on a default the page never shows: one selection is kept and the other is not. A kept departure still goes stale, as when Tasks was selected early and later review rounds open questions.</drawback>
+    </alternative>
+    <alternative id="Leave Open questions once emptied, at once">
+      The selection gives way in one direction only. When the default becomes Tasks, as when the last question is answered with a review commit standing, a selection of Open questions is forgotten and the page moves to Tasks straight away. A selection of Tasks holds even when questions open again.
+      <advantage>It ends the one case in which the remembered pane has nothing left to show, at the moment it empties, and never takes a person off a pane that still has content.</advantage>
+      <drawback>The page switches as the last answer lands, often before any task is derived, so it can move from one empty pane to another. A person remembered on Tasks is not brought to new questions, though those are what holds the mission up.</drawback>
+    </alternative>
+    <alternative id="Leave Open questions once emptied, on return">
+      The selection gives way in one direction only, and only on a load of the page: a selection of Open questions is forgotten when the page is loaded with Tasks as its default. While the page stays shown it holds, and a selection of Tasks holds always.
+      <advantage>A window never opens on a remembered pane that has been emptied, and no pane changes while a person is looking at it.</advantage>
+      <drawback>The person who answers the last question stays on the empty pane until they click Tasks or the page is loaded again, and one remembered on Tasks still comes back past newly opened questions.</drawback>
+    </alternative>
+    <alternative id="Go to newly opened questions, at once">
+      The selection gives way in one direction only. When the default becomes Open questions because questions stand open again, a selection of Tasks is forgotten and the page moves to Open questions straight away. A selection of Open questions holds even once the last one is answered.
+      <advantage>Questions waiting for a person are put before them as soon as a review opens them, whatever pane was selected in an earlier round.</advantage>
+      <drawback>It takes a person off Tasks in the middle of reading or picking there, and leaves one who selected Open questions on an empty pane once all are answered.</drawback>
+    </alternative>
+    <alternative id="Go to newly opened questions, on return">
+      The selection gives way in one direction only, and only on a load of the page: a selection of Tasks made while no question was open is forgotten when the page is loaded with questions open. While the page stays shown it holds, and a selection of Open questions holds always.
+      <advantage>A person coming back to a mission does not miss questions opened while they were away, and their work on a shown page is never interrupted.</advantage>
+      <drawback>With the page shown, new questions are announced by the header&apos;s count alone. A window whose remembered Open questions pane has been emptied still comes back on it.</drawback>
+    </alternative>
+    <alternative id="One selection per default">
+      A selection is remembered for the default it was made under, so a mission keeps up to two: one for while Open questions is the default and one for while Tasks is. When the default changes, the page moves at once to the selection kept for the new default, or to that default itself when there is none, and the earlier selection comes back when its default does.
+      <advantage>The page moves with the mission without discarding a preference: a person who prefers Tasks open while questions stand gets it back in every later review round.</advantage>
+      <drawback>It is the hardest behaviour to predict, since a click made rounds ago decides the pane again with nothing on the page saying so, and the pane can change while the page is shown. It also needs two values saved per mission.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Discuss recipe fate">
     <question>The Discuss button on an idea&apos;s open question is dropped, and it is the one control that runs the shipped recipe discuss-mission-idea-open-question. Is that recipe removed from gurita-vscode/shipped_recipes.md, and so from Variants in the Settings window, together with the button, or kept there with no button running it?</question>
