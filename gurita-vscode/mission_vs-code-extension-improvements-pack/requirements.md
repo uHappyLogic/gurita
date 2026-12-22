@@ -64,5 +64,9 @@ The GIF of the whole journey runs at most 45 seconds, and the 5 MB bound the cap
 
 In the recording the terminal is VS Code's own panel moved to the left, through the throwaway profile's `workbench.panel.defaultLocation` setting, in the present 1440 by 900 window. From left to right stand the activity bar, the Gurita side bar at 350 px, the terminal, and the idea's or mission's window. The window is not widened, so the text stays as large as in the present GIF, and the page's narrower form is what a terminal on the left gives in a window of this size.
 
+### Root README section text
+
+In the root `README.md`'s Gurita for VS Code section the three paragraphs stand word for word beside the GIF, each naming its own view or window, and no text of their own is written for the journey the GIF shows, which its alt text alone describes. The closing line stays as the link to `gurita-vscode/README.md` for how to use the extension, its mention of a recording removed.
+
 ## Out of Scope
 
