@@ -172,5 +172,9 @@ The selected pane holds whatever the mission's state becomes, while the page is 
 
 The recording shows six stops on one path from end to end: New idea, Promote to mission, Review requirements, Answer with this alternative on one question's card, Derive and complete tasks, and Finish mission. The idea is opened and promoted without being shaped on screen, neither its review nor input on its open questions shown, one mission question is answered by hand, no second review round runs, and one click derives and completes the tasks.
 
+### Journey capture method
+
+The whole journey is recorded in one session with cuts, against the stand-in `claude`. `gurita-vscode/scripts/capture_demo.js` drives one VS Code session on one seeded project through the whole journey and holds the recording between the chosen stretches, as it already does while a still is taken, so waits and unshown steps leave no frames. `scripts/demo_claude.py` scripts every skill a recorded stretch runs, interactive sessions included, and what an unshown step leaves behind is brought about in the same project while the recording is held. No stretch is captured in a session of its own and joined into the GIF.
+
 ## Out of Scope
 
