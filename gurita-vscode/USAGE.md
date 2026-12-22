@@ -849,6 +849,10 @@ editors a mission window's tab draws its icon on. **Open idea** on the page of t
 handed over as does the same as a click on the idea's row. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).
 
+Its editor title bar carries **Settings**, the gear icon action a mission window's title bar carries,
+which opens the Settings window, or brings it forward (see The Settings window below). It stands there
+in every state of the window, on the idea's page, the page of an idea handed over, and the notices alike.
+
 The command behind the click (`gurita.openIdea`) is also offered by the Command Palette, at all times,
 as **Gurita: Open Idea…**. It waits for the read of the live missions and the ideas to settle, starting
 it when nothing has, then lists in a QuickPick exactly the ideas that have a row under **Ideas** at that
@@ -1513,7 +1517,7 @@ of an ended run carries no button.
 The settings open in a window of their own in the editor area, titled **Gurita Settings** and
 belonging to no mission. The **Settings** gear in the side-bar view's title bar, beside
 **Refresh**, opens it, or brings it forward when it is already open, so there is never more than
-one, and so does the same gear in every mission window's editor title bar, which runs the same
+one, and so does the same gear in the editor title bar of every mission's and every idea's window, which runs the same
 command, and the Command Palette's **Gurita: Settings**. The small gear beside a button on a
 mission's or an idea's page opens the window at that button's action (see The gear beside a button below). You
 close it as you close any editor tab, and it has no close control of its own. The window holds
@@ -3242,7 +3246,7 @@ The buttons of an idea's window carry the same gear in the same place: **Review 
 context**, and **Promote to mission** in the **Actions** list, **Give input** on the question's card,
 **Give input from this sample** beneath each of its samples, and **Give input** on every decision's.
 The question's gear and a decision's open different entries, each its own button's recipe, while a
-sample's opens the question's, the one entry the two buttons share. The window of an idea handed over holds none of these buttons, and so no gear.
+sample's opens the question's, the one entry the two buttons share. The window of an idea handed over holds none of these buttons, and so none of their gears, only the one on its title bar.
 
 A click opens the window, or brings it forward, on the action's recipe under **Variants**, expanded
 and scrolled into view (see The Settings window above). **Auto-assign** runs no recipe, so its gear

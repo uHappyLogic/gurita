@@ -277,6 +277,7 @@ const startingRows = require('../startingRows') as typeof import('../startingRow
 const pluginRuns = require('../pluginRuns') as typeof import('../pluginRuns');
 const guidelineRun = require('../guidelineRun') as typeof import('../guidelineRun');
 const { MISSION_VIEW_TYPE } = require('../pane') as typeof import('../pane');
+const { IDEA_VIEW_TYPE } = require('../ideaWindow') as typeof import('../ideaWindow');
 Module._load = load;
 const assignmentStores = require('../assignmentStores') as typeof import('../assignmentStores');
 const guidelinePrompt = require('../guidelinePrompt') as typeof import('../guidelinePrompt');
@@ -448,12 +449,18 @@ test('the manifest contributes the Settings command with a gear icon, offered in
   assert.ok(commands.has(settingsWindow.SETTINGS_COMMAND), 'activation registers the Settings command');
 });
 
-test("the manifest offers Settings as the gear icon action in every mission window's editor title bar, keyed on the mission window's view type alone", () => {
+test("the manifest offers Settings as the gear icon action in the editor title bar of every mission's and every idea's window, keyed on the two windows' view types alone", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   assert.deepStrictEqual(
     manifest.contributes.menus['editor/title'],
-    [{ command: settingsWindow.SETTINGS_COMMAND, when: `activeWebviewPanelId == ${MISSION_VIEW_TYPE}`, group: 'navigation' }],
-    "the mission window's title bar runs the same Settings command the side-bar's title-bar action runs",
+    [
+      {
+        command: settingsWindow.SETTINGS_COMMAND,
+        when: `activeWebviewPanelId == ${MISSION_VIEW_TYPE} || activeWebviewPanelId == ${IDEA_VIEW_TYPE}`,
+        group: 'navigation',
+      },
+    ],
+    "both windows' title bars run the same Settings command the side-bar's title-bar action runs",
   );
   const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === settingsWindow.SETTINGS_COMMAND);
   assert.strictEqual(contributed.icon, '$(gear)', 'shown as the gear codicon');

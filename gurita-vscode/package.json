@@ -170,7 +170,7 @@
       "editor/title": [
         {
           "command": "gurita.openSettings",
-          "when": "activeWebviewPanelId == gurita.mission",
+          "when": "activeWebviewPanelId == gurita.mission || activeWebviewPanelId == gurita.idea",
           "group": "navigation"
         }
       ],

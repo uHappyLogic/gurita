@@ -1,6 +1,7 @@
 // The Settings window: one webview panel of its own in the editor area, belonging to no mission,
-// opened by the Settings command, which the Command Palette offers and the side-bar view's title bar
-// runs as an icon action beside Refresh, and revealed when it is already open. Its `webview.html`
+// opened by the Settings command, which the Command Palette offers and which the side-bar view's title
+// bar, beside Refresh, and the editor title bar of every mission's and idea's window run as an icon
+// action, and revealed when it is already open. Its `webview.html`
 // is set once, to the page shell the mission windows use with the window's own script,
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
 // shown again included, and draws what the extension answers. Every ready message is answered

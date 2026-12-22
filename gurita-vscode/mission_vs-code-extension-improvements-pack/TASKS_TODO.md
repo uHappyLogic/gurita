@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Put The Settings Gear On Idea Windows
-
-Show the Settings gear on the title bar of an idea's window, as a mission's window does, by having the `editor/title` entry of `gurita.openSettings` in `gurita-vscode/package.json` stand on `activeWebviewPanelId == gurita.idea` as well as on `gurita.mission`. It is verified by the manifest test of the gear standing on both windows and by `gurita-vscode/USAGE.md` stating it.
-
----
-
 ## Assign Each Mission And Idea An Icon
 
 Hand every live mission and every idea standing under `ideas/`, whether or not its window is open, an icon from a fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first, leaving out the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, logos, and every codicon the 1.107.0 engine floor lacks. The icon is handed out when the extension first reads the mission or idea, by a rule of its own beside the colour's, neither choosing the other, and kept by path as the colours are: unique among all of them, freed once its carrier no longer stands, an idea handed over as a live mission counting with that mission as one carrier of one icon, and, once every icon of the set is carried, a late one handed the icon the fewest carry, the first of those in the set's order, which it keeps for as long as it stands, even after an icon frees up. It is verified by unit tests of the first free pick, the reuse once the set is carried, the icon kept through re-reads, the idea's icon passed to its promoted mission, the freed icon, and the list holding none of the icons left out, with `gurita-vscode/USAGE.md` stating the rule.
