@@ -120,5 +120,9 @@ The added commands are always listed in the Command Palette. Open Idea… waits 
 
 Open Idea… offers exactly the ideas the side bar's Ideas group shows a row for at that moment, in the same order, each by its title and path, by the one rule the extension already holds for the rows (`ideaHidden` in `src/ideaRows.ts`). An idea handed over to a live mission is left out, except while its promotion's run still goes or has stopped with its terminal open. A handed-over idea whose mark names no live mission is offered, since it keeps its row.
 
+### Handed-over idea menu
+
+Every idea's row carries Open idea.md, Reveal in Explorer View, and Copy Idea Path, a handed-over idea's row included. The two promotion entries and their inline icons stay off a handed-over idea's row, whose menu is therefore these three alone.
+
 ## Out of Scope
 
