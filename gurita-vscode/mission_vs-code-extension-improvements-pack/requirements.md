@@ -180,5 +180,9 @@ The whole journey is recorded in one session with cuts, against the stand-in `cl
 
 Each sample's button on an idea's open-question card carries the full group Give input has on the same card: the button showing the selected variant's name, the variant dropdown, and the jump to the entry in the configuration. Every sample's dropdown stands on the one selection Give input keeps for the project, so a pick on any sample moves Give input and every other sample with it, and no selection is stored per sample.
 
+### Changed variant after update
+
+A changed variant takes up its recipe file's new lines, with only the picked values laid over them. `~/.gurita/variants.json` keeps only what was picked, per line: the harness with its form, the model, and the effort, each only where picked, a harness pick bringing the model and effort it set. At every read the picks are laid over the lines the file holds now, each pick finding its line by the skill the line runs, and by order where a chain runs one skill twice. New, removed, and reordered steps, changed prompts and flags, and every value not picked come from the file. A pick whose line is gone, or that its line can no longer take, is not laid, the file's own value standing there, with no mark.
+
 ## Out of Scope
 
