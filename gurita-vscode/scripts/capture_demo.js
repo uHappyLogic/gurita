@@ -14,28 +14,39 @@
 //    project, `tests/fixtures/host_project/`, its `fixture.mission_<slug>/` directory renamed to
 //    `mission_<slug>/`, as the host suite seeds it, and the sample idea, `scripts/demo_idea.md`, as
 //    the `idea.md` of IDEA, committed under the `Idea-review:` subject a review pass uses, so the
-//    Ideas row holds a reviewed idea with its open questions counted;
+//    view holds a mission and a reviewed idea before the journey adds its own;
 // 3. writes a stand-in for the harness CLI, a `claude` that runs `scripts/demo_claude.py`, into a
 //    directory placed first on the session's `PATH`, which otherwise holds only the system
-//    directories, so the recipe run is deterministic and starts no model session, and the harness
+//    directories, so every run is deterministic and starts no model session, and the harness
 //    check reads Claude Code's Gurita copy as installed and up to date;
 // 4. launches VS Code on the project with a throwaway profile (its own user data directory and
 //    home directory, so neither the person's settings nor their `~/.gurita` files are read), its
 //    viewport fixed at 1440 by 900 through the DevTools protocol, which the script also drives
-//    the session through, and its side bar dragged out to SIDEBAR_WIDTH;
-// 5. opens the Gurita view from the activity bar, opens the sample mission's window from its row
-//    in the side-bar view, and starts the `Review requirements` recipe from the mission's page, a drawn
-//    pointer moving to each control before it is clicked, then waits for the run's terminal to
-//    open and, the run finished, to close by itself, as `gurita.autoCloseFinishedRuns` closes it,
-//    so the page redraws on the run's outcome, and closes the notification the run's end raised;
-// 6. captures a frame of the window throughout and assembles the frames, each held as long as it
-//    stood on screen, into one looping GIF with `ffmpeg`, its palette the full 256 colours weighed
-//    over whole frames so the small coloured icons keep their colours, refusing a result over
-//    MAX_BYTES;
-// 7. saves three full-resolution stills of the window, the drawn pointer hidden: the side-bar
-//    view once the mission row and the idea's row show, the mission's page once it has filled `derive tasks` with the
-//    questions' alternatives and picks drawn, and, in one more step after the recording, the
-//    Settings window, opened from the view's title bar once its harness check has finished.
+//    the session through, its side bar dragged out to SIDEBAR_WIDTH, and its terminal panel on the
+//    left by the profile's `workbench.panel.defaultLocation`, so from left to right stand the
+//    activity bar, the Gurita side bar, the terminal, and the idea's or the mission's window. The
+//    panel keeps its place between two runs, empty, and first opens with the first run;
+// 5. drives the whole journey in that one session on that one project, a drawn pointer moving to
+//    each control before it is clicked, in six stops: **New idea**, its text typed in the input
+//    panel; **Promote to mission** in the new idea's window; **Review requirements** on the new
+//    mission's page; **Answer with this alternative** on the first question's card, with an
+//    alternative that is not the recommended one; **Derive and complete tasks**; and **Finish
+//    mission**, ending on the finished mission's summary, opened from its row;
+// 6. captures a frame of the window throughout, but holds the recording between the stretches it
+//    shows (`Session.cut`), a held stretch leaving no frame and taking no time in the GIF: while the
+//    new idea's conversation is ended by a line entered in its terminal, through most of the review
+//    and the middle of the task run, while a finished run's terminal closes by itself, as
+//    `gurita.autoCloseFinishedRuns` closes it, and its notification is closed, and while a still is
+//    taken;
+// 7. assembles the frames, each held as long as it stood on screen, into one looping GIF with
+//    `ffmpeg`, its palette the full 256 colours weighed over whole frames so the small coloured
+//    icons keep their colours, refusing a recording longer than MAX_SECONDS or a file over MAX_BYTES;
+// 8. saves three full-resolution stills of the window in the same session, the drawn pointer
+//    hidden: the side-bar view before the journey starts, once the mission row and the idea's row
+//    show; the mission's page once the review has filled `derive tasks` with the questions'
+//    alternatives and picks drawn; and, after the recording, the Settings window, opened from the
+//    view's title bar once its harness check has finished. The empty terminal panel is hidden for
+//    the last two, so each shows its window at the width it has while no run goes.
 //
 // The GIF and the stills are written only together and only when every step succeeded, and the
 // throwaway directory is then removed;
@@ -78,14 +89,25 @@ const SYSTEM_PATH = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 
 const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
 const GIF_WIDTH = 1024;
-const RECIPE = 'Review requirements';
-const FINISHED_STEP = 'derive tasks';
 const TERMINAL = '.terminal-wrapper .xterm';
 const SETTINGS_ACTION = 'Settings';
 /** The side bar's width in CSS pixels, wide enough for every row's description. */
 const SIDEBAR_WIDTH = 350;
 
-/** The throwaway profile's settings: no chat, no welcome page, no update or telemetry, and a terminal drawn into the DOM, so its text can be read. */
+/** What is typed for the new idea, the words the stand-in's idea is written for. */
+const IDEA_TEXT = 'Show how long a savings goal takes at a fixed amount a month, with one short command that stores nothing.';
+/** The title the idea, and the mission promoted from it, carries. */
+const JOURNEY_TITLE = 'Savings Goals';
+/** The question answered by hand on its card, and the alternative it is answered with, not the recommended one. */
+const ANSWERED = { question: 'Answer form', alternative: 'Month count' };
+/** The longest the GIF runs, in seconds. */
+const MAX_SECONDS = 45;
+
+/**
+ * The throwaway profile's settings: no chat, no welcome page, no update or telemetry, a terminal drawn
+ * into the DOM, so its text can be read, and the terminal's panel on the left, kept standing between
+ * two runs so the page beside it does not change its width at every run's start and end.
+ */
 const SETTINGS = {
   'chat.disableAIFeatures': true,
   'extensions.autoCheckUpdates': false,
@@ -95,10 +117,12 @@ const SETTINGS = {
   'telemetry.telemetryLevel': 'off',
   'terminal.integrated.enablePersistentSessions': false,
   'terminal.integrated.gpuAcceleration': 'off',
+  'terminal.integrated.hideOnLastClosed': false,
   'update.mode': 'none',
   'window.restoreWindows': 'none',
   'workbench.colorTheme': 'Default Dark Modern',
   'workbench.enableExperiments': false,
+  'workbench.panel.defaultLocation': 'left',
   'workbench.secondarySideBar.defaultVisibility': 'hidden',
   'workbench.startupEditor': 'none',
   'workbench.tips.enabled': false,
@@ -267,8 +291,8 @@ class Protocol {
   }
 }
 
-/** Polls `probe` until it returns a value other than null or undefined, failing after `timeout` ms. */
-async function until(what, probe, timeout = 30000) {
+/** Polls `probe` every `pause` ms until it returns a value other than null or undefined, failing after `timeout` ms. */
+async function until(what, probe, timeout = 30000, pause = 250) {
   const deadline = Date.now() + timeout;
   for (;;) {
     let value;
@@ -285,7 +309,7 @@ async function until(what, probe, timeout = 30000) {
     if (Date.now() > deadline) {
       fail(`timed out waiting for ${what}`);
     }
-    await sleep(250);
+    await sleep(pause);
   }
 }
 
@@ -308,7 +332,7 @@ const CURSOR_SCRIPT = `(() => {
   Object.assign(pointer.style, {
     position: 'fixed', left: '-3px', top: '-2px', zIndex: '2147483647', pointerEvents: 'none',
     transform: 'translate(${VIEWPORT.width / 2}px, ${VIEWPORT.height / 2}px)',
-    transition: 'transform 700ms ease-in-out',
+    transition: 'transform 550ms ease-in-out',
   });
   pointer.appendChild(svg);
   document.body.appendChild(pointer);
@@ -327,7 +351,13 @@ class Session {
     this.recording = false;
     this.recorder = undefined;
     this.held = false;
+    this.heldFor = 0;
     this.inFlight = undefined;
+  }
+
+  /** The recording's clock in milliseconds, standing still while the recording is held. */
+  now() {
+    return Date.now() - this.heldFor;
   }
 
   evaluate(expression) {
@@ -351,7 +381,7 @@ class Session {
         const data = await this.inFlight;
         const file = path.join(this.framesDir, `frame-${String(this.frames.length).padStart(5, '0')}.png`);
         fs.writeFileSync(file, data);
-        this.frames.push({ file, at: Date.now() });
+        this.frames.push({ file, at: this.now() });
       }
     })();
     // A recording cut off by a failed step rejects once the session closes: stopRecording reports
@@ -360,28 +390,44 @@ class Session {
   }
 
   /**
+   * Carries out `work` with the recording held, so nothing of it is a frame and none of its time counts
+   * in the GIF: the cut between two recorded stretches. Work held within held work is one cut.
+   */
+  async cut(work) {
+    if (this.held) {
+      return work();
+    }
+    this.held = true;
+    await this.inFlight;
+    const since = Date.now();
+    try {
+      return await work();
+    } finally {
+      this.heldFor += Date.now() - since;
+      this.held = false;
+    }
+  }
+
+  /**
    * Saves one full-resolution still of the window as `name`, the drawn pointer hidden for it, the
    * recording held meanwhile so no frame of the GIF shows the window without its pointer.
    */
   async still(name) {
-    this.held = true;
-    try {
-      await this.inFlight;
+    await this.cut(async () => {
       await this.evaluate(`document.getElementById('gurita-demo-pointer').style.visibility = 'hidden'`);
       await sleep(150);
       const file = path.join(this.stillsDir, `${name}.png`);
       fs.writeFileSync(file, await this.screenshot());
       this.stills[name] = file;
       await this.evaluate(`document.getElementById('gurita-demo-pointer').style.visibility = 'visible'`);
-    } finally {
-      this.held = false;
-    }
+      await sleep(150);
+    });
   }
 
   async stopRecording() {
     this.recording = false;
     await this.recorder;
-    this.frames.push({ file: undefined, at: Date.now() });
+    this.frames.push({ file: undefined, at: this.now() });
   }
 
   async pointTo({ x, y }) {
@@ -389,7 +435,7 @@ class Session {
       `document.getElementById('gurita-demo-pointer').style.transform = 'translate(${x}px, ${y}px)'`,
     );
     await this.protocol.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, this.page);
-    await sleep(900);
+    await sleep(700);
   }
 
   async click(point) {
@@ -413,71 +459,91 @@ class Session {
 }
 
 /**
- * Finds the mission window's webview frame, attaches to it, and returns the centre of the recipe
- * button named `recipe` in workbench coordinates, with whether the button is enabled.
- */
-async function recipeButton(protocol, session, recipe) {
-  const { targetInfos } = await protocol.send('Target.getTargets');
-  const frames = targetInfos.filter((target) => target.type === 'iframe' && target.url.includes('extensionId=BusyMinds.gurita-vscode'));
-  for (const frame of frames) {
-    const { sessionId } = await protocol.send('Target.attachToTarget', { targetId: frame.targetId, flatten: true });
-    const inner = await protocol.evaluate(`(() => {
-      const frame = document.getElementById('active-frame');
-      const page = frame && frame.contentDocument;
-      if (!page) return null;
-      const button = [...page.querySelectorAll('button.recipe')].find(
-        (node) => node.querySelector('.recipe-name')?.textContent === ${JSON.stringify(recipe)});
-      if (!button) return null;
-      const outer = frame.getBoundingClientRect();
-      const box = button.getBoundingClientRect();
-      return { x: outer.x + box.x + box.width / 2, y: outer.y + box.y + box.height / 2, enabled: !button.disabled };
-    })()`, sessionId);
-    await protocol.send('Target.detachFromTarget', { sessionId });
-    if (!inner) {
-      continue;
-    }
-    const id = new URL(frame.url).searchParams.get('id');
-    const outer = await session.evaluate(`(() => {
-      const frame = [...document.querySelectorAll('iframe.webview')].find(
-        (node) => new URL(node.src).searchParams.get('id') === ${JSON.stringify(id)});
-      if (!frame) return null;
-      const box = frame.getBoundingClientRect();
-      return { x: box.x, y: box.y };
-    })()`);
-    if (outer) {
-      return { x: Math.round(outer.x + inner.x), y: Math.round(outer.y + inner.y), enabled: inner.enabled };
-    }
-  }
-  return null;
-}
-
-/**
  * The first value other than null that `probe`, an expression over `page`, the document of a
- * webview's content frame, gives in any of the extension's webview frames, or null.
+ * webview's content frame, and `frame`, that frame's element, gives in any of the extension's
+ * webview frames, with the frame's target, or null.
  */
-async function inWebview(protocol, probe) {
+async function probeWebviews(protocol, probe) {
   const { targetInfos } = await protocol.send('Target.getTargets');
-  for (const frame of targetInfos.filter((target) => target.type === 'iframe')) {
-    const { sessionId } = await protocol.send('Target.attachToTarget', { targetId: frame.targetId, flatten: true });
+  for (const target of targetInfos.filter((each) => each.type === 'iframe' && each.url.includes('extensionId=BusyMinds.gurita-vscode'))) {
+    const { sessionId } = await protocol.send('Target.attachToTarget', { targetId: target.targetId, flatten: true });
     const value = await protocol.evaluate(`(() => {
-      const page = document.getElementById('active-frame')?.contentDocument;
+      const frame = document.getElementById('active-frame');
+      const page = frame?.contentDocument;
       if (!page) return null;
       return ${probe};
     })()`, sessionId);
     await protocol.send('Target.detachFromTarget', { sessionId });
     if (value !== null && value !== undefined) {
-      return value;
+      return { value, target };
     }
   }
   return null;
 }
 
-/** The text of the mission page's filled workflow block, read inside its webview frame. */
+/** What `probeWebviews` gives for `probe`, its value alone, or null. */
+async function inWebview(protocol, probe) {
+  return (await probeWebviews(protocol, probe))?.value ?? null;
+}
+
+/**
+ * The centre, in workbench coordinates, of the element `find`, an expression over `page`, gives in one
+ * of the extension's windows, once it stands still in sight: one outside the window's sight is first
+ * scrolled to its middle, as a reader scrolls to it. Fails when no such element shows in time.
+ */
+async function webviewPoint(protocol, session, what, find, timeout = 30000) {
+  let last;
+  return until(what, async () => {
+    const found = await probeWebviews(protocol, `(() => {
+      const node = ${find};
+      if (!node) return null;
+      const box = node.getBoundingClientRect();
+      if (box.width === 0) return null;
+      const outer = frame.getBoundingClientRect();
+      const seen = box.top >= (page.scrollingElement.scrollTop > 0 ? 60 : 0) && box.bottom <= page.defaultView.innerHeight - 20;
+      if (!seen && !page.guritaDemoScrolled) {
+        page.guritaDemoScrolled = true;
+        setTimeout(() => { page.guritaDemoScrolled = false; }, 1500);
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return { x: outer.x + box.x + box.width / 2, y: outer.y + box.y + box.height / 2, seen };
+    })()`);
+    if (!found || !found.value.seen) {
+      return null;
+    }
+    const id = new URL(found.target.url).searchParams.get('id');
+    const outer = await session.evaluate(`(() => {
+      const frame = [...document.querySelectorAll('iframe.webview')].find(
+        (node) => new URL(node.src).searchParams.get('id') === ${JSON.stringify(id)});
+      if (!frame || getComputedStyle(frame).visibility === 'hidden') return null;
+      const box = frame.getBoundingClientRect();
+      return box.width === 0 ? null : { x: box.x, y: box.y };
+    })()`);
+    if (!outer) {
+      return null;
+    }
+    const point = { x: Math.round(outer.x + found.value.x), y: Math.round(outer.y + found.value.y) };
+    const still = last !== undefined && last.x === point.x && last.y === point.y;
+    last = point;
+    return still ? point : null;
+  }, timeout, 100);
+}
+
+/** An expression over `page` giving its enabled button named `name`, the action's name it shows, or null. */
+const actionButton = (name) =>
+  `([...page.querySelectorAll('button')].find((node) => !node.disabled && node.querySelector('.recipe-name')?.textContent === ${JSON.stringify(name)}) ?? null)`;
+
+/** The text of the mission page's filled workflow block, read inside its webview frame, or null while a run goes. */
 function filledStep(protocol) {
   return inWebview(protocol, `(() => {
     const step = page.querySelector('.workflow .block.next:not(.running)');
     return step ? step.textContent.trim() : null;
   })()`);
+}
+
+/** Waits until the mission's page fills the workflow block `step` with no run going. */
+function untilFilled(protocol, step, timeout) {
+  return until(`the mission's page to fill ${step}`, async () => ((await filledStep(protocol)) === step ? step : null), timeout, 100);
 }
 
 /** How many questions on the mission's page show both their alternatives and their pick, the recommended alternative marked, or null when none shows. */
@@ -486,6 +552,42 @@ function annotatedQuestions(protocol) {
     const cards = [...page.querySelectorAll('article.card')].filter((card) => card.querySelector('.alternative.recommended'));
     return cards.length > 0 ? cards.length : null;
   })()`);
+}
+
+/** Types `text` into the input panel's textarea, a few letters at a time, as its page hears a person's typing. */
+async function typeIdea(protocol, text) {
+  const typed = await inWebview(protocol, `(() => {
+    const area = page.querySelector('textarea.input-value');
+    if (!area) return null;
+    const text = ${JSON.stringify(text)};
+    let length = 0;
+    const timer = setInterval(() => {
+      length = Math.min(length + 2, text.length);
+      area.value = text.slice(0, length);
+      area.dispatchEvent(new page.defaultView.Event('input'));
+      if (length === text.length) clearInterval(timer);
+    }, 40);
+    return true;
+  })()`);
+  if (typed === null) {
+    fail('the input panel holds no textarea');
+  }
+  await until('the idea to be typed', () =>
+    inWebview(protocol, `(page.querySelector('textarea.input-value')?.value === ${JSON.stringify(text)} ? true : null)`), 30000, 100);
+}
+
+/** Waits until the run's terminal shows `text`. */
+function untilPrinted(session, text, timeout = 60000) {
+  return until(`the terminal to print "${text}"`, () => session.evaluate(`(() => {
+    const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map((row) => row.textContent.replace(/\u00a0/g, ' ').trimEnd());
+    return rows.join('').includes(${JSON.stringify(text)}) ? true : null;
+  })()`), timeout, 100);
+}
+
+/** Waits until no run's terminal stands any longer. */
+function untilClosed(session, timeout = 60000) {
+  return until('the run to finish and its terminal to close by itself', async () =>
+    ((await session.centreOf(TERMINAL, '() => true')) === null ? true : null), timeout, 100);
 }
 
 /** Whether the Settings window has drawn its harness check's finished result, or null while it has not. */
@@ -540,21 +642,48 @@ async function widenSideBar(protocol, session) {
 }
 
 /**
- * Closes the notification the finished run raised, its toast standing over the bottom right of
- * the window, with the drawn pointer, so the stills show the page beneath it; waits a few seconds
- * for it and goes on without a click when none stands.
+ * Closes every notification standing over the bottom right of the window, held out of the recording,
+ * so neither the GIF nor a still shows the page covered.
  */
-async function dismissRunEndToast(session) {
-  const close = await until('the run-end notification', async () =>
-    (await session.centreOf('.notifications-toasts .notification-toast .codicon-notifications-clear', '() => true')) ?? null,
-  5000).catch((error) => {
-    if (error instanceof Failure) return null;
-    throw error;
-  });
-  if (close) {
-    await session.click(close);
-    await sleep(600);
-  }
+async function dismissToasts(session) {
+  await session.evaluate(`(() => {
+    document.querySelectorAll('.notifications-toasts .notification-toast .codicon-notifications-clear').forEach((node) => node.click());
+    return true;
+  })()`);
+  await sleep(300);
+}
+
+/** Clicks, without the drawn pointer, the workbench action whose label opens with `label`. */
+function clickAction(session, label) {
+  return until(`the ${label} action`, () => session.evaluate(`(() => {
+    const node = [...document.querySelectorAll('.action-label')].find((each) => (each.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(label)}));
+    if (!node) return null;
+    node.click();
+    return true;
+  })()`));
+}
+
+/** Waits until the terminal's panel is shown, or hidden, as `shown` says. */
+function untilPanel(session, shown) {
+  return until(`the panel to be ${shown ? 'shown' : 'hidden'}`, async () =>
+    (((await session.centreOf('.part.panel', '() => true')) !== null) === shown ? true : null), 10000, 100);
+}
+
+/** Hides the empty panel, held out of the recording, so a still shows its window at the width it has while no run goes. */
+async function hidePanel(session) {
+  await clickAction(session, 'Toggle Panel');
+  await untilPanel(session, false);
+}
+
+/** Shows the panel again, held out of the recording, and closes the shell VS Code opens in a panel shown empty. */
+async function showEmptyPanel(session) {
+  await clickAction(session, 'Toggle Panel');
+  await untilPanel(session, true);
+  await until('the shell of the panel shown again', () => session.centreOf(TERMINAL, '() => true'));
+  await sleep(500);
+  await clickAction(session, 'Kill Terminal');
+  await untilClosed(session);
+  await sleep(500);
 }
 
 /** Launches VS Code on the project and returns the child process and its DevTools port. */
@@ -595,6 +724,104 @@ async function launch(dirs) {
   return { child, port };
 }
 
+/**
+ * Drives the journey's six stops in the one session, the recording held between the stretches it
+ * shows: from **New idea** to the finished mission's summary.
+ */
+async function recordJourney(protocol, session, rowTitled) {
+  const press = async (name) => session.click(await webviewPoint(protocol, session, `the ${name} button`, actionButton(name)));
+  const control = (text) => `([...page.querySelectorAll('button')].find((node) => node.textContent === ${JSON.stringify(text)}) ?? null)`;
+
+  // New idea: the idea typed in the input panel, the session opening it, and its window opening beside it.
+  await sleep(500);
+  await session.click(await rowTitled('New idea'));
+  await webviewPoint(protocol, session, 'the input panel', `page.querySelector('textarea.input-value')`);
+  await typeIdea(protocol, IDEA_TEXT);
+  await session.click(await webviewPoint(protocol, session, "the input panel's Run button", control('Run')));
+  await untilPrinted(session, 'Opened at');
+  await webviewPoint(protocol, session, "the idea's window", actionButton('Promote to mission'));
+  await sleep(1000);
+  await session.cut(async () => {
+    // The person ends the conversation, which nothing of the journey shows.
+    const terminal = await session.centreOf(TERMINAL, '() => true');
+    await session.click(terminal);
+    for (const type of ['keyDown', 'keyUp']) {
+      await protocol.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) }, session.page);
+    }
+    await untilClosed(session);
+    await dismissToasts(session);
+  });
+
+  // Promote to mission: the mission's window opens by itself.
+  await press('Promote to mission');
+  await webviewPoint(protocol, session, "the new mission's window", `page.querySelector('.workflow')`);
+  await session.cut(async () => {
+    await untilClosed(session);
+    await dismissToasts(session);
+  });
+  await sleep(1200);
+
+  // Review requirements: the run's opening, its last line starting, and the questions it leaves.
+  await press('Review requirements');
+  await untilPrinted(session, 'Exploring the scope');
+  await sleep(700);
+  await session.cut(() => untilPrinted(session, 'Weighing'));
+  await sleep(600);
+  await session.cut(async () => {
+    await untilClosed(session);
+    await until("the questions' alternatives and picks on the mission's page", () => annotatedQuestions(protocol));
+    // The run's last commit clears the notice of an uncommitted change with the re-read it brings.
+    await until("the page's notices to clear", () => inWebview(protocol, `(page.querySelector('article.card') && !page.body.textContent.includes('holds an uncommitted change') ? true : null)`));
+    await dismissToasts(session);
+    await hidePanel(session);
+    await sleep(500);
+    await session.still('mission');
+    await showEmptyPanel(session);
+  });
+  await sleep(1000);
+
+  // Answer with this alternative, on one question's card.
+  await session.click(await webviewPoint(protocol, session, `the alternative ${ANSWERED.alternative} of ${ANSWERED.question}`, `([...page.querySelectorAll('article.card')]
+    .filter((card) => card.getAttribute('aria-label') === ${JSON.stringify(ANSWERED.question)})
+    .flatMap((card) => [...card.querySelectorAll('.alternative')])
+    .find((node) => node.querySelector('h6')?.textContent === ${JSON.stringify(ANSWERED.alternative)})
+    ?.querySelector('button:not(:disabled)') ?? null)`));
+  await untilPrinted(session, 'Answer recorded.');
+  await until('the answered question to leave the page', () =>
+    inWebview(protocol, `(page.querySelector('article.card') && !page.querySelector('article.card[aria-label=${JSON.stringify(ANSWERED.question)}]') ? true : null)`), 30000, 100);
+  await sleep(700);
+  await session.cut(async () => {
+    await untilClosed(session);
+    await dismissToasts(session);
+  });
+
+  // Derive and complete tasks: the picks recorded and the tasks derived, then the last task completed.
+  await press('Derive and complete tasks');
+  await untilPrinted(session, 'Tasks derived.');
+  await sleep(500);
+  await session.cut(() => untilPrinted(session, 'Document The Savings Command', 120000));
+  await untilFilled(protocol, 'finish', 60000);
+  await session.cut(async () => {
+    await untilClosed(session);
+    await dismissToasts(session);
+  });
+  await sleep(700);
+
+  // Finish mission, then its summary, read from the Finished missions row.
+  await press('Finish mission');
+  await untilPrinted(session, 'Mission finished.');
+  await session.cut(async () => {
+    await untilClosed(session);
+    await dismissToasts(session);
+  });
+  await sleep(500);
+  await session.click(await rowTitled('Finished missions'));
+  await session.click(await rowTitled(JOURNEY_TITLE));
+  await until("the finished mission's summary", () => inWebview(protocol, `(page.body.textContent.includes('Summary') ? true : null)`), 30000, 100);
+  await session.cut(() => dismissToasts(session));
+  await sleep(2500);
+}
+
 async function drive(dirs, port, mission) {
   const version = await until('VS Code to accept DevTools connections', async () => {
     try {
@@ -613,50 +840,30 @@ async function drive(dirs, port, mission) {
     await protocol.send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, mobile: false }, sessionId);
     const session = new Session(protocol, sessionId, dirs);
 
+    // The window counts as focused whatever stands in front of it, as it is for a person working in it.
+    await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
     const activity = await until('the Gurita activity-bar entry', () =>
       session.centreOf('.activitybar .action-item', '(node) => node.querySelector("a")?.getAttribute("aria-label") === "Gurita"'),
     );
     await widenSideBar(protocol, session);
     await session.evaluate(CURSOR_SCRIPT);
-    await sleep(1500);
-
-    session.startRecording();
-    await sleep(1200);
     await session.click(activity);
     const titleOf = (...file) => fs.readFileSync(path.join(dirs.project, ...file), 'utf8').split('\n')[0].replace(/^# /, '');
-    const rowTitled = (title) =>
-      session.centreOf('.monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(title)})`);
-    const row = await until('the mission row in the side-bar view', () => rowTitled(titleOf(mission, 'requirements.md')));
-    await until("the idea's row in the side-bar view", () => rowTitled(titleOf(IDEA, 'idea.md')));
+    const rowTitled = (title) => until(`the row ${title} in the side-bar view`, () =>
+      session.centreOf('.part.sidebar .monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(title)})`));
+    await rowTitled(titleOf(mission, 'requirements.md'));
+    await rowTitled(titleOf(IDEA, 'idea.md'));
     await sleep(1500);
     await session.still('sidebar');
 
-    await session.click({ x: row.x - 60, y: row.y });
-    const button = await until(`the ${RECIPE} button on the mission's page`, async () => {
-      const found = await recipeButton(protocol, session, RECIPE);
-      return found && found.enabled ? found : null;
-    });
-    await sleep(2200);
-
-    await session.click(button);
-    await until('the run terminal to open', () => session.centreOf(TERMINAL, '() => true'));
-    await until('the run to finish and its terminal to close by itself', async () =>
-      ((await session.centreOf(TERMINAL, '() => true')) === null ? true : null), 120000);
-    await until(`the mission's page to fill ${FINISHED_STEP}`, async () => {
-      const step = await filledStep(protocol);
-      return step === FINISHED_STEP ? step : null;
-    });
-    await until("the questions' alternatives and picks on the mission's page", () => annotatedQuestions(protocol));
-    await dismissRunEndToast(session);
-    await session.pointTo({ x: Math.round(VIEWPORT.width * 0.62), y: Math.round(VIEWPORT.height * 0.45) });
-    await sleep(1500);
-    await session.still('mission');
-    await sleep(1500);
+    session.startRecording();
+    await recordJourney(protocol, session, rowTitled);
     await session.stopRecording();
     if (session.frames.length < 10) {
       fail(`only ${session.frames.length - 1} frames were captured`);
     }
 
+    await hidePanel(session);
     const settings = await until('the Settings action in the side-bar view\'s title bar', () =>
       session.centreOf('.part.sidebar .action-label', `(node) => node.getAttribute('aria-label') === ${JSON.stringify(SETTINGS_ACTION)}`),
     );
@@ -711,7 +918,15 @@ function checkStill(file) {
   }
 }
 
-function checkGif(file) {
+/** The length of the recording in seconds, the held stretches left out. */
+function lengthOf(frames) {
+  return (frames[frames.length - 1].at - frames[0].at) / 1000;
+}
+
+function checkGif(file, seconds) {
+  if (seconds > MAX_SECONDS) {
+    fail(`the GIF runs ${seconds.toFixed(1)} seconds, over the bound of ${MAX_SECONDS}`);
+  }
   const bytes = fs.readFileSync(file);
   const signature = bytes.subarray(0, 6).toString('latin1');
   if (signature !== 'GIF89a' && signature !== 'GIF87a') {
@@ -750,7 +965,8 @@ async function main() {
     const { frames, stills } = await drive(dirs, launched.port, mission);
     await sleep(1000);
     const gif = assemble(frames, dirs);
-    const size = checkGif(gif);
+    const seconds = lengthOf(frames);
+    const size = checkGif(gif, seconds);
     for (const name of Object.keys(STILLS)) {
       if (stills[name] === undefined) {
         fail(`the ${name} still was not taken`);
@@ -762,7 +978,7 @@ async function main() {
       fs.copyFileSync(stills[name], output);
     }
     fs.rmSync(root, { recursive: true, force: true });
-    process.stdout.write(`Wrote ${path.relative(REPO_ROOT, OUTPUT)}: ${frames.length - 1} frames, ${size} bytes.\n`);
+    process.stdout.write(`Wrote ${path.relative(REPO_ROOT, OUTPUT)}: ${frames.length - 1} frames, ${seconds.toFixed(1)} seconds, ${size} bytes.\n`);
     for (const output of Object.values(STILLS)) {
       process.stdout.write(`Wrote ${path.relative(REPO_ROOT, output)}.\n`);
     }

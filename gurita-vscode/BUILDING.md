@@ -127,24 +127,37 @@ build writes is committed.
 
   It builds and installs the package into a throwaway VS Code profile, its window 1440 by 900 and
   its side bar widened so every row's description shows whole, the run failing when it does not reach
-  that width, seeds a sample project from `tests/fixtures/host_project/` with the sample idea
-  `scripts/demo_idea.md` committed in it as a reviewed idea, so the **Ideas** row has a row beneath it and
-  the stills show two colours, the mission's red and the idea's green, opens its mission from the
-  side-bar view, and runs the
-  `Review requirements` recipe against `scripts/demo_claude.py`, a stand-in for `claude` placed first on
-  `PATH`, so no model session starts and the harness check finds Claude Code's Gurita copy up to
-  date; the stand-in commits each line's work under the subject the real skill uses, the
-  `Starting-state:` and `Requirements-review:` commits the page's diagram reads among them. It saves
-  the side-bar still once the mission row and the idea's row show and, once the run's notification is closed, the
-  mission-page still once the page has filled `derive tasks` with the questions' alternatives and
-  picks drawn, the status area saying the run finished, and after the recording opens the Settings
-  window and saves its still once the harness check has finished. The side-bar still shows the mission's
-  rocket and the idea's light bulb in their colours, the mission-page still the same colour on the
-  mission's tab and each recipe's button with its variant's name, `answer, derive` or `fable high`, and
-  the Settings still the coloured tab beside the Settings window's own; the mission's row is selected
-  in the last two, where VS Code draws a selected row's icon in the row's text colour. The GIF's palette
-  is the full 256 colours weighed over whole frames, since a smaller one draws the coloured icons grey.
-  The four files are written together, only when every step succeeded. The GIF and the stills are kept
+  that width, and its terminal panel moved to the left by the profile's
+  `workbench.panel.defaultLocation` setting, so from left to right stand the activity bar, the Gurita
+  side bar, the terminal, and the idea's or the mission's window. It seeds a sample project from
+  `tests/fixtures/host_project/`, its Pocket Ledger Foundations mission included, with the sample idea
+  `scripts/demo_idea.md` committed in it as a reviewed idea, and drives every run against
+  `scripts/demo_claude.py`, a stand-in for `claude` placed first on `PATH`, so no model session starts
+  and the harness check finds Claude Code's Gurita copy up to date; the stand-in leaves each skill's work
+  in the tree and the log under the subject the real skill uses.
+
+  One session on that one project records the whole journey, an idea named Savings Goals carried
+  through six stops: **New idea**, **Promote to mission**, **Review requirements**, **Answer with this
+  alternative** on one question's card, **Derive and complete tasks**, and **Finish mission**. The
+  recording is held between the stretches it shows, so waits and unshown steps leave no frame: ending
+  the new idea's conversation, most of the review, the middle of the task run, a finished run's terminal
+  closing and its notification being closed, and each still. What each file shows:
+
+  - `media/demo.gif`: the six stops, ending on the finished mission's summary opened from its row under
+    **Finished missions**. The script refuses one longer than 45 seconds or larger than 5 MB. Its palette
+    is the full 256 colours weighed over whole frames, since a smaller one draws the coloured icons grey.
+  - `media/sidebar-view.png`: the side-bar view before the journey starts, with the row of the Pocket
+    Ledger Foundations mission and, under **Ideas**, that of the Monthly Budgets idea, each with its own
+    icon in its own colour.
+  - `media/mission-page.png`: the Savings Goals mission's page after the review, the status area saying
+    the run finished, `derive tasks` filled in the diagram, each button under **Actions** with its
+    variant's name, its dropdown, and its gear, and the first open question's card with its alternatives and
+    pick; the idea's tab stands beside the mission's, both with the one icon and colour the two share.
+  - `media/settings-window.png`: the Settings window after the recording, its harness check finished, with
+    the finished mission's row in the side bar.
+
+  The terminal panel, empty while no run goes, is hidden for the last two stills. The four files are
+  written together, only when every step succeeded. The GIF and the stills are kept
   out of the VSIX: `npm run package` passes `--baseImagesUrl`, so the packaged README points at the
   copies on GitHub.
 - A change to the shipped recipes is made in `gurita-vscode/shipped_recipes.md`, the file
