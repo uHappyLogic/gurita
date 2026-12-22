@@ -203,7 +203,8 @@
 // The window can be opened at a target, given to `openSettings` or to the Settings command as its
 // argument (`SettingsTarget`): a section by its name, the Discord section, as a notification of a
 // fault the bridge cannot repair asks for it (`discordMissions.ts`), or Auto-assign and guideline
-// runs, or `{ recipe }`, one recipe under Variants by its recipe name. The page is posted
+// runs, or `{ recipe }`, one recipe under Variants by its recipe name, the last two also as the
+// settings jump beside a button on a mission's page asks for it (`onSettingsAsked` in `pane.ts`). The page is posted
 // `openSection`, which expands the section and scrolls it into view as its anchor does, and for a
 // recipe expands the recipe there and scrolls to it. A page not loaded, the window opened afresh or
 // its tab hidden, takes no message, so the target then waits for the page's next ready message.
@@ -288,7 +289,7 @@ import { DiscordCheckRow, checkDiscord } from './discordCheck';
 import { aloneFromKeepings, keepMissionsNow } from './discordMissions';
 import { PickKind, isPickKind } from './taskPicks';
 import { CHECK_SCRIPT, CheckResult, CliHarnessKey, HARNESSES, PLUGIN_VERSION_FILE, isCliHarnessKey, readPackagedVersion, runHarnessCheck } from './harnessCheck';
-import { assignmentsChanged, desktopOfferedHere, guidelineChanged, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
+import { assignmentsChanged, desktopOfferedHere, guidelineChanged, onSettingsAsked, pageShell, recipeFiles, recipesChanged, startLiveRead, startingRoot, webviewOptions } from './pane';
 import {
   CLAUDE_SCOPES,
   PLUGIN_ACTIONS,
@@ -558,6 +559,7 @@ export function registerSettingsWindow(context: vscode.ExtensionContext): void {
   registerTrainingRuns(context, () => void postTrainingRun(context, true));
   context.subscriptions.push(
     { dispose: closeBridge },
+    onSettingsAsked((target) => openSettings(context, target)),
     vscode.commands.registerCommand(SETTINGS_COMMAND, (target?: unknown) => openSettings(context, settingsTarget(target))),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreSettings(context, panel, state),

@@ -98,6 +98,11 @@ function named(page: Page, text: string): FakeElement {
   return found;
 }
 
+/** Whether `each` is a settings jump, the gear beside a button that opens the Settings window at its action. */
+function isJump(each: FakeElement): boolean {
+  return each.has('settings-jump');
+}
+
 type PaneName = 'questions' | 'tasks';
 
 /** The header of one pane, found by the pane it selects rather than by its text, which carries the pane's count. */
@@ -514,15 +519,15 @@ test('each action is drawn on a row of its own, its one line of description to t
         ? [
             'entry',
             (child.children as FakeElement[]).map((part) =>
-              part.has('recipe') ? `button ${shownName(part)}` : part.has('recipe-unknown') ? 'unknown' : part.has('recipe-variant') ? 'dropdown' : part.tagName,
+              part.has('recipe') ? `button ${shownName(part)}` : part.has('recipe-unknown') ? 'unknown' : part.has('recipe-variant') ? 'dropdown' : isJump(part) ? 'jump' : part.tagName,
             ),
           ]
         : [child.has('recipe-description') ? 'description' : child.tagName, child.textContent],
     ),
   );
   assert.deepStrictEqual(shape, [
-    [['entry', ['button Derive tasks', 'dropdown']], ['description', 'Derive the task list.']],
-    [['entry', ['button Derive tasks (Antigravity)', 'dropdown']]],
+    [['entry', ['button Derive tasks', 'dropdown', 'jump']], ['description', 'Derive the task list.']],
+    [['entry', ['button Derive tasks (Antigravity)', 'dropdown', 'jump']]],
     [['entry', ['unknown', 'dropdown']], ['description', 'Something of my own, with `code` kept as typed.']],
   ]);
   assert.deepStrictEqual(recipeNames(page).slice(0, 2), ['Derive tasks', 'Derive tasks (Antigravity)'], 'the buttons keep their names');
@@ -606,7 +611,7 @@ test('every button under Actions takes the one width and the height of two lines
     runnable('A recipe of my own with a name far longer than the shared width', 'own', ['echo <path>']),
   ];
   page.send(liveButtons(fixedButtons('opus', 'high'), [], (missionPath, title) => mission(missionPath, title, { recipes: { state: 'read', recipes } })));
-  const listed = page.root.all().filter((each) => each.has('recipe-list')).flatMap((list) => list.all().filter((each) => each.tagName === 'button'));
+  const listed = page.root.all().filter((each) => each.has('recipe-list')).flatMap((list) => list.all().filter((each) => each.tagName === 'button' && !isJump(each)));
   assert.deepStrictEqual(listed.map(shownName), [
     'Review requirements',
     'Pause execution',
@@ -621,7 +626,7 @@ test('every button under Actions takes the one width and the height of two lines
     assert.ok(each.style.width === undefined && each.style.height === undefined, 'and the page sets no size of its own');
   }
   const card = page.root.all().find((each) => each.has('card')) as FakeElement;
-  const onCard = card.all().filter((each) => each.tagName === 'button');
+  const onCard = card.all().filter((each) => each.tagName === 'button' && !isJump(each));
   assert.deepStrictEqual([...new Set(onCard.map(shownName))], ['Discuss', 'Answer', 'Answer with this alternative']);
   assert.ok(onCard.every((each) => !listed.includes(each)), 'a card button stands in no Actions list');
 });
@@ -881,6 +886,79 @@ test('no dropdown stands beside a fixed-name button posted with nothing, and the
   });
 });
 
+/** The settings jumps drawn beside the buttons labelled `label`, each asserted to stand last in the button's entry, directly after the dropdown, or after the button where it has none. */
+function jumpsBeside(page: Page, label: string): FakeElement[] {
+  return buttons(page)
+    .filter((each) => shownName(each) === label)
+    .map((drawn) => {
+      const parts = entryOf(page, drawn).children as FakeElement[];
+      assert.strictEqual(parts[0], drawn);
+      assert.deepStrictEqual(
+        parts.slice(1).map((part) => (isJump(part) ? 'jump' : part.tagName)),
+        parts.some((part) => part.tagName === 'select') ? ['select', 'jump'] : ['jump'],
+        `the jump of ${label} stands after its dropdown, or after the button where it has none`,
+      );
+      return parts[parts.length - 1];
+    });
+}
+
+test("every button that runs a recipe, and Auto-assign, has a settings jump after its dropdown, or after itself, whose click posts its action, and Pause execution has none", () => {
+  const page = loadPage();
+  const targets: [string, Record<string, unknown>, number][] = [
+    ['review', { recipe: 'review' }, 1],
+    ['complete', { recipe: 'complete' }, 1],
+    ['New task', { button: 'discussTask' }, 1],
+    ['Ask in mission context', { button: 'askMission' }, 1],
+    ['Auto-assign', { button: 'autoAssign' }, 1],
+    ['Discuss', { button: 'discussQuestion' }, 1],
+    ['Answer', { button: 'answerQuestion' }, 1],
+    ['Answer with this alternative', { button: 'answerWithAlternative' }, 2],
+  ];
+  const disabled = Object.fromEntries(FIXED_BUTTONS.map(([, key]) => [key, { state: 'disabled', cause: 'A disabled harness.' }]));
+  for (const [state, message] of [
+    ['idle', liveButtons(fixedButtons('opus', 'high'), [], twoAlternatives)],
+    ['while a run goes', liveButtons(fixedButtons('opus', 'high'), [ALPHA], twoAlternatives)],
+    ['with every harness disabled', liveButtons(disabled, [], twoAlternatives)],
+    ['with nothing posted for the buttons and no guideline', pageOf({ ...(twoAlternatives(ALPHA, 'Alpha') as object), autoAssign: { guideline: false } })],
+  ] as const) {
+    page.send(message);
+    paneHeader(page, 'questions').click();
+    for (const [label, target, count] of targets) {
+      const jumps = jumpsBeside(page, label);
+      assert.strictEqual(jumps.length, count, `${label} has its jump ${state}`);
+      for (const jump of jumps) {
+        assert.strictEqual(jump.tagName, 'button');
+        assert.strictEqual(jump.textContent, '\u2699\uFE0E', 'a gear alone');
+        assert.strictEqual(jump.title, `Open the settings of ${label}`);
+        assert.strictEqual(jump.getAttribute('aria-label'), jump.title, 'a screen reader is told the same');
+        assert.strictEqual(jump.disabled, false, `the jump of ${label} is enabled ${state}`);
+        const from = page.posted.length;
+        jump.click();
+        assert.deepStrictEqual(page.posted.slice(from), [{ type: 'openSettings', mission: ALPHA, ...target }], `the jump of ${label} opens its settings and starts nothing`);
+      }
+    }
+    assert.deepStrictEqual(entryOf(page, named(page, 'Pause execution')).children, [named(page, 'Pause execution')], 'Pause execution has none');
+    assert.strictEqual(buttons(page).filter(isJump).length, 9, 'and no other jump stands on the page');
+  }
+  assert.strictEqual(named(page, 'Auto-assign').disabled, true, 'the button beside an enabled jump is disabled with no guideline');
+  page.send(liveButtons(fixedButtons('opus', 'high'), [ALPHA], twoAlternatives));
+  assertRunning(page);
+});
+
+test('the settings jump is as narrow as the variant arrow, and an entry that cannot run has none', () => {
+  const rules = stylesheetRules();
+  const rule = (selector: string) => rules.find((each) => each.selectors.includes(selector))?.declarations;
+  for (const name of ['width', 'min-width', 'box-sizing', 'padding']) {
+    assert.ok(rule('button.settings-jump')?.get(name) !== undefined);
+    assert.strictEqual(rule('button.settings-jump')?.get(name), rule('select.recipe-variant')?.get(name), `the jump and the arrow share their ${name}`);
+  }
+  const page = loadPage();
+  const odd = { kind: 'unknown', name: 'Odd', group: 'own', lines: ['echo <odd>'], placeholders: ['odd'], file: '/recipes.md', variants: [{ name: 'default', own: true }], selected: 0 };
+  page.send(pageOf(mission(ALPHA, 'Alpha', { step: 'derive', recipes: { state: 'read', recipes: [odd] } })));
+  const entry = page.root.all().find((each) => each.has('recipe-entry') && each.all().some((part) => part.has('recipe-unknown'))) as FakeElement;
+  assert.deepStrictEqual((entry.children as FakeElement[]).map((part) => part.tagName), ['span', 'select']);
+});
+
 /** Each fixed-name button's label, the button's key, and the hover text it shows while its recipe cannot be read. */
 const FIXED_BUTTONS: [string, string, string][] = [
   ['New task', 'discussTask', 'Type an issue and open an interactive discussion of it into tasks for this mission'],
@@ -1007,7 +1085,7 @@ test("a question card's head carries exactly two buttons, Discuss and Answer, ea
     paneHeader(page, 'questions').click();
     const heads = page.root.all().filter((each) => each.has('card-head'));
     assert.strictEqual(heads.length, 1, 'one card is drawn, with one head');
-    const inHead = heads[0].all().filter((each) => each.tagName === 'button').map(shownName);
+    const inHead = heads[0].all().filter((each) => each.tagName === 'button' && !isJump(each)).map(shownName);
     assert.deepStrictEqual(inHead, ['Discuss', 'Answer'], "the card's head buttons, in order");
     assert.ok(!buttons(page).some((each) => shownName(each) === 'Answer with recommendation'), 'no Answer with recommendation button anywhere');
     assert.ok(!texts(page).some((text) => text.includes('Answer with recommendation')), 'and no text naming it');
@@ -1200,7 +1278,7 @@ test("each alternative's id stands on its head line, the recommended one's besid
     const item = row.children[0] as FakeElement;
     assert.ok(item.has('recipe-entry'));
     const [node, dropdown] = item.children as FakeElement[];
-    assert.strictEqual(item.children.length, 2, 'the button and its dropdown beside it');
+    assert.deepStrictEqual((item.children as FakeElement[]).slice(2).map(isJump), [true], 'the button, its dropdown beside it, and its settings jump last');
     assert.strictEqual(node.tagName, 'button');
     assert.deepStrictEqual(recipeParts(node), ['Answer with this alternative', 'Opus'], 'the label reads the title, then the variant');
     assert.strictEqual(dropdown, alternativeDropdowns(page)[index]);
@@ -2989,7 +3067,7 @@ function missionRow(page: Page, label: string): FakeElement {
 function rowShape(row: FakeElement): unknown[] {
   return (row.children as FakeElement[]).map((child) =>
     child.has('recipe-entry')
-      ? ['entry', (child.children as FakeElement[]).map((part) => (part.tagName === 'select' ? 'dropdown' : `button ${shownName(part)}`))]
+      ? ['entry', (child.children as FakeElement[]).map((part) => (part.tagName === 'select' ? 'dropdown' : isJump(part) ? 'jump' : `button ${shownName(part)}`))]
       : [child.has('recipe-description') ? 'note' : child.has('pause-pending') ? 'pending' : child.tagName, child.textContent],
   );
 }
@@ -3118,9 +3196,9 @@ test('each mission-wide row holds its button, its dropdown where it has one, and
   eachPane(page, () => {
     assert.deepStrictEqual(missionRows(page).map(rowShape), [
       [['entry', ['button Pause execution']], ['note', 'Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.']],
-      [['entry', ['button New task', 'dropdown']], ['note', NEW_TASK_NOTE]],
-      [['entry', ['button Ask in mission context', 'dropdown']], ['note', ASK_MISSION_NOTE]],
-      [['entry', ['button Auto-assign']], ['note', AUTO_ASSIGN_NOTE]],
+      [['entry', ['button New task', 'dropdown', 'jump']], ['note', NEW_TASK_NOTE]],
+      [['entry', ['button Ask in mission context', 'dropdown', 'jump']], ['note', ASK_MISSION_NOTE]],
+      [['entry', ['button Auto-assign', 'jump']], ['note', AUTO_ASSIGN_NOTE]],
     ]);
     for (const row of missionRows(page)) {
       const note = (row.children as FakeElement[])[1];
@@ -3133,7 +3211,7 @@ test('each mission-wide row holds its button, its dropdown where it has one, and
     const built = { ...(mission(ALPHA, 'Alpha', { step: 'execute' }) as Record<string, unknown>) };
     delete built.autoAssign;
     page.send(pageOf({ ...built, ...(part === undefined ? {} : { autoAssign: part }) }));
-    assert.deepStrictEqual(rowShape(missionRow(page, 'Auto-assign')), [['entry', ['button Auto-assign']], ['note', AUTO_ASSIGN_NO_GUIDELINE_NOTE]], 'the note says why it is disabled');
+    assert.deepStrictEqual(rowShape(missionRow(page, 'Auto-assign')), [['entry', ['button Auto-assign', 'jump']], ['note', AUTO_ASSIGN_NO_GUIDELINE_NOTE]], 'the note says why it is disabled');
     assert.strictEqual(named(page, 'Auto-assign').disabled, true);
   }
 
@@ -3168,7 +3246,7 @@ test('the Auto-assign button stands on the last of the mission-wide rows, its la
   const page = loadPage();
   page.send(autoAssignPage({ guideline: true }));
   const rows = missionRows(page);
-  const inRows = rows.flatMap((row) => row.all().filter((each) => each.tagName === 'button'));
+  const inRows = rows.flatMap((row) => row.all().filter((each) => each.tagName === 'button' && !isJump(each)));
   assert.deepStrictEqual(inRows.map(shownName), MISSION_ROWS, 'Auto-assign stands on the last row');
   const button = named(page, 'Auto-assign');
   assert.strictEqual(inRows[3], button);
@@ -3180,7 +3258,7 @@ test('the Auto-assign button stands on the last of the mission-wide rows, its la
   );
   assert.strictEqual(PUSH_CLASSES.filter((name) => button.has(name)).join(), 'action', 'it carries the push button look of the action rows');
   assert.strictEqual(dropdownBeside(page, 'Auto-assign'), undefined, 'no dropdown stands beside it');
-  assert.deepStrictEqual(entryOf(page, button).children, [button], 'its entry holds the button alone');
+  assert.deepStrictEqual((entryOf(page, button).children as FakeElement[]).filter((each) => !isJump(each)), [button], 'its entry holds the button and its settings jump alone');
   assert.strictEqual(button.disabled, false, 'enabled while the guideline stands');
   assert.match(button.title, /following task_assignment_guideline\.md/);
   const count = page.posted.length;
@@ -3759,7 +3837,7 @@ const RANK_RULES = ['button.recipe.primary', 'button.recipe.primary:hover:not(:d
 /** The properties that make a button's look: its fill, text colour, border, and outline. */
 const LOOK = ['background', 'background-color', 'color', 'border', 'border-color', 'outline'];
 
-test('every push button a mission window draws carries one push button class and is secondary but the one recipe the extension marks primary, none destructive, the pane headers and dependency links keeping their own look', () => {
+test('every push button a mission window draws carries one push button class and is secondary but the one recipe the extension marks primary, none destructive, the pane headers, dependency links, and settings jumps keeping their own look', () => {
   const page = loadPage();
   const linked = {
     ...(mission(ALPHA, 'Alpha') as Record<string, unknown>),
@@ -3786,6 +3864,8 @@ test('every push button a mission window draws carries one push button class and
         look.headers.push(name);
       } else if (each.has('link')) {
         look.links.push(name);
+      } else if (isJump(each)) {
+        assert.deepStrictEqual(PUSH_CLASSES.filter((name) => each.has(name)), [], `${each.title} is drawn as no push button`);
       } else {
         assert.strictEqual(PUSH_CLASSES.filter((name) => each.has(name)).length, 1, `${name} carries exactly one push button class`);
         assert.strictEqual(rank(each), name === 'review' ? 'primary' : 'secondary', `${name} is drawn ${name === 'review' ? 'primary' : 'secondary'}`);

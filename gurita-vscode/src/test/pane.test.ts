@@ -3197,6 +3197,66 @@ test("a mission's page is posted the idea whose handover mark names its path, fo
   }
 });
 
+/** The mission of the settings jump test, and another, whose page its clicks must not reach. */
+const JUMPING = 'pkg/mission_jumping/';
+const JUMPING_OTHER = 'mission_jumping_other/';
+
+test("a settings jump's click on a mission's page asks for the Settings window at its action, a run going or not, and only for a button the page draws", async () => {
+  const home = process.env.HOME;
+  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
+  const asked: unknown[] = [];
+  const listening = pane.onSettingsAsked((target) => asked.push(target));
+  try {
+    const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
+    fs.writeFileSync(path.join(files, 'shipped_recipes.md'), SHIPPED_TEXT);
+    packaged.set('bundled/missions.py', path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py'));
+    packaged.set('bundled/shipped_recipes.md', path.join(files, 'shipped_recipes.md'));
+    workspace.folders = [{ uri: { fsPath: project(JUMPING, JUMPING_OTHER) } }];
+    workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
+    await pageAfter({ type: 'refresh' }, JUMPING);
+
+    const jumps: [Record<string, unknown>, unknown][] = [
+      [{ recipe: 'Review requirements' }, { recipe: 'Review requirements' }],
+      [{ button: 'discussQuestion' }, { recipe: 'discuss-open-question' }],
+      [{ button: 'answerQuestion' }, { recipe: 'answer-open-question' }],
+      [{ button: 'answerWithAlternative' }, { recipe: 'answer-open-question-with-alternative' }],
+      [{ button: 'discussTask' }, { recipe: 'discuss-new-task' }],
+      [{ button: 'askMission' }, { recipe: 'discuss-in-mission-context' }],
+      [{ button: 'autoAssign' }, settingsWindow.RUNS_SECTION],
+    ];
+    const clickEach = (): void => {
+      for (const [jump, target] of jumps) {
+        asked.length = 0;
+        const terminals = created.length;
+        sendFrom(JUMPING, { type: 'openSettings', mission: JUMPING, ...jump });
+        assert.deepStrictEqual(asked, [target], `${JSON.stringify(jump)} opens its action's settings`);
+        assert.strictEqual(created.length, terminals, 'and starts nothing');
+      }
+    };
+    clickEach();
+    send({ type: 'runRecipe', mission: JUMPING, recipe: 'Review requirements', variant: 'Claude Code' });
+    const run = created[created.length - 1];
+    assert.ok(runs.runningMissions().includes(JUMPING), 'a run of the mission goes');
+    clickEach();
+    closeTerminal(run);
+
+    asked.length = 0;
+    for (const other of [
+      { mission: JUMPING_OTHER, button: 'askMission' },
+      { mission: JUMPING, recipe: 'No such recipe' },
+      { mission: JUMPING, button: 'pauseExecution' },
+      { mission: JUMPING, button: 'reviewIdea' },
+      { mission: JUMPING },
+    ]) {
+      sendFrom(JUMPING, { type: 'openSettings', ...other });
+    }
+    assert.deepStrictEqual(asked, [], "another mission's click, and one for no button of the page, open nothing");
+  } finally {
+    listening.dispose();
+    process.env.HOME = home;
+  }
+});
+
 /** A mission whose task list and question document the watcher test changes. */
 const OMEGA = 'pkg/mission_omega/';
 

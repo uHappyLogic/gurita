@@ -398,8 +398,10 @@ that one read. A mission's window holds no **Refresh** or **New idea**
 control: those belong to the side-bar view (see The side-bar view above). Its editor title bar
 carries **Settings**, a gear icon action that opens the Settings window, or brings it forward,
 exactly as the side-bar view's gear does (see The Settings window below); it stands there in
-every state of the window, on the mission's page, the failure state, and the notice alike, and
-the page itself draws no Settings control. Its page opens on an introduction, then holds the
+every state of the window, on the mission's page, the failure state, and the notice alike. The
+page itself draws no control opening the window as a whole, only a small gear beside each button
+that runs a recipe, opening it where that button's action is set (see The gear beside a button
+below). Its page opens on an introduction, then holds the
 workflow diagram under a heading of its own, **Workflow**, marking where it starts, the recipe
 buttons of the recipes that fit the step its diagram fills, each on a row of its own with a dropdown of its variants beside it
 and the recipe's one line of description to its right (see The recipes a page lists), beneath the shipped recipes' rows the four mission-wide actions, each on a row of its own in the same design, its button, its dropdown where it has one, and its note to its right: **Pause execution**, which has no dropdown (see Pausing the task run below), **New task** and **Ask in mission context**, each
@@ -583,7 +585,7 @@ with its rationale beneath it, the alternatives then keeping the file's order wi
 Each alternative's id stands on its head line,
 and directly beneath it, above the alternative's text, a row of its own holds that
 alternative's **Answer with this alternative** button, its label reading the title and then the
-selected variant's name on one line, with its variant dropdown beside it. Beneath the text,
+selected variant's name on one line, with its variant dropdown and its gear beside it. Beneath the text,
 the alternative's advantages and drawbacks stand as one list in the order the question file
 holds them, every advantage and then every drawback, each item opening on its bold `Advantage`
 or `Drawback` word and coloured by its kind: the word and a left border take the theme's green
@@ -626,6 +628,7 @@ destructive buttons, **Delete** and **Reset**, are styled apart: unfilled, their
 in the theme's error colour. A disabled button is drawn faded. The two pane headers, the links of
 a card's dependencies, the completed tasks' **Open commit** links, and the small `×` remove
 control on each model and effort chip under **Models and efforts** keep their own unfilled look,
+the gear beside a button takes the look of the variant dropdown it stands by,
 and each harness's toggle under **Harnesses** is drawn as a switch, no push button.
 
 Every value a button needs is typed before its run starts, nothing being typed on a mission page.
@@ -653,7 +656,7 @@ buttons, the buttons on the question card and its alternatives,
 status area names the run, as described below. **Pause execution** is
 the one action enabled while a run goes, and only while that run is the task run (see Pausing the
 task run below). The recipe dropdowns
-and the dropdowns beside the buttons that run a recipe by its fixed name, **Show goal** and
+and the dropdowns beside the buttons that run a recipe by its fixed name, the gear beside each button, **Show goal** and
 **Hide goal**, **Open idea**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
 the window was hidden and shown included. Should a click still reach the extension for that
@@ -1068,7 +1071,8 @@ is going. Picks belong to the workspace's storage on this machine alone. Nothing
 page's mission's remaining tasks a harness, a model, and an effort each, by a model run that
 follows the project's assignment guideline, and keeps each assignment that passes its check as
 that task's auto-assign result. It acts on that page's mission alone and shows its name alone,
-with no count and no dropdown beside it. To its right stands its note,
+with no count and no dropdown beside it, only the gear that opens the Settings window at its values
+under **Auto-assign and guideline runs** (see The gear beside a button below). To its right stands its note,
 `Assigns every remaining task a harness, a model, and an effort in a headless run following task_assignment_guideline.md.`
 It is drawn disabled while no
 `task_assignment_guideline.md` stands in the project root, its hover text then saying so and its
@@ -1269,7 +1273,8 @@ of your own, or click **Complete tasks** once it has ended.
 **Pause execution** stops a mission's task run from its page once the task in flight has finished,
 without interrupting that task. It stands on the first of the four mission-wide actions' rows in
 the **Actions** list, directly beneath the shipped recipes' rows, on every mission page at every
-step, its label alone with no dropdown. To its right stands its note, drawn like a recipe's
+step, its label alone with no dropdown and, having no entry in the Settings window, no gear. To its
+right stands its note, drawn like a recipe's
 description, whether or not a run is going:
 `Ends the task run once its current task has finished, before the next one starts; the task in flight is never interrupted.`
 It is enabled only while that mission's task run is going: the one **Complete tasks** starts, or the
@@ -1472,8 +1477,8 @@ The settings open in a window of their own in the editor area, titled **Gurita S
 belonging to no mission. The **Settings** gear in the side-bar view's title bar, beside
 **Refresh**, opens it, or brings it forward when it is already open, so there is never more than
 one, and so does the same gear in every mission window's editor title bar, which runs the same
-command; that command is hidden from the Command Palette, and no mission's page draws a Settings
-control. You
+command; that command is hidden from the Command Palette. The small gear beside a button on a
+mission's page opens the window at that button's action (see The gear beside a button below). You
 close it as you close any editor tab, and it has no close control of its own. The window holds
 buttons, dropdowns, and the anchors to its sections only: anything you type is asked for in VS
 Code's own input box. Every
@@ -1527,7 +1532,8 @@ and open again starts from the defaults. Collapsing and navigating change nothin
 stores in `~/.gurita/variants.json` or anywhere else.
 
 The command behind the gear, `gurita.openSettings`, can also open the window at one place, whether
-the window is not open yet, open, or open in a hidden tab. What it takes as its argument says where:
+the window is not open yet, open, or open in a hidden tab, and the gear beside a button on a mission's
+page opens it at that button's action in the same way. What the command takes as its argument says where:
 
 - `{ "recipe": "<recipe name>" }` opens it on that recipe under **Variants**, named by its recipe
   name, such as `discuss-new-task` for **New task**. The recipe is expanded, its expansion kept as a
@@ -3183,6 +3189,26 @@ disabled, its name alone, with no dropdown beside it and its hover text saying w
 recipe cannot be read or run at all (no recipe of its name, or no variant the button can fill)
 shows its name alone with a hover text saying what the button does, and a click on it tells why
 in an error notification.
+
+### The gear beside a button
+
+Beside every button on a mission's page that runs a recipe stands a small gear, which opens the
+Settings window at that button's action in one click: beside each recipe's button in the
+**Actions** list, the project's and your own included, beside **New task** and **Ask in mission
+context**, and, on the question card, beside **Discuss**, **Answer**, and each **Answer with this
+alternative**. It stands directly after the button's variant dropdown, or directly after the button
+where no dropdown is drawn, is as narrow as the dropdown's arrow, and names the action in its hover
+text and to a screen reader, as `Open the settings of New task`.
+
+A click opens the window, or brings it forward, on the action's recipe under **Variants**, expanded
+and scrolled into view (see The Settings window above). **Auto-assign** runs no recipe, so its gear
+opens the window at **Auto-assign and guideline runs**, whose first values are its own. **Pause
+execution** has no entry in the Settings window and carries no gear, and neither does an entry
+drawn in place of a button for its unknown placeholder, or a row of the side bar.
+
+The gear is a control of its own, no part of the button: a click on it starts nothing, and it stays
+enabled while the button is disabled, while a run of the mission is going, while every variant is
+left out for a disabled harness, and, for **Auto-assign**, while no guideline stands.
 
 ### The shipped recipe file
 

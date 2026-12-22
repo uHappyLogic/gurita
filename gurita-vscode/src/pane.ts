@@ -254,6 +254,8 @@
 // read: every full re-read reads them, and an idea made, changed, or removed re-reads them alone.
 // The idea whose handover mark names a live mission is what that mission's page draws its Open idea
 // control for (`missionIdea`), a click on it having the idea's window opened (`onIdeaAsked`).
+// The settings jump beside each of a page's buttons that runs a recipe, and beside Auto-assign, has
+// the Settings window opened where that action is set in the same way (`onSettingsAsked`).
 // A re-read posts to a window only while it is shown, a burst's only to the windows of the missions
 // it touched and of those whose idea it found or lost; a hidden window's page is drawn from the current read by the ready message it posts
 // when shown, so no stale flag is kept. A further watcher covers the repository's git state, the
@@ -440,6 +442,7 @@ type PageMessage =
   | { type: 'askButton'; mission: string; variant: string }
   | { type: 'openCommit'; mission: string; hash: string }
   | { type: 'openIdea'; mission: string }
+  | { type: 'openSettings'; mission: string; recipe?: string; button?: PageButton | 'answerWithAlternative' | 'autoAssign' }
   | { type: 'selectButtonVariant'; button: FixedButton; mission: string; variant: string }
   | { type: 'selectAlternativeVariant'; mission: string; question: string; alternative: string; variant: string }
   | { type: 'pickTask'; mission: string; title: string; kind: PickKind; value: string }
@@ -755,6 +758,9 @@ const ideaMadeListeners: ((idea: string) => void)[] = [];
 /** What is called with the path of the idea a mission page's Open idea control was clicked for. */
 const ideaAskedListeners: ((idea: string) => void)[] = [];
 
+/** What is called with where the Settings window is to open at each click on a page's settings jump. */
+const settingsAskedListeners: ((target: AskedSettings) => void)[] = [];
+
 /**
  * One run whose subject's window opens by itself, a promotion of an idea or a New idea run, whose
  * conversation may define a mission too: the paths of the live missions it found when it started,
@@ -903,6 +909,22 @@ export function onIdeaAsked(listener: (idea: string) => void): vscode.Disposable
       const index = ideaAskedListeners.indexOf(listener);
       if (index >= 0) {
         ideaAskedListeners.splice(index, 1);
+      }
+    },
+  };
+}
+
+/** Where a settings jump has the Settings window opened: at an action's recipe under Variants, or at Auto-assign's values. */
+export type AskedSettings = { recipe: string } | 'run-assignments';
+
+/** Calls `listener` with where the Settings window is to open at each click on a page's settings jump, until the returned disposable is disposed. */
+export function onSettingsAsked(listener: (target: AskedSettings) => void): vscode.Disposable {
+  settingsAskedListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = settingsAskedListeners.indexOf(listener);
+      if (index >= 0) {
+        settingsAskedListeners.splice(index, 1);
       }
     },
   };
@@ -1228,6 +1250,8 @@ function hookMissionWindow(context: vscode.ExtensionContext, mission: string, cr
         openPostedCommit(win, message.mission, message.hash);
       } else if (message?.type === 'openIdea') {
         openPostedIdea(win, message.mission);
+      } else if (message?.type === 'openSettings') {
+        openActionSettings(win, message.mission, message.recipe, message.button);
       } else if (message?.type === 'selectButtonVariant') {
         void selectButtonVariant(context, win, message.button, message.mission, message.variant);
       } else if (message?.type === 'selectAlternativeVariant') {
@@ -2127,6 +2151,34 @@ function openPostedIdea(win: MissionWindow, mission: unknown): void {
   if (idea !== undefined) {
     for (const listener of [...ideaAskedListeners]) {
       listener(idea);
+    }
+  }
+}
+
+/**
+ * A click on the settings jump beside a button of the page of the mission window `win`, for the
+ * mission at `mission`: has the Settings window opened where that button's action is set, whether or
+ * not a run is going, since it starts nothing. The button is a recipe the latest answer listed, by
+ * its name `recipe`, or a fixed-name button or Auto-assign, by its key `button`. A mission the window
+ * does not show, a recipe not listed, or any other button opens nothing.
+ */
+function openActionSettings(win: MissionWindow, mission: unknown, recipe: unknown, button: unknown): void {
+  const posted = postedFor(win, mission);
+  if (posted === undefined) {
+    return;
+  }
+  let target: AskedSettings | undefined;
+  if (button === 'autoAssign') {
+    target = 'run-assignments';
+  } else if (button === 'answerWithAlternative' || (PAGE_BUTTONS as readonly unknown[]).includes(button)) {
+    target = { recipe: BUTTON_RECIPES[button as PageButton | 'answerWithAlternative'] };
+  } else {
+    const listed = posted.recipes.find((each) => each.name === recipe);
+    target = listed === undefined ? undefined : { recipe: listed.name };
+  }
+  if (target !== undefined) {
+    for (const listener of [...settingsAskedListeners]) {
+      listener(target);
     }
   }
 }
@@ -3604,6 +3656,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .recipe-description { flex: 1 1 auto; min-width: 0; opacity: 0.85; }
   .recipe-entry { display: inline-flex; align-items: stretch; gap: 0.2em; }
   select.recipe-variant { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 1.8em; min-width: 1.8em; padding: 0; cursor: pointer; font: inherit; color: transparent; border: 1px solid var(--vscode-dropdown-border); background-color: var(--vscode-dropdown-background); background-image: linear-gradient(45deg, transparent 50%, var(--vscode-dropdown-foreground) 50%), linear-gradient(135deg, var(--vscode-dropdown-foreground) 50%, transparent 50%); background-position: calc(50% - 0.2em) 55%, calc(50% + 0.2em) 55%; background-size: 0.4em 0.4em; background-repeat: no-repeat; }
+  button.settings-jump { box-sizing: border-box; width: 1.8em; min-width: 1.8em; padding: 0; cursor: pointer; font: inherit; line-height: 1; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border); }
+  button.settings-jump:hover { background: var(--vscode-toolbar-hoverBackground); }
+  button.settings-jump:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   select.recipe-variant option { color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); }
   button.recipe .recipe-variant-name, button.action .recipe-variant-name { display: block; font-size: 0.85em; opacity: 0.8; }
   .alternative-actions button.action .recipe-variant-name { display: inline; margin-left: 0.5em; }

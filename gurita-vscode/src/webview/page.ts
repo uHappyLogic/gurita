@@ -168,6 +168,10 @@
 // line on a disabled harness, stays drawn but disabled, with no dropdown, and one posted with
 // nothing, its recipe not read or not one it can run, shows its name alone with a hover text
 // saying what it does.
+// Every button that runs a recipe, a listed recipe's as a fixed-name one, and Auto-assign carries a
+// settings jump, a gear alone directly after its dropdown, or after the button where it has none:
+// a control of its own, never disabled, whose click posts the button's action, so the extension
+// opens the Settings window where that action is set. Pause execution, set nowhere there, has none.
 // The question view shows one fully opened card per question, one card at a time, under a
 // position counter such as "3 / 12", moved between by the previous and next buttons and by the
 // left and right arrow keys, the first button before them jumping straight back to the first
@@ -650,6 +654,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** What the hover text of the variant that ends in the task run says beneath its lines. */
   const ENDS_IN_TASK_RUN_HOVER =
     'Then, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows';
+  /** The gear every settings jump shows, the text form of the character asked for so that no emoji is drawn. */
+  const SETTINGS_JUMP_MARK = '\u2699\uFE0E';
   /** The label of the mission-wide action button that starts Auto-assign's run, which carries no count. */
   const AUTO_ASSIGN_LABEL = 'Auto-assign';
   /** The Auto-assign button's hover text while the guideline stands, and while it does not. */
@@ -854,7 +860,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     );
   }
 
-  /** A fixed-name button with its dropdown beside it, as `fixedButton` and `fixedDropdown` draw them. */
+  /** A fixed-name button with its dropdown and its settings jump beside it, as `fixedButton`, `fixedDropdown`, and `settingsJump` draw them. */
   function fixedEntry(
     key: FixedButton,
     entry: FixedButtonEntry | undefined,
@@ -862,20 +868,43 @@ declare function acquireVsCodeApi(): VsCodeApi;
     hover: string,
     className: string,
     busy: boolean | undefined,
-    mission: string | undefined,
+    mission: string,
     onClick: (variant: string | undefined) => void,
   ): HTMLElement {
-    return buttonEntry(fixedButton(entry, label, hover, className, busy, onClick), fixedDropdown(key, entry, label, mission));
+    return buttonEntry(
+      fixedButton(entry, label, hover, className, busy, onClick),
+      fixedDropdown(key, entry, label, mission),
+      settingsJump(mission, label, { button: key }, `button-settings-${key}`),
+    );
   }
 
-  /** A button with the dropdown beside it, when one is drawn, in one entry. */
-  function buttonEntry(node: HTMLButtonElement, dropdown: HTMLSelectElement | undefined): HTMLElement {
+  /** A button with the dropdown beside it, when one is drawn, and then its settings jump, when it carries one, in one entry. */
+  function buttonEntry(node: HTMLButtonElement, dropdown: HTMLSelectElement | undefined, jump?: HTMLButtonElement): HTMLElement {
     const item = element('span', undefined, 'recipe-entry');
     item.append(node);
     if (dropdown !== undefined) {
       item.append(dropdown);
     }
+    if (jump !== undefined) {
+      item.append(jump);
+    }
     return item;
+  }
+
+  /**
+   * The settings jump of the action `label`: a gear alone, a control of its own beside the action's
+   * button, never disabled, so it stays usable while a run or a disabled harness has the button
+   * disabled. Its hover text and its screen-reader label name the action's settings, `focus` is its
+   * focus key, and a click posts the page's mission with `target`, the action it stands beside, a
+   * listed recipe by its name or a button by its key, so the extension opens the Settings window
+   * where that action is set, and starts nothing.
+   */
+  function settingsJump(mission: string, label: string, target: { recipe: string } | { button: FixedButton | 'autoAssign' }, focus: string): HTMLButtonElement {
+    const node = button(SETTINGS_JUMP_MARK, 'settings-jump', () => vscode.postMessage({ type: 'openSettings', mission, ...target }));
+    node.title = `Open the settings of ${label}`;
+    node.setAttribute('aria-label', node.title);
+    node.dataset.focus = focus;
+    return node;
   }
 
   /**
@@ -883,8 +912,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * question `question`, with its own dropdown beside it, as the extension posts that
    * alternative's entry: the button shows and runs the variant its own dropdown stands on, and a
    * pick posts the mission, the Short Title, the Alternative Id, and the variant, so the extension
-   * remembers it for that alternative alone. `index` is the alternative's place on the card, which
-   * keys the dropdown's focus.
+   * remembers it for that alternative alone, and with its settings jump after the dropdown. `index`
+   * is the alternative's place on the card, which keys the focus of the dropdown and the jump.
    */
   function alternativeEntry(mission: Mission, question: Question, alternative: Alternative, index: number, busy: boolean): HTMLElement {
     const entry = mission.alternativeButtons?.find((each) => each.question === question.id && each.alternative === alternative.id)?.entry;
@@ -895,7 +924,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const dropdown = buttonDropdown(entry, label, `alternative-variant-${index}`, (variant) =>
       vscode.postMessage({ type: 'selectAlternativeVariant', mission: mission.path, question: question.id, alternative: alternative.id, variant }),
     );
-    return buttonEntry(node, dropdown);
+    return buttonEntry(node, dropdown, settingsJump(mission.path, label, { button: 'answerWithAlternative' }, `alternative-settings-${index}`));
   }
 
   function save(): void {
@@ -1527,7 +1556,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * rows and in their design, each a row of its own: Pause execution, its label alone with no
    * dropdown, then New task and Ask in mission context, each with its dropdown beside it, then
    * Auto-assign, which runs no recipe and has none, each with its note to its right, drawn
-   * whichever pane is shown and at every step.
+   * whichever pane is shown and at every step. Each but Pause execution, which has no entry in the
+   * Settings window, carries its settings jump.
    */
   function missionActionRows(mission: Mission, busy: boolean): HTMLElement[] {
     const rows = [drawRunControls(mission)];
@@ -1537,7 +1567,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const node = fixedButton(entry, label, hover, 'action', busy, (variant) => vscode.postMessage({ type, mission: mission.path, variant }));
       headHover(node, label, entry?.state === 'offered' ? entry.variants[entry.selected] : undefined);
       row.append(
-        buttonEntry(node, fixedDropdown(key, entry, label, mission.path)),
+        buttonEntry(node, fixedDropdown(key, entry, label, mission.path), settingsJump(mission.path, label, { button: key }, `button-settings-${key}`)),
         element('span', note, 'recipe-description mission-action-note'),
       );
       rows.push(row);
@@ -1545,7 +1575,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const guideline = mission.autoAssign?.guideline === true;
     const row = element('div', undefined, 'recipe-row mission-action');
     row.append(
-      buttonEntry(autoAssignButton(mission, busy), undefined),
+      buttonEntry(autoAssignButton(mission, busy), undefined, settingsJump(mission.path, AUTO_ASSIGN_LABEL, { button: 'autoAssign' }, 'auto-assign-settings')),
       element('span', guideline ? AUTO_ASSIGN_NOTE : AUTO_ASSIGN_NO_GUIDELINE_NOTE, 'recipe-description mission-action-note'),
     );
     rows.push(row);
@@ -2123,8 +2153,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One run of a mission page's recipe entries, in the order given, each on a row of its own: its
-   * button with its variant dropdown beside it, then the recipe's one line of description to their
-   * right, when it has one.
+   * button with its variant dropdown and its settings jump beside it, then the recipe's one line of
+   * description to their right, when it has one. An entry that cannot run draws no button, and so no
+   * jump.
    */
   function recipeList(mission: Mission, entries: PageRecipe[], busy: boolean): HTMLElement {
     const list = element('div', undefined, 'recipe-list');
@@ -2143,6 +2174,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
         item.append(entry);
       }
       item.append(variantDropdown(mission, recipe));
+      if (recipe.kind !== 'unknown') {
+        item.append(settingsJump(mission.path, recipe.name, { recipe: recipe.name }, `settings-${recipe.name}`));
+      }
       row.append(item);
       if (recipe.description !== undefined) {
         row.append(element('span', recipe.description, 'recipe-description'));

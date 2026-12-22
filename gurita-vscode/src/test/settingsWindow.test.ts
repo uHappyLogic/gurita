@@ -535,6 +535,31 @@ test('the Settings command given a target opens the page at it: at once in a win
   assert.deepStrictEqual(postedOf(window, 'openSection', from), [], 'any other argument opens the window alone');
 });
 
+test("a settings jump's click on a mission's page opens the Settings window at its action, in a window shown and in one opened afresh", async () => {
+  commands.get(missionTree.OPEN_MISSION_COMMAND)?.(ALPHA);
+  const mission = panels.find((each) => each.viewType === MISSION_VIEW_TYPE);
+  assert.ok(mission?.receive !== undefined, "the mission's window is open");
+  await until(() => {
+    mission.receive?.({ type: 'ready' });
+    return postedOf(mission, 'page').length > 0;
+  }, "the mission's window draws the live read");
+  for (const [button, message] of [
+    ['discussTask', { type: 'openSection', section: 'variant-edits', recipe: 'discuss-new-task' }],
+    ['autoAssign', { type: 'openSection', section: 'run-assignments' }],
+  ] as const) {
+    const window = openWindow();
+    const [from, reveals] = [window.posted.length, window.reveals];
+    mission.receive({ type: 'openSettings', mission: ALPHA, button });
+    assert.deepStrictEqual(postedOf(window, 'openSection', from), [message]);
+    assert.strictEqual(window.reveals, reveals + 1, 'the open window is brought forward');
+
+    closeWindow();
+    mission.receive({ type: 'openSettings', mission: ALPHA, button });
+    sendSettings({ type: 'ready' });
+    assert.deepStrictEqual(postedOf(openWindow(), 'openSection'), [message], 'a window opened afresh is posted it once its page is ready');
+  }
+});
+
 test("the harness check runs once in the session, across the window's close and reopening, and again only on check again", async () => {
   await until(() => checkRuns() === 1, 'the first opening runs the check');
   sendSettings({ type: 'ready' });

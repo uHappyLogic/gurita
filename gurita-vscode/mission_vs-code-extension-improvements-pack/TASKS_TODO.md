@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add The Settings Jump To Mission Pages
-
-On a mission's page, draw a small icon-only control of its own, such as a gear, at all times directly after the variant dropdown in the same `recipe-entry` span, or directly after the button where the action has no dropdown, on every button that runs a recipe: those of the **Actions** list, and **Discuss**, **Answer**, and each **Answer with this alternative** on the question card. It is about as narrow as the 1.8em arrow, carries a hover text and a screen-reader label naming the action's settings, is no part of the button itself, so it cannot start a run by a slip and stays usable while a run has the button disabled, and one click opens the Settings window on the action's recipe under **Variants**, **Auto-assign**'s opening it at its values under **Auto-assign and guideline runs** and **Pause execution**, which has no entry anywhere in Settings, carrying none. It is verified by the page's and the pane's tests of the control on each button, its absence on **Pause execution**, each click's target, and its use during a run, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add The Settings Jump To Idea Pages
 
 Draw the same jump control on an idea's page, directly after the variant dropdown of **Review idea**, **Ask in idea context**, and **Promote to mission** in the **Actions** list, of **Give input** on the open-question card, and of **Give input** on each decision card, one click opening the Settings window on that button's recipe under **Variants** and the control staying usable while a run of the idea has the buttons disabled. The side bar's rows carry none. It is verified by the idea page's and the idea window's tests of the control on each button, the recipe each click opens, and its use during a run, with `gurita-vscode/USAGE.md` following.
